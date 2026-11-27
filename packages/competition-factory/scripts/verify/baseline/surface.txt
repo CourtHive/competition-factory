@@ -55,6 +55,7 @@ AvailabilityEngine
 AvailabilityPayload
 AvailabilityTimeAway
 AvoidancePolicy
+AvailabilityVenue
 AwardProfile
 AwardProfileScope
 BLOCK_TYPES
@@ -1126,8 +1127,6 @@ TimeoutRules
 TimeoutScope
 TimerProfile
 TodsCourt
-TodsDateAvailability
-TodsVenue
 Topic
 TopicPayloadMap
 Tournament
@@ -1191,6 +1190,7 @@ ValidationResult
 ValidationSeverity
 Venue
 VenueData
+VenueDateAvailability
 VenueDayTimeline
 VenueId
 VenueProposal
@@ -1423,6 +1423,7 @@ credits
 cycleModifiedTopics
 cycleModifiedTournamentIds
 cycleMutationStatus
+dateAvailabilityToBlocks
 dateTime
 dayBoundaryEvaluator
 dayStateConstants
@@ -2267,7 +2268,6 @@ timeItemConstants
 timeKeeper
 timeZone
 toStatObjects
-todsAvailabilityToBlocks
 toggleParticipantCheckInState
 tools
 topicConstants
