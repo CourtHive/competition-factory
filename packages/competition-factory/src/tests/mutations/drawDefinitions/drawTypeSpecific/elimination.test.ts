@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { verifyMatchUps, verifySideNumbers } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { defined } from '@Tests/helpers/defined';
 import { verifyStructure } from '@Tests/mutations/drawDefinitions/primitives/verifyStructure';
@@ -91,7 +92,9 @@ it('will vary bye distribution', () => {
     });
 
     const byesHash = byeAssignedDrawPositions?.join('|');
-    const quartersHash = filteredQuarters.map((q) => q.join('|')).join('~');
+    const quartersHash = defined(filteredQuarters)
+      .map((q) => q.join('|'))
+      .join('~');
 
     return { byesHash, quartersHash };
   });
