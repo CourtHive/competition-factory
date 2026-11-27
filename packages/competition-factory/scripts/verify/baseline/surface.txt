@@ -14,6 +14,7 @@ ASSIGN_COMPLETED
 ASSIGN_CONFIRMED
 ASSIGN_DECLINED
 ASSIGN_PROPOSED
+ActionsStructurePolicy
 AddGameOptions
 AddPointConfig
 AddPointOptions
@@ -26,6 +27,7 @@ AddressTypeEnum
 AddressTypeUnion
 AggregationRules
 AllocatedCourt
+AllowedDrawTypeDefinition
 Amendment
 AmendmentRules
 AmendmentSeverity
@@ -44,12 +46,15 @@ AsyncEngineMethod
 AsyncEngineSetup
 AsyncEngineUnsupportedFacade
 AsyncFactoryEngine
+AttributeFilterTemplate
+AuditPolicy
 AuthorityRoleEnum
 AuthorityRoleUnion
 Availability
 AvailabilityEngine
 AvailabilityPayload
 AvailabilityTimeAway
+AvoidancePolicy
 AwardProfile
 AwardProfileScope
 BLOCK_TYPES
@@ -144,6 +149,7 @@ CompetitionFormat
 CompetitionProfile
 CompetitionRef
 CompetitionScheduleMatchUpsResult
+CompetitiveBandsPolicy
 ComplianceItem
 ComplianceItemStatus
 ComplianceItemStatusEnum
@@ -211,6 +217,7 @@ DayState
 DeepCopyAttributes
 DelegatedOutcome
 DeleteNoticeArgs
+DeltaBand
 DerivedFilter
 DerivedRanking
 DevContextType
@@ -220,6 +227,7 @@ Directives
 DisciplineEnum
 DisciplineProfile
 DisciplineUnion
+DisplayPolicy
 DistributionBin
 DistributionGap
 DocumentLink
@@ -243,6 +251,7 @@ DrawStatusUnion
 DrawStub
 DrawTypeEnum
 DrawTypeUnion
+DrawsPolicy
 DryRunResult
 EDITABLE_STATUSES
 ENDORSEMENT_REQUIRED
@@ -355,6 +364,7 @@ FactoryEngineMethod
 FactoryEngineTyped
 FactoryError
 FactoryErrorOptions
+FeedInPolicy
 FinishingPositionEnum
 FinishingPositionUnion
 FixAction
@@ -604,6 +614,7 @@ MatchStatistics
 MatchUp
 MatchUpContextIds
 MatchUpDependencies
+MatchUpActionsPolicy
 MatchUpFilters
 MatchUpFinishingPositionRange
 MatchUpHistory
@@ -617,6 +628,7 @@ MatchUpScheduleDetail
 MatchUpScheduleItems
 MatchUpScheduleRequest
 MatchUpState
+MatchUpStatusCodeDefinition
 MatchUpStatusCodeElement
 MatchUpStatusCodeRecord
 MatchUpStatusEnum
@@ -710,6 +722,7 @@ ParticipantBuildResult
 ParticipantFilters
 ParticipantMap
 ParticipantNotFoundError
+ParticipantPolicy
 ParticipantRoleEnum
 ParticipantRoleUnion
 ParticipantStatusEnum
@@ -756,9 +769,11 @@ PointResultDefinition
 PointSituation
 PointsAuthority
 PointsToDecoration
+PolicyAttribute
 PolicyComposer
 PolicyDefinitions
 PolicySeedingProfile
+PositionActionsPolicy
 PositionAssignment
 PositionDrawLink
 PositionValue
@@ -772,8 +787,12 @@ PracticeRegistrationStatusUnion
 PreviewImplementation
 PreviewParams
 PrivatePreviewEngine
+PredictionAnchor
+PredictionModel
+PrintPolicy
 PrizeMoney
 PrizeMoneyAward
+ProgressionPolicy
 ProposalChange
 PublicParticipant
 PublicParticipantDocument
@@ -970,12 +989,16 @@ ScoringEngine
 ScoringEngineOptions
 ScoringEngineSupplementaryState
 ScoringMatchUp
+ScoringMatchUpFormatDefinition
 ScoringMethod
 ScoringMethodEnum
 ScoringPeriod
 ScoringPhase
 ScoringPoint
+ScoringPolicy
 ScoringScore
+ScoringSequencePolicy
+ScoringStagePolicies
 ScoringType
 ScoringTypeEnum
 Season
@@ -1172,6 +1195,7 @@ VenueDayTimeline
 VenueId
 VenueProposal
 VenueTransitEntry
+VoluntaryConsolationPolicy
 WITHDRAWN
 WeekdayEnum
 WeekdayUnion
