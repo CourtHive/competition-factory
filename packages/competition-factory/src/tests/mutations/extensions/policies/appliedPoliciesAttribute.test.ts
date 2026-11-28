@@ -19,8 +19,7 @@ import { APPLIED_POLICIES } from '@Constants/extensionConstants';
  *
  * Tournament, Event, DrawDefinition and Structure hold their own policies as `appliedPolicies`. The legacy
  * `appliedPolicies` extension is still read when an element has no attribute, and `migrateTournamentRecord` promotes it.
- * Writes follow the schema write mode: NATIVE writes the attribute and removes a stale extension, BRIDGE writes both,
- * LEGACY writes the extension only.
+ * Writes update the attribute and remove the legacy extension in every schema write mode.
  */
 
 const schema = JSON.parse(fs.readFileSync('./src/global/schema/tournament.schema.json', { encoding: 'utf8' }));
@@ -85,21 +84,21 @@ describe('writes, by schema write mode', () => {
     expect(extensionOf(record())).toBeUndefined();
   });
 
-  it('BRIDGE writes the attribute and mirrors the extension; LEGACY writes the extension only', () => {
-    mocksEngine.generateTournamentRecord({ setState: true });
-    setSchemaWriteMode(BRIDGE);
-    let result: any = tournamentEngine.attachPolicies({ policyDefinitions: scoring('bridge') });
-    expect(result.success).toEqual(true);
-    expect(record().appliedPolicies?.[POLICY_TYPE_SCORING]?.policyName).toEqual('bridge');
-    expect(extensionOf(record())?.value?.[POLICY_TYPE_SCORING]?.policyName).toEqual('bridge');
+  it.each([BRIDGE, LEGACY] as const)('%s attaches and removes policies on the attribute', (mode) => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord();
+    tournamentRecord.extensions = [{ name: APPLIED_POLICIES, value: scoring('stored') }];
+    tournamentEngine.setState(tournamentRecord);
+    setSchemaWriteMode(mode);
 
-    mocksEngine.generateTournamentRecord({ setState: true });
-    setSchemaWriteMode(LEGACY);
-    result = tournamentEngine.attachPolicies({ policyDefinitions: scoring('legacy') });
-    expect(result.success).toEqual(true);
-    expect(record().appliedPolicies).toBeUndefined();
-    expect(extensionOf(record())?.value?.[POLICY_TYPE_SCORING]?.policyName).toEqual('legacy');
-    expect(tournamentEngine.findPolicy({ policyType: POLICY_TYPE_SCORING }).policy?.policyName).toEqual('legacy');
+    expect(tournamentEngine.attachPolicies({ policyDefinitions: avoidance }).success).toBe(true);
+    expect(record().appliedPolicies?.[POLICY_TYPE_SCORING]?.policyName).toBe('stored');
+    expect(record().appliedPolicies?.[POLICY_TYPE_AVOIDANCE]).toBeDefined();
+    expect(extensionOf(record())).toBeUndefined();
+
+    expect(tournamentEngine.removePolicy({ policyType: POLICY_TYPE_AVOIDANCE }).success).toBe(true);
+    expect(record().appliedPolicies).toEqual(scoring('stored'));
+    expect(extensionOf(record())).toBeUndefined();
+    expect(tournamentEngine.findPolicy({ policyType: POLICY_TYPE_SCORING }).policy?.policyName).toBe('stored');
   });
 
   it('removePolicy removes from the attribute, and removes the attribute with its last policy', () => {
