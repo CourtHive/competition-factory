@@ -1,35 +1,7 @@
 {
   "availability": {
-    "adjacentBlockEvaluator.evaluate": {
-      "param:keys": 1
-    },
-    "applyAvailabilityToTournamentRecord": {
-      "param:keys": 1,
-      "ret:any": 1
-    },
-    "blockDurationEvaluator.evaluate": {
-      "param:keys": 1
-    },
-    "courtOverlapEvaluator.evaluate": {
-      "param:keys": 1
-    },
-    "createFollowByEvaluator": {
-      "param:any": 1
-    },
-    "dayBoundaryEvaluator.evaluate": {
-      "param:keys": 1
-    },
     "defaultEvaluators.concat": {
       "param:index": 1
-    },
-    "lightingEvaluator.evaluate": {
-      "param:keys": 1
-    },
-    "maintenanceWindowEvaluator.evaluate": {
-      "param:keys": 1
-    },
-    "matchWindowEvaluator.evaluate": {
-      "param:keys": 1
     }
   },
   "engine": {
@@ -53,8 +25,7 @@
       "ret:keys": 1
     },
     "addCourt": {
-      "param:keys": 1,
-      "ret:keys": 1
+      "param:keys": 1
     },
     "addCourtGridBooking": {
       "ret:keys": 1
@@ -143,9 +114,6 @@
       "param:index": 1,
       "ret:keys": 1
     },
-    "aggregateDeciderSetNumber": {
-      "param:index": 1
-    },
     "allCompetitionMatchUps": {
       "param:index": 1,
       "ret:index": 6
@@ -218,9 +186,6 @@
     "attachConsolationStructures": {
       "param:index": 1
     },
-    "attachFlightProfile": {
-      "ret:keys": 1
-    },
     "attachPlayoffStructures": {
       "param:index": 1
     },
@@ -291,9 +256,6 @@
     "checkOutParticipant": {
       "param:index": 1
     },
-    "checkScoreHasValue": {
-      "param:index": 1
-    },
     "checkSetIsComplete": {
       "param:keys": 2
     },
@@ -327,7 +289,7 @@
       "fallback": 1
     },
     "copyTournamentRecord": {
-      "ret:keys": 5
+      "ret:keys": 3
     },
     "courtDayKey": {
       "fallback": 1
@@ -443,15 +405,12 @@
       "param:index": 1,
       "ret:index": 3
     },
-    "finalSetGoverns": {
-      "param:index": 1
-    },
     "findBlocksContainingTime": {
       "fallback": 1
     },
     "findDrawDefinition": {
       "param:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "findExtension": {
       "param:index": 2
@@ -641,9 +600,6 @@
       "param:index": 2,
       "ret:index": 1
     },
-    "getCourts": {
-      "ret:keys": 1
-    },
     "getDevContext": {
       "param:index": 1,
       "ret:index": 1
@@ -780,9 +736,6 @@
     "getMatchUpUpset": {
       "param:index": 1
     },
-    "getMaxEntryPosition": {
-      "param:index": 1
-    },
     "getModifiedMatchUpFormatTiming": {
       "ret:keys": 1
     },
@@ -853,9 +806,6 @@
     "getPolicyDefinitions": {
       "ret:index": 4
     },
-    "getPositionsPlayedOff": {
-      "ret:keys": 1
-    },
     "getPredictiveAccuracy": {
       "param:index": 1,
       "ret:index": 1,
@@ -876,9 +826,6 @@
     },
     "getQuickStats": {
       "param:index": 1
-    },
-    "getRandomQualifierList": {
-      "ret:keys": 1
     },
     "getRegistrationProfile": {
       "ret:keys": 1
@@ -994,7 +941,7 @@
     },
     "getTournamentPublishStatus": {
       "param:index": 1,
-      "ret:any": 1
+      "ret:index": 3
     },
     "getVenuesAndCourts": {
       "param:index": 1,
@@ -1039,9 +986,6 @@
     "intervalsOverlap": {
       "fallback": 1
     },
-    "isAggregateFormat": {
-      "param:index": 1
-    },
     "isEmbargoed": {
       "param:index": 1
     },
@@ -1053,10 +997,6 @@
     },
     "iterateDayTicks": {
       "fallback": 1
-    },
-    "keyValueScore": {
-      "param:index": 1,
-      "ret:keys": 8
     },
     "linkTournaments": {
       "param:index": 1
@@ -1121,7 +1061,7 @@
       "param:index": 1
     },
     "modifyTieFormat": {
-      "ret:keys": 2
+      "ret:keys": 1
     },
     "modifyTournamentRecord": {
       "param:index": 1,
@@ -1204,9 +1144,6 @@
       "param:index": 1
     },
     "queryOfficialRecord": {
-      "ret:keys": 1
-    },
-    "querySanctioningRecord": {
       "ret:keys": 1
     },
     "railsToDateAvailability": {
@@ -1416,12 +1353,6 @@
     "sortEdges": {
       "fallback": 1
     },
-    "stringify": {
-      "param:index": 1
-    },
-    "stringifyMatchUpFormat": {
-      "param:index": 1
-    },
     "substituteParticipant": {
       "param:index": 1
     },
@@ -1519,17 +1450,8 @@
     "validateSet": {
       "ret:keys": 1
     },
-    "validateSetScore": {
-      "param:index": 1
-    },
     "validateTieFormat": {
       "param:keys": 1
-    },
-    "validMatchUp": {
-      "param:index": 1
-    },
-    "validMatchUps": {
-      "param:index": 1
     },
     "venueDayKey": {
       "fallback": 1
@@ -1542,110 +1464,21 @@
     }
   },
   "tools": {
-    "allNumeric": {
-      "param:any": 1,
-      "ret:any": 1
-    },
     "attributeFilter": {
       "param:any": 1,
       "ret:any": 1
     },
     "buildFromSources": {
-      "param:keys": 1,
       "ret:index": 1
     },
     "buildTournamentRecord": {
-      "param:keys": 1,
-      "ret:any": 1
-    },
-    "chunkArray": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "chunkByNth": {
-      "ret:any": 1
-    },
-    "chunkSizeProfile": {
-      "ret:any": 1
-    },
-    "classifySource": {
-      "param:any": 1,
-      "ret:keys": 1
-    },
-    "constantToString": {
-      "param:any": 1,
-      "ret:any": 1
+      "ret:index": 1
     },
     "countValues": {
-      "param:any": 1,
       "ret:index": 1
     },
     "createMap": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "dateTime.addDays": {
-      "param:any": 1
-    },
-    "dateTime.addMinutesToTimeString": {
-      "param:any": 1
-    },
-    "dateTime.addWeek": {
-      "param:any": 1
-    },
-    "dateTime.convertTime": {
-      "param:any": 1
-    },
-    "dateTime.DateHHMM": {
-      "param:any": 1
-    },
-    "dateTime.extractDate": {
-      "param:any": 1
-    },
-    "dateTime.extractTime": {
-      "param:any": 1
-    },
-    "dateTime.formatDate": {
-      "param:any": 1
-    },
-    "dateTime.getDateByWeek": {
-      "param:any": 1
-    },
-    "dateTime.getIsoDateString": {
-      "param:any": 1
-    },
-    "dateTime.getUTCdateString": {
-      "param:any": 1
-    },
-    "dateTime.isDate": {
-      "param:any": 1
-    },
-    "dateTime.isISODateString": {
-      "param:any": 1
-    },
-    "dateTime.isTimeString": {
-      "param:any": 1
-    },
-    "dateTime.offsetDate": {
-      "param:any": 1
-    },
-    "dateTime.offsetTime": {
-      "param:any": 1
-    },
-    "dateTime.sameDay": {
-      "param:any": 1
-    },
-    "dateTime.timeStringMinutes": {
-      "param:any": 1
-    },
-    "dateTime.timeToDate": {
-      "param:any": 1
-    },
-    "dateTime.timeUTC": {
-      "param:any": 1
-    },
-    "dateTime.validTimeValue": {
-      "param:any": 1
+      "ret:index": 1
     },
     "definedAttributes": {
       "ret:any": 1
@@ -1656,23 +1489,8 @@
     "draws.validatePlayoffGroups": {
       "ret:index": 1
     },
-    "entries.getMaxEntryPosition": {
-      "param:any": 1
-    },
     "extractAttributes": {
-      "param:any": 1
-    },
-    "extractEventData": {
-      "param:any": 1,
-      "ret:keys": 4
-    },
-    "extractMatchUps": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "extractParticipants": {
-      "param:any": 1,
-      "ret:any": 1
+      "param:index": 1
     },
     "firstClassOrExtension": {
       "param:keys": 1,
@@ -1682,74 +1500,28 @@
       "param:any": 1,
       "ret:any": 1
     },
-    "formats.aggregateDeciderSetNumber": {
-      "param:any": 1
-    },
     "formats.compareTieFormats": {
       "param:keys": 1,
       "ret:keys": 6
-    },
-    "formats.finalSetGoverns": {
-      "param:any": 1
-    },
-    "formats.isAggregateFormat": {
-      "param:any": 1
     },
     "formats.parse": {
       "ret:keys": 2
     },
     "formats.stringify": {
-      "param:any": 1
+      "param:keys": 2
     },
     "formats.validateTieFormat": {
       "param:keys": 1
     },
-    "generateDateRange": {
-      "param:any": 1
-    },
-    "generateHashCode": {
-      "param:any": 1
-    },
-    "generateRange": {
-      "param:any": 1,
-      "ret:keys": 1
-    },
     "groupValues": {
-      "param:any": 1
+      "param:index": 1,
+      "ret:index": 1
     },
     "hasAttributeValues": {
-      "param:any": 1
+      "param:index": 1
     },
     "instanceCount": {
-      "param:any": 1,
       "ret:index": 2
-    },
-    "intersection": {
-      "param:any": 1,
-      "ret:keys": 1
-    },
-    "isConvertableInteger": {
-      "param:any": 1
-    },
-    "isNumeric": {
-      "param:any": 1
-    },
-    "isOdd": {
-      "param:any": 1
-    },
-    "isPowerOf2": {
-      "param:any": 1
-    },
-    "JSON2CSV": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "makeDeepCopy": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "matchUpChronologicalSort": {
-      "param:index": 6
     },
     "matchUps.analyzeMatchUp": {
       "param:any": 1,
@@ -1781,121 +1553,8 @@
     "matchUps.participantScheduledMatchUps": {
       "param:index": 1
     },
-    "matchUps.validMatchUp": {
-      "param:any": 1
-    },
-    "matchUps.validMatchUps": {
-      "param:any": 1
-    },
-    "matchUpScheduleSort": {
-      "param:any": 1
-    },
-    "nearestPowerOf2": {
-      "param:any": 1
-    },
-    "nextPowerOf2": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "noNulls": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "noNumeric": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "numericSort": {
-      "param:any": 1
-    },
-    "occurrences": {
-      "param:any": 1,
-      "ret:any": 1
-    },
     "officiating.queryOfficialRecord": {
       "ret:keys": 1
-    },
-    "overlap": {
-      "param:any": 1
-    },
-    "plainDate.addDays": {
-      "param:any": 1
-    },
-    "plainDate.addWeek": {
-      "param:any": 1
-    },
-    "plainDate.dateFromDay": {
-      "param:any": 1
-    },
-    "plainDate.dateStringDaysChange": {
-      "param:any": 1
-    },
-    "plainDate.extractDate": {
-      "param:any": 1
-    },
-    "plainDate.formatDate": {
-      "param:any": 1
-    },
-    "plainDate.generateDateRange": {
-      "param:any": 1
-    },
-    "plainDate.getDateByWeek": {
-      "param:any": 1
-    },
-    "plainDate.isISODateString": {
-      "param:any": 1
-    },
-    "plainDate.isValidDateString": {
-      "param:any": 1
-    },
-    "plainDate.localizeDate": {
-      "param:any": 1
-    },
-    "plainDate.sameDay": {
-      "param:any": 1
-    },
-    "plainDate.subtractWeek": {
-      "param:any": 1
-    },
-    "plainDate.weekdays": {
-      "param:any": 1
-    },
-    "plainTime.convertTime": {
-      "param:any": 1
-    },
-    "plainTime.dayMinutesToTimeString": {
-      "param:any": 1
-    },
-    "plainTime.extractTime": {
-      "param:any": 1
-    },
-    "plainTime.HHMMSS": {
-      "param:any": 1
-    },
-    "plainTime.isTimeString": {
-      "param:any": 1
-    },
-    "plainTime.militaryTime": {
-      "param:any": 1
-    },
-    "plainTime.regularTime": {
-      "param:any": 1
-    },
-    "plainTime.splitTime": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "plainTime.tidyTime": {
-      "param:any": 1
-    },
-    "plainTime.timeSort": {
-      "param:any": 1
-    },
-    "plainTime.timeStringMinutes": {
-      "param:any": 1
-    },
-    "plainTime.validTimeValue": {
-      "param:any": 1
     },
     "positionTargets": {
       "param:index": 1,
@@ -1910,14 +1569,6 @@
     },
     "publishing.isVisiblyPublished": {
       "param:index": 1
-    },
-    "randomMember": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "randomPop": {
-      "param:any": 1,
-      "ret:any": 1
     },
     "rankings.deriveRankingList": {
       "ret:index": 2
@@ -1950,18 +1601,12 @@
     "repairDrawLinks": {
       "param:index": 1
     },
-    "sanctioning.querySanctioningRecord": {
-      "ret:keys": 1
-    },
     "scoring.analyzeSet": {
       "param:any": 1,
       "ret:index": 1
     },
     "scoring.calculateMatchStatistics": {
       "ret:index": 1
-    },
-    "scoring.checkScoreHasValue": {
-      "param:any": 1
     },
     "scoring.checkSetIsComplete": {
       "param:keys": 2
@@ -1977,10 +1622,6 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "scoring.keyValueScore": {
-      "param:any": 1,
-      "ret:keys": 8
-    },
     "scoring.parseCSV": {
       "ret:index": 1
     },
@@ -1993,9 +1634,6 @@
     "scoring.validateMCPMatch": {
       "param:index": 1
     },
-    "scoring.validateSetScore": {
-      "param:any": 1
-    },
     "seasons.getSeasonAdvancement": {
       "param:index": 2
     },
@@ -2006,25 +1644,11 @@
       "param:index": 5,
       "ret:index": 2
     },
-    "shuffleArray": {
-      "param:any": 1,
-      "ret:keys": 1
-    },
-    "subSort": {
-      "param:any": 1
-    },
     "undefinedToNull": {
       "ret:any": 1
     },
-    "unique": {
-      "param:any": 1,
-      "ret:keys": 1
-    },
-    "UUID": {
-      "param:any": 1
-    },
     "visualizeScheduledMatchUps": {
-      "param:keys": 2
+      "param:index": 1
     }
   },
   "types": {
