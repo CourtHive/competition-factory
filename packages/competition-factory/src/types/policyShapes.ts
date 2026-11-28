@@ -232,7 +232,8 @@ export type AuditPolicy = {
 export type DisplayPolicy = Record<string, unknown>;
 
 /**
- * The print policy (`POLICY_TYPE_PRINT`), retired: `attachPolicies` refuses it and nothing reads it. Its keys were
+ * The print policy (`POLICY_TYPE_PRINT`): print composition settings, keyed by print type, that the printing
+ * application reads from an element's applied policies. The factory stores it and never reads it; its keys are
  * defined by the printing application.
  */
 export type PrintPolicy = Record<string, unknown>;
