@@ -132,6 +132,6 @@
   "src/tests/testHarness": 2,
   "src/tests/testHarness/exitPropagation": 6,
   "src/tools": 160,
-  "src/validators": 23,
+  "src/validators": 22,
   "src/validators/sanctioning": 2
 }
