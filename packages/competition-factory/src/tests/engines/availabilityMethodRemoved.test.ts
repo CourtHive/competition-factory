@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const method = 'todsAvailabilityToBlocks';
 const removal = {
-  error: METHOD_REMOVED,
+  error: { code: METHOD_REMOVED.code, message: expect.stringContaining('availability governor') },
   context: {
     method,
     replacement: 'dateAvailabilityToBlocks',
