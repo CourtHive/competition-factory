@@ -11,6 +11,7 @@
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, it, expect } from 'vitest';
 
 // constants
@@ -106,7 +107,7 @@ function validateTimedScore(matchUp) {
     expect(total, `total points on ${matchUpId} set ${set.setNumber}`).toBeGreaterThan(14);
 
     // Upper bound: generous ceiling at 4× the expected total
-    const expectedTotal = minutes * 2.5;
+    const expectedTotal = defined(minutes, 'timed set minutes') * 2.5;
     expect(total, `total points ceiling on ${matchUpId} set ${set.setNumber}`).toBeLessThan(expectedTotal * 4);
 
     // Timed sets never produce tiebreak scores
@@ -220,17 +221,18 @@ describe('INTENNSE TEAM timed format completion', () => {
     if (!parsed) return;
 
     const { bestOf, setFormat } = parsed;
+    const setTo = defined(setFormat?.setTo);
 
     for (const m of completed) {
       const { sets } = m.score;
       expect(sets.length).toBeGreaterThanOrEqual(2);
-      expect(sets.length).toBeLessThanOrEqual(bestOf!);
+      expect(sets.length).toBeLessThanOrEqual(defined(bestOf));
 
       for (const set of sets) {
         // Game-based scores: winner reaches setTo (6) or setTo+1 (7 with tiebreak)
         const high = Math.max(set.side1Score, set.side2Score);
-        expect(high).toBeGreaterThanOrEqual(setFormat!.setTo);
-        expect(high).toBeLessThanOrEqual(setFormat!.setTo + 1);
+        expect(high).toBeGreaterThanOrEqual(setTo);
+        expect(high).toBeLessThanOrEqual(setTo + 1);
 
         // No raw point totals > 14 (which timed sets would produce)
         expect(set.side1Score + set.side2Score).toBeLessThanOrEqual(14);
