@@ -20,7 +20,7 @@ test.each([2, 4, 8, 16])('avoidance policies based on extension values', (cohort
   const cohorts = chunkArray(tournamentRecord.participants, cohortsCount);
   cohorts.forEach((cohort, i) => {
     for (const participant of cohort) {
-      participant.person.extensions = [{ name: 'avoidance', value: { code: `A-${i}` } }];
+      defined(participant.person).extensions = [{ name: 'avoidance', value: { code: `A-${i}` } }];
     }
   });
 

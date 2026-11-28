@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import competitionEngine from '@Engines/syncEngine';
 import { addDays } from '@Tools/dateTime';
@@ -125,7 +126,8 @@ it('can filter out rounds which are not relevant to specified venueId', () => {
   expect(result.excludedRounds.length).toEqual(0);
   expect(result.rounds.length).toEqual(3);
 
-  const { startDate, endDate } = tournamentRecord;
+  const startDate = defined(tournamentRecord.startDate, 'startDate');
+  const endDate = defined(tournamentRecord.endDate, 'endDate');
   const dateBefore = addDays(startDate, -1);
   const dateAfter = addDays(endDate, 1);
 

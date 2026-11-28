@@ -10,7 +10,8 @@ import { FACTORY } from '@Constants/extensionConstants';
 
 test('setting deepCopy option to false will allow source objects to be modified', async () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord();
-  const { startDate, endDate } = tournamentRecord;
+  const startDate = defined(tournamentRecord.startDate, 'startDate');
+  const endDate = defined(tournamentRecord.endDate, 'endDate');
 
   expect(tournamentRecord.extensions).toBeUndefined();
   tournamentEngine.setState(tournamentRecord, false);

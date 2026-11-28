@@ -52,7 +52,7 @@ type GenerateFlightProfileArgs = {
 
 export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   flightProfile?: FlightProfile;
-  splitEntries?: Entry[][];
+  splitEntries?: (Entry | ScaledEntry)[][];
   success?: boolean;
   error?: ErrorType;
 } {

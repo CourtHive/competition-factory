@@ -1,5 +1,5 @@
-import { findVenue, publicFindVenue } from '@Query/venues/findVenue';
 import { defined } from '@Tests/helpers/defined';
+import { findVenue, publicFindVenue } from '@Query/venues/findVenue';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
