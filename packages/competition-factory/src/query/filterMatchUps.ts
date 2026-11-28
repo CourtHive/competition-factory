@@ -218,7 +218,7 @@ function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCo
     const { courtId } = matchUpAssignedCourtId({ matchUp });
     const { allocatedCourts } = matchUpAllocatedCourts({ matchUp });
     const allocatedCourtIds = allocatedCourts?.map(({ courtId }) => courtId);
-    if (!targetCourtIds.filter(Boolean).includes(courtId) || allocatedCourtIds?.includes(courtId)) {
+    if (!targetCourtIds.filter(Boolean).includes(courtId as string) || allocatedCourtIds?.includes(courtId as string)) {
       return false;
     }
   }

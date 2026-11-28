@@ -49,7 +49,7 @@ function processVenue({
   courts: HydratedCourt[];
 }) {
   if (!uniqueVenueIds.includes(venue.venueId)) {
-    venues.push(makeDeepCopy(venue, convertExtensions, true));
+    venues.push(makeDeepCopy(venue, convertExtensions, true) as HydratedVenue);
     uniqueVenueIds.push(venue.venueId);
   }
   for (const court of venue.courts ?? []) {
@@ -130,7 +130,7 @@ export function getTournamentVenuesAndCourts({
 } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORDS };
 
-  const venues = makeDeepCopy(tournamentRecord.venues ?? [], convertExtensions)
+  const venues = (makeDeepCopy(tournamentRecord.venues ?? [], convertExtensions) as HydratedVenue[])
     .filter((venue) => {
       if (!ignoreDisabled) return venue;
       const disabledValue = firstClassOrExtension({ element: venue, attribute: 'disabled', name: DISABLED });

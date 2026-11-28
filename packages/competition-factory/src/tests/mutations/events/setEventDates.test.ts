@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import tournamentEngineSync from '@Engines/syncEngine';
 import { dateStringDaysChange } from '@Tools/dateTime';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -20,7 +21,8 @@ test.each([tournamentEngineSync])('can modify event.startDate and event.endDate'
   });
   expect(success).toEqual(true);
 
-  const { startDate, endDate } = tournamentRecord;
+  const startDate = defined(tournamentRecord.startDate, 'startDate');
+  const endDate = defined(tournamentRecord.endDate, 'endDate');
   expect(eventStartDate).toEqual(startDate);
   expect(eventEndDate).toEqual(endDate);
 
@@ -80,7 +82,8 @@ test.each([tournamentEngineSync])(
     });
     expect(success).toEqual(true);
 
-    const { startDate, endDate } = tournamentRecord;
+    const startDate = defined(tournamentRecord.startDate, 'startDate');
+    const endDate = defined(tournamentRecord.endDate, 'endDate');
     expect(eventStartDate).toEqual(startDate);
     expect(eventEndDate).toEqual(endDate);
 

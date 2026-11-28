@@ -1,6 +1,5 @@
 import { defined } from '@Tests/helpers/defined';
 import { addMatchUpScheduledDate } from '@Mutate/matchUps/schedule/scheduleItems/addMatchUpScheduledDate';
-import { defined } from '@Tests/helpers/defined';
 import { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDetails';
 import { resetMatchUpTimeItems } from '@Mutate/timeItems/matchUps/matchUpTimeItems';
 import { addMatchUpScheduledTime } from '@Mutate/matchUps/schedule/scheduledTime';

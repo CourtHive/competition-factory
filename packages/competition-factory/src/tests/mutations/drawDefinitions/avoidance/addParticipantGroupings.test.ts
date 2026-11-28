@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { addParticipantGroupings } from '@Query/drawDefinition/avoidance/addParticipantGroupings';
 import { expect, test } from 'vitest';
 
@@ -33,11 +34,11 @@ test('memberships are listed in the order the containers appear', () => {
   ]);
 
   expect(byId.i1.teamParticipantIds).toEqual(['t2', 't1']);
-  expect(byId.i1.teams.map(({ participantId }) => participantId)).toEqual(['t2', 't1']);
+  expect(defined(byId.i1.teams).map(({ participantId }) => participantId)).toEqual(['t2', 't1']);
   expect(byId.i1.pairParticipantIds).toEqual(['p2', 'p1']);
   expect(byId.i1.groupParticipantIds).toEqual(['g1']);
   expect(byId.i2.teamParticipantIds).toEqual(['t1']);
-  expect(byId.i2.groups.map(({ participantId }) => participantId)).toEqual(['g1']);
+  expect(defined(byId.i2.groups).map(({ participantId }) => participantId)).toEqual(['g1']);
   // groupInfo holds teams only, keyed in first-seen order
   expect(Object.keys(groupInfo)).toEqual(['t2', 't1']);
 });
@@ -60,7 +61,7 @@ test('two container objects with the same participantId count once, the first on
   const second = { ...container(TEAM, 't1', ['i1']), participantName: 'Second' };
   const { byId, groupInfo } = groupingsFor([individual('i1'), first, second]);
   expect(byId.i1.teamParticipantIds).toEqual(['t1']);
-  expect(byId.i1.teams.map(({ participantName }) => participantName)).toEqual(['First']);
+  expect(defined(byId.i1.teams).map(({ participantName }) => participantName)).toEqual(['First']);
   expect(groupInfo.t1.participantName).toEqual('First');
 });
 

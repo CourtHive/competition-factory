@@ -13,7 +13,7 @@ import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { FEMALE, MALE, MIXED } from '@Constants/genderConstants';
-import type { DrawTypeUnion } from '@Types/tournamentTypes';
+import type { DrawTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 
 const displayAggregateResults = false;
@@ -254,7 +254,7 @@ it.each(scenarios.slice(1))('can aggregate team scores across SINGLES/DOUBLES ev
     expect(result.success).toBe(true);
 
     tournamentEngine.setState(
-      defined('tournamentRecord' in result ? result.tournamentRecord : undefined, 'tournamentRecord'),
+      defined('tournamentRecord' in result ? (result.tournamentRecord as Tournament) : undefined, 'tournamentRecord'),
     );
   });
 

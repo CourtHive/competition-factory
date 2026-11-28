@@ -1,6 +1,5 @@
 import { defined } from '@Tests/helpers/defined';
 import { verifyMatchUps, verifySideNumbers } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
-import { defined } from '@Tests/helpers/defined';
 import { verifyStructure } from '@Tests/mutations/drawDefinitions/primitives/verifyStructure';
 import { getParticipantIdMatchUps } from '@Query/drawDefinition/participantIdMatchUps';
 import { generateRange, instanceCount, unique } from '@Tools/arrays';

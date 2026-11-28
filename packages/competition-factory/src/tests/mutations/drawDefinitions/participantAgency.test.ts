@@ -1,6 +1,5 @@
 import { defined } from '@Tests/helpers/defined';
 import { resolveDrawPositions } from '@Helpers/positioning/drawPositionsResolver';
-import { defined } from '@Tests/helpers/defined';
 import { getDrawPosition, getParticipantId } from '@Functions/global/extractors';
 import { generateRange, randomPop, unique } from '@Tools/arrays';
 import mocksEngine from '@Assemblies/engines/mock';
