@@ -103,8 +103,7 @@
       "param:index": 1
     },
     "addParticipant": {
-      "param:index": 1,
-      "param:keys": 1
+      "param:index": 1
     },
     "addParticipantExtension": {
       "param:index": 1
@@ -260,7 +259,6 @@
     },
     "bulkRescheduleMatchUps": {
       "param:index": 1,
-      "param:keys": 1,
       "ret:index": 6
     },
     "bulkScheduleMatchUps": {
@@ -289,9 +287,6 @@
     },
     "checkInParticipant": {
       "param:index": 1
-    },
-    "checkMatchUpIsComplete": {
-      "param:keys": 1
     },
     "checkOutParticipant": {
       "param:index": 1
@@ -742,8 +737,7 @@
       "param:index": 1
     },
     "getMatchUpContextIds": {
-      "param:keys": 1,
-      "ret:keys": 4
+      "param:index": 1
     },
     "getMatchUpDailyLimits": {
       "param:index": 1,
@@ -769,7 +763,7 @@
       "param:index": 1
     },
     "getMatchUpRatingDelta": {
-      "param:keys": 1
+      "param:index": 1
     },
     "getMatchUpReadiness": {
       "param:index": 1
@@ -786,8 +780,7 @@
       "ret:keys": 1
     },
     "getMatchUpsToSchedule": {
-      "param:index": 2,
-      "param:keys": 1,
+      "param:index": 3,
       "ret:keys": 2
     },
     "getMatchUpUpset": {
@@ -1144,7 +1137,7 @@
       "param:index": 1
     },
     "orderCollectionDefinitions": {
-      "param:keys": 1,
+      "param:index": 1,
       "ret:index": 6
     },
     "outcomePipeline": {
@@ -1381,7 +1374,6 @@
     },
     "setMatchUpState": {
       "param:index": 2,
-      "param:keys": 1,
       "ret:any": 1
     },
     "setMatchUpStatus": {
