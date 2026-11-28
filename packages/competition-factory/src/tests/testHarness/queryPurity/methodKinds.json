@@ -757,6 +757,7 @@
   "tallyParticipantResults": "query",
   "tieFormatGenderValidityCheck": "query",
   "timeInsideBlock": "query",
+  "todsAvailabilityToBlocks": "engine",
   "toggleParticipantCheckInState": "mutation",
   "toStatObjects": "query",
   "tournamentMatchUps": "query",

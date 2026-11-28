@@ -4,6 +4,7 @@ import { setClock, setCompetitionClock, type CompetitionTimeProvider } from '@To
 import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFootprint';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
+import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
 import {
@@ -50,6 +51,11 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
     });
+  engine.todsAvailabilityToBlocks = () => {
+    const result = availabilityMethodRemoved();
+    processResult(engine, result);
+    return result;
+  };
   engine.version = () => factoryVersion();
   engine.reset = () => {
     setTournamentRecords({});

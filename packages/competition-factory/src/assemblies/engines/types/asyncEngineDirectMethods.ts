@@ -36,5 +36,6 @@ export type AsyncEngineDirectMethod =
   | 'setTournamentId'
   | 'setTournamentRecord'
   | 'stampScope'
+  | 'todsAvailabilityToBlocks'
   | 'version'
   | 'waitFor';
