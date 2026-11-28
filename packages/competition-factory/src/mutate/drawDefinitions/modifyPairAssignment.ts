@@ -85,7 +85,7 @@ export function modifyPairAssignment(params): ResultType & {
   // if no existing pair participant, add new pair participant
   let newPairParticipantId;
   if (!existingPairParticipant) {
-    const newPairParticipant = {
+    const newPairParticipant: Parameters<typeof addParticipant>[0]['participant'] = {
       participantId: uuids?.pop(),
       participantRole: COMPETITOR,
       individualParticipantIds,

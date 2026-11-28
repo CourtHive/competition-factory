@@ -2,7 +2,7 @@ import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP, ErrorType } from '@Constants/errorConditionConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 
-type CheckMatchUpIsCompleteArgs = { matchUp?: any };
+type CheckMatchUpIsCompleteArgs = { matchUp?: Partial<MatchUp> };
 
 /** `true` or the winningSide when the matchUp is complete; the refusal when no matchUp is given. */
 type MatchUpCompleteResult = { error: ErrorType } | boolean | number | undefined;
@@ -33,7 +33,7 @@ type MatchUpCompleteResult = { error: ErrorType } | boolean | number | undefined
  */
 export function checkMatchUpIsComplete({ matchUp }: CheckMatchUpIsCompleteArgs): MatchUpCompleteResult {
   if (typeof matchUp !== 'object' || matchUp === null || !matchUp.matchUpId) return { error: MISSING_MATCHUP };
-  return completedMatchUpStatuses.includes(matchUp.matchUpStatus) || matchUp.winningSide;
+  return (completedMatchUpStatuses as (string | undefined)[]).includes(matchUp.matchUpStatus) || matchUp.winningSide;
 }
 
 /**
