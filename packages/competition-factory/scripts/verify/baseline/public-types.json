@@ -320,6 +320,9 @@
       "param:index": 1,
       "ret:any": 1
     },
+    "dateAvailabilityToBlocks": {
+      "fallback": 1
+    },
     "deleteCourt": {
       "param:index": 1
     },
@@ -1364,9 +1367,6 @@
       "ret:keys": 2
     },
     "timeInsideBlock": {
-      "fallback": 1
-    },
-    "todsAvailabilityToBlocks": {
       "fallback": 1
     },
     "toggleParticipantCheckInState": {

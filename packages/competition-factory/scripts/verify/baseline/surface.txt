@@ -55,8 +55,8 @@ AvailabilityCourt
 AvailabilityEngine
 AvailabilityPayload
 AvailabilityTimeAway
-AvoidancePolicy
 AvailabilityVenue
+AvoidancePolicy
 AwardProfile
 AwardProfileScope
 BLOCK_TYPES
@@ -116,6 +116,7 @@ CONFLICT_ORGANISATION
 CONFLICT_SAME_PERSON
 CONFLICT_SHARED_GROUPING
 CONFLICT_WARN
+CONTRADICTORY_POSITION_ACTION
 COURT_EXISTS
 COURT_NOT_FOUND
 CalculatedStat
