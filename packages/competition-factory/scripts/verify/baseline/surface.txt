@@ -114,6 +114,7 @@ CONFLICT_ORGANISATION
 CONFLICT_SAME_PERSON
 CONFLICT_SHARED_GROUPING
 CONFLICT_WARN
+CONTRADICTORY_POSITION_ACTION
 COURT_EXISTS
 COURT_NOT_FOUND
 CalculatedStat
@@ -227,7 +228,6 @@ Directives
 DisciplineEnum
 DisciplineProfile
 DisciplineUnion
-DisplayPolicy
 DistributionBin
 DistributionGap
 DocumentLink

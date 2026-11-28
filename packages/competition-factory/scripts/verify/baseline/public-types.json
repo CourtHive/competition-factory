@@ -554,7 +554,7 @@
       "ret:index": 6
     },
     "getAppliedPolicies": {
-      "ret:index": 4
+      "ret:index": 3
     },
     "getAvailableReports": {
       "ret:keys": 1
@@ -804,7 +804,7 @@
       "ret:index": 1
     },
     "getPolicyDefinitions": {
-      "ret:index": 4
+      "ret:index": 3
     },
     "getPredictiveAccuracy": {
       "param:index": 1,
@@ -1596,7 +1596,7 @@
       "param:any": 1
     },
     "reduceRecordToFootprint": {
-      "ret:index": 7
+      "ret:index": 6
     },
     "repairDrawLinks": {
       "param:index": 1
@@ -1695,9 +1695,6 @@
       "type:index": 2
     },
     "DelegatedOutcome": {
-      "type:index": 1
-    },
-    "DisplayPolicy": {
       "type:index": 1
     },
     "DraftState": {
@@ -1825,7 +1822,7 @@
       "type:index": 1
     },
     "PolicyDefinitions": {
-      "type:index": 4
+      "type:index": 3
     },
     "PolicySeedingProfile": {
       "type:index": 1
