@@ -612,9 +612,9 @@ MappedMatchUps
 MappedParticipant
 MatchStatistics
 MatchUp
+MatchUpActionsPolicy
 MatchUpContextIds
 MatchUpDependencies
-MatchUpActionsPolicy
 MatchUpFilters
 MatchUpFinishingPositionRange
 MatchUpHistory
@@ -784,12 +784,12 @@ PostEventRequirement
 PracticeRegistration
 PracticeRegistrationStatusEnum
 PracticeRegistrationStatusUnion
-PreviewImplementation
-PreviewParams
-PrivatePreviewEngine
 PredictionAnchor
 PredictionModel
+PreviewImplementation
+PreviewParams
 PrintPolicy
+PrivatePreviewEngine
 PrizeMoney
 PrizeMoneyAward
 ProgressionPolicy
