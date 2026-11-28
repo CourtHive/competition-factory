@@ -511,7 +511,7 @@
       "param:keys": 1
     },
     "generateDrawTypeAndModifyDrawDefinition": {
-      "param:index": 2,
+      "param:index": 1,
       "ret:index": 8
     },
     "generateEventWithDraw": {
@@ -590,18 +590,12 @@
     "getAllEventData": {
       "ret:index": 1
     },
-    "getAllowedDrawTypes": {
-      "ret:any": 1
-    },
-    "getAllowedMatchUpFormats": {
-      "ret:any": 1
-    },
     "getAllStructureMatchUps": {
       "param:index": 4,
       "ret:index": 6
     },
     "getAppliedPolicies": {
-      "ret:index": 3
+      "ret:index": 4
     },
     "getAvailableReports": {
       "ret:keys": 1
@@ -857,7 +851,7 @@
       "ret:index": 1
     },
     "getPolicyDefinitions": {
-      "ret:index": 3
+      "ret:index": 4
     },
     "getPositionsPlayedOff": {
       "ret:keys": 1
@@ -1951,7 +1945,7 @@
       "param:any": 1
     },
     "reduceRecordToFootprint": {
-      "ret:index": 6
+      "ret:index": 7
     },
     "repairDrawLinks": {
       "param:index": 1
@@ -2040,6 +2034,12 @@
     "AggregationRules": {
       "type:index": 1
     },
+    "AttributeFilterTemplate": {
+      "type:index": 1
+    },
+    "AuditPolicy": {
+      "type:index": 1
+    },
     "AvailabilityPayload": {
       "type:index": 1
     },
@@ -2051,6 +2051,9 @@
     },
     "CompetitionScheduleMatchUpsResult": {
       "type:index": 5
+    },
+    "CompetitiveBandsPolicy": {
+      "type:index": 1
     },
     "ComplianceItem": {
       "type:any": 1
@@ -2070,6 +2073,9 @@
     "DelegatedOutcome": {
       "type:index": 1
     },
+    "DisplayPolicy": {
+      "type:index": 1
+    },
     "DraftState": {
       "type:index": 1
     },
@@ -2080,6 +2086,9 @@
       "type:index": 1
     },
     "DrawMaticArgs": {
+      "type:index": 1
+    },
+    "DrawsPolicy": {
       "type:index": 1
     },
     "EventDataResult": {
@@ -2170,6 +2179,9 @@
     "ParticipantMap": {
       "type:index": 1
     },
+    "ParticipantPolicy": {
+      "type:index": 1
+    },
     "ParticipantsProfile": {
       "type:index": 2
     },
@@ -2185,8 +2197,11 @@
     "PlayoffAttributes": {
       "type:index": 2
     },
+    "PolicyAttribute": {
+      "type:index": 1
+    },
     "PolicyDefinitions": {
-      "type:index": 3
+      "type:index": 4
     },
     "PolicySeedingProfile": {
       "type:index": 1
@@ -2195,6 +2210,9 @@
       "type:index": 1
     },
     "PositionValueObject": {
+      "type:index": 1
+    },
+    "PrintPolicy": {
       "type:index": 1
     },
     "ProposalChange": {
@@ -2257,6 +2275,12 @@
     },
     "ScheduleTiming": {
       "type:index": 2
+    },
+    "ScoringPolicy": {
+      "type:index": 2
+    },
+    "ScoringStagePolicies": {
+      "type:index": 1
     },
     "Season": {
       "type:index": 1
