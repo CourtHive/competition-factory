@@ -51,6 +51,7 @@ AuditPolicy
 AuthorityRoleEnum
 AuthorityRoleUnion
 Availability
+AvailabilityCourt
 AvailabilityEngine
 AvailabilityPayload
 AvailabilityTimeAway
@@ -1126,7 +1127,6 @@ TimedRotatingPartnerVariant
 TimeoutRules
 TimeoutScope
 TimerProfile
-TodsCourt
 Topic
 TopicPayloadMap
 Tournament
