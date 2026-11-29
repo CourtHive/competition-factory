@@ -6,8 +6,7 @@
   },
   "engine": {
     "abandonTournamentMatchUps": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "addAdHocMatchUps": {
       "param:keys": 1
@@ -365,8 +364,7 @@
       "param:index": 1
     },
     "enableTieAutoCalc": {
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "enableVenues": {
       "param:index": 1
@@ -1197,9 +1195,6 @@
       "param:index": 1,
       "ret:index": 6
     },
-    "removeMatchUpOutcome": {
-      "ret:keys": 1
-    },
     "removeMatchUpScorekeeper": {
       "param:index": 1
     },
@@ -1308,8 +1303,7 @@
       "ret:any": 1
     },
     "setMatchUpStatus": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "setOrderOfFinish": {
       "param:index": 1
