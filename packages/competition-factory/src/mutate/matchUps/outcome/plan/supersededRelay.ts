@@ -136,6 +136,7 @@ export function supersededOwnRelayConvergence(
   )
     return undefined;
   return {
+    directLoserSeat: after.view.targets.directLoserSeat,
     matchUpId: landing.matchUpId,
     sideNumber,
     matchUpStatus,

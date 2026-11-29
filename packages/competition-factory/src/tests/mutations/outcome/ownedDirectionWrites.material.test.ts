@@ -1,6 +1,7 @@
 import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 import {
   STANDALONE_INDIRECT_CLEARS,
@@ -199,7 +200,8 @@ describe('C15 superseded own relay material and notice contracts', () => {
     (_label, scenario, mode) => {
       const actual = play(mode, scenario);
       expect(actual.results.every((result: any) => result.success)).toEqual(true);
-      const before = consolationRecord(actual.recordBefore)[0].matchUps;
+      const [structure] = consolationRecord(actual.recordBefore);
+      const before = structure.matchUps;
       const after = consolationRecord(actual.record)[0].matchUps;
       const at = (list: any[], roundNumber: number, roundPosition: number) =>
         list.find((matchUp: any) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition);
@@ -213,7 +215,9 @@ describe('C15 superseded own relay material and notice contracts', () => {
         producer.matchUpStatus === DOUBLE_DEFAULT && scenario.steps[0].outcome.matchUpStatus === DEFAULTED;
       const producedStatus = isDefault ? DEFAULTED : WALKOVER;
       const doubleStatus = isDefault ? DOUBLE_DEFAULT : DOUBLE_WALKOVER;
-      expect(targetBefore.sideExitProvenance?.[producedSide]?.sourceMatchUpId).toEqual(producer.matchUpId);
+      expect(relay.winnerMatchUpId).toBe(target.matchUpId);
+      const relayKey = JSON.stringify(['winner', structure.structureId, relay.matchUpId]);
+      expect(targetBefore.sideExitProvenance?.[relayKey]?.sourceMatchUpId).toEqual(producer.matchUpId);
       expect(relay.matchUpStatus).toEqual(doubleStatus);
       expect(relay.score).toEqual({ scoreStringSide1: '', scoreStringSide2: '' });
       expect(relay.schedule.scoredTime).toEqual('2026-10-25T00:01:00.000Z');
@@ -224,12 +228,14 @@ describe('C15 superseded own relay material and notice contracts', () => {
       expect(target).not.toHaveProperty('matchUpStatusCodes');
       expect(target.schedule ?? {}).not.toHaveProperty('scoredTime');
       expect(target.sideExitProvenance).toEqual({
-        [producedSide]: {
+        [relayKey]: {
           matchUpStatus: producedStatus,
           previousMatchUpStatus: doubleStatus,
           sourceMatchUpId: relay.matchUpId,
         },
       });
+      const projected = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: target.matchUpId }).matchUp;
+      expect(projected.sideExitProvenance).toEqual({ [producedSide]: target.sideExitProvenance[relayKey] });
       expect(at(after, 4, mirrored ? 1 : 2)).toEqual(at(before, 4, mirrored ? 1 : 2));
       expect(at(after, 2, mirrored ? 1 : 4)).toEqual(at(before, 2, mirrored ? 1 : 4));
       expect(actual.v1Writes).toEqual(mode === OUTCOME_PIPELINE_V1 ? 2 : 0);

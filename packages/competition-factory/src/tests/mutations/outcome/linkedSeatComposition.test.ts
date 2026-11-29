@@ -11,8 +11,9 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, SideExitProvenanceEntry, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { PlanArgs } from '@Mutate/matchUps/outcome/types';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
@@ -378,8 +379,16 @@ function clearScoredTimes(record: Tournament) {
 function addChildEvidence(draw: DrawDefinition, matchUpId: string, evidence: Recipe['childEvidence']) {
   const south = draw.structures!.find((structure) => structure.structureName === 'South')!;
   const child = matchUpsOf(south)![0];
-  expect(child.sideExitProvenance?.[1]).toBeDefined();
-  child.sideExitProvenance![2] =
+  const matches = tournamentEngine.allDrawMatchUps({ drawId: draw.drawId, inContext: true }).matchUps;
+  const donors = matches
+    .filter((m) => m.structureName === 'West' && m.loserMatchUpId === child.matchUpId)
+    .sort((a, b) => a.roundPosition! - b.roundPosition!);
+  expect(donors.map((m) => m.roundPosition)).toEqual([1, 2]);
+  const [firstKey, secondKey] = donors.map((m) => JSON.stringify(['loser', m.structureId, m.matchUpId]));
+  const view = matches.find((m) => m.matchUpId === child.matchUpId)!;
+  expect(view.sideExitProvenance?.[1]).toBeDefined();
+  expect(child.sideExitProvenance).toEqual({ [firstKey]: view.sideExitProvenance![1] });
+  child.sideExitProvenance![secondKey] =
     evidence === 'arrival'
       ? { previousMatchUpStatus: WALKOVER, sourceMatchUpId: matchUpId }
       : {
@@ -395,6 +404,7 @@ function replay(
   mode: OutcomePipelineMode,
   prepared: ReturnType<typeof prepare>,
   failure: typeof observed.failure = '',
+  force = false,
 ) {
   observed.active = false;
   setOutcomePipeline('v1');
@@ -429,6 +439,7 @@ function replay(
     outcome: { matchUpStatus: prepared.outcomeStatus ?? DOUBLE_DEFAULT },
     allowChangePropagation: true,
     propagateExitStatus: prepared.carried,
+    ...(force ? { force } : {}),
   }) as any;
   return {
     result,
@@ -506,26 +517,79 @@ it('a nested child fold failure leaves the live draw unchanged and falls back as
   expect(observed.batches.some((batch) => batch.some((op) => op.op === 'setMatchUpBye'))).toBe(true);
 });
 
-it('a foreign stale origin is settled before the local carry can replay', () => {
+function foreignExitSetup(roundNumber: number, roundPosition: number) {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home in the larger'))![1]);
   const draw = prepared.record.events![0].drawDefinitions![0];
   const east = draw.structures!.find((structure) => structure.structureName === 'East')!;
   const matches = matchUpsOf(east)!;
-  const foreign = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 3)!;
+  const foreign = matches.find(
+    (matchUp) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition,
+  )!;
   const source = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 4)!;
   foreign.matchUpStatus = WALKOVER;
   foreign.winningSide = 2;
-  foreign.sideExitProvenance = {
-    1: { matchUpStatus: 'WALKOVER', previousMatchUpStatus: DOUBLE_DEFAULT, sourceMatchUpId: source.matchUpId },
+  const receipt: SideExitProvenanceEntry = {
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: DOUBLE_DEFAULT,
+    sourceMatchUpId: source.matchUpId,
   };
+  return { prepared, foreign, receipt, east, matches };
+}
+
+it('a foreign stale winner receipt is settled before the local carry can replay', () => {
+  const { prepared, foreign, receipt, east, matches } = foreignExitSetup(2, 2);
+  const feeder = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 3)!;
+  expect(feeder.winnerMatchUpId).toBe(foreign.matchUpId);
+  foreign.sideExitProvenance = { [JSON.stringify(['winner', east.structureId, feeder.matchUpId])]: receipt };
   const reference = replay('v1', prepared);
   expect(reference.result.success).toBe(true);
   const settled = JSON.parse(reference.record)
     .events[0].drawDefinitions[0].structures.flatMap((structure: any) => structure.matchUps)
-    .find((entry: any) => entry.matchUpId === foreign.matchUpId);
+    .find((matchUp: any) => matchUp.matchUpId === foreign.matchUpId);
   expect(settled.sideExitProvenance).toBeUndefined();
+  expect(reference.notices.length).toBeGreaterThan(0);
   expect(replay('v2', prepared)).toEqual({ ...reference, writes: 0 });
-  expect(observed.pure).toEqual([true]);
+  expect(replay('differential', prepared)).toEqual(reference);
+});
+
+it('a foreign positional receipt refuses a native carry atomically, and a forced carry preserves the untouched matchUp', () => {
+  const { prepared, foreign, receipt } = foreignExitSetup(1, 3);
+  const clean = structuredClone(prepared);
+  foreign.sideExitProvenance = { 1: receipt };
+  const refused = replay('v2', prepared);
+  expect(refused.result.error).toEqual(INVALID_VALUES);
+  expect(refused.result.info).toContain('unmigrated sideExitProvenance');
+  expect(refused.record).toBe(canonicalJson(prepared.record));
+  expect(refused.notices).toEqual([]);
+
+  const ordinary = replay('v2', clean);
+  expect(ordinary.result.success).toBe(true);
+  expect(ordinary.notices.length).toBeGreaterThan(0);
+  const reference = replay('v1', prepared, '', true);
+  for (const mode of ['v1', 'v2', 'differential'] as const) {
+    const forced = mode === 'v1' ? reference : replay(mode, prepared, '', true);
+    expect(forced.notices).toEqual(reference.notices);
+    expect(forced.result).toEqual(ordinary.result);
+    const noticeWithoutForeignReceipt = (notice: string) => {
+      const firstSpace = notice.indexOf(' ');
+      const payload = JSON.parse(notice.slice(firstSpace + 1), (_key, value) => {
+        if (value?.matchUpId === foreign.matchUpId && value.sideExitProvenance) {
+          expect(value.sideExitProvenance).toEqual(foreign.sideExitProvenance);
+          delete value.sideExitProvenance;
+        }
+        return value;
+      });
+      return [notice.slice(0, firstSpace), canonicalJson(payload)];
+    };
+    expect(forced.notices.map(noticeWithoutForeignReceipt)).toEqual(ordinary.notices.map(noticeWithoutForeignReceipt));
+    const record = JSON.parse(forced.record);
+    const untouched = record.events[0].drawDefinitions[0].structures
+      .flatMap((structure: any) => structure.matchUps)
+      .find((entry: any) => entry.matchUpId === foreign.matchUpId);
+    expect(untouched).toEqual(foreign);
+    delete untouched.sideExitProvenance;
+    expect(canonicalJson(record)).toBe(ordinary.record);
+  }
 });
 
 it.each([false, true])(
