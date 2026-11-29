@@ -1,12 +1,9 @@
 import { POLICY_TYPE_PRINT } from '@Constants/policyConstants';
 
-// Tournament-level print composition policy. The full shape is defined in
-// pdf-factory's CompositionConfig type (per print type) and resolved at
-// print time. The default is empty — no overrides applied — so the
-// provider-scoped policy from the server takes effect unchanged.
 /**
- * @deprecated Retired; removed in 8.0.0. `attachPolicies` refuses it (a policy name and no values), and pdf-factory
- * never reads `appliedPolicies.print`: it resolves print composition from its own `print` extension.
+ * @deprecated Retired in 8.0.0. This fixture contains only a policy name, so `attachPolicies` refuses it.
+ * A `print` policy with composition values can be attached to a tournament, event or draw.
+ * pdf-factory reads those values when it resolves the configuration for a print type.
  */
 export const POLICY_PRINT_DEFAULT = {
   [POLICY_TYPE_PRINT]: {
