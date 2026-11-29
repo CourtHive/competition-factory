@@ -1,18 +1,23 @@
-import { parseCategoryAgeDetails } from '@Helpers/categories/parseCategoryAgeDetails';
+import { parseCategoryAgeDetails, type CategoryAgeDetails } from '@Helpers/categories/parseCategoryAgeDetails';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { competitionUtcDate } from '@Tools/clock';
 import { isObject } from '@Tools/objects';
 import { isNumeric } from '@Tools/math';
 
-// constants
+// constants and types
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { ResultType } from '@Types/factoryTypes';
 
-export function validateCategory({ category }) {
-  if (!isObject(category)) return { error: INVALID_VALUES };
+function isCategoryObject(value: unknown): value is Record<string, unknown> {
+  return isObject(value);
+}
+
+export function validateCategory({ category }: { category?: unknown }): ResultType & CategoryAgeDetails {
+  if (!isCategoryObject(category)) return { error: INVALID_VALUES };
 
   // no tournament here, so the competition's UTC date, as the engine method resolves it without one
   const categoryDetails = parseCategoryAgeDetails({ category, today: () => ({ date: competitionUtcDate() }) });
-  if (categoryDetails.error) return { error: categoryDetails };
+  if (categoryDetails.error) return { error: categoryDetails.error };
 
   const { ratingMax, ratingMin } = category;
 
