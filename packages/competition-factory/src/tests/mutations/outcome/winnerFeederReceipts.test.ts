@@ -963,3 +963,61 @@ it('leaves an ordinary two-winner assignment and mismatched historical origins a
     [JSON.stringify(['winner', context.structureId, feeder.matchUpId])]: entries[2],
   });
 });
+
+it.each([true, false])(
+  'keeps the other stored receipt intact when a single winner side reverses (direct origin %s)',
+  (direct) => {
+    const relay = { ...context, matchUpId: 'relay', winnerMatchUpId: feeder.matchUpId };
+    const origin = { ...context, matchUpId: receipt.sourceMatchUpId, winnerMatchUpId: relay.matchUpId };
+    const history = { ...receipt, sourceMatchUpId: direct ? feeder.matchUpId : origin.matchUpId };
+    const otherKey = JSON.stringify(['winner', context.structureId, other.matchUpId]);
+    const originalOther = { previousMatchUpStatus: COMPLETED, sourceMatchUpId: 'independent-history' } as const;
+    const before = JSON.stringify(originalOther);
+    const provenance = { 1: history, [otherKey]: originalOther };
+    const keyed = keyWinnerFeederReceipt({
+      provenance,
+      receiver,
+      feeder,
+      sideNumber: 1,
+      structure: { ...structure, matchUps: [receiver, feeder, other, origin, relay] },
+    });
+    expect(keyed).toEqual({
+      [JSON.stringify(['winner', context.structureId, feeder.matchUpId])]: history,
+      [otherKey]: originalOther,
+    });
+    expect(keyed[otherKey]).toBe(originalOther);
+    expect(JSON.stringify(keyed[otherKey])).toBe(before);
+  },
+);
+
+it.each([
+  'missing origin',
+  'duplicate origin',
+  'cycle',
+  'origin passes through receiver',
+  'other donor also occupies the receiving seat',
+  'two pending sides',
+  'key already occupied',
+] as const)('leaves the proposed receipt unqualified for %s', (reason) => {
+  const origin = { ...context, matchUpId: receipt.sourceMatchUpId, winnerMatchUpId: feeder.matchUpId };
+  const companion = { ...other, drawPositions: [8] };
+  const members: HydratedMatchUp[] = [feeder, companion, receiver];
+  const provenance: SideExitProvenance = { 1: receipt };
+  if (reason !== 'missing origin') members.push(origin);
+  if (reason === 'duplicate origin') members.push({ ...origin });
+  if (reason === 'cycle') origin.winnerMatchUpId = origin.matchUpId;
+  if (reason === 'origin passes through receiver') origin.winnerMatchUpId = receiver.matchUpId;
+  if (reason === 'other donor also occupies the receiving seat') companion.drawPositions = [8, 21];
+  if (reason === 'two pending sides') provenance[2] = { sourceMatchUpId: other.matchUpId };
+  if (reason === 'key already occupied')
+    provenance[JSON.stringify(['winner', context.structureId, feeder.matchUpId])] = { sourceMatchUpId: 'existing' };
+  expect(
+    keyWinnerFeederReceipt({
+      provenance,
+      receiver,
+      feeder,
+      sideNumber: 1,
+      structure: { ...structure, matchUps: members },
+    }),
+  ).toBe(provenance);
+});

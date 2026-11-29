@@ -1,5 +1,5 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { matchUpsOf } from './structureMembers';
+import { matchUpsOf, structuresOf } from './structureMembers';
 
 import type { DrawDefinition, MatchUp, SideExitProvenance, Structure } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -43,10 +43,58 @@ export function keyWinnerFeederReceipt({
   const members = structure ? matchUpsOf(structure) : inContextMatchUps?.filter((m) => m.structureId === structureId);
   const domesticSide = structureId === receiver.structureId ? sideOfWinnerEdge(key, receiver, members) : undefined;
   const side = domesticSide ?? linkedFinalWinnerSide(key, receiver, drawDefinition);
-  if (side !== sideNumber) return provenance;
+  if (side !== sideNumber) {
+    const other = 3 - sideNumber;
+    if (side !== other || provenance[other] || provenance[key] || !entry.sourceMatchUpId) return provenance;
+    if (!provenSingleWinnerSeat(key, side, receiver, feeder, members, drawDefinition)) return provenance;
+    const history = inContextMatchUps ?? drawDefinition?.structures?.flatMap(structureMatches) ?? members;
+    if (!winnerPathReaches(history, entry.sourceMatchUpId, feeder.matchUpId, receiver.matchUpId)) return provenance;
+  }
   const current = { ...provenance, [key]: entry };
   delete current[sideNumber];
   return current;
+}
+
+/** A single reversed receipt must be witnessed on an occupied seat, with the other seat accounted for. */
+function provenSingleWinnerSeat(
+  key: string,
+  side: number,
+  receiver: HydratedMatchUp,
+  feeder: HydratedMatchUp,
+  members?: MatchUp[],
+  draw?: DrawDefinition,
+): boolean {
+  const seats = receiver.sides?.filter((s) => s.drawPosition);
+  if (seats?.length !== 2 || seats[0].drawPosition === seats[1].drawPosition) return false;
+  const incoming = members?.filter((m) => m.winnerMatchUpId === receiver.matchUpId);
+  if (feeder.structureId !== receiver.structureId || incoming?.length !== 2)
+    return linkedFinalWinnerSide(key, receiver, draw) === side;
+  if (incoming[0].matchUpId === incoming[1].matchUpId || !incoming.some((m) => m.matchUpId === feeder.matchUpId))
+    return false;
+  return incoming.every((donor) => {
+    const occupied = seats.filter((s) => s.drawPosition && donor.drawPositions?.includes(s.drawPosition));
+    return occupied.length === 1 && occupied[0].sideNumber === (donor.matchUpId === feeder.matchUpId ? side : 3 - side);
+  });
+}
+
+function structureMatches(structure: Structure): MatchUp[] {
+  return [...(matchUpsOf(structure) ?? []), ...(structuresOf(structure)?.flatMap(structureMatches) ?? [])];
+}
+
+/** A BYE can relay an earlier winner's exit. Every recorded winner edge from that origin must reach
+ * this feeder without crossing the receiver, repeating an ID, or matching multiple records. */
+function winnerPathReaches(matches: MatchUp[] | undefined, sourceId: string, feederId: string, receiverId: string) {
+  if (!matches) return false;
+  const visited = new Set<string>();
+  let current: string | undefined = sourceId;
+  while (current && !visited.has(current) && current !== receiverId) {
+    const found = matches.filter((m) => m.matchUpId === current);
+    if (found.length !== 1) return false;
+    if (current === feederId) return true;
+    visited.add(current);
+    current = found[0].winnerMatchUpId;
+  }
+  return false;
 }
 
 /** Two occupied seats can reverse while the double exit is settling. The historical origins stay put;
