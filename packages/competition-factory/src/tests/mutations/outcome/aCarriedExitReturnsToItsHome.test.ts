@@ -1,3 +1,4 @@
+import * as exitProvenance from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
   settleRederivedDoubleExit,
   settleRederivedDoubleExits,
@@ -23,7 +24,7 @@ import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import type { DrawDefinition, MatchUp, SideExitProvenanceEntry } from '@Types/tournamentTypes';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => engine.reset());
 
@@ -271,4 +272,26 @@ it('a linked carry belongs to its historical source and the participant on the l
   expect(() => refuseNonForwardAdvance(source, 'absent', inContextDrawMatchUps)).not.toThrow();
   expect(() => refuseNonForwardAdvance(source, source.matchUpId, inContextDrawMatchUps)).toThrow('same structure');
   expect(drawDefinition).toEqual(before);
+});
+
+it('bounds stale receipt reconciliation if a withdrawal returns without removing its claim', () => {
+  const { drawDefinition, matchUpsMap, stored, source, key } = returnedLoser();
+  stored.sideExitProvenance = {
+    [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+  };
+  const before = structuredClone(drawDefinition);
+  const limit = matchUpsMap.drawMatchUps.length + 1;
+  let attempts = 0;
+  const withdrawal = vi.spyOn(exitProvenance, 'withdrawProducedExits').mockImplementation(({ sourceMatchUpId }) => {
+    expect(sourceMatchUpId).toBe(source.matchUpId);
+    if (++attempts > limit) throw new Error('withdrawal exceeded the number of matches plus one');
+    return [];
+  });
+  try {
+    expect(reconcileStaleExitOrigins({ drawDefinition, matchUpsMap })).toBeUndefined();
+    expect(attempts).toBe(limit);
+    expect(drawDefinition).toEqual(before);
+  } finally {
+    withdrawal.mockRestore();
+  }
 });

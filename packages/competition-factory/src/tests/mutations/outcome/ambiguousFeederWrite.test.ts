@@ -136,3 +136,19 @@ it('withdrawing a BYE checks only the winners whose positions it clears', () => 
   expect(plannedProvenanceRefusal([targeted], stored, true)?.error).toEqual(INVALID_VALUES);
   expect(plannedProvenanceRefusal([targeted], stored, false)).toBeUndefined();
 });
+
+it('publishes no assignment notice for an absent structure in a notice-only plan', () => {
+  const { params } = bracket(false);
+  const draw = defined(engine.getEvent({ drawId: params.drawId }).drawDefinition, 'draw');
+  const before = structuredClone(draw);
+  const notices = captureNotices(() => {
+    const result = applyOwnedPlan({
+      shape: 'direction',
+      args: { drawDefinition: draw, request: { flags: { propagateRetirementAsExit: false } } },
+      ops: [{ op: 'announcePositionAssignments', structureId: 'absent-structure' }],
+    });
+    expect(result.success, JSON.stringify(result)).toBe(true);
+  });
+  expect(notices).toEqual([]);
+  expect(draw).toEqual(before);
+});

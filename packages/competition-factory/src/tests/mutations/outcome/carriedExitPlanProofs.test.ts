@@ -1,7 +1,10 @@
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { removeDoubleExit } from '@Mutate/drawDefinitions/matchUpGovernor/removeDoubleExit';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { pendingRelayedWinner } from '@Mutate/matchUps/outcome/plan/unwindSeats';
 import { unwoundPath } from '@Mutate/matchUps/outcome/plan/unwindPath';
-import { givenWinnerReason } from '@Mutate/matchUps/outcome/plan/givenWinner';
+import { givenWinnerReason, unwoundKeptOutOps } from '@Mutate/matchUps/outcome/plan/givenWinner';
 import { refreshedArrivalOps } from '@Mutate/matchUps/outcome/plan/exitCorrections';
 import {
   plannedWinnerReceipt,
@@ -229,4 +232,47 @@ it('does not repair an imported positional exit from a missing target or an unre
   expect(locate()).toEqual([]);
   stored.sideExitProvenance = { [target.awardedSide]: { ...entry, sourceMatchUpId: 'unknown' } };
   expect(locate()).toEqual([]);
+});
+
+it('propagates a missing round on an outgoing link before unwinding either target', () => {
+  const { drawDefinition, view, request } = firstRoundCarry();
+  const inContextDrawMatchUps = defined(view.inContextDrawMatchUps, 'matchups');
+  const matchUp = defined(
+    inContextDrawMatchUps.find((m) => m.matchUpId === request.matchUpId),
+    'source',
+  );
+  const targetData = positionTargets({ inContextDrawMatchUps, drawDefinition, matchUpId: matchUp.matchUpId });
+  expect(targetData.targetMatchUps?.winnerMatchUp?.matchUpId).toBe(matchUp.winnerMatchUpId);
+  const link = defined(
+    drawDefinition.links?.find((l) => l.linkType === 'LOSER' && l.source.structureId === matchUp.structureId),
+    'main loser link',
+  );
+  delete link.source.roundNumber;
+  const before = structuredClone(drawDefinition);
+  const result = removeDoubleExit({
+    matchUp,
+    targetData,
+    drawDefinition,
+    inContextDrawMatchUps,
+    matchUpsMap: getMatchUpsMap({ drawDefinition }),
+  });
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(drawDefinition).toEqual(before);
+});
+
+it('declines a conditioned unwind and a BYE reservation for a different receiving seat', () => {
+  const { drawDefinition, request, view, direction } = firstRoundCarry();
+  const loser = defined(direction?.loser, 'loser');
+  const drawPosition = defined(view.targets.loserTargetDrawPosition, 'loser position');
+  expect(
+    unwoundKeptOutOps(view, [], { ...loser, arrives: false, bye: { structureId: 'other', drawPosition } }),
+  ).toBeUndefined();
+  const link = defined(
+    drawDefinition.links?.find(
+      (l) => l.linkType === 'LOSER' && l.source.structureId === view.targets.source.structureId,
+    ),
+    'loser link',
+  );
+  link.linkCondition = 'requires historical eligibility';
+  expect(unwoundPath(view, request.matchUpId, drawDefinition)).toBeUndefined();
 });
