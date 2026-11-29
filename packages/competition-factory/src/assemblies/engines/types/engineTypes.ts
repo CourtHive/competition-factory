@@ -1,3 +1,4 @@
+import type { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import type { FactoryEngineMethod, ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { LoadedFootprint } from '@Global/state/loadedFootprint';
 import type { setClock, setCompetitionClock } from '@Tools/clock';
@@ -84,6 +85,10 @@ type ReadOptions = { convertExtensions?: boolean; removeExtensions?: boolean };
  * `outcomePipeline` / `getOutcomePipeline` are typed by each engine on its own.
  */
 export interface EngineSetup<Engine> {
+  /** @deprecated Removed in 8.0.0. There is no replacement. */
+  todsAvailabilityToBlocks(params?: unknown): ReturnType<typeof availabilityMethodRemoved>;
+  /** @deprecated Removed in 8.0.0. There is no replacement. */
+  dateAvailabilityToBlocks(params?: unknown): ReturnType<typeof availabilityMethodRemoved>;
   error?: unknown;
   success?: boolean;
   importMethods(
