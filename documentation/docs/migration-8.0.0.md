@@ -731,7 +731,7 @@ resolves a verified feeder to the side it currently serves. Read `matchUp.sideEx
 
 In TypeScript, `keyof NonNullable<MatchUp['sideExitProvenance']>` widens from `number` to `string | number`.
 Numeric keys remain valid. Code that assigns an arbitrary receipt key to a `number` must first narrow it. Compare
-with `1`, `2`, `'1'` or `'2'` for a positional key, or retain the full key when copying a stored receipt.
+with `1`, `2`, `'1'` or `'2'` for a positional key, or retain the full key when copying a stored receipt (#6739, `705185af7`).
 
 ### Records are plain data
 

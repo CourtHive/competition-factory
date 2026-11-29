@@ -275,3 +275,69 @@ it('reads the current writer’s numerical loser receipt and its qualified count
   engine.setState(record);
   expect(read()).toEqual({ [key]: entry });
 });
+
+it('projects normal winner seats with neither position occupied and when only the opposite winner is seated', () => {
+  const key = JSON.stringify(['winner', context.structureId, feeder.matchUpId]);
+  const stored = { [key]: receipt };
+  for (const [sides, expectedSide] of [
+    [[], 1],
+    [[{ sideNumber: 1, drawPosition: 8 }], 2],
+  ] as const) {
+    const target = { ...receiver, sides: [...sides], sideExitProvenance: stored };
+    projectExitReceiptSides(target, structure);
+    expect(target.sideExitProvenance).toEqual({ [expectedSide]: receipt });
+  }
+});
+
+it('keeps winner keys unresolved when feeder order or the recorded occupied position cannot be verified', () => {
+  const key = JSON.stringify(['winner', context.structureId, feeder.matchUpId]);
+  const stored = { [key]: receipt };
+  const topologies: [HydratedMatchUp, HydratedMatchUp[]][] = [
+    [{ ...receiver, drawPositions: [8], sides: [] }, [feeder, other]],
+    [receiver, [feeder, { ...other, roundPosition: feeder.roundPosition }]],
+    [{ ...receiver, feedRound: true }, [feeder, other]],
+    [{ ...receiver, feedRound: true, roundNumber: 4, roundPosition: 7 }, [{ ...feeder, roundNumber: 1 }]],
+  ];
+  for (const [target, members] of topologies) {
+    const match = { ...target, sideExitProvenance: stored };
+    projectExitReceiptSides(match, { ...structure, matchUps: [...members, target] });
+    expect(match.sideExitProvenance).toBe(stored);
+  }
+});
+
+it('projects a vacant first-round loser seat and preserves all receipts when two sources claim that same seat', () => {
+  const target: HydratedMatchUp = { ...receiver, sides: [], drawPositions: [], roundNumber: 1, roundPosition: 1 };
+  const destination = { structureId: target.structureId, matchUps: [target] };
+  const sources = ['East', 'West'].map((structureId) => ({
+    structureId,
+    matchUps: [{ matchUpId: structureId + '-first', roundNumber: 1, roundPosition: 1 }],
+  }));
+  const links: DrawLink[] = sources.map((source) => ({
+    linkType: 'LOSER',
+    source: { structureId: source.structureId, roundNumber: 1 },
+    target: { structureId: destination.structureId, roundNumber: 1, feedProfile: 'BOTTOM_UP' },
+  }));
+  const draw = { drawId: context.drawId, structures: [...sources, destination], links };
+  const keys = sources.map((source) => JSON.stringify(['loser', source.structureId, source.matchUps[0].matchUpId]));
+  const otherReceipt: SideExitProvenanceEntry = { sourceMatchUpId: 'other', matchUpStatus: RETIRED };
+  const first = { ...target, sideExitProvenance: { [keys[0]]: receipt } };
+  projectExitReceiptSides(first, destination, draw);
+  expect(first.sideExitProvenance).toEqual({ 1: receipt });
+
+  const competing = { [keys[0]]: receipt, [keys[1]]: otherReceipt };
+  const ambiguous = { ...target, sideExitProvenance: competing };
+  projectExitReceiptSides(ambiguous, destination, draw);
+  expect(ambiguous.sideExitProvenance).toEqual(competing);
+
+  for (const key of [
+    '["loser",',
+    '["loser","East"]',
+    JSON.stringify(['loser', 'unknown', 'other']),
+    JSON.stringify(['loser', target.structureId, target.matchUpId]),
+  ]) {
+    const stored = { [key]: receipt };
+    const unresolved = { ...target, sideExitProvenance: stored };
+    projectExitReceiptSides(unresolved, destination, draw);
+    expect(unresolved.sideExitProvenance).toBe(stored);
+  }
+});
