@@ -320,6 +320,7 @@ test('the executable reports usage, runs a dry migration and keeps private input
   const invoke = (...args) =>
     spawnSync(process.execPath, [fileURLToPath(new URL('./migrateSideExitReceipts.mjs', import.meta.url)), ...args], {
       encoding: 'utf8',
+      timeout: 30_000,
     });
   assert.match(invoke('--help').stdout, /Dry runs/);
   assert.equal(invoke().status, 1);
