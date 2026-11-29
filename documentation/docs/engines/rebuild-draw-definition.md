@@ -15,7 +15,7 @@ if (result.status === 'candidate') {
 
 ## What a candidate establishes
 
-The helper resets a scratch copy, restores each match's scoring format and uses the Factory outcome writer to rebuild progression. Feeder results take precedence over timestamps. Among eligible results it uses `schedule.scoredTime`, with match ID as a stable tie-breaker. Before entering an outcome it checks both side identities against structure position assignments. It skips a result already produced by a feeder. Scores in progress participate in the same checks as final scores.
+The helper resets a scratch copy, restores each match's scoring format and uses the Factory outcome writer to rebuild progression. It clears BYEs explicitly marked as produced by earlier results so replay must earn those placements again. Feeder results take precedence over timestamps. Among eligible results it uses `schedule.scoredTime`, with match ID as a stable tie-breaker. Before entering an outcome it checks both side identities against structure position assignments. It skips a result already produced by a feeder. Scores in progress participate in the same checks as final scores.
 
 The replay must reproduce the observed match status, score, winner, side identities, draw positions, status reasons and position assignments checked by the helper. When the snapshot contains exits, it tries both values of `propagateExitStatus`. Conflicting successful provenance maps produce `ambiguous-exit-origin`. Existing native entries must agree with the candidate.
 

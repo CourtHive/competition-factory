@@ -155,3 +155,36 @@ it('reconstructs a masked consolation walkover and unwinds it on correction', ()
   };
   expect(afterCorrection(result.drawDefinition)).toEqual(afterCorrection(known));
 });
+
+it('re-earns the three propagated compass BYEs by replaying a single double walkover', () => {
+  const {
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: 'COMPASS', drawSize: 8 }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const source = tournamentEngine
+    .allDrawMatchUps({ drawId, inContext: true })
+    .matchUps.find((m) => m.stage === 'MAIN' && m.roundNumber === 1 && m.roundPosition === 1);
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId: source.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: 'DOUBLE_WALKOVER' },
+    }).success,
+  ).toBe(true);
+  const draw = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
+  const stored: DrawDefinition = structuredClone(draw);
+  expect(
+    stored.structures!.flatMap((s) => s.positionAssignments ?? []).filter((a) => a.byeFromPropagation),
+  ).toHaveLength(3);
+  for (const s of stored.structures!) for (const m of s.matchUps ?? []) delete m.sideExitProvenance;
+  const result = rebuildDrawDefinition(stored);
+  expect(result.status).toBe('candidate');
+  if (result.status === 'candidate') {
+    expect(result.directives.map((d) => d.params.matchUpId)).toEqual([source.matchUpId]);
+    expect(result.drawDefinition).toEqual(draw);
+  }
+});

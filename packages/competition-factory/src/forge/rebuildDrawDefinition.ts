@@ -196,6 +196,27 @@ function replayContext(draw: DrawDefinition) {
   return { drawDefinition: draw, event, tournamentRecord };
 }
 
+// A positioned BYE survives resetDrawDefinition. A BYE stamped as the consequence of a result must
+// instead be earned by replay. Remove only seats that carry the Factory's explicit marker.
+function removeProducedByes(draw: DrawDefinition) {
+  for (const structure of structures(draw)) {
+    const positions = positionAssignmentsOf(structure) ?? [];
+    const produced = new Set(positions.filter((a) => a.bye && a.byeFromPropagation).map((a) => a.drawPosition));
+    if (!produced.size) continue;
+    const structural = new Set(positions.filter((a) => a.bye && !a.byeFromPropagation).map((a) => a.drawPosition));
+    for (const m of matchUpsOf(structure) ?? []) {
+      const seats = m.drawPositions ?? [];
+      if (m.matchUpStatus === BYE && seats.some((p) => produced.has(p)) && !seats.some((p) => structural.has(p)))
+        m.matchUpStatus = TO_BE_PLAYED;
+    }
+    for (const a of positions) {
+      if (!produced.has(a.drawPosition)) continue;
+      delete a.bye;
+      delete a.byeFromPropagation;
+    }
+  }
+}
+
 function replay(snapshot: DrawDefinition, propagateExitStatus: boolean): DrawRebuildResult {
   const draw = structuredClone(snapshot);
   draw.extensions ??= [];
@@ -205,6 +226,7 @@ function replay(snapshot: DrawDefinition, propagateExitStatus: boolean): DrawReb
   const expectedSides = viewOf(draw, event, tournamentRecord);
   if (expectedSides.size !== originals.length) return unresolved('incomplete-match-view');
   for (const match of matches(draw)) delete match.sideExitProvenance;
+  removeProducedByes(draw);
   const reset = resetDrawDefinition({ ...context, removeAssignments: false, removeScheduling: false });
   if (reset.error) return unresolved('reset-refused');
   if (structures(draw).some((s) => positionAssignmentsOf(s)?.some((a) => a.bye && a.byeFromPropagation)))
