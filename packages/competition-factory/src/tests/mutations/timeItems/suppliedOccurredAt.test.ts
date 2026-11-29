@@ -1,11 +1,9 @@
-import { legacyMode } from '@Tests/testHarness/legacyMode';
-
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { SIGNED_IN, SIGN_IN_STATUS, PAID } from '@Constants/participantConstants';
+import { SIGNED_IN, PAID } from '@Constants/participantConstants';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
 import { RATING } from '@Constants/scaleConstants';
 import { UTR } from '@Constants/ratingConstants';
@@ -81,34 +79,6 @@ describe('modifyParticipantsSignInStatus — occurredAt', () => {
 
     const { occurredAt } = presenceOf(participantId).at(-1);
     expect(new Date(occurredAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
-  });
-});
-
-legacyMode('modifyParticipantsSignInStatus — occurredAt', () => {
-  it('records the supplied occurredAt on the timeItem', () => {
-    const participantId = seed();
-
-    const result: any = tournamentEngine.modifyParticipantsSignInStatus({
-      participantIds: [participantId],
-      signInState: SIGNED_IN,
-      occurredAt: EARLY,
-    });
-    expect(result.success).toEqual(true);
-
-    expect(timeItemsOf(participantId, SIGN_IN_STATUS).at(-1).createdAt).toEqual(EARLY);
-  });
-
-  it('defaults to now when occurredAt is omitted', () => {
-    const participantId = seed();
-    const before = Date.now();
-
-    tournamentEngine.modifyParticipantsSignInStatus({
-      participantIds: [participantId],
-      signInState: SIGNED_IN,
-    });
-
-    const createdAt = timeItemsOf(participantId, SIGN_IN_STATUS).at(-1).createdAt;
-    expect(new Date(createdAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
   });
 });
 

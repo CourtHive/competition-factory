@@ -679,7 +679,6 @@ export type AbstainReason =
   | 'edges' // the draw stores no edges, which v1 writes first (`ensureGoesTo`): S2's setEdges
   | 'clock' // no captured instant (a call outside the engine): the timestamps a write takes cannot be reproduced
   | 'settle' // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
-  | 'write-mode' // LEGACY or BRIDGE: v1 writes `scoredTime` as a timeItem there, which the reducer does not (F6)
   | 'competition'; // a per-matchUp competition policy: v1 processes ratings on a result (`processCompetitionMatchUp`)
 
 /** which of the allowlist's shapes a complete plan is: `local` (the matchUp's own result) or the first `direction` */

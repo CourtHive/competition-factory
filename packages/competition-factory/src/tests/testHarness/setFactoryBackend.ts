@@ -1,3 +1,4 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { errorConditionConstants } from '@Constants/errorConditionConstants';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { canonicalHash, canonicalObject } from './corpus/hash';
@@ -12,7 +13,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import {
-  getSchemaWriteMode,
   getTournamentId,
   getTournamentRecords,
   hasTopic,
@@ -115,7 +115,7 @@ if (mode) {
       // a method announces to a subscribed topic instead of writing (an audit, for one)
       topics: Object.values(topicConstants).filter((topic) => hasTopic(topic)),
       // how the engine writes a schedule attribute: first-class, as a timeItem, or both (the schema write mode)
-      writeMode: getSchemaWriteMode(),
+      writeMode: NATIVE,
     };
     lastRequest = request;
     const answer = bridge.call(request);

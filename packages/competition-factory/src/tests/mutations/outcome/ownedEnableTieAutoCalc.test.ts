@@ -1,4 +1,4 @@
-import { deleteNotices, getTournamentRecord, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
 import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { enableTieAutoCalc as directEnable } from '@Mutate/drawDefinitions/matchUpGovernor/enableTieAutoCalc';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -22,7 +22,6 @@ import {
   MODIFY_POSITION_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
-import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
@@ -137,25 +136,16 @@ function setup(kind: string) {
 
 const owned = new Set(['completed-auto', 'completed-disabled', 'completed-manual-opposite', 'completed-reenabled']);
 const guards = new Set(['line-id', 'unknown-id', 'missing-draw-direct']);
-const scenarios: { kind: string; schema: SchemaWriteMode }[] = [
-  ...cases.map((kind) => ({ kind, schema: NATIVE as SchemaWriteMode })),
-  ...([BRIDGE, LEGACY] as const).flatMap((schema) =>
-    ['completed-disabled', 'completed-manual-opposite-active'].map((kind) => ({ kind, schema })),
-  ),
-];
-
 afterEach(() => {
   setClock();
   setOutcomePipeline('v1');
-  setSchemaWriteMode(NATIVE);
   setSubscriptions({ subscriptions: {} });
 });
 
-function play(kind: string, schema: SchemaWriteMode, mode: OutcomePipelineMode) {
+function play(kind: string, mode: OutcomePipelineMode) {
   const priorRandom = Math.random;
   try {
     setOutcomePipeline('v1');
-    setSchemaWriteMode(schema);
     setSubscriptions({ subscriptions: {} });
     Math.random = createSeededRandom(461106);
     setClock('2026-11-06T02:10:00.000Z');
@@ -209,10 +199,10 @@ function refusalFor(kind: string) {
   return undefined;
 }
 
-it.each(scenarios)('enableTieAutoCalc enters the outcome pipeline: $schema / $kind', ({ kind, schema }) => {
-  const v1 = play(kind, schema, 'v1');
-  const v2 = play(kind, schema, 'v2');
-  const differential = play(kind, schema, 'differential');
+it.each(cases)('enableTieAutoCalc enters the outcome pipeline: %s', (kind) => {
+  const v1 = play(kind, 'v1');
+  const v2 = play(kind, 'v2');
+  const differential = play(kind, 'differential');
   for (const measured of [v2, differential]) {
     expect(measured.record).toEqual(v1.record);
     expect(measured.results).toEqual(v1.results);
@@ -234,8 +224,7 @@ it.each(scenarios)('enableTieAutoCalc enters the outcome pipeline: $schema / $ki
   } else {
     for (const answer of v1.answers) expect(answer.success).toBe(true);
   }
-  const isOwned = schema === NATIVE && owned.has(kind);
-  // Refusal planning precedes the BRIDGE/LEGACY fallback gate as well.
+  const isOwned = owned.has(kind);
   const refusalOwned = error === CANNOT_CHANGE_WINNING_SIDE;
   expect(v2.writes).toBe(isOwned || refusalOwned ? 0 : v1.writes);
 });

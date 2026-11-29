@@ -1,8 +1,8 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { SCHEDULING_STEP_PROPERTIES, checkSchedulingStep } from '../scheduling/schedulingProperties';
 import { getInvariantViolations } from '../exitPropagation/invariants';
 import { schedulingReport } from '../scheduling/schedulingReport';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { getSchemaWriteMode } from '@Global/state/globalState';
 import { canonicalHash, canonicalObject } from './hash';
 import tournamentEngine from '@Engines/syncEngine';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -205,7 +205,7 @@ export function writeScenario(args: WriteScenarioArgs) {
     const scenario = {
       corpusVersion: 1,
       factoryVersion: factoryVersion(),
-      schemaWriteMode: getSchemaWriteMode(),
+      schemaWriteMode: NATIVE,
       canonicalization: 'RFC8785',
       scenarioId,
       source,

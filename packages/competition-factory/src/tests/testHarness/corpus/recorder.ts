@@ -1,3 +1,4 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { getInvariantViolations } from '../exitPropagation/invariants';
 import { schedulingReport } from '../scheduling/schedulingReport';
 import { factoryVersion } from '@Functions/global/factoryVersion';
@@ -13,7 +14,6 @@ import fs from 'fs';
 import {
   getCapturedClock,
   getInvokeObserver,
-  getSchemaWriteMode,
   getTournamentRecords,
   setInvokeObserver,
   type InvokeEvent,
@@ -372,7 +372,7 @@ export class CorpusRecorder {
     return {
       corpusVersion: 1,
       factoryVersion: factoryVersion(),
-      schemaWriteMode: getSchemaWriteMode(),
+      schemaWriteMode: NATIVE,
       canonicalization: 'RFC8785',
       scenarioId: test.scenarioId
         ? `${test.scenarioId}${part}`

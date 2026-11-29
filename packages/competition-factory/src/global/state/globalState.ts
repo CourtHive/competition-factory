@@ -4,7 +4,7 @@ import syncGlobalState from './syncGlobalState';
 import type { NoticeState } from './noticeIdentity';
 
 // constants and types
-import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode, schemaWriteModes } from '@Constants/schemaWriteModeConstants';
+import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
 import { STAMP_SCOPE_TOURNAMENT, StampScope, stampScopes } from '@Constants/stampScopeConstants';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import type { RequiredStateProviderMembers, StateProvider } from '@Types/stateProviderTypes';
@@ -70,7 +70,6 @@ type GlobalStateTypes = {
   globalMethods: { [key: string]: any };
   deepCopyAttributes: DeepCopyType;
   devContext?: DevContextType; // devContext is used to control logging
-  schemaWriteMode: SchemaWriteMode; // controls extension vs first-class write behavior
   stampScope: StampScope; // where a mutation's factory stamp goes: the tournament, or what was modified
   saveDrawDeletions: boolean; // opt-in: persist drawDeletions audit on the record
   auditAuthorityServer: boolean; // true on server engines — suppresses local audit writes
@@ -104,7 +103,6 @@ const globalState: GlobalStateTypes = {
     toJSON: [],
   },
   globalMethods: [],
-  schemaWriteMode: NATIVE,
   stampScope: STAMP_SCOPE_TOURNAMENT,
   saveDrawDeletions: false,
   auditAuthorityServer: false,
@@ -377,21 +375,13 @@ export function setCallRandomSource(source?: () => number) {
   _globalStateProvider.setCallRandomSource?.(source);
 }
 
-export function setSchemaWriteMode(mode?: SchemaWriteMode): {
-  success?: boolean;
-  error?: ErrorType;
-} {
-  if (mode === undefined) {
-    globalState.schemaWriteMode = NATIVE;
-    return { ...SUCCESS };
-  }
-  if (!schemaWriteModes.includes(mode)) return { error: INVALID_VALUES };
-  globalState.schemaWriteMode = mode;
-  return { ...SUCCESS };
-}
+/** @deprecated Writes use native attributes. Returns METHOD_REMOVED. */
+export const setSchemaWriteMode: (mode?: unknown) => ReturnType<typeof schemaWriteModeRemoved> = () =>
+  schemaWriteModeRemoved('setSchemaWriteMode');
 
-export function getSchemaWriteMode(): SchemaWriteMode {
-  return globalState.schemaWriteMode;
+/** @deprecated Writes use native attributes. Returns METHOD_REMOVED. */
+export function getSchemaWriteMode() {
+  return schemaWriteModeRemoved('getSchemaWriteMode');
 }
 
 /**
@@ -425,11 +415,11 @@ export function getStampScope(): StampScope {
 }
 
 export function writeNativeEnabled(): boolean {
-  return globalState.schemaWriteMode === NATIVE || globalState.schemaWriteMode === BRIDGE;
+  return true;
 }
 
 export function writeLegacyEnabled(): boolean {
-  return globalState.schemaWriteMode === LEGACY || globalState.schemaWriteMode === BRIDGE;
+  return false;
 }
 
 export function setSaveDrawDeletions(flag?: boolean): { success?: boolean; error?: ErrorType } {

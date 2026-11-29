@@ -4,7 +4,7 @@ import { tiebreakSetCeiling } from '@Helpers/matchUpFormatCode/setRules/tiebreak
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import { parsedFormatCanEndTied } from '@Helpers/matchUpFormatCode/tiedFormat';
 import { timedSetWinnerContradicts } from '@Scoring/analysis/timedSetWinner';
-import { parse, ParsedFormat } from '@Helpers/matchUpFormatCode/parse';
+import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { overtimeScoreVerdict } from '@Scoring/analysis/overtimeScore';
 import { isMatchUpStatus } from '@Constants/isMatchUpStatus';
 import { maxExactlySets } from '@Scoring/analysis/setCount';
@@ -45,7 +45,7 @@ function validateTiebreak(
 function validateSet(
   set: SetType,
   i: number,
-  matchUpScoringFormat: ParsedFormat,
+  matchUpScoringFormat: NonNullable<ReturnType<typeof parse>>,
   totalSets: number,
   isLastSet: boolean,
   irregularEnding: boolean,
@@ -58,6 +58,7 @@ function validateSet(
   const hasTiebreak = side1TiebreakScore ?? side2TiebreakScore;
 
   const { finalSetFormat, setFormat } = matchUpScoringFormat;
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
   const setValues = isFinalSet ? finalSetFormat || setFormat : setFormat;
 
   // An advantage set has no tiebreak to record and is won by two clear games (or its declared `winBy`).
@@ -65,6 +66,7 @@ function validateSet(
   // mutation path recorded `7-6(5)` there — because the only tiebreak check ran with an undefined
   // tiebreak format and passed. `parse` writes `noTiebreak`; the same reading as `validateSetScore`.
   const formatHasTiebreak =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
     !setValues?.noTiebreak && !!(setValues?.tiebreakFormat || typeof setValues?.tiebreakAt === 'number');
   if (!formatHasTiebreak && setValues?.setTo && !setValues.timed) {
     if (hasTiebreak !== undefined && hasTiebreak !== null) return false;

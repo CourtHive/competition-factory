@@ -1,5 +1,4 @@
-import { setSchemaWriteMode } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';
@@ -12,7 +11,6 @@ import {
 
 // constants
 import { NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
 import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
 import { WILDCARD } from '@Constants/entryStatusConstants';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
@@ -46,8 +44,6 @@ const SANCTION = {
   decision: 'APPROVED',
   authority: { organisationId: 'provider-1', organisationName: 'Provider One' },
 };
-
-afterEach(() => setSchemaWriteMode(NATIVE));
 
 /** A sanctioned tournament with a SINGLES event holding five direct entries and three wildcards. */
 function sanctionedEvent({ sanction = SANCTION as any } = {}) {
@@ -101,22 +97,20 @@ describe('setSanctionConstraints', () => {
     expect(record().sanction?.constraints).toBeUndefined();
   });
 
-  it('BRIDGE writes the sanction and mirrors the legacy extension; LEGACY writes only the extension', () => {
+  it('replaces a stored constraint extension with the new sanction constraints', () => {
     sanctionedEvent();
-    setSchemaWriteMode(BRIDGE);
-    let result: any = tournamentEngine.setSanctionConstraints({ constraints: CONSTRAINTS });
-    expect(result.success).toEqual(true);
+    expect(
+      tournamentEngine.addTournamentExtension({
+        extension: {
+          name: SANCTIONING_CONSTRAINTS,
+          value: { events: [{ eventType: SINGLES_EVENT, maxWildcards: 1 }] },
+        },
+      }).success,
+    ).toBe(true);
+    expect(legacyExtension()).toBeDefined();
+    expect(tournamentEngine.setSanctionConstraints({ constraints: CONSTRAINTS }).success).toBe(true);
     expect(record().sanction?.constraints).toEqual(CONSTRAINTS);
-    expect(legacyExtension()?.value).toEqual({
-      events: [{ eventType: SINGLES_EVENT, maxWildcards: 2, maxAlternates: 2 }],
-    });
-
-    sanctionedEvent();
-    setSchemaWriteMode(LEGACY);
-    result = tournamentEngine.setSanctionConstraints({ constraints: CONSTRAINTS });
-    expect(result.success).toEqual(true);
-    expect(record().sanction?.constraints).toBeUndefined();
-    expect(legacyExtension()?.value.events[0].maxWildcards).toEqual(2);
+    expect(legacyExtension()).toBeUndefined();
   });
 
   it.each([

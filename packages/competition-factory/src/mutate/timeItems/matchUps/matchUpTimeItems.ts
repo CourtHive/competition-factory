@@ -10,7 +10,6 @@ import { DrawDefinition, Event, MatchUp, TimeItem, Tournament } from '@Types/tou
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
 import type { PresenceAttestation } from '@Types/presenceTypes';
-import { CHECKED_IN } from '@Constants/presenceConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { ResultType } from '@Types/factoryTypes';
 
@@ -95,7 +94,6 @@ export function addMatchUpPresenceAttestation({
   if (!matchUp) return { error: MATCHUP_NOT_FOUND };
 
   const result = appendFirstClassOrTimeItem({
-    legacy: { itemType: attestation.state === CHECKED_IN ? CHECK_IN : CHECK_OUT, itemValue: attestation.participantId },
     promoted: getMatchUpPresence(matchUp),
     legacyItemTypes: [CHECK_IN, CHECK_OUT],
     attribute: 'checkIns',
