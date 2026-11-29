@@ -681,7 +681,7 @@ catalogue's `policies` to the list where it should still offer them.
 
 ### The outcome pipeline selector is removed
 
-8.0.0 has one outcome pipeline. v2 has been the default since 7.44.0; `v1` and `differential` stay selectable to the
+8.0.0 has one outcome pipeline (#6719). v2 has been the default since 7.44.0; `v1` and `differential` stay selectable to the
 end of 7.x and are removed in 8.0.0, with the selector itself:
 
 - `engine.outcomePipeline()` and `engine.getOutcomePipeline()`, on the sync and async engines;
