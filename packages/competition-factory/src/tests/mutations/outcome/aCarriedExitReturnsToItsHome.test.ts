@@ -1,7 +1,9 @@
+import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
+import { producingDoubleExit } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
 import { carriedEntryAt, bringCarryHome } from '@Mutate/matchUps/drawPositions/carryHome';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
 import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { receiptView } from '@Query/matchUps/structuralIndex';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -171,4 +173,41 @@ it('finds a stored receipt inside the requested round-robin group and declines a
     structureId: group.structureId,
   });
   expect(receiptView(match, 'absent-group', draw)).toBeUndefined();
+});
+
+it('identifies a straight double-exit arrival from one carried side only', () => {
+  const { drawDefinition, matchUpsMap, stored, key, source, side } = returnedLoser();
+  const donor = defined(
+    matchUpsMap.drawMatchUps.find((m) => m.matchUpId === source.matchUpId),
+    'raw donor',
+  );
+  const read = () => producingDoubleExit({ matchUp: stored, drawDefinition, matchUpsMap });
+  expect(read()).toBeUndefined();
+  stored.sideExitProvenance = { [key]: { sourceMatchUpId: donor.matchUpId, previousMatchUpStatus: WALKOVER } };
+  expect(read()).toBeUndefined();
+  const receipt = {
+    sourceMatchUpId: donor.matchUpId,
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: DOUBLE_WALKOVER,
+  } as const;
+  stored.sideExitProvenance = { [key]: receipt };
+  expect(donor.matchUpStatus).toBe(WALKOVER);
+  expect(read()).toBeUndefined();
+  donor.matchUpStatus = DOUBLE_WALKOVER;
+  delete donor.winningSide;
+  expect(read()).toBe(donor.matchUpId);
+  stored.sideExitProvenance = { [side]: receipt };
+  expect(read()).toBe(donor.matchUpId);
+  stored.sideExitProvenance = { 1: receipt, 2: receipt };
+  expect(read()).toBeUndefined();
+  stored.sideExitProvenance = { [side]: { ...receipt, sourceMatchUpId: 'unknown-donor' } };
+  expect(read()).toBeUndefined();
+});
+
+it('settles no stale origins in an absent draw or a draw without matches', () => {
+  expect(reconcileStaleExitOrigins({})).toBeUndefined();
+  const draw: DrawDefinition = { drawId: 'unpopulated', structures: [{ structureId: 'empty', matchUps: [] }] };
+  const before = structuredClone(draw);
+  expect(reconcileStaleExitOrigins({ drawDefinition: draw })).toBeUndefined();
+  expect(draw).toEqual(before);
 });
