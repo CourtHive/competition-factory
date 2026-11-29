@@ -74,6 +74,8 @@ import { TEAM } from '@Constants/matchUpTypes';
  */
 
 type SetMatchUpStatusArgs = {
+  /** Permit this write on matchUps whose side-exit provenance still uses numeric keys. */
+  force?: boolean;
   tournamentRecords?: { [key: string]: Tournament };
   policyDefinitions?: PolicyDefinitions;
   disableScoreValidation?: boolean;
