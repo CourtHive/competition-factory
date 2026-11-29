@@ -1,3 +1,4 @@
+import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { checkHeldByeClaims } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -82,11 +83,12 @@ it.each(examples)('preserves both BYE passages and the walkover supported by the
 it.each(examples)('retracts the carry on the opposite arm and its award when the donor is cleared ($seed)', (e) => {
   const call = retirement(e);
   const { donor, otherFirst } = seats(call.prepared, e);
-  expect(otherFirst.sideExitProvenance?.[1]?.sourceMatchUpId).toBe(donor.matchUpId);
+  const key = storedReceiptKey(call.prepared, otherFirst, 1);
+  expect(otherFirst.sideExitProvenance?.[key]?.sourceMatchUpId).toBe(donor.matchUpId);
   donor.matchUpStatus = TO_BE_PLAYED;
   delete donor.score;
   const after = seats(compareHeldClaims(call, false), e);
-  expect(after.otherFirst.sideExitProvenance?.[1]).toBeUndefined();
+  expect(after.otherFirst.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.award.matchUpStatus).toBe(TO_BE_PLAYED);
   expect(after.award.winningSide).toBeUndefined();
 });

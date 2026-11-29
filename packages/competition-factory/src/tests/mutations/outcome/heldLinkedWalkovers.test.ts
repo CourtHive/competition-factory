@@ -1,3 +1,4 @@
+import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import {
   expectPlayedParity,
   playCall,
@@ -131,7 +132,7 @@ it('withdraws a source-owned walkover and its mapped cross-structure winner', ()
 it('keeps a stale donor reference on compatibility', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
   const { linked } = claims(call);
-  linked.sideExitProvenance![2].sourceMatchUpId = 'missing-feeder';
+  linked.sideExitProvenance![storedReceiptKey(call.prepared, linked, 2)].sourceMatchUpId = 'missing-feeder';
   compare(call, false);
 });
 
@@ -153,7 +154,7 @@ it('honors an independent double walkover when the source now wants to carry a r
 it('preserves the foreign donor when clearing its walkover is refused', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
   const { linked } = claims(call);
-  call.params.matchUpId = linked.sideExitProvenance![2].sourceMatchUpId;
+  call.params.matchUpId = linked.sideExitProvenance![storedReceiptKey(call.prepared, linked, 2)].sourceMatchUpId;
   call.params.outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
   const answer = compare(call);
   expect(answer.result).toMatchObject({ error: { code: 'ERR_INCOMPATIBLE_MATCHUP_STATUS' }, activeDownstream: true });
@@ -166,8 +167,8 @@ it('clearing the double walkover itself removes both linked-owner marks and rele
   const relay = find(next.winnerMatchUpId);
   const final = find(relay.winnerMatchUpId);
   expect(linked.matchUpStatus).toBe(DOUBLE_WALKOVER);
-  expect(next.sideExitProvenance?.[2].sourceMatchUpId).toBe(linked.matchUpId);
-  expect(relay.sideExitProvenance?.[1].sourceMatchUpId).toBe(linked.matchUpId);
+  expect(next.sideExitProvenance?.[storedReceiptKey(call.prepared, next, 2)].sourceMatchUpId).toBe(linked.matchUpId);
+  expect(relay.sideExitProvenance?.[storedReceiptKey(call.prepared, relay, 1)].sourceMatchUpId).toBe(linked.matchUpId);
   call.params.matchUpId = linked.matchUpId;
   call.params.outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
   const answer = compare(call);
@@ -207,7 +208,8 @@ it('explicit retirement carry converges with the foreign exit', () => {
 it('requires the relayed double-walkover mark to belong to the linked match', () => {
   const call = retirement('feed', 20483976, 'on', 27);
   const { next, find } = claims(call);
-  find(next.winnerMatchUpId).sideExitProvenance![1].sourceMatchUpId = 'other-feeder';
+  const relay = find(next.winnerMatchUpId);
+  relay.sideExitProvenance![storedReceiptKey(call.prepared, relay, 1)].sourceMatchUpId = 'other-feeder';
   compare(call, false);
 });
 
