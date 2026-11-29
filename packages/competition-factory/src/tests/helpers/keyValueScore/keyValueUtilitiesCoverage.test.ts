@@ -256,7 +256,7 @@ test('removeFromScore returns early when scoreString is falsy', () => {
 test('removeFromScore removes outcome from scoreString', () => {
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -277,7 +277,7 @@ test('removeFromScore handles last set with only setNumber (setValuesCount === 1
   // Covers lines 68-70: lastSet has only setNumber defined, so it should be sliced off
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -302,7 +302,7 @@ test('removeFromScore returns scoreString and sets when no numeric index found',
   // This requires a scoreString that has no digits but is truthy and has no outcomes
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -400,7 +400,7 @@ test('removeFromScore handles remainingNumbers without side2Score (else branch f
   // Covers lines 152-153: lastSet.side2Score is falsy so side1Score is sliced
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -426,7 +426,7 @@ test('removeFromScore handles match tiebreak with side2TiebreakScore present (lo
   // Covers lines 110-117: side2TiebreakScore is truthy, with lowSide = 1
   const parsedFormat = parse(FORMAT_ATP_DOUBLES);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -455,7 +455,7 @@ test('removeFromScore handles match tiebreak with side2TiebreakScore present (lo
   // Covers the highIndex = lowSide === 1 ? 1 : 0 branch for lowSide 2
   const parsedFormat = parse(FORMAT_ATP_DOUBLES);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -480,7 +480,7 @@ test('removeFromScore handles closed match tiebreak (isMatchTiebreak && !openMat
   // Covers lines 179-180: isMatchTiebreak is true but openMatchTiebreak is false (bracket closed)
   const parsedFormat = parse(FORMAT_ATP_DOUBLES);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -511,7 +511,7 @@ test('removeFromScore handles outcome at the beginning of scoreString', () => {
   // Covers the `index === 0` branch in removeOutcome
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: false,
     isTiebreakEntry: false,
     isMatchTiebreak: false,
@@ -531,7 +531,7 @@ test('removeFromScore with isIncompleteSetScore where side1Score becomes undefin
   // Covers lines 135-136: lastSet.side1Score === undefined => lastSet.side2Score = undefined
   const parsedFormat = parse(FORMAT_STANDARD);
   const analysis = {
-    setFormat: parsedFormat?.setFormat || {},
+    setFormat: parsedFormat?.setFormat ?? {},
     isIncompleteSetScore: true,
     isTiebreakEntry: false,
     isMatchTiebreak: false,

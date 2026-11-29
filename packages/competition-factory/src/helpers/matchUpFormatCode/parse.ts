@@ -26,7 +26,7 @@ type TiebreakFormat = {
 export type SetFormat = {
   tiebreakFormat?: TiebreakFormat;
   tiebreakSet?: TiebreakFormat;
-  tiebreakAt?: string | number;
+  tiebreakAt?: number;
   noTiebreak?: boolean;
   modifier?: string;
   minutes?: number;
@@ -38,10 +38,10 @@ export type SetFormat = {
   outs?: number;
   /** a shootout of this many rounds, entered as a tally: only ever the final set (`-F:SO5`) */
   shootout?: number;
-  combinedPointTotal?: number;
-  tieResolution?: RotatingPartnerScoreContract['tieResolution'];
-  winningMargin?: number;
-};
+} & (
+  | RotatingPartnerScoreContract
+  | { combinedPointTotal?: undefined; tieResolution?: undefined; winningMargin?: undefined }
+);
 
 type SetFormatResult = SetFormat | undefined | false;
 
@@ -60,11 +60,11 @@ export type ParsedFormat = {
   matchRoot?: string; // only included when NOT 'SET' (backward compat)
   aggregate?: boolean; // only included when true (match-level A mod)
   matchMods?: string[]; // raw unknown modifiers for forward compat
-  finalSetFormat?: any;
+  finalSetFormat?: SetFormat;
   overtimeFormat?: OvertimeFormat;
   simplified?: boolean;
   exactly?: number;
-  setFormat?: any;
+  setFormat?: SetFormat;
   bestOf?: number;
   gameFormat?: GameFormat; // for -G: section
   matchUpConstraint?: { timed?: boolean; minutes?: number }; // for -M: section
@@ -99,6 +99,7 @@ export type ParsedFormat = {
  */
 const wellFormed = new Map<string, boolean>();
 
+export function parse(matchUpFormatCode: string): (ParsedFormat & { setFormat: SetFormat }) | undefined;
 export function parse(matchUpFormatCode: string): ParsedFormat | undefined {
   const parsed = canonicalObject(parseLenient(matchUpFormatCode));
   if (!parsed) return undefined;
@@ -121,7 +122,7 @@ function canonicalObject(parsed?: ParsedFormat): ParsedFormat | undefined {
   return parsed;
 }
 
-function sameSegment(a: object, b: object): boolean {
+function sameSegment(a: object, b: object | undefined): boolean {
   const sorted = (value: unknown): unknown =>
     value && typeof value === 'object'
       ? Object.fromEntries(
@@ -483,7 +484,7 @@ function buildSetFormatResult(
   setTo: number,
   NoAD: boolean,
   tiebreakFormat: TiebreakFormat | undefined,
-  tiebreakAt: string | number | undefined,
+  tiebreakAt: number | undefined,
   winBy: number | undefined,
 ): SetFormat {
   const result: SetFormat = { setTo };
@@ -501,6 +502,8 @@ function buildSetFormatResult(
   return result;
 }
 
+function parseTiebreakAt(setFormatString: string, expectNumber?: true): number | false | undefined;
+function parseTiebreakAt(setFormatString: string, expectNumber: false): string | false | undefined;
 function parseTiebreakAt(setFormatString: string, expectNumber: boolean = true) {
   const tiebreakAtValue = setFormatString?.indexOf('@') > 0 && setFormatString.split('@');
   if (tiebreakAtValue) {
