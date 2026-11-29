@@ -1,5 +1,4 @@
 import { removeCourtAssignment } from '@Mutate/matchUps/schedule/removeCourtAssignment';
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -51,22 +50,20 @@ const mutations: [string, (draw: Draw) => any][] = [
   ['addMatchUpEndTime', (d) => tournamentEngine.addMatchUpEndTime({ ...d, endTime: '14:30' })],
 ];
 
-writeModeMatrix((mode) => {
-  it.each(mutations)(`%s marks the draw modified (${mode})`, async (_name, mutate) => {
-    const draw = scheduledDraw();
-    const before = draw.updatedAt();
-    await forceDelay();
-    expect(mutate(draw).success).toEqual(true);
-    expect(new Date(draw.updatedAt()).getTime()).toBeGreaterThan(new Date(before).getTime());
-  });
+it.each(mutations)(`%s marks the draw modified`, async (_name, mutate) => {
+  const draw = scheduledDraw();
+  const before = draw.updatedAt();
+  await forceDelay();
+  expect(mutate(draw).success).toEqual(true);
+  expect(new Date(draw.updatedAt()).getTime()).toBeGreaterThan(new Date(before).getTime());
+});
 
-  it.each(mutations)(`%s refused for a missing matchUpId leaves the draw untouched (${mode})`, async (_n, mutate) => {
-    const draw = scheduledDraw();
-    const before = draw.updatedAt();
-    await forceDelay();
-    expect(mutate({ ...draw, matchUpId: undefined as any }).error).toEqual(MISSING_MATCHUP_ID);
-    expect(draw.updatedAt()).toEqual(before);
-  });
+it.each(mutations)(`%s refused for a missing matchUpId leaves the draw untouched`, async (_n, mutate) => {
+  const draw = scheduledDraw();
+  const before = draw.updatedAt();
+  await forceDelay();
+  expect(mutate({ ...draw, matchUpId: undefined as any }).error).toEqual(MISSING_MATCHUP_ID);
+  expect(draw.updatedAt()).toEqual(before);
 });
 
 describe('removeCourtAssignment refusals (direct call)', () => {

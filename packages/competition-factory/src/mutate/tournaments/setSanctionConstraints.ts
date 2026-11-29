@@ -1,11 +1,10 @@
-import { writeLegacyEnabled, writeNativeEnabled, addNotice } from '@Global/state/globalState';
+import { addNotice } from '@Global/state/globalState';
 import { removeExtension } from '@Mutate/extensions/removeExtension';
 import { requireParams } from '@Helpers/parameters/requireParams';
-import { addExtension } from '@Mutate/extensions/addExtension';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
-import type { SanctionConstraints, SanctionEventConstraints, Tournament } from '@Types/tournamentTypes';
+import type { SanctionConstraints, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
 import { MODIFY_TOURNAMENT_DETAIL } from '@Constants/topicConstants';
@@ -69,26 +68,7 @@ function eventConstraintsError(event: unknown): string | undefined {
   return undefined;
 }
 
-/** An event entry in the legacy `sanctioningConstraints` extension's shape. */
-function toLegacyEventConstraints({ match, ...limits }: SanctionEventConstraints) {
-  return {
-    eventType: match.eventType,
-    ...(match.eventName ? { eventName: match.eventName } : {}),
-    ...(match.categoryName ? { category: { categoryName: match.categoryName } } : {}),
-    ...limits,
-  };
-}
-
-/**
- * Records the limits a sanctioning provider's rules set for this tournament on its sanction (`sanction.constraints`).
- *
- * The limits are PROVIDER-DEFINED: the provider curates its rules where sanctioning applications are reviewed, and they
- * are resolved into these per-tournament limits there. The factory validates their shape and enforces them; it never
- * derives them, so `definedBy.providerId` is required. A tournament with no sanction cannot hold them.
- *
- * Write modes, as for every former extension: NATIVE writes `sanction.constraints` and removes a stale
- * `sanctioningConstraints` extension; BRIDGE writes both; LEGACY writes the extension only.
- */
+/** Store resolved limits in the sanction and remove the legacy constraints extension. */
 export function setSanctionConstraints(params: SetSanctionConstraintsArgs): ResultType {
   const paramsCheck = requireParams(params, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;
@@ -103,22 +83,9 @@ export function setSanctionConstraints(params: SetSanctionConstraintsArgs): Resu
   }
   const value = remove ? undefined : (makeDeepCopy(constraints, false, true) as SanctionConstraints);
 
-  if (writeNativeEnabled()) {
-    if (value) sanction.constraints = value;
-    else delete sanction.constraints;
-  }
-  if (writeLegacyEnabled()) {
-    if (value) {
-      const extension = {
-        name: SANCTIONING_CONSTRAINTS,
-        value: { events: value.events.map(toLegacyEventConstraints) },
-      };
-      const result = addExtension({ element: tournamentRecord, extension });
-      if (result.error) return result;
-    } else {
-      removeExtension({ element: tournamentRecord, name: SANCTIONING_CONSTRAINTS });
-    }
-  } else if (tournamentRecord.extensions?.some((extension) => extension?.name === SANCTIONING_CONSTRAINTS)) {
+  if (value) sanction.constraints = value;
+  else delete sanction.constraints;
+  if (tournamentRecord.extensions?.some((extension) => extension?.name === SANCTIONING_CONSTRAINTS)) {
     removeExtension({ element: tournamentRecord, name: SANCTIONING_CONSTRAINTS });
   }
 

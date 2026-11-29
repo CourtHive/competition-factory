@@ -16,7 +16,6 @@ import { AUDIT, MODIFY_MATCHUP } from '@Constants/topicConstants';
 describe('engine.inspect — live state snapshot', () => {
   it('reports the factory version + write-mode flags', () => {
     tournamentEngine.reset();
-    setSchemaWriteMode(NATIVE);
     setSaveDrawDeletions(false);
     setAuditAuthorityServer(false);
 
@@ -28,12 +27,9 @@ describe('engine.inspect — live state snapshot', () => {
     expect(snap.auditAuthorityServer).toEqual(false);
   });
 
-  it('reflects schemaWriteMode flips immediately', () => {
-    setSchemaWriteMode(LEGACY);
-    expect(tournamentEngine.inspect().schemaWriteMode).toEqual(LEGACY);
-    setSchemaWriteMode(NATIVE);
+  it('reports native storage after a retired mode is requested', () => {
+    expect(setSchemaWriteMode(LEGACY).error.code).toBe('ERR_METHOD_REMOVED');
     expect(tournamentEngine.inspect().schemaWriteMode).toEqual(NATIVE);
-    setSchemaWriteMode(LEGACY);
   });
 
   it('reports empty loaded state when nothing is set', () => {
