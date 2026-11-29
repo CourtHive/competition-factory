@@ -171,6 +171,7 @@ export type FactoryEngineMethod =
   | 'createTeamsFromParticipantAttributes'
   | 'createTournamentRecord'
   | 'credits'
+  | 'dateAvailabilityToBlocks'
   | 'declineChallenge'
   | 'declineEndorsement'
   | 'deduceMatchUpFormat'
@@ -986,6 +987,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'createTeamsFromParticipantAttributes',
   'createTournamentRecord',
   'credits',
+  'dateAvailabilityToBlocks',
   'declineChallenge',
   'declineEndorsement',
   'deduceMatchUpFormat',

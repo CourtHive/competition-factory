@@ -51,9 +51,11 @@ AuditPolicy
 AuthorityRoleEnum
 AuthorityRoleUnion
 Availability
+AvailabilityCourt
 AvailabilityEngine
 AvailabilityPayload
 AvailabilityTimeAway
+AvailabilityVenue
 AvoidancePolicy
 AwardProfile
 AwardProfileScope
@@ -114,6 +116,7 @@ CONFLICT_ORGANISATION
 CONFLICT_SAME_PERSON
 CONFLICT_SHARED_GROUPING
 CONFLICT_WARN
+CONTRADICTORY_POSITION_ACTION
 COURT_EXISTS
 COURT_NOT_FOUND
 CalculatedStat
@@ -530,6 +533,7 @@ MCPPoint
 MCPValidationOptions
 MCPValidationResult
 METHOD_NOT_FOUND
+METHOD_REMOVED
 MISSING_ASSIGNMENTS
 MISSING_ASYNC_STATE_PROVIDER
 MISSING_AVOIDANCE_POLICY
@@ -1125,9 +1129,6 @@ TimedRotatingPartnerVariant
 TimeoutRules
 TimeoutScope
 TimerProfile
-TodsCourt
-TodsDateAvailability
-TodsVenue
 Topic
 TopicPayloadMap
 Tournament
@@ -1191,6 +1192,7 @@ ValidationResult
 ValidationSeverity
 Venue
 VenueData
+VenueDateAvailability
 VenueDayTimeline
 VenueId
 VenueProposal
@@ -2267,7 +2269,6 @@ timeItemConstants
 timeKeeper
 timeZone
 toStatObjects
-todsAvailabilityToBlocks
 toggleParticipantCheckInState
 tools
 topicConstants

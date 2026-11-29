@@ -20,9 +20,26 @@ import { MUTATE } from '@Constants/methodConstants';
 import {
   INVALID_VALUES,
   METHOD_NOT_FOUND,
+  METHOD_REMOVED,
   MISSING_ASYNC_STATE_PROVIDER,
   SCORES_PRESENT,
 } from '@Constants/errorConditionConstants';
+
+test.each(['todsAvailabilityToBlocks', 'dateAvailabilityToBlocks'] as const)('bare engines refuse %s', (method) => {
+  const refusal = {
+    error: {
+      code: METHOD_REMOVED.code,
+      message: expect.stringMatching(/todsAvailabilityToBlocks.*dateAvailabilityToBlocks.*no replacement/),
+    },
+    context: { method, replacement: null },
+  };
+  for (const engine of [syncEngine, askEngine]) {
+    expect(engine[method]({})).toMatchObject(refusal);
+    expect(engine.execute({ method })).toMatchObject(refusal);
+    expect(engine.execute({ method: 'unrelatedUnknownName' })).toMatchObject({ error: METHOD_NOT_FOUND });
+  }
+  expect(syncEngine.executionQueue([{ method }])).toMatchObject(refusal);
+});
 
 test('bare sync previews and a committed queue use the same imported governor immediately', () => {
   expect(syncEngine.setTournamentName).toBeUndefined();
