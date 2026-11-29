@@ -1,11 +1,11 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
@@ -79,7 +79,6 @@ it('the new loser of a swapped first match goes to the consolation, with v2 agre
   // CONTROL: the side about to lose won a later round too, which is what the old count read as still theirs
   expect([sideIn(find(drawId, 'Main|3|1'), 1), sideIn(find(drawId, 'Main|3|1'), 2)]).toContain(winnerBefore);
 
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   const swapped = enter(drawId, SWAP);
   expect(swapped.thrown, 'v2 and v1 disagree').toBeUndefined();
   expect(swapped.error).toBeUndefined();

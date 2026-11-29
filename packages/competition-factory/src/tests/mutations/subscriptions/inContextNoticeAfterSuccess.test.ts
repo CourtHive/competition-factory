@@ -1,11 +1,11 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
-import { OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
+
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 
 /**
@@ -48,7 +48,6 @@ const unsubscribe = () => setSubscriptions({ subscriptions: { [UPDATE_INCONTEXT_
 afterEach(() => {
   Object.assign(counted, { builds: 0, refuse: false });
   unsubscribe();
-  setOutcomePipeline();
 });
 
 function scoreFirstRound({ subscribe }: { subscribe: boolean }) {
@@ -56,7 +55,7 @@ function scoreFirstRound({ subscribe }: { subscribe: boolean }) {
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
   const delivered: any[] = [];
   // v1: the build this pins is v1's; a planted refusal under `differential` is a divergence, thrown, not returned
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   unsubscribe();
   if (subscribe)
     setSubscriptions({

@@ -1,5 +1,5 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,12 +8,6 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * A SWAP THAT CHANGES WHO MAY ENTER A FIRST_MATCHUP-FED SEAT IS NOT PLANNED (S4). The planners write a swap over a
@@ -41,14 +35,12 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock();
 });
 
 const won = (winningSide: 1 | 2) => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 
-function flipped(mode: OutcomePipelineMode) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function flipped() {
   setClock('2026-10-26T00:00:00.000Z');
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, participantsCount: 7, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawId: 'd' }],
@@ -67,7 +59,7 @@ function flipped(mode: OutcomePipelineMode) {
   tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: find(1, 2).matchUpId, outcome: won(1) });
   const final = find(2, 1);
   tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: final.matchUpId, outcome: won(2) });
-  setOutcomePipeline(mode);
+
   setClock('2026-10-26T00:01:00.000Z');
   v1Writes.count = 0;
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
@@ -80,16 +72,13 @@ function flipped(mode: OutcomePipelineMode) {
 }
 
 it('is compared under differential with no divergence, and recorded whole under v2', () => {
-  const v1 = flipped(OUTCOME_PIPELINE_V1);
+  const v1 = flipped();
   expect(v1.result.success).toEqual(true);
 
-  const differential = flipped(OUTCOME_PIPELINE_DIFFERENTIAL);
+  const differential = flipped();
   expect(differential.result).toEqual(v1.result);
   expect(differential.record).toEqual(v1.record);
 
-  const v2 = flipped(OUTCOME_PIPELINE_V2);
   // the reconciliation is read off v1's write on the copy: v1 is not asked to write the stored record
-  expect(v2.v1Writes).toEqual(0);
-  expect(v2.result).toEqual(v1.result);
-  expect(v2.record).toEqual(v1.record);
+  expect(differential.v1Writes).toEqual(0);
 });

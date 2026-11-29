@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from './refusalGate';
+import { expectRefusalLeavesRecord } from './refusalGate';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setSchemaWriteMode, setStateProvider } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
@@ -53,22 +53,20 @@ const refusal = (initial, method: string, params: any, code: string) => ({
 });
 
 describe('court deletion', () => {
-  for (const mode of OUTCOME_MODES) {
-    for (const borrowed of [false, true]) {
-      for (const writeMode of ['native', 'legacy'] as const) {
-        it(`${mode}, borrowed=${borrowed}, ${writeMode}: a refused court deletion writes nothing`, () => {
-          setSchemaWriteMode(writeMode);
-          const { initial, courtIds } = scheduled({ assigned: 2 });
-          setSchemaWriteMode();
-          const cases = [
-            refusal(initial, 'deleteCourt', { courtId: courtIds[0] }, SCHEDULED_MATCHUPS.code),
-            refusal(initial, 'deleteCourt', { courtId: 'bogus' }, COURT_NOT_FOUND.code),
-            refusal(initial, 'deleteCourts', { courtIds: [courtIds[0]] }, SCHEDULED_MATCHUPS.code),
-            refusal(initial, 'deleteCourts', { courtIds: ['bogus', courtIds[0]] }, COURT_NOT_FOUND.code),
-          ].map((item) => ({ ...item, writeMode }));
-          withPipeline(mode, () => cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed)));
-        });
-      }
+  for (const borrowed of [false, true]) {
+    for (const writeMode of ['native', 'legacy'] as const) {
+      it(`borrowed=${borrowed}, ${writeMode}: a refused court deletion writes nothing`, () => {
+        setSchemaWriteMode(writeMode);
+        const { initial, courtIds } = scheduled({ assigned: 2 });
+        setSchemaWriteMode();
+        const cases = [
+          refusal(initial, 'deleteCourt', { courtId: courtIds[0] }, SCHEDULED_MATCHUPS.code),
+          refusal(initial, 'deleteCourt', { courtId: 'bogus' }, COURT_NOT_FOUND.code),
+          refusal(initial, 'deleteCourts', { courtIds: [courtIds[0]] }, SCHEDULED_MATCHUPS.code),
+          refusal(initial, 'deleteCourts', { courtIds: ['bogus', courtIds[0]] }, COURT_NOT_FOUND.code),
+        ].map((item) => ({ ...item, writeMode }));
+        cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed));
+      });
     }
   }
 
@@ -87,38 +85,34 @@ describe('court deletion', () => {
     expect(notices).toEqual([]);
   });
 
-  for (const mode of OUTCOME_MODES) {
-    it(`${mode}: each court of a bulk deletion is its own item, refused items in place, later items still deleted`, () => {
-      withPipeline(mode, () => {
-        const { initial, courtIds } = scheduled({ assigned: 1 });
-        for (const borrowed of [false, true]) {
-          const record = structuredClone(initial);
-          tournamentEngine.setState(record, !borrowed);
-          const venueBefore = record.venues[0];
-          let result: any;
-          const notices = captureNotices(() => {
-            result = tournamentEngine.deleteCourts({
-              courtIds: ['bogus', courtIds[1], courtIds[0], courtIds[1], courtIds[2]],
-            });
-          });
-          expect(result).toEqual(expect.objectContaining({ error: COURT_NOT_FOUND, committed: true }));
-          expect(result.results).toEqual([
-            { index: 0, courtId: 'bogus', error: COURT_NOT_FOUND },
-            { index: 1, courtId: courtIds[1], success: true },
-            { index: 2, courtId: courtIds[0], error: SCHEDULED_MATCHUPS, info: expect.any(String) },
-            { index: 3, courtId: courtIds[1], error: COURT_NOT_FOUND },
-            { index: 4, courtId: courtIds[2], success: true },
-          ]);
-          const stored = tournamentEngine.getTournament().tournamentRecord;
-          expect(stored.venues[0].courts.map(({ courtId }) => courtId)).toEqual([courtIds[0], courtIds[3]]);
-          // the deleted courts' MODIFY_VENUE is published, once for the venue (keyed), with the venue as committed
-          expect(notices.filter(({ topic }) => topic === MODIFY_VENUE)).toHaveLength(1);
-          expect(notices.find(({ topic }) => topic === MODIFY_VENUE)?.payload.venue.courts).toHaveLength(2);
-          if (borrowed) expect(stored.venues[0]).toBe(venueBefore);
-        }
+  it(`each court of a bulk deletion is its own item, refused items in place, later items still deleted`, () => {
+    const { initial, courtIds } = scheduled({ assigned: 1 });
+    for (const borrowed of [false, true]) {
+      const record = structuredClone(initial);
+      tournamentEngine.setState(record, !borrowed);
+      const venueBefore = record.venues[0];
+      let result: any;
+      const notices = captureNotices(() => {
+        result = tournamentEngine.deleteCourts({
+          courtIds: ['bogus', courtIds[1], courtIds[0], courtIds[1], courtIds[2]],
+        });
       });
-    });
-  }
+      expect(result).toEqual(expect.objectContaining({ error: COURT_NOT_FOUND, committed: true }));
+      expect(result.results).toEqual([
+        { index: 0, courtId: 'bogus', error: COURT_NOT_FOUND },
+        { index: 1, courtId: courtIds[1], success: true },
+        { index: 2, courtId: courtIds[0], error: SCHEDULED_MATCHUPS, info: expect.any(String) },
+        { index: 3, courtId: courtIds[1], error: COURT_NOT_FOUND },
+        { index: 4, courtId: courtIds[2], success: true },
+      ]);
+      const stored = tournamentEngine.getTournament().tournamentRecord;
+      expect(stored.venues[0].courts.map(({ courtId }) => courtId)).toEqual([courtIds[0], courtIds[3]]);
+      // the deleted courts' MODIFY_VENUE is published, once for the venue (keyed), with the venue as committed
+      expect(notices.filter(({ topic }) => topic === MODIFY_VENUE)).toHaveLength(1);
+      expect(notices.find(({ topic }) => topic === MODIFY_VENUE)?.payload.venue.courts).toHaveLength(2);
+      if (borrowed) expect(stored.venues[0]).toBe(venueBefore);
+    }
+  });
 
   for (const writeMode of ['native', 'legacy', 'bridge'] as const) {
     it(`${writeMode}: a forced deletion removes every assignment, then the court, and announces each`, () => {

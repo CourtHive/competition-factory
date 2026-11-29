@@ -1,12 +1,12 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
@@ -26,10 +26,7 @@ const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 const occupants = (m: any) => m.sides.filter((side: any) => side?.participantId).length;
 
-afterEach(() => setOutcomePipeline());
-
 it('a produced exit reaching a seat nobody occupies lands pending, there and one round on', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = { participantsCount: 29, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 9000477 };
   expect(prepareDraw(config as any, drawId)).toEqual(true);

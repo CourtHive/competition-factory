@@ -1,20 +1,11 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { BYE, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A RESULT RE-ENTERED WHERE ITS WINNER HAS PLAYED ON DIRECTS NOBODY, WHEREVER ITS LOSER STANDS (record soak
@@ -33,8 +24,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * the loser does not stand in the link's matchUp the call is now read off v1's whole write (`loser`), so a relabel that
  * carries or withdraws an exit there is v1's too, settled where v1 finds the loser.
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 const structureOf = (drawDefinition, stage: string) => drawDefinition.structures.find((s) => s.stage === stage);
 
@@ -110,10 +99,9 @@ const RELABELS: [string, object][] = [
   ['a retirement', { matchUpStatus: RETIRED }],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   describe.each(SHAPES)('a loser %s', (_name, shape, consistent) => {
     it.each(RELABELS)('re-entered as %s, the matchUp is written and nobody is directed', (_relabel, change) => {
-      setOutcomePipeline(mode);
       const { tournamentRecord, drawId, matchUpId, linkTargetId } = shape();
       tournamentEngine.setState(tournamentRecord);
       if (consistent) expect(tournamentEngine.getDrawInconsistencies({ drawId }).valid).toEqual(true);

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
  * One process per shard; the output is named after the shard, the arms and the pipeline mode, so the runs of one shard
  * under `v1`, `v2` and `differential` sit side by side in one directory and can be compared line for line:
  *
- *   SOAK=1 SOAK_RECORDS=<shard.jsonl> SOAK_OUT=<dir> SOAK_ARM=a|b|ab OUTCOME_PIPELINE=differential QUERY_PURITY=0 \
+ *   SOAK=1 SOAK_RECORDS=<shard.jsonl> SOAK_OUT=<dir> SOAK_ARM=a|b|ab QUERY_PURITY=0 \
  *     npx vitest run src/tests/mutations/outcome/recordSoak.test.ts
  *
  *   <dir>/<shard>.<arms>.<mode>.events.jsonl    one line per call (SOAK_EVENTS=notok: only calls that were not ok)

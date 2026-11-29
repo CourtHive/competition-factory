@@ -1,14 +1,12 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
-afterEach(() => setOutcomePipeline('v1'));
-
 describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStatus) => {
-  it.each(['v1', 'v2', 'differential'] as const)('a double-exit TEAM line has no stored winner (%s)', (mode) => {
+  it('a double-exit TEAM line has no stored winner', () => {
     for (const route of ['direct', 'queue-off', 'queue-on']) {
       for (const lineIndex of [0, 1]) {
         engine.reset();
@@ -56,7 +54,7 @@ describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStat
         expect(firstDual()).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
 
         const originalScore = structuredClone(line().score);
-        setOutcomePipeline(mode);
+
         const params = { drawId, matchUpId: lineId, outcome: { matchUpStatus } };
         const result =
           route === 'direct'

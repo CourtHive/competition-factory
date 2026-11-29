@@ -25,6 +25,7 @@ export type AsyncEngineDirectMethod =
   | 'once'
   | 'outcomePipeline'
   | 'q'
+  | 'remapDrawDefinitionMatchUpIds'
   | 'removeTournamentRecord'
   | 'removeUnlinkedTournamentRecords'
   | 'reset'
@@ -39,5 +40,6 @@ export type AsyncEngineDirectMethod =
   | 'setTournamentRecord'
   | 'stampScope'
   | 'todsAvailabilityToBlocks'
+  | 'validateCollectionDefinition'
   | 'version'
   | 'waitFor';

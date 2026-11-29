@@ -1,5 +1,5 @@
 import { getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
 } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 /**
  * A refusal changes nothing, however many tournament records the engine holds. The engine hands a call every record
@@ -30,7 +29,6 @@ import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -123,7 +121,6 @@ const cases = [1, 2, 3].flatMap((count) => [
 it.each(cases)(
   'with %s record(s) loaded (rollbackOnError: %s), a refused loser seat leaves every record as it was',
   (count, rollbackOnError) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
     const { score } = setUp(count);
     const before = structuredClone(getTournamentRecords());
     const objects = heldObjects();

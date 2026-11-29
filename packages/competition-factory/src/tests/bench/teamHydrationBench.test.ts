@@ -16,11 +16,10 @@ import { SINGLES, TEAM } from '@Constants/eventConstants';
  * switched off, which is every find scanning the whole participant list as it did before the lookup existed.
  * Generated TEAM draws (mocksEngine, lineUps attached), ten matchUps per dual. Inert by default:
  *
- *   TEAM_HYDRATION_BENCH=1 OUTCOME_PIPELINE=v1 TZ=UTC npx vitest run --silent=false \
+ *   TEAM_HYDRATION_BENCH=1 TZ=UTC npx vitest run --silent=false \
  *     src/tests/bench/teamHydrationBench.test.ts
  *
- * `TEAM_HYDRATION_SIZES=16,64` overrides the draw sizes. Run it under each OUTCOME_PIPELINE: v2 and differential
- * build the structural index as well as hydrating.
+ * `TEAM_HYDRATION_SIZES=16,64` overrides the draw sizes. The native pipeline builds the structural index as well as hydrating.
  */
 const lookup = vi.hoisted(() => ({ enabled: true }));
 vi.mock('@Query/participants/participantLookup', async (importOriginal) => {
@@ -102,7 +101,7 @@ it.skipIf(!process.env.TEAM_HYDRATION_BENCH)('TEAM hydration: participant scans 
   }
   console.log(
     [
-      `OUTCOME_PIPELINE=${process.env.OUTCOME_PIPELINE ?? '(default)'}, median of ${SAMPLES}`,
+      `median of ${SAMPLES}`,
       '| teams | matchUps | participants | operation | scans | lookup | speed-up |',
       '|---:|---:|---:|---|---:|---:|---:|',
       ...rows,

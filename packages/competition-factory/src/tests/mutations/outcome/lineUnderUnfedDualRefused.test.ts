@@ -1,7 +1,7 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -9,14 +9,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A LINE GIVEN A WINNER UNDER A DUAL THAT HOLDS NO DRAWPOSITIONS IS REFUSED BEFORE THE FIRST WRITE (§ 2 row 24; walk
@@ -32,12 +24,9 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * `lineDirectsUnfedDual` before anything is written, and the record is left as it was.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 
 function teamDraw(drawSize: number, tieFormatName: string) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawId: 'd', drawSize, eventType: TEAM, tieFormat: resolveTieFormat(tieFormatName) }],
     setState: true,
@@ -90,13 +79,12 @@ const scenarios = {
 
 describe('a line given a winner under a dual holding no drawPositions is refused before the first write', () => {
   for (const [name, setup] of Object.entries(scenarios))
-    for (const mode of MODES)
-      it(`${name} (${mode})`, () => {
-        const { matchUpId, outcome } = setup();
-        const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-        setOutcomePipeline(mode);
-        let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
-        expect(result.error?.code).toEqual(MISSING_DRAW_POSITIONS.code);
-        expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
-      });
+    it(`${name}`, () => {
+      const { matchUpId, outcome } = setup();
+      const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+
+      let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
+      expect(result.error?.code).toEqual(MISSING_DRAW_POSITIONS.code);
+      expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
+    });
 });

@@ -1,13 +1,13 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
+
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -40,55 +40,49 @@ const STEPS: [string, any][] = [
   ['West|2|1', { matchUpStatus: DEFAULTED, winningSide: 2 }],
 ];
 
-afterEach(() => setOutcomePipeline());
+it(': a walkover carried past a BYE converges with a pending produced default on the unreached side', () => {
+  setSubscriptions({});
+  const config = { participantsCount: 27, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 9700103 };
+  expect(prepareDraw(config as any, drawId)).toEqual(true);
 
-it.each([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL] as const)(
-  'under %s: a walkover carried past a BYE converges with a pending produced default on the unreached side',
-  (mode) => {
-    setOutcomePipeline(mode);
-    setSubscriptions({});
-    const config = { participantsCount: 27, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 9700103 };
-    expect(prepareDraw(config as any, drawId)).toEqual(true);
-
-    for (const [k, outcome] of STEPS) {
-      const result: any = tournamentEngine.setMatchUpStatus({
-        matchUpId: find(k).matchUpId,
-        propagateExitStatus: true,
-        outcome,
-        drawId,
-      });
-      expect(result.error, k).toBeUndefined();
-    }
-
-    // CONTROL: the pending produced default stands on side 1, which holds no drawPosition and hydrates empty
-    const pending = find('Southwest|2|1');
-    expect(find('Southwest|1|1').matchUpStatus).toEqual(DOUBLE_DEFAULT);
-    expect(pending.matchUpStatus).toEqual(DEFAULTED);
-    expect(pending.winningSide).toBeUndefined();
-    expect(pending.sideExitProvenance?.[1]).toMatchObject({
-      previousMatchUpStatus: DOUBLE_DEFAULT,
-      matchUpStatus: DEFAULTED,
-    });
-    expect(pending.sides.find((side: any) => side.sideNumber === 1)).toBeUndefined();
-
-    const recorded = find('West|2|4');
-    const loser = recorded.sides.find((side: any) => side.participantId);
-    expect(loser.sideNumber).toEqual(2);
+  for (const [k, outcome] of STEPS) {
     const result: any = tournamentEngine.setMatchUpStatus({
-      outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
-      matchUpId: recorded.matchUpId,
+      matchUpId: find(k).matchUpId,
       propagateExitStatus: true,
+      outcome,
       drawId,
     });
-    expect(result.error).toBeUndefined();
+    expect(result.error, k).toBeUndefined();
+  }
 
-    expect(find('Southwest|1|2').sides.map((side: any) => side.participantId)).toContain(loser.participantId);
-    const onward = find('Southwest|2|1');
-    expect(onward.matchUpStatus).toEqual(DOUBLE_WALKOVER);
-    expect(onward.winningSide).toBeUndefined();
-    expect(onward.sides.find((side: any) => side.sideNumber === 2)?.participantId).toEqual(loser.participantId);
-    expect(onward.sideExitProvenance?.[1]?.matchUpStatus).toEqual(DEFAULTED);
-    expect(onward.sideExitProvenance?.[2]?.matchUpStatus).toEqual(WALKOVER);
-    expect((tournamentEngine.getDrawInconsistencies({ drawId }) as any).inconsistencies ?? []).toEqual([]);
-  },
-);
+  // CONTROL: the pending produced default stands on side 1, which holds no drawPosition and hydrates empty
+  const pending = find('Southwest|2|1');
+  expect(find('Southwest|1|1').matchUpStatus).toEqual(DOUBLE_DEFAULT);
+  expect(pending.matchUpStatus).toEqual(DEFAULTED);
+  expect(pending.winningSide).toBeUndefined();
+  expect(pending.sideExitProvenance?.[1]).toMatchObject({
+    previousMatchUpStatus: DOUBLE_DEFAULT,
+    matchUpStatus: DEFAULTED,
+  });
+  expect(pending.sides.find((side: any) => side.sideNumber === 1)).toBeUndefined();
+
+  const recorded = find('West|2|4');
+  const loser = recorded.sides.find((side: any) => side.participantId);
+  expect(loser.sideNumber).toEqual(2);
+  const result: any = tournamentEngine.setMatchUpStatus({
+    outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
+    matchUpId: recorded.matchUpId,
+    propagateExitStatus: true,
+    drawId,
+  });
+  expect(result.error).toBeUndefined();
+
+  expect(find('Southwest|1|2').sides.map((side: any) => side.participantId)).toContain(loser.participantId);
+  const onward = find('Southwest|2|1');
+  expect(onward.matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(onward.winningSide).toBeUndefined();
+  expect(onward.sides.find((side: any) => side.sideNumber === 2)?.participantId).toEqual(loser.participantId);
+  expect(onward.sideExitProvenance?.[1]?.matchUpStatus).toEqual(DEFAULTED);
+  expect(onward.sideExitProvenance?.[2]?.matchUpStatus).toEqual(WALKOVER);
+  expect((tournamentEngine.getDrawInconsistencies({ drawId }) as any).inconsistencies ?? []).toEqual([]);
+});

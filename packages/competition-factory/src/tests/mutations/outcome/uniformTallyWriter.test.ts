@@ -1,5 +1,5 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { addNotice, setCapturedClock, setCapturedStamps, setDeepCopy } from '@Global/state/globalState';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -14,9 +14,9 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { AD_HOC, ROUND_ROBIN, LUCKY_DRAW, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
+
 import { BRIDGE, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import {
   MODIFY_DRAW_DEFINITION,
@@ -78,7 +78,6 @@ type Recipe = {
 };
 
 function prepare(recipe: Recipe) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-11-08T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const generated = mocksEngine.generateTournamentRecord({
@@ -144,14 +143,13 @@ function prepare(recipe: Recipe) {
 type Context = 'engine' | 'buffered' | 'draw-only' | 'no-ledger' | 'uncaptured';
 
 function play(
-  mode: OutcomePipelineMode,
   fixture: ReturnType<typeof prepare>,
   schema: SchemaWriteMode,
   context: Context = 'engine',
   request: Record<string, unknown> = {},
 ) {
   setSchemaWriteMode(schema);
-  setOutcomePipeline(mode);
+
   if (context === 'engine' || context === 'buffered')
     expect(tournamentEngine.setState(structuredClone(fixture.prepared)).success).toEqual(true);
   deleteNotices();
@@ -214,7 +212,6 @@ function play(
 }
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSchemaWriteMode(NATIVE);
   setSubscriptions({ subscriptions: {} });
   setClock();
@@ -228,8 +225,8 @@ it.each(['buffered', 'draw-only', 'no-ledger', 'uncaptured'] as const)(
   'multi-round tally preserves %s context, records and delivered notices',
   (context) => {
     const fixture = prepare(singles);
-    const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE, context);
-    const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE, context);
+    const v1 = play(fixture, NATIVE, context);
+    const v2 = play(fixture, NATIVE, context);
     expect(v1.result.success).toEqual(true);
     expect(v2.result).toEqual(v1.result);
     expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -249,8 +246,8 @@ it.each([ROUND_ROBIN, LUCKY_DRAW] as const)('%s preserves assignment writes and 
     assignment.subOrder = 71;
     assignment.marker = 'retained assignment';
   }
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v2.result).toEqual(v1.result);
   expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -270,8 +267,8 @@ it('legacy lucky rounds retain assignments and clear stale subOrder through the 
     assignment.subOrder = 71;
     assignment.marker = 'retained lucky assignment';
   }
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v1.tallyFormats).toHaveLength(1);
   expect(v2.result).toEqual(v1.result);
@@ -299,8 +296,8 @@ it('multi-round tally excludes a scored sibling structure from its inputs', () =
     matchUpId: `sibling-${matchUp.matchUpId}`,
   }));
   draw.structures.push(sibling);
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v1.tallyFormats).toHaveLength(1);
   expect(v2.result).toEqual(v1.result);
@@ -320,8 +317,8 @@ it.each([true, false])('tally composes with final scored-time cleanup with deepC
   other.score = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
   setDeepCopy(deepCopy, {});
   try {
-    const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-    const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+    const v1 = play(fixture, NATIVE);
+    const v2 = play(fixture, NATIVE);
     expect(v1.result.success).toEqual(true);
     expect(v1.tallyFormats).toHaveLength(1);
     expect(v2.result).toEqual(v1.result);
@@ -348,8 +345,8 @@ it('an invalid tally is refused on the copy, and the draw is left as it was', ()
     ...assignment,
     marker: 'obsolete assignment annotation',
   }));
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE, 'draw-only');
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE, 'draw-only');
+  const v1 = play(fixture, NATIVE, 'draw-only');
+  const v2 = play(fixture, NATIVE, 'draw-only');
   expect(v1.result.error).toBeDefined();
   // v2 runs v1 whole on a copy, where the same refusal is met: it is returned, and the draw is left as it was
   expect(v2.result).toEqual(v1.result);
@@ -370,8 +367,8 @@ it('multi-round tally reads root policy while the call supplies another policy a
     scoreString: '10-7',
     winningSide: 1,
   }).outcome;
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE, 'engine', request);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE, 'engine', request);
+  const v1 = play(fixture, NATIVE, 'engine', request);
+  const v2 = play(fixture, NATIVE, 'engine', request);
   expect(v1.result.success).toEqual(true);
   expect(v2.result).toEqual(v1.result);
   expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -390,8 +387,8 @@ it('an ad hoc TEAM line uses its tiebreak-only format inside the dual tally', ()
     scoreString: '10-7',
     winningSide: 1,
   }).outcome;
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v2.result).toEqual(v1.result);
   expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -404,8 +401,8 @@ it('an ad hoc TEAM line uses its tiebreak-only format inside the dual tally', ()
 it('an unplayed ad hoc reset rebuilds assignments and writes the empty tally', () => {
   const fixture = prepare(singles);
   fixture.outcome = { matchUpStatus: TO_BE_PLAYED };
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v2.result).toEqual(v1.result);
   expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -424,8 +421,8 @@ it('a TEAM tally excludes a stored singles match in the same ad hoc scope', () =
     tieMatchUps: undefined,
     tieFormat: undefined,
   });
-  const v1 = play(OUTCOME_PIPELINE_V1, fixture, NATIVE);
-  const v2 = play(OUTCOME_PIPELINE_V2, fixture, NATIVE);
+  const v1 = play(fixture, NATIVE);
+  const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
   expect(v2.result).toEqual(v1.result);
   expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
@@ -450,8 +447,8 @@ describe.each([NATIVE, BRIDGE] as const)('uniform tally writer %s', (schema) => 
   it.each(recipes)('$eventType $roundsCount rounds $action', (recipe) => {
     setSchemaWriteMode(schema);
     const fixture = prepare(recipe);
-    const v1 = play(OUTCOME_PIPELINE_V1, fixture, schema);
-    const v2 = play(OUTCOME_PIPELINE_V2, fixture, schema);
+    const v1 = play(fixture, schema);
+    const v2 = play(fixture, schema);
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
     expect(v1.notices.length).toBeGreaterThan(0);
     expect(v2.result).toEqual(v1.result);

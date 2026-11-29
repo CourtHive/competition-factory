@@ -1,7 +1,7 @@
 import { reconcileMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { reconcileLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileLinkAdvancements';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -71,7 +71,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/reconcileLinkAdvancements', async (impor
 
 afterEach(() => {
   Object.assign(planted, { direct: false, unearned: false, missed: false, linked: false, calls: 0 });
-  setOutcomePipeline();
+
   setSubscriptions({});
 });
 
