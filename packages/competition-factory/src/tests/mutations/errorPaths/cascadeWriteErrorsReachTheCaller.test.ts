@@ -1,13 +1,13 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { deepCorrectionScenario } from '@Tests/testHarness/exitPropagation/correctionDivergence';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 import { COMPLETED, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
+
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { FIRST_MATCH_LOSER_CONSOLATION, DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
@@ -74,14 +74,8 @@ vi.mock('@Mutate/matchUps/score/modifyMatchUpScore', async (importOriginal) => {
  * owned, so the matrix's first step no longer reaches `attemptToModifyScore` there. v2 plans its refusals before its
  * first op (`outcome/decide.ts`), and has no cascade write to fail part-way.
  */
-let pipeline: ReturnType<typeof getOutcomePipeline>;
-beforeEach(() => {
-  pipeline = getOutcomePipeline();
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
-});
 
 afterEach(() => {
-  setOutcomePipeline(pipeline);
   forced.context = undefined;
   forced.hits = 0;
 });

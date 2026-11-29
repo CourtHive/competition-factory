@@ -1,15 +1,15 @@
 import { noticePayloadTestMode } from '@Global/state/noticePayloadAudit';
 import { getProvider, setStateProvider, type Notice } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { play, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { expect, it } from 'vitest';
 
-it('records the subscribed deferred in-context notice through a forwarding provider in differential mode', () => {
+it('records the subscribed deferred in-context notice through a forwarding provider when notice payload auditing is enabled', () => {
   const previous = getProvider();
-  const previousMode = getOutcomePipeline();
+
   const previousCheck = noticePayloadTestMode.enabled;
   noticePayloadTestMode.enabled = true;
   let enqueued = 0;
@@ -21,7 +21,7 @@ it('records the subscribed deferred in-context notice through a forwarding provi
     },
   });
   try {
-    const result = play(OUTCOME_PIPELINE_DIFFERENTIAL, {
+    const result = play({
       drawProfile: { drawType: ROUND_ROBIN, drawSize: 4 },
       setup: [{ target: { roundNumber: 1, nth: 0 }, outcome: won(1) }],
       steps: [{ target: { roundNumber: 1, nth: 0 }, outcome: { matchUpStatus: DOUBLE_WALKOVER } }],
@@ -31,7 +31,7 @@ it('records the subscribed deferred in-context notice through a forwarding provi
     expect(result.results.every((r) => r.success)).toBe(true);
   } finally {
     noticePayloadTestMode.enabled = previousCheck;
-    setOutcomePipeline(previousMode);
+
     setStateProvider(previous);
   }
 });

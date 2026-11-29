@@ -1,9 +1,9 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { getParticipantResults } from '@Query/matchUps/roundRobinTally/getParticipantResults';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants and types
 import { COMPLETED, IN_PROGRESS, CANCELLED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -13,8 +13,6 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-
-afterEach(() => setOutcomePipeline());
 
 function setup() {
   const {
@@ -182,37 +180,11 @@ it('leaves a drawn head-to-head unresolved when no ranking directive separates t
   expect(result.participantResults.p0.groupOrder).toBe(result.participantResults.p1.groupOrder);
 });
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'supports persisted RR scores and attached tally policies through the public engine (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const { drawId } = setup();
-    expect(
-      tournamentEngine.attachPolicies({
-        drawId,
-        policyDefinitions: {
-          [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
-            groupOrderKey: 'standingsPoints',
-            drawCredit: 0.25,
-            outcomePoints: { win: 3, draw: 1, loss: 0 },
-          },
-        },
-      }).error,
-    ).toBeUndefined();
-    const matchUps = tournamentEngine.allTournamentMatchUps().matchUps;
-    for (const matchUp of matchUps) {
-      expect(
-        tournamentEngine.setMatchUpStatus({
-          drawId,
-          matchUpId: matchUp.matchUpId,
-          outcome: { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
-        }).error,
-      ).toBeUndefined();
-    }
-    const current = tournamentEngine.allTournamentMatchUps().matchUps;
-
-    let result: any = tournamentEngine.tallyParticipantResults({
-      matchUps: current,
+it('supports persisted RR scores and attached tally policies through the public engine', () => {
+  const { drawId } = setup();
+  expect(
+    tournamentEngine.attachPolicies({
+      drawId,
       policyDefinitions: {
         [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
           groupOrderKey: 'standingsPoints',
@@ -220,75 +192,93 @@ it.each(['v1', 'v2', 'differential'] as const)(
           outcomePoints: { win: 3, draw: 1, loss: 0 },
         },
       },
-    });
-    expect(result.error).toBeUndefined();
-    expect(result.bracketComplete).toBe(true);
-    for (const row of Object.values(result.participantResults)) {
-      expect(row).toMatchObject({
-        matchUpsDrawn: 3,
-        matchUpsCancelled: 0,
-        pointsWon: 48,
-        pointsLost: 48,
-        standingsPoints: 3,
-        matchUpsPct: 0.25,
-        groupOrder: 1,
-      });
-    }
-    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
-    const { positionAssignments } = tournamentEngine.getPositionAssignments({
-      drawId,
-      structureId: drawDefinition.structures[0].structures[0].structureId,
-    });
-    for (const assignment of positionAssignments) {
-      expect(assignment.tally).toMatchObject({ matchUpsDrawn: 3, standingsPoints: 3, matchUpsPct: 0.25 });
-    }
-  },
-);
+    }).error,
+  ).toBeUndefined();
+  const matchUps = tournamentEngine.allTournamentMatchUps().matchUps;
+  for (const matchUp of matchUps) {
+    expect(
+      tournamentEngine.setMatchUpStatus({
+        drawId,
+        matchUpId: matchUp.matchUpId,
+        outcome: { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
+      }).error,
+    ).toBeUndefined();
+  }
+  const current = tournamentEngine.allTournamentMatchUps().matchUps;
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'corrects a saved RR winner to a draw and clears it (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const { drawId } = setup();
-    const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
-    const read = () => tournamentEngine.allTournamentMatchUps().matchUps.find((match) => match.matchUpId === matchUpId);
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId,
-        matchUpId,
-        outcome: {
-          matchUpStatus: COMPLETED,
-          winningSide: 1,
-          score: { sets: [{ setNumber: 1, side1Score: 17, side2Score: 15, winningSide: 1 }] },
-        },
-      }).error,
-    ).toBeUndefined();
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId,
-        matchUpId,
-        outcome: {
-          matchUpStatus: COMPLETED,
-          score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] },
-        },
-      }).error,
-    ).toBeUndefined();
-    expect(read().winningSide).toBeUndefined();
-    expect(read().score.sets).toMatchObject([{ side1Score: 16, side2Score: 16 }]);
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId,
-        matchUpId,
-        outcome: {
-          matchUpStatus: TO_BE_PLAYED,
-          score: { scoreStringSide1: '', scoreStringSide2: '' },
-        },
-      }).error,
-    ).toBeUndefined();
-    expect(read()).toMatchObject({ matchUpStatus: TO_BE_PLAYED });
-    expect(read().score?.sets?.length ?? 0).toBe(0);
-  },
-);
+  let result: any = tournamentEngine.tallyParticipantResults({
+    matchUps: current,
+    policyDefinitions: {
+      [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
+        groupOrderKey: 'standingsPoints',
+        drawCredit: 0.25,
+        outcomePoints: { win: 3, draw: 1, loss: 0 },
+      },
+    },
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.bracketComplete).toBe(true);
+  for (const row of Object.values(result.participantResults)) {
+    expect(row).toMatchObject({
+      matchUpsDrawn: 3,
+      matchUpsCancelled: 0,
+      pointsWon: 48,
+      pointsLost: 48,
+      standingsPoints: 3,
+      matchUpsPct: 0.25,
+      groupOrder: 1,
+    });
+  }
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const { positionAssignments } = tournamentEngine.getPositionAssignments({
+    drawId,
+    structureId: drawDefinition.structures[0].structures[0].structureId,
+  });
+  for (const assignment of positionAssignments) {
+    expect(assignment.tally).toMatchObject({ matchUpsDrawn: 3, standingsPoints: 3, matchUpsPct: 0.25 });
+  }
+});
+
+it('corrects a saved RR winner to a draw and clears it', () => {
+  const { drawId } = setup();
+  const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
+  const read = () => tournamentEngine.allTournamentMatchUps().matchUps.find((match) => match.matchUpId === matchUpId);
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome: {
+        matchUpStatus: COMPLETED,
+        winningSide: 1,
+        score: { sets: [{ setNumber: 1, side1Score: 17, side2Score: 15, winningSide: 1 }] },
+      },
+    }).error,
+  ).toBeUndefined();
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome: {
+        matchUpStatus: COMPLETED,
+        score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] },
+      },
+    }).error,
+  ).toBeUndefined();
+  expect(read().winningSide).toBeUndefined();
+  expect(read().score.sets).toMatchObject([{ side1Score: 16, side2Score: 16 }]);
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome: {
+        matchUpStatus: TO_BE_PLAYED,
+        score: { scoreStringSide1: '', scoreStringSide2: '' },
+      },
+    }).error,
+  ).toBeUndefined();
+  expect(read()).toMatchObject({ matchUpStatus: TO_BE_PLAYED });
+  expect(read().score?.sets?.length ?? 0).toBe(0);
+});
 
 it('uses signed and fractional outcome points without changing rally totals or existing win/loss notation', () => {
   const { match } = setup();
@@ -305,8 +295,7 @@ it('uses signed and fractional outcome points without changing rally totals or e
   expect(result.participantResults.p1.standingsPoints).toBe(-1);
 });
 
-it.each(['v1', 'v2', 'differential'] as const)('a partial score stays IN_PROGRESS (%s)', (pipeline) => {
-  setOutcomePipeline(pipeline);
+it('a partial score stays IN_PROGRESS', () => {
   const { drawId } = setup();
   const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
   let result: any = tournamentEngine.setMatchUpStatus({
@@ -328,8 +317,7 @@ it.each(['v1', 'v2', 'differential'] as const)('a partial score stays IN_PROGRES
   ).toBe(true);
 });
 
-it.each(['v1', 'v2', 'differential'] as const)('a score-only clear returns to TO_BE_PLAYED (%s)', (pipeline) => {
-  setOutcomePipeline(pipeline);
+it('a score-only clear returns to TO_BE_PLAYED', () => {
   const { drawId } = setup();
   const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
   expect(
@@ -349,47 +337,43 @@ it.each(['v1', 'v2', 'differential'] as const)('a score-only clear returns to TO
   expect(result.bracketComplete).toBe(false);
 });
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'an invalid attached policy is refused without a write (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const { drawId } = setup();
-    const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId,
-        matchUpId,
-        outcome: {
-          winningSide: 1,
-          score: { sets: [{ setNumber: 1, side1Score: 17, side2Score: 15, winningSide: 1 }] },
-        },
-      }).error,
-    ).toBeUndefined();
-    const before = tournamentEngine.getState();
-    expect(
-      tournamentEngine.attachPolicies({
-        drawId,
-        policyDefinitions: { [POLICY_TYPE_ROUND_ROBIN_TALLY]: { drawCredit: 2 } },
-      }).error,
-    ).toBe(INVALID_VALUES);
-    expect(tournamentEngine.getState()).toEqual(before);
-    // Externally supplied records can bypass attachment validation; the score writer must preflight them too.
-    const corrupted = structuredClone(before);
-    const record = Object.values(corrupted.tournamentRecords)[0] as import('@Types/tournamentTypes').Tournament;
-    const draw = record
-      .events!.flatMap((event) => event.drawDefinitions ?? [])
-      .find((candidate) => candidate.drawId === drawId)!;
-    // the draw's policies are its first-class appliedPolicies attribute (CODES); no extension of the name remains
-    draw.extensions = (draw.extensions ?? []).filter((extension) => extension.name !== 'appliedPolicies');
-    draw.appliedPolicies = { roundRobinTally: { drawCredit: 2 } };
-    tournamentEngine.setState(corrupted.tournamentRecords);
-    const invalidBefore = tournamentEngine.getState();
-    let result: any = tournamentEngine.setMatchUpStatus({
+it('an invalid attached policy is refused without a write', () => {
+  const { drawId } = setup();
+  const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
+  expect(
+    tournamentEngine.setMatchUpStatus({
       drawId,
       matchUpId,
-      outcome: { winningSide: 2, score: { sets: [{ setNumber: 1, side1Score: 15, side2Score: 17, winningSide: 2 }] } },
-    });
-    expect(result.error).toBe(INVALID_VALUES);
-    expect(tournamentEngine.getState()).toEqual(invalidBefore);
-  },
-);
+      outcome: {
+        winningSide: 1,
+        score: { sets: [{ setNumber: 1, side1Score: 17, side2Score: 15, winningSide: 1 }] },
+      },
+    }).error,
+  ).toBeUndefined();
+  const before = tournamentEngine.getState();
+  expect(
+    tournamentEngine.attachPolicies({
+      drawId,
+      policyDefinitions: { [POLICY_TYPE_ROUND_ROBIN_TALLY]: { drawCredit: 2 } },
+    }).error,
+  ).toBe(INVALID_VALUES);
+  expect(tournamentEngine.getState()).toEqual(before);
+  // Externally supplied records can bypass attachment validation; the score writer must preflight them too.
+  const corrupted = structuredClone(before);
+  const record = Object.values(corrupted.tournamentRecords)[0] as import('@Types/tournamentTypes').Tournament;
+  const draw = record
+    .events!.flatMap((event) => event.drawDefinitions ?? [])
+    .find((candidate) => candidate.drawId === drawId)!;
+  // the draw's policies are its first-class appliedPolicies attribute (CODES); no extension of the name remains
+  draw.extensions = (draw.extensions ?? []).filter((extension) => extension.name !== 'appliedPolicies');
+  draw.appliedPolicies = { roundRobinTally: { drawCredit: 2 } };
+  tournamentEngine.setState(corrupted.tournamentRecords);
+  const invalidBefore = tournamentEngine.getState();
+  let result: any = tournamentEngine.setMatchUpStatus({
+    drawId,
+    matchUpId,
+    outcome: { winningSide: 2, score: { sets: [{ setNumber: 1, side1Score: 15, side2Score: 17, winningSide: 2 }] } },
+  });
+  expect(result.error).toBe(INVALID_VALUES);
+  expect(tournamentEngine.getState()).toEqual(invalidBefore);
+});

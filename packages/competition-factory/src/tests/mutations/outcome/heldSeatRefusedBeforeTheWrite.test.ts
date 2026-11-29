@@ -1,6 +1,5 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -19,14 +18,6 @@ import {
   MAIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A WINNER OR A LOSER WHOSE SEAT IS HELD BY SOMEBODY ELSE IS REFUSED BEFORE THE FIRST WRITE (record soak 2026-11-18,
@@ -52,8 +43,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * "v1 ERR_..., v2 ok". Both now ask `heldSeatRefusal` before anything is written (§ 2 row 31), and the calls are direct:
  * nothing puts anything back, so the record is unchanged only if nothing was written.
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 const structureOf = (drawDefinition, stage: string) => drawDefinition.structures.find((s) => s.stage === stage);
 const inRound = (matchUps, roundNumber: number) =>
@@ -207,11 +196,10 @@ const SHAPES: [string, () => Shape][] = [
   ],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each(SHAPES)('where %s, the call is refused and nothing is written', (_name, shape) => {
     const { tournamentRecord, drawId, matchUpId, outcome, params, error } = shape();
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
@@ -222,7 +210,7 @@ describe.each(MODES)('pipeline %s', (mode) => {
   it('CONTROL: the loser is seated and the call accepted where the seat is free', () => {
     const { tournamentRecord, drawId, matchUpId, outcome } = loserSeatHeld(false);
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
+
     expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
   });
 });

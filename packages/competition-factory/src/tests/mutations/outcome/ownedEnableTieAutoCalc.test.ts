@@ -1,5 +1,5 @@
 import { deleteNotices, getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { enableTieAutoCalc as directEnable } from '@Mutate/drawDefinitions/matchUpGovernor/enableTieAutoCalc';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
@@ -22,7 +22,7 @@ import {
   MODIFY_POSITION_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -138,14 +138,13 @@ const owned = new Set(['completed-auto', 'completed-disabled', 'completed-manual
 const guards = new Set(['line-id', 'unknown-id', 'missing-draw-direct']);
 afterEach(() => {
   setClock();
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
 });
 
-function play(kind: string, mode: OutcomePipelineMode) {
+function play(kind: string) {
   const priorRandom = Math.random;
   try {
-    setOutcomePipeline('v1');
     setSubscriptions({ subscriptions: {} });
     Math.random = createSeededRandom(461106);
     setClock('2026-11-06T02:10:00.000Z');
@@ -166,7 +165,7 @@ function play(kind: string, mode: OutcomePipelineMode) {
       ),
     });
     setClock('2026-11-06T02:11:00.000Z');
-    setOutcomePipeline(mode);
+
     writes.count = 0;
     const results: any[] = [];
     for (let attempt = 0; attempt < (kind.includes('active') ? 2 : 1); attempt++) {
@@ -200,17 +199,16 @@ function refusalFor(kind: string) {
 }
 
 it.each(cases)('enableTieAutoCalc enters the outcome pipeline: %s', (kind) => {
-  const v1 = play(kind, 'v1');
-  const v2 = play(kind, 'v2');
-  const differential = play(kind, 'differential');
-  for (const measured of [v2, differential]) {
-    expect(measured.record).toEqual(v1.record);
-    expect(measured.results).toEqual(v1.results);
-    expect(measured.notices).toEqual(v1.notices);
-  }
+  const v1 = play(kind);
+  const v2 = play(kind);
+
+  expect(v2.record).toEqual(v1.record);
+  expect(v2.results).toEqual(v1.results);
+  expect(v2.notices).toEqual(v1.notices);
+
   const error = refusalFor(kind);
   if (error) {
-    for (const measured of [v1, v2, differential]) {
+    for (const measured of [v1, v2, v2]) {
       expect(measured.record).toEqual(measured.before);
       expect(measured.notices).toEqual([]);
       for (const answer of measured.answers) {

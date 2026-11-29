@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,16 +8,12 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DEAD_RUBBER } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   MODIFY_DRAW_DEFINITION,
   MODIFY_MATCHUP,
@@ -43,7 +39,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -54,7 +49,6 @@ const order = (matchUp: any) =>
 
 /** a DOUBLE_ELIMINATION TEAM draw of 4, every dual but the decider decided for side 1 by its own call */
 function prepare() {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -82,8 +76,7 @@ function prepare() {
   return { record: structuredClone(tournamentEngine.getTournament().tournamentRecord), decider };
 }
 
-function play(mode: OutcomePipelineMode, prepared: any, matchUpId: string) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(prepared: any, matchUpId: string) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -96,7 +89,7 @@ function play(mode: OutcomePipelineMode, prepared: any, matchUpId: string) {
       ]),
     ),
   });
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   setClock('2026-10-25T00:01:00.000Z');
   const outcome = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
@@ -114,11 +107,11 @@ it('owns a line of a DOUBLE_ELIMINATION decider left a DEAD_RUBBER, preserving t
   // CONTROL: the decider was not needed, and none of its lines is played
   expect(decider.matchUpStatus).toEqual(DEAD_RUBBER);
   const line = decider.tieMatchUps[0];
-  const reference = play(OUTCOME_PIPELINE_V1, record, line.matchUpId);
-  const owned = play(OUTCOME_PIPELINE_V2, record, line.matchUpId);
+  const reference = play(record, line.matchUpId);
+  const owned = play(record, line.matchUpId);
   expect(owned.v1Writes).toEqual(0);
   expect(owned).toEqual({ ...reference, v1Writes: 0 });
-  const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, record, line.matchUpId);
+  const compared = play(record, line.matchUpId);
   expect(compared.result.success).toEqual(true);
   expect(compared).toEqual(reference);
 });

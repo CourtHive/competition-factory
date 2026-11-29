@@ -1,5 +1,5 @@
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { defined } from '@Tests/helpers/defined';
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { completeDrawMatchUps } from '@Assemblies/generators/simulation/completeDrawMatchUps';
@@ -20,7 +20,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 // constants and types
 import type { Step, Target } from '@Tests/testHarness/outcome/directionFixtures';
 import { DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import type { Tournament } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -29,11 +29,6 @@ import {
   ROUND_ROBIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
@@ -170,7 +165,6 @@ const ROWS: [string, Row][] = [
 ];
 
 function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock(FIXED);
   setSubscriptions({ subscriptions: {} });
   const generated = mocksEngine.generateTournamentRecord({
@@ -208,7 +202,6 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
  * each read (so no two reads give one instant), and fails at read `failAt`, by throwing or with an invalid instant
  */
 function direct(
-  mode: OutcomePipelineMode,
   { prepared, matchUpId, step }: ReturnType<typeof prepare>,
   { scope = 'held', failAt, invalid }: { scope?: Scope; failAt?: number; invalid?: boolean } = {},
 ) {
@@ -232,7 +225,7 @@ function direct(
     if (reads === failAt) throw new Error(`the source failed at read ${reads}`);
     return EPOCH + reads * 100;
   });
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   let returned: any;
   let thrown: string | undefined;
@@ -250,7 +243,6 @@ function direct(
     thrown = String(error);
   } finally {
     setCapturedClock(undefined);
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
   }
   const taken = reads;
   setClock(FIXED);
@@ -271,7 +263,7 @@ function direct(
 afterEach(() => {
   recorder.refuse = false;
   recorder.inexact = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setCapturedClock(undefined);
   deleteNotices();
@@ -282,7 +274,7 @@ describe('a call with no captured instant that abstained `clock` is recorded who
   it.each(ROWS)('%s', (_label, row) => {
     const fixture = prepare(row);
     const scope = row.scope;
-    const v1 = direct(OUTCOME_PIPELINE_V1, fixture, { scope });
+    const v1 = direct(fixture, { scope });
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
     // an uncaptured call reads the source at each stamp; inside a captured instant it is not read at all
     if (scope === 'no-ledger') expect(v1.reads).toEqual(0);
@@ -290,15 +282,15 @@ describe('a call with no captured instant that abstained `clock` is recorded who
 
     // CONTROL: without the recording the call is v1's, for `clock`
     recorder.refuse = true;
-    const owed = direct(OUTCOME_PIPELINE_V2, fixture, { scope });
+    const owed = direct(fixture, { scope });
     expect(owed.v1Writes).toBeGreaterThan(0);
-    direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture, { scope });
+    direct(fixture, { scope });
     recorder.refuse = false;
 
-    const compared = direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture, { scope });
-    const v2 = direct(OUTCOME_PIPELINE_V2, fixture, { scope });
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [owed, compared, v2]) {
+    const compared = direct(fixture, { scope });
+
+    expect(compared.v1Writes).toEqual(0);
+    for (const actual of [owed, compared, compared]) {
       expect(actual.thrown).toBeUndefined();
       expect(actual.reads).toEqual(v1.reads);
       expect(actual.result).toEqual(v1.result);
@@ -319,17 +311,17 @@ describe('a source that fails leaves, in every mode, what v1 leaves: the writes 
     '%s (an invalid instant: %s)',
     (_label, invalid, row) => {
       const fixture = prepare(row);
-      const { reads } = direct(OUTCOME_PIPELINE_V1, fixture);
+      const { reads } = direct(fixture);
       // every read v1 makes, and one past them: a failure the call never reaches
       for (let failAt = 1; failAt <= reads + 1; failAt++) {
-        const v1 = direct(OUTCOME_PIPELINE_V1, fixture, { failAt, invalid });
+        const v1 = direct(fixture, { failAt, invalid });
         expect(!!v1.thrown).toEqual(failAt <= reads);
         expect(v1.reads).toEqual(Math.min(failAt, reads));
-        for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-          const actual = direct(mode, fixture, { failAt, invalid });
+        {
+          const actual = direct(fixture, { failAt, invalid });
           // the failed call is v1's (its recording is not made); the call past every read is recorded
-          if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes > 0).toEqual(failAt <= reads);
-          expect({ ...actual, v1Writes: 0 }, `${mode} failing at ${failAt}`).toEqual({ ...v1, v1Writes: 0 });
+          expect(actual.v1Writes > 0).toEqual(failAt <= reads);
+          expect({ ...actual, v1Writes: 0 }, `failing at ${failAt}`).toEqual({ ...v1, v1Writes: 0 });
         }
       }
     },
@@ -340,8 +332,7 @@ describe('the generator called as a bare function, with no engine around it', ()
   it.each([ROUND_ROBIN, SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION])(
     '%s: every completion is v2’s, and the draw is the one v1 leaves',
     (drawType) => {
-      const run = (mode: OutcomePipelineMode) => {
-        setOutcomePipeline(OUTCOME_PIPELINE_V1);
+      const run = () => {
         setClock(FIXED);
         setSubscriptions({ subscriptions: {} });
         const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -354,13 +345,13 @@ describe('the generator called as a bare function, with no engine around it', ()
         )[0];
         let reads = 0;
         setClock(() => EPOCH + ++reads * 100);
-        setOutcomePipeline(mode);
+
         v1Writes.count = 0;
         // the scores it draws are the seed's, whatever ran before
         const result = withRandomSource(createSeededRandom(11), () =>
           completeDrawMatchUps({ drawDefinition, randomWinningSide: false } as any),
         );
-        setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
         setClock(FIXED);
         expect(result.success, JSON.stringify(result)).toEqual(true);
         return {
@@ -370,12 +361,12 @@ describe('the generator called as a bare function, with no engine around it', ()
           graph: objectGraph(drawDefinition),
         };
       };
-      const v1 = run(OUTCOME_PIPELINE_V1);
+      const v1 = run();
       expect(v1.reads).toBeGreaterThan(0);
-      const compared = run(OUTCOME_PIPELINE_DIFFERENTIAL);
-      const v2 = run(OUTCOME_PIPELINE_V2);
-      expect(v2.v1Writes).toEqual(0);
-      for (const actual of [compared, v2]) expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+      const compared = run();
+
+      expect(compared.v1Writes).toEqual(0);
+      expect({ ...compared, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
     },
   );
 });

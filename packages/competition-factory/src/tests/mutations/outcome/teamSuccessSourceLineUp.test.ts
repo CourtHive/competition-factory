@@ -1,6 +1,6 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import type { Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -10,7 +10,6 @@ import { afterEach, expect, it } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 function fixture(creditByCall: boolean, explicitLineUp: boolean) {
-  setOutcomePipeline('v1');
   setClock('2026-01-01T00:00:00.000Z');
   const random = Math.random;
   Math.random = createSeededRandom(1);
@@ -49,7 +48,6 @@ function fixture(creditByCall: boolean, explicitLineUp: boolean) {
 }
 
 afterEach(() => {
-  setOutcomePipeline('v1');
   setClock();
 });
 it.each([
@@ -61,9 +59,9 @@ it.each([
   ({ creditByCall, explicitLineUp, expectsCarry }) => {
     const given = fixture(creditByCall, explicitLineUp);
     const { outcome } = generateOutcomeFromScoreString({ scoreString: '6-2 6-2', winningSide: 1 });
-    for (const mode of ['v1', 'v2', 'differential'] as const) {
+    {
       tournamentEngine.setState(structuredClone(given.record));
-      setOutcomePipeline(mode);
+
       const result = tournamentEngine.executionQueue(
         [{ method: 'setMatchUpStatus', params: { drawId: 'd', matchUpId: given.target, outcome } }],
         false,

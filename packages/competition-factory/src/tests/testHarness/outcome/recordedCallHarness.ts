@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
@@ -10,10 +10,9 @@ import { setClock } from '@Tools/clock';
 import { expect } from 'vitest';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
 import type { Tournament } from '@Types/tournamentTypes';
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 /**
  * ONE CALL, PLAYED IN EVERY MODE FROM ONE PREPARED RECORD (the `recorded…Call` tests whose record a `Scenario` cannot
@@ -23,7 +22,6 @@ import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/out
 export type RecordedCall = { prepared: Tournament; params: Record<string, unknown> };
 
 export function prepareCall(build: () => Record<string, unknown>): RecordedCall {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const params = build();
@@ -32,12 +30,10 @@ export function prepareCall(build: () => Record<string, unknown>): RecordedCall 
 
 /** the call on a fresh copy of the prepared record, every topic subscribed and the clock fixed */
 export function playCall(
-  mode: OutcomePipelineMode,
   { prepared, params }: RecordedCall,
   /** hand the parameters over as they are: for those that cannot be copied (a function among them) */
   asGiven = false,
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -51,12 +47,12 @@ export function playCall(
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   const { result, arrayStack } = captureReturn(
     tournamentEngine.setMatchUpStatus(asGiven ? params : structuredClone(params)),
   );
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   return {
     result,
     arrayStack,
@@ -82,14 +78,14 @@ export function expectRecordedWhole(
   /** hand the parameters over as they are, in every play (`playCall`) */
   asGiven = false,
 ) {
-  const playCall = (mode: OutcomePipelineMode, played: RecordedCall) => playAsGivenOrCopied(mode, played, asGiven);
+  const playCall = (played: RecordedCall) => playAsGivenOrCopied(played, asGiven);
   recorder.refuse = true;
-  const unrecorded = playCall(OUTCOME_PIPELINE_V2, call);
+  const unrecorded = playCall(call);
   recorder.refuse = false;
   expect(unrecorded.result.success, JSON.stringify(unrecorded.result)).toEqual(true);
   expect(unrecorded.v1Writes).toBeGreaterThan(0);
 
-  const v2 = playCall(OUTCOME_PIPELINE_V2, call);
+  const v2 = playCall(call);
   expect(v2.v1Writes).toEqual(0);
   expectPlayedParity(v2, unrecorded);
   return unrecorded;

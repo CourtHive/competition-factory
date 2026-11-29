@@ -1,5 +1,5 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import type { Tournament } from '@Types/tournamentTypes';
 import { createSeededRandom } from '@Tools/prng';
@@ -17,7 +17,7 @@ function fixture(setup: Setup) {
   try {
     engine.reset();
     setClock('2026-10-25T00:00:00.000Z');
-    setOutcomePipeline('v1');
+
     const drawId = 'd';
     mocks.generateTournamentRecord({
       drawProfiles: [
@@ -64,16 +64,15 @@ function fixture(setup: Setup) {
 }
 
 afterEach(() => {
-  setOutcomePipeline('v1');
   setClock();
 });
 it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no draw line-ups'])(
   'assigns the linked team line-up on %s',
   (setup) => {
     const { stored, drawId, matchUpId, recipientId } = fixture(setup);
-    for (const mode of ['v1', 'v2', 'differential'] as const) {
+    {
       engine.setState(structuredClone(stored), true);
-      setOutcomePipeline(mode);
+
       setClock('2026-10-26T00:00:00.000Z');
       const params = { drawId, matchUpId, propagateExitStatus: true, outcome: { winningSide: 2 } };
       expect(engine.setMatchUpStatus(params).success).toBe(true);

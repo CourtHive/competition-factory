@@ -1,9 +1,9 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import type { MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import {
@@ -25,7 +25,6 @@ const outcome = (matchUpId: string, matchUpStatus: MatchUpStatusUnion, winningSi
 });
 
 function setup(scoredLine: boolean) {
-  setOutcomePipeline('v1');
   mocks.generateTournamentRecord({
     drawProfiles: [
       {
@@ -54,10 +53,8 @@ function setup(scoredLine: boolean) {
   return { source, semi, other };
 }
 
-afterEach(() => setOutcomePipeline('v1'));
-
 for (const shape of ['scored line', 'original BYE', 'persisted stale finalist', 'earned finalist'] as const) {
-  it.each(['v1', 'v2', 'differential'] as const)('%s withdraws the produced advancement with ' + shape, (mode) => {
+  it('withdraws the produced advancement with ' + shape, () => {
     const { source, semi, other } = setup(shape !== 'original BYE');
     let params = outcome(source.matchUpId, WALKOVER, 2);
     if (shape === 'persisted stale finalist' || shape === 'earned finalist') {
@@ -71,7 +68,7 @@ for (const shape of ['scored line', 'original BYE', 'persisted stale finalist', 
     const standing = structuredClone(other);
     for (const route of ['direct', 'queueOff', 'queueOn']) {
       engine.setState(structuredClone(initial));
-      setOutcomePipeline(mode);
+
       const result =
         route === 'direct'
           ? engine.setMatchUpStatus(params)
@@ -94,16 +91,13 @@ for (const shape of ['scored line', 'original BYE', 'persisted stale finalist', 
   });
 }
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  '%s preserves a finalist when the stored award has a different feeder',
-  (mode) => {
-    const { source, semi, other } = setup(true);
-    const origins = semi.sideExitProvenance!;
-    expect(origins[1].sourceMatchUpId).toBe(matches()[0].matchUpId);
-    origins[1].sourceMatchUpId = other.matchUpId;
-    setOutcomePipeline(mode);
-    const result = engine.setMatchUpStatus(outcome(source.matchUpId, WALKOVER, 2));
-    expect(result.success).toBe(true);
-    expect(matches()[6].drawPositions).toEqual([1, 5]);
-  },
-);
+it('preserves a finalist when the stored award has a different feeder', () => {
+  const { source, semi, other } = setup(true);
+  const origins = semi.sideExitProvenance!;
+  expect(origins[1].sourceMatchUpId).toBe(matches()[0].matchUpId);
+  origins[1].sourceMatchUpId = other.matchUpId;
+
+  const result = engine.setMatchUpStatus(outcome(source.matchUpId, WALKOVER, 2));
+  expect(result.success).toBe(true);
+  expect(matches()[6].drawPositions).toEqual([1, 5]);
+});

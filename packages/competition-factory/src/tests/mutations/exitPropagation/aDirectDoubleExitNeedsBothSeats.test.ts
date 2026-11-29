@@ -1,14 +1,13 @@
 import { getDrawDefinition, hash } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
 
 /**
  * A DIRECT double exit needs both seats reached — the rule: *"There should be no way for a matchUp
@@ -29,8 +28,6 @@ const find = (k: string) =>
   tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps.find((m: any) => key(m) === k);
 const occupants = (m: any) => (m?.sides ?? []).filter((side: any) => side?.participantId).length;
 
-afterEach(() => setOutcomePipeline());
-
 function setOutcome(k: string, outcome: any, propagateExitStatus?: boolean) {
   return tournamentEngine.setMatchUpStatus({ matchUpId: find(k).matchUpId, propagateExitStatus, outcome, drawId });
 }
@@ -43,7 +40,6 @@ it.each([
 ])(
   'a direct $matchUpStatus beside an unreached seat is refused, propagate=$propagateExitStatus',
   ({ matchUpStatus, propagateExitStatus }) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
     setSubscriptions({});
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 8, drawId }],
@@ -70,7 +66,7 @@ it('census 9100555, the F3 reproduction, is refused at its first double exit', (
   // Main|1|3 fills later) and Backdraw|3|1. Neither is reachable now, so neither is F3's dropped
   // convergence. A loser carried past a BYE into a standing exit still converges where it is legal:
   // v2 compares it as `winner:loser-exit-past-bye-converged`.
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
+
   setSubscriptions({});
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6, drawId }],

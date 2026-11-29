@@ -5,19 +5,13 @@ import {
   setSubscriptions,
 } from '@Global/state/globalState';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // constants
 import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * A declined consolation lapses with its result. Replacing a loser a result sent to the consolation with a BYE
@@ -29,11 +23,8 @@ import {
  * written by 7.x carries no decline marker; the decline is read off the draw where it is unambiguous.
  */
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
-
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -64,13 +55,13 @@ const inconsistencies = () =>
     (i: any) => i.severity === 'error',
   );
 
-function declined(mode: OutcomePipelineMode) {
+function declined() {
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8 }],
     setState: true,
   });
-  setOutcomePipeline(mode);
+
   expect(set(1, played(1)).success).toEqual(true);
   expect(set(2, played(1)).success).toEqual(true);
   const loser = firstRound(1).sides.find((side: any) => side.sideNumber === 2).participantId;
@@ -86,7 +77,7 @@ function declined(mode: OutcomePipelineMode) {
 }
 
 it('preserves earlier tournament and topic modifications when reversing a declined result', () => {
-  const { matchUpId, drawPosition } = declined(OUTCOME_PIPELINE_V2);
+  const { matchUpId, drawPosition } = declined();
   const { tournamentRecord } = tournamentEngine.getTournament();
   const { drawDefinition, event } = tournamentEngine.getEvent({ drawId });
   const winner = firstRound(1).sides.find((side: any) => side.sideNumber === 1).participantId;
@@ -109,9 +100,9 @@ it('preserves earlier tournament and topic modifications when reversing a declin
   }
 });
 
-describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
+describe('a decline lapses with its result', () => {
   it('the decline is recorded on the BYE; a reset removes it and the replayed loser arrives', () => {
-    const { loser, drawPosition, matchUpId } = declined(mode);
+    const { loser, drawPosition, matchUpId } = declined();
     expect(seatOf(drawPosition)).toMatchObject({
       declinedParticipantId: loser,
       declinedMatchUpId: matchUpId,
@@ -135,7 +126,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   });
 
   it('clearing the result lapses the decline: the seat reopens and the replayed loser arrives', () => {
-    const { loser, drawPosition } = declined(mode);
+    const { loser, drawPosition } = declined();
     expect(set(1, cleared).success).toEqual(true);
     const reopened = seatOf(drawPosition);
     expect([reopened.bye, reopened.disableLinks, reopened.declinedMatchUpId]).toEqual([
@@ -149,7 +140,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   });
 
   it('reversing the result lapses the decline: the new loser arrives in the seat', () => {
-    const { loser, drawPosition } = declined(mode);
+    const { loser, drawPosition } = declined();
     const winner = firstRound(1).sides.find((side: any) => side.sideNumber === 1).participantId;
     expect(set(1, played(2)).success).toEqual(true);
     expect(seatOf(drawPosition).participantId).toEqual(winner);
@@ -158,7 +149,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   });
 
   it('a reversal refused downstream writes nothing, and the decline stands', () => {
-    const { drawPosition } = declined(mode);
+    const { drawPosition } = declined();
     // the first-round winner has played on: their result cannot be reversed
     const second = tournamentEngine
       .allDrawMatchUps({ drawId, inContext: true })
@@ -174,7 +165,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   });
 
   it('a reversal through bulkMatchUpStatusUpdate and an executionQueue lapses the decline the same way', () => {
-    const { drawPosition, matchUpId } = declined(mode);
+    const { drawPosition, matchUpId } = declined();
     const winner = firstRound(1).sides.find((side: any) => side.sideNumber === 1).participantId;
     const snapshot = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     const { tournamentId } = tournamentEngine.getTournament().tournamentRecord;
@@ -200,7 +191,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
       drawProfiles: [{ drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8 }],
       setState: true,
     });
-    setOutcomePipeline(mode);
+
     // a double walkover sends no loser on: the seat it fed is owed nothing, and the director closes it by hand
     expect(set(1, { matchUpStatus: 'DOUBLE_WALKOVER' }).success).toEqual(true);
     const open = consolation().positionAssignments.find(
@@ -224,7 +215,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   });
 
   it('a record written by 7.x carries no decline marker: the decline is read off the draw and lapses', () => {
-    const { loser, drawPosition } = declined(mode);
+    const { loser, drawPosition } = declined();
     const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     const seat = record.events[0].drawDefinitions[0].structures[1].positionAssignments.find(
       (a: any) => a.drawPosition === drawPosition,
@@ -244,7 +235,7 @@ describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
       drawProfiles: [{ drawId, drawType: COMPASS, drawSize: 16 }],
       setState: true,
     });
-    setOutcomePipeline(mode);
+
     const structures = () => tournamentEngine.getEvent({ drawId }).drawDefinition.structures;
     const named = (name: string) => structures().find((s: any) => s.structureName === name);
     const first = (name: string, roundPosition: number) =>

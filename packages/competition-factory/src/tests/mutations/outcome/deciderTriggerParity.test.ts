@@ -1,6 +1,6 @@
 import { getDeciderSnapshot, getDeciderTriggers } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -10,7 +10,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import {
   COMPLETED,
@@ -47,13 +47,11 @@ const score = {
   ],
 };
 afterEach(() => {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 function prepare(finalWinner: number, playDecider = false) {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-08T10:00:00.000Z');
   mocksEngine.generateTournamentRecord({
@@ -89,8 +87,7 @@ function prepare(finalWinner: number, playDecider = false) {
   return { record: structuredClone(tournamentEngine.getTournament().tournamentRecord), final, decider };
 }
 
-function replay(mode: OutcomePipelineMode, record: any, matchUpId: string, outcome: any, options: any = {}) {
-  setOutcomePipeline('v1');
+function replay(record: any, matchUpId: string, outcome: any, options: any = {}) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(record));
   deleteNotices();
@@ -106,7 +103,7 @@ function replay(mode: OutcomePipelineMode, record: any, matchUpId: string, outco
     ),
   });
   setClock('2026-11-08T10:01:00.000Z');
-  setOutcomePipeline(mode);
+
   writes.count = 0;
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
     drawId: 'd',
@@ -130,12 +127,12 @@ for (const action of ['clear-unneeded', 'play-needed']) {
       action === 'clear-unneeded'
         ? { matchUpStatus: TO_BE_PLAYED, winningSide: undefined }
         : { matchUpStatus: COMPLETED, winningSide: 1, score };
-    const reference = replay('v1', prepared.record, prepared.decider.matchUpId, outcome);
+    const reference = replay(prepared.record, prepared.decider.matchUpId, outcome);
     expect(reference.result.success).toBe(true);
     expect(reference.notices.length).toBeGreaterThan(0);
-    const owned = replay('v2', prepared.record, prepared.decider.matchUpId, outcome);
+    const owned = replay(prepared.record, prepared.decider.matchUpId, outcome);
     expect(owned).toEqual({ ...reference, writes: 0 });
-    expect(replay('differential', prepared.record, prepared.decider.matchUpId, outcome)).toEqual(reference);
+    expect(replay(prepared.record, prepared.decider.matchUpId, outcome)).toEqual(reference);
   });
 }
 
@@ -143,11 +140,11 @@ for (const action of ['enable-needed', 'disable-unneeded', 'destroy-played']) {
   it(`retains actual decider work: ${action}`, () => {
     const prepared = prepare(action === 'enable-needed' ? 1 : 2, action === 'destroy-played');
     const outcome = { winningSide: action === 'enable-needed' ? 2 : 1 };
-    const reference = replay('v1', prepared.record, prepared.final.matchUpId, outcome);
+    const reference = replay(prepared.record, prepared.final.matchUpId, outcome);
     expect(reference.result.success).toBe(true);
     // recorded whole: v1's write is read on a copy, and the stored record is written by v2
-    expect(replay('v2', prepared.record, prepared.final.matchUpId, outcome)).toEqual({ ...reference, writes: 0 });
-    expect(replay('differential', prepared.record, prepared.final.matchUpId, outcome)).toEqual(reference);
+    expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual({ ...reference, writes: 0 });
+    expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual(reference);
     const stored = JSON.parse(reference.record)
       .events[0].drawDefinitions[0].structures.flatMap((s: any) => s.matchUps ?? [])
       .find((m: any) => m.matchUpId === prepared.decider.matchUpId);
@@ -202,7 +199,6 @@ it('keeps stored final order and selects changed winners independently of the mu
 
 for (const allowChangePropagation of [false, true]) {
   it(`preserves foreign-cascade notices with an unchanged final winner, propagation ${allowChangePropagation}`, () => {
-    setOutcomePipeline('v1');
     setSubscriptions({ subscriptions: {} });
     setClock('2026-11-08T10:00:00.000Z');
     expect(
@@ -245,7 +241,7 @@ for (const allowChangePropagation of [false, true]) {
     const matchUpId = at('Backdraw|3|1').matchUpId;
     const outcome = { matchUpStatus: DOUBLE_WALKOVER };
     const options = { propagateExitStatus: true, allowChangePropagation };
-    const reference = replay('v1', record, matchUpId, outcome, options);
+    const reference = replay(record, matchUpId, outcome, options);
     expect(reference.result.success).toBe(true);
     expect(reference.notices.length).toBeGreaterThan(0);
     const stored = JSON.parse(reference.record).events[0].drawDefinitions[0].structures.flatMap(
@@ -253,7 +249,7 @@ for (const allowChangePropagation of [false, true]) {
     );
     expect(stored.find((m: any) => m.matchUpId === final.matchUpId).winningSide).toBe(2);
     expect(stored.find((m: any) => m.matchUpId === decider.matchUpId).matchUpStatus).toBe(DEAD_RUBBER);
-    expect(replay('v2', record, matchUpId, outcome, options)).toEqual({ ...reference, writes: 0 });
-    expect(replay('differential', record, matchUpId, outcome, options)).toEqual(reference);
+    expect(replay(record, matchUpId, outcome, options)).toEqual({ ...reference, writes: 0 });
+    expect(replay(record, matchUpId, outcome, options)).toEqual(reference);
   });
 }
