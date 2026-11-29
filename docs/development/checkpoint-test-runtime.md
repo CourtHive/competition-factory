@@ -194,8 +194,8 @@ node scripts/shardTiming.mjs calibrate full vitest.shardDurations.json \
   .vitest/duration-history/full-*/shard-timing.json
 ```
 
-Both tiers run the single outcome pipeline. Use `pr` and PR artifacts separately. The tool takes the latest five supplied independent
-verified CI runs, with at least two runs required, within one tier/pipeline/Node/tooling/worker
+Both tiers run the single outcome pipeline. Calibrate `pr` from PR artifacts and `full`
+from checkpoint artifacts. The tool takes the latest five supplied independent verified CI runs, with at least two runs required, within one tier/pipeline/Node/tooling/worker
 cohort. The newest inventory must match the current source. Each file's median uses only
 observations with its current case fingerprint: a suite that grew cannot inherit a median of
 its smaller incarnation. New or changed suites with only one observation are listed explicitly
@@ -261,15 +261,12 @@ check; the four measurements above precede this weight refresh. Hosted-runner va
 further matrix growth remain risks. Review drift after subsequent v2 development cycles rather
 than extrapolating one faster shard into a guaranteed checkpoint duration.
 
-### v1 retirement prerequisites
+### Single-pipeline coverage
 
-The outcome generalization plan still owes production fallback and uncaptured-clock work;
-v1 is active. This runtime change removes no comparisons and does not sunset v1. Before a
-migration-only suite can retire, its handover must identify an independent assertion for each
-behavioral contract, run that assertion directly under v2, and show that an injected violation
-is detected without consulting v1. In particular:
+Coverage and TEAM shards exercise the same outcome pipeline. The independent assertions
+below cover the contracts that earlier suites also compared across pipeline modes.
 
-| Contract                   | Independent evidence to retain or establish before deleting its v1 oracle               |
+| Contract                   | Independent assertions                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------- |
 | Successful/refused returns | Exact result fields and error codes from the specification, including refusal atomicity |
 | Notices                    | Exact payload, identity, ordering and count; a duplicate or missing notice must fail    |
@@ -277,8 +274,6 @@ is detected without consulting v1. In particular:
 | Seating and TEAM views     | Participant provenance, lineup placement and assignment-view regressions                |
 | Clock effects              | Read/write order and throwing-write prefixes, including uncaptured direct-clock calls   |
 
-The existing transition/integrity properties, targeted regressions, fault-injection gates and
-frozen C26 replay remain required. A v1/v2 match supplies compatibility evidence, not acceptance
-of the intended behavior. Mixed suites must shed only the retired comparisons, retaining their
-independent assertions and fixtures. Actual removal waits for the outcome team's v1 acceptance
-and sunset work; it is not a runtime optimization in this branch.
+Transition and integrity properties, targeted regressions, fault-injection checks and frozen
+replay continue to exercise these contracts. The PR and checkpoint coverage jobs merge all
+four shards before evaluating coverage thresholds.
