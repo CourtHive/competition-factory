@@ -747,6 +747,23 @@ In TypeScript, `keyof NonNullable<MatchUp['sideExitProvenance']>` widens from `n
 Numeric keys remain valid. Code that assigns an arbitrary receipt key to a `number` must first narrow it. Compare
 with `1`, `2`, `'1'` or `'2'` for a positional key, or retain the full key when copying a stored receipt (#6739, `705185af7`).
 
+### Migrate stored side exit receipts offline
+
+From an 8.x factory checkout, build the package and run the migration on a tournament export. Each JSONL row must have
+a `data` field containing a tournament record. Use absolute paths for the export and any output file.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm migrate:side-exit-receipts /path/to/tournaments.jsonl
+```
+
+The dry run reports counts and the input SHA-256. The tool moves a numbered `sideExitProvenance` receipt only when
+the stored origin, feeder, assigned participant and receiving side agree, and the public draw query returns the same
+matchUps. It checks the proposed record a second time for idempotence. Unresolved receipts and legacy status-code
+arrays retain their original values. To write the result, append `--output /path/to/new-tournaments.jsonl` using a
+new file name. The command runs from the repository checkout.
+
 ### Records are plain data
 
 A record handed to the engine must be **plain data** (objects, arrays and primitive values, as `JSON.parse`
