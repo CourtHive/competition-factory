@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -17,7 +17,6 @@ import {
 // constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import { OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -37,7 +36,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.views
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });

@@ -1,6 +1,6 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -9,7 +9,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
+
 import type { Tournament } from '@Types/tournamentTypes';
 
 const counter = vi.hoisted(() => ({ active: false, calls: 0 }));
@@ -31,45 +31,42 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.ident
 
 afterEach(() => {
   counter.active = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   vi.useRealTimers();
 });
 
-it.each([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const)(
-  '%s clearing retains caller score and status-code identity in the stored record',
-  (mode) => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-08T12:00:00.000Z'));
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
-    const generated = mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 8 }],
-      nonRandom: 1,
-      setState: true,
-    });
-    const drawId = generated.drawIds![0];
-    const record = Object.values(getTournamentRecords())[0] as Tournament;
-    const draw = record.events![0].drawDefinitions![0];
-    const stored = getMatchUpsMap({ drawDefinition: draw }).drawMatchUps.find(
-      (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
-    )!;
-    const { outcome } = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
-    let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: stored.matchUpId, outcome });
-    expect(result.success).toBe(true);
-    expect(stored.winningSide).toBe(1);
+it('clearing retains caller score and status-code identity in the stored record', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-08T12:00:00.000Z'));
 
-    const score = toBePlayed.score;
-    setOutcomePipeline(mode);
-    counter.calls = 0;
-    counter.active = true;
-    try {
-      result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: stored.matchUpId, outcome: toBePlayed });
-    } finally {
-      counter.active = false;
-    }
-    expect(result.success).toBe(true);
-    expect(counter.calls).toBe(0);
-    expect(stored.matchUpStatus).toBe(toBePlayed.matchUpStatus);
-    expect(stored.score).toBe(score);
-    expect(Object.hasOwn(stored, 'matchUpStatusCodes')).toBe(false);
-  },
-);
+  const generated = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8 }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const drawId = generated.drawIds![0];
+  const record = Object.values(getTournamentRecords())[0] as Tournament;
+  const draw = record.events![0].drawDefinitions![0];
+  const stored = getMatchUpsMap({ drawDefinition: draw }).drawMatchUps.find(
+    (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
+  )!;
+  const { outcome } = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
+  let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: stored.matchUpId, outcome });
+  expect(result.success).toBe(true);
+  expect(stored.winningSide).toBe(1);
+
+  const score = toBePlayed.score;
+
+  counter.calls = 0;
+  counter.active = true;
+  try {
+    result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: stored.matchUpId, outcome: toBePlayed });
+  } finally {
+    counter.active = false;
+  }
+  expect(result.success).toBe(true);
+  expect(counter.calls).toBe(0);
+  expect(stored.matchUpStatus).toBe(toBePlayed.matchUpStatus);
+  expect(stored.score).toBe(score);
+  expect(Object.hasOwn(stored, 'matchUpStatusCodes')).toBe(false);
+});

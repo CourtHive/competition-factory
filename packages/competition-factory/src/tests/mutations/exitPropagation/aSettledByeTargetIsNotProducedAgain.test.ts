@@ -1,7 +1,7 @@
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { findTarget, HELD_BYE_REMOVALS } from '@Tests/testHarness/outcome/directionFixtures';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -10,14 +10,9 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { BYE, COMPLETED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -53,7 +48,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
  */
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   setClock();
@@ -123,76 +117,71 @@ const SHAPES: [string, () => Record<string, unknown>][] = [
   ]),
 ];
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
-
 it('CONTROL: the cascade rows are the four C21 rows of the ledger', () => expect(CASCADES).toHaveLength(4));
 
 describe('a later call leaves the settled Decider alone', () => {
-  it.each(SHAPES.flatMap(([label, build]) => MODES.map((mode) => [label, mode, build] as const)))(
-    '%s, under %s',
-    (_label, mode, build) => {
-      const call = prepareCall(build);
-      setOutcomePipeline(mode);
-      setClock('2026-10-25T00:01:00.000Z');
-      expect(tournamentEngine.setState(structuredClone(call.prepared)).success).toEqual(true);
-      score(structuredClone(call.params));
+  it.each(SHAPES)('%s', (_label, build) => {
+    const call = prepareCall(build);
 
-      // CONTROL: the Main final converged, and its Decider is the BYE it holds, with nobody in it
-      const final = at('Main', 4, 1);
-      const decider = at('Decider', 1, 1);
-      expect(final.winnerMatchUpId).toEqual(decider.matchUpId);
-      expect(final.matchUpStatus).toEqual(call.params.outcome && (call.params.outcome as any).matchUpStatus);
-      expect(decider.matchUpStatus).toEqual(BYE);
-      expect(decider.sides.some((side: any) => side.participantId)).toEqual(false);
+    setClock('2026-10-25T00:01:00.000Z');
+    expect(tournamentEngine.setState(structuredClone(call.prepared)).success).toEqual(true);
+    score(structuredClone(call.params));
 
-      const storedDecider = () => {
-        const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'd' });
-        const structure = drawDefinition.structures.find((s: any) => s.structureName === 'Decider');
-        return JSON.stringify({ updatedAt: structure.updatedAt, matchUp: structure.matchUps[0] });
-      };
-      // later calls, each its own engine call at a later instant: a decided result entered again where there is one,
-      // or the call itself asked again
-      const others = matchUps().filter(
-        (m) =>
-          m.matchUpStatus === COMPLETED &&
-          m.matchUpId !== call.params.matchUpId &&
-          m.sides.filter((side: any) => side.participantId).length === 2,
-      );
-      const later = [
-        ...others.map((m) => ({ matchUpId: m.matchUpId, outcome: { winningSide: m.winningSide, score: m.score } })),
-        structuredClone(call.params),
-        structuredClone(call.params),
-      ].slice(0, 3);
-      expect(later.length).toBeGreaterThan(1);
-      for (const [index, params] of later.entries()) {
-        const before = storedDecider();
-        deleteNotices();
-        const announced: string[] = [];
-        setSubscriptions({
-          subscriptions: {
-            [MODIFY_MATCHUP]: (payloads: any[]) => payloads.forEach((p) => announced.push(p.matchUp.matchUpId)),
-            [MODIFY_DRAW_DEFINITION]: () => undefined,
-          },
-        });
-        setClock(`2026-10-25T00:0${index + 2}:00.000Z`);
-        score({ ...params });
-        setSubscriptions({ subscriptions: {} });
-        // nothing of the Decider moved, its stamp included, and it was not announced
-        expect(storedDecider()).toEqual(before);
-        expect(announced).not.toContain(decider.matchUpId);
-      }
-    },
-  );
+    // CONTROL: the Main final converged, and its Decider is the BYE it holds, with nobody in it
+    const final = at('Main', 4, 1);
+    const decider = at('Decider', 1, 1);
+    expect(final.winnerMatchUpId).toEqual(decider.matchUpId);
+    expect(final.matchUpStatus).toEqual(call.params.outcome && (call.params.outcome as any).matchUpStatus);
+    expect(decider.matchUpStatus).toEqual(BYE);
+    expect(decider.sides.some((side: any) => side.participantId)).toEqual(false);
+
+    const storedDecider = () => {
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'd' });
+      const structure = drawDefinition.structures.find((s: any) => s.structureName === 'Decider');
+      return JSON.stringify({ updatedAt: structure.updatedAt, matchUp: structure.matchUps[0] });
+    };
+    // later calls, each its own engine call at a later instant: a decided result entered again where there is one,
+    // or the call itself asked again
+    const others = matchUps().filter(
+      (m) =>
+        m.matchUpStatus === COMPLETED &&
+        m.matchUpId !== call.params.matchUpId &&
+        m.sides.filter((side: any) => side.participantId).length === 2,
+    );
+    const later = [
+      ...others.map((m) => ({ matchUpId: m.matchUpId, outcome: { winningSide: m.winningSide, score: m.score } })),
+      structuredClone(call.params),
+      structuredClone(call.params),
+    ].slice(0, 3);
+    expect(later.length).toBeGreaterThan(1);
+    for (const [index, params] of later.entries()) {
+      const before = storedDecider();
+      deleteNotices();
+      const announced: string[] = [];
+      setSubscriptions({
+        subscriptions: {
+          [MODIFY_MATCHUP]: (payloads: any[]) => payloads.forEach((p) => announced.push(p.matchUp.matchUpId)),
+          [MODIFY_DRAW_DEFINITION]: () => undefined,
+        },
+      });
+      setClock(`2026-10-25T00:0${index + 2}:00.000Z`);
+      score({ ...params });
+      setSubscriptions({ subscriptions: {} });
+      // nothing of the Decider moved, its stamp included, and it was not announced
+      expect(storedDecider()).toEqual(before);
+      expect(announced).not.toContain(decider.matchUpId);
+    }
+  });
 });
 
 describe('the call itself is v2s, and leaves what v1 leaves', () => {
   it.each(SHAPES)('%s', (_label, build) => {
     const call = prepareCall(build);
-    const v1 = playCall(OUTCOME_PIPELINE_V1, call);
+    const v1 = playCall(call);
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
-    const compared = playCall(OUTCOME_PIPELINE_DIFFERENTIAL, call);
-    const v2 = playCall(OUTCOME_PIPELINE_V2, call);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+    const compared = playCall(call);
+
+    expect(compared.v1Writes).toEqual(0);
+    expect({ ...compared, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
   });
 });

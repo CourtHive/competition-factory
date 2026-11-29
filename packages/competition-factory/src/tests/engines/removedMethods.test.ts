@@ -42,6 +42,8 @@ function loaded() {
   };
 }
 
+const retiredGovernorMethods = ['remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const;
+
 describe('the sync engine', () => {
   it.each([
     ['outcomePipeline', ['v1']],
@@ -55,6 +57,22 @@ describe('the sync engine', () => {
     expect(unchanged()).toBe(true);
   });
 
+  it.each(retiredGovernorMethods)('%s returns a removal result and preserves the record', (method) => {
+    const { drawId, unchanged } = loaded();
+    const result = tournamentEngine[method]({ drawId });
+    expect(result).toMatchObject(removal(method));
+    expect(result.context.migration).toContain('#engine-and-governor-routes');
+    expect(unchanged()).toBe(true);
+  });
+
+  it('omits the retired governor exports', () => {
+    expect(governors.drawsGovernor).not.toHaveProperty('remapDrawDefinitionMatchUpIds');
+    expect(governors.drawsGovernor.mutate).not.toHaveProperty('remapDrawDefinitionMatchUpIds');
+    expect(governors.tieFormatGovernor).not.toHaveProperty('validateCollectionDefinition');
+    expect(governors.tieFormatGovernor.query).not.toHaveProperty('validateCollectionDefinition');
+    expect(governors.queryGovernor).not.toHaveProperty('validateCollectionDefinition');
+  });
+
   it('setMatchUpState returns METHOD_REMOVED and writes nothing', () => {
     const { drawId, matchUpId, unchanged } = loaded();
     const result: any = (tournamentEngine as any).setMatchUpState({ drawId, matchUpId, winningSide: 1 });
@@ -64,7 +82,7 @@ describe('the sync engine', () => {
     expect((governors.matchUpGovernor as any).setMatchUpState).toBeUndefined();
   });
 
-  it.each(['outcomePipeline', 'getOutcomePipeline', 'setMatchUpState'])(
+  it.each(['outcomePipeline', 'getOutcomePipeline', 'setMatchUpState', ...retiredGovernorMethods])(
     'a %s directive returns METHOD_REMOVED',
     (method) => {
       const { drawId, matchUpId, unchanged } = loaded();
@@ -78,20 +96,24 @@ describe('the sync engine', () => {
 });
 
 describe('the async engine', () => {
-  it.each(['outcomePipeline', 'getOutcomePipeline', 'setMatchUpState'])('%s returns METHOD_REMOVED', async (method) => {
-    setStateProvider(asyncGlobalState);
-    try {
-      await asyncGlobalState.runWithInstanceState(async () => {
-        asyncEngine.importMethods(governors, true, 1);
-        const direct: any = await (asyncEngine as any)[method]('v2');
-        expect(direct).toMatchObject(removal(method));
-        const queued: any = await asyncEngine.executionQueue([{ method, params: {} }]);
-        expect(queued).toMatchObject(removal(method));
-      });
-    } finally {
-      setStateProvider(syncGlobalState);
-    }
-  });
+  it.each(['outcomePipeline', 'getOutcomePipeline', 'setMatchUpState', ...retiredGovernorMethods])(
+    '%s returns METHOD_REMOVED',
+    async (method) => {
+      setStateProvider(asyncGlobalState);
+      try {
+        await asyncGlobalState.runWithInstanceState(async () => {
+          asyncEngine.importMethods(governors, true, 1);
+          const direct: any = await (asyncEngine as any)[method]('v2');
+          expect(direct).toMatchObject(removal(method));
+          expect(await asyncEngine.execute({ method })).toMatchObject(removal(method));
+          const queued: any = await asyncEngine.executionQueue([{ method, params: {} }]);
+          expect(queued).toMatchObject(removal(method));
+        });
+      } finally {
+        setStateProvider(syncGlobalState);
+      }
+    },
+  );
 });
 
 describe('globalState and tools', () => {

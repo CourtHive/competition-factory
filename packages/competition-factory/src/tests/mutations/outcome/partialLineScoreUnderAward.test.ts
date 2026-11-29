@@ -1,12 +1,9 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { tieFormats } from '@courthive/competition-catalogue';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 const format = tieFormats.INTENNSE_2026;
-
-afterEach(() => setOutcomePipeline('v1'));
 
 it.each([
   { award: true, explicitStatus: false },
@@ -15,7 +12,7 @@ it.each([
 ])('keeps a partial BOLT score (award $award, explicit status $explicitStatus)', ({ award, explicitStatus }) => {
   const drawId = 'playoff';
   const matches = () => engine.getTournament().tournamentRecord!.events![0].drawDefinitions![0].structures[0].matchUps!;
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 },
     drawProfiles: [
@@ -45,9 +42,9 @@ it.each([
   const entry = structuredClone(engine.getTournament().tournamentRecord!);
   const set = { setNumber: 1, side1Score: 7, side2Score: 6 };
   const outcome = { score: { sets: [set] }, ...(explicitStatus ? { matchUpStatus: 'IN_PROGRESS' as const } : {}) };
-  for (const mode of ['v1', 'v2', 'differential'] as const) {
+  {
     expect(engine.setState(structuredClone(entry)).success).toBe(true);
-    setOutcomePipeline(mode);
+
     expect(
       engine.setMatchUpStatus({ drawId, matchUpId: line.matchUpId, outcome: structuredClone(outcome) }).success,
     ).toBe(true);

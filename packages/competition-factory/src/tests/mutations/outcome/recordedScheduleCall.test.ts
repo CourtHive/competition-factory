@@ -1,6 +1,6 @@
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -14,11 +14,6 @@ import {
 
 // constants
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -44,7 +39,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -100,11 +95,11 @@ describe('a call that carries a schedule the planners do not write is recorded w
     if (call.params.schedule && 'scheduledDate' in Object(call.params.schedule)) {
       // The date is planned even when the recorder is unavailable. Compare ordered notices and all stored stamps.
       recorder.refuse = true;
-      const v1 = playCall(OUTCOME_PIPELINE_V1, call);
+      const v1 = playCall(call);
       expect(v1.result.success).toBe(true);
-      for (const mode of [OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V2] as const) {
-        const actual = playCall(mode, call);
-        if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toBe(0);
+      {
+        const actual = playCall(call);
+        expect(actual.v1Writes).toBe(0);
         expectPlayedParity(actual, v1);
       }
       return;

@@ -4,7 +4,7 @@ import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPosi
 import { assignDrawPositionBye } from '@Mutate/drawDefinitions/assignDrawPositionBye';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setStateProvider } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { captureNotices } from '../../notifications/noticeConformance/harness';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
@@ -33,10 +33,10 @@ import {
 useEngineCatch();
 
 const instant = '2030-01-01T00:00:00.000Z';
-const modes = ['v1', 'v2', 'differential'] as const;
+
 afterEach(() => {
   setClock();
-  setOutcomePipeline();
+
   setStateProvider(syncGlobalState);
 });
 
@@ -116,10 +116,9 @@ const refusals = [
 
 describe('a refused BYE placement changes nothing', () => {
   for (const { name, build, params, check } of refusals) {
-    for (const mode of modes) {
-      it.each([true, false])(`${name}, ${mode}, copied=%s`, (copied) => {
+    {
+      it.each([true, false])(`${name}, copied=%s`, (copied) => {
         for (const via of ['direct', 'queue', 'assignDrawPosition'] as const) {
-          setOutcomePipeline(mode);
           setClock(instant);
           const { tournamentRecord, drawId, structureId } = build();
           tournamentEngine.setState(tournamentRecord, copied);

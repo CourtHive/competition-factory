@@ -4,7 +4,7 @@ title: tieFormat Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`removeOrphanedTieFormats`](/docs/implementation/validation/removeOrphanedTieFormats), [`tieFormatGenderValidityCheck`](/docs/implementation/validation/tieFormatGenderValidityCheck), [`validateCollectionDefinition`](/docs/implementation/validation/validateCollectionDefinition). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`removeOrphanedTieFormats`](/docs/implementation/validation/removeOrphanedTieFormats), [`tieFormatGenderValidityCheck`](/docs/implementation/validation/tieFormatGenderValidityCheck). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -490,4 +490,4 @@ engine.removeCollectionGroup({
 
 ## validateCollectionDefinition
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateCollectionDefinition`](/docs/implementation/validation/validateCollectionDefinition). Package-export status is a separate decision.
+The governor export was removed in 8.0.0. Adding a collection definition still validates it. [Implementation reference](/docs/implementation/validation/validateCollectionDefinition)

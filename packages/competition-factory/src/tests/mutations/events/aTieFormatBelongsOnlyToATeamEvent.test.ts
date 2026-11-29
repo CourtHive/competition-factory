@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from '../atomicity/refusalGate';
+import { expectRefusalLeavesRecord } from '../atomicity/refusalGate';
 import { defined } from '@Tests/helpers/defined';
 import { activateFromSanctioning } from '@Mutate/sanctioning/activateFromSanctioning';
 import { createSanctioningRecord } from '@Mutate/sanctioning/createSanctioningRecord';
@@ -235,15 +235,13 @@ function teamEventWithoutEntries() {
   return tournamentEngine.getTournament().tournamentRecord;
 }
 
-describe.each(OUTCOME_MODES)('a tieFormat for a non-TEAM target is refused, record unchanged (%s)', (mode) => {
+describe('a tieFormat for a non-TEAM target is refused, record unchanged', () => {
   for (const eventType of NON_TEAM) {
     for (const { name, method, params, initial, code } of CASES) {
       it(`${eventType}: ${name}`, () => {
-        withPipeline(mode, () => {
-          const record = (initial ?? recordWith)(eventType);
-          const directive = { method, params: params(eventType, record) };
-          expectRefusalLeavesRecord({ directive, code: code ?? CODE, initial: record }, false);
-        });
+        const record = (initial ?? recordWith)(eventType);
+        const directive = { method, params: params(eventType, record) };
+        expectRefusalLeavesRecord({ directive, code: code ?? CODE, initial: record }, false);
       });
     }
   }

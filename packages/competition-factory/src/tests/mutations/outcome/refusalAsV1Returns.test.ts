@@ -1,7 +1,7 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
@@ -10,7 +10,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { CANNOT_CHANGE_WINNING_SIDE, INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { TEAM } from '@Constants/eventConstants';
 import {
   DEFAULTED,
@@ -20,11 +20,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
@@ -35,17 +30,14 @@ const { DOMINANT_DUO } = tieFormatConstants;
  * stated for a call that has no route.
  */
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock();
 });
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 const TEAM_DRAW = { drawSize: 4, eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO) };
 
 type Call = { matchUpId: string; outcome: Record<string, unknown>; params?: Record<string, unknown> };
 
 function generate(drawProfile: Record<string, unknown>) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
     setState: true,
@@ -63,10 +55,9 @@ const top = () =>
 const inRound = (roundNumber: number) => top().find((matchUp: any) => matchUp.roundNumber === roundNumber);
 
 /** the call from a copy of `prepared`: the result as an object graph (its keys, in order, undefined ones too) */
-function play(mode: OutcomePipelineMode, prepared: any, { matchUpId, outcome, params }: Call) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(prepared: any, { matchUpId, outcome, params }: Call) {
   tournamentEngine.setState(structuredClone(prepared));
-  setOutcomePipeline(mode);
+
   setClock('2026-10-25T00:01:00.000Z');
   const { stack: _stack, ...result }: any = tournamentEngine.setMatchUpStatus({
     outcome: structuredClone(outcome),
@@ -74,19 +65,19 @@ function play(mode: OutcomePipelineMode, prepared: any, { matchUpId, outcome, pa
     matchUpId,
     ...params,
   });
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
   // an object graph: every key in its order, one holding undefined among them
   return { result, graph: objectGraph(result), keys: Object.keys(result.context ?? {}), record };
 }
 
 function refusedAlike(prepared: any, call: Call, code: string) {
-  const v1 = play(OUTCOME_PIPELINE_V1, prepared, call);
+  const v1 = play(prepared, call);
   expect(v1.result.error.code).toEqual(code);
   expect(v1.record).toEqual(canonicalJson(prepared));
-  for (const mode of MODES) {
-    const actual = play(mode, prepared, call);
-    expect([mode, actual.keys]).toEqual([mode, v1.keys]);
+  {
+    const actual = play(prepared, call);
+    expect(['v2', actual.keys]).toEqual(['v2', v1.keys]);
     expect(actual.result).toStrictEqual(v1.result);
     expect(actual.graph).toEqual(v1.graph);
     expect(actual.record).toEqual(v1.record);
@@ -202,10 +193,10 @@ describe('an exit no route accepts on a TEAM dual is refused before the dual is 
     generate(TEAM_DRAW);
     const prepared = stored();
     const call = { matchUpId: inRound(1).matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, params };
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, call);
+    const v1 = play(prepared, call);
     expect(v1.result.success).toEqual(true);
-    for (const mode of MODES) {
-      const actual = play(mode, prepared, call);
+    {
+      const actual = play(prepared, call);
       expect(actual.result).toStrictEqual(v1.result);
       expect(actual.record).toEqual(v1.record);
     }

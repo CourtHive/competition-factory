@@ -1,5 +1,5 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { defined } from '@Tests/helpers/defined';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,9 +10,9 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { DOUBLE_WALKOVER, IN_PROGRESS, SUSPENDED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
+
 import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import {
   MODIFY_DRAW_DEFINITION,
   MODIFY_MATCHUP,
@@ -60,7 +60,6 @@ vi.mock('@Query/matchUps/drawMatchUps', async (importOriginal) => {
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSchemaWriteMode(NATIVE);
   // `setSubscriptions({})` clears nothing (it is refused, MISSING_VALUE): an empty map is what clears
   setSubscriptions({ subscriptions: {} });
@@ -114,9 +113,9 @@ function startDate() {
 }
 
 /** the steps on a first-round matchUp, from a fresh record, every topic subscribed and the clock fixed */
-function play(mode: OutcomePipelineMode, steps: Step[], writeMode: SchemaWriteMode = NATIVE) {
+function play(steps: Step[], writeMode: SchemaWriteMode = NATIVE) {
   setSchemaWriteMode(writeMode);
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
@@ -133,7 +132,7 @@ function play(mode: OutcomePipelineMode, steps: Step[], writeMode: SchemaWriteMo
   });
   const { matchUpId } = tournamentEngine.allDrawMatchUps({ drawId: 'd', matchUpFilters: { roundNumbers: [1] } })
     .matchUps[0];
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   const results = steps.map((step, i) => {
     setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
@@ -151,8 +150,8 @@ function play(mode: OutcomePipelineMode, steps: Step[], writeMode: SchemaWriteMo
 
 describe('under v2, a local write is v2s, and leaves exactly what v1 leaves', () => {
   it.each(SHAPES)('%s', (_label, steps) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, steps);
-    const v2 = play(OUTCOME_PIPELINE_V2, steps);
+    const v1 = play(steps);
+    const v2 = play(steps);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
     expect(v1.notices.length).toBeGreaterThan(0);
 
@@ -168,8 +167,8 @@ describe('a result turned into a double exit is v2s (S6)', () => {
     const walkover = { matchUpStatus: WALKOVER, winningSide: 1 };
     const doubleWalkover = { matchUpStatus: DOUBLE_WALKOVER };
     const steps = [() => ({ outcome: walkover }), () => ({ outcome: doubleWalkover })];
-    const v1 = play(OUTCOME_PIPELINE_V1, steps);
-    const v2 = play(OUTCOME_PIPELINE_V2, steps);
+    const v1 = play(steps);
+    const v2 = play(steps);
     expect(v2.results.every((result: any) => result.success)).toEqual(true);
     // the walkover is v2's (S5) and so is the correction (`completed-to-double-exit`)
     expect(v2.v1Writes).toEqual(0);
@@ -182,8 +181,8 @@ describe('a result turned into a double exit is v2s (S6)', () => {
 describe('what v2 does not own goes to v1, whole', () => {
   it('a schedule v1 refuses (a time that does not parse): v2 refuses it as v1 does, row 16 (S7)', () => {
     const steps: Step[] = [() => ({ outcome: { winningSide: 1 }, schedule: { scheduledTime: 'not a time' } })];
-    const v1 = play(OUTCOME_PIPELINE_V1, steps);
-    const v2 = play(OUTCOME_PIPELINE_V2, steps);
+    const v1 = play(steps);
+    const v2 = play(steps);
     expect(v1.results[0].error).toBeDefined();
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -195,8 +194,8 @@ describe('what v2 does not own goes to v1, whole', () => {
       () => ({ outcome: { matchUpStatus: DOUBLE_WALKOVER } }),
       () => ({ outcome: { matchUpStatus: DOUBLE_WALKOVER }, schedule: { scheduledDate: startDate() } }),
     ];
-    const v1 = play(OUTCOME_PIPELINE_V1, steps);
-    const v2 = play(OUTCOME_PIPELINE_V2, steps);
+    const v1 = play(steps);
+    const v2 = play(steps);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
@@ -204,8 +203,8 @@ describe('what v2 does not own goes to v1, whole', () => {
 
   it('a schedule carrying a start and an end time: v1 writes them as timeItems, and v2 records them (batch 5)', () => {
     const steps: Step[] = [() => ({ outcome: { winningSide: 1 }, schedule: { startTime: '10:00', endTime: '11:00' } })];
-    const v1 = play(OUTCOME_PIPELINE_V1, steps);
-    const v2 = play(OUTCOME_PIPELINE_V2, steps);
+    const v1 = play(steps);
+    const v2 = play(steps);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
@@ -214,8 +213,8 @@ describe('what v2 does not own goes to v1, whole', () => {
   it.each([BRIDGE, LEGACY] as const)(
     "%s: the planners abstain `write-mode`, and the call is read off v1's whole write and is v2s",
     (writeMode) => {
-      const v1 = play(OUTCOME_PIPELINE_V1, SHAPES[0][1], writeMode);
-      const v2 = play(OUTCOME_PIPELINE_V2, SHAPES[0][1], writeMode);
+      const v1 = play(SHAPES[0][1], writeMode);
+      const v2 = play(SHAPES[0][1], writeMode);
       expect(v2.v1Writes).toEqual(0);
       expect(v2.results).toEqual(v1.results);
       expect(v2.record).toEqual(v1.record);
@@ -225,8 +224,7 @@ describe('what v2 does not own goes to v1, whole', () => {
 });
 
 it('a schedule out of played order with the next matchUp: v2 refuses it as v1 does, against the stored draw (S7)', () => {
-  const run = (mode: OutcomePipelineMode) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+  const run = () => {
     setClock('2026-10-25T00:00:00.000Z');
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 8, drawId: 'd' }],
@@ -242,7 +240,7 @@ it('a schedule out of played order with the next matchUp: v2 refuses it as v1 do
       matchUpId: next.matchUpId,
       drawId: 'd',
     });
-    setOutcomePipeline(mode);
+
     v1Writes.count = 0;
     const result: any = tournamentEngine.setMatchUpStatus({
       schedule: { scheduledDate, scheduledTime: '12:00' },
@@ -257,8 +255,8 @@ it('a schedule out of played order with the next matchUp: v2 refuses it as v1 do
       record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
     };
   };
-  const v1 = run(OUTCOME_PIPELINE_V1);
-  const v2 = run(OUTCOME_PIPELINE_V2);
+  const v1 = run();
+  const v2 = run();
   expect(v1.answer.error).toBeDefined();
   expect(v2.v1Writes).toEqual(0);
   expect(v2.answer).toEqual(v1.answer);
@@ -269,8 +267,7 @@ it.each([
   ['a date outside the tournament, row 25', { scheduledDate: '1999-01-01' }],
   ['a time that does not parse, asked before the dispatch refuses the changed winner, row 16', { scheduledTime: 'x' }],
 ])('a schedule v1 refuses: %s (S7)', (_label, schedule) => {
-  const run = (mode: OutcomePipelineMode) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+  const run = () => {
     setClock('2026-10-25T00:00:00.000Z');
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 8, drawId: 'd' }],
@@ -284,7 +281,7 @@ it.each([
     for (const { matchUpId } of [feeder, other])
       tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: { winningSide: 1 } });
     tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: feeder.winnerMatchUpId, outcome: inProgress('3-2') });
-    setOutcomePipeline(mode);
+
     v1Writes.count = 0;
     const result: any = tournamentEngine.setMatchUpStatus({
       matchUpId: feeder.matchUpId,
@@ -299,8 +296,8 @@ it.each([
       record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
     };
   };
-  const v1 = run(OUTCOME_PIPELINE_V1);
-  const v2 = run(OUTCOME_PIPELINE_V2);
+  const v1 = run();
+  const v2 = run();
   expect(v1.answer.error).toBeDefined();
   expect(v2.v1Writes).toEqual(0);
   expect(v2.answer).toEqual(v1.answer);
@@ -308,8 +305,7 @@ it.each([
 });
 
 it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does, row 24 (S7)', () => {
-  const run = (mode: OutcomePipelineMode) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+  const run = () => {
     setClock('2026-10-25T00:00:00.000Z');
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 8, drawId: 'd' }],
@@ -325,7 +321,7 @@ it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does
     ).find((candidate: any) => candidate.roundNumber === 1 && candidate.roundPosition === 1);
     Reflect.deleteProperty(defined(matchUp, 'matchUp'), 'drawPositions');
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
+
     v1Writes.count = 0;
     const result: any = tournamentEngine.setMatchUpStatus({
       policyDefinitions: { scoring: { requireParticipantsForScoring: false } },
@@ -340,8 +336,8 @@ it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does
       record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
     };
   };
-  const v1 = run(OUTCOME_PIPELINE_V1);
-  const v2 = run(OUTCOME_PIPELINE_V2);
+  const v1 = run();
+  const v2 = run();
   expect(v1.answer.error?.code).toEqual('ERR_MISSING_DRAW_POSITIONS');
   expect(v2.v1Writes).toEqual(0);
   expect(v2.answer).toEqual(v1.answer);
@@ -349,12 +345,11 @@ it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does
 });
 
 it('an owned write takes no hydration when no one subscribes to the in-context matchUp', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
   setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => undefined } });
   const { matchUpId } = tournamentEngine.allDrawMatchUps({ drawId: 'd', matchUpFilters: { roundNumbers: [1] } })
     .matchUps[0];
-  setOutcomePipeline(OUTCOME_PIPELINE_V2);
+
   v1Writes.count = 0;
   hydrations.count = 0;
   const result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: inProgress('3-2') });
@@ -364,13 +359,12 @@ it('an owned write takes no hydration when no one subscribes to the in-context m
 });
 
 it('a result turned into a double exit takes no hydration: the double exit is planned on the working view (S6)', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
   setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => undefined } });
   const { matchUpId } = tournamentEngine.allDrawMatchUps({ drawId: 'd', matchUpFilters: { roundNumbers: [1] } })
     .matchUps[0];
   tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 1 } });
-  setOutcomePipeline(OUTCOME_PIPELINE_V2);
+
   v1Writes.count = 0;
   hydrations.count = 0;
   const result: any = tournamentEngine.setMatchUpStatus({

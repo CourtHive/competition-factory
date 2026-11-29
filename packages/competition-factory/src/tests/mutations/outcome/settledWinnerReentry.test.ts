@@ -1,6 +1,6 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -19,16 +19,12 @@ import {
   FIRST_MATCHUP,
 } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -78,12 +74,12 @@ function compare(call: RecordedCall, native: boolean) {
   const recorder = vi.spyOn(recording, 'recordWholeCall');
   if (native) recorder.mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  const reference = playCall(OUTCOME_PIPELINE_V1, call);
+  const reference = playCall(call);
   expect(reference.result.success).toBe(true);
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+  {
     writer.mockClear();
-    const actual = playCall(mode, call);
-    if (native && mode === OUTCOME_PIPELINE_V2) expect(writer).not.toHaveBeenCalled();
+    const actual = playCall(call);
+    if (native) expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     expect(actual.record).toEqual(reference.record);

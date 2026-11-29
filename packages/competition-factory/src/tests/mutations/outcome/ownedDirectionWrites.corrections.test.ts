@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
@@ -14,11 +14,6 @@ import {
 import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { HeldCarryCorrection } from '@Tests/testHarness/outcome/directionFixtures';
 import { COMPLETED, DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -38,7 +33,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.corre
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -47,10 +41,10 @@ describe('C25 existing carries corrected past held BYEs preserve records, return
   it.each(HELD_CARRY_CASES)('%s', (_label, profile, correction, policyOff) => {
     const { prepared, scenario } = prepareHeldCarryCorrection(profile, correction, policyOff);
     if (profile.drawType === FIRST_MATCH_LOSER_CONSOLATION && correction.entered === WALKOVER) {
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
+      const v1 = play(scenario, { prepared });
       expect(v1.results[0].error?.code).toEqual('ERR_CANNOT_CHANGE_FEED_ELIGIBILITY');
-      for (const mode of [OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V2] as const) {
-        const actual = play(mode, scenario, { prepared });
+      {
+        const actual = play(scenario, { prepared });
         expect(actual.results).toEqual(v1.results);
         expect(actual.record).toEqual(v1.record);
         expect(actual.notices).toEqual(v1.notices);

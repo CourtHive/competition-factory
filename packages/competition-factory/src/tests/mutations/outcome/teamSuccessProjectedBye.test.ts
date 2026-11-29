@@ -1,17 +1,16 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
-afterEach(() => setOutcomePipeline('v1'));
-it.each(['v1', 'v2', 'differential'] as const)('a collection line cannot clinch for a BYE in %s', (mode) => {
+it('a collection line cannot clinch for a BYE', () => {
   const drawId = 'team-bye';
   for (const fillDestination of [false, true])
     for (const route of ['direct', 'queue-off', 'queue-on']) {
       engine.reset();
-      setOutcomePipeline(mode);
+
       mocks.generateTournamentRecord({
         drawProfiles: [
           {

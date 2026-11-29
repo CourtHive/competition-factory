@@ -1,13 +1,13 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -54,10 +54,7 @@ const STEPS: [string, any][] = [
   ['Main|1|9', { winningSide: 2 }],
 ];
 
-afterEach(() => setOutcomePipeline());
-
-function play(mode: OutcomePipelineMode) {
-  setOutcomePipeline(mode);
+function play() {
   setSubscriptions({});
   const config = { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: CURTIS_CONSOLATION };
   expect(prepareDraw({ ...config, seed: 9700109 } as any, drawId)).toEqual(true);
@@ -99,8 +96,8 @@ function play(mode: OutcomePipelineMode) {
 }
 
 it('a carried default onto a pending produced default converges as v1 writes it, planned by v2', () => {
-  const v1 = play('v1');
-  const v2 = play('v2');
+  const v1 = play();
+  const v2 = play();
 
   // the two defaults meet: a DOUBLE_DEFAULT nobody wins, its score blank (`setMatchUpState`'s nested score write;
   // the draws below compare every score byte for byte)

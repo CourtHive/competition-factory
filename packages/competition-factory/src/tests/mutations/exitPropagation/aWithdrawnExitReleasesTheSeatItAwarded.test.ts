@@ -1,12 +1,12 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { OLYMPIC } from '@Constants/drawDefinitionConstants';
 
@@ -31,8 +31,6 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const occupant = (m: any, sideNumber: number) =>
   m.sides.find((side: any) => side.sideNumber === sideNumber)?.participantId;
 
-afterEach(() => setOutcomePipeline());
-
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: find(k).matchUpId,
@@ -45,7 +43,6 @@ function score(k: string, outcome: any) {
 }
 
 it('re-scoring a walkover to the other winner releases the seat its exit had awarded downstream', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = { participantsCount: 11, propagateExitStatus: true, drawSize: 16, drawType: OLYMPIC, seed: 9100343 };
   expect(prepareDraw(config as any, drawId)).toEqual(true);
@@ -70,7 +67,6 @@ it('re-scoring a walkover to the other winner releases the seat its exit had awa
 });
 
 it('the relabel that followed is then accepted, and the opponent takes the seat', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = { participantsCount: 11, propagateExitStatus: true, drawSize: 16, drawType: OLYMPIC, seed: 9100343 };
   expect(prepareDraw(config as any, drawId)).toEqual(true);

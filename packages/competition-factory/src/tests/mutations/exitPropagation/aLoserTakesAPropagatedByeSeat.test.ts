@@ -1,12 +1,12 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
@@ -33,8 +33,6 @@ const drawId = 'loser-takes-propagated-bye';
 const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`;
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 
-afterEach(() => setOutcomePipeline());
-
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: find(k).matchUpId,
@@ -46,7 +44,6 @@ function score(k: string, outcome: any) {
 }
 
 it('relabelling a walkover as a default after a cleared convergence keeps the seat and the draw valid', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = { participantsCount: 14, propagateExitStatus: true, drawSize: 16, drawType: COMPASS, seed: 6141627 };
   expect(prepareDraw(config as any, drawId)).toEqual(true);

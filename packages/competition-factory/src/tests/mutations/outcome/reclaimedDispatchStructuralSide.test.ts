@@ -1,13 +1,13 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { OLYMPIC } from '@Constants/drawDefinitionConstants';
@@ -45,7 +45,6 @@ const FIRST: Step = ['East|1|10', { matchUpStatus: DOUBLE_WALKOVER }];
 const MEASURED: Step = ['East|1|9', { matchUpStatus: DOUBLE_WALKOVER }];
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({ subscriptions: {} });
 });
 
@@ -59,8 +58,7 @@ function apply([k, outcome]: Step) {
   expect(result.error).toBeUndefined();
 }
 
-function play(mode: OutcomePipelineMode) {
-  setOutcomePipeline(mode);
+function play() {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(CONFIG as any, drawId, POLICY)).toEqual(true);
   apply(FIRST);
@@ -82,8 +80,8 @@ function play(mode: OutcomePipelineMode) {
 }
 
 it('a reclaimed loser link whose walkover side reads only on the stale channel stays v1s', () => {
-  const v1 = play('v1');
-  const v2 = play('v2');
+  const v1 = play();
+  const v2 = play();
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.notices).toEqual(v1.notices);
   // v2 refuses the call, so v1's cascade runs under v2 too

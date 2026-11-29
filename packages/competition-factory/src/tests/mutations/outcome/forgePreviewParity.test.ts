@@ -7,27 +7,24 @@ import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { deleteNotices, getTournamentRecords, getPayloads, setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { MODIFY_DRAW_DEFINITION, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { observeClockReadings, setClock } from '@Tools/clock';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const pipeline = getOutcomePipeline();
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   engine.reset();
   setClock();
-  setOutcomePipeline(pipeline);
 });
 
 function fixture() {
-  setOutcomePipeline('v1');
   setClock('2026-11-23T00:00:00Z');
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ nonRandom: 17, drawProfiles: [{ drawSize: 8 }] });
   const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
@@ -41,9 +38,9 @@ function fixture() {
   return { record: tournamentRecord as Tournament, directives };
 }
 
-function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, explain: boolean) {
+function play(entry: ReturnType<typeof fixture>, explain: boolean, commit = false) {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline(mode);
+
   engine.setState(structuredClone(entry.record));
   deleteNotices();
   const id = entry.record.tournamentId;
@@ -114,7 +111,7 @@ function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, expl
     notices: objectGraph(detail.willEmitNotices),
     readings,
   };
-  if (mode === 'v1') {
+  if (commit) {
     const committed = engine.executionQueue(structuredClone(calls));
     expect(committed).toMatchObject({ success: true });
     expect(committed.results).toHaveLength(calls.length);
@@ -141,12 +138,12 @@ it.each([false, true])('isolates native outcome results, draw, ordered notices a
   const entry = fixture();
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  const expected = play('v1', entry, explain);
-  for (const mode of ['v2', 'differential'] as const) {
+  const expected = play(entry, explain, true);
+  {
     writer.mockClear();
-    const actual = play(mode, entry, explain);
+    const actual = play(entry, explain);
     expect(recorder).not.toHaveBeenCalled();
-    if (mode === 'v2') expect(writer).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
     expect(actual.returns).toHaveLength(expected.returns.length);
     actual.returns.forEach((r, i) => {
       expectReturnParity(r, expected.returns[i]);

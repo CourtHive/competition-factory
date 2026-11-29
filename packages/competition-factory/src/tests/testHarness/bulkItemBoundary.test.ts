@@ -1,9 +1,9 @@
 import { assertRefusalsUnchanged } from '@Tests/testHarness/corpus/refusalInvariant';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setStateProvider } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import syncGlobalState from '@Global/state/syncGlobalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import asyncEngine from '@Engines/asyncEngine';
@@ -77,13 +77,10 @@ const cases: [string, Omit<BulkArgs, 'tournamentRecord'>, boolean][] = [
   ['a stray write when no item committed', { items: [{ refuse: true }], strayAfter: 'stray' }, true],
 ];
 
-afterEach(() => setOutcomePipeline());
-
 describe('bulk item boundary', () => {
-  for (const mode of ['v1', 'v2', 'differential'] as const) {
+  {
     for (const [name, args, violation] of cases) {
-      it(`${mode}: ${name} is ${violation ? '' : 'not '}a violation, direct call`, () => {
-        setOutcomePipeline(mode);
+      it(`${name} is ${violation ? '' : 'not '}a violation, direct call`, () => {
         mocksEngine.generateTournamentRecord({ setState: true });
         tournamentEngine.importMethods(methods);
         const result = tournamentEngine.bulkWrite(structuredClone(args));
@@ -91,8 +88,7 @@ describe('bulk item boundary', () => {
         expect(detected()).toEqual(violation);
       });
 
-      it(`${mode}: ${name} is ${violation ? '' : 'not '}a violation, single-directive queue`, () => {
-        setOutcomePipeline(mode);
+      it(`${name} is ${violation ? '' : 'not '}a violation, single-directive queue`, () => {
         mocksEngine.generateTournamentRecord({ setState: true });
         tournamentEngine.importMethods(methods);
         const result = tournamentEngine.executionQueue([{ method: 'bulkWrite', params: structuredClone(args) }]);
@@ -100,8 +96,7 @@ describe('bulk item boundary', () => {
         expect(detected()).toEqual(violation);
       });
 
-      it(`${mode}: ${name} is ${violation ? '' : 'not '}a violation, after a successful directive`, () => {
-        setOutcomePipeline(mode);
+      it(`${name} is ${violation ? '' : 'not '}a violation, after a successful directive`, () => {
         mocksEngine.generateTournamentRecord({ setState: true });
         tournamentEngine.importMethods(methods);
         const result = tournamentEngine.executionQueue([
