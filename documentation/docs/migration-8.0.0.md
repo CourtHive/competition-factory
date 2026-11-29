@@ -180,7 +180,6 @@ instead. Methods that stay are not listed.
 | `availabilityGovernor.courtDayKey`                            | `availability.courtDayKey`                            | Positional arguments: call it directly, not through an engine.                            |
 | `availabilityGovernor.courtKey`                               | `availability.courtKey`                               | Positional arguments: call it directly, not through an engine.                            |
 | `availabilityGovernor.createFollowByEvaluator`                | `availability.createFollowByEvaluator`                | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.dateAvailabilityToBlocks`               | None                                                  | See [its reference](/docs/implementation/scheduling/dateAvailabilityToBlocks).            |
 | `availabilityGovernor.deriveRailSegments`                     | `availability.deriveRailSegments`                     | Positional arguments: call it directly, not through an engine.                            |
 | `availabilityGovernor.diffMinutes`                            | `availability.diffMinutes`                            | Positional arguments: call it directly, not through an engine.                            |
 | `availabilityGovernor.EvaluatorRegistry`                      | None                                                  | See [its reference](/docs/implementation/scheduling/EvaluatorRegistry).                   |
@@ -746,7 +745,7 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export.
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`.
 - The competitionFormat fixtures' `label` fields.
-- The `tods`-named availability exports, renamed with no alias (#6711): `todsAvailabilityToBlocks` is now `dateAvailabilityToBlocks`, `TodsDateAvailability` is now `VenueDateAvailability`, `TodsVenue` is now `AvailabilityVenue`, and `TodsCourt` is now `AvailabilityCourt`, on `availability`, `AvailabilityEngine`, `availabilityGovernor` and the package root. Import the new names. Every engine returns `ERR_METHOD_REMOVED` for `todsAvailabilityToBlocks`, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. Direct calls and queued directives identify `dateAvailabilityToBlocks` in `context.replacement`. On a bare engine, import the availability methods from `availabilityGovernor` to use the replacement. The new function keeps the same inputs and result. The governor route, which leaves at 8.0.0, is listed under [availabilityGovernor](#availabilitygovernor) by its new name.
+- `todsAvailabilityToBlocks` and `dateAvailabilityToBlocks` were removed from every route with no replacement (#6711). Callers who need the conversion must build the blocks directly. Both names return `ERR_METHOD_REMOVED` on engines, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. The availability types `TodsDateAvailability`, `TodsVenue` and `TodsCourt` are now `VenueDateAvailability`, `AvailabilityVenue` and `AvailabilityCourt`.
 
 ### Types and schema
 

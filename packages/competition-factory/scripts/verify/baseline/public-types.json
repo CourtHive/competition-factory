@@ -320,9 +320,6 @@
       "param:index": 1,
       "ret:any": 1
     },
-    "dateAvailabilityToBlocks": {
-      "fallback": 1
-    },
     "deleteCourt": {
       "param:index": 1
     },

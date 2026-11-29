@@ -14,7 +14,7 @@
 
 import { BLOCK_TYPES, type BlockType, type CourtRef, type VenueDayTimeline, type RailSegment } from './types';
 import type { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
-import { resolveVenueId, resolveCourtId } from './railDerivation';
+import { resolveVenueId } from './railDerivation';
 
 // ============================================================================
 // TODS Type Definitions
@@ -343,80 +343,6 @@ export function buildSchedulingProfileFromUISelections(selections: SchedulingSel
   }
 
   return profile;
-}
-
-// ============================================================================
-// Reverse Translation: TODS -> Engine Blocks
-// ============================================================================
-
-/**
- * Convert TODS dateAvailability to engine blocks.
- * Useful for initializing engine from existing tournament data.
- *
- * @param venue - TODS venue with dateAvailability
- * @param tournamentId - Tournament ID for block references
- * @returns Array of blocks representing availability
- */
-export function dateAvailabilityToBlocks(params: {
-  venue: AvailabilityVenue;
-  tournamentId: string;
-  blockType?: BlockType;
-}): Array<{
-  court: CourtRef;
-  start: string;
-  end: string;
-  type: BlockType;
-}> {
-  const { venue, tournamentId, blockType = BLOCK_TYPES.AVAILABLE } = params;
-  const blocks: Array<{
-    court: CourtRef;
-    start: string;
-    end: string;
-    type: BlockType;
-  }> = [];
-
-  if (!venue.dateAvailability) {
-    return blocks;
-  }
-
-  const venueId = resolveVenueId(venue);
-
-  for (const availability of venue.dateAvailability) {
-    const { date, startTime, endTime, courtIds } = availability;
-
-    // If courtIds specified, create blocks for those courts
-    if (courtIds && courtIds.length > 0) {
-      for (const courtId of courtIds) {
-        blocks.push({
-          court: {
-            tournamentId,
-            venueId: venueId,
-            courtId,
-          },
-          start: `${date}T${startTime}:00`,
-          end: `${date}T${endTime}:00`,
-          type: blockType,
-        });
-      }
-    } else if (venue.courts && venue.courts.length > 0) {
-      // No specific courts - apply to all courts in venue
-      for (const court of venue.courts) {
-        const courtId = resolveCourtId(court);
-        blocks.push({
-          court: {
-            tournamentId,
-            venueId: venueId,
-            courtId,
-          },
-          start: `${date}T${startTime}:00`,
-          end: `${date}T${endTime}:00`,
-          type: blockType,
-        });
-      }
-    }
-  }
-
-  return blocks;
 }
 
 // ============================================================================

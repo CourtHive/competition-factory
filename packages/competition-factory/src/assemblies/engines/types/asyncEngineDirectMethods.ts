@@ -2,6 +2,7 @@
 export type AsyncEngineDirectMethod =
   | 'auditAuthorityServer'
   | 'build'
+  | 'dateAvailabilityToBlocks'
   | 'devContext'
   | 'dryRun'
   | 'explain'

@@ -165,7 +165,7 @@
   "createTeamsFromParticipantAttributes": "mutation",
   "createTournamentRecord": "generate",
   "credits": "query",
-  "dateAvailabilityToBlocks": "query",
+  "dateAvailabilityToBlocks": "engine",
   "declineChallenge": "mutation",
   "declineEndorsement": "mutation",
   "deduceMatchUpFormat": "query",

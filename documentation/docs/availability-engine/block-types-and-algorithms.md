@@ -376,17 +376,6 @@ applyTemporalAvailabilityToTournamentRecord(params: {
 }): any
 ```
 
-### CODES → Engine
-
-```ts
-// Convert CODES venue availability to engine blocks
-dateAvailabilityToBlocks(params: {
-  venue: AvailabilityVenue;
-  tournamentId: string;
-  blockType?: BlockType;
-}): Array<{ court: CourtRef; start: string; end: string; type: BlockType }>
-```
-
 ### Scheduling Profile Bridge
 
 ```ts

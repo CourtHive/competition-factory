@@ -51,11 +51,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
     });
-  engine.todsAvailabilityToBlocks = () => {
-    const result = availabilityMethodRemoved();
+  const refuseAvailabilityMethod = (method: string) => {
+    const result = availabilityMethodRemoved(method);
     processResult(engine, result);
     return result;
   };
+  engine.todsAvailabilityToBlocks = () => refuseAvailabilityMethod('todsAvailabilityToBlocks');
+  engine.dateAvailabilityToBlocks = () => refuseAvailabilityMethod('dateAvailabilityToBlocks');
   engine.version = () => factoryVersion();
   engine.reset = () => {
     setTournamentRecords({});

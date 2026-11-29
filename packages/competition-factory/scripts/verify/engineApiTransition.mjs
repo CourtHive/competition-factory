@@ -17,18 +17,31 @@ function check(data, readPage = read) {
   for (const method of data.methods) {
     assert(!names.has(method.name), `duplicate symbol ${method.name}`);
     names.add(method.name);
-    assert(!destinations.has(method.destination), `duplicate destination ${method.destination}`);
-    destinations.add(method.destination);
     assert(existsSync(join(root, method.source.path)), `missing source ${method.name}`);
     assert(method.source.symbol && method.governors.length, `unresolved symbol ${method.name}`);
     assert(
       ['candidate-for-removal', 'scheduled-for-removal', 'removed', 'retained'].includes(method.engineDisposition),
     );
-    assert(['review-required', 'retained-public', 'internal'].includes(method.standaloneDisposition));
+    assert(['review-required', 'retained-public', 'internal', 'removed'].includes(method.standaloneDisposition));
     assert(['pending', 'confirmed'].includes(method.externalConfirmation));
     if (['scheduled-for-removal', 'removed'].includes(method.engineDisposition))
       assert.equal(method.externalConfirmation, 'confirmed', `unconfirmed removal ${method.name}`);
     assert(method.engineEffects?.writes && method.engineEffects?.notices, `missing effects ${method.name}`);
+    if (method.standaloneDisposition === 'removed') {
+      assert.equal(method.engineDisposition, 'removed');
+      assert.equal(method.replacement, null);
+      assert.equal(method.destination, 'implementation/engine-api-transition-8');
+      const row = readPage(`${method.destination}.md`)
+        .split('\n')
+        .find((line) => line.startsWith('|') && line.includes('`' + method.name + '`'));
+      assert(
+        row && /\|\s*Removed\s*\|\s*Removed, no replacement\s*\|$/.test(row),
+        `missing removal disposition ${method.name}`,
+      );
+      continue;
+    }
+    assert(!destinations.has(method.destination), `duplicate destination ${method.destination}`);
+    destinations.add(method.destination);
     const page = readPage(`${method.destination}.md`);
     assert(page.includes(`# ${method.name}`), `wrong reference ${method.name}`);
     const statusPhrases = {
@@ -181,6 +194,14 @@ if (process.argv.includes('--self-test')) {
     },
     undefined,
     /ENOENT/,
+  );
+  broken(
+    (data) => {
+      const retired = data.methods.find((method) => method.standaloneDisposition === 'removed');
+      retired.replacement = 'availability.' + retired.name;
+    },
+    undefined,
+    /strictly equal/,
   );
   const target = manifest.methods.find((method) => method.previous.length);
   broken(

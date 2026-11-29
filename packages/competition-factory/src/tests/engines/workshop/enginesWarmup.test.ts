@@ -25,18 +25,16 @@ import {
   SCORES_PRESENT,
 } from '@Constants/errorConditionConstants';
 
-test('bare engines identify the retired availability method before importing its replacement', () => {
-  const method = 'todsAvailabilityToBlocks';
+test.each(['todsAvailabilityToBlocks', 'dateAvailabilityToBlocks'] as const)('bare engines refuse %s', (method) => {
   const refusal = {
     error: {
       code: METHOD_REMOVED.code,
-      message: expect.stringMatching(/dateAvailabilityToBlocks.*availability governor/),
+      message: expect.stringMatching(/todsAvailabilityToBlocks.*dateAvailabilityToBlocks.*no replacement/),
     },
-    context: { method, replacement: 'dateAvailabilityToBlocks' },
+    context: { method, replacement: null },
   };
   for (const engine of [syncEngine, askEngine]) {
-    expect(engine.dateAvailabilityToBlocks).toBeUndefined();
-    expect(engine.todsAvailabilityToBlocks({})).toMatchObject(refusal);
+    expect(engine[method]({})).toMatchObject(refusal);
     expect(engine.execute({ method })).toMatchObject(refusal);
     expect(engine.execute({ method: 'unrelatedUnknownName' })).toMatchObject({ error: METHOD_NOT_FOUND });
   }

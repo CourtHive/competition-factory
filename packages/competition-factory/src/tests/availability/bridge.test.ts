@@ -10,14 +10,12 @@ import {
   railsToDateAvailability,
   applyAvailabilityToTournamentRecord,
   buildSchedulingProfileFromUISelections,
-  dateAvailabilityToBlocks,
   validateSchedulingProfileFormat,
   validateDateAvailability,
   mergeOverlappingAvailability,
   calculateCourtHours,
   type VenueDateAvailability,
   type SchedulingSelection,
-  type AvailabilityVenue,
 } from '@Assemblies/governors/availabilityGovernor/bridge';
 import {
   BLOCK_TYPES,
@@ -326,93 +324,6 @@ describe('buildSchedulingProfileFromUISelections', () => {
 });
 
 // ============================================================================
-// dateAvailabilityToBlocks Tests
-// ============================================================================
-
-describe('dateAvailabilityToBlocks', () => {
-  it('should convert TODS availability to blocks', () => {
-    const venue: AvailabilityVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }, { courtId: 'court-2' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-          courtIds: ['court-1'],
-        },
-      ],
-    };
-
-    const blocks = dateAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-    });
-
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toEqual({
-      court: {
-        tournamentId: TEST_TOURNAMENT,
-        venueId: 'venue-1',
-        courtId: 'court-1',
-      },
-      start: TEST_DATE_START_TIME,
-      end: TEST_DATE_END_TIME_2,
-      type: BLOCK_TYPES.AVAILABLE,
-    });
-  });
-
-  it('should apply to all courts when courtIds not specified', () => {
-    const venue: AvailabilityVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }, { courtId: 'court-2' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-        },
-      ],
-    };
-
-    const blocks = dateAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-    });
-
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0].court.courtId).toBe('court-1');
-    expect(blocks[1].court.courtId).toBe('court-2');
-  });
-
-  it('should allow custom block type', () => {
-    const venue: AvailabilityVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-          courtIds: ['court-1'],
-        },
-      ],
-    };
-
-    const blocks = dateAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-      blockType: 'SOFT_BLOCK',
-    });
-
-    expect(blocks[0].type).toBe(BLOCK_TYPES.SOFT_BLOCK);
-  });
-});
-
-// ============================================================================
 // Validation Tests
 // ============================================================================
 
@@ -489,6 +400,14 @@ describe('validateSchedulingProfileFormat', () => {
 });
 
 describe('validateDateAvailability', () => {
+  it('reports an invalid end time and an empty venue ID on the same entry', () => {
+    const entry = { date: TEST_DAY, startTime: '08:00', endTime: 'later', venueId: '' };
+    expect(validateDateAvailability([entry])).toEqual({
+      valid: false,
+      errors: ['Entry 0: invalid or missing endTime (expected HH:MM)', 'Entry 0: missing venueId'],
+    });
+  });
+
   it('should validate correct availability', () => {
     const entries: VenueDateAvailability[] = [
       {

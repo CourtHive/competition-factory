@@ -70,7 +70,6 @@ export const availabilityFallback = new Set([
   'courtDayKey',
   'courtKey',
   'createFollowByEvaluator',
-  'dateAvailabilityToBlocks',
   'deriveRailSegments',
   'diffMinutes',
   'extractDay',

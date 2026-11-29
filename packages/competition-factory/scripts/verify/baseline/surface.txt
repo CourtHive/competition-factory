@@ -1425,7 +1425,6 @@ credits
 cycleModifiedTopics
 cycleModifiedTournamentIds
 cycleMutationStatus
-dateAvailabilityToBlocks
 dateTime
 dayBoundaryEvaluator
 dayStateConstants

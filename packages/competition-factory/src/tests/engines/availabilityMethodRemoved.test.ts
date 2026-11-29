@@ -4,38 +4,43 @@ import { setStateProvider } from '@Global/state/globalState';
 import { METHOD_REMOVED, METHOD_NOT_FOUND } from '@Constants/errorConditionConstants';
 import syncGlobalState from '@Global/state/syncGlobalState';
 import * as governors from '@Assemblies/governors';
+import * as availability from '@Assemblies/engines/availability';
 import asyncEngine from '@Engines/asyncEngine';
 import { describe, expect, it } from 'vitest';
 
-const method = 'todsAvailabilityToBlocks';
-const removal = {
-  error: { code: METHOD_REMOVED.code, message: expect.stringContaining('availability governor') },
+const methods = ['todsAvailabilityToBlocks', 'dateAvailabilityToBlocks'] as const;
+const removal = (method: string) => ({
+  error: {
+    code: METHOD_REMOVED.code,
+    message: expect.stringMatching(/todsAvailabilityToBlocks.*dateAvailabilityToBlocks.*no replacement/),
+  },
   context: {
     method,
-    replacement: 'dateAvailabilityToBlocks',
+    replacement: null,
     migration: expect.stringContaining('/migration-8.0.0#'),
   },
-};
+});
 
 describe('retired availability method', () => {
-  it('names the replacement on both engines and through named dispatch', () => {
+  it.each(methods)('refuses %s on assembled engines, in queues and through named dispatch', (method) => {
     for (const engine of [tournamentEngine, competitionEngine]) {
-      expect(engine.todsAvailabilityToBlocks({})).toMatchObject(removal);
-      expect(engine.executionQueue([{ method }])).toMatchObject(removal);
-      expect(engine.execute({ method, params: {} })).toMatchObject(removal);
+      expect(engine[method]({})).toMatchObject(removal(method));
+      expect(engine.executionQueue([{ method }])).toMatchObject(removal(method));
+      expect(engine.execute({ method, params: {} })).toMatchObject(removal(method));
       expect(engine.executionQueue([{ method: 'unrelatedUnknownName' }])).toMatchObject({ error: METHOD_NOT_FOUND });
-      expect(engine.dateAvailabilityToBlocks).toBeTypeOf('function');
     }
+    expect(availability).not.toHaveProperty(method);
     expect(governors.availabilityGovernor).not.toHaveProperty(method);
   });
 
-  it('names the same replacement on the async engine and its queue', async () => {
+  it.each(methods)('refuses %s on the asynchronous engine and its queue', async (method) => {
     setStateProvider(asyncGlobalState);
     try {
       await asyncGlobalState.runWithInstanceState(async () => {
         asyncEngine.importMethods(governors, true, 1);
-        expect(await asyncEngine.todsAvailabilityToBlocks({})).toMatchObject(removal);
-        expect(await asyncEngine.executionQueue([{ method }])).toMatchObject(removal);
+        expect(await asyncEngine[method]({})).toMatchObject(removal(method));
+        expect(await asyncEngine.execute({ method })).toMatchObject(removal(method));
+        expect(await asyncEngine.executionQueue([{ method }])).toMatchObject(removal(method));
       });
     } finally {
       setStateProvider(syncGlobalState);
