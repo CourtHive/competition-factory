@@ -1,4 +1,5 @@
-import { carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { releaseAdvancedDrawPositionAcrossLinks } from './releaseLinkedWinnerAdvancement';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -58,7 +59,7 @@ function placementIsInert({
       if (!isAnyExit(matchUp.matchUpStatus)) return false;
       const sideNumber = getDrawPositionSideNumber({ drawDefinition, structureId, matchUp, drawPosition });
       if (!sideNumber) return false;
-      const provenance = getSideExitProvenance({ matchUp });
+      const provenance = storedSideReceipts(matchUp, structureId, drawDefinition);
       if (provenance?.[sideNumber]) return true;
       const opposingSide = 3 - sideNumber;
       return matchUp.winningSide === sideNumber && !!carriedExitStatus(provenance?.[opposingSide]);

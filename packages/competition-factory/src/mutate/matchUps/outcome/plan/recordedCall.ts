@@ -217,7 +217,7 @@ export function recordWholeCall(
  * context) is replaced by the stored object it was copied from, where the refusal's own objects hold it. The stored
  * record is unwritten, so the stored object is the record's entity as it stands, which is what a refusal describes.
  */
-function refusedOnStored(refusal: ResultType, originals: WeakMap<object, object>): ResultType {
+export function refusedOnStored(refusal: ResultType, originals: WeakMap<object, object>): ResultType {
   const seen = new Set<object>();
   const visit = (holder: Record<string, unknown>) => {
     if (seen.has(holder)) return;

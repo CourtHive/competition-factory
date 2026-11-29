@@ -13,6 +13,7 @@ import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
@@ -279,8 +280,8 @@ export function removeDoubleExit(params) {
 function carriesWithdrawnOrigin(matchUp, withdrawnSourceIds: Set<string>): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
-  return [1, 2].some((sideNumber) => {
-    const sourceMatchUpId = provenance[sideNumber]?.sourceMatchUpId;
+  return Object.values(provenance).some((entry) => {
+    const sourceMatchUpId = entry?.sourceMatchUpId;
     return !!sourceMatchUpId && withdrawnSourceIds.has(sourceMatchUpId);
   });
 }
@@ -305,8 +306,8 @@ function carriesDissolvedConvergence(
 ): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
-  return [1, 2].some((sideNumber) => {
-    const sourceMatchUpId = provenance[sideNumber]?.sourceMatchUpId;
+  return Object.values(provenance).some((entry) => {
+    const sourceMatchUpId = entry?.sourceMatchUpId;
     if (!sourceMatchUpId || visited.has(sourceMatchUpId)) return false;
     visited.add(sourceMatchUpId);
     const source = matchUpsMap?.drawMatchUps.find((candidate) => candidate.matchUpId === sourceMatchUpId);
@@ -957,19 +958,17 @@ function getUnwoundState({
   // 20532286: `Consolation|2|2`'s double walkover entered and cleared left `Consolation|3|1` a BYE holding the BYE
   // origin and nothing opposite). Provenance "records where each side came from" (exit-propagation.md): the pair
   // explained an exit meeting the BYE, and with no exit there is nothing for it to explain.
+  const stored = getSideExitProvenance({ matchUp: noContextTargetMatchUp });
+  const current = currentSideReceipts(noContextTargetMatchUp, targetMatchUp, drawDefinition);
+  const retained = retainForeignProvenance(stored, withdrawnSourceIds);
+  const onCurrentSides = current === stored ? retained : retainForeignProvenance(current, withdrawnSourceIds);
+  const keyOfSide = (side: number) => currentReceiptKey(noContextTargetMatchUp, targetMatchUp, drawDefinition, side);
   if (noContextTargetMatchUp.matchUpStatus === BYE) {
     return {
       matchUpStatus: BYE,
-      provenance: retainByeOriginsBesideExits(
-        getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-        withdrawnSourceIds,
-      ),
+      provenance: retainByeOriginsBesideExits(retained, current, withdrawnSourceIds, keyOfSide),
     };
   }
-  const retained = retainForeignProvenance(
-    getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-    withdrawnSourceIds,
-  );
   if (pairedPreviousDoubleExit) {
     // The STATUS here is unchanged — a still-live paired double exit keeps its produced exit — but
     // the provenance that describes it is carried through rather than blanked. Writing
@@ -982,17 +981,14 @@ function getUnwoundState({
     // once the walkover side was withdrawn (census S6 Class B 20521366, COMPASS 32/27: `East|2|4`). The stored status
     // decides only where nothing is retained.
     const status = noContextTargetMatchUp.matchUpStatus;
-    const kept = deriveExitStateFromProvenance(retained)?.matchUpStatus;
+    const kept = deriveExitStateFromProvenance(onCurrentSides)?.matchUpStatus;
     const fallback = status === DOUBLE_DEFAULT || status === DEFAULTED ? DEFAULTED : WALKOVER;
     return { matchUpStatus: kept && isExit(kept) ? kept : fallback, provenance: retained };
   }
   if (targetDrawPositionIsBye({ drawDefinition, noContextTargetMatchUp, targetMatchUp })) {
     return {
       matchUpStatus: BYE,
-      provenance: retainByeOriginsBesideExits(
-        getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-        withdrawnSourceIds,
-      ),
+      provenance: retainByeOriginsBesideExits(retained, current, withdrawnSourceIds, keyOfSide),
     };
   }
 
@@ -1014,7 +1010,7 @@ function getUnwoundState({
   // change exists for, the surviving origin's source IS the paired previous of the withdrawn
   // matchUp. What separates them is the shape being taken apart.
   if (isDoubleExit(noContextTargetMatchUp?.matchUpStatus)) {
-    const rederived = deriveExitStateFromProvenance(retained);
+    const rederived = deriveExitStateFromProvenance(onCurrentSides);
     if (rederived) {
       // A PRODUCED exit has no winningSide until a participant arrives; a CARRIED exit keeps its
       // award on an empty seat. The derivation awards the other side either way, so the award stands only for a
@@ -1025,7 +1021,7 @@ function getUnwoundState({
         drawDefinition,
         targetMatchUp,
         rederived,
-        retained,
+        retained: onCurrentSides,
       });
       return { ...rederived, winningSide: awarded ? rederived.winningSide : undefined, provenance: retained };
     }
@@ -1041,18 +1037,21 @@ function isByeOrigin(entry?: SideExitProvenanceEntry): boolean {
 
 /** `retainForeignProvenance`, and a BYE origin goes with the exit opposite it when that exit is withdrawn */
 function retainByeOriginsBesideExits(
-  provenance: SideExitProvenance | undefined,
+  retained: SideExitProvenance | undefined,
+  current: SideExitProvenance | undefined,
   withdrawnSourceIds: Set<string>,
+  keyOfSide: (side: number) => string | undefined,
 ): SideExitProvenance | undefined {
-  const retained = retainForeignProvenance(provenance, withdrawnSourceIds);
-  if (!retained) return undefined;
-  const kept: SideExitProvenance = { ...retained };
-  for (const sideNumber of [1, 2] as const) {
-    const opposite = provenance?.[3 - sideNumber];
-    const oppositeWithdrawn =
-      !!opposite?.sourceMatchUpId && withdrawnSourceIds.has(opposite.sourceMatchUpId) && !!carriedExitStatus(opposite);
-    if (!isByeOrigin(kept[sideNumber]) || !oppositeWithdrawn) continue;
-    delete kept[sideNumber];
+  if (!retained || !current) return retained;
+  const kept = { ...retained };
+  for (const side of [1, 2]) {
+    const exit = current[3 - side];
+    const bye = current[side];
+    if (!isByeOrigin(bye) || !exit?.sourceMatchUpId || !withdrawnSourceIds.has(exit.sourceMatchUpId)) continue;
+    if (!carriedExitStatus(exit)) continue;
+    // Only the BYE resolved to this side is paired with the withdrawn exit. Preserve every unresolved receipt.
+    const key = keyOfSide(side);
+    if (key) delete kept[key];
   }
   return Object.keys(kept).length ? kept : undefined;
 }

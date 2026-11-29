@@ -1,3 +1,5 @@
+import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
+import { unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
@@ -132,8 +134,6 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [MATCHUP_ID]: true }]);
   if (paramsCheck.error) return paramsCheck;
 
-  const stack = 'setMatchUpStatus';
-
   // DECISION: Resolve tournament records to support multi-tournament operations
   // WHY: Enables setting matchUp status across multiple tournaments in a single operation
   const tournamentRecords = resolveTournamentRecords(params);
@@ -143,6 +143,19 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
 
+  if (params.force === true) {
+    const { tournamentRecord, drawDefinition, event, matchUpId } = params;
+    return forceProvenanceWrite({
+      records: { tournamentRecord, drawDefinition, event, tournamentRecords },
+      matchUpId,
+      run: (records) => setResolvedMatchUpStatus({ ...params, ...records }, resolveTournamentRecords(records)),
+    });
+  }
+  return setResolvedMatchUpStatus(params, tournamentRecords);
+}
+
+function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecords: TournamentRecords): ResultType {
+  const stack = 'setMatchUpStatus';
   const {
     disableScoreValidation,
     policyDefinitions,
@@ -162,6 +175,11 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   // here instead lets the preflight, the before-snapshot and the warning below read the same flat array
   // the cascade writes through, so none of them walks the draw again. Its matchUps are the live objects.
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const callMatchUp = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
+  if (params.force !== true) {
+    const refusal = unmigratedProvenanceRefusal(callMatchUp);
+    if (refusal) return decorateResult({ result: { error: refusal.error }, info: refusal.info, stack });
+  }
   // a result whose loser declined the consolation (their seat replaced with a BYE) lapses that decline when it is
   // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
   // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
@@ -265,8 +283,6 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
     outcome.score = scoreObject;
   }
 
-  // the call's matchUp as stored, before anything is written
-  const callMatchUp = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
   // once, here, so the v2 decision and v1's writes read the same score
   keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
   // and refused here, before either pipeline: a winner on a level TEAM tie records how it was decided
@@ -302,6 +318,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const copies = new WeakMap<object, V1Target>();
   const instants = replayedInstants();
   const v2 = decideOutcomeV2({
+    force: params.force,
     request: {
       statusReasons,
       matchUpStatus: outcome?.matchUpStatus,
@@ -728,6 +745,7 @@ function propagateExitFrom({
   propagateExitStatus?: boolean;
   params: SetMatchUpStatusArgs;
 }): ResultType | undefined {
+  let immediateFeederId: string | undefined;
   let iterate = true;
   let failsafe = 0;
   while (iterate && failsafe < SETTLE_PASS_LIMITS.exitLevels) {
@@ -735,6 +753,8 @@ function propagateExitFrom({
     failsafe += 1;
     // set the consolation matchUp's status (e.g. WALKOVER when only one participant has arrived)
     const progressResult = progressExitStatus({
+      immediateFeederId,
+      directLoser: failsafe === 1 && context.sourceMatchUpId === params.matchUpId,
       sourceMatchUpStatus: context.sourceMatchUpStatus,
       sourceWinningSide: context.sourceWinningSide,
       loserParticipantId: context.loserParticipantId,
@@ -749,6 +769,7 @@ function propagateExitFrom({
     if (progressResult.error) return progressResult;
     // the consolation matchUp itself may feed another level of consolation
     if (progressResult.context?.loserMatchUp) {
+      immediateFeederId = context.loserMatchUp?.matchUpId;
       Object.assign(context, progressResult.context);
       iterate = true;
     }

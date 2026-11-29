@@ -35,6 +35,7 @@ const FORWARDED_OPTIONS = [
   'disableAutoCalc',
   'enableAutoCalc',
   'setTBlast',
+  'force',
 ] as const;
 
 type ForwardedOptions = { [K in (typeof FORWARDED_OPTIONS)[number]]?: boolean };

@@ -1,3 +1,4 @@
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { holdsReasons } from '../reasons';
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -92,6 +93,25 @@ export function producedTargetReason(
   return paired?.matchUpStatus === TO_BE_PLAYED;
 }
 
+/** Key the receipt to the verified edge the planner is currently following. */
+export function plannedWinnerReceipt(
+  view: OutcomeView,
+  provenance: SideExitProvenance | undefined,
+  receiver: HydratedMatchUp | undefined,
+  feeder: HydratedMatchUp | undefined,
+  sideNumber: number,
+) {
+  if (!provenance) return undefined;
+  return keyWinnerFeederReceipt({
+    drawDefinition: view.drawDefinition,
+    provenance,
+    receiver,
+    feeder,
+    sideNumber,
+    inContextMatchUps: view.inContextDrawMatchUps,
+  });
+}
+
 /** the produced exit's write, as v1's `doubleExitAdvancement` makes it (#5874), and in a feed round the reservation */
 export function producedTargetOps(
   view: OutcomeView,
@@ -100,11 +120,12 @@ export function producedTargetOps(
   sourceStatus: MatchUpStatusUnion,
 ): OutcomeOp[] {
   const { entry } = target;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceSideNumber: target.fedSide,
     sourceMatchUpStatus: sourceStatus,
     sourceMatchUpId,
   });
+  const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), target.fedSide);
   const awarded = entry.sides?.find((side) => side.sideNumber === target.awardedSide);
   const onward =
     target.reservation?.onward ??

@@ -1,4 +1,4 @@
-import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { producedTarget, producedTargetReason } from './producedTarget';
 import { byeHeldProducedOps } from './byeHeldPassage';
@@ -75,10 +75,12 @@ export function pendingConvergence(
   const converged: PendingConvergence = {
     landing: pending,
     matchUpStatus,
-    provenance: {
-      ...getSideExitProvenance({ matchUp: pending }),
-      ...buildCarriedExitProvenance({ ...lineage, matchUpStatus: cascadeStatus, exitingSideNumber }),
-    },
+    provenance: keyDirectLoserReceipt(
+      buildCarriedExitProvenance({ ...lineage, matchUpStatus: cascadeStatus, exitingSideNumber }),
+      view.targets.directLoserSeat,
+      pending.matchUpId,
+      exitingSideNumber,
+    ),
     resetsScore: true,
     touched: [pending.matchUpId],
   };

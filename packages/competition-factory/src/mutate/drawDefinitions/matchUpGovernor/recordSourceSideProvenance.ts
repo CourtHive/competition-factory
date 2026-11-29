@@ -1,3 +1,5 @@
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { receiptReceiver } from '@Query/matchUps/exitReceiptSides';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -109,15 +111,27 @@ export function recordSourceSideProvenance({
         decidesForTheSide(sourceMatchUpStatus) ||
         (!seatAwaitsSourceWinner &&
           !seatHoldsSourceWinner({ inContextDrawMatchUps, drawDefinition, drawPositions, sourceMatchUp, matchUp }));
+      const provenance = {
+        [sourceSideNumber]: definedAttributes({
+          matchUpStatus: decided ? producedExitStatus(sourceMatchUpStatus) : undefined,
+          previousMatchUpStatus: sourceMatchUpStatus,
+          sourceMatchUpId,
+        }),
+      };
+      const target = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+      const placed = drawPositions?.filter((pos): pos is number => !!pos) ?? matchUp.drawPositions;
+      const receiver =
+        target && drawDefinition && receiptReceiver({ ...matchUp, drawPositions: placed }, target, drawDefinition);
       mergeSideExitProvenance({
         matchUp,
-        provenance: {
-          [sourceSideNumber]: definedAttributes({
-            matchUpStatus: decided ? producedExitStatus(sourceMatchUpStatus) : undefined,
-            previousMatchUpStatus: sourceMatchUpStatus,
-            sourceMatchUpId,
-          }),
-        },
+        provenance: keyWinnerFeederReceipt({
+          drawDefinition,
+          provenance,
+          receiver,
+          feeder: sourceMatchUp,
+          sideNumber: sourceSideNumber,
+          inContextMatchUps: inContextDrawMatchUps,
+        }),
       });
     }
   }

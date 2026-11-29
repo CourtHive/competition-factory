@@ -71,7 +71,10 @@ it('census 20035463: the walked-over occupant keeps their exit when a double wal
   const raw = getDrawDefinition(DRAW_ID)
     .structures.flatMap((structure: any) => structure.matchUps ?? [])
     .find((matchUp: any) => matchUp.matchUpId === convergence.matchUpId);
-  expect(raw.sideExitProvenance[occupantSide.sideNumber]).toMatchObject({
+  const feeder = at('Consolation|2|1');
+  const stored = raw.sideExitProvenance[JSON.stringify(['winner', feeder.structureId, feeder.matchUpId])];
+  expect(stored).toEqual(convergence.sideExitProvenance[occupantSide.sideNumber]);
+  expect(stored).toMatchObject({
     sourceMatchUpId: at('Main|2|2').matchUpId,
     matchUpStatus: WALKOVER,
   });

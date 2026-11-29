@@ -191,6 +191,12 @@ export function nothingChanged(drawDefinition: DrawDefinition, before: RecordedB
  */
 const asData = cloneData;
 
+export function* changedMatchUps(drawDefinition: DrawDefinition, before: RecordedBefore) {
+  for (const matchUp of drawMatchUps(drawDefinition)) {
+    if (!unchanged(ownState(matchUp, MATCHUP_CHILDREN), before.matchUps.get(matchUp.matchUpId))) yield matchUp;
+  }
+}
+
 /**
  * What the writers changed on the copy since `before`, as ops, and the notices they buffered: an entity is changed
  * where its fields read differently or an object holding them is another (`unchanged`). Undefined where one of those

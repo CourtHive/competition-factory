@@ -1,4 +1,14 @@
-import { drawMatchUps, drawStructures, readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
+import { unmigratedProvenanceRefusal } from '../provenanceWrite';
+import {
+  drawMatchUps,
+  drawStructures,
+  changedMatchUps,
+  readBefore,
+  recordedOps,
+  stampCopies,
+  withNoticeMarks,
+} from './recordedDiff';
+import { refusedOnStored, returnedOnStored } from './recordedCall';
 import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getOutcomePipeline } from '@Global/state/globalState';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
@@ -13,11 +23,18 @@ import { Recording } from '../recording';
 // constants and types
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
-import type { ResultType } from '@Types/factoryTypes';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { OutcomeOp } from '../ops';
 
 /** the records one unit's write is made on: the stored ones, or the copy a unit is planned on */
-export type UnitRecords = { tournamentRecord: Tournament; drawDefinition: DrawDefinition; event?: Event };
+export type PlacementRecords = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  event?: Event;
+  tournamentRecords?: TournamentRecords;
+};
+
+export type UnitRecords = PlacementRecords & { tournamentRecord: Tournament };
 
 /**
  * ONE UNIT OF A BULK OUTCOME OR AN AD HOC RESET, OWNED WHOLE. A unit is one bulk
@@ -38,10 +55,10 @@ export type UnitRecords = { tournamentRecord: Tournament; drawDefinition: DrawDe
  */
 export type PlannedUnit =
   | { refused: ResultType }
-  | { ops: OutcomeOp[]; result: ResultType; records: UnitRecords; matchUpId: string }
+  | { ops: OutcomeOp[]; result: ResultType; records: PlacementRecords; matchUpId?: string }
   | { rehearsed: true; run: () => ResultType };
 
-export type UnitRun = (records: UnitRecords) => ResultType;
+export type UnitRun<T extends PlacementRecords = UnitRecords> = (records: T) => ResultType;
 
 const tally = { native: 0, owned: 0, refused: 0, rehearsed: 0 };
 
@@ -63,14 +80,28 @@ const placed = (drawDefinition: DrawDefinition): object[] => [
   ),
 ];
 
-export function planUnit({ records, matchUpId, run }: { records: UnitRecords; matchUpId: string; run: UnitRun }) {
+export function planUnit<T extends PlacementRecords>({
+  records,
+  matchUpId,
+  run,
+  returnStoredObjects,
+  checkWrittenReceipts,
+}: {
+  records: T;
+  matchUpId?: string;
+  run: UnitRun<T>;
+  returnStoredObjects?: boolean;
+  checkWrittenReceipts?: boolean;
+}) {
   const stampedBefore = stampedInThisCall(records.drawDefinition);
   const draws = replayedDraws();
   const instants = replayedInstants();
-  const { copy } = cloneState(records);
+  const { copy, originals } = cloneState(records);
   const { tournamentRecord, drawDefinition, event } = copy;
   const outside = () =>
-    JSON.stringify({ tournamentRecord, event }, (_key, value) => (value === drawDefinition ? 0 : value));
+    JSON.stringify({ tournamentRecord, event, tournamentRecords: copy.tournamentRecords }, (_key, value) =>
+      value === drawDefinition ? 0 : value,
+    );
   // run again on the stored record: with the copy's draws and instants, its settle passes counted once
   const rehearsed = (): PlannedUnit => {
     tally.rehearsed += 1;
@@ -93,12 +124,20 @@ export function planUnit({ records, matchUpId, run }: { records: UnitRecords; ma
         return undefined;
       }
       if (!ran) return undefined;
-      if (ran.error) return { refused: ran };
+      if (ran.error) return { refused: returnStoredObjects ? refusedOnStored(ran, originals) : ran };
+      if (checkWrittenReceipts) {
+        const stored = new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]));
+        for (const changed of changedMatchUps(drawDefinition, before)) {
+          const refusal = unmigratedProvenanceRefusal(stored.get(changed.matchUpId));
+          if (refusal) return { refused: refusal };
+        }
+      }
       const after = placed(drawDefinition);
       const moved = after.length !== before.placed.length || after.some((entity, at) => entity !== before.placed[at]);
       if (moved || outside() !== before.outside) return undefined;
       const ops = recordedOps({ drawDefinition, recording, before, marks: readMarks() });
-      return ops ? { ops, result: ran, records, matchUpId } : undefined;
+      if (!ops || (returnStoredObjects && !returnedOnStored(ran, originals, drawDefinition))) return undefined;
+      return { ops, result: ran, records, matchUpId };
     }),
   );
   if (threw) return { rehearsed: true, run: () => run(records) } as PlannedUnit;
@@ -109,12 +148,13 @@ export function planUnit({ records, matchUpId, run }: { records: UnitRecords; ma
 }
 
 /** an accepted unit, written: its ops folded into the stored draw, or its rehearsed run on the stored record */
-export function applyUnit(planned: Exclude<PlannedUnit, { refused: ResultType }>): ResultType {
+export function applyUnit(planned: Exclude<PlannedUnit, { refused: ResultType }>, force?: boolean): ResultType {
   if ('rehearsed' in planned) return planned.run();
   const { records, matchUpId, ops, result } = planned;
   const { tournamentRecord, drawDefinition, event } = records;
   const applied = applyOwnedPlan({
     args: {
+      force,
       matchUpsMap: getMatchUpsMap({ drawDefinition }),
       request: { matchUpId, flags: { propagateRetirementAsExit: false } },
       tournamentRecord,

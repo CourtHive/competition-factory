@@ -1,3 +1,4 @@
+import { plannedWinnerReceipt } from './producedTarget';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import {
   accountsForAssignment,
@@ -54,7 +55,7 @@ export function winnerPlacementOps(
   if (!winner || !position || !target) return [];
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
   const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
-  if (award) return pendingProducedArrivalOps(write, award);
+  if (award) return pendingProducedArrivalOps(view, write, award);
   const standing = route === 'winner' ? standingWinnerAward(view, write) : undefined;
   if (standing) return standingWinnerAwardOps(standing);
   const replaced = changesWinner(view, route, write)
@@ -270,6 +271,7 @@ function standingWinnerAwardOps({
 
 /** C19: applyPositionToMatchUp's award, source origin, placement and advanceIntoWinnerMatchUp. */
 function pendingProducedArrivalOps(
+  view: OutcomeView,
   write: MatchUpWrite,
   {
     entry,
@@ -280,11 +282,12 @@ function pendingProducedArrivalOps(
     sourceMatchUpId,
   }: NonNullable<ReturnType<typeof pendingProducedArrival>>,
 ): OutcomeOp[] {
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus,
     sourceMatchUpId,
     sourceSideNumber: side,
   });
+  const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
   return [
     {
       op: 'setMatchUpResult',

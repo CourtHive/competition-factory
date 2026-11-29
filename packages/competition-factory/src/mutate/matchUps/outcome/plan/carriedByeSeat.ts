@@ -1,3 +1,4 @@
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { holdsReasons } from '../reasons';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { findReservationWork } from '@Mutate/matchUps/matchUpStatus/reconcileConsolationReservations';
@@ -46,8 +47,18 @@ export function carriedByeReplay(view: OutcomeView, working: WorkingView): Outco
       const entry = indexed(current, landing.matchUpId)!;
       landing.ensuredSides = carriedByeDualSides(working.drawDefinition, entry);
     }
-    const replay = carriedContinuation(carry.matchUpStatus, {
+    const first = landing.relays?.[0];
+    const receiver = indexed(current, first?.matchUpId);
+    const key =
+      first?.sideNumber && receiver
+        ? currentReceiptKey(carry.byeMatchUp, receiver, working.drawDefinition, first.sideNumber)
+        : undefined;
+    const replay = carriedContinuation(current, carry.matchUpStatus, {
       kind: 'carry',
+      directLoserSeat:
+        first?.sideNumber && key && key.startsWith('["')
+          ? { matchUpId: first.matchUpId, sideNumber: first.sideNumber, key }
+          : undefined,
       lineage: { sourceMatchUpId: carry.sourceMatchUpId, previousMatchUpStatus: carry.matchUpStatus },
       landing,
     });

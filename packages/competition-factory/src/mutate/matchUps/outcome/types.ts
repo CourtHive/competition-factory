@@ -74,6 +74,10 @@ export type Refusal = {
 /** what the refusal function may ask of the draw; built once per call by `buildOutcomeView` */
 export type OutcomeView = {
   hasDrawDefinition: boolean;
+  /** The draw whose cross-structure links certify receipts while planning an arrival. */
+  drawDefinition?: DrawDefinition;
+  /** Resolve the stored feeder of an existing current-side receipt when re-emitting a retained fact. */
+  retainedReceiptKey?: (entry: HydratedMatchUp, side: number) => string | undefined;
   /**
    * the draw the view decides on: the structural index (§ 3.1.1), or for a draw it does not cover yet (TEAM) the one
    * hydration; another view of the same draw in the same call reuses it. An index entry shares nested objects with the
@@ -212,6 +216,7 @@ export type OutcomeView = {
   targets: {
     winnerMatchUpId?: string;
     loserMatchUpId?: string;
+    directLoserSeat?: { matchUpId: string; sideNumber: number; key: string };
     /** a lucky draw's pre-feed round: nobody advances from it */
     luckyPreFeed: boolean;
     sideParticipantIds: { 1?: string; 2?: string };
@@ -462,6 +467,7 @@ export type MatchUpWrite = {
 };
 
 export type BuildViewArgs = {
+  force?: boolean;
   /** Private planning mode; it grants no runtime ownership. */
   clockFree?: boolean;
   temporal?: TemporalProjection;
@@ -635,6 +641,7 @@ export type WinnerLoserSeat = {
 
 /** one further level of a carried exit: the seat the carrier is placed on across the landing's loser link */
 export type CarryLevel = {
+  directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   /** the landing the carrier loses, whose loser link this level crosses */
   fromMatchUpId: string;
   /** the matchUp the carrier lands in at this level */

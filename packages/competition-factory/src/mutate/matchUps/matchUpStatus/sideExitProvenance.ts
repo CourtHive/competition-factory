@@ -1,3 +1,4 @@
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { arrivedByResult, carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideDrawPosition, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -151,7 +152,7 @@ export function buildSideExitProvenance(params: BuildArgs): SideExitProvenance |
 
   // an entry with nothing in it is noise; drop it rather than persist an empty object
   for (const key of Object.keys(provenance)) {
-    if (!Object.keys(provenance[key as any] ?? {}).length) delete provenance[key as any];
+    if (!Object.keys(provenance[key] ?? {}).length) delete provenance[key];
   }
 
   return Object.keys(provenance).length ? provenance : undefined;
@@ -245,7 +246,7 @@ function admissibleOn(matchUp: MatchUp, provenance?: SideExitProvenance): SideEx
 
   const admitted: SideExitProvenance = {};
   for (const [sideNumber, entry] of Object.entries(provenance)) {
-    if (!arrivedByResult(entry)) admitted[Number(sideNumber)] = entry;
+    if (!arrivedByResult(entry)) admitted[sideNumber] = entry;
   }
   return admitted;
 }
@@ -263,11 +264,10 @@ function admissibleOn(matchUp: MatchUp, provenance?: SideExitProvenance): SideEx
 export function withdrawArrivalFrom({ sourceMatchUpId, matchUp }: { sourceMatchUpId?: string; matchUp: MatchUp }) {
   const provenance = matchUp.sideExitProvenance;
   if (!sourceMatchUpId || !provenance) return;
-  for (const sideNumber of [1, 2] as const) {
-    const entry = provenance[sideNumber];
+  for (const [key, entry] of Object.entries(provenance)) {
     const originOfPosition = arrivedByResult(entry) || entry?.matchUpStatus === BYE;
     if (entry?.sourceMatchUpId !== sourceMatchUpId || !originOfPosition) continue;
-    delete provenance[sideNumber];
+    delete provenance[key];
   }
   if (!Object.keys(provenance).length) delete matchUp.sideExitProvenance;
 }
@@ -312,8 +312,7 @@ export function refreshArrivalsFrom({
   for (const matchUp of matchUps ?? []) {
     const provenance = matchUp.sideExitProvenance;
     if (!provenance) continue;
-    for (const sideNumber of [1, 2] as const) {
-      const entry = provenance[sideNumber];
+    for (const entry of Object.values(provenance)) {
       if (entry?.sourceMatchUpId !== matchUpId || carriedExitStatus(entry) || !entry.previousMatchUpStatus) continue;
       if (entry.previousMatchUpStatus === matchUpStatus) continue;
       entry.previousMatchUpStatus = matchUpStatus;
@@ -466,11 +465,10 @@ export function retainForeignProvenance(
 ): SideExitProvenance | undefined {
   if (!provenance) return undefined;
   const retained: SideExitProvenance = {};
-  for (const sideNumber of [1, 2] as const) {
-    const entry = provenance[sideNumber];
+  for (const [key, entry] of Object.entries(provenance)) {
     if (!entry) continue;
     if (entry.sourceMatchUpId && withdrawnSourceIds.has(entry.sourceMatchUpId)) continue;
-    retained[sideNumber] = entry;
+    retained[key] = entry;
   }
   return Object.keys(retained).length ? retained : undefined;
 }
@@ -686,9 +684,11 @@ export function withoutWinnersOrigins({
   matchUp: MatchUp;
 }): SideExitProvenance {
   const structure = drawDefinition?.structures?.find((candidate) => candidate.structureId === structureId);
+  // A withdrawal stores the surviving keys unchanged, but its award is decided on the current sides.
+  const current = storedSideReceipts({ ...matchUp, sideExitProvenance: provenance }, structureId, drawDefinition);
   const exits: SideExitProvenance = {};
   for (const sideNumber of [1, 2] as const) {
-    const entry = provenance[sideNumber];
+    const entry = current?.[sideNumber];
     if (!entry) continue;
     const source = matchUpsOf(structure)?.find((candidate) => candidate.matchUpId === entry.sourceMatchUpId);
     const sourceWinner = source && getWinningSideDrawPosition({ drawDefinition, structureId, matchUp: source });
@@ -727,13 +727,12 @@ function splitWithdrawnEntries(provenance: SideExitProvenance, sources: Set<stri
   const retained: SideExitProvenance = {};
   let removedAny = false;
   let removedAnExit = false;
-  for (const sideNumber of [1, 2] as const) {
-    const entry = provenance[sideNumber];
+  for (const [key, entry] of Object.entries(provenance)) {
     if (!entry) continue;
     if (entry.sourceMatchUpId && sources.has(entry.sourceMatchUpId)) {
       removedAny = true;
       if (isAnyExit(entry.matchUpStatus)) removedAnExit = true;
-    } else retained[sideNumber] = entry;
+    } else retained[key] = entry;
   }
   return { retained, removedAny, removedAnExit };
 }

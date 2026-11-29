@@ -1,3 +1,4 @@
+import { currentSideReceipts, projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { createHydrationCache, getCachedParticipantLookup, HydrationCache } from './hydrationCache';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -75,6 +76,26 @@ type BuildStructuralIndexArgs = {
 
 // the context first and the stored matchUp over it, empty values dropped, as hydration does (`addMatchUpContext`)
 const onlyDefined = (obj: object) => definedAttributes(obj, undefined, true, true);
+
+/** Resolve stored seats for a mutation that has only the raw matchUp, restricting the index to this receiver. */
+export function receiptView(matchUp: MatchUp, structureId: string, drawDefinition?: DrawDefinition) {
+  if (!drawDefinition || !Object.keys(matchUp.sideExitProvenance ?? {}).some((key) => key.startsWith('["')))
+    return undefined;
+  const top = drawDefinition.structures?.find(
+    (s) => s.structureId === structureId || structuresOf(s)?.some((item) => item.structureId === structureId),
+  );
+  if (!top) return undefined;
+  return buildStructuralIndex({
+    drawDefinition,
+    structureIds: new Set([top.structureId]),
+    matchUpIds: new Set([matchUp.matchUpId]),
+    team: true,
+  }).matchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+}
+
+export function storedSideReceipts(matchUp: MatchUp, structureId: string, drawDefinition?: DrawDefinition) {
+  return currentSideReceipts(matchUp, receiptView(matchUp, structureId, drawDefinition), drawDefinition);
+}
 
 export function buildStructuralIndex({
   tournamentRecord,
@@ -397,6 +418,7 @@ function indexMatchUp({
       : {}),
     sides,
   } as HydratedMatchUp;
+  if (entry.sideExitProvenance) projectExitReceiptSides(entry, structure, drawDefinition);
   // a tiebreak-only or timed set reads as hydration presents it (`annotateScoreSets`), on the entry's own copy
   if (matchUpFormat && entry.score?.scoreStringSide1 && annotates(matchUpFormat)) {
     entry.score = makeDeepCopy(entry.score, false, true);
