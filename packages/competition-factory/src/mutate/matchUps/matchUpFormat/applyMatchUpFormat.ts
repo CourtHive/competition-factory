@@ -7,7 +7,7 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import { DRAW_DEFINITION, MATCHUP_FORMAT } from '@Constants/attributeConstants';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -95,6 +95,10 @@ export function applyMatchUpFormat(params: ApplyMatchUpFormatArgs): {
   return { ...SUCCESS };
 }
 
+type MatchUpFormatCheck =
+  | { error?: ErrorType; info?: unknown; matchUp?: never }
+  | { matchUp: MatchUp | undefined; error?: never; info?: never };
+
 /**
  * The refusals `applyMatchUpFormat` raises for a SINGLE matchUp, without the write.
  *
@@ -116,7 +120,7 @@ export function checkMatchUpFormatApplication(params: {
   matchUpFormat: string;
   matchUpId: string;
   event?: Event;
-}): { matchUp?: any; error?: ErrorType; info?: unknown } {
+}): MatchUpFormatCheck {
   const { drawDefinition, matchUpFormat, matchUpId, event } = params;
 
   if (!isWellFormedMatchUpFormat({ matchUpFormat })) return { error: UNRECOGNIZED_MATCHUP_FORMAT };
