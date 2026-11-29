@@ -6,7 +6,6 @@ import type {
   ParticipantPolicy,
   ProgressionPolicy,
   AvoidancePolicy,
-  DisplayPolicy,
   ScoringPolicy,
   FeedInPolicy,
   AuditPolicy,
@@ -73,7 +72,6 @@ import {
   POLICY_TYPE_COMPETITION,
   POLICY_TYPE_SANCTIONING,
   POLICY_TYPE_AVOIDANCE,
-  POLICY_TYPE_DISPLAY,
   POLICY_TYPE_FEED_IN,
   POLICY_TYPE_LADDER,
   POLICY_TYPE_RATINGS,
@@ -367,7 +365,7 @@ export type RoundNamingPolicy = {
 
 /**
  * Policies keyed by policy type: what `attachPolicies` takes and `getAppliedPolicies` / `getPolicyDefinitions` return.
- * Each policy type carries its own body; `display` and the retired `print` are defined by the client, not the factory.
+ * Each policy type carries its own body. The printing application defines the contents of `print`.
  */
 export type PolicyDefinitions = {
   [POLICY_TYPE_ROTATING_PARTNER_TALLY]?: RotatingPartnerTallyPolicy;
@@ -385,7 +383,6 @@ export type PolicyDefinitions = {
   [POLICY_TYPE_SANCTIONING]?: SanctioningPolicy;
   [POLICY_TYPE_SCHEDULING]?: SchedulingPolicy;
   [POLICY_TYPE_AVOIDANCE]?: AvoidancePolicy;
-  [POLICY_TYPE_DISPLAY]?: DisplayPolicy;
   [POLICY_TYPE_FEED_IN]?: FeedInPolicy;
   [POLICY_TYPE_SCORING]?: ScoringPolicy;
   [POLICY_TYPE_RATINGS]?: RatingsPolicy;
