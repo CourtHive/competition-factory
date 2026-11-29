@@ -7,6 +7,7 @@ import {
   producedExitStatus,
   refreshArrivalsFrom,
   setSideExitProvenance,
+  withdrawArrivalFrom,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants
@@ -137,4 +138,15 @@ it('keeps a stored arrival when the source id or new status is missing', () => {
 
 it('accepts an absent matchUp when clearing exit provenance', () => {
   expect(() => setSideExitProvenance({})).not.toThrow();
+});
+
+it('removes the native provenance field when the last stored arrival is withdrawn', () => {
+  const matchUp = {
+    matchUpId: 'target',
+    sideExitProvenance: { 2: { previousMatchUpStatus: WALKOVER, sourceMatchUpId: 'source' } } as const,
+  };
+  withdrawArrivalFrom({ matchUp, sourceMatchUpId: 'different-source' });
+  expect(matchUp.sideExitProvenance[2].sourceMatchUpId).toBe('source');
+  withdrawArrivalFrom({ matchUp, sourceMatchUpId: 'source' });
+  expect(matchUp).toEqual({ matchUpId: 'target' });
 });

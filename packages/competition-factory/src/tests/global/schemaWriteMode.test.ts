@@ -5,6 +5,8 @@ import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState
 import syncGlobalState from '@Global/state/syncGlobalState';
 import asyncEngine from '@Engines/asyncEngine';
 import {
+  getProvider,
+  setMethods,
   setStateProvider,
   setSchemaWriteMode,
   getSchemaWriteMode,
@@ -16,7 +18,7 @@ import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
-import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, METHOD_REMOVED } from '@Constants/errorConditionConstants';
 
 const TALLY_NAME = 'tally';
 const TALLY_VALUE = { wins: 2, losses: 1 };
@@ -39,6 +41,21 @@ it.each([NATIVE, BRIDGE, LEGACY, undefined, 'bogus'])('refuses mode selection wi
 it.each(['schemaWriteMode', 'getSchemaWriteMode'])('refuses named dispatch of %s', (method) => {
   expect(tournamentEngine.executionQueue([{ method }])).toMatchObject(removed(method));
   expect(tournamentEngine.execute({ method })).toMatchObject(removed(method));
+});
+
+it('refuses mode selection when the provider cannot install local methods', () => {
+  const previous = getProvider();
+  setStateProvider({ ...syncGlobalState, setMethods: undefined });
+  try {
+    expect(setMethods({ schemaWriteMode: () => LEGACY })).toEqual({
+      error: INVALID_VALUES,
+      info: 'provider has no setMethods',
+    });
+    expect(tournamentEngine.schemaWriteMode(LEGACY)).toMatchObject(removed('schemaWriteMode'));
+    expect(tournamentEngine.inspect().schemaWriteMode).toBe(NATIVE);
+  } finally {
+    setStateProvider(previous);
+  }
 });
 
 it('refuses the retired names on the asynchronous engine', async () => {
