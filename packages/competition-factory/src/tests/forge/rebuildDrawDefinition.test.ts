@@ -1,3 +1,5 @@
+import { stripDrawRebuildEvidence } from '../../../scripts/migrations/stripDrawRebuildEvidence.mjs';
+import { drawsGovernor } from '@Assemblies/governors';
 import { rebuildDrawDefinition } from '../../forge/rebuildDrawDefinition';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -19,11 +21,11 @@ it.each(['SINGLE_ELIMINATION', 'FIRST_ROUND_LOSER_CONSOLATION', 'COMPASS', 'ROUN
   'replays completed %s snapshots',
   (drawType) => {
     const draw = snapshot(8, 10, drawType);
-    const result = rebuildDrawDefinition(draw);
+    const result = rebuildDrawDefinition(stripDrawRebuildEvidence(draw));
     expect(result.status, JSON.stringify(result.status === 'unresolved' && result)).toBe('candidate');
     if (result.status === 'candidate') {
       expect(result.directives.length).toBeGreaterThan(0);
-      expect(result.drawDefinition).toEqual(draw);
+      expect(result.drawDefinition).toEqual(stripDrawRebuildEvidence(draw, { provenance: false }));
     }
   },
 );
@@ -114,14 +116,13 @@ it('reconstructs a masked consolation walkover and unwinds it on correction', ()
   ).toBe(true);
   const { tournamentRecord } = tournamentEngine.getTournament();
   const known = tournamentRecord.events[0].drawDefinitions[0];
-  const stored = structuredClone(known);
-  const masked = stored.structures.flatMap((s) => s.matchUps).filter((m) => m.sideExitProvenance);
-  expect(masked.length).toBeGreaterThan(0);
-  for (const m of masked) delete m.sideExitProvenance;
+  const stored = stripDrawRebuildEvidence(known);
+  const reference = stripDrawRebuildEvidence(known, { provenance: false });
+  expect(stored).not.toEqual(reference);
   const result = rebuildDrawDefinition(stored);
   expect(result.status, JSON.stringify(result.status === 'unresolved' && result)).toBe('candidate');
   if (result.status !== 'candidate') return;
-  expect(result.drawDefinition).toEqual(known);
+  expect(result.drawDefinition).toEqual(reference);
   expect(rebuildDrawDefinition(result.drawDefinition)).toEqual(result);
   const contradictory = structuredClone(known);
   const tagged = contradictory.structures.flatMap((s) => s.matchUps).find((m) => m.sideExitProvenance);
@@ -176,6 +177,8 @@ it('re-earns the three propagated compass BYEs by replaying a single double walk
     }).success,
   ).toBe(true);
   const draw = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
+  const blinded = stripDrawRebuildEvidence(draw);
+  expect(rebuildDrawDefinition(blinded)).toMatchObject({ status: 'unresolved', reason: 'unattributed-downstream-bye' });
   const stored: DrawDefinition = structuredClone(draw);
   expect(
     stored.structures!.flatMap((s) => s.positionAssignments ?? []).filter((a) => a.byeFromPropagation),
@@ -186,5 +189,120 @@ it('re-earns the three propagated compass BYEs by replaying a single double walk
   if (result.status === 'candidate') {
     expect(result.directives.map((d) => d.params.matchUpId)).toEqual([source.matchUpId]);
     expect(result.drawDefinition).toEqual(draw);
+  }
+});
+
+function sideOnlyDraw(): DrawDefinition {
+  // Match storage order deliberately disagrees with bracket order. Only side numbers and winner identities
+  // establish which semifinal fed which side of the final.
+  const sides = (a: string, b: string) => [
+    { sideNumber: 2, participantId: b },
+    { sideNumber: 1, participantId: a, notes: 'desk note' },
+  ];
+  return {
+    drawId: 'side-import',
+    drawType: 'SINGLE_ELIMINATION',
+    structures: [
+      {
+        structureId: 'main',
+        matchUps: [
+          { matchUpId: 'right', roundNumber: 1, matchUpStatus: 'COMPLETED', winningSide: 2, sides: sides('c', 'd') },
+          {
+            matchUpId: 'final',
+            roundNumber: 2,
+            matchUpStatus: 'IN_PROGRESS',
+            sides: sides('a', 'd'),
+            schedule: { official: 'ref' },
+          },
+          {
+            matchUpId: 'left',
+            roundNumber: 1,
+            matchUpStatus: 'COMPLETED',
+            winningSide: 1,
+            sides: sides('a', 'b'),
+            notes: 'court change',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+it('infers an in-flight knockout from sides and verifies the result with the public integrity queries', () => {
+  const input = sideOnlyDraw();
+  const before = structuredClone(input);
+  const result = rebuildDrawDefinition(input);
+  expect(result).toMatchObject({ status: 'candidate', normalizedStructureId: 'main' });
+  if (result.status !== 'candidate') return;
+  const structure = result.drawDefinition.structures![0];
+  expect(structure.positionAssignments?.map((a) => a.participantId)).toEqual(['a', 'b', 'c', 'd']);
+  const [right, final, left] = structure.matchUps!;
+  expect(right).toMatchObject({ roundPosition: 2, winnerMatchUpId: 'final', drawPositions: [3, 4] });
+  expect(left).toMatchObject({ roundPosition: 1, winnerMatchUpId: 'final', notes: 'court change' });
+  expect(final).toMatchObject({
+    drawPositions: [1, 4],
+    sides: input.structures![0].matchUps![1].sides,
+    schedule: { official: 'ref' },
+  });
+  expect(input).toEqual(before);
+  expect(drawsGovernor.getDrawInconsistencies({ drawDefinition: result.drawDefinition })).toMatchObject({
+    valid: true,
+  });
+  expect(drawsGovernor.getDrawCompleteness({ drawDefinition: result.drawDefinition })).toMatchObject({
+    complete: false,
+  });
+  const repeated = rebuildDrawDefinition(result.drawDefinition);
+  expect(repeated).toMatchObject({ status: 'candidate', drawDefinition: result.drawDefinition });
+});
+
+it('returns unresolved for a contradicted slot, missing feeder evidence, or repeated opening entrant', () => {
+  const draw = sideOnlyDraw();
+  const [right, final, left] = draw.structures![0].matchUps!;
+  right.roundPosition = 1;
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'conflicting-feeder-slot' });
+  delete right.roundPosition;
+  const old = final.sides;
+  final.sides = [];
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'unresolved-feeder-slot' });
+  final.sides = old;
+  left.sides![0].participantId = 'c';
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'unresolved-opening-side' });
+});
+
+it('reconstructs a numbered pending feeder and a structural first-round BYE', () => {
+  const draw = sideOnlyDraw();
+  const [right, final, left] = draw.structures![0].matchUps!;
+  right.roundPosition = 2;
+  right.matchUpStatus = 'TO_BE_PLAYED';
+  delete right.winningSide;
+  final.matchUpStatus = 'TO_BE_PLAYED';
+  final.sides = [...(final.sides?.filter((s) => s.sideNumber === 1) ?? []), {}];
+  left.sides = left.sides?.filter((s) => s.sideNumber === 1);
+  left.matchUpStatus = 'BYE';
+  delete left.winningSide;
+  const result = rebuildDrawDefinition(draw);
+  expect(result).toMatchObject({ status: 'candidate' });
+  if (result.status === 'candidate') {
+    expect(result.drawDefinition.structures?.[0].positionAssignments?.[1]).toEqual({ drawPosition: 2, bye: true });
+    expect(result.directives).toEqual([]);
+  }
+});
+
+it('exposes an unverified scoring format only when the caller requests import replay', () => {
+  const draw = sideOnlyDraw();
+  const left = draw.structures![0].matchUps![2];
+  left.score = {
+    sets: [{ setNumber: 1, side1Score: 6, side2Score: 2, winningSide: 1 }],
+    scoreStringSide1: '6',
+    scoreStringSide2: '2',
+  };
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', detail: 'ERR_MISSING_MATCHUP_FORMAT' });
+  const result = rebuildDrawDefinition(draw, { allowUnverifiedScoreFormat: true });
+  expect(result).toMatchObject({ status: 'candidate' });
+  if (result.status === 'candidate') {
+    expect(result.directives.filter((d) => d.params.disableScoreValidation).map((d) => d.params.matchUpId)).toEqual([
+      'left',
+    ]);
+    expect(result.drawDefinition.structures![0].matchUps![2].score).toEqual(left.score);
   }
 });

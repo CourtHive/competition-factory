@@ -1,17 +1,15 @@
-// Supply both runtimes explicitly so a sibling link cannot silently select the wrong Factory.
+// The reference is the actual current writer output before any test-only evidence is removed.
+import { stripDrawRebuildEvidence } from './stripDrawRebuildEvidence.mjs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
 import { once } from 'node:events';
 
-const [oldPath, newPath, count = '16'] = process.argv.slice(2);
+const [count = '16'] = process.argv.slice(2);
 const seedCount = Number(count);
-if (!oldPath || !newPath || !Number.isSafeInteger(seedCount) || seedCount < 1) {
-  throw new Error('Usage: node generateRebuildControls.mjs old-factory.cjs new-factory.cjs [seeds] > draws.jsonl');
+if (process.argv.length > 3 || !Number.isSafeInteger(seedCount) || seedCount < 1) {
+  throw new Error('Usage: node generateRebuildControls.mjs [seeds] > draws.jsonl');
 }
 const require = createRequire(import.meta.url);
-const legacy = require(resolve(oldPath));
-const current = require(resolve(newPath));
-if (legacy.tournamentEngine === current.tournamentEngine) throw new Error('The control requires two separate runtimes');
+const { tournamentEngine, mocksEngine } = require('../../dist/index.js');
 const drawTypes = [
   'SINGLE_ELIMINATION',
   'FIRST_ROUND_LOSER_CONSOLATION',
@@ -23,21 +21,39 @@ const drawTypes = [
 const firstResults = ['COMPLETED', 'WALKOVER', 'DEFAULTED', 'RETIRED', 'DOUBLE_WALKOVER', 'DOUBLE_DEFAULT'];
 const getDraw = (engine) => engine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
 
+async function emit(row) {
+  if (!process.stdout.write(JSON.stringify(row) + '\n')) await once(process.stdout, 'drain');
+}
+
+function sideOnlyInput(reference, drawId) {
+  const input = stripDrawRebuildEvidence(reference);
+  const views = new Map(
+    tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps.map((m) => [m.matchUpId, m]),
+  );
+  const structure = input.structures[0];
+  delete structure.positionAssignments;
+  for (const m of structure.matchUps) {
+    const view = views.get(m.matchUpId);
+    m.sides = view.sides.map(({ sideNumber, participantId }) => ({ sideNumber, participantId }));
+    delete m.drawPositions;
+    delete m.winnerMatchUpId;
+  }
+  return input;
+}
+
 for (let seed = 1; seed <= seedCount; seed++) {
   for (const drawType of drawTypes) {
     const drawSize = seed % 4 ? 8 : 16;
     const {
       tournamentRecord,
       drawIds: [drawId],
-    } = legacy.mocksEngine.generateTournamentRecord({
+    } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize, participantsCount: seed % 3 ? drawSize : drawSize - 2, drawType }],
       nonRandom: seed,
     });
-    const engines = [legacy.tournamentEngine, current.tournamentEngine];
-    for (const engine of engines) engine.setState(structuredClone(tournamentRecord));
-    const commands = [];
+    tournamentEngine.setState(tournamentRecord);
     for (let step = 0; step <= seed % 8; step++) {
-      const ready = engines[0]
+      const ready = tournamentEngine
         .allDrawMatchUps({ drawId, inContext: true })
         .matchUps.filter(
           (m) => m.matchUpStatus === 'TO_BE_PLAYED' && m.sides?.filter((s) => s.participantId).length === 2,
@@ -52,12 +68,19 @@ for (let seed = 1; seed <= seedCount; seed++) {
         propagateExitStatus: seed % 3 !== 1,
         outcome: { matchUpStatus, winningSide },
       };
-      const results = engines.map((engine) => engine.setMatchUpStatus(structuredClone(params)));
-      if (results.some((r) => !!r.error !== !!results[0].error))
-        throw new Error(JSON.stringify({ seed, drawType, params, results }));
-      if (!results[0].error) commands.push(params);
+      const result = tournamentEngine.setMatchUpStatus(params);
+      if (result.error) throw new Error(JSON.stringify({ seed, drawType, matchUpId, error: result.error }));
     }
-    const row = { seed, drawType, commands, drawDefinition: getDraw(engines[0]), referenceDraw: getDraw(engines[1]) };
-    if (!process.stdout.write(JSON.stringify(row) + '\n')) await once(process.stdout, 'drain');
+    const referenceDraw = getDraw(tournamentEngine);
+    const row = { seed, drawType, drawDefinition: stripDrawRebuildEvidence(referenceDraw), referenceDraw };
+    await emit(row);
+    if (drawType === 'SINGLE_ELIMINATION')
+      await emit({
+        seed,
+        drawType,
+        drawDefinition: sideOnlyInput(referenceDraw, drawId),
+        referenceDraw,
+        verifyCoordinates: true,
+      });
   }
 }
