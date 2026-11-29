@@ -49,7 +49,12 @@ function bracket(competing: boolean, legacySource = false) {
     propagateExitStatus: true,
     outcome: { matchUpStatus: DOUBLE_WALKOVER },
   };
-  return { params, receiver, structureId: structure.structureId };
+  return {
+    params,
+    receiver,
+    structureId: structure.structureId,
+    feederIds: [at(1, 1), at(1, 2), at(1, 3)].map((m) => m.matchUpId),
+  };
 }
 
 it('saves the delivering feeder when two winners are paired', () => {
@@ -67,14 +72,19 @@ it.each((['v1', 'v2', 'differential'] as const).flatMap((mode) => [false, true].
   'refuses three competing winner feeders atomically in $mode (force $force)',
   ({ mode, force }) => {
     setOutcomePipeline(mode);
-    const { params } = bracket(true, force);
+    const { params, receiver, feederIds } = bracket(true, force);
     const before = structuredClone(engine.getTournament().tournamentRecord);
-    const notices = captureNotices(() => {
-      const result = engine.setMatchUpStatus({ ...params, force });
-      expect(result.error).toEqual(INVALID_VALUES);
-      expect(result.info).toContain('receiving feeder');
-    });
-    expect(notices).toEqual([]);
-    expect(engine.getTournament().tournamentRecord).toEqual(before);
+    for (const queued of [false, true]) {
+      const notices = captureNotices(() => {
+        const result = queued
+          ? engine.executionQueue([{ method: 'setMatchUpStatus', params: { ...params, force } }], true)
+          : engine.setMatchUpStatus({ ...params, force });
+        expect(result.error).toEqual(INVALID_VALUES);
+        expect(result.info).toContain(receiver.matchUpId);
+        for (const feederId of feederIds) expect(result.info).toContain(feederId);
+      });
+      expect(notices).toEqual([]);
+      expect(engine.getTournament().tournamentRecord).toEqual(before);
+    }
   },
 );

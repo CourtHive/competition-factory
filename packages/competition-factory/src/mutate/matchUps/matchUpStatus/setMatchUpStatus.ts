@@ -384,7 +384,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       for (const changed of changedMatchUps(copy.drawDefinition, before)) {
         const refusal =
           unmigratedProvenanceRefusal(originals.get(changed.matchUpId)) ??
-          unverifiedFeederRefusal(changed.sideExitProvenance);
+          unverifiedFeederRefusal(changed.sideExitProvenance, changed.matchUpId, () => originals.values());
         if (refusal) return decorateResult({ result: refusal, stack });
       }
     }

@@ -130,10 +130,11 @@ export function planUnit<T extends PlacementRecords>({
           checkWrittenReceipts === 'all'
             ? new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]))
             : undefined;
+        const matchUps = () => drawMatchUps(drawDefinition);
         for (const changed of changedMatchUps(drawDefinition, before)) {
           const refusal =
             unmigratedProvenanceRefusal(stored?.get(changed.matchUpId)) ??
-            unverifiedFeederRefusal(changed.sideExitProvenance);
+            unverifiedFeederRefusal(changed.sideExitProvenance, changed.matchUpId, matchUps);
           if (refusal) return { refused: refusal };
         }
       }

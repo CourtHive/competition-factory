@@ -723,6 +723,10 @@ before writing, or pass `force: true` to discard the affected positional entries
 `bulkMatchUpStatusUpdate`, set `force` on the individual outcome. A refused write preserves the record and emits no
 notices. Scheduling-only updates preserve the receipts (#6737, `ac76cd892`).
 
+A scoring write also returns `ERR_INVALID_VALUES` when competing incoming feeders prevent it from identifying the
+receiving side. The error names the receiving match-up and the incoming feeders. Correct the draw links before
+retrying. This refusal applies with `force: true` and leaves the record and notifications untouched.
+
 A new exit receipt identifies the immediate winner or loser feeder in its key. Its `sourceMatchUpId` identifies the
 match-up where the exit originated, even when a BYE carries it through another round.
 

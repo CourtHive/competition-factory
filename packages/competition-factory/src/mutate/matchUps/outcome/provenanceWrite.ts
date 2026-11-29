@@ -13,11 +13,22 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   return undefined;
 }
 
-export function unverifiedFeederRefusal(receipts?: SideExitProvenance) {
-  if (receipts && (Object.hasOwn(receipts, '1') || Object.hasOwn(receipts, '2'))) {
-    return { error: INVALID_VALUES, info: 'The receiving feeder for the new sideExitProvenance cannot be verified.' };
+export function unverifiedFeederRefusal(
+  receipts: SideExitProvenance | undefined,
+  receiverId: string,
+  matchUps: () => Iterable<MatchUp>,
+) {
+  if (!receipts || (!Object.hasOwn(receipts, '1') && !Object.hasOwn(receipts, '2'))) return undefined;
+  const feeders: string[] = [];
+  for (const matchUp of matchUps()) {
+    if (matchUp.winnerMatchUpId === receiverId || matchUp.loserMatchUpId === receiverId)
+      feeders.push(matchUp.matchUpId);
   }
-  return undefined;
+  const conflict = feeders.length ? ` Incoming feeders: ${feeders.sort().join(', ')}.` : '';
+  return {
+    error: INVALID_VALUES,
+    info: `The receiving feeder for matchUp ${receiverId} cannot be verified.${conflict}`,
+  };
 }
 
 /** Only writes carrying a new or replaced receipt need an edge. Clearing a receipt never creates one. */
@@ -50,6 +61,7 @@ export function plannedProvenanceRefusal(
   stored: ReadonlyMap<string, MatchUp>,
   refuseUnmigrated: boolean,
 ) {
+  const matchUps = () => stored.values();
   for (const op of ops) {
     if (refuseUnmigrated) {
       for (const id of writtenMatchUps(op)) {
@@ -57,8 +69,10 @@ export function plannedProvenanceRefusal(
         if (refusal) return refusal;
       }
     }
-    const unverified = unverifiedFeederRefusal(writtenReceipts(op));
-    if (unverified) return unverified;
+    if ('matchUpId' in op && op.matchUpId) {
+      const unverified = unverifiedFeederRefusal(writtenReceipts(op), op.matchUpId, matchUps);
+      if (unverified) return unverified;
+    }
   }
   return undefined;
 }
