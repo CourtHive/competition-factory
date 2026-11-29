@@ -98,7 +98,6 @@ export const availabilityFallback = new Set([
   'sortBlocksByStart',
   'sortEdges',
   'timeInsideBlock',
-  'todsAvailabilityToBlocks',
   'validateDateAvailability',
   'validateSchedulingProfileFormat',
   'validateSegments',
