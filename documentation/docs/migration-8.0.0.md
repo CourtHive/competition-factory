@@ -746,7 +746,7 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export.
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`.
 - The competitionFormat fixtures' `label` fields.
-- `todsAvailabilityToBlocks` and `dateAvailabilityToBlocks` were removed from every route with no replacement (#6711). Callers who need the conversion must build the blocks directly. Both names return `ERR_METHOD_REMOVED` on engines, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. The availability types `TodsDateAvailability`, `TodsVenue` and `TodsCourt` are now `VenueDateAvailability`, `AvailabilityVenue` and `AvailabilityCourt`.
+- `todsAvailabilityToBlocks` and `dateAvailabilityToBlocks` were removed from every route with no replacement (#6711, `c3384691a9`). Callers who need the conversion must build the blocks directly. Both names return `ERR_METHOD_REMOVED` on engines, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. The availability types `TodsDateAvailability`, `TodsVenue` and `TodsCourt` are now `VenueDateAvailability`, `AvailabilityVenue` and `AvailabilityCourt`.
 
 ### Types and schema
 
