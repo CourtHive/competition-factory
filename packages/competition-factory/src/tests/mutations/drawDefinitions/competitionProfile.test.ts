@@ -3,7 +3,6 @@ import { getRotatingPartnerScoringContract } from '@Query/drawDefinition/getRota
 import { setSubscriptions, deleteNotices, getPayloads } from '@Global/state/globalState';
 import { getCompetitionProfile } from '@Query/drawDefinition/getCompetitionProfile';
 import { isCompetitionProfile } from '@Validators/competitionProfile';
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
 import schema from '@Global/schema/tournament.schema.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -106,25 +105,23 @@ describe('closed competition profile validation and CODES schema parity', () => 
   });
 });
 
-writeModeMatrix(() => {
-  it('stores a first-class attribute and emits the ordinary draw notice', () => {
-    const drawDefinition = draw();
-    const profile = copy(mexicano);
-    setSubscriptions({ subscriptions: { [MODIFY_DRAW_DEFINITION]: () => {} } });
-    deleteNotices();
-    expect(setCompetitionProfile({ drawDefinition, competitionProfile: profile }).success).toBe(true);
-    expect(drawDefinition.competitionProfile).toEqual(profile);
-    expect(drawDefinition.extensions).toBeUndefined();
-    expect(drawDefinition.updatedAt).toBeDefined();
-    expect(getPayloads({ topic: MODIFY_DRAW_DEFINITION })).toHaveLength(1);
-    profile.pairing.seed = 99;
-    const queried = getCompetitionProfile({ drawDefinition });
-    expect(queried.competitionProfile).toEqual(mexicano);
-    if (queried.competitionProfile?.format === 'MEXICANO') queried.competitionProfile.pairing.seed = 100;
-    expect(drawDefinition.competitionProfile).toEqual(mexicano);
-    expect(removeCompetitionProfile({ drawDefinition }).success).toBe(true);
-    expect(getCompetitionProfile({ drawDefinition }).competitionProfile).toBeUndefined();
-  });
+it('stores a first-class attribute and emits the ordinary draw notice', () => {
+  const drawDefinition = draw();
+  const profile = copy(mexicano);
+  setSubscriptions({ subscriptions: { [MODIFY_DRAW_DEFINITION]: () => {} } });
+  deleteNotices();
+  expect(setCompetitionProfile({ drawDefinition, competitionProfile: profile }).success).toBe(true);
+  expect(drawDefinition.competitionProfile).toEqual(profile);
+  expect(drawDefinition.extensions).toBeUndefined();
+  expect(drawDefinition.updatedAt).toBeDefined();
+  expect(getPayloads({ topic: MODIFY_DRAW_DEFINITION })).toHaveLength(1);
+  profile.pairing.seed = 99;
+  const queried = getCompetitionProfile({ drawDefinition });
+  expect(queried.competitionProfile).toEqual(mexicano);
+  if (queried.competitionProfile?.format === 'MEXICANO') queried.competitionProfile.pairing.seed = 100;
+  expect(drawDefinition.competitionProfile).toEqual(mexicano);
+  expect(removeCompetitionProfile({ drawDefinition }).success).toBe(true);
+  expect(getCompetitionProfile({ drawDefinition }).competitionProfile).toBeUndefined();
 });
 
 describe('competition profile context and lifecycle guards', () => {

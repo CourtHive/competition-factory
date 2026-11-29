@@ -1,7 +1,7 @@
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
-import { getCapturedClock, getCapturedStamps, writeLegacyEnabled } from '@Global/state/globalState';
+import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { carriedReason, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
@@ -239,7 +239,6 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const { request, view, write, direction } = args;
   const team = teamReason(args);
   if (team) return team;
-  if (writeLegacyEnabled()) return 'write-mode';
   if (!view.draw.storesEdges) return 'edges';
   const converted = convertedShapeReason(args);
   if (converted) return converted;
@@ -451,7 +450,6 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
   'route',
   'link',
   'status-codes',
-  'write-mode',
   'provenance',
   'tallied',
   'team',

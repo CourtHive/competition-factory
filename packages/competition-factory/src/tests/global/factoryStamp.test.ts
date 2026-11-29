@@ -2,7 +2,6 @@ import { compareFactoryVersions, getFactoryStamp, recordPredatesVersion } from '
 import { createTournamentRecord } from '@Generators/tournamentRecords/createTournamentRecord';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { defaultsHash } from '@Fixtures/policies/defaultsHash';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
@@ -106,12 +105,8 @@ it('versions compare numerically, and a prerelease precedes its release', () => 
   expect(compareFactoryVersions(undefined, '7.7.0')).toBeUndefined();
 });
 
-legacyMode('the creation stamp follows the write mode', () => {
-  it('is written to the factory extension, and read back the same', () => {
-    const tournamentRecord = createTournamentRecord({});
-    expect(tournamentRecord.factory).toBeUndefined();
-    const extension = tournamentRecord.extensions.find((candidate: any) => candidate.name === 'factory');
-    expect(extension.value.createdVersion).toEqual(factoryVersion());
-    expect(getFactoryStamp({ tournamentRecord }).createdVersion).toEqual(factoryVersion());
-  });
+it('reads the creator from a stored factory extension', () => {
+  const stamp = { createdVersion: '7.0.0', version: '7.1.0', timeStamp: CLOCK, defaultsHash };
+  const tournamentRecord = { tournamentId: 'old', extensions: [{ name: 'factory', value: stamp }] };
+  expect(getFactoryStamp({ tournamentRecord })).toEqual(stamp);
 });

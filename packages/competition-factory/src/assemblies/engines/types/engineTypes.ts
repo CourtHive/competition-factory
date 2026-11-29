@@ -104,7 +104,8 @@ export interface EngineSetup<Engine> {
   newTournamentRecord(params?: Partial<Tournament>): ResultType & { tournamentId?: string };
   devContext(criteria?: DevContextType): Engine;
   getDevContext(criteria?: DevContextType): DevContextType;
-  schemaWriteMode(mode: ReturnType<typeof getSchemaWriteMode>): Engine;
+  /** @deprecated Writes use native attributes. Returns METHOD_REMOVED. */
+  schemaWriteMode(mode?: unknown): ReturnType<typeof getSchemaWriteMode>;
   getSchemaWriteMode: typeof getSchemaWriteMode;
   stampScope(scope?: ReturnType<typeof getStampScope>): Engine;
   getStampScope: typeof getStampScope;

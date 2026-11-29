@@ -1,8 +1,7 @@
 import { isPropagatedExit, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import {
   buildSideExitProvenance,
   producedExitStatus,
@@ -11,9 +10,6 @@ import {
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
-
-afterEach(() => setSchemaWriteMode(NATIVE));
 
 it('stamps per-side provenance on a matchUp fed by a double exit, attributed to its source', () => {
   const {
@@ -106,7 +102,7 @@ it('reads the native field, and the legacy array beside it changes nothing', () 
   expect(provenance[1].previousMatchUpStatus).toEqual(DOUBLE_DEFAULT);
 });
 
-it('does not write the native field in LEGACY mode', () => {
+it('writes native side-exit provenance to a matchUp without a prior receipt', () => {
   const matchUp: any = { matchUpId: 'm4' };
   const provenance = buildSideExitProvenance({
     sourceMatchUpStatus: DOUBLE_WALKOVER,
@@ -115,13 +111,8 @@ it('does not write the native field in LEGACY mode', () => {
     sourceSideNumber: 1,
   });
 
-  setSchemaWriteMode(LEGACY);
   setSideExitProvenance({ matchUp, provenance });
-  expect(matchUp.sideExitProvenance).toBeUndefined();
-
-  setSchemaWriteMode(NATIVE);
-  setSideExitProvenance({ matchUp, provenance });
-  expect(matchUp.sideExitProvenance).not.toBeUndefined();
+  expect(matchUp.sideExitProvenance).toEqual(provenance);
 });
 
 it('refuses to guess a side, and maps produced statuses', () => {

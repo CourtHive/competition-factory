@@ -1,7 +1,6 @@
 import { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { captureNotices } from '../notifications/noticeConformance/harness';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import { afterEach, expect, it } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -15,7 +14,6 @@ const method = 'replaceTieMatchUpParticipantId';
 const instant = '2030-01-01T00:00:00.000Z';
 afterEach(() => {
   setClock();
-  setSchemaWriteMode();
   engine.setState({ tournamentId: 'reset' });
 });
 
@@ -104,82 +102,35 @@ it.each([true, false])(
   },
 );
 
-it.each([
-  { mode: 'native', prior: true },
-  { mode: 'bridge', prior: true },
-  { mode: 'legacy', prior: true },
-  { mode: 'bridge', prior: false },
-  { mode: 'legacy', prior: false },
-] as const)('commits the template with schema=$mode and prior extension=$prior', ({ mode, prior }) => {
-  const { initial, directive } = structuredClone(fixtures[1]);
+it.each(['native', 'legacy', 'both', 'unrelated'] as const)('preserves borrowed lineups from %s storage', (shape) => {
+  const { initial, directive } = acceptedSubstitution();
   const draw = initial.events[0].drawDefinitions[0];
   const template = draw.lineUps;
   const unrelated = { name: 'unrelated', value: { keep: true } };
-  const existing = { name: 'lineUps', value: template };
-  if (prior) draw.extensions = [unrelated, existing];
+  const hasLegacy = shape === 'legacy' || shape === 'both';
+  if (hasLegacy) draw.extensions = [unrelated, { name: 'lineUps', value: template }];
+  else if (shape === 'unrelated') draw.extensions = [unrelated];
   else delete draw.extensions;
-  if (mode === 'legacy' && prior) delete draw.lineUps;
-  const old = initial.participants.find((p) => p.participantId === directive.params.existingParticipantId);
-  const [first] = old.individualParticipantIds;
-  const team = initial.participants.find(
-    (p) => p.participantType === 'TEAM' && p.individualParticipantIds.includes(first),
-  );
-  const replacement = team.individualParticipantIds[2];
+  if (shape === 'legacy') delete draw.lineUps;
+  const originalExtensions = draw.extensions;
+
   setClock(instant);
   engine.setState(initial, false);
-  setSchemaWriteMode(mode);
-  const result = engine[method]({
-    ...directive.params,
-    existingParticipantId: first,
-    newParticipantId: replacement,
-    substitution: true,
-  });
-  expect(result.success).toBe(true);
-  expect(template[team.participantId]).toContainEqual(expect.objectContaining({ participantId: replacement }));
-  if (mode === 'legacy' && prior) expect(draw.lineUps).toBeUndefined();
-  else expect(draw.lineUps).toBe(template);
-  if (prior) expect(draw.extensions[0]).toBe(unrelated);
-  if (mode === 'native') {
+  expect(engine[method](directive.params).success).toBe(true);
+  expect(draw.lineUps).toBe(template);
+  const team = initial.participants.find(
+    (p) => p.participantType === 'TEAM' && p.individualParticipantIds.includes(directive.params.newParticipantId),
+  );
+  expect(template[team.participantId]).toContainEqual(
+    expect.objectContaining({ participantId: directive.params.newParticipantId }),
+  );
+  if (hasLegacy) {
     expect(draw.extensions).toEqual([unrelated]);
-  } else if (prior) {
-    expect(draw.extensions[1]).toBe(existing);
-    expect(existing.value).toBe(template);
+    expect(draw.extensions[0]).toBe(unrelated);
   } else {
-    expect(draw.extensions).toEqual([{ name: 'lineUps', value: template, createdAt: instant }]);
-    expect(draw.extensions[0].value).toBe(template);
+    expect(draw.extensions).toBe(originalExtensions);
   }
 });
-
-it.each(['bridge', 'legacy'] as const)(
-  'adds the lineUps extension beside the draw’s other extensions, schema=%s',
-  (mode) => {
-    const { initial, directive } = structuredClone(fixtures[1]);
-    const draw = initial.events[0].drawDefinitions[0];
-    const template = draw.lineUps;
-    const unrelated = { name: 'unrelated', value: { keep: true } };
-    const extensions = [unrelated];
-    draw.extensions = extensions;
-    const old = initial.participants.find((p) => p.participantId === directive.params.existingParticipantId);
-    const [first] = old.individualParticipantIds;
-    const team = initial.participants.find(
-      (p) => p.participantType === 'TEAM' && p.individualParticipantIds.includes(first),
-    );
-    setClock(instant);
-    engine.setState(initial, false);
-    setSchemaWriteMode(mode);
-    const result = engine[method]({
-      ...directive.params,
-      existingParticipantId: first,
-      newParticipantId: team.individualParticipantIds[2],
-      substitution: true,
-    });
-    expect(result.success).toBe(true);
-    // the draw's own array, with the lineUps entry appended after the extension it already held
-    expect(draw.extensions).toBe(extensions);
-    expect(draw.extensions).toEqual([unrelated, { name: 'lineUps', value: template, createdAt: instant }]);
-    expect(draw.extensions[1].value).toBe(template);
-  },
-);
 
 function acceptedSubstitution() {
   const { initial, directive } = structuredClone(fixtures[1]);
