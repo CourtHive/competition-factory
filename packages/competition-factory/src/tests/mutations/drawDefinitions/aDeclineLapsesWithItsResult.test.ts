@@ -1,16 +1,23 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import {
+  cycleModifiedTopics,
+  cycleModifiedTournamentIds,
+  markModified,
+  setSubscriptions,
+} from '@Global/state/globalState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // constants
 import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
 import {
   OUTCOME_PIPELINE_DIFFERENTIAL,
   OUTCOME_PIPELINE_V1,
   OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+} from '@Tests/testHarness/outcomeModes';
 
 /**
  * A declined consolation lapses with its result. Replacing a loser a result sent to the consolation with a BYE
@@ -77,6 +84,30 @@ function declined(mode: OutcomePipelineMode) {
   expect(removed.success).toEqual(true);
   return { loser, drawPosition, matchUpId: firstRound(1).matchUpId };
 }
+
+it('preserves earlier tournament and topic modifications when reversing a declined result', () => {
+  const { matchUpId, drawPosition } = declined(OUTCOME_PIPELINE_V2);
+  const { tournamentRecord } = tournamentEngine.getTournament();
+  const { drawDefinition, event } = tournamentEngine.getEvent({ drawId });
+  const winner = firstRound(1).sides.find((side: any) => side.sideNumber === 1).participantId;
+  cycleModifiedTournamentIds();
+  cycleModifiedTopics();
+  markModified('earlier-tournament', 'updateParticipants');
+
+  try {
+    const result = setMatchUpStatus({ tournamentRecord, drawDefinition, event, matchUpId, outcome: played(2) });
+    expect(result).toMatchObject({ success: true });
+    const reassigned = drawDefinition.structures[1].positionAssignments.find(
+      (a: any) => a.drawPosition === drawPosition,
+    );
+    expect(reassigned.participantId).toBe(winner);
+    expect(cycleModifiedTournamentIds()?.has('earlier-tournament')).toBe(true);
+    expect(cycleModifiedTopics()?.has('updateParticipants')).toBe(true);
+  } finally {
+    cycleModifiedTournamentIds();
+    cycleModifiedTopics();
+  }
+});
 
 describe.each(MODES)('a decline lapses with its result (%s)', (mode) => {
   it('the decline is recorded on the BYE; a reset removes it and the replayed loser arrives', () => {
