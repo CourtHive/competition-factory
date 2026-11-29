@@ -1,7 +1,10 @@
 import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import * as policyWriter from '@Mutate/extensions/policies/writeAppliedPolicies';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';
@@ -111,6 +114,24 @@ describe('writes, by schema write mode', () => {
     expect(result.success).toEqual(true);
     expect(record().appliedPolicies).toBeUndefined();
     expect(extensionOf(record())).toBeUndefined();
+  });
+
+  it.each(['one record', 'multiple records'])('returns a policy write refusal for %s', (scope) => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord();
+    const { tournamentRecord: other } = mocksEngine.generateTournamentRecord();
+    const refusal = { error: INVALID_VALUES };
+    const write = vi.spyOn(policyWriter, 'writeAppliedPolicies').mockReturnValueOnce(refusal);
+    try {
+      const target =
+        scope === 'one record'
+          ? { tournamentRecord }
+          : { tournamentRecords: { first: tournamentRecord, second: other } };
+      expect(attachPolicies({ ...target, policyDefinitions: avoidance })).toBe(refusal);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write.mock.calls[0][0]).toBe(tournamentRecord);
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it('the tournament detail notice carries the attribute', () => {
