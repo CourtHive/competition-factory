@@ -850,3 +850,44 @@ it('a held exit uses the arriving position after it reorders the final beyond th
     }).success,
   ).toBe(true);
 });
+
+it.each([1, 2])('stores and clears a carried walkover when side %i wins before a final rematch', (winningSide) => {
+  const drawId = 'backdraw-rematch';
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: 'DOUBLE_ELIMINATION', drawSize: 8, participantsCount: 2, drawId }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const at = (name: string, round: number) =>
+    defined(
+      engine
+        .allDrawMatchUps({ drawId, inContext: true })
+        .matchUps?.find((m) => m.structureName === name && m.roundNumber === round && m.roundPosition === 1),
+      'matchUp',
+    );
+  const source = at('Main', 3);
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: source.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: WALKOVER, winningSide },
+    }).success,
+  ).toBe(true);
+  const donor = at('Backdraw', 4);
+  const final = at('Main', 4);
+  const stored = () =>
+    engine
+      .getEvent({ drawId })
+      .drawDefinition?.structures?.flatMap((structure) => matchUpsOf(structure) ?? [])
+      .find((m) => m.matchUpId === final.matchUpId);
+  const entry = { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId };
+  const key = JSON.stringify(['winner', donor.structureId, donor.matchUpId]);
+  expect(stored()?.sideExitProvenance).toEqual({ [key]: entry });
+  expect(final.sideExitProvenance).toEqual({ [3 - winningSide]: entry });
+  expect(
+    engine.findMatchUp({ drawId, matchUpId: final.matchUpId, inContext: true }).matchUp?.sideExitProvenance,
+  ).toEqual({ [3 - winningSide]: entry });
+  expect(engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: clearOutcome }).success).toBe(true);
+  expect(stored()?.sideExitProvenance).toBeUndefined();
+});

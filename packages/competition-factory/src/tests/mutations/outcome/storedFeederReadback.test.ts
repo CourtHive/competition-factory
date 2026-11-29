@@ -181,6 +181,104 @@ it('a final reached by a unique winner link keeps the external feeder distinct f
   }
 });
 
+it('uses the domestic winner when a backdraw sends the other finalist back for a rematch', () => {
+  const final = { ...receiver, feedRound: true, roundNumber: 4, roundPosition: 1, drawPositions: [8, 21] };
+  const domestic = { ...feeder, roundNumber: 3, roundPosition: 1, drawPositions: [8, 21] };
+  const external = { ...other, structureId: 'Backdraw', roundNumber: 5, drawPositions: [1, 2] };
+  const source: Structure = { structureId: external.structureId, matchUps: [external] };
+  const link: DrawLink = {
+    linkType: 'WINNER',
+    source: { structureId: source.structureId, roundNumber: 5 },
+    target: { structureId: final.structureId, roundNumber: 4, feedProfile: 'TOP_DOWN' },
+  };
+  const stored = { [JSON.stringify(['winner', source.structureId, external.matchUpId])]: receipt };
+  const project = (donor: HydratedMatchUp, target: HydratedMatchUp = final, links = [link], provenance = stored) => {
+    const destination = { structureId: final.structureId, matchUps: [donor, target] };
+    const view = { ...target, sideExitProvenance: provenance };
+    projectExitReceiptSides(view, destination, { drawId: 'draw', structures: [source, destination], links });
+    return view.sideExitProvenance;
+  };
+  for (const winningSide of [1, 2]) {
+    const decided: HydratedMatchUp = { ...domestic, matchUpStatus: WALKOVER, winningSide };
+    expect(project(decided)).toEqual({ [3 - winningSide]: receipt });
+    const domesticReceipt = { [JSON.stringify(['winner', final.structureId, domestic.matchUpId])]: receipt };
+    expect(project(decided, final, [link], domesticReceipt)).toEqual({ [winningSide]: receipt });
+    expect(project({ ...decided, matchUpStatus: DOUBLE_WALKOVER })).toBe(stored);
+    expect(project(decided, final, [])).toBe(stored);
+    expect(project(decided, final, [link, link])).toBe(stored);
+    expect(project({ ...decided, matchUpStatus: 'TO_BE_PLAYED' })).toBe(stored);
+    expect(project({ ...decided, drawPositions: [21, 8] })).toBe(stored);
+    expect(project({ ...decided, drawPositions: [8, 21, 25] })).toBe(stored);
+    expect(
+      project(decided, {
+        ...final,
+        sides: [
+          { sideNumber: 1, drawPosition: 21 },
+          { sideNumber: 2, drawPosition: 8 },
+        ],
+      }),
+    ).toBe(stored);
+  }
+  expect(project(domestic)).toBe(stored);
+});
+
+it.each([1, 2])(
+  'reads a backdraw winner receipt in a generated final rematch after side %i advances',
+  (winningSide) => {
+    const drawId = 'read-rematch';
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawType: 'DOUBLE_ELIMINATION', drawSize: 8, participantsCount: 2, drawId }],
+      nonRandom: 1,
+      setState: true,
+    });
+    const all = () => defined(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'matchUps');
+    const previous = defined(
+      all().find((m) => m.structureName === 'Main' && m.roundNumber === 3),
+      'previous match',
+    );
+    expect(
+      engine.setMatchUpStatus({
+        drawId,
+        matchUpId: previous.matchUpId,
+        propagateExitStatus: true,
+        outcome: { matchUpStatus: WALKOVER, winningSide },
+      }).success,
+    ).toBe(true);
+    const back = defined(
+      all().find((m) => m.structureName === 'Backdraw' && m.roundNumber === 4),
+      'backdraw final',
+    );
+    const record = structuredClone(engine.getTournament().tournamentRecord);
+    const event = defined(record.events, 'events')[0];
+    const drawDefinition = defined(event.drawDefinitions, 'draws')[0];
+    const main = defined(
+      drawDefinition.structures?.find((s) => s.structureName === 'Main'),
+      'main draw',
+    );
+    const final = defined(
+      matchUpsOf(main)?.find((m) => m.roundNumber === 4),
+      'final',
+    );
+    const entry = {
+      matchUpStatus: WALKOVER,
+      previousMatchUpStatus: WALKOVER,
+      sourceMatchUpId: previous.matchUpId,
+    } as const;
+    const key = JSON.stringify(['winner', back.structureId, back.matchUpId]);
+    final.sideExitProvenance = { [key]: entry };
+    engine.setState(record);
+    const expected = { [3 - winningSide]: entry };
+    expect(all().find((m) => m.matchUpId === final.matchUpId)?.sideExitProvenance).toEqual(expected);
+    expect(
+      engine.findMatchUp({ drawId, matchUpId: final.matchUpId, inContext: true }).matchUp?.sideExitProvenance,
+    ).toEqual(expected);
+    const index = buildStructuralIndex({ tournamentRecord: record, drawDefinition, event });
+    expect(index.matchUps.find((m) => m.matchUpId === final.matchUpId)?.sideExitProvenance).toEqual(expected);
+    expect(engine.getTournament().tournamentRecord).toEqual(record);
+    expect(final.sideExitProvenance).toEqual({ [key]: entry });
+  },
+);
+
 it('a pair of winner edges cannot assign a receipt to two occupied seats from one feeder or to unrelated occupants', () => {
   const key = JSON.stringify(['winner', feeder.structureId, feeder.matchUpId]);
   const stored = { [key]: receipt };
