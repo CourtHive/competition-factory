@@ -4,7 +4,13 @@ import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExte
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
 import asyncEngine from '@Engines/asyncEngine';
-import { setStateProvider, setSchemaWriteMode, getSchemaWriteMode } from '@Global/state/globalState';
+import {
+  setStateProvider,
+  setSchemaWriteMode,
+  getSchemaWriteMode,
+  writeNativeEnabled,
+  writeLegacyEnabled,
+} from '@Global/state/globalState';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import tournamentEngine from '@Engines/syncEngine';
 
@@ -26,6 +32,8 @@ it.each([NATIVE, BRIDGE, LEGACY, undefined, 'bogus'])('refuses mode selection wi
   expect(tournamentEngine.getSchemaWriteMode()).toMatchObject(removed('getSchemaWriteMode'));
   expect(getSchemaWriteMode()).toMatchObject(removed('getSchemaWriteMode'));
   expect(tournamentEngine.inspect().schemaWriteMode).toBe(NATIVE);
+  expect(writeNativeEnabled()).toBe(true);
+  expect(writeLegacyEnabled()).toBe(false);
 });
 
 it.each(['schemaWriteMode', 'getSchemaWriteMode'])('refuses named dispatch of %s', (method) => {
