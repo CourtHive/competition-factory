@@ -13,10 +13,9 @@ import {
   getNoticeBuffer,
   setSubscriptions,
 } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import {
   MODIFY_DRAW_DEFINITION,
@@ -89,14 +88,13 @@ const outcome = (complete: boolean) => {
 afterEach(() => {
   observed.fault = false;
   observed.noNoticeSnapshot = false;
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   setClock();
 });
 
 function fixture(scope: Scope): { args: any; record: any } {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock(epoch - 86400000);
   const generated = mocksEngine.generateTournamentRecord({
@@ -134,7 +132,7 @@ function fixture(scope: Scope): { args: any; record: any } {
   return { args: { drawDefinition, event: suppliedEvent, tournamentRecord, matchUpId }, record };
 }
 
-function play(mode: OutcomePipelineMode, scope: Scope, complete = true, captured = true) {
+function play(scope: Scope, complete = true, captured = true) {
   const { args, record } = fixture(scope);
   const untouched = !['held', 'record-only', 'held-draw-detached-event'].includes(scope)
     ? canonicalJson(record)
@@ -152,7 +150,7 @@ function play(mode: OutcomePipelineMode, scope: Scope, complete = true, captured
   });
   let reads = 0;
   setClock(() => epoch + ++reads * 100);
-  setOutcomePipeline(mode);
+
   observed.v1 = 0;
   observed.plans = [];
   const run = () => {
@@ -180,8 +178,8 @@ function play(mode: OutcomePipelineMode, scope: Scope, complete = true, captured
 }
 
 it.each(SCOPES)('%s: v2 owns the captured write with identical delivered payloads and order', (scope) => {
-  const v1 = play('v1', scope);
-  const v2 = play('v2', scope);
+  const v1 = play(scope);
+  const v2 = play(scope);
   expect(v1.result).toMatchObject({ success: true });
   expect(v1.notices.length).toBeGreaterThan(0);
   expect(v2.v1).toEqual(0);
@@ -196,8 +194,8 @@ it.each(SCOPES)('%s: v2 owns the captured write with identical delivered payload
 it.each(SCOPES)(
   '%s: an uncaptured ordinary result is owned with the same clock reads and delivered notices',
   (scope) => {
-    const v1 = play('v1', scope, true, false);
-    const v2 = play('v2', scope, true, false);
+    const v1 = play(scope, true, false);
+    const v2 = play(scope, true, false);
     expect(v1.reads).toBeGreaterThan(1);
     expect(v2.v1).toEqual(0);
     expect(v2.plans[0]?.ops?.length).toBeGreaterThan(0);
@@ -209,8 +207,8 @@ it.each(SCOPES)(
 );
 
 it('a captured partial score is owned with identical delivered notices', () => {
-  const v1 = play('v1', 'draw-only', false);
-  const v2 = play('v2', 'draw-only', false);
+  const v1 = play('draw-only', false);
+  const v2 = play('draw-only', false);
   expect(v1.result).toMatchObject({ success: true });
   expect(v2.v1).toEqual(0);
   expect(v2.reads).toEqual(1);
@@ -219,7 +217,7 @@ it('a captured partial score is owned with identical delivered notices', () => {
   expect(v2.notices).toEqual(v1.notices);
 });
 
-function throwPrefix(mode: OutcomePipelineMode, throwAt: number) {
+function throwPrefix(throwAt: number) {
   const { args } = fixture('draw-only');
   const first = defined(defined(args.drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
   const notices: string[] = [];
@@ -238,7 +236,7 @@ function throwPrefix(mode: OutcomePipelineMode, throwAt: number) {
     if (++reads === throwAt) throw new Error('direct clock failure');
     return epoch + reads * 100;
   });
-  setOutcomePipeline(mode);
+
   observed.plans = [];
   let thrown: string | undefined;
   try {
@@ -258,11 +256,11 @@ function throwPrefix(mode: OutcomePipelineMode, throwAt: number) {
 }
 
 it('every owned direct clock throw prefix preserves identical writes and delivered notices', () => {
-  const successful = play('v1', 'draw-only', true, false);
+  const successful = play('draw-only', true, false);
   expect(successful.reads).toEqual(7);
   for (let read = 1; read <= successful.reads; read++) {
-    const v1 = throwPrefix('v1', read);
-    const v2 = throwPrefix('v2', read);
+    const v1 = throwPrefix(read);
+    const v2 = throwPrefix(read);
     expect(v1.thrown).toContain('direct clock failure');
     expect(v1.reads).toEqual(read);
     expect(v2.plans[0]?.ops?.length).toBeGreaterThan(0);
@@ -275,7 +273,7 @@ it('a rejected captured boundary never enters either outcome writer', () => {
   const before = canonicalJson(args.drawDefinition);
   observed.v1 = 0;
   observed.plans = [];
-  setOutcomePipeline('v2');
+
   setClock(() => {
     throw new Error('boundary clock failure');
   });
@@ -291,7 +289,7 @@ it('a rejected captured boundary never enters either outcome writer', () => {
   expect(getCapturedStamps()).toBeUndefined();
 });
 
-function nestedWrites(mode: OutcomePipelineMode, omitLaterEvent = false) {
+function nestedWrites(omitLaterEvent = false) {
   const { args } = fixture(omitLaterEvent ? 'event-only' : 'draw-only');
   const notices: string[] = [];
   setSubscriptions({
@@ -306,7 +304,7 @@ function nestedWrites(mode: OutcomePipelineMode, omitLaterEvent = false) {
   });
   let reads = 0;
   setClock(() => epoch + ++reads * 100);
-  setOutcomePipeline(mode);
+
   observed.v1 = 0;
   const results: any[] = [];
   withCapturedClock(() => {
@@ -330,8 +328,8 @@ function nestedWrites(mode: OutcomePipelineMode, omitLaterEvent = false) {
 }
 
 it('nested capture reuses the instant and preserves overwritten buffers through deferred delivery', () => {
-  const v1 = nestedWrites('v1');
-  const v2 = nestedWrites('v2');
+  const v1 = nestedWrites();
+  const v2 = nestedWrites();
   expect(v1.results.every((result) => result.success)).toEqual(true);
   expect(v1.reads).toEqual(1);
   expect(v2.v1).toEqual(0);
@@ -339,16 +337,14 @@ it('nested capture reuses the instant and preserves overwritten buffers through 
 });
 
 it('an eventless later call retains the earlier buffered event identity under differential', () => {
-  const v1 = nestedWrites('v1', true);
-  const v2 = nestedWrites('v2', true);
+  const v1 = nestedWrites(true);
+  const v2 = nestedWrites(true);
   expect(v2).toEqual(v1);
-  const differential = nestedWrites('differential', true);
-  expect(differential).toEqual(v1);
 });
 
 it('an uncaptured partial score, with no complete temporal program, is recorded at the instants v1 read', () => {
-  const v1 = play('v1', 'draw-only', false, false);
-  const v2 = play('v2', 'draw-only', false, false);
+  const v1 = play('draw-only', false, false);
+  const v2 = play('draw-only', false, false);
   expect(v2.v1).toBe(0);
   expect(v1.reads).toBeGreaterThan(1);
   expect(v2.reads).toBe(v1.reads);
@@ -359,8 +355,8 @@ it('an uncaptured partial score, with no complete temporal program, is recorded 
 
 it('an uncaptured provider without notice snapshots remains owed with v1 parity', () => {
   observed.noNoticeSnapshot = true;
-  const v1 = play('v1', 'draw-only', true, false);
-  const v2 = play('v2', 'draw-only', true, false);
+  const v1 = play('draw-only', true, false);
+  const v2 = play('draw-only', true, false);
   expect(v2.v1).toBe(1);
   expect(v2.reads).toBe(v1.reads);
   expect(v2.result).toEqual(v1.result);

@@ -1,11 +1,10 @@
 import { setSchemaWriteMode } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect } from 'vitest';
 
-export const OUTCOME_MODES = ['v1', 'v2', 'differential'] as const;
 export type Directive = { method: string; params: any };
 export type RefusalCase = { directive: Directive; code: string; writeMode?: any; initial: any };
 
@@ -44,14 +43,5 @@ export function expectRefusalLeavesRecord({ directive, code, writeMode, initial 
     }
   } finally {
     setSchemaWriteMode();
-  }
-}
-
-export function withPipeline(mode: (typeof OUTCOME_MODES)[number], run: () => void) {
-  setOutcomePipeline(mode);
-  try {
-    run();
-  } finally {
-    setOutcomePipeline();
   }
 }

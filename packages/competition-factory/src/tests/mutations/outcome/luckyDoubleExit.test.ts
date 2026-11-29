@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -14,7 +14,7 @@ import { createSeededRandom } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 import {
@@ -25,11 +25,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * A LUCKY DRAW'S DOUBLE EXIT ADVANCES NOBODY. It is written on its own matchUp and produces nothing
@@ -39,7 +34,7 @@ import {
  */
 afterEach(() => {
   vi.restoreAllMocks();
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -49,7 +44,6 @@ type Call = { matchUpId: string; outcome: Record<string, unknown>; params?: Reco
 const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 
 function generate(drawSize: number, nonRandom = 1) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -65,8 +59,7 @@ const storedMatchUps = (record: string): MatchUp[] =>
   JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps;
 
 /** the call from a copy of `prepared`: its result, the record, the notices, and the stored record object for object */
-function play(mode: OutcomePipelineMode, prepared: any, { matchUpId, outcome, params }: Call) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(prepared: any, { matchUpId, outcome, params }: Call) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -79,7 +72,7 @@ function play(mode: OutcomePipelineMode, prepared: any, { matchUpId, outcome, pa
       ]),
     ),
   });
-  setOutcomePipeline(mode);
+
   setClock('2026-10-25T00:01:00.000Z');
   const returned = captureReturn(
     tournamentEngine.setMatchUpStatus({
@@ -101,11 +94,11 @@ function play(mode: OutcomePipelineMode, prepared: any, { matchUpId, outcome, pa
 /** v2 and the differential leave what v1 leaves */
 function alike(prepared: any, call: Call, context?: string, assertNative = false) {
   const writer = assertNative ? vi.spyOn(stateWriter, 'setMatchUpState') : undefined;
-  const v1 = play(OUTCOME_PIPELINE_V1, prepared, call);
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+  const v1 = play(prepared, call);
+  {
     writer?.mockClear();
-    const actual = play(mode, prepared, call);
-    if (writer && mode === OUTCOME_PIPELINE_V2) expect(writer).not.toHaveBeenCalled();
+    const actual = play(prepared, call);
+    if (writer) expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual.returned, v1.returned, context);
     expect(actual.record, context).toEqual(v1.record);
     expect(actual.notices, context).toEqual(v1.notices);
@@ -249,7 +242,7 @@ describe.each([7, 8, 11, 12])('LUCKY_DRAW %i: along a seeded walk', (drawSize) =
       const call = { matchUpId: matchUp.matchUpId, outcome, params };
       const context = `step ${step}: R${matchUp.roundNumber}P${matchUp.roundPosition} ${JSON.stringify({ outcome, params }).slice(0, 120)}`;
       const v1 = alike(record, call, context);
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
       tournamentEngine.setState(structuredClone(record));
       tournamentEngine.setMatchUpStatus({ drawId: 'd', ...call, ...params });
       record = stored();

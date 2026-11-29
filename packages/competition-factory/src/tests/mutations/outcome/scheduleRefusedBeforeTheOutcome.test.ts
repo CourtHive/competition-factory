@@ -1,12 +1,12 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import {
   INVALID_END_TIME,
@@ -15,11 +15,6 @@ import {
   INVALID_VALUES,
   VENUE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * S7, § 2 row 29: a schedule refused by its own write (a stop, resume or end time out of order, a venue not found, a
@@ -28,9 +23,7 @@ import {
  * pipelines now ask `scheduleRefusal` first, so the record is unchanged, the code is the writer's own, and the
  * differential compares the two refusals (it threw a divergence on every shape below before).
  */
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 const won = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
 const inProgress = { matchUpStatus: IN_PROGRESS, score: { sets: [{ setNumber: 1, side1Score: 3, side2Score: 2 }] } };
 
@@ -62,8 +55,7 @@ const SHAPES: [string, Record<string, unknown>, Record<string, unknown> | undefi
 
 describe('a schedule its own write refuses is refused before the outcome, alike under v1, v2 and differential', () => {
   it.each(SHAPES)('%s', (_label, schedule, outcome, code) => {
-    for (const mode of MODES) {
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+    {
       mocksEngine.generateTournamentRecord({
         drawProfiles: [{ drawId: 'd', drawSize: 8 }],
         startDate: '2026-01-01',
@@ -75,20 +67,19 @@ describe('a schedule its own write refuses is refused before the outcome, alike 
         .allDrawMatchUps({ drawId: 'd' })
         .matchUps.find((matchUp: any) => matchUp.roundNumber === 1);
       const before = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
-      setOutcomePipeline(mode);
+
       const result: any = tournamentEngine.setMatchUpStatus({
         drawId: 'd',
         matchUpId,
         ...(outcome ? { outcome } : {}),
         schedule,
       });
-      expect([mode, result.error?.code]).toEqual([mode, code]);
+      expect(['v2', result.error?.code]).toEqual(['v2', code]);
       expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
     }
   });
 
   it('CONTROL: a schedule its write accepts still lands with the outcome', () => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawId: 'd', drawSize: 8 }],
       startDate: '2026-01-01',

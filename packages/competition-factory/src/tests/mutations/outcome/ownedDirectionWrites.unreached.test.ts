@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,11 +24,7 @@ import {
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   ADAPTIVE,
   AD_HOC,
@@ -55,7 +51,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.unrea
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -121,22 +116,21 @@ describe('C22 the TEAM refusal prefix remains owed, while the scoring-policy ove
     }
     // option D: a winner named for the present team against a claimed empty seat is refused row 6 before any
     // write, in both pipelines (it was ERR_MISSING_ASSIGNMENTS, raised by v1 after its writes and owed by v2)
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
+    const v1 = play(scenario, { prepared });
     expect(v1.results[0].error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
     expect(v1.record).toEqual(v1.recordBefore);
-    for (const mode of [OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V2] as const) {
-      const actual = play(mode, scenario, { prepared });
+    {
+      const actual = play(scenario, { prepared });
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
     }
   });
 });
 
 describe('C22 AD_HOC with no directions uses its tally scope', () => {
   it.each(UNLINKED_AD_HOC_CALLS)('%s', (_label, eventType, roundsCount, status, side) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
     setClock('2026-10-25T00:00:00.000Z');
     setSubscriptions({ subscriptions: {} });
     const {
@@ -174,7 +168,7 @@ describe('C22 a bare TEAM winner with both teams present stays owned', () => {
     ),
   )('C22 TEAM %s bare winner side %s with two teams', (drawType, side) => {
     const drawProfile = { drawType, drawSize: 8, eventType: 'TEAM', tieFormat: resolveTieFormat('USTA_COLLEGE') };
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
     setClock('2026-10-25T00:00:00.000Z');
     setSubscriptions({ subscriptions: {} });
     mocksEngine.generateTournamentRecord({

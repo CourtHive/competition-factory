@@ -1,13 +1,12 @@
 import { getParticipantResults } from '@Query/matchUps/roundRobinTally/getParticipantResults';
 import { isDrawnResult } from '@Query/matchUps/roundRobinTally/drawnResults';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants and types
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { AD_HOC, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -17,8 +16,6 @@ import type { MatchUp } from '@Types/tournamentTypes';
  * is a drawn result where no winner is needed: the score is kept, no winner is named, and the tally counts a draw.
  * Before this, both pipelines stored a soccer 1-1 COMPLETED with no score.
  */
-
-afterEach(() => setOutcomePipeline());
 
 const SOCCER = 'HAL2A-S:T45';
 const halves = (...goals: [number, number][]) => ({
@@ -52,68 +49,53 @@ function scoreFirstMatchUp({
   return { matchUp, drawId };
 }
 
-describe.each<OutcomePipelineMode>([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL])(
-  'level results, pipeline %s',
-  (pipeline) => {
-    it('keeps a soccer 1-1 in a round robin as a drawn result', () => {
-      setOutcomePipeline(pipeline);
-      const { matchUp } = scoreFirstMatchUp({
-        drawType: ROUND_ROBIN,
-        matchUpFormat: SOCCER,
-        score: halves([1, 0], [0, 1]),
-      });
-      expect(matchUp.matchUpStatus).toEqual(COMPLETED);
-      expect(matchUp.winningSide).toBeUndefined();
-      expect(matchUp.score.sets.map((set) => [set.side1Score, set.side2Score])).toEqual([
-        [1, 0],
-        [0, 1],
-      ]);
-
-      const result: any = getParticipantResults({ matchUps: [matchUp] });
-      for (const { participantId } of matchUp.sides) {
-        expect(result.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, gamesWon: 1, gamesLost: 1 });
-      }
+describe('level results', () => {
+  it('keeps a soccer 1-1 in a round robin as a drawn result', () => {
+    const { matchUp } = scoreFirstMatchUp({
+      drawType: ROUND_ROBIN,
+      matchUpFormat: SOCCER,
+      score: halves([1, 0], [0, 1]),
     });
+    expect(matchUp.matchUpStatus).toEqual(COMPLETED);
+    expect(matchUp.winningSide).toBeUndefined();
+    expect(matchUp.score.sets.map((set) => [set.side1Score, set.side2Score])).toEqual([
+      [1, 0],
+      [0, 1],
+    ]);
 
-    it('keeps a soccer 1-1 in an ad hoc draw', () => {
-      setOutcomePipeline(pipeline);
-      const { matchUp } = scoreFirstMatchUp({ drawType: AD_HOC, matchUpFormat: SOCCER, score: halves([1, 0], [0, 1]) });
-      expect([matchUp.matchUpStatus, matchUp.winningSide, matchUp.score.sets.length]).toEqual([
-        COMPLETED,
-        undefined,
-        2,
-      ]);
-    });
+    const result: any = getParticipantResults({ matchUps: [matchUp] });
+    for (const { participantId } of matchUp.sides) {
+      expect(result.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, gamesWon: 1, gamesLost: 1 });
+    }
+  });
 
-    it('keeps a set count split by an exactly-two-set format as a drawn result', () => {
-      setOutcomePipeline(pipeline);
-      const sets = [
-        { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
-        { setNumber: 2, side1Score: 3, side2Score: 6, winningSide: 2 },
-      ];
-      const { matchUp } = scoreFirstMatchUp({ drawType: ROUND_ROBIN, matchUpFormat: 'SET2X-S:6/TB7', score: { sets } });
-      expect([matchUp.matchUpStatus, matchUp.winningSide, matchUp.score.sets.length]).toEqual([
-        COMPLETED,
-        undefined,
-        2,
-      ]);
-      const result: any = getParticipantResults({ matchUps: [matchUp] });
-      for (const { participantId } of matchUp.sides)
-        expect(result.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, setsWon: 1, setsLost: 1 });
-    });
+  it('keeps a soccer 1-1 in an ad hoc draw', () => {
+    const { matchUp } = scoreFirstMatchUp({ drawType: AD_HOC, matchUpFormat: SOCCER, score: halves([1, 0], [0, 1]) });
+    expect([matchUp.matchUpStatus, matchUp.winningSide, matchUp.score.sets.length]).toEqual([COMPLETED, undefined, 2]);
+  });
 
-    it('still decides a 2-1', () => {
-      setOutcomePipeline(pipeline);
-      const { matchUp } = scoreFirstMatchUp({
-        drawType: ROUND_ROBIN,
-        matchUpFormat: SOCCER,
-        score: halves([1, 0], [1, 1]),
-        winningSide: 1,
-      });
-      expect([matchUp.matchUpStatus, matchUp.winningSide]).toEqual([COMPLETED, 1]);
+  it('keeps a set count split by an exactly-two-set format as a drawn result', () => {
+    const sets = [
+      { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
+      { setNumber: 2, side1Score: 3, side2Score: 6, winningSide: 2 },
+    ];
+    const { matchUp } = scoreFirstMatchUp({ drawType: ROUND_ROBIN, matchUpFormat: 'SET2X-S:6/TB7', score: { sets } });
+    expect([matchUp.matchUpStatus, matchUp.winningSide, matchUp.score.sets.length]).toEqual([COMPLETED, undefined, 2]);
+    const result: any = getParticipantResults({ matchUps: [matchUp] });
+    for (const { participantId } of matchUp.sides)
+      expect(result.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, setsWon: 1, setsLost: 1 });
+  });
+
+  it('still decides a 2-1', () => {
+    const { matchUp } = scoreFirstMatchUp({
+      drawType: ROUND_ROBIN,
+      matchUpFormat: SOCCER,
+      score: halves([1, 0], [1, 1]),
+      winningSide: 1,
     });
-  },
-);
+    expect([matchUp.matchUpStatus, matchUp.winningSide]).toEqual([COMPLETED, 1]);
+  });
+});
 
 describe('isDrawnResult: a level finish the format permits (scoring spec § 9.7)', () => {
   const result = (matchUpFormat: string, sets: [number, number][], extra: Partial<MatchUp> = {}) =>

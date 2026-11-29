@@ -1,7 +1,7 @@
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -10,12 +10,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -41,7 +35,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -107,7 +101,7 @@ describe('a call whose forward settle stops at its bound is recorded whole', () 
     expect(advanced(JSON.parse(v1.record))).toEqual(65);
 
     // the matchUp it names is one whose winner was not reached, in every mode
-    const v2 = playCall(OUTCOME_PIPELINE_V2, prepared);
+    const v2 = playCall(prepared);
     expect(v2.v1Writes).toEqual(0);
     expect(exhausted(v2.result)).toEqual(exhausted(v1.result));
     const record = JSON.parse(v2.record);
@@ -120,24 +114,24 @@ describe('a call whose forward settle stops at its bound is recorded whole', () 
   it('the next call settles what the bound left, in every mode, and leaves what v1 leaves', () => {
     const { prepared, later } = owing(2);
     // both calls on one record, each in `mode`: the stopped call first, then the one that settles the rest
-    const play = (mode: OutcomePipelineMode) => {
-      const stopped = playCall(mode, prepared);
-      setOutcomePipeline(mode);
+    const play = () => {
+      const stopped = playCall(prepared);
+
       v1Writes.count = 0;
       const { stack: _stack, ...result }: any = tournamentEngine.setMatchUpStatus(structuredClone(later[0]));
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
       const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
       return { stopped: stopped.result, result, record, v1Writes: v1Writes.count };
     };
-    const v1 = play(OUTCOME_PIPELINE_V1);
+    const v1 = play();
     // CONTROL: the first call stopped at the bound, the second settled the rest and warns of nothing
     expect(exhausted(v1.stopped)).toHaveLength(1);
     expect(v1.result.success).toEqual(true);
     expect(exhausted(v1.result)).toEqual([]);
     expect(advanced(JSON.parse(v1.record))).toEqual(128);
 
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode);
+    {
+      const actual = play();
       expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
     }
   }, 180_000);

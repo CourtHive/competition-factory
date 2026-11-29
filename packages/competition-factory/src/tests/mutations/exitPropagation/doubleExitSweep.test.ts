@@ -1,6 +1,5 @@
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -37,7 +36,6 @@ import {
 const enabled = process.env.DOUBLE_EXIT_SWEEP === '1';
 
 afterAll(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({});
 });
 const SEED = 9000230;
@@ -73,7 +71,7 @@ function sweepDraw(drawType: string, drawSize: number, participantsCount: number
     const single = doubleExit === DOUBLE_WALKOVER ? WALKOVER : DEFAULTED;
     for (let roundPosition = 1; roundPosition <= drawSize / 2; roundPosition += 1) {
       setSubscriptions({});
-      setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
+
       mocksEngine.generateTournamentRecord({
         drawProfiles: [{ drawType, drawSize, participantsCount, drawId: 'sweep' }],
         // the default is no progression policy at all (an empty one is refused)

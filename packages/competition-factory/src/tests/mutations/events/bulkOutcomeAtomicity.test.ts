@@ -1,7 +1,7 @@
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setStateProvider, setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { takeUnitTally } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import syncGlobalState from '@Global/state/syncGlobalState';
@@ -99,9 +99,9 @@ describe('one bulk outcome is one unit', () => {
     // (`plan/recordedCall.ts`) before the stored record is written. Under v1 and differential every item is planned on
     // a copy by the bulk writer, and the refused one is refused there
     const tally = takeUnitTally();
-    const v2 = getOutcomePipeline() === 'v2';
-    expect(tally.native + tally.owned).toEqual(v2 ? 3 : 2);
-    expect(tally).toMatchObject({ refused: v2 ? 0 : 1, rehearsed: 0 });
+
+    expect(tally.native + tally.owned).toEqual(3);
+    expect(tally).toMatchObject({ refused: 0, rehearsed: 0 });
   });
 
   it('the same inside an executionQueue without rollback', () => {

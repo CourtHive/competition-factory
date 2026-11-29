@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from '../atomicity/refusalGate';
+import { expectRefusalLeavesRecord } from '../atomicity/refusalGate';
 import { defined } from '@Tests/helpers/defined';
 import { tieFormats } from '@courthive/competition-catalogue';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -154,22 +154,20 @@ const CASES: Case[] = [
   },
 ];
 
-describe.each(OUTCOME_MODES)('a generator refuses a stored non-TEAM tieFormat and writes nothing (%s)', (mode) => {
+describe('a generator refuses a stored non-TEAM tieFormat and writes nothing', () => {
   for (const eventType of NON_TEAM) {
     for (const { name, method, eventId, wheres, params } of CASES) {
       for (const where of wheres) {
         it(`${eventType}: ${name}, stored on the ${where}`, () => {
-          withPipeline(mode, () => {
-            const record = legacyRecord(eventType, where);
-            const directive = { method, params: params(record) };
-            expectRefusalLeavesRecord({ directive, code: CODE, initial: record }, false);
+          const record = legacyRecord(eventType, where);
+          const directive = { method, params: params(record) };
+          expectRefusalLeavesRecord({ directive, code: CODE, initial: record }, false);
 
-            tournamentEngine.reset();
-            tournamentEngine.setState(structuredClone(record));
-            const result: any = tournamentEngine[method](params(record));
-            expect(result.error).toEqual(INVALID_TIE_FORMAT);
-            expect(result.context).toEqual(expectedContext(record, where, eventId));
-          });
+          tournamentEngine.reset();
+          tournamentEngine.setState(structuredClone(record));
+          const result: any = tournamentEngine[method](params(record));
+          expect(result.error).toEqual(INVALID_TIE_FORMAT);
+          expect(result.context).toEqual(expectedContext(record, where, eventId));
         });
       }
     }
@@ -221,72 +219,64 @@ describe('tools.removeNonTeamTieFormats', () => {
     expect(result.removed).toEqual([]);
   });
 
-  for (const mode of OUTCOME_MODES) {
-    it(`removes a non-TEAM event's leftover tieFormats list, counted once per event, and keeps a TEAM event's (${mode})`, () => {
-      withPipeline(mode, () => {
-        for (const eventType of NON_TEAM) {
-          const clean = cleanRecord(eventType);
-          const team = defined(
-            defined(clean.events, 'events').find((e) => e.eventType === TEAM),
-            'TEAM event',
-          );
-          team.tieFormats = [tieFormat('team-tf')];
-          const record = structuredClone(clean);
-          defined(
-            defined(record.events, 'events').find((e) => e.eventId === 'e1'),
-            'e1',
-          ).tieFormats = [tieFormat('tf-1')];
-          const e2 = defined(
-            defined(record.events, 'events').find((e) => e.eventId === 'e2'),
-            'e2',
-          );
-          e2.tieFormats = [tieFormat('tf-2')];
-          e2.tieFormat = tieFormat();
-          const before = canonicalJson(record);
+  it(`removes a non-TEAM event's leftover tieFormats list, counted once per event, and keeps a TEAM event's`, () => {
+    for (const eventType of NON_TEAM) {
+      const clean = cleanRecord(eventType);
+      const team = defined(
+        defined(clean.events, 'events').find((e) => e.eventType === TEAM),
+        'TEAM event',
+      );
+      team.tieFormats = [tieFormat('team-tf')];
+      const record = structuredClone(clean);
+      defined(
+        defined(record.events, 'events').find((e) => e.eventId === 'e1'),
+        'e1',
+      ).tieFormats = [tieFormat('tf-1')];
+      const e2 = defined(
+        defined(record.events, 'events').find((e) => e.eventId === 'e2'),
+        'e2',
+      );
+      e2.tieFormats = [tieFormat('tf-2')];
+      e2.tieFormat = tieFormat();
+      const before = canonicalJson(record);
 
-          const result: any = tools.removeNonTeamTieFormats({ tournamentRecord: record });
-          expect(result.removed).toEqual([{ eventId: 'e1' }, { eventId: 'e2' }]);
-          expect(canonicalJson(record)).toEqual(before);
-          expect(canonicalJson(result.tournamentRecord)).toEqual(canonicalJson(clean));
-          const cleanedTeam = result.tournamentRecord.events.find((e) => e.eventId === 'e3');
-          expect(cleanedTeam.tieFormats).toEqual(team.tieFormats);
+      const result: any = tools.removeNonTeamTieFormats({ tournamentRecord: record });
+      expect(result.removed).toEqual([{ eventId: 'e1' }, { eventId: 'e2' }]);
+      expect(canonicalJson(record)).toEqual(before);
+      expect(canonicalJson(result.tournamentRecord)).toEqual(canonicalJson(clean));
+      const cleanedTeam = result.tournamentRecord.events.find((e) => e.eventId === 'e3');
+      expect(cleanedTeam.tieFormats).toEqual(team.tieFormats);
 
-          tournamentEngine.reset();
-          tournamentEngine.setState(structuredClone(result.tournamentRecord));
-          expect(tournamentEngine.generateDrawDefinition({ eventId: 'e1', drawSize: 8, drawId: 'dx' }).success).toBe(
-            true,
-          );
-        }
-      });
-    });
-  }
+      tournamentEngine.reset();
+      tournamentEngine.setState(structuredClone(result.tournamentRecord));
+      expect(tournamentEngine.generateDrawDefinition({ eventId: 'e1', drawSize: 8, drawId: 'dx' }).success).toBe(true);
+    }
+  });
 
   it('refuses a missing record', () => {
     expect((tools.removeNonTeamTieFormats as any)({}).error).toBeDefined();
   });
 });
 
-describe.each(OUTCOME_MODES)('after tools.removeNonTeamTieFormats the generators succeed (%s)', (mode) => {
+describe('after tools.removeNonTeamTieFormats the generators succeed', () => {
   for (const eventType of NON_TEAM) {
     for (const where of ['event', 'drawDefinition', 'structure'] as Where[]) {
       it(`${eventType}: stored on the ${where}`, () => {
-        withPipeline(mode, () => {
-          const { tournamentRecord }: any = tools.removeNonTeamTieFormats({
-            tournamentRecord: legacyRecord(eventType, where),
-          });
-          for (const { method, params } of CASES) {
-            tournamentEngine.reset();
-            tournamentEngine.setState(structuredClone(tournamentRecord));
-            const result: any = tournamentEngine[method](params(tournamentRecord));
-            expect(result.error?.code === CODE, `${method}: ${JSON.stringify(result.error)}`).toBe(false);
-          }
+        const { tournamentRecord }: any = tools.removeNonTeamTieFormats({
+          tournamentRecord: legacyRecord(eventType, where),
+        });
+        for (const { method, params } of CASES) {
           tournamentEngine.reset();
           tournamentEngine.setState(structuredClone(tournamentRecord));
-          expect(tournamentEngine.generateDrawDefinition({ eventId: 'e1', drawSize: 8, drawId: 'dx' }).success).toBe(
-            true,
-          );
-          expect(tournamentEngine.generateAdHocMatchUps({ drawId: 'd2', newRound: true }).success ?? true).toBe(true);
-        });
+          const result: any = tournamentEngine[method](params(tournamentRecord));
+          expect(result.error?.code === CODE, `${method}: ${JSON.stringify(result.error)}`).toBe(false);
+        }
+        tournamentEngine.reset();
+        tournamentEngine.setState(structuredClone(tournamentRecord));
+        expect(tournamentEngine.generateDrawDefinition({ eventId: 'e1', drawSize: 8, drawId: 'dx' }).success).toBe(
+          true,
+        );
+        expect(tournamentEngine.generateAdHocMatchUps({ drawId: 'd2', newRound: true }).success ?? true).toBe(true);
       });
     }
   }

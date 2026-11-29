@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -11,11 +11,6 @@ import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitio
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { CONTRADICTORY_POSITION_ACTION, DRAW_POSITION_ASSIGNED } from '@Constants/errorConditionConstants';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * A refused BYE placement changes nothing, even one refused only downstream. A public placement whose walk meets an
@@ -33,10 +28,7 @@ afterEach(() => {
   // the frozen copies below are the engine's own while a case runs: none is left loaded for the next file
   tournamentEngine.reset();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
-
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
 
 /** every matchUp and position-assignment notice delivered from here on */
 function delivered() {
@@ -103,8 +95,7 @@ function exitWalk({ fillLoserSeat }: { fillLoserSeat: boolean }) {
 }
 
 describe('a BYE placement refused past its first write leaves the record as it was', () => {
-  it.each(MODES)('%s: a loser seat already filled downstream', (mode) => {
-    setOutcomePipeline(mode);
+  it('a loser seat already filled downstream', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
     const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const held = {
@@ -130,8 +121,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(notices).toEqual([]);
   });
 
-  it.each(MODES)('%s: through assignDrawPosition with bye: true', (mode) => {
-    setOutcomePipeline(mode);
+  it('through assignDrawPosition with bye: true', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
@@ -148,8 +138,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(notices).toEqual([]);
   });
 
-  it.each(MODES)('%s: with the seat empty the same placement is accepted, writes and announces', (mode) => {
-    setOutcomePipeline(mode);
+  it('with the seat empty the same placement is accepted, writes and announces', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: false });
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
@@ -174,8 +163,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(notices).toContain(MODIFY_POSITION_ASSIGNMENTS);
   });
 
-  it.each(MODES)('%s: the stored record is never written, so a frozen one refuses the same way', (mode) => {
-    setOutcomePipeline(mode);
+  it('the stored record is never written, so a frozen one refuses the same way', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
     const before = JSON.stringify(tournamentRecord);
     const frozen = deepFreeze(structuredClone(tournamentRecord));
@@ -191,8 +179,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(JSON.stringify(frozen)).toBe(before);
   });
 
-  it.each(MODES)('%s: control: a frozen record cannot take the accepted placement', (mode) => {
-    setOutcomePipeline(mode);
+  it('control: a frozen record cannot take the accepted placement', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: false });
     tournamentEngine.setState(deepFreeze(structuredClone(tournamentRecord)), false);
 
@@ -206,8 +193,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(String(result.error?.message ?? result.error)).toMatch(/read only|read-only|frozen|not extensible/i);
   });
 
-  it.each(MODES)('%s: COMPASS 32/31, a BYE at West 8 after exits on East', (mode) => {
-    setOutcomePipeline(mode);
+  it('COMPASS 32/31, a BYE at West 8 after exits on East', () => {
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ participantsCount: 31, drawType: COMPASS, drawSize: 32, drawId: 'c' }],
       nonRandom: 6258,

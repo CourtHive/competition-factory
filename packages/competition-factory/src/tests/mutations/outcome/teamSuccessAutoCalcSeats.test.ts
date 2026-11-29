@@ -1,7 +1,7 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { MatchUp } from '@Types/tournamentTypes';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -11,8 +11,6 @@ const profiles = ['bracket', 'ad-hoc'] as const;
 const seats = ['empty', 'one-team', 'vacant-assignment', 'bye-assignment', 'duplicate-team', 'two-teams'] as const;
 type Seats = (typeof seats)[number];
 const routes = ['direct', 'queue-off', 'queue-on'] as const;
-const modes = ['v1', 'v2', 'differential'] as const;
-afterEach(() => setOutcomePipeline('v1'));
 
 function configureSeats(
   shape: Seats,
@@ -90,13 +88,12 @@ function setTally(dual: MatchUp, tally: (typeof tallies)[number]) {
 }
 
 describe.each(profiles)('%s explicit TEAM auto-calculation', (profile) => {
-  describe.each(modes)('%s', (mode) => {
+  describe('outcome pipeline', () => {
     it.each(seats)('checks %s before committing', (shape) => {
       const { record, dual } = makeDual(profile, shape);
       for (const tally of tallies) {
         setTally(dual, tally);
         for (const route of routes) {
-          setOutcomePipeline(mode);
           expect(engine.setState(structuredClone(record)).success).toBe(true);
           const before = JSON.stringify(getTournamentRecords());
           const params = { drawId, matchUpId: dual.matchUpId, enableAutoCalc: true, outcome: {} };
@@ -104,7 +101,7 @@ describe.each(profiles)('%s explicit TEAM auto-calculation', (profile) => {
             route === 'direct'
               ? engine.setMatchUpStatus(params)
               : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queue-on');
-          const label = [profile, shape, tally, mode, route].join('/');
+          const label = [profile, shape, tally, 'v2', route].join('/');
           if (shape === 'two-teams') {
             expect(result.success, label).toBe(true);
             const stored = engine
@@ -125,10 +122,10 @@ describe.each(profiles)('%s explicit TEAM auto-calculation', (profile) => {
   });
 });
 
-it.each(modes)('advances the occupied team past a structural BYE in %s', (mode) => {
+it('advances the occupied team past a structural BYE', () => {
   for (const route of routes) {
     engine.reset();
-    setOutcomePipeline(mode);
+
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, eventType: 'TEAM', drawSize: 4, participantsCount: 3 }],
       nonRandom: 1,

@@ -1,7 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { createSeededRandom } from '@Tools/prng';
 import mocks from '@Assemblies/engines/mock';
@@ -42,7 +42,7 @@ function summary() {
 }
 function fixture(played: boolean) {
   const previous = Math.random;
-  setOutcomePipeline('v1');
+
   setClock('2026-01-01T00:00:00.000Z');
   try {
     Math.random = createSeededRandom(145);

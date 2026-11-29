@@ -1,14 +1,14 @@
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { BYE, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -29,8 +29,6 @@ const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 const occupants = (m: any) => m.sides.map((side: any) => side.participantId).filter(Boolean);
 
-afterEach(() => setOutcomePipeline());
-
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: find(k).matchUpId,
@@ -42,7 +40,6 @@ function score(k: string, outcome: any) {
 }
 
 it('undoing a double exit releases what the walkover it relayed past a BYE had advanced', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = {
     drawType: FEED_IN_CHAMPIONSHIP,
@@ -78,7 +75,6 @@ it('undoing a double exit releases what the walkover it relayed past a BYE had a
 });
 
 it('undoing a double exit releases what its propagated BYE had advanced', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = {
     drawType: DOUBLE_ELIMINATION,

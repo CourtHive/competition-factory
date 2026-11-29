@@ -1,7 +1,7 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import type { Tournament } from '@Types/tournamentTypes';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,7 +13,6 @@ const drawId = 'recorded-consolation';
 const originalRandom = Math.random;
 afterEach(() => {
   Math.random = originalRandom;
-  setOutcomePipeline('v1');
 });
 
 const record = () => Object.values(getTournamentRecords())[0] as Tournament;
@@ -36,7 +35,7 @@ function draw() {
 
 function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, winningSide: number) {
   Math.random = createSeededRandom(158);
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     drawProfiles: [
       {
@@ -67,50 +66,47 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
   return { drawId, matchUpId: source.tieMatchUps![1].matchUpId, outcome: retired(1), propagateExitStatus: true };
 }
 
-describe.each(['v1', 'v2', 'differential'] as const)(
-  '%s respects an independently recorded consolation result',
-  (mode) => {
-    it.each([WALKOVER, DEFAULTED, RETIRED] as const)('preserves a %s award on a linked loser replacement', (status) => {
-      const params = fixture(status, 1);
-      const { consolation, onward } = draw();
-      const held = [...onward.drawPositions!];
-      const winningPosition = consolation.drawPositions![consolation.winningSide! - 1];
-      expect(held).toContain(winningPosition);
-      const saved = structuredClone(record());
-      for (const freeOnward of [false, true]) {
-        for (const direct of [true, false]) {
-          engine.setState(structuredClone(saved));
-          setOutcomePipeline(mode);
-          if (freeOnward) draw().onward.drawPositions = held.filter((position) => position !== winningPosition);
-          const beforeOnward = [...draw().onward.drawPositions!];
-          const result = direct
-            ? engine.setMatchUpStatus(params)
-            : engine.executionQueue([{ method: 'setMatchUpStatus', params }], false);
-          expect(result.error).toBeUndefined();
-          expect(result.success).toBe(true);
-          const after = draw();
-          expect(after.source.matchUpStatus).toBe(COMPLETED);
-          expect(after.source.winningSide).toBe(1);
-          expect(after.semifinal.drawPositions).toEqual([5, 7]);
-          expect(after.consolation.matchUpStatus).toBe(status);
-          expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(winningPosition);
-          expect(after.onward.drawPositions).toEqual(beforeOnward);
-        }
+describe('respects an independently recorded consolation result', () => {
+  it.each([WALKOVER, DEFAULTED, RETIRED] as const)('preserves a %s award on a linked loser replacement', (status) => {
+    const params = fixture(status, 1);
+    const { consolation, onward } = draw();
+    const held = [...onward.drawPositions!];
+    const winningPosition = consolation.drawPositions![consolation.winningSide! - 1];
+    expect(held).toContain(winningPosition);
+    const saved = structuredClone(record());
+    for (const freeOnward of [false, true]) {
+      for (const direct of [true, false]) {
+        engine.setState(structuredClone(saved));
+
+        if (freeOnward) draw().onward.drawPositions = held.filter((position) => position !== winningPosition);
+        const beforeOnward = [...draw().onward.drawPositions!];
+        const result = direct
+          ? engine.setMatchUpStatus(params)
+          : engine.executionQueue([{ method: 'setMatchUpStatus', params }], false);
+        expect(result.error).toBeUndefined();
+        expect(result.success).toBe(true);
+        const after = draw();
+        expect(after.source.matchUpStatus).toBe(COMPLETED);
+        expect(after.source.winningSide).toBe(1);
+        expect(after.semifinal.drawPositions).toEqual([5, 7]);
+        expect(after.consolation.matchUpStatus).toBe(status);
+        expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(winningPosition);
+        expect(after.onward.drawPositions).toEqual(beforeOnward);
       }
-    });
-    it('keeps the award on the winning seat when its occupant is replaced', () => {
-      const params = fixture(RETIRED, 2);
-      const before = draw();
-      const position = before.consolation.drawPositions![before.consolation.winningSide! - 1];
-      expect(before.onward.drawPositions).toContain(position);
-      setOutcomePipeline(mode);
-      const result = engine.setMatchUpStatus(params);
-      expect(result.error).toBeUndefined();
-      const after = draw();
-      expect(after.source.winningSide).toBe(1);
-      expect(after.consolation.matchUpStatus).toBe(RETIRED);
-      expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(position);
-      expect(after.onward.drawPositions).toContain(position);
-    });
-  },
-);
+    }
+  });
+  it('keeps the award on the winning seat when its occupant is replaced', () => {
+    const params = fixture(RETIRED, 2);
+    const before = draw();
+    const position = before.consolation.drawPositions![before.consolation.winningSide! - 1];
+    expect(before.onward.drawPositions).toContain(position);
+
+    const result = engine.setMatchUpStatus(params);
+    expect(result.error).toBeUndefined();
+    const after = draw();
+    expect(after.source.winningSide).toBe(1);
+    expect(after.consolation.matchUpStatus).toBe(RETIRED);
+    expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(position);
+    expect(after.onward.drawPositions).toContain(position);
+  });
+});

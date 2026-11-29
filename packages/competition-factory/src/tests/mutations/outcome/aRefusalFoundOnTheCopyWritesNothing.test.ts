@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
 } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 /**
  * A refusal changes nothing, even one that is only met downstream. Swapping two first-round positions whose
@@ -26,7 +25,6 @@ import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -90,12 +88,7 @@ function setUp() {
   return { score };
 }
 
-// the suite may run under any mode; each case sets its own, the engine's default among them
-it.each([
-  ['the default pipeline', undefined],
-  ['v2', OUTCOME_PIPELINE_V2],
-] as const)('under %s, a loser seat refused downstream leaves the record as it was', (_label, pipeline) => {
-  setOutcomePipeline(pipeline);
+it('a loser seat refused downstream leaves the record as it was', () => {
   const { score } = setUp();
   const before = recordNow();
 

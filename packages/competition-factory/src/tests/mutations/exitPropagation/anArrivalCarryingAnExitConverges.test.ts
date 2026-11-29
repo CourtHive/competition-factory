@@ -1,13 +1,13 @@
 import { getDrawDefinition, getDrawMatchUps, hash } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -27,10 +27,7 @@ const drawId = 'arrival-converges';
 const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`;
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 
-afterEach(() => setOutcomePipeline());
-
 it('a loser carrying a walkover converges where it lands, and so does the recorded exit one round on', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = { participantsCount: 7, propagateExitStatus: true, drawSize: 8, drawType: COMPASS, seed: 9700004 };
   expect(prepareDraw(config as any, drawId)).toEqual(true);

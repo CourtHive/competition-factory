@@ -1,14 +1,14 @@
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Tests/testHarness/outcomeModes';
+
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import {
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -47,10 +47,7 @@ const loserOf = (matchUp: any) =>
 const played = (winningSide: number) =>
   mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 
-afterEach(() => setOutcomePipeline());
-
 function setup() {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawId: DRAW_ID, drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION }],
@@ -162,7 +159,6 @@ const byKey = (k: string): any =>
 
 /** a frozen-census seed's shrunk steps, through `prepareDraw`; every step is legal */
 function prepareSeed(config: any) {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   expect(prepareDraw(config, DRAW_ID)).toEqual(true);
 }

@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from './refusalGate';
+import { expectRefusalLeavesRecord } from './refusalGate';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setSchemaWriteMode, setStateProvider } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
@@ -78,16 +78,14 @@ const lateRefusals = () => {
 };
 
 describe('read-only schedule plan', () => {
-  for (const mode of OUTCOME_MODES) {
-    for (const borrowed of [false, true]) {
-      for (const writeMode of WRITE_MODES) {
-        it(`${mode}, borrowed=${borrowed}, ${writeMode}: a late refusal after valid attributes writes nothing`, () => {
-          setSchemaWriteMode(writeMode);
-          const cases = lateRefusals().map((item) => ({ ...item, writeMode }));
-          setSchemaWriteMode();
-          withPipeline(mode, () => cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed)));
-        });
-      }
+  for (const borrowed of [false, true]) {
+    for (const writeMode of WRITE_MODES) {
+      it(`borrowed=${borrowed}, ${writeMode}: a late refusal after valid attributes writes nothing`, () => {
+        setSchemaWriteMode(writeMode);
+        const cases = lateRefusals().map((item) => ({ ...item, writeMode }));
+        setSchemaWriteMode();
+        cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed));
+      });
     }
   }
 

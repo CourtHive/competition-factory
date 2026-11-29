@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from './refusalGate';
+import { expectRefusalLeavesRecord } from './refusalGate';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setSchemaWriteMode, setStateProvider } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
@@ -129,19 +129,17 @@ const lateRefusals = () => {
 };
 
 describe('a venue edit is planned whole before it writes', () => {
-  for (const mode of OUTCOME_MODES) {
-    for (const borrowed of [false, true]) {
-      it(`${mode}, borrowed=${borrowed}: the finding fixtures leave the record unchanged`, () => {
-        withPipeline(mode, () => findings.forEach((finding) => expectRefusalLeavesRecord(finding, borrowed)));
+  for (const borrowed of [false, true]) {
+    it(`borrowed=${borrowed}: the finding fixtures leave the record unchanged`, () => {
+      findings.forEach((finding) => expectRefusalLeavesRecord(finding, borrowed));
+    });
+    for (const writeMode of WRITE_MODES) {
+      it(`borrowed=${borrowed}, ${writeMode}: a late refusal after valid venue edits writes nothing`, () => {
+        setSchemaWriteMode(writeMode);
+        const cases = lateRefusals().map((item) => ({ ...item, writeMode }));
+        setSchemaWriteMode();
+        cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed));
       });
-      for (const writeMode of WRITE_MODES) {
-        it(`${mode}, borrowed=${borrowed}, ${writeMode}: a late refusal after valid venue edits writes nothing`, () => {
-          setSchemaWriteMode(writeMode);
-          const cases = lateRefusals().map((item) => ({ ...item, writeMode }));
-          setSchemaWriteMode();
-          withPipeline(mode, () => cases.forEach((item) => expectRefusalLeavesRecord(item, borrowed)));
-        });
-      }
     }
   }
 

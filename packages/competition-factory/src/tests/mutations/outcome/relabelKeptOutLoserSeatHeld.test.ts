@@ -1,20 +1,11 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, RETIRED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A RELABEL WHOSE KEPT-OUT LOSER HAS NO BYE IN THE FED SEAT IS v1's WHOLE (record soak 2026-11-18, class D3: 34 calls,
@@ -30,8 +21,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * as it is where an arriving loser does not stand in the link's matchUp (`relabelLoserStandsElsewhere.test.ts`).
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const structureOf = (drawDefinition, stage: string) => drawDefinition.structures.find((s) => s.stage === stage);
 
 const RELABELS: [string, object][] = [
@@ -39,7 +28,7 @@ const RELABELS: [string, object][] = [
   ['a retirement', { matchUpStatus: RETIRED }],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each(RELABELS)('re-entered as %s, the matchUp is written and the fed seat keeps who it held', (_name, change) => {
     const {
       tournamentRecord,
@@ -66,7 +55,6 @@ describe.each(MODES)('pipeline %s', (mode) => {
     seat.participantId = loserOf(other);
     Object.assign(target, { matchUpStatus: COMPLETED, winningSide: 1 });
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const seats = () =>
       structureOf(tournamentEngine.getEvent({ drawId }).drawDefinition, CONSOLATION).positionAssignments.map(

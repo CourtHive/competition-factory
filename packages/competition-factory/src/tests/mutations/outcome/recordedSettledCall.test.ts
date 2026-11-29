@@ -1,5 +1,5 @@
 import { addNotice, deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
@@ -21,7 +21,7 @@ import {
 // constants and types
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
@@ -29,11 +29,6 @@ import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
@@ -112,7 +107,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/settleAfterWrite', async (original) => {
 afterEach(() => {
   recorder.refuse = false;
   settle.fault = undefined;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   setClock();
@@ -226,7 +221,7 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     const call = prepareCall(walkoverDualLine);
     expectRecordedWhole(call, 'team', recorder);
     settle.onCopy = 0;
-    expect(playCall(OUTCOME_PIPELINE_V2, call).v1Writes).toEqual(0);
+    expect(playCall(call).v1Writes).toEqual(0);
     expect(settle.onCopy).toEqual(1);
     const line = matchUps().find((m) => m.matchUpId === call.params.matchUpId);
     const dual = matchUps().find((m) => m.matchUpId === line.matchUpTieId);
@@ -239,7 +234,7 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     // the proof was asked for, and its run buffered nothing: v1's settle on the copy, then the passes once more
     settle.onCopy = 0;
     settle.noticed = [];
-    expect(playCall(OUTCOME_PIPELINE_V2, call).v1Writes).toEqual(0);
+    expect(playCall(call).v1Writes).toEqual(0);
     expect(settle.onCopy).toEqual(2);
     expect(settle.noticed[1]).toEqual(0);
   });
@@ -250,11 +245,11 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     'CONTROL, the second settle makes %s: %s stays v1s',
     (fault, _label, _reason, build) => {
       const call = prepareCall(build);
-      const v1 = playCall(OUTCOME_PIPELINE_V1, call);
-      for (const mode of [OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V2] as const) {
+      const v1 = playCall(call);
+      {
         settle.onCopy = 0;
         settle.fault = fault;
-        const actual = playCall(mode, call);
+        const actual = playCall(call);
         settle.fault = undefined;
         expect(settle.onCopy).toEqual(2);
         expect(actual.v1Writes).toBeGreaterThan(0);
@@ -268,7 +263,7 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
   const EPOCH = Date.parse('2026-11-18T00:00:00.000Z');
 
   /** the call made directly, outside every engine, the source advancing 100 ms at each read */
-  function direct(mode: OutcomePipelineMode, { prepared, params }: RecordedCall) {
+  function direct({ prepared, params }: RecordedCall) {
     const roots: Tournament = structuredClone(prepared);
     const event = roots.events?.[0] as NonNullable<Tournament['events']>[number];
     const drawDefinition = event.drawDefinitions?.[0] as any;
@@ -276,7 +271,7 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
     deleteNotices();
     let reads = 0;
     setClock(() => EPOCH + ++reads * 100);
-    setOutcomePipeline(mode);
+
     v1Writes.count = 0;
     let returned: any;
     let thrown: string | undefined;
@@ -290,7 +285,7 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
     } catch (error) {
       thrown = String(error);
     }
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
     setClock('2026-10-25T00:02:00.000Z');
     const { stack: _stack, ...result } = returned ?? {};
     return {
@@ -305,27 +300,27 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
 
   it('a call with no captured instant, proved settled, stamps what v1 stamps and reads the source as often', () => {
     const call = prepareCall(qualifierHeldBack);
-    const v1 = direct(OUTCOME_PIPELINE_V1, call);
+    const v1 = direct(call);
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
     expect(v1.reads).toBeGreaterThan(1);
     settle.onCopy = 0;
-    const v2 = direct(OUTCOME_PIPELINE_V2, call);
+    const v2 = direct(call);
     expect(settle.onCopy).toEqual(2);
     expect(v2.v1Writes).toEqual(0);
     // differential's own check: v1's run on the stored record read the clock exactly as its copy did
-    const compared = direct(OUTCOME_PIPELINE_DIFFERENTIAL, call);
-    for (const actual of [v2, compared]) expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+
+    expect({ ...v2, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
   });
 
   it.each(['a clock read', 'a random draw'] as Fault[])(
     'CONTROL: a second settle that makes %s is not handed the source, and the call stays v1s at v1s instants',
     (fault) => {
       const call = prepareCall(qualifierHeldBack);
-      const v1 = direct(OUTCOME_PIPELINE_V1, call);
-      for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+      const v1 = direct(call);
+      {
         settle.onCopy = 0;
         settle.fault = fault;
-        const actual = direct(mode, call);
+        const actual = direct(call);
         settle.fault = undefined;
         expect(settle.onCopy).toEqual(2);
         expect(actual.v1Writes).toBeGreaterThan(0);

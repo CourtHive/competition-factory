@@ -6,7 +6,7 @@ import { canonicalHash } from '@Tests/testHarness/corpus/hash';
 import { setClock } from '@Tools/clock';
 import { createHash } from 'node:crypto';
 import { setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { setRandomSource } from '@Tools/prng';
@@ -125,7 +125,7 @@ function measure(drawSize: number, eventType: typeof SINGLES | typeof TEAM, work
   const index = plannerIndexCounts();
   return {
     digest: trace?.digest(),
-    pipeline: getOutcomePipeline(),
+    pipeline: 'v2',
     drawSize,
     eventType,
     workload,
@@ -235,7 +235,7 @@ function pairedArm(initial: Tournament, field: Field, size: number, seed: number
     size,
     retained,
     audit,
-    pipeline: getOutcomePipeline(),
+    pipeline: 'v2',
     samples,
     traversalMs,
     index: plannerIndexCounts(),

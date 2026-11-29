@@ -1,9 +1,9 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
@@ -11,7 +11,7 @@ const drawId = 'team-path';
 const record = () => Object.values(getTournamentRecords())[0] as Tournament;
 const matches = (tournament: Tournament) => matchUpsOf(tournament.events![0].drawDefinitions![0].structures![0])!;
 const saved = () => JSON.stringify(record());
-const entryPipeline = getOutcomePipeline();
+
 let initial: string;
 let clearIds: string[];
 let parentId: string;
@@ -63,32 +63,27 @@ beforeAll(() => {
   initialRecipientSeats = [...receiver.drawPositions!] as number[];
   initial = saved();
 });
-afterAll(() => setOutcomePipeline(entryPipeline));
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  '%s preserves the seated team after six clears and a doubles correction on a reloaded draw',
-  (mode) => {
-    setOutcomePipeline(mode);
-    expect(engine.setState(JSON.parse(initial)).success).toBe(true);
-    const submit = (matchUpId: string, outcome: Pick<MatchUp, 'matchUpStatus' | 'winningSide' | 'score'>) => {
-      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, allowChangePropagation: true });
-      expect(result.error).toBeUndefined();
-      expect(result.success).toBe(true);
-      expect(engine.setState(JSON.parse(saved())).success).toBe(true);
-    };
-    for (const matchUpId of clearIds) submit(matchUpId, { matchUpStatus: 'TO_BE_PLAYED' });
-    const receiverSeats = () => matches(record()).find((m) => m.matchUpId === clearIds.at(-1))!.drawPositions;
-    expect(receiverSeats()).toEqual(initialRecipientSeats);
-    submit(lineId, {
-      matchUpStatus: 'COMPLETED',
-      winningSide: 2,
-      score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 8, winningSide: 2 }] },
-    });
-    const parent = matches(record()).find((match) => match.matchUpId === parentId)!;
-    expect(parent.tieMatchUps!.find((line) => line.matchUpId === lineId)!.winningSide).toBe(2);
-    expect(parent.winningSide).toBe(2);
-    expect(receiverSeats()).toEqual(initialRecipientSeats);
-    submit(parentId, { matchUpStatus: 'WALKOVER', winningSide: 2 });
-    expect(receiverSeats()).toEqual(initialRecipientSeats);
-  },
-);
+it('preserves the seated team after six clears and a doubles correction on a reloaded draw', () => {
+  expect(engine.setState(JSON.parse(initial)).success).toBe(true);
+  const submit = (matchUpId: string, outcome: Pick<MatchUp, 'matchUpStatus' | 'winningSide' | 'score'>) => {
+    const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, allowChangePropagation: true });
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(engine.setState(JSON.parse(saved())).success).toBe(true);
+  };
+  for (const matchUpId of clearIds) submit(matchUpId, { matchUpStatus: 'TO_BE_PLAYED' });
+  const receiverSeats = () => matches(record()).find((m) => m.matchUpId === clearIds.at(-1))!.drawPositions;
+  expect(receiverSeats()).toEqual(initialRecipientSeats);
+  submit(lineId, {
+    matchUpStatus: 'COMPLETED',
+    winningSide: 2,
+    score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 8, winningSide: 2 }] },
+  });
+  const parent = matches(record()).find((match) => match.matchUpId === parentId)!;
+  expect(parent.tieMatchUps!.find((line) => line.matchUpId === lineId)!.winningSide).toBe(2);
+  expect(parent.winningSide).toBe(2);
+  expect(receiverSeats()).toEqual(initialRecipientSeats);
+  submit(parentId, { matchUpStatus: 'WALKOVER', winningSide: 2 });
+  expect(receiverSeats()).toEqual(initialRecipientSeats);
+});
