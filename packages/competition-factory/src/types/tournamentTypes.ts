@@ -928,7 +928,7 @@ export type SideExitProvenanceEntry = {
 };
 
 /** A stored feeder key, or a positional side on an older record or an in-context query. */
-export type SideExitProvenance = Record<string, SideExitProvenanceEntry>;
+export type SideExitProvenance = { [feederOrSide: string]: SideExitProvenanceEntry };
 
 /**
  * `matchUp.delegatedOutcome`: an unofficial outcome from another application, for display before the official
