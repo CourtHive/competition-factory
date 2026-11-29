@@ -27,11 +27,9 @@ type GetMutationFootprintArgs = FootprintContext & {
  */
 export function getMutationFootprint(args: GetMutationFootprintArgs): MutationFootprint;
 /** @deprecated the `outcomePipeline` option is removed in 8.0.0 and returns `METHOD_REMOVED` */
-// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getMutationFootprint(
   args: GetMutationFootprintArgs & { outcomePipeline: unknown },
 ): MethodRemovedResult;
-// eslint-disable-next-line no-redeclare -- overload implementation
 export function getMutationFootprint(
   args: GetMutationFootprintArgs & { outcomePipeline?: unknown },
 ): MutationFootprint | MethodRemovedResult {

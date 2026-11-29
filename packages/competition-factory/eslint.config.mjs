@@ -217,6 +217,13 @@ export default [
     },
   },
   {
+    files: ['src/query/footprint/getMutationFootprint.ts'],
+    rules: {
+      'no-redeclare': 'off',
+      '@typescript-eslint/no-redeclare': 'error',
+    },
+  },
+  {
     // Node ESM build/audit scripts (*.mjs) — the main block only matches .ts/.js,
     // so without this these get js.recommended's no-undef but no Node globals,
     // flagging console/process/URL. Give them Node globals; skip the TS/sonar rules.

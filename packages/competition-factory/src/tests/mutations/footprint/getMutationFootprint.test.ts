@@ -30,6 +30,19 @@ describe('getMutationFootprint', () => {
     expect(result.tournament).toEqual(true);
   });
 
+  it('loads the whole tournament for lineups unless both the event and draw are named', () => {
+    for (const params of [undefined, { drawId: 'D1' }, { eventId: 'E1' }]) {
+      const result = getMutationFootprint({ methods: [{ method: 'applyLineUps', params }] });
+      expect(result).toEqual({
+        tournament: true,
+        shards: ['tournament'],
+        wholeRecordMethods: ['applyLineUps'],
+        drawIds: [],
+        eventIds: [],
+      });
+    }
+  });
+
   it('loads the participants of the draw for score entry', () => {
     const result: any = getMutationFootprint({ methods: [score] });
     expect(result).toEqual({

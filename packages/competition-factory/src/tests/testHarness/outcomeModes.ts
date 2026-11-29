@@ -14,10 +14,12 @@ export type OutcomePipelineMode =
 export const outcomePipelineModes: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V2];
 
 /** selects nothing: the one pipeline runs */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the old call shape, kept so the loops still read
-export function setOutcomePipeline(_mode?: OutcomePipelineMode | string, _options?: unknown): { success: true } {
-  return { success: true };
-}
+export const setOutcomePipeline: (
+  mode?: OutcomePipelineMode | string,
+  options?: unknown,
+) => { success: true } = () => ({
+  success: true,
+});
 
 /** the one pipeline */
 export function getOutcomePipeline(): OutcomePipelineMode {

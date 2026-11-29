@@ -1,4 +1,5 @@
 import { settleUnlessIdle } from '@Mutate/matchUps/matchUpStatus/indexPrecheck';
+import * as structuralIndex from '@Query/matchUps/structuralIndex';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,22 @@ describe('settleUnlessIdle', () => {
       const { result, run } = settle(drawDefinition, () => work);
       expect(result).toEqual('ran');
       expect(run).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('runs the settle pass without consulting its detector when the index cannot describe the draw', () => {
+    const { drawDefinition } = draw({ drawSize: 4, eventType: TEAM_EVENT });
+    const unsupported = structuralIndex.buildStructuralIndex({ drawDefinition, team: false });
+    expect(unsupported.unsupported).toBeDefined();
+    const build = vi.spyOn(structuralIndex, 'buildStructuralIndex').mockReturnValueOnce(unsupported);
+    try {
+      const detect = vi.fn(() => []);
+      const { result, run } = settle(drawDefinition, detect);
+      expect(result).toBe('ran');
+      expect(run).toHaveBeenCalledOnce();
+      expect(detect).not.toHaveBeenCalled();
+    } finally {
+      build.mockRestore();
     }
   });
 

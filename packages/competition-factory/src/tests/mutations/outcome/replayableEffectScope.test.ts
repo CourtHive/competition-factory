@@ -72,10 +72,12 @@ const cyclic: Record<string, unknown> = { name: 'cycle' };
 cyclic.self = cyclic;
 const accessor = Object.defineProperty({}, 'computed', { get: () => 1, enumerable: true });
 
+const sparse = [1];
+sparse[2] = 3;
+
 const VALUES: [string, unknown, boolean][] = [
   ['primitives', { n: 1, s: 's', b: false, u: undefined, z: null, big: 1n, sym: Symbol('s') }, true],
-  // eslint-disable-next-line no-sparse-arrays -- a hole is one of the shapes the copy handled
-  ['an array, sparse', [1, , 3], true],
+  ['an array, sparse', sparse, true],
   ['a null-prototype object', Object.assign(Object.create(null), { a: 1 }), true],
   ['a Date', new Date(0), true],
   ['a Set and a Map of plain values', { set: new Set([1, { a: 1 }]), map: new Map([[{ k: 1 }, [2]]]) }, true],
