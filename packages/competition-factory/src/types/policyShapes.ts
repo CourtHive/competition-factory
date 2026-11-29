@@ -226,12 +226,6 @@ export type AuditPolicy = {
 };
 
 /**
- * The display policy (`POLICY_TYPE_DISPLAY`): storage for client displays (`{ public: {}, admin: {} }`). The factory
- * never reads it; its keys are defined by the client.
- */
-export type DisplayPolicy = Record<string, unknown>;
-
-/**
  * The print policy (`POLICY_TYPE_PRINT`): print composition settings, keyed by print type, that the printing
  * application reads from an element's applied policies. The factory stores it and never reads it; its keys are
  * defined by the printing application.
