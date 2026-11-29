@@ -138,7 +138,7 @@ something that is not an availability engine) instead of throwing. Its home is t
 
 ## CODES bridge
 
-The only place availability structures meet CODES (TODS) structures.
+These methods connect availability data with tournament records.
 
 | export                                                        | what it does                                         |
 | ------------------------------------------------------------- | ---------------------------------------------------- |
