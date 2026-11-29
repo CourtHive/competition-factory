@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { matchUpGovernor } from 'tods-competition-factory/governors';
 import { migrateFile } from './migrateSideExitReceipts.mjs';
@@ -138,15 +140,22 @@ for (const [name, alter] of Object.entries({
 test('legacy-only, qualified and malformed receipts stay separate', () => {
   const input = fixture();
   const match = finalMatch(input);
-  match.sideExitProvenance = { [receiptKey]: { previousMatchUpStatus: 'BYE' }, odd: {} };
-  match.matchUpStatusCodes = [{ sideNumber: 1, previousMatchUpStatus: 'RETIRED' }];
+  match.sideExitProvenance = {
+    [receiptKey]: { previousMatchUpStatus: 'BYE' },
+    odd: {},
+    other: { sourceMatchUpId: 'older' },
+  };
+  match.matchUpStatusCodes = [
+    { sideNumber: 1, previousMatchUpStatus: 'RETIRED' },
+    { sideNumber: 2, matchUpStatus: 'WALKOVER', sourceMatchUpId: 'earlier' },
+  ];
   const result = migrateRecord(input, () => {
     throw new Error('No draw query needed');
   });
-  assert.equal(result.counts.legacyEntries, 1);
+  assert.equal(result.counts.legacyEntries, 2);
   assert.equal(result.counts.legacyWithoutOrigin, 1);
   assert.equal(result.counts.qualified, 1);
-  assert.equal(result.counts.malformedKeys, 1);
+  assert.equal(result.counts.malformedKeys, 2);
   assert.equal(result.counts.malformedKeysWithoutOrigin, 1);
   assert.equal(result.counts.qualifiedWithoutOrigin, 1);
   assert.deepEqual(input, result.record);
@@ -167,7 +176,6 @@ test('a reader that cannot project the proposed key rejects the entire draw', ()
 });
 
 test('dry run produces only counts and output mode never replaces an existing file', async (t) => {
-  const { rm } = await import('node:fs/promises');
   const dir = await mkdtemp(join(tmpdir(), 'side-exit-migration-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'input.jsonl');
@@ -304,3 +312,142 @@ for (const [name, alter] of Object.entries({
     assert.deepEqual(result.record, record);
   });
 }
+
+test('the executable reports usage, runs a dry migration and keeps private input out of errors', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'receipt-cli-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.jsonl');
+  const invoke = (...args) =>
+    spawnSync(process.execPath, [fileURLToPath(new URL('./migrateSideExitReceipts.mjs', import.meta.url)), ...args], {
+      encoding: 'utf8',
+    });
+  assert.match(invoke('--help').stdout, /Dry runs/);
+  assert.equal(invoke().status, 1);
+  const line = JSON.stringify({ data: fixture() }).replace('"data":', '"data" : ');
+  await writeFile(input, line + '\n');
+  const dry = invoke(input);
+  assert.equal(dry.status, 0);
+  assert.equal(JSON.parse(dry.stdout).receipts.moved, 1);
+  await assert.rejects(migrateFile(input, input, readDraw), /new file/);
+  await writeFile(input, 'private-marker: invalid input\n');
+  const failed = invoke(input);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /did not complete/);
+  assert.doesNotMatch(failed.stderr, /private-marker/);
+  assert.equal(failed.stdout, '');
+});
+
+test('inconsistent readback between passes prevents publishing an output file', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'receipt-repeat-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.jsonl');
+  await writeFile(input, JSON.stringify({ data: fixture() }) + '\n');
+  let queries = 0;
+  const changesOnRepeat = (args) => (++queries === 1 ? { error: true } : readDraw(args));
+  await assert.rejects(migrateFile(input, join(dir, 'output.jsonl'), changesOnRepeat), /Idempotence/);
+  assert.deepEqual(await readdir(dir), ['input.jsonl']);
+});
+
+test('malformed containers and marks are counted or refused without a rewrite', () => {
+  for (const input of [null, { events: {} }, { events: [null] }])
+    assert.throws(() => migrateRecord(input, readDraw), /Invalid/);
+  const input = {
+    matchUps: [
+      { sideExitProvenance: null, matchUpStatusCodes: ['code', {}, { sideNumber: 3, matchUpStatus: 'BYE' }] },
+      { sideExitProvenance: { 1: { sourceMatchUpId: 'source' }, 2: {}, '["other","s","m"]': {} } },
+    ],
+  };
+  const result = migrateRecord(input, readDraw);
+  assert.equal(result.counts.malformedFields, 1);
+  assert.equal(result.counts.malformedKeys, 1);
+  assert.equal(result.counts.legacyEntries, 0);
+  assert.deepEqual(result.counts.unresolved, { missingDraw: 1, missingOrigin: 1 });
+  assert.deepEqual(result.record, input);
+});
+
+test('an unavailable or changing public projection preserves the original positional entry', () => {
+  for (const missing of [{ error: true }, {}]) {
+    const input = fixture();
+    const result = migrateRecord(input, () => missing);
+    assert.deepEqual(result.counts.unresolved, { readbackUnavailable: 1 });
+    assert.deepEqual(result.record, input);
+  }
+  const input = fixture();
+  let queries = 0;
+  const result = migrateRecord(input, (args) => (++queries === 1 ? readDraw(args) : { error: true }));
+  assert.deepEqual(result.counts.unresolved, { projectionMismatch: 1 });
+  assert.deepEqual(result.record, input);
+});
+
+test('a stale public view cannot override missing or conflicting raw evidence', () => {
+  const good = fixture();
+  const event = good.events[0];
+  const snapshot = readDraw({
+    tournamentRecord: good,
+    event,
+    drawDefinition: event.drawDefinitions[0],
+    inContext: true,
+    hydrateParticipants: false,
+  });
+  const cases = [
+    [
+      'malformedPayload',
+      (r) => {
+        finalMatch(r).sideExitProvenance[1] = null;
+      },
+    ],
+    [
+      'unsupportedReceipt',
+      (r) => {
+        finalMatch(r).sideExitProvenance[1].unrecognized = 'extra';
+      },
+    ],
+    [
+      'ambiguousReceiver',
+      (r) => {
+        getStructure(r).matchUps.push(structuredClone(finalMatch(r)));
+      },
+    ],
+    [
+      'ambiguousStructure',
+      (r) => {
+        r.events[0].drawDefinitions[0].structures.push({
+          structureId: 'knockout',
+          matchUps: [{ matchUpId: 'another' }],
+        });
+      },
+    ],
+    [
+      'unverifiedSeat',
+      (r) => {
+        delete getStructure(r).positionAssignments;
+      },
+    ],
+    [
+      'unverifiedSeat',
+      (r) => {
+        delete finalMatch(r).drawPositions;
+      },
+    ],
+    [
+      'ambiguousEdge',
+      (r) => {
+        getStructure(r).matchUps.splice(1, 1);
+      },
+    ],
+    [
+      'unverifiedReadback',
+      (r) => {
+        finalMatch(r).sideExitProvenance[1].matchUpStatus = 'COMPLETED';
+      },
+    ],
+  ];
+  for (const [reason, alter] of cases) {
+    const input = fixture();
+    alter(input);
+    const result = migrateRecord(input, () => structuredClone(snapshot));
+    assert.ok(result.counts.unresolved[reason], reason);
+    assert.equal(result.counts.moved, 0);
+    assert.deepEqual(result.record, input);
+  }
+});
