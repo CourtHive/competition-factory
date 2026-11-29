@@ -1,4 +1,5 @@
 import { methodRemoved, REMOVED_METHOD_MIGRATIONS } from '@Global/state/methodRemoved';
+import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
 import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { engineLogging } from '@Global/state/engineLogging';
 
@@ -16,6 +17,8 @@ export function logMethodNotFound({ methodName, params, start }: LogMethodNotFou
   let result: ResultType & { methodName: string };
   if (methodName === 'todsAvailabilityToBlocks' || methodName === 'dateAvailabilityToBlocks') {
     result = { ...availabilityMethodRemoved(methodName), methodName };
+  } else if (methodName === 'schemaWriteMode' || methodName === 'getSchemaWriteMode') {
+    result = { ...schemaWriteModeRemoved(methodName), methodName };
   } else {
     const migration = REMOVED_METHOD_MIGRATIONS.get(methodName);
     result = migration

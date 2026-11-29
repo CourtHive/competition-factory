@@ -1,32 +1,14 @@
 import { clearScheduledMatchUps } from '@Mutate/matchUps/schedule/clearScheduledMatchUps';
-import { setSchemaWriteMode } from '@Global/state/globalState';
+import { storePlacement } from '@Tests/helpers/storedPlacement';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { MATCHUPS_SCHEDULED_OUTSIDE_DATES } from '@Constants/errorConditionConstants';
-import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
+import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 
-/**
- * Write-mode parity for unscheduling.
- *
- * The default vitest setup hook (setSchemaWriteModeLegacy) pins every other test
- * to LEGACY, where schedule data lives in `matchUp.timeItems[]`. Production TMX +
- * server run in the default NATIVE mode, where schedule data is first-class
- * `matchUp.schedule.*` with no timeItem mirror. `clearScheduledMatchUps` used to
- * only strip timeItems, so unscheduling was a silent no-op in NATIVE — a date
- * change that force-unscheduled a matchUp returned SCHEDULE_NOT_CLEARED and left
- * the placement intact. These tests exercise NATIVE and BRIDGE explicitly so the
- * regression can't hide behind the LEGACY-pinned suite again.
- */
-
-// The setup hook re-pins LEGACY before each test; restore it after each so a
-// mode set here doesn't leak into unrelated specs sharing the module worker.
-afterEach(() => setSchemaWriteMode(LEGACY));
-
-function scheduleOutOfRange(mode: string) {
-  setSchemaWriteMode(mode as any);
+function scheduleOutOfRange(mode: SchemaWriteMode) {
   const drawId = 'drawId';
   const venueProfiles = [{ courtsCount: 4, startTime: '08:00', endTime: '21:00', venueId: 'venueId' }];
   mocksEngine.generateTournamentRecord({
@@ -49,6 +31,9 @@ function scheduleOutOfRange(mode: string) {
   });
   // "called to court" stamp — a full unschedule must drop this too
   tournamentEngine.setMatchUpCalledAt({ drawId, matchUpId: target.matchUpId, calledAt: '2026-06-22T09:00:00.000Z' });
+  const { tournamentRecord } = tournamentEngine.getTournament();
+  storePlacement(tournamentRecord, drawId, target.matchUpId, mode);
+  tournamentEngine.setState(tournamentRecord);
   return { drawId, matchUpId: target.matchUpId };
 }
 
@@ -60,7 +45,7 @@ function rawMatchUp(tournamentRecord: any, matchUpId: string) {
   return undefined;
 }
 
-it.each([NATIVE, BRIDGE, LEGACY])('clearScheduledMatchUps clears the placement in %s write mode', (mode) => {
+it.each([NATIVE, BRIDGE, LEGACY] as const)('clearScheduledMatchUps clears the placement from a %s record', (mode) => {
   const { matchUpId } = scheduleOutOfRange(mode);
   // operate on (and assert against) the same record instance the function mutates
   const tournamentRecord = tournamentEngine.getTournament().tournamentRecord;
@@ -78,8 +63,8 @@ it.each([NATIVE, BRIDGE, LEGACY])('clearScheduledMatchUps clears the placement i
   expect(scheduleTimeItems.length).toEqual(0);
 });
 
-it.each([NATIVE, BRIDGE, LEGACY])(
-  'setTournamentDates force-unschedules an out-of-range matchUp in %s write mode',
+it.each([NATIVE, BRIDGE, LEGACY] as const)(
+  'setTournamentDates force-unschedules an out-of-range matchUp from a %s record',
   (mode) => {
     const { matchUpId } = scheduleOutOfRange(mode);
 

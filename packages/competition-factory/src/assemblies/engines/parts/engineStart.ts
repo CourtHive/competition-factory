@@ -5,6 +5,7 @@ import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFoo
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
 import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved';
+import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
 import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
@@ -19,8 +20,6 @@ import {
   setDeepCopy,
   setDevContext,
   getDevContext,
-  setSchemaWriteMode,
-  getSchemaWriteMode,
   setStampScope,
   getStampScope,
   setSaveDrawDeletions,
@@ -67,11 +66,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine);
   };
   engine.getDevContext = (contextCriteria) => getDevContext(contextCriteria);
-  engine.schemaWriteMode = (mode) => {
-    const result = setSchemaWriteMode(mode);
-    return processResult(engine, result);
+  const removedWriteMode = (method: 'schemaWriteMode' | 'getSchemaWriteMode') => {
+    const result = schemaWriteModeRemoved(method);
+    processResult(engine, result);
+    return result;
   };
-  engine.getSchemaWriteMode = () => getSchemaWriteMode();
+  engine.schemaWriteMode = () => removedWriteMode('schemaWriteMode');
+  engine.getSchemaWriteMode = () => removedWriteMode('getSchemaWriteMode');
   // removed in 8.0.0: the names stay, so a remaining call is told so (METHOD_REMOVED) rather than broken
   const removed = (method: string, migration?: string) => {
     const result = methodRemoved(method, undefined, migration);

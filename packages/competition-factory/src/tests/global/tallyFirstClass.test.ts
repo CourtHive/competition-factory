@@ -1,34 +1,18 @@
-/**
- * CODES Phase 1 — first-class promotion of `tally` and `subOrder` on
- * positionAssignments. Verifies writers and readers behave consistently
- * across all three schemaWriteMode values when run end-to-end against a
- * round-robin tournament whose matchUps are completed through the engine
- * (so updateAssignmentParticipantResults actually fires).
- *
- * The existing test fleet keeps its LEGACY assertions (see
- * setSchemaWriteModeLegacy.ts) — these tests own the new behavior.
- */
 import { describe, expect, it } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { findExtension } from '@Helpers/extensions/findExtension';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { TALLY } from '@Constants/extensionConstants';
 import { SINGLES } from '@Constants/eventConstants';
 import type { TallyResult } from '@Types/tournamentTypes';
 
-function buildCompletedRRTournament(mode: SchemaWriteMode) {
-  setSchemaWriteMode(mode);
-
-  // Deterministic outcomes (same as roundRobinTallyPolicy.test.ts) so each
-  // mode produces an identical record shape we can compare across modes.
+function buildCompletedRRTournament() {
   const drawProfiles = [
     {
       drawSize: 4,
@@ -64,7 +48,7 @@ function buildCompletedRRTournament(mode: SchemaWriteMode) {
 
 describe('NATIVE mode — tally', () => {
   it('writes tally as a first-class attribute and leaves no legacy extension', () => {
-    const { positionAssignments } = buildCompletedRRTournament(NATIVE);
+    const { positionAssignments } = buildCompletedRRTournament();
     const tallied = positionAssignments.filter((pa: any) => pa.tally);
     expect(tallied.length).toBeGreaterThan(0);
 
@@ -77,45 +61,18 @@ describe('NATIVE mode — tally', () => {
   });
 });
 
-describe('LEGACY mode — tally', () => {
-  it('writes tally only as a legacy extension; no first-class attribute', () => {
-    const { positionAssignments } = buildCompletedRRTournament(LEGACY);
-    const withExtension = positionAssignments.filter(
-      (pa: any) => findExtension({ element: pa, name: TALLY }).extension !== undefined,
-    );
-    expect(withExtension.length).toBeGreaterThan(0);
-
-    for (const assignment of withExtension) {
-      const { extension } = findExtension<TallyResult>({ element: assignment, name: TALLY });
-      expect(extension?.value).toEqual(expect.any(Object));
-      expect(typeof extension?.value.matchUpsWon).toEqual('number');
-      expect(assignment.tally).toBeUndefined();
-    }
-  });
-});
-
-describe('BRIDGE mode — tally', () => {
-  it('writes tally to both the first-class attribute and the legacy extension', () => {
-    const { positionAssignments } = buildCompletedRRTournament(BRIDGE);
-    const dualWrites = positionAssignments.filter(
-      (pa: any) => pa.tally && findExtension({ element: pa, name: TALLY }).extension !== undefined,
-    );
-    expect(dualWrites.length).toBeGreaterThan(0);
-
-    for (const assignment of dualWrites) {
-      const { extension } = findExtension<TallyResult>({ element: assignment, name: TALLY });
-      expect(assignment.tally).toEqual(extension?.value);
-    }
-  });
-});
-
-describe('Read symmetry — firstClassOrExtension yields equivalent tallies in every mode', () => {
-  it.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('mode=%s', (mode) => {
-    const { positionAssignments } = buildCompletedRRTournament(mode);
-
+describe('stored round-robin tallies', () => {
+  it.each(['native', 'bridge', 'legacy'])('reads the finishing order from a %s assignment', (shape) => {
+    const { positionAssignments } = buildCompletedRRTournament();
     const collected = positionAssignments
       .map((assignment: any) => {
-        const tally = firstClassOrExtension({ element: assignment, attribute: 'tally', name: TALLY });
+        const { tally: storedTally, ...fields } = assignment;
+        const element = {
+          ...fields,
+          ...(shape === 'legacy' ? {} : { tally: storedTally }),
+          ...(shape === 'native' ? {} : { extensions: [{ name: TALLY, value: storedTally }] }),
+        };
+        const tally = firstClassOrExtension({ element, attribute: 'tally', name: TALLY });
         return tally
           ? {
               participantId: assignment.participantId,

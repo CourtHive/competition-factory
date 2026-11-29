@@ -1,7 +1,7 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { harvestScoringReduce } from '../kernel/harvestScoringReduce';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { getSchemaWriteMode } from '@Global/state/globalState';
 import { canonicalHash, canonicalObject } from './hash';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { setRandomSource } from '@Tools/prng';
@@ -159,7 +159,7 @@ export function scoringEngineScenario(args: ScoringScenarioArgs) {
     return {
       corpusVersion: 1,
       factoryVersion: factoryVersion(),
-      schemaWriteMode: getSchemaWriteMode(),
+      schemaWriteMode: NATIVE,
       canonicalization: 'RFC8785',
       scenarioId,
       source: { kind: 'authored', ref },

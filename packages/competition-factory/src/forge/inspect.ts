@@ -11,12 +11,12 @@
  * payload. Use `engine.getState()` for the full picture.
  */
 
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import {
   getAuditAuthorityServer,
   getDevContext,
   getSaveDrawDeletions,
-  getSchemaWriteMode,
   getTopics,
   getTournamentId,
   getTournamentRecords,
@@ -103,7 +103,7 @@ export function inspect(): EngineInspection {
 
   return {
     version: factoryVersion(),
-    schemaWriteMode: getSchemaWriteMode(),
+    schemaWriteMode: NATIVE,
     saveDrawDeletions: getSaveDrawDeletions(),
     auditAuthorityServer: getAuditAuthorityServer(),
     loaded: {
