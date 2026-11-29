@@ -1,3 +1,12 @@
+import {
+  settleRederivedDoubleExit,
+  settleRederivedDoubleExits,
+} from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
+import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import { drawPositionRemovals } from '@Mutate/matchUps/drawPositions/positionClear';
+import { onlyThisCarry, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
+import { refuseNonForwardAdvance } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { producingDoubleExit } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
 import { carriedEntryAt, bringCarryHome } from '@Mutate/matchUps/drawPositions/carryHome';
@@ -206,8 +215,60 @@ it('identifies a straight double-exit arrival from one carried side only', () =>
 
 it('settles no stale origins in an absent draw or a draw without matches', () => {
   expect(reconcileStaleExitOrigins({})).toBeUndefined();
+  expect(reconcileCarriesPastByes({})).toBeUndefined();
   const draw: DrawDefinition = { drawId: 'unpopulated', structures: [{ structureId: 'empty', matchUps: [] }] };
   const before = structuredClone(draw);
   expect(reconcileStaleExitOrigins({ drawDefinition: draw })).toBeUndefined();
   expect(draw).toEqual(before);
+});
+
+it('settles only the uniquely seated live exit left after a double exit dissolves', () => {
+  const { drawDefinition, stored, source } = returnedLoser();
+  const args = { drawDefinition, matchUpId: stored.matchUpId };
+  const settle = () => settleRederivedDoubleExit(args);
+  expect(settleRederivedDoubleExit({ ...args, matchUpId: 'absent' })).toBeUndefined();
+  expect(settle()).toBeUndefined();
+  const receipt = {
+    sourceMatchUpId: source.matchUpId,
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: WALKOVER,
+  } as const;
+  stored.matchUpStatus = WALKOVER;
+  stored.sideExitProvenance = { [JSON.stringify(['winner', 'unknown', 'unknown'])]: receipt };
+  const unknown = structuredClone(drawDefinition);
+  expect(settle()).toBeUndefined();
+  expect(drawDefinition).toEqual(unknown);
+  stored.sideExitProvenance = { 1: receipt, 2: receipt };
+  const multiple = structuredClone(drawDefinition);
+  expect(
+    settleRederivedDoubleExits({ drawDefinition, doubleExitsBefore: new Set([stored.matchUpId]) }),
+  ).toBeUndefined();
+  expect(drawDefinition).toEqual(multiple);
+});
+
+it('a linked carry belongs to its historical source and the participant on the losing side', () => {
+  const { drawDefinition, source, stored, inContextDrawMatchUps, side, structure } = returnedLoser();
+  const receiver = defined(
+    inContextDrawMatchUps.find((m) => m.matchUpId === stored.matchUpId),
+    'linked receiver',
+  );
+  const participant = defined(
+    receiver.sides?.find((s) => s.sideNumber === side)?.participantId,
+    'returning participant',
+  );
+  expect(standingMatchUp(inContextDrawMatchUps, structure.structureId, participant)?.matchUpId).toBe(
+    receiver.matchUpId,
+  );
+  expect(standingMatchUp(undefined, structure.structureId, participant)).toBeUndefined();
+  expect(onlyThisCarry(receiver, participant, source.matchUpId)).toBe(true);
+  expect(onlyThisCarry(receiver, 'another-participant', source.matchUpId)).toBe(false);
+  expect(onlyThisCarry(receiver, participant, 'another-origin')).toBe(false);
+  const before = structuredClone(drawDefinition);
+  expect(drawPositionRemovals({ drawDefinition, structureId: 'absent-structure', drawPosition: 1 })).toEqual({
+    error: STRUCTURE_NOT_FOUND,
+  });
+  expect(() => refuseNonForwardAdvance(source, receiver.matchUpId, inContextDrawMatchUps)).not.toThrow();
+  expect(() => refuseNonForwardAdvance(source, 'absent', inContextDrawMatchUps)).not.toThrow();
+  expect(() => refuseNonForwardAdvance(source, source.matchUpId, inContextDrawMatchUps)).toThrow('same structure');
+  expect(drawDefinition).toEqual(before);
 });

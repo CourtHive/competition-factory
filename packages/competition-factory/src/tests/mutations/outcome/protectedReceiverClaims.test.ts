@@ -133,3 +133,23 @@ it('requires the carried mark on the intervening BYE to agree with the receiver'
     expect(mark.matchUpStatus).toBe(WALKOVER);
     mark.matchUpStatus = DEFAULTED;
   }));
+
+it('leaves a protected winner placement to the recorded write when a third feeder points to the same receiver', () =>
+  check(twoReceivers(), ({ at }) => {
+    const source = at('Main', 1, 4);
+    const receiver = at('Main', 2, 2);
+    expect(source.winnerMatchUpId).toBe(receiver.matchUpId);
+    const outsider = at('Main', 1, 5);
+    expect(outsider.winnerMatchUpId).not.toBe(receiver.matchUpId);
+    outsider.winnerMatchUpId = receiver.matchUpId;
+  }));
+
+it('leaves a protected placement untouched when the participant assignment no longer agrees with the feeder', () =>
+  check(twoReceivers(), ({ args, at }) => {
+    const source = at('Main', 1, 4);
+    const winner = source.sides!.find((side) => side.sideNumber === args.request.winningSide)!;
+    const structure = args.drawDefinition.structures!.find((s) => s.structureId === source.structureId)!;
+    const assigned = structure.positionAssignments!.find((a) => a.drawPosition === winner.drawPosition)!;
+    expect(assigned.participantId).toBe(winner.participantId);
+    assigned.participantId = 'someone-else';
+  }));

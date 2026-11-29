@@ -1,3 +1,7 @@
+import { pendingRelayedWinner } from '@Mutate/matchUps/outcome/plan/unwindSeats';
+import { unwoundPath } from '@Mutate/matchUps/outcome/plan/unwindPath';
+import { givenWinnerReason } from '@Mutate/matchUps/outcome/plan/givenWinner';
+import { refreshedArrivalOps } from '@Mutate/matchUps/outcome/plan/exitCorrections';
 import {
   plannedWinnerReceipt,
   producedTarget,
@@ -9,7 +13,7 @@ import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls'
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { planWrite } from '@Mutate/matchUps/outcome/write';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -113,4 +117,77 @@ it('keys the pending exit to its winner feeder and declines a receiver that alre
   delete target.entry.sideExitProvenance;
   target.entry.winningSide = target.awardedSide;
   expect(producedTargetReason(view, source, target, true)).toBe(false);
+});
+
+it('refreshes the verified incoming winner receipt and avoids using a mismatched or missing stored origin', () => {
+  const args = firstRoundCarry();
+  const { view, request, write, drawDefinition } = args;
+  const source = defined(
+    view.inContextDrawMatchUps?.find((m) => m.matchUpId === request.matchUpId),
+    'source',
+  );
+  const target = defined(producedTarget(view, source, DOUBLE_WALKOVER), 'winner landing');
+  const { entry, fedSide } = target;
+  const stored = defined(
+    getMatchUpsMap({ drawDefinition }).drawMatchUps.find((m) => m.matchUpId === entry.matchUpId),
+    'raw landing',
+  );
+  const receipt = { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED } as const;
+  const key = JSON.stringify(['winner', source.structureId, source.matchUpId]);
+  view.existing.matchUpStatus = COMPLETED;
+  entry.sideExitProvenance = { [fedSide]: receipt };
+  stored.sideExitProvenance = { [key]: receipt };
+  expect(view.retainedReceiptKey?.(entry, fedSide)).toBe(key);
+  const route = 'apply-values' as const;
+  const refresh = () => refreshedArrivalOps({ ...args, route });
+  expect(refresh()).toContainEqual({
+    op: 'mergeSideExitProvenance',
+    matchUpId: entry.matchUpId,
+    provenance: { [key]: { ...receipt, previousMatchUpStatus: write.matchUpStatus } },
+    announcedAs: 'refreshArrivals',
+  });
+  expect(refreshedArrivalOps({ ...args, route, write: undefined })).toEqual([]);
+  stored.sideExitProvenance = { [fedSide]: receipt };
+  expect(view.retainedReceiptKey?.(entry, fedSide)).toBeUndefined();
+  stored.sideExitProvenance = { [key]: { ...receipt, sourceMatchUpId: 'other' } };
+  expect(refresh()).toBeUndefined();
+  stored.sideExitProvenance = { [key]: { ...receipt, previousMatchUpStatus: TO_BE_PLAYED } };
+  expect(refresh()).toBeUndefined();
+  expect(view.retainedReceiptKey?.({ ...entry, matchUpId: 'unknown' }, fedSide)).toBeUndefined();
+});
+
+it('keeps a pending relayed exit only when the intervening BYE still records that double exit', () => {
+  const { view, request, drawDefinition } = firstRoundCarry();
+  const source = defined(
+    view.inContextDrawMatchUps?.find((entry) => entry.matchUpId === request.matchUpId),
+    'source',
+  );
+  const relay = defined(
+    view.inContextDrawMatchUps?.find((entry) => entry.matchUpId === source.winnerMatchUpId),
+    'winner relay',
+  );
+  const finalId = defined(relay.winnerMatchUpId, 'next round');
+  const receipt = {
+    sourceMatchUpId: source.matchUpId,
+    previousMatchUpStatus: DOUBLE_WALKOVER,
+    matchUpStatus: WALKOVER,
+  } as const;
+  const rederived = { matchUpStatus: WALKOVER, provenance: { 1: receipt } } as const;
+  source.matchUpStatus = DOUBLE_WALKOVER;
+  relay.matchUpStatus = BYE;
+  delete relay.sideExitProvenance;
+  expect(pendingRelayedWinner(view, finalId, rederived)).toBe(false);
+  relay.sideExitProvenance = { 1: { ...receipt, sourceMatchUpId: 'other' } };
+  expect(pendingRelayedWinner(view, finalId, rederived)).toBe(false);
+  relay.sideExitProvenance = { 1: receipt };
+  expect(pendingRelayedWinner(view, finalId, rederived)).toBe(true);
+  expect(pendingRelayedWinner(view, source.matchUpId, rederived)).toBe(false);
+  expect(unwoundPath(view, 'unknown-source', drawDefinition)).toBeUndefined();
+});
+
+it('does not direct a winner when the write has none or the score has not been decided', () => {
+  const args = firstRoundCarry();
+  expect(givenWinnerReason({ ...args, write: undefined })).toBe('exit');
+  expect(givenWinnerReason({ ...args, write: { ...args.write, winningSide: undefined } })).toBe('exit');
+  expect(givenWinnerReason({ ...args, write: { ...args.write, matchUpStatus: TO_BE_PLAYED } })).toBe('exit');
 });
