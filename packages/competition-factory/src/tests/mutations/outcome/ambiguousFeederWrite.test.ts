@@ -1,0 +1,80 @@
+import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
+import { captureNotices } from '../notifications/noticeConformance/harness';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
+import engine from '@Engines/syncEngine';
+import { afterEach, expect, it } from 'vitest';
+
+const originalMode = getOutcomePipeline();
+afterEach(() => {
+  engine.reset();
+  setOutcomePipeline(originalMode);
+});
+
+function bracket(competing: boolean, legacySource = false) {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    nonRandom: 7129,
+    drawProfiles: [{ drawSize: 8, participantsCount: 8 }],
+  });
+  const event = defined(tournamentRecord.events, 'events')[0];
+  const draw = defined(event.drawDefinitions, 'draws')[0];
+  const structure = defined(draw.structures, 'structures')[0];
+  const matches = defined(matchUpsOf(structure), 'matches');
+  const at = (round: number, position: number) =>
+    defined(
+      matches.find((m) => m.roundNumber === round && m.roundPosition === position),
+      'match',
+    );
+  const source = at(1, 1);
+  const receiver = at(2, 1);
+  if (competing) {
+    at(1, 3).winnerMatchUpId = receiver.matchUpId;
+    if (legacySource) {
+      const other = at(1, 4);
+      const previous = { 2: { sourceMatchUpId: other.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER } } as const;
+      other.sideExitProvenance = previous;
+      source.sideExitProvenance = structuredClone(previous);
+    }
+  }
+  engine.setState(tournamentRecord);
+  const { matchUps } = engine.allDrawMatchUps({ drawId: draw.drawId, inContext: true });
+  const donors = matchUps?.filter((m) => m.winnerMatchUpId === receiver.matchUpId).map((m) => m.roundPosition);
+  expect(donors).toEqual(competing ? [1, 2, 3] : [1, 2]);
+  const params = {
+    drawId: draw.drawId,
+    matchUpId: source.matchUpId,
+    propagateExitStatus: true,
+    outcome: { matchUpStatus: DOUBLE_WALKOVER },
+  };
+  return { params, receiver, structureId: structure.structureId };
+}
+
+it('saves the delivering feeder when two winners are paired', () => {
+  const { params, receiver, structureId } = bracket(false);
+  expect(engine.setMatchUpStatus(params).success).toBe(true);
+  const record = engine.getTournament().tournamentRecord;
+  const draw = defined(defined(record.events, 'events')[0].drawDefinitions, 'draws')[0];
+  const stored = matchUpsOf(defined(draw.structures, 'structures')[0])?.find((m) => m.matchUpId === receiver.matchUpId);
+  expect(Object.keys(stored?.sideExitProvenance ?? {})).toEqual([
+    JSON.stringify(['winner', structureId, params.matchUpId]),
+  ]);
+});
+
+it.each((['v1', 'v2', 'differential'] as const).flatMap((mode) => [false, true].map((force) => ({ mode, force }))))(
+  'refuses three competing winner feeders atomically in $mode (force $force)',
+  ({ mode, force }) => {
+    setOutcomePipeline(mode);
+    const { params } = bracket(true, force);
+    const before = structuredClone(engine.getTournament().tournamentRecord);
+    const notices = captureNotices(() => {
+      const result = engine.setMatchUpStatus({ ...params, force });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(result.info).toContain('receiving feeder');
+    });
+    expect(notices).toEqual([]);
+    expect(engine.getTournament().tournamentRecord).toEqual(before);
+  },
+);

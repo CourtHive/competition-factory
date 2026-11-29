@@ -1,12 +1,15 @@
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
-import { unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { cloneState } from '@Tools/cloneState';
+import { unverifiedFeederRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { announceGoesTo, setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
-import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
@@ -368,6 +371,24 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     matchUpsMap,
     params,
   };
+  // A direct fallback has no op list to check. Inspect its writes on a draft before releasing the live call;
+  // a refusal issued by scoring itself keeps its usual dispatch and notice semantics.
+  if (params.force !== true) {
+    const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
+    const before = readBefore(copy.drawDefinition);
+    const preview = withDraftWrites(() =>
+      withoutSettleTelemetry(() => draws.record(() => instants.record(() => writeOnCopy(copy)))),
+    );
+    if (preview?.success) {
+      const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
+      for (const changed of changedMatchUps(copy.drawDefinition, before)) {
+        const refusal =
+          unmigratedProvenanceRefusal(originals.get(changed.matchUpId)) ??
+          unverifiedFeederRefusal(changed.sideExitProvenance);
+        if (refusal) return decorateResult({ result: refusal, stack });
+      }
+    }
+  }
   return draws.replay(() => instants.replay(() => (v2.runV1 ? v2.runV1(() => runV1(stored)) : runV1(stored))));
 
   /**

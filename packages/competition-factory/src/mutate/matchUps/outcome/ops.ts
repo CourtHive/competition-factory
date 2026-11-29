@@ -988,8 +988,8 @@ export function applyOutcomeOps(
   effects: Omit<FoldContext, 'stampedBefore'> = {},
 ): Folded {
   const index = indexDraw(drawDefinition);
-  if (effects.refuseUnmigrated) {
-    const refusal = plannedProvenanceRefusal(ops, index.matchUps);
+  if (effects.refuseUnmigrated !== undefined) {
+    const refusal = plannedProvenanceRefusal(ops, index.matchUps, effects.refuseUnmigrated);
     if (refusal) return { error: refusal.info };
   }
   const context: FoldContext = {

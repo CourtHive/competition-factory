@@ -1,4 +1,4 @@
-import { unmigratedProvenanceRefusal } from '../provenanceWrite';
+import { unmigratedProvenanceRefusal, unverifiedFeederRefusal } from '../provenanceWrite';
 import {
   drawMatchUps,
   drawStructures,
@@ -91,7 +91,7 @@ export function planUnit<T extends PlacementRecords>({
   matchUpId?: string;
   run: UnitRun<T>;
   returnStoredObjects?: boolean;
-  checkWrittenReceipts?: boolean;
+  checkWrittenReceipts?: 'all' | 'new';
 }) {
   const stampedBefore = stampedInThisCall(records.drawDefinition);
   const draws = replayedDraws();
@@ -126,9 +126,14 @@ export function planUnit<T extends PlacementRecords>({
       if (!ran) return undefined;
       if (ran.error) return { refused: returnStoredObjects ? refusedOnStored(ran, originals) : ran };
       if (checkWrittenReceipts) {
-        const stored = new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]));
+        const stored =
+          checkWrittenReceipts === 'all'
+            ? new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]))
+            : undefined;
         for (const changed of changedMatchUps(drawDefinition, before)) {
-          const refusal = unmigratedProvenanceRefusal(stored.get(changed.matchUpId));
+          const refusal =
+            unmigratedProvenanceRefusal(stored?.get(changed.matchUpId)) ??
+            unverifiedFeederRefusal(changed.sideExitProvenance);
           if (refusal) return { refused: refusal };
         }
       }

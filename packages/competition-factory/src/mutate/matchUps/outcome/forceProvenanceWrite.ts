@@ -31,6 +31,7 @@ export function forceProvenanceWrite<T extends PlacementRecords>({
 }) {
   const planned = planUnit({
     returnStoredObjects: true,
+    checkWrittenReceipts: 'new',
     records,
     matchUpId,
     run: (target) => {

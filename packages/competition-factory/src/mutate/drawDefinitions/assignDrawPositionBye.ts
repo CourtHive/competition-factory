@@ -50,7 +50,7 @@ function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
   const planned = planUnit({
     records: params,
     run: placeDrawPositionBye,
-    checkWrittenReceipts: true,
+    checkWrittenReceipts: 'all',
     returnStoredObjects: true,
   });
   return 'refused' in planned ? planned.refused : applyUnit(planned);
