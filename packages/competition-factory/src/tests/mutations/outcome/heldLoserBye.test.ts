@@ -1,3 +1,4 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import * as claims from '@Mutate/matchUps/outcome/plan/unchangedExitClaims';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
@@ -68,11 +69,12 @@ it.each(['off', 'policyoff'])('preserves both advances and the played walkover a
 it('withdraws the source carry on the intervening BYE while the independent walkover survives', () => {
   const call = scoredRetirement();
   const { source, bye, award } = seats(call.prepared);
+  const key = fixtureFeederKey(call.prepared, bye, 'loser', 'Main', 1, 2);
   bye.sideExitProvenance = {
-    2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
+    [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
   };
   const after = seats(compareHeldClaims(call, false));
-  expect(after.bye.sideExitProvenance?.[2]).toBeUndefined();
+  expect(after.bye.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.award).toEqual(award);
   expect(after.receiver.drawPositions).toEqual([3]);
 });
@@ -89,11 +91,12 @@ it('repairs the missing earned position on the compatibility route', () => {
 it('retracts the walkover and its advancement when the standing loss came from this source', () => {
   const call = scoredRetirement();
   const { source, award } = seats(call.prepared);
+  const key = fixtureFeederKey(call.prepared, award, 'winner', 'Backdraw', 1, 2);
   award.sideExitProvenance = {
-    2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
+    [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
   };
   const after = seats(compareHeldClaims(call, false));
-  expect(after.award.sideExitProvenance?.[2]).toBeUndefined();
+  expect(after.award.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.award.winningSide).toBeUndefined();
   expect(after.receiver.drawPositions).toEqual([]);
 });

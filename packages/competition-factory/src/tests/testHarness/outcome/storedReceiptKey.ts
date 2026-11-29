@@ -18,3 +18,26 @@ export function storedReceiptKey(tournamentRecord: Tournament, receiver: MatchUp
   expect(JSON.parse(keys[0])[0]).toMatch(/^(winner|loser)$/);
   return keys[0];
 }
+
+/** The test's declared incoming edge, independently checked against the draw's public topology. */
+export function fixtureFeederKey(
+  tournamentRecord: Tournament,
+  receiver: MatchUp,
+  kind: 'winner' | 'loser',
+  structureName: string,
+  roundNumber: number,
+  roundPosition: number,
+) {
+  const event = tournamentRecord.events![0];
+  const drawDefinition = event.drawDefinitions![0];
+  const { matchUps } = allDrawMatchUps({ tournamentRecord, drawDefinition, event, inContext: true });
+  const feeder = matchUps?.find(
+    (m) =>
+      !m.collectionId &&
+      m.structureName === structureName &&
+      m.roundNumber === roundNumber &&
+      m.roundPosition === roundPosition,
+  );
+  expect(feeder?.[kind === 'winner' ? 'winnerMatchUpId' : 'loserMatchUpId']).toBe(receiver.matchUpId);
+  return JSON.stringify([kind, feeder!.structureId, feeder!.matchUpId]);
+}

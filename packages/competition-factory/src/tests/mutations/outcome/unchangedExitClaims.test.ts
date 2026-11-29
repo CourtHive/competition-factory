@@ -1,3 +1,4 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
@@ -88,21 +89,23 @@ it('withdraws a source-owned carry from the linked loser seat on the compatibili
   const call = scoredRetirement();
   const { source, loser } = seats(call.prepared);
   loser.matchUpStatus = WALKOVER;
+  const key = fixtureFeederKey(call.prepared, loser, 'loser', 'Main', 2, 2);
   loser.sideExitProvenance = {
-    1: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
+    [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
   };
   const after = compare(call, false);
-  expect(after.loser.sideExitProvenance?.[1]).toBeUndefined();
+  expect(after.loser.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.loser.winningSide).toBeUndefined();
 });
 
 it('refreshes a further arrival from the source while the two immediate seats still stand', () => {
   const call = scoredRetirement();
   const { source, onward } = seats(call.prepared);
-  onward.sideExitProvenance = { 1: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED } };
+  const key = fixtureFeederKey(call.prepared, onward, 'winner', 'Consolation', 2, 2);
+  onward.sideExitProvenance = { [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED } };
   const after = compare(call, false);
   expect(after.loser.matchUpStatus).toBe(COMPLETED);
-  expect(after.onward.sideExitProvenance?.[1]).toEqual({
+  expect(after.onward.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     previousMatchUpStatus: RETIRED,
   });
