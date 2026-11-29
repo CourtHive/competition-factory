@@ -1,0 +1,298 @@
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { resetDrawDefinition } from '@Mutate/drawDefinitions/resetDrawDefinition';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { getProvider } from '@Global/state/globalState';
+import { canonicalJson } from '@Tools/canonicalJson';
+import { isAnyExit } from '@Validators/isExit';
+
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import {
+  COMPASS,
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+  ROUND_ROBIN,
+  SINGLE_ELIMINATION,
+  VOLUNTARY_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
+
+type Directive = {
+  method: 'setMatchUpStatus';
+  params: {
+    drawId: string;
+    matchUpId: string;
+    outcome: MatchUpOutcome;
+    matchUpFormat?: string;
+    propagateExitStatus: boolean;
+  };
+};
+type Unresolved = { status: 'unresolved'; reason: string; matchUpId?: string; detail?: string };
+export type DrawRebuildResult =
+  { status: 'candidate'; drawDefinition: DrawDefinition; directives: Directive[] } | Unresolved;
+
+const unresolved = (reason: string, matchUpId?: string, detail?: string): Unresolved => ({
+  status: 'unresolved',
+  reason,
+  matchUpId,
+  detail,
+});
+const supported = new Set<string>([
+  SINGLE_ELIMINATION,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+  COMPASS,
+  FEED_IN_CHAMPIONSHIP,
+  DOUBLE_ELIMINATION,
+  ROUND_ROBIN,
+]);
+
+function structures(draw: DrawDefinition): Structure[] {
+  return (draw.structures ?? []).flatMap(function visit(s): Structure[] {
+    return [s, ...(structuresOf(s) ?? []).flatMap(visit)];
+  });
+}
+
+function matches(draw: DrawDefinition) {
+  return structures(draw).flatMap((s) => matchUpsOf(s) ?? []);
+}
+
+function uniqueIds(ids: string[]) {
+  return ids.every((id) => typeof id === 'string' && !!id) && new Set(ids).size === ids.length;
+}
+
+function inspectAssignments(structure: Structure) {
+  const items = matchUpsOf(structure);
+  if (!items?.length) return undefined;
+  const positions = positionAssignmentsOf(structure);
+  if (!positions?.length) return unresolved('missing-position-assignments', items[0].matchUpId);
+  const occupied = positions.flatMap((a) => (a.participantId ? [a.participantId] : []));
+  const seats = positions.map((a) => a.drawPosition);
+  if (!uniqueIds(occupied) || new Set(seats).size !== seats.length || seats.some((n) => !Number.isInteger(n) || n < 1))
+    return unresolved('ambiguous-position-assignments', items[0].matchUpId);
+  return undefined;
+}
+
+function inspect(draw: DrawDefinition) {
+  if (!draw?.drawId || !draw.structures?.length) return unresolved('invalid-draw');
+  if (!supported.has(draw.drawType ?? '') || draw.matchUps?.length || draw.tieFormat || draw.matchUpType === 'TEAM')
+    return unresolved('unsupported-draw');
+  const all = structures(draw);
+  if (!uniqueIds(all.map((s) => s.structureId))) return unresolved('invalid-structure-ids');
+  if (all.some((s) => s.stage === VOLUNTARY_CONSOLATION || s.tieFormat || s.matchUpType === 'TEAM'))
+    return unresolved('unsupported-structure');
+  const list = matches(draw);
+  if (!list.length || !uniqueIds(list.map((m) => m.matchUpId))) return unresolved('invalid-match-ids');
+  const ids = new Set(list.map((m) => m.matchUpId));
+  for (const m of list) {
+    if (m.tieMatchUps?.length || m.matchUpType === 'TEAM') return unresolved('unsupported-team-match', m.matchUpId);
+    if ([m.winnerMatchUpId, m.loserMatchUpId].some((id) => id && !ids.has(id)))
+      return unresolved('missing-feeder-target', m.matchUpId);
+  }
+  for (const structure of all) {
+    const invalid = inspectAssignments(structure);
+    if (invalid) return invalid;
+  }
+  return undefined;
+}
+
+function outcome(m: MatchUp): MatchUpOutcome {
+  const score = m.score;
+  const hasScore =
+    score &&
+    (score.scoreStringSide1 ||
+      score.scoreStringSide2 ||
+      score.sets?.length ||
+      score.side1PointScore !== undefined ||
+      score.side2PointScore !== undefined);
+  return {
+    matchUpStatus: m.matchUpStatus ?? TO_BE_PLAYED,
+    winningSide: m.winningSide,
+    score: hasScore ? score : undefined,
+    matchUpStatusCode: m.matchUpStatusCode,
+    sideStatusCodes: m.sideStatusCodes,
+  };
+}
+
+// Plain JSON is the ingest boundary. A missing optional member and an explicit undefined serialize identically.
+function same(a: unknown, b: unknown) {
+  return a === b || canonicalJson(a ?? null) === canonicalJson(b ?? null);
+}
+
+function viewOf(drawDefinition: DrawDefinition, event: Event, tournamentRecord: Tournament) {
+  const { matchUps } = getAllDrawMatchUps({
+    drawDefinition,
+    event,
+    tournamentRecord,
+    inContext: true,
+    afterRecoveryTimes: false,
+  });
+  const bindings = new Map(
+    structures(drawDefinition).map((s) => [
+      s.structureId,
+      new Map((positionAssignmentsOf(s) ?? []).map((a) => [a.drawPosition, a.participantId])),
+    ]),
+  );
+  const result = new Map<string, (string | undefined)[]>();
+  for (const m of matchUps ?? []) {
+    const byPosition = bindings.get(m.structureId ?? '');
+    const sides = [1, 2].map((n) => m.sides?.find((side) => side.sideNumber === n));
+    // Imported records may already name a participant on a stored side. That name alone cannot establish
+    // that replay delivered the participant to this seat.
+    if (
+      sides.some(
+        (s) =>
+          s?.participantId &&
+          (!s.drawPosition ||
+            !m.drawPositions?.includes(s.drawPosition) ||
+            byPosition?.get(s.drawPosition) !== s.participantId),
+      )
+    )
+      continue;
+    result.set(
+      m.matchUpId,
+      sides.map((s) => s?.participantId),
+    );
+  }
+  return result;
+}
+
+function assignments(draw: DrawDefinition) {
+  return structures(draw).map((s) =>
+    (positionAssignmentsOf(s) ?? []).map((a) => [
+      a.drawPosition,
+      a.participantId,
+      a.bye,
+      a.byeFromPropagation,
+      a.qualifier,
+      a.disableLinks,
+      a.declinedParticipantId,
+      a.declinedMatchUpId,
+    ]),
+  );
+}
+
+function scoredAt(m: MatchUp) {
+  const value = Date.parse(m.schedule?.scoredTime ?? '');
+  return Number.isFinite(value) ? value : Infinity;
+}
+
+function replayContext(draw: DrawDefinition) {
+  const event: Event = { eventId: 'rebuild-event', eventType: draw.matchUpType, drawDefinitions: [draw] };
+  const participants = new Set(
+    structures(draw).flatMap((s) => (positionAssignmentsOf(s) ?? []).flatMap((a) => a.participantId ?? [])),
+  );
+  const tournamentRecord: Tournament = {
+    tournamentId: 'rebuild-tournament',
+    events: [event],
+    participants: [...participants].map((participantId) => ({
+      participantId,
+      participantType: draw.matchUpType === 'DOUBLES' ? 'PAIR' : 'INDIVIDUAL',
+    })),
+  };
+  return { drawDefinition: draw, event, tournamentRecord };
+}
+
+function replay(snapshot: DrawDefinition, propagateExitStatus: boolean): DrawRebuildResult {
+  const draw = structuredClone(snapshot);
+  draw.extensions ??= [];
+  const context = replayContext(draw);
+  const { event, tournamentRecord } = context;
+  const originals = matches(snapshot);
+  const expectedSides = viewOf(draw, event, tournamentRecord);
+  if (expectedSides.size !== originals.length) return unresolved('incomplete-match-view');
+  for (const match of matches(draw)) delete match.sideExitProvenance;
+  const reset = resetDrawDefinition({ ...context, removeAssignments: false, removeScheduling: false });
+  if (reset.error) return unresolved('reset-refused');
+  if (structures(draw).some((s) => positionAssignmentsOf(s)?.some((a) => a.bye && a.byeFromPropagation)))
+    return unresolved('reset-retained-propagated-bye');
+  const working = new Map(matches(draw).map((m) => [m.matchUpId, m]));
+  for (const m of originals) {
+    const current = working.get(m.matchUpId);
+    if (!current) return unresolved('reset-removed-match', m.matchUpId);
+    // A per-match scoring format can differ from its draw, including on an unplayed match.
+    current.matchUpFormat = m.matchUpFormat;
+    delete current.sideStatusCodes;
+    delete current.matchUpStatusCode;
+  }
+  const ordered = originals.toSorted((a, b) => scoredAt(a) - scoredAt(b) || a.matchUpId.localeCompare(b.matchUpId));
+  const pending = new Set(
+    ordered.filter((m) => m.matchUpStatus !== BYE && !same(outcome(m), { matchUpStatus: TO_BE_PLAYED })),
+  );
+  const directives: Directive[] = [];
+  while (pending.size) {
+    const sides = viewOf(draw, event, tournamentRecord);
+    const waitingForFeeder = new Set([...pending].flatMap((m) => [m.winnerMatchUpId, m.loserMatchUpId]));
+    const next = [...pending].find((m) => {
+      if (waitingForFeeder.has(m.matchUpId)) return false;
+      if (same(outcome(m), outcome(working.get(m.matchUpId)!))) return true;
+      const expected = expectedSides.get(m.matchUpId)!;
+      return expected.every(Boolean) && same(expected, sides.get(m.matchUpId));
+    });
+    if (!next) return unresolved('no-ready-result', [...pending][0].matchUpId);
+    pending.delete(next);
+    if (same(outcome(next), outcome(working.get(next.matchUpId)!))) continue; // already produced by a feeder
+    const params = {
+      drawId: draw.drawId,
+      matchUpId: next.matchUpId,
+      outcome: structuredClone(outcome(next)),
+      matchUpFormat: next.matchUpFormat,
+      propagateExitStatus,
+    };
+    const result = setMatchUpStatus({ ...context, ...params });
+    if (result.error) return unresolved('outcome-refused', next.matchUpId, result.error.code);
+    directives.push({ method: 'setMatchUpStatus', params });
+  }
+
+  if (!same(assignments(snapshot), assignments(draw))) return unresolved('assignment-mismatch');
+  const sides = viewOf(draw, event, tournamentRecord);
+  const output = structuredClone(snapshot);
+  for (const original of matches(output)) {
+    const id = original.matchUpId;
+    const replayed = working.get(id)!;
+    if (
+      !same(outcome(original), outcome(replayed)) ||
+      !same(original.drawPositions ?? [], replayed.drawPositions ?? []) ||
+      !same(expectedSides.get(id), sides.get(id))
+    )
+      return unresolved('result-mismatch', id);
+    const receipts = new Map(Object.entries(replayed.sideExitProvenance ?? {}));
+    if (Object.entries(original.sideExitProvenance ?? {}).some(([key, value]) => !same(value, receipts.get(key))))
+      return unresolved('existing-provenance-conflict', id);
+    if (replayed.sideExitProvenance) original.sideExitProvenance = structuredClone(replayed.sideExitProvenance);
+  }
+  return { status: 'candidate', drawDefinition: output, directives };
+}
+
+/**
+ * Reconstruct a possible progression from a single stored draw. A candidate reproduces the observed sporting
+ * state under the given draw's policies and Factory defaults. Its commands describe one reconstruction.
+ * A detached copy of the snapshot owns every annotation, including attributes unknown to this Factory version.
+ */
+export function rebuildDrawDefinition(drawDefinition: DrawDefinition): DrawRebuildResult {
+  try {
+    const invalid = inspect(drawDefinition);
+    if (invalid) return invalid;
+    const provider = getProvider();
+    if (!provider.runWithInstanceState) return unresolved('isolated-state-unavailable');
+    const parent = provider.getTournamentRecords();
+    const attempt = (propagate: boolean): DrawRebuildResult =>
+      provider.runWithInstanceState!(() => {
+        if (provider.getTournamentRecords() === parent) return unresolved('isolated-state-unavailable');
+        provider.disableNotifications();
+        return replay(drawDefinition, propagate);
+      });
+    const normal = attempt(false);
+    if (!matches(drawDefinition).some((m) => isAnyExit(m.matchUpStatus))) return normal;
+    const propagated = attempt(true);
+    if (normal.status === 'unresolved') return propagated.status === 'candidate' ? propagated : normal;
+    if (propagated.status === 'candidate' && !same(normal.drawDefinition, propagated.drawDefinition))
+      return unresolved('ambiguous-exit-origin');
+    return normal;
+  } catch (error) {
+    return unresolved('rebuild-error', undefined, error instanceof Error ? error.message : String(error));
+  }
+}
