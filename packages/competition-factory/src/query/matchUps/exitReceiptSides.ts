@@ -1,6 +1,6 @@
 import { getDrawPositionSides } from '@Query/matchUps/getDrawPositionSides';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
-import { getRoundLinks, getTargetLink } from '@Query/drawDefinition/linkGetter';
+import { getRoundLinks } from '@Query/drawDefinition/linkGetter';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { findStructure } from '@Acquire/findStructure';
@@ -112,9 +112,17 @@ function linkedSide(key: string, target: HydratedMatchUp, structure: Structure, 
     structureId: edge.structureId,
     roundNumber: feeder.roundNumber,
   }).links?.source;
-  const link = source && getTargetLink({ source, linkType: 'LOSER' });
-  if (!link || 'error' in link || !fixedLoserLink(link, true) || link.target.structureId !== structure.structureId)
-    return undefined;
+  // A stored receipt witnesses an admitted FIRST_MATCHUP placement. The general target getter
+  // selects unconditional links unless a condition is supplied, which loses this seat on readback.
+  const candidates = source?.filter(
+    (link) =>
+      link?.linkType === 'LOSER' &&
+      link.source?.roundNumber === feeder.roundNumber &&
+      link.target?.structureId === structure.structureId &&
+      link.target.roundNumber === target.roundNumber,
+  );
+  if (candidates?.length !== 1 || !fixedLoserLink(candidates[0], true)) return undefined;
+  const [link] = candidates;
   const members = matchUpsOf(structure) ?? [];
   const round = members.filter((member) => member.roundNumber === target.roundNumber);
   const withContext = (member: MatchUp): HydratedMatchUp =>

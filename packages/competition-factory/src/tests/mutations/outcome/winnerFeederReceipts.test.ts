@@ -1,3 +1,4 @@
+import { dropStaleStatusReasons, dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { withdrawArrivalsByResult } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import {
   refreshArrivalsFrom,
@@ -157,6 +158,45 @@ it('one actual advancing feeder keeps its key through an empty, singly occupied,
   expect(ambiguous.sideExitProvenance).toBe(stored);
 });
 
+it('a final reached by a unique winner link keeps the external feeder distinct from the domestic winner', () => {
+  const final = {
+    ...receiver,
+    feedRound: true,
+    roundNumber: 4,
+    roundPosition: 1,
+    drawPositions: [8, 21],
+  };
+  const domestic = { ...feeder, roundNumber: 3, roundPosition: 1 };
+  const external = { ...other, structureId: 'Backdraw', roundNumber: 5, roundPosition: 1 };
+  const destination: Structure = { structureId: final.structureId, matchUps: [domestic, final] };
+  const source: Structure = { structureId: external.structureId, matchUps: [external] };
+  const link: DrawLink = {
+    linkType: 'WINNER',
+    source: { structureId: source.structureId, roundNumber: 5 },
+    target: { structureId: destination.structureId, roundNumber: 4, feedProfile: 'TOP_DOWN' },
+  };
+  const key = JSON.stringify(['winner', source.structureId, external.matchUpId]);
+  const drawDefinition = { drawId: 'draw', structures: [source, destination], links: [link] };
+  const keyed = keyWinnerFeederReceipt({
+    drawDefinition,
+    structure: destination,
+    receiver: final,
+    feeder: external,
+    provenance: { 1: receipt },
+    sideNumber: 1,
+  });
+  expect(keyed).toEqual({ [key]: receipt });
+  const target = { ...final, sideExitProvenance: keyed };
+  projectExitReceiptSides(target, destination, drawDefinition);
+  expect(target.sideExitProvenance).toEqual({ 1: receipt });
+
+  for (const links of [[], [link, link], [{ ...link, linkCondition: 'conditional' }]]) {
+    const unresolved = { ...final, sideExitProvenance: keyed };
+    projectExitReceiptSides(unresolved, destination, { ...drawDefinition, links });
+    expect(unresolved.sideExitProvenance).toEqual({ [key]: receipt });
+  }
+});
+
 it('a pair of winner edges cannot assign a receipt to two occupied seats from one feeder or to unrelated occupants', () => {
   const key = JSON.stringify(['winner', feeder.structureId, feeder.matchUpId]);
   const stored = { [key]: receipt };
@@ -223,6 +263,41 @@ function prepareLinkedDraw(drawId: string) {
       'matchUp',
     );
 }
+
+it('a BYE and a pending exit keep the reason for the qualified side that still carries an exit', () => {
+  const drawId = 'qualified-reasons';
+  const at = prepareLinkedDraw(drawId);
+  const donor = at('Main', 1, 3);
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: donor.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: DOUBLE_WALKOVER },
+    }).success,
+  ).toBe(true);
+  const receiver = at('Main', 2, 2);
+  const draw = defined(engine.getEvent({ drawId }).drawDefinition, 'draw');
+  const owner = defined(
+    draw.structures?.find((candidate) => candidate.structureId === receiver.structureId),
+    'structure',
+  );
+  const raw = defined(
+    matchUpsOf(owner)?.find((candidate) => candidate.matchUpId === receiver.matchUpId),
+    'receiver',
+  );
+  const side = [1, 2].find((number) => receiver.sideExitProvenance?.[number]?.matchUpStatus === WALKOVER);
+  expect(side).toBeDefined();
+  expect(raw.sideExitProvenance?.[JSON.stringify(['winner', donor.structureId, donor.matchUpId])]).toBeDefined();
+  for (const status of [BYE, WALKOVER] as const) {
+    raw.matchUpStatus = status;
+    delete raw.winningSide;
+    raw.sideStatusCodes = { 1: 'DM', 2: 'WD' };
+    if (status === BYE) dropStaleStatusReasons(raw, draw);
+    else dropWithdrawnExitReasons(raw, draw, owner.structureId);
+    expect(raw.sideStatusCodes).toEqual(side === 1 ? { 1: 'DM' } : { 2: 'WD' });
+  }
+});
 
 it('the direct loser of Main 1/16 is stored and projected onto the verified first-round consolation seat', () => {
   const drawId = 'linked-first-round-receipt';
@@ -557,6 +632,11 @@ it('a first-match loser carried past a BYE records both the admitted loser edge 
     );
     const receipt = { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: status, matchUpStatus: status };
     expect(stored?.find((m) => m.matchUpId === relay.matchUpId)?.sideExitProvenance).toEqual({ [loserKey]: receipt });
+    const seated = defined(
+      all().find((m) => m.matchUpId === relay.matchUpId),
+      'linked receiver',
+    );
+    expect(seated.sideExitProvenance).toEqual({ 1: receipt });
     expect(stored?.find((m) => m.matchUpId === onward.matchUpId)?.sideExitProvenance).toEqual({ [relayKey]: receipt });
   }
 });
@@ -681,6 +761,20 @@ it('a cold linked receipt resolves through its actual donor even when its record
   const publicMatch = engine.findMatchUp({ drawId, matchUpId: receiver.matchUp.matchUpId, inContext: true }).matchUp;
   expect(publicMatch?.sideExitProvenance).toEqual({ 2: receipt });
   expect(engine.getTournament().tournamentRecord).toEqual(stored);
+  const link = defined(
+    draw.links?.find(
+      (candidate) =>
+        candidate.linkType === 'LOSER' &&
+        candidate.source.structureId === donor.structure.structureId &&
+        candidate.source.roundNumber === 1 &&
+        candidate.target.structureId === receiver.structure.structureId &&
+        candidate.target.roundNumber === 1,
+    ),
+    'source link',
+  );
+  const collision = { ...defined(publicMatch, 'receiver'), sideExitProvenance: { [key]: receipt } };
+  projectExitReceiptSides(collision, receiver.structure, { ...draw, links: [...(draw.links ?? []), link] });
+  expect(collision.sideExitProvenance).toEqual({ [key]: receipt });
 });
 
 it('re-scoring or withdrawing an arrival follows the recorded origin across both key forms', () => {

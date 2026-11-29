@@ -1820,6 +1820,7 @@ function getStructuralOccupiedSide({
  * occupant waited for nobody. Recorded directly, the same walkover converged `Consolation|3|1` and the occupant won.
  */
 function convergeWithStandingExit({
+  feeder,
   inContextDrawMatchUps,
   arrivalSideNumber,
   nextWinnerMatchUp,
@@ -1837,6 +1838,7 @@ function convergeWithStandingExit({
     tournamentRecord?: Tournament;
     event?: Event;
   };
+  feeder: HydratedMatchUp;
   inContextDrawMatchUps: HydratedMatchUp[];
   nextWinnerMatchUp: HydratedMatchUp;
   drawDefinition: DrawDefinition;
@@ -1854,7 +1856,7 @@ function convergeWithStandingExit({
   if (!pending || !convergesAtTarget({ nextWinnerMatchUp: standing, arrivalSideNumber })) return undefined;
   return convergeCarriedExit({
     originMatchUpId: params.sourceMatchUp?.matchUpId,
-    feeder: inContextDrawMatchUps.find((candidate) => candidate.matchUpId === params.sourceMatchUp?.matchUpId),
+    feeder,
     inContextDrawMatchUps,
     arrivalSideNumber,
     nextWinnerMatchUp,
@@ -1867,6 +1869,8 @@ function convergeWithStandingExit({
 
 // the advancing position's occupant stands opposite the arriving exit and carries an exit of their own
 function occupantOppositeCarriesExit({
+  drawDefinition,
+  receiver,
   advancingParticipantId,
   exitSideNumber,
   occupiedSide,
@@ -1876,9 +1880,11 @@ function occupantOppositeCarriesExit({
   exitSideNumber?: number;
   occupiedSide?: number;
   matchUp: MatchUp;
+  receiver: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
 }): boolean {
   if (!advancingParticipantId || !exitSideNumber || occupiedSide !== 3 - exitSideNumber) return false;
-  return !!carriedExitStatus(getSideExitProvenance({ matchUp })?.[occupiedSide]);
+  return !!carriedExitStatus(currentSideReceipts(matchUp, receiver, drawDefinition)?.[occupiedSide]);
 }
 
 /**
@@ -1972,6 +1978,7 @@ function advanceFromStandingExit({
   // recorded nothing (census A1 wave 4, COMPASS 32/29 21129718: `aCarryPastAByeMeetsAPendingExit`).
   if (arrivalSideNumber && !noContextNextWinnerMatchUp.drawPositions?.filter(Boolean).length) {
     const converged = convergeWithStandingExit({
+      feeder: targetMatchUp,
       storedMatchUp: noContextNextWinnerMatchUp,
       inContextDrawMatchUps,
       nextWinnerMatchUp,
@@ -2155,6 +2162,8 @@ function advanceByeAdvancedDrawPosition({
     // into `Backdraw|3|2`, `Backdraw|1|3`'s double walkover then arrived past a BYE, she went on into `4|2`, and a later
     // correction was refused seating the real winner there after the draw had been written.
     const opponentCarriesExit = occupantOppositeCarriesExit({
+      drawDefinition,
+      receiver: nextWinnerMatchUp,
       matchUp: noContextNextWinnerMatchUp,
       advancingParticipantId,
       exitSideNumber,
@@ -2162,6 +2171,7 @@ function advanceByeAdvancedDrawPosition({
     });
 
     const converged = convergeWithStandingExit({
+      feeder: targetMatchUp,
       pending: pending || opponentCarriesExit,
       storedMatchUp: noContextNextWinnerMatchUp,
       arrivalSideNumber: exitSideNumber,

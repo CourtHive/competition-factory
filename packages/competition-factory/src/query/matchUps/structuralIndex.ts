@@ -78,22 +78,24 @@ type BuildStructuralIndexArgs = {
 const onlyDefined = (obj: object) => definedAttributes(obj, undefined, true, true);
 
 /** Resolve stored seats for a mutation that has only the raw matchUp, restricting the index to this receiver. */
-export function receiptView(matchUp: MatchUp, structureId: string, drawDefinition?: DrawDefinition) {
+export function receiptView(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
   if (!drawDefinition || !Object.keys(matchUp.sideExitProvenance ?? {}).some((key) => key.startsWith('["')))
     return undefined;
-  const top = drawDefinition.structures?.find(
-    (s) => s.structureId === structureId || structuresOf(s)?.some((item) => item.structureId === structureId),
-  );
-  if (!top) return undefined;
+  const top =
+    structureId &&
+    drawDefinition.structures?.find(
+      (s) => s.structureId === structureId || structuresOf(s)?.some((item) => item.structureId === structureId),
+    );
+  if (structureId && !top) return undefined;
   return buildStructuralIndex({
     drawDefinition,
-    structureIds: new Set([top.structureId]),
+    structureIds: top ? new Set([top.structureId]) : undefined,
     matchUpIds: new Set([matchUp.matchUpId]),
     team: true,
   }).matchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
 }
 
-export function storedSideReceipts(matchUp: MatchUp, structureId: string, drawDefinition?: DrawDefinition) {
+export function storedSideReceipts(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
   return currentSideReceipts(matchUp, receiptView(matchUp, structureId, drawDefinition), drawDefinition);
 }
 

@@ -831,7 +831,7 @@ function withdrawFromMatchUp(
       // the withdrawn exit's reason goes with it (`dropWithdrawnExitReasons`): an award re-derived to the other side
       // leaves it on the winner, a double exit reduced to one on the withdrawn side; a pending exit keeps the reason of the
       // exit that stands
-      dropWithdrawnExitReasons(matchUp);
+      dropWithdrawnExitReasons(matchUp, drawDefinition, structureId);
       return {
         winnerDrawPosition: previousWinnerDrawPosition,
         roundNumber: matchUp.roundNumber,

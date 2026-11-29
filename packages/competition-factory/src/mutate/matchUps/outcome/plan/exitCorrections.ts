@@ -180,15 +180,14 @@ export function refreshedArrivalOps(args: ExitReasonArgs): OutcomeOp[] | undefin
   const ops: OutcomeOp[] = [];
   for (const matchUp of stored) {
     const provenance: SideExitProvenance = {};
-    for (const side of [1, 2] as const) {
-      const entry = matchUp.sideExitProvenance?.[side];
+    for (const [key, entry] of Object.entries(matchUp.sideExitProvenance ?? {})) {
       if (
         entry?.sourceMatchUpId === request.matchUpId &&
         !carriedExitStatus(entry) &&
         entry.previousMatchUpStatus &&
         entry.previousMatchUpStatus !== write.matchUpStatus
       )
-        provenance[side] = { ...entry, previousMatchUpStatus: write.matchUpStatus };
+        provenance[key] = { ...entry, previousMatchUpStatus: write.matchUpStatus };
     }
     if (
       !Object.keys(provenance).length ||
