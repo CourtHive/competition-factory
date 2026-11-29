@@ -1,3 +1,4 @@
+import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { pendingRelayedWinner } from '@Mutate/matchUps/outcome/plan/unwindSeats';
 import { unwoundPath } from '@Mutate/matchUps/outcome/plan/unwindPath';
 import { givenWinnerReason } from '@Mutate/matchUps/outcome/plan/givenWinner';
@@ -190,4 +191,42 @@ it('does not direct a winner when the write has none or the score has not been d
   expect(givenWinnerReason({ ...args, write: undefined })).toBe('exit');
   expect(givenWinnerReason({ ...args, write: { ...args.write, winningSide: undefined } })).toBe('exit');
   expect(givenWinnerReason({ ...args, write: { ...args.write, matchUpStatus: TO_BE_PLAYED } })).toBe('exit');
+});
+
+it('does not repair an imported positional exit from a missing target or an unrelated winner path', () => {
+  const { view, request, drawDefinition } = firstRoundCarry();
+  const matches = defined(view.inContextDrawMatchUps, 'matches');
+  const source = defined(
+    matches.find((m) => m.matchUpId === request.matchUpId),
+    'source',
+  );
+  const target = defined(producedTarget(view, source, DOUBLE_WALKOVER), 'target');
+  const map = getMatchUpsMap({ drawDefinition });
+  const stored = defined(
+    map.drawMatchUps.find((m) => m.matchUpId === target.entry.matchUpId),
+    'stored target',
+  );
+  const entry = {
+    sourceMatchUpId: source.matchUpId,
+    previousMatchUpStatus: DOUBLE_WALKOVER,
+    matchUpStatus: WALKOVER,
+  } as const;
+  stored.sideExitProvenance = { [target.awardedSide]: entry };
+  const locate = (context = matches) => findMisplacedProvenance({ inContextDrawMatchUps: context, matchUpsMap: map });
+  expect(locate()).toEqual([{ stored, expected: target.fedSide, entry }]);
+  expect(locate(matches.filter((m) => m.matchUpId !== stored.matchUpId))).toEqual([]);
+  const foreign = defined(
+    matches.find((m) => m.structureId !== source.structureId),
+    'other structure',
+  );
+  stored.sideExitProvenance = { [target.awardedSide]: { ...entry, sourceMatchUpId: foreign.matchUpId } };
+  expect(locate()).toEqual([]);
+  const final = defined(
+    matches.find((m) => m.structureId === source.structureId && !m.winnerMatchUpId),
+    'final',
+  );
+  stored.sideExitProvenance = { [target.awardedSide]: { ...entry, sourceMatchUpId: final.matchUpId } };
+  expect(locate()).toEqual([]);
+  stored.sideExitProvenance = { [target.awardedSide]: { ...entry, sourceMatchUpId: 'unknown' } };
+  expect(locate()).toEqual([]);
 });
