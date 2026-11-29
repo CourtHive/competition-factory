@@ -14,7 +14,7 @@
 
 import { BLOCK_TYPES, type BlockType, type CourtRef, type VenueDayTimeline, type RailSegment } from './types';
 import type { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
-import { resolveVenueId, resolveCourtId } from './railDerivation';
+import { resolveVenueId } from './railDerivation';
 
 // ============================================================================
 // TODS Type Definitions
@@ -24,7 +24,7 @@ import { resolveVenueId, resolveCourtId } from './railDerivation';
  * TODS dateAvailability structure
  * Represents when courts are available at a venue
  */
-export interface TodsDateAvailability {
+export interface VenueDateAvailability {
   date: string; // 'YYYY-MM-DD'
   startTime: string; // 'HH:MM'
   endTime: string; // 'HH:MM'
@@ -35,19 +35,19 @@ export interface TodsDateAvailability {
 /**
  * TODS venue structure (simplified for our needs)
  */
-export interface TodsVenue {
+export interface AvailabilityVenue {
   venueId?: string;
   venueName?: string;
   defaultStartTime?: string;
   defaultEndTime?: string;
-  courts?: TodsCourt[];
-  dateAvailability?: TodsDateAvailability[];
+  courts?: AvailabilityCourt[];
+  dateAvailability?: VenueDateAvailability[];
 }
 
 /**
  * TODS court structure (simplified)
  */
-export interface TodsCourt {
+export interface AvailabilityCourt {
   courtId?: string;
   courtName?: string;
   surfaceType?: string;
@@ -141,9 +141,9 @@ const DEFAULT_CONFIG: Required<BridgeConfig> = {
 export function railsToDateAvailability(
   timelines: VenueDayTimeline[],
   config: BridgeConfig = {},
-): TodsDateAvailability[] {
+): VenueDateAvailability[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
-  const result: TodsDateAvailability[] = [];
+  const result: VenueDateAvailability[] = [];
 
   for (const venueTimeline of timelines) {
     const { day, venueId, rails } = venueTimeline;
@@ -226,8 +226,8 @@ function extractTime(isoDateTime: string): string {
  * Aggregate availability entries by venue
  * Combines entries with same date/time/venue into single entry with multiple courtIds
  */
-function aggregateAvailabilityByVenue(entries: TodsDateAvailability[]): TodsDateAvailability[] {
-  const aggregated = new Map<string, TodsDateAvailability>();
+function aggregateAvailabilityByVenue(entries: VenueDateAvailability[]): VenueDateAvailability[] {
+  const aggregated = new Map<string, VenueDateAvailability>();
 
   for (const entry of entries) {
     const key = `${entry.venueId}|${entry.date}|${entry.startTime}|${entry.endTime}`;
@@ -280,7 +280,7 @@ export function applyAvailabilityToTournamentRecord(params: {
   const updated = structuredClone(tournamentRecord);
 
   // Group availability by venueId
-  const byVenue = new Map<string, TodsDateAvailability[]>();
+  const byVenue = new Map<string, VenueDateAvailability[]>();
   for (const entry of dateAvailability) {
     const existing = byVenue.get(entry.venueId) ?? [];
     existing.push(entry);
@@ -346,80 +346,6 @@ export function buildSchedulingProfileFromUISelections(selections: SchedulingSel
 }
 
 // ============================================================================
-// Reverse Translation: TODS -> Engine Blocks
-// ============================================================================
-
-/**
- * Convert TODS dateAvailability to engine blocks.
- * Useful for initializing engine from existing tournament data.
- *
- * @param venue - TODS venue with dateAvailability
- * @param tournamentId - Tournament ID for block references
- * @returns Array of blocks representing availability
- */
-export function todsAvailabilityToBlocks(params: {
-  venue: TodsVenue;
-  tournamentId: string;
-  blockType?: BlockType;
-}): Array<{
-  court: CourtRef;
-  start: string;
-  end: string;
-  type: BlockType;
-}> {
-  const { venue, tournamentId, blockType = BLOCK_TYPES.AVAILABLE } = params;
-  const blocks: Array<{
-    court: CourtRef;
-    start: string;
-    end: string;
-    type: BlockType;
-  }> = [];
-
-  if (!venue.dateAvailability) {
-    return blocks;
-  }
-
-  const venueId = resolveVenueId(venue);
-
-  for (const availability of venue.dateAvailability) {
-    const { date, startTime, endTime, courtIds } = availability;
-
-    // If courtIds specified, create blocks for those courts
-    if (courtIds && courtIds.length > 0) {
-      for (const courtId of courtIds) {
-        blocks.push({
-          court: {
-            tournamentId,
-            venueId: venueId,
-            courtId,
-          },
-          start: `${date}T${startTime}:00`,
-          end: `${date}T${endTime}:00`,
-          type: blockType,
-        });
-      }
-    } else if (venue.courts && venue.courts.length > 0) {
-      // No specific courts - apply to all courts in venue
-      for (const court of venue.courts) {
-        const courtId = resolveCourtId(court);
-        blocks.push({
-          court: {
-            tournamentId,
-            venueId: venueId,
-            courtId,
-          },
-          start: `${date}T${startTime}:00`,
-          end: `${date}T${endTime}:00`,
-          type: blockType,
-        });
-      }
-    }
-  }
-
-  return blocks;
-}
-
-// ============================================================================
 // Validation Helpers
 // ============================================================================
 
@@ -473,7 +399,7 @@ export function validateSchedulingProfileFormat(profile: SchedulingProfile): {
 /**
  * Validate TODS dateAvailability entries
  */
-export function validateDateAvailability(entries: TodsDateAvailability[]): {
+export function validateDateAvailability(entries: VenueDateAvailability[]): {
   valid: boolean;
   errors: string[];
 } {
@@ -522,11 +448,11 @@ export function validateDateAvailability(entries: TodsDateAvailability[]): {
  * Merge overlapping availability entries
  * Useful for simplifying availability after bulk operations
  */
-export function mergeOverlappingAvailability(entries: TodsDateAvailability[]): TodsDateAvailability[] {
+export function mergeOverlappingAvailability(entries: VenueDateAvailability[]): VenueDateAvailability[] {
   if (entries.length === 0) return entries;
 
   // Group by venue and date
-  const groups = new Map<string, TodsDateAvailability[]>();
+  const groups = new Map<string, VenueDateAvailability[]>();
   for (const entry of entries) {
     const key = `${entry.venueId}|${entry.date}`;
     const existing = groups.get(key) ?? [];
@@ -534,7 +460,7 @@ export function mergeOverlappingAvailability(entries: TodsDateAvailability[]): T
     groups.set(key, existing);
   }
 
-  const merged: TodsDateAvailability[] = [];
+  const merged: VenueDateAvailability[] = [];
 
   for (const groupEntries of groups.values()) {
     // Sort by start time
@@ -571,7 +497,7 @@ export function mergeOverlappingAvailability(entries: TodsDateAvailability[]): T
 /**
  * Calculate total court-hours from availability entries
  */
-export function calculateCourtHours(entries: TodsDateAvailability[]): number {
+export function calculateCourtHours(entries: VenueDateAvailability[]): number {
   let totalHours = 0;
 
   for (const entry of entries) {
