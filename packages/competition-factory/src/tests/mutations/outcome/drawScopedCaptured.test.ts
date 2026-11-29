@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -94,7 +95,7 @@ afterEach(() => {
   setClock();
 });
 
-function fixture(scope: Scope) {
+function fixture(scope: Scope): { args: any; record: any } {
   setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock(epoch - 86400000);
@@ -104,8 +105,8 @@ function fixture(scope: Scope) {
     setState: true,
   });
   const record = generated.tournamentRecord;
-  const event = record.events[0];
-  const heldDraw = event.drawDefinitions[0];
+  const event = defined(record.events, 'events')[0];
+  const heldDraw = defined(event.drawDefinitions, 'drawDefinitions')[0];
   const drawDefinition = ['held', 'record-only', 'held-draw-detached-event'].includes(scope)
     ? heldDraw
     : structuredClone(heldDraw);
@@ -123,7 +124,12 @@ function fixture(scope: Scope) {
   ].includes(scope)
     ? record
     : undefined;
-  const matchUpId = drawDefinition.structures[0].matchUps.find((matchUp: any) => matchUp.roundNumber === 1).matchUpId;
+  const matchUpId = defined(
+    defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+      (matchUp: any) => matchUp.roundNumber === 1,
+    ),
+    'value',
+  ).matchUpId;
   deleteNotices();
   return { args: { drawDefinition, event: suppliedEvent, tournamentRecord, matchUpId }, record };
 }
@@ -215,7 +221,7 @@ it('a captured partial score is owned with identical delivered notices', () => {
 
 function throwPrefix(mode: OutcomePipelineMode, throwAt: number) {
   const { args } = fixture('draw-only');
-  const first = args.drawDefinition.structures[0].matchUps[0];
+  const first = defined(defined(args.drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
   const notices: string[] = [];
   setSubscriptions({
     subscriptions: Object.fromEntries(
@@ -245,7 +251,7 @@ function throwPrefix(mode: OutcomePipelineMode, throwAt: number) {
   // Observe the surviving prefix after the call has thrown, without changing the caller's clock reads.
   setClock(epoch);
   notifySubscribers();
-  expect(args.drawDefinition.structures[0].matchUps[0]).toBe(first);
+  expect(defined(defined(args.drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0]).toBe(first);
   expect(getCapturedClock()).toBeUndefined();
   expect(getCapturedStamps()).toBeUndefined();
   return { roots, buffered, notices, reads, thrown, plans: observed.plans };

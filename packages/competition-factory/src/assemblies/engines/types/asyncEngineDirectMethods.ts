@@ -2,6 +2,7 @@
 export type AsyncEngineDirectMethod =
   | 'auditAuthorityServer'
   | 'build'
+  | 'dateAvailabilityToBlocks'
   | 'devContext'
   | 'dryRun'
   | 'explain'
@@ -37,5 +38,6 @@ export type AsyncEngineDirectMethod =
   | 'setTournamentId'
   | 'setTournamentRecord'
   | 'stampScope'
+  | 'todsAvailabilityToBlocks'
   | 'version'
   | 'waitFor';

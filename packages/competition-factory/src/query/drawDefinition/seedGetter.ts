@@ -349,7 +349,7 @@ type IsValidSeedPositionArgs = {
   appliedPolicies?: PolicyDefinitions;
   drawDefinition: DrawDefinition;
   drawPosition: number;
-  seedBlockInfo?: any;
+  seedBlockInfo?: SeedBlockInfo;
   structureId: string;
   seedNumber?: number;
 };
@@ -361,7 +361,7 @@ export function isValidSeedPosition({
   drawPosition,
   structureId,
   seedNumber,
-}: IsValidSeedPositionArgs) {
+}: IsValidSeedPositionArgs): boolean {
   const { structure } = findStructure({ drawDefinition, structureId });
   appliedPolicies ??= getAppliedPolicies({ drawDefinition }).appliedPolicies;
 

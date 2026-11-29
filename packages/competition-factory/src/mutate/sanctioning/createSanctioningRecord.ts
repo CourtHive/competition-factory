@@ -1,4 +1,5 @@
 import { nowIso } from '@Tools/clock';
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -8,7 +9,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 
 // types
 import type { SanctioningRecord, TournamentProposal, Applicant } from '@Types/sanctioningTypes';
-import type { TierClassification } from '@Types/tournamentTypes';
+import type { Extension, TierClassification } from '@Types/tournamentTypes';
 
 type CreateSanctioningRecordArgs = {
   sanctioningId?: string;
@@ -18,7 +19,7 @@ type CreateSanctioningRecordArgs = {
   proposal: TournamentProposal;
   sanctioningTier?: TierClassification;
   sanctioningPolicy?: string;
-  extensions?: any[];
+  extensions?: Extension[];
 };
 
 export function createSanctioningRecord({
@@ -42,6 +43,12 @@ export function createSanctioningRecord({
     return { error: INVALID_VALUES, context: { message: 'Missing proposal.proposedEndDate' } } as any;
   if (!Array.isArray(proposal.events) || proposal.events.length === 0)
     return { error: INVALID_VALUES, context: { message: 'Proposal must include at least one event' } } as any;
+
+  // a tieFormat describes a TEAM tie: an event proposal of another type that carries one is refused
+  for (const eventProposal of proposal.events) {
+    const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
+    if (tieFormatRefusal) return tieFormatRefusal as any;
+  }
 
   const now = nowIso();
 

@@ -15,7 +15,11 @@ import { extractDate } from '@Tools/dateTime';
 
 // constants and types
 import { ContextProfile, MatchUpFilters, PolicyDefinitions, TournamentRecords } from '@Types/factoryTypes';
-import type { CompetitionScheduleMatchUpsResult, CourtData } from '@Types/viewTypes';
+import type {
+  CompetitionScheduleMatchUpsResult,
+  CourtData,
+  TournamentPublishState as PublishState,
+} from '@Types/viewTypes';
 import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { BYE, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
@@ -75,7 +79,7 @@ function competitionScheduleMatchUpsUnredacted(
   // PUBLISH.STATUS is attached at the tournament level by `publishOrderOfPlay`
   const tournamentId = activeTournamentId ?? getTournamentId() ?? Object.keys(tournamentRecords)[0];
   const tournamentPublishStatus = usePublishState
-    ? getTournamentPublishStatus({ tournamentRecord: tournamentRecords[tournamentId], status })
+    ? (getTournamentPublishStatus({ tournamentRecord: tournamentRecords[tournamentId], status }) as PublishState)
     : undefined;
 
   const allCompletedMatchUps = alwaysReturnCompleted

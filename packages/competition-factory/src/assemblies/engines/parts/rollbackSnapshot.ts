@@ -7,7 +7,8 @@ import { isFunction } from '@Tools/objects';
 
 // constants and types
 import { ErrorType, ROLLBACK_UNAVAILABLE } from '@Constants/errorConditionConstants';
-import { Directives } from '@Types/factoryTypes';
+import { ASSIGN_BYE_METHOD } from '@Constants/positionActionConstants';
+import type { Directives } from '@Assemblies/engines/types/engineTypes';
 
 /**
  * WHEN A ROLLBACK NEEDS A SNAPSHOT. `rollbackOnError` restores every loaded record on a refusal, and the snapshot that
@@ -20,6 +21,7 @@ import { Directives } from '@Types/factoryTypes';
  * - any queue of more than one directive: an earlier directive's writes are undone only from a snapshot;
  * - a method that is not one of the factory's own (an imported or passed custom method): the factory cannot know
  *   whether it writes before refusing;
+ * - a public BYE placement, whether named directly or requested through assignDrawPosition;
  * - a bulk method (`PARTIAL_COMMIT_METHODS`): each item commits on its own, so a refused call can have committed items.
  *
  * Every other factory method refuses before its first write: a public method takes ids, never resolved draw state, so
@@ -32,20 +34,27 @@ import { Directives } from '@Types/factoryTypes';
  */
 export const PARTIAL_COMMIT_METHODS: ReadonlySet<string> = new Set([
   'bulkMatchUpStatusUpdate',
+  'bulkScheduleMatchUps',
+  'bulkScheduleTournamentMatchUps',
   'deleteCourts',
   'resetAdHocMatchUps',
 ]);
 
 /** true when one call of `method` can only succeed or refuse having written nothing */
-export function cannotPartlyCommit(methodName: string, method: unknown): boolean {
-  return isBuiltinMethod(method) && !PARTIAL_COMMIT_METHODS.has(methodName);
+export function cannotPartlyCommit(methodName: string, method: unknown, params?: Record<string, unknown>): boolean {
+  return (
+    isBuiltinMethod(method) &&
+    !PARTIAL_COMMIT_METHODS.has(methodName) &&
+    methodName !== ASSIGN_BYE_METHOD &&
+    !(methodName === 'assignDrawPosition' && params?.bye)
+  );
 }
 
 /** true when a queue is one directive that cannot partly commit */
-export function queueCannotPartlyCommit(directives: Directives, methods: { [key: string]: unknown }): boolean {
+export function queueCannotPartlyCommit(directives: Directives<string>, methods: { [key: string]: unknown }): boolean {
   if (directives.length !== 1) return false;
-  const [{ method: methodName }] = directives;
-  return cannotPartlyCommit(methodName, ownMethod(methods, methodName));
+  const [{ method: methodName, params }] = directives;
+  return cannotPartlyCommit(methodName, ownMethod(methods, methodName), params);
 }
 
 /**

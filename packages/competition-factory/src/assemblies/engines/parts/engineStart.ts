@@ -5,6 +5,7 @@ import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFoo
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
 import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved';
+import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
 import {
@@ -49,6 +50,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
     });
+  const refuseAvailabilityMethod = (method: string) => {
+    const result = availabilityMethodRemoved(method);
+    processResult(engine, result);
+    return result;
+  };
+  engine.todsAvailabilityToBlocks = () => refuseAvailabilityMethod('todsAvailabilityToBlocks');
+  engine.dateAvailabilityToBlocks = () => refuseAvailabilityMethod('dateAvailabilityToBlocks');
   engine.version = () => factoryVersion();
   engine.reset = () => {
     setTournamentRecords({});

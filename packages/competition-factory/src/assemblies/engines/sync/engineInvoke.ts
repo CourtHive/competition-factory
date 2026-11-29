@@ -58,7 +58,9 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
   // one instant for the whole call, captured before anything is written; see tools/clock.ts
   return withCapturedClock((timeStamp) => {
     // a call that cannot partly commit takes no snapshot of the records (rollbackSnapshot.ts)
-    const capture = params.rollbackOnError ? captureRollback(cannotPartlyCommit(methodName, method)) : undefined;
+    const capture = params.rollbackOnError
+      ? captureRollback(cannotPartlyCommit(methodName, method, params))
+      : undefined;
     if (capture?.error) return { error: capture.error };
     const captured = capture?.captured;
 

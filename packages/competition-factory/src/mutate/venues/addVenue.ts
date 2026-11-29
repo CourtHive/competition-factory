@@ -18,8 +18,9 @@ import { Tournament, Venue } from '@Types/tournamentTypes';
 import { CONTEXT } from '@Constants/extensionConstants';
 import { ADD_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { ResultType } from '@Types/factoryTypes';
 
-export function addVenue(params) {
+export function addVenue(params): ResultType & { venue?: Venue } {
   const { disableNotice, venue, context } = params;
   if (typeof venue !== 'object') return { error: INVALID_VALUES };
   const tournamentRecords = resolveTournamentRecords(params);
@@ -64,7 +65,7 @@ function venueAdd({ tournamentRecord, disableNotice, context, venue }: AddVenueA
   clearedPrimaryVenues?: Venue[];
   error?: ErrorType;
   venue?: Venue;
-  info?: string;
+  info?: unknown;
 } {
   const paramsCheck = requireParams({ tournamentRecord }, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;

@@ -1,4 +1,5 @@
 // Query
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { getCompetitionState } from '@Query/drawDefinition/competition/getCompetitionState';
 import { buildIndividualIdsMap } from '@Query/participants/individualParticipantIds';
@@ -74,7 +75,7 @@ type GenerateDrawMaticRoundArgs = {
 
 export type DrawMaticRoundResult = {
   modifiedScaleValues?: { [key: string]: number };
-  participantIdPairings?: string[][];
+  participantIdPairings?: { participantIds: string[]; value: number }[];
   sourceRatingType?: string;
   candidatesCount?: number;
   outputScaleName?: string;
@@ -88,6 +89,9 @@ export type DrawMaticRoundResult = {
 };
 
 export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): ResultType & DrawMaticRoundResult {
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return storedRefusal;
   const {
     encounterValue = ENCOUNTER_VALUE,
     sameTeamValue = SAME_TEAM_VALUE,
@@ -145,7 +149,7 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
       modifiedScaleValues[pid] = pState.dynamicFormRating;
     }
   } else if (dynamicRatings) {
-    const roundNumbers: number[] = unique(matchUpsOf(structure)?.map(({ roundNumber }) => roundNumber) ?? []);
+    const roundNumbers = unique(matchUpsOf(structure)?.map(({ roundNumber }) => roundNumber) ?? []) as number[];
     const lastRoundNumber = Math.max(...roundNumbers, 0);
     if (lastRoundNumber) {
       // generate dynamic ratings from results of prior round matchUps

@@ -1,4 +1,5 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { applyMatchUpFormat } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -84,7 +85,7 @@ it('matchUps returned with context cannot modify original', () => {
     matchUpId,
     inContext: true,
   });
-  if (contextMatchUp) contextMatchUp.newAttribute = 'newAttribute';
+  if (contextMatchUp) contextMatchUp.notes = 'newAttribute';
 
   // contextMatchUp should include drawId and structureId
   expect(contextMatchUp?.drawId).toEqual(drawId);
@@ -96,7 +97,7 @@ it('matchUps returned with context cannot modify original', () => {
     drawDefinition,
     matchUpId,
   }));
-  expect(retrievedMatchUp?.newAttribute).toEqual(undefined);
+  expect(retrievedMatchUp?.notes).toEqual(undefined);
   expect(retrievedMatchUp?.drawId).toEqual(undefined);
   expect(retrievedMatchUp?.structureId).toEqual(undefined);
 });
@@ -236,8 +237,10 @@ it('throws error when setting matchUpFormat on TEAM events', () => {
     setState: true,
   });
 
-  const { drawDefinition, event } = tournamentEngine.getEvent({ drawId: 'did' });
-  const structureId = drawDefinition.structures[0].structureId;
+  const eventResult = tournamentEngine.getEvent({ drawId: 'did' });
+  const drawDefinition = defined(eventResult.drawDefinition, 'drawDefinition');
+  const event = defined(eventResult.event, 'event');
+  const structureId = defined(drawDefinition.structures, 'structures')[0].structureId;
 
   expect(event.eventType).toEqual(TEAM_EVENT);
 

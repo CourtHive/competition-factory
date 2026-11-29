@@ -24,6 +24,7 @@ import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { ScoringSequencePolicy } from '@Types/policyShapes';
 import {
   ContextContent,
   ContextProfile,
@@ -36,6 +37,7 @@ import {
   RoundProfile,
   ScheduleTiming,
   ScheduleVisibilityFilters,
+  EventPublishStatus,
 } from '@Types/factoryTypes';
 import {
   Participant,
@@ -84,7 +86,7 @@ type GetAllStructureMatchUps = {
   exitProfiles?: ExitProfiles;
   matchUpsMap?: MatchUpsMap;
   structure?: Structure;
-  publishStatus?: any;
+  publishStatus?: EventPublishStatus;
   inContext?: boolean;
   event?: Event;
 };
@@ -178,14 +180,14 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     ...params.policyDefinitions,
   };
 
-  const structureScoringPolicies = appliedPolicies?.scoring?.structures;
-  const stageSpecificPolicies = structure.stage && structureScoringPolicies?.stage?.[structure.stage];
+  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
+  const stageSpecificPolicies = structure.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
   const sequenceSpecificPolicies =
     structure.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
   const requireAllPositionsAssigned =
     appliedPolicies?.scoring?.requireAllPositionsAssigned ||
     stageSpecificPolicies?.requireAllPositionsAssigned ||
-    sequenceSpecificPolicies?.requireAllPositionsAssigned;
+    (sequenceSpecificPolicies as ScoringSequencePolicy | undefined)?.requireAllPositionsAssigned;
 
   matchUpsMap ??= getMatchUpsMap({ drawDefinition, structure });
 

@@ -1,5 +1,6 @@
 import { settleUnlessIdle } from '@Mutate/matchUps/matchUpStatus/indexPrecheck';
 import { setSubscriptions } from '@Global/state/globalState';
+import { defined } from '@Tests/helpers/defined';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -19,7 +20,10 @@ function draw(drawProfile: Record<string, unknown> = { drawSize: 8 }) {
     tournamentRecord,
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], setState: true });
-  return { drawDefinition: tournamentRecord.events[0].drawDefinitions[0], drawId };
+  return {
+    drawDefinition: defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0],
+    drawId,
+  };
 }
 
 describe('settleUnlessIdle', () => {

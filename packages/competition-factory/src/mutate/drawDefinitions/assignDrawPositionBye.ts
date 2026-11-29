@@ -9,6 +9,7 @@ import {
 import { BYE_WRITER_PARAMS } from '@Constants/internalParamsConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
+import type { ResultType } from '@Types/factoryTypes';
 
 /** a public placement's params: ids and the caller's options, never the writer's own */
 export type PublicAssignDrawPositionByeArgs = Omit<AssignDrawPositionByeArgs, (typeof BYE_WRITER_PARAMS)[number]>;
@@ -30,7 +31,7 @@ export type PublicAssignDrawPositionByeArgs = Omit<AssignDrawPositionByeArgs, (t
  * draw's map and in-context matchUps (the planner's hydration of the seat) and the planner's answer on the seat's
  * activity, so it does not build or ask them again.
  */
-export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs) {
+export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const internal = BYE_WRITER_PARAMS.filter((key) => (params as Record<string, unknown>)?.[key] !== undefined);
   if (internal.length) return { error: INVALID_VALUES, context: { params: internal } };
   const planned = planDrawPositionBye(params);

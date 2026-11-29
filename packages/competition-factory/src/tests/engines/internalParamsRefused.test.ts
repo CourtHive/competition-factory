@@ -1,5 +1,6 @@
 import { INTERNAL_PARAMS } from '@Constants/internalParamsConstants';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -38,7 +39,9 @@ function generated() {
 function exitWalk() {
   const { tournamentRecord, drawId, drawDefinition } = generated();
   const [main, consolation] = drawDefinition.structures;
-  const ids = tournamentRecord.participants.map((participant: any) => participant.participantId);
+  const ids = defined(tournamentRecord.participants, 'participants').map(
+    (participant: any) => participant.participantId,
+  );
   const assign = (structureId: string, drawPosition: number, participantId: string) =>
     expect(tournamentEngine.assignDrawPosition({ drawId, structureId, drawPosition, participantId }).success).toBe(
       true,
@@ -77,12 +80,14 @@ describe('a BYE placement through the public call writes nothing when refused', 
 
   it.each(INTERNAL_PARAMS.assignDrawPositionBye)('the writer param %s is refused, the record as it was', (key) => {
     const { drawId, main, tournamentRecord } = exitWalk();
-    const draw = tournamentRecord.events[0].drawDefinitions[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
+    const draw = defined(event.drawDefinitions, 'draws')[0];
+    const structure = defined(draw.structures, 'structures')[0];
     const values: Record<string, unknown> = {
-      structure: draw.structures[0],
+      structure,
       matchUpsMap: getMatchUpsMap({ drawDefinition: draw }),
       inContextDrawMatchUps: tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps,
-      loserMatchUp: draw.structures[0].matchUps[0],
+      loserMatchUp: defined(structure.matchUps, 'matchUps')[0],
       byeFromPropagation: true,
       drawPositionsInactive: true,
       activityAsked: true,

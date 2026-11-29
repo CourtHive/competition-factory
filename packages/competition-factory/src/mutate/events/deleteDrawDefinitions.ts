@@ -16,6 +16,7 @@ import { findExtension } from '@Helpers/extensions/findExtension';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { publishEvent } from '@Mutate/publishing/publishEvent';
+import type { PublishEventArgs } from '@Mutate/publishing/publishEvent';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -52,10 +53,11 @@ type DrawDeletionDispatch = {
 type DeleteDrawDefinitionArgs = {
   policyDefinitions?: PolicyDefinitions;
   tournamentRecord: Tournament;
-  eventDataParams?: any;
+  /** passed to publishEvent when a published draw is deleted and `autoPublish` is true */
+  eventDataParams?: Partial<PublishEventArgs>;
   autoPublish?: boolean;
   drawIds?: string[];
-  auditData?: any;
+  auditData?: object;
   eventId?: string;
   force?: boolean;
   event?: Event;
@@ -142,7 +144,7 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
 
       if (flight) {
         flight.drawEntries = flight.drawEntries?.filter((entry) =>
-          STRUCTURE_SELECTED_STATUSES.includes(entry.entryStatus),
+          STRUCTURE_SELECTED_STATUSES.includes(entry.entryStatus!),
         );
       }
 
@@ -311,7 +313,7 @@ function dispatchDrawDeletionAudit({
 
   if (subscribed) {
     const result = getTimeItem({ element: event, itemType: DRAW_DELETIONS });
-    const itemValue = (result?.timeItem?.itemValue || 0) + 1;
+    const itemValue = ((result?.timeItem?.itemValue as number | undefined) || 0) + 1;
     addTimeItem({ element: event, timeItem: { itemType: DRAW_DELETIONS, itemValue }, removePriorValues: true });
   } else {
     addDrawDeletionTelemetry({ appliedPolicies, event, deletedDrawsDetail, auditData });

@@ -4,6 +4,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 // constants and types
 import { ALLOCATE_COURTS } from '@Constants/timeItemConstants';
 import { ScheduledMatchUpArgs } from '@Types/factoryTypes';
+import type { AllocatedCourt } from '@Types/tournamentTypes';
 
 /**
  * CODES Phase 2 promoted `ALLOCATE_COURTS` to first-class `matchUp.schedule.allocatedCourts`.
@@ -12,7 +13,7 @@ import { ScheduledMatchUpArgs } from '@Types/factoryTypes';
 export function matchUpAllocatedCourts({ timeStamp, schedule, matchUp }: ScheduledMatchUpArgs) {
   const firstClassAllocatedCourts = matchUp?.schedule?.allocatedCourts;
 
-  const { itemValue: legacyAllocatedCourts, timeStamp: itemTimeStamp } = latestVisibleTimeItemValue({
+  const { itemValue: legacyAllocatedCourts, timeStamp: itemTimeStamp } = latestVisibleTimeItemValue<AllocatedCourt[]>({
     timeItems: matchUp?.timeItems ?? [],
     itemType: ALLOCATE_COURTS,
   });

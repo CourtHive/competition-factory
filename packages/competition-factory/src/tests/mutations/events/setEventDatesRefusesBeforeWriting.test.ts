@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { dateStringDaysChange } from '@Tools/dateTime';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,9 +9,11 @@ import { INVALID_DATE } from '@Constants/errorConditionConstants';
 
 it('refuses an end date outside the tournament without applying the start date', () => {
   const {
-    tournamentRecord: { startDate, endDate },
+    tournamentRecord,
     eventIds: [eventId],
   } = mocksEngine.generateTournamentRecord({ eventProfiles: [{ eventName: 'E' }], setState: true });
+  const startDate = defined(tournamentRecord.startDate, 'startDate');
+  const endDate = defined(tournamentRecord.endDate, 'endDate');
   const eventDates = () => {
     const { event } = tournamentEngine.getEvent({ eventId });
     return [event.startDate, event.endDate];

@@ -3,6 +3,7 @@ import {
   PARTIAL_COMMIT_METHODS,
   queueCannotPartlyCommit,
 } from '@Assemblies/engines/parts/rollbackSnapshot';
+import { defined } from '@Tests/helpers/defined';
 import { addNotice, getNoticeBuffer, getTournamentRecords } from '@Global/state/globalState';
 import { setStateProvider } from '@Global/state/globalState';
 import { deleteNotices, readMutationStatus, setSubscriptions } from '@Global/state/globalState';
@@ -31,8 +32,6 @@ import { MODIFY_MATCHUP, MODIFY_VENUE } from '@Constants/topicConstants';
  * Which path ran is observable on a refusal: a restored snapshot is installed as the engine's records, so the record
  * object the engine holds afterwards is a different object; with no snapshot it is the same one.
  *
- * `setMatchUpStatus` cannot partly commit under the v2 outcome pipeline only, so the cases that use it as a method
- * taking no snapshot run under v2 (the suite's setup restores its own mode before each test).
  */
 useEngineCatch();
 
@@ -76,6 +75,15 @@ function setup() {
 const held = () => getTournamentRecords()[TOURNAMENT_ID];
 const stored = () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
 
+function refusedPlacements(drawId: string, participantId: string) {
+  const params = { drawId, structureId: 'unknown', drawPosition: 1 };
+  return [
+    ['assignDrawPositionBye', params, true],
+    ['assignDrawPosition', { ...params, bye: true }, true],
+    ['assignDrawPosition', { ...params, participantId }, false],
+  ] as const;
+}
+
 function watch(topics: string[]) {
   const delivered: string[] = [];
   setSubscriptions({
@@ -96,8 +104,8 @@ describe('which calls take a snapshot', () => {
     expect(cannotPartlyCommit('setMatchUpStatus', builtin('setMatchUpStatus'))).toBe(true);
     const { assignDrawPosition, assignDrawPositionBye } = (governors as any).drawsGovernor;
     expect(cannotPartlyCommit('assignDrawPosition', assignDrawPosition)).toBe(true);
-    // a BYE placement validates before it mutates, and refuses the writer's own params (internalParams.ts)
-    expect(cannotPartlyCommit('assignDrawPositionBye', assignDrawPositionBye)).toBe(true);
+    expect(cannotPartlyCommit('assignDrawPosition', assignDrawPosition, { bye: true })).toBe(false);
+    expect(cannotPartlyCommit('assignDrawPositionBye', assignDrawPositionBye)).toBe(false);
     expect(cannotPartlyCommit('modifyVenue', (governors as any).venueGovernor.modifyVenue)).toBe(true);
     const methods = { setMatchUpStatus: builtin('setMatchUpStatus') };
     expect(queueCannotPartlyCommit([{ method: 'setMatchUpStatus', params: {} }], methods)).toBe(true);
@@ -136,14 +144,18 @@ describe('which calls take a snapshot', () => {
       'mutate/events/bulkMatchUpStatusUpdate.ts': 'bulkMatchUpStatusUpdate',
       'mutate/structures/resetAdHocMatchUps.ts': 'resetAdHocMatchUps',
       'mutate/venues/deleteCourt.ts': 'deleteCourts',
+      'mutate/matchUps/schedule/bulkScheduleTournamentMatchUps.ts': 'bulkScheduleTournamentMatchUps',
     };
+    // a bulk method whose items are another listed bulk method's (one tournament's batch after another)
+    const composed = ['bulkScheduleMatchUps'];
     expect(importers.sort()).toEqual(Object.keys(writers).sort());
-    expect([...PARTIAL_COMMIT_METHODS].sort()).toEqual(Object.values(writers).sort());
+    expect([...PARTIAL_COMMIT_METHODS].sort()).toEqual([...Object.values(writers), ...composed].sort());
 
     // and no governor exposes one of them under a name the list does not hold
     const watched = new Map<unknown, string>();
     for (const governor of Object.values(governors) as any[])
-      for (const name of PARTIAL_COMMIT_METHODS) if (governor[name]) watched.set(governor[name], name);
+      for (const name of [...PARTIAL_COMMIT_METHODS, 'assignDrawPosition', 'assignDrawPositionBye'])
+        if (governor[name]) watched.set(governor[name], name);
     for (const governor of Object.values(governors) as any[])
       for (const [name, method] of Object.entries(governor))
         if (watched.has(method)) expect(name).toEqual(watched.get(method));
@@ -198,7 +210,7 @@ describe('sync engine', () => {
     expect(delivered.length).toBeGreaterThan(0);
   });
 
-  it('a BYE placement takes no snapshot: it validates before it writes', () => {
+  it('single BYE placements keep a rollback snapshot and ordinary placements skip it', () => {
     const {
       tournamentRecord,
       drawIds: [drawId],
@@ -207,14 +219,13 @@ describe('sync engine', () => {
       drawProfiles: [{ drawSize: 4, automated: false }],
     });
     tournamentEngine.setState(tournamentRecord);
-    // refused for an unknown structure: the placement itself is not what is under test
-    const params = { drawId, structureId: 'unknown', drawPosition: 1 };
-    const placements: [string, object, boolean][] = [
-      ['assignDrawPositionBye', params, false],
-      ['assignDrawPosition', { ...params, bye: true }, false],
-      ['assignDrawPosition', { ...params, participantId: tournamentRecord.participants[0].participantId }, false],
-    ];
-    for (const [method, placement, snapshot] of placements) {
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+    for (const [method, placement, snapshot] of refusedPlacements(drawId, participantId)) {
+      const beforeDirect = held();
+      const direct = tournamentEngine[method]({ ...placement, rollbackOnError: true });
+      expect(direct.error).toBeDefined();
+      expect(direct.rolledBack).toBe(true);
+      expect(held() === beforeDirect).toBe(!snapshot);
       const record = held();
       const result: any = tournamentEngine.executionQueue([{ method, params: placement }], true);
       expect(result.error).toBeDefined();
@@ -325,6 +336,25 @@ describe('async engine', () => {
     }
   };
   const name = async () => (await asyncEngine.getTournament()).tournamentRecord?.tournamentName;
+
+  it('takes a snapshot for both public BYE routes on direct calls and single-directive queues', async () => {
+    await request(async ({ drawId, tournamentRecord }) => {
+      const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+      for (const [method, params, snapshot] of refusedPlacements(drawId, participantId)) {
+        const beforeDirect = held();
+        const direct = await asyncEngine[method]({ ...params, rollbackOnError: true });
+        expect(direct.error).toBeDefined();
+        expect(direct.rolledBack).toBe(true);
+        expect(held() === beforeDirect).toBe(!snapshot);
+
+        const beforeQueue = held();
+        const queued = await asyncEngine.executionQueue([{ method, params }], true);
+        expect(queued.error).toEqual(direct.error);
+        expect(queued.rolledBack).toBe(true);
+        expect(held() === beforeQueue).toBe(!snapshot);
+      }
+    });
+  });
 
   it('a refused single directive takes no snapshot; a queue of two does; both return the same refusal', async () => {
     const outcomes = await request(async ({ drawId, matchUps, outcome }) => {

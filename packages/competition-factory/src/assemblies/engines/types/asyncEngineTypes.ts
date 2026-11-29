@@ -1,19 +1,8 @@
 import type { AsyncEngineDirectMethod } from './asyncEngineDirectMethods';
-import type { LoadedFootprint } from '@Global/state/loadedFootprint';
+import type { FactoryEngineMethod, ResultType } from '@Types/factoryTypes';
 import type { MethodRemovedResult } from '@Global/state/methodRemoved';
-import type { setClock, setCompetitionClock } from '@Tools/clock';
-import type { setRandomSource } from '@Tools/prng';
-import type { Tournament } from '@Types/tournamentTypes';
-import type { Directives, FactoryEngineMethod, ResultType, TournamentRecords } from '@Types/factoryTypes';
-import type { FactoryEngineTyped } from './engineTypes';
+import type { EngineSetup, FactoryEngineTyped, QueueDirectives } from './engineTypes';
 import type { MethodSignatures } from './methodSignatures';
-import type {
-  DeepCopyAttributes,
-  DevContextType,
-  getSchemaWriteMode,
-  getStampScope,
-  setTournamentId,
-} from '@Global/state/globalState';
 
 /** Always a Promise, even when a source signature currently returns any. */
 export type AsyncEngineMethod<F> = F extends (...args: infer Args) => infer Result
@@ -30,54 +19,19 @@ export type AsyncEngineUnsupportedFacade = 'q' | 'build';
 type PreviewResult<Method extends 'dryRun' | 'explain'> = ReturnType<FactoryEngineTyped[Method]>;
 type MaybeAsync<Result> = Result | Promise<Result>;
 
-type CopyArgs = [deepCopyOption?: boolean, deepCopyAttributes?: DeepCopyAttributes];
-type ReadOptions = { convertExtensions?: boolean; removeExtensions?: boolean };
-
 /** Direct engineStart mounts: synchronous setup/readback, plus the existing event bus. */
-export interface AsyncEngineSetup extends Pick<FactoryEngineTyped, 'on' | 'once' | 'off' | 'waitFor' | 'inspect'> {
-  error?: unknown;
-  success?: boolean;
+export interface AsyncEngineSetup
+  extends EngineSetup<AsyncFactoryEngine>, Pick<FactoryEngineTyped, 'on' | 'once' | 'off' | 'waitFor' | 'inspect'> {
   /** Await the result when a registered directive may return a Promise. */
-  dryRun(directives: Directives): MaybeAsync<PreviewResult<'dryRun'>>;
+  dryRun<Custom extends string = never>(directives: QueueDirectives<Custom>): MaybeAsync<PreviewResult<'dryRun'>>;
   explain(method: string, params?: Record<string, any>): MaybeAsync<PreviewResult<'explain'>>;
   version(): string;
-  importMethods(
-    methods: Record<string, unknown>,
-    collections?: boolean | string[],
-    depth?: number,
-    global?: boolean,
-  ): ResultType;
-  getState(params?: ReadOptions): { tournamentId: string | undefined; tournamentRecords: TournamentRecords };
-  getTournament(params?: ReadOptions & { tournamentId?: string }): { tournamentRecord?: Tournament };
-  getTournamentId(): string | undefined;
-  setTournamentId: typeof setTournamentId;
-  reset(): AsyncFactoryEngine;
-  setState(records?: Tournament | Tournament[] | TournamentRecords, ...copy: CopyArgs): AsyncFactoryEngine;
-  setTournamentRecord(record?: Tournament, ...copy: CopyArgs): AsyncFactoryEngine;
-  removeTournamentRecord(tournamentId: string): AsyncFactoryEngine;
-  removeUnlinkedTournamentRecords(): AsyncFactoryEngine;
-  newTournamentRecord(params?: Partial<Tournament>): ResultType & { tournamentId?: string };
-  devContext(criteria?: DevContextType): AsyncFactoryEngine;
-  getDevContext(criteria?: DevContextType): DevContextType;
-  schemaWriteMode(mode: ReturnType<typeof getSchemaWriteMode>): AsyncFactoryEngine;
-  getSchemaWriteMode: typeof getSchemaWriteMode;
   /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed */
   outcomePipeline(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed */
   getOutcomePipeline(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; use `setMatchUpStatus` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes) */
   setMatchUpState(...removed: unknown[]): MethodRemovedResult;
-  stampScope(scope?: ReturnType<typeof getStampScope>): AsyncFactoryEngine;
-  getStampScope: typeof getStampScope;
-  loadedFootprint(footprint?: LoadedFootprint, tournamentId?: string): AsyncFactoryEngine;
-  getLoadedFootprint(tournamentId?: string): LoadedFootprint | undefined;
-  saveDrawDeletions(flag?: boolean): AsyncFactoryEngine;
-  getSaveDrawDeletions(): boolean;
-  auditAuthorityServer(flag?: boolean): AsyncFactoryEngine;
-  getAuditAuthorityServer(): boolean;
-  setRandomSource(source?: Parameters<typeof setRandomSource>[0]): AsyncFactoryEngine;
-  setClock(clock?: Parameters<typeof setClock>[0]): AsyncFactoryEngine;
-  setCompetitionClock(provider?: Parameters<typeof setCompetitionClock>[0]): AsyncFactoryEngine;
 }
 
 type GovernorNames = Exclude<FactoryEngineMethod, AsyncEngineDirectMethod | 'execute' | 'executionQueue'>;
@@ -93,8 +47,8 @@ export type AsyncFactoryEngine = AsyncEngineSetup & {
 } & {
   [Name in Exclude<GovernorNames, keyof MethodSignatures>]: (...args: unknown[]) => Promise<unknown>;
 } & {
-  executionQueue(
-    directives: Directives,
+  executionQueue<Custom extends string = never>(
+    directives: QueueDirectives<Custom>,
     rollbackOnError?: boolean,
   ): Promise<ResultType & { results?: unknown[]; rolledBack?: boolean }>;
   execute(args: Record<string, unknown>): Promise<unknown>;

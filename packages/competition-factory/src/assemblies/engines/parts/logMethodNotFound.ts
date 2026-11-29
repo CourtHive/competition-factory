@@ -1,4 +1,5 @@
 import { methodRemoved, REMOVED_METHOD_MIGRATIONS } from '@Global/state/methodRemoved';
+import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { engineLogging } from '@Global/state/engineLogging';
 
 // constants and types
@@ -12,10 +13,15 @@ type LogMethodNotFoundArgs = {
 };
 
 export function logMethodNotFound({ methodName, params, start }: LogMethodNotFoundArgs): ResultType {
-  const migration = REMOVED_METHOD_MIGRATIONS.get(methodName);
-  const result = migration
-    ? { ...methodRemoved(methodName, undefined, migration), methodName }
-    : { error: METHOD_NOT_FOUND, methodName };
+  let result: ResultType & { methodName: string };
+  if (methodName === 'todsAvailabilityToBlocks' || methodName === 'dateAvailabilityToBlocks') {
+    result = { ...availabilityMethodRemoved(methodName), methodName };
+  } else {
+    const migration = REMOVED_METHOD_MIGRATIONS.get(methodName);
+    result = migration
+      ? { ...methodRemoved(methodName, undefined, migration), methodName }
+      : { error: METHOD_NOT_FOUND, methodName };
+  }
   const elapsed = start ? Date.now() - start : 0;
   engineLogging({
     result,
