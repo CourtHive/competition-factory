@@ -1073,7 +1073,7 @@ export interface MatchUpSchedule {
 
 ```ts
 /** A stored feeder key, or a positional side on an older record or an in-context query. */
-export type SideExitProvenance = Record<string, SideExitProvenanceEntry>;
+export type SideExitProvenance = Record<string | number, SideExitProvenanceEntry>;
 ```
 
 #### SideExitProvenanceEntry
