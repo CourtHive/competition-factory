@@ -1,4 +1,3 @@
-import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -8,10 +7,8 @@ import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
-const originalMode = getOutcomePipeline();
 afterEach(() => {
   engine.reset();
-  setOutcomePipeline(originalMode);
 });
 
 function bracket(competing: boolean, legacySource = false) {
@@ -68,23 +65,31 @@ it('saves the delivering feeder when two winners are paired', () => {
   ]);
 });
 
-it.each((['v1', 'v2', 'differential'] as const).flatMap((mode) => [false, true].map((force) => ({ mode, force }))))(
-  'refuses three competing winner feeders atomically in $mode (force $force)',
-  ({ mode, force }) => {
-    setOutcomePipeline(mode);
-    const { params, receiver, feederIds } = bracket(true, force);
-    const before = structuredClone(engine.getTournament().tournamentRecord);
-    for (const queued of [false, true]) {
-      const notices = captureNotices(() => {
-        const result = queued
-          ? engine.executionQueue([{ method: 'setMatchUpStatus', params: { ...params, force } }], true)
-          : engine.setMatchUpStatus({ ...params, force });
-        expect(result.error).toEqual(INVALID_VALUES);
-        expect(result.info).toContain(receiver.matchUpId);
-        for (const feederId of feederIds) expect(result.info).toContain(feederId);
-      });
-      expect(notices).toEqual([]);
-      expect(engine.getTournament().tournamentRecord).toEqual(before);
-    }
-  },
-);
+it.each([false, true])('refuses three competing winner feeders atomically (force %s)', (force) => {
+  const { params, receiver, feederIds } = bracket(true, force);
+  const before = structuredClone(engine.getTournament().tournamentRecord);
+  for (const queued of [false, true]) {
+    const notices = captureNotices(() => {
+      const result = queued
+        ? engine.executionQueue([{ method: 'setMatchUpStatus', params: { ...params, force } }], true)
+        : engine.setMatchUpStatus({ ...params, force });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(result.info).toContain(receiver.matchUpId);
+      for (const feederId of feederIds) expect(result.info).toContain(feederId);
+    });
+    expect(notices).toEqual([]);
+    expect(engine.getTournament().tournamentRecord).toEqual(before);
+  }
+});
+
+it('refuses an unmigrated source before evaluating its competing winner feeders', () => {
+  const { params } = bracket(true, true);
+  const before = structuredClone(engine.getTournament().tournamentRecord);
+  const notices = captureNotices(() => {
+    const result = engine.setMatchUpStatus(params);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.info).toContain('unmigrated sideExitProvenance');
+  });
+  expect(notices).toEqual([]);
+  expect(engine.getTournament().tournamentRecord).toEqual(before);
+});

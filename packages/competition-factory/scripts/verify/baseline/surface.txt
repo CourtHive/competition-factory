@@ -2193,7 +2193,6 @@ setMatchUpDailyLimits
 setMatchUpFormat
 setMatchUpHomeParticipantId
 setMatchUpScheduleLock
-setMatchUpState
 setMatchUpStatus
 setMethods
 setNoticeBuffer

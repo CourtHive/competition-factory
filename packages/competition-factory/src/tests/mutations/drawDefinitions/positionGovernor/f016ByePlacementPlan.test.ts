@@ -3,7 +3,8 @@ import { defined } from '@Tests/helpers/defined';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { assignDrawPositionBye } from '@Mutate/drawDefinitions/assignDrawPositionBye';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
-import { setOutcomePipeline, setStateProvider } from '@Global/state/globalState';
+import { setStateProvider } from '@Global/state/globalState';
+import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { captureNotices } from '../../notifications/noticeConformance/harness';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
@@ -19,6 +20,7 @@ import { FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefin
 import {
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
+  INVALID_VALUES,
   MATCHUP_HAS_SCHEDULING,
   MISSING_DRAW_DEFINITION,
 } from '@Constants/errorConditionConstants';
@@ -242,28 +244,27 @@ describe('the edges of the planned domain', () => {
     expect(planned.result.error).toEqual(MISSING_DRAW_DEFINITION);
   });
 
-  it('keeps the writer for a call that hands in its own draw state', () => {
+  it('refuses caller-supplied draw state on the public route and accepts it on the internal writer', () => {
     const { tournamentRecord, drawDefinition } = unpositioned();
     const event = defined(tournamentRecord.events, 'events')[0];
-    const structureId = defined(drawDefinition.structures, 'structures')[0].structureId;
-    const matchUpsMap = getMatchUpsMap({ drawDefinition });
-    const result: any = assignDrawPositionBye({
+    const structure = defined(drawDefinition.structures, 'structures')[0];
+    const params = {
       tournamentRecord,
       drawDefinition,
-      structureId,
+      structureId: structure.structureId,
       drawPosition: 1,
       event,
-      matchUpsMap,
-    });
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+    };
+    const before = JSON.stringify(tournamentRecord);
+    const refused = assignDrawPositionBye(params);
+    expect(refused.error).toEqual(INVALID_VALUES);
+    expect(refused.context).toEqual({ params: ['matchUpsMap'] });
+    expect(JSON.stringify(tournamentRecord)).toBe(before);
+    const result = placeDrawPositionBye(params);
     expect(result.success).toBe(true);
-    expect(
-      defined(
-        defined(defined(drawDefinition.structures, 'structures')[0].positionAssignments, 'positionAssignments').find(
-          (a: any) => a.drawPosition === 1,
-        ),
-        'value',
-      ).bye,
-    ).toBe(true);
+    const seat = defined(structure.positionAssignments, 'positionAssignments').find((a) => a.drawPosition === 1);
+    expect(defined(seat, 'seat').bye).toBe(true);
   });
 
   it('leaves a round robin position with no assignment to the writer', () => {

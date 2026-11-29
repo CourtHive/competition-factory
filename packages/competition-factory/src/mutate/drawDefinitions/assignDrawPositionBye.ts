@@ -7,18 +7,24 @@ import {
   AssignDrawPositionByeArgs,
 } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 
-// types
+// constants and types
+import { BYE_WRITER_PARAMS } from '@Constants/internalParamsConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import type { ResultType } from '@Types/factoryTypes';
+
+/** a public placement's params: ids and the caller's options, never the writer's own */
+export type PublicAssignDrawPositionByeArgs = Omit<AssignDrawPositionByeArgs, (typeof BYE_WRITER_PARAMS)[number]>;
 
 /**
  * THE PUBLIC BYE PLACEMENT: planned against a draft of the draw, every rule asked before the first write, then
  * committed as a finite list of bound writes (`planDrawPositionBye`).
  *
- * The engine's own placements (draw generation, a loser's BYE during scoring, a swap, a propagated BYE) keep calling the
- * writer directly. Public calls with supplied draw state and unplanned exit walks rehearse this writer before
- * committing, so an unmigrated downstream receipt can refuse the whole placement. A forced placement ignores
- * positional receipts on the matches it writes.
+ * The engine's own placements (draw generation, a loser's BYE during scoring, a swap, a propagated BYE) call the writer
+ * directly. A public call takes ids, never resolved draw state: one that hands in the writer's own params (`structure`,
+ * `matchUpsMap`, `inContextDrawMatchUps`, `loserMatchUp`, `byeFromPropagation`, `drawPositionsInactive`,
+ * `activityAsked`) is refused with INVALID_VALUES, its context naming them, before anything is read or written: they
+ * reach the writer past the checks a public placement makes first, and the writer can refuse after writing.
  *
  * A walk that meets an exit the planner does not yet plan through is placed by the writer too, which can meet some of
  * its refusals only after it has written (a loser seat downstream already filled, met once the BYE and the advance
@@ -27,20 +33,18 @@ import type { ResultType } from '@Types/factoryTypes';
  * draw's map and in-context matchUps (the planner's hydration of the seat) and the planner's answer on the seat's
  * activity, so it does not build or ask them again.
  */
-export function assignDrawPositionBye(params: AssignDrawPositionByeArgs): ResultType {
-  const { structure, matchUpsMap, inContextDrawMatchUps, loserMatchUp, byeFromPropagation } = params;
-  if (!params.drawDefinition) return placeDrawPositionBye(params);
-  let place = placeRequestedBye;
-  if (structure || matchUpsMap || inContextDrawMatchUps || loserMatchUp || byeFromPropagation) {
-    if (params.force !== true) return checkedExitPlacement(params);
-    place = (copy) => placeDrawPositionBye({ ...copy, inContextDrawMatchUps: undefined });
+export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): ResultType {
+  const internal = BYE_WRITER_PARAMS.filter((key) => (params as Record<string, unknown>)?.[key] !== undefined);
+  if (internal.length) return { error: INVALID_VALUES, context: { params: internal } };
+  if (params.force === true && params.drawDefinition) {
+    return forceProvenanceWrite({ records: params, run: placeRequestedBye });
   }
-  return params.force === true ? forceProvenanceWrite({ records: params, run: place }) : place(params);
+  return placeRequestedBye(params);
 }
 
-function placeRequestedBye(request: AssignDrawPositionByeArgs): ResultType {
-  const planned = planDrawPositionBye(request);
-  if (planned.unplanned !== undefined) return placeOnTheExitWalk(request, planned.seatHydration);
+function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
+  const planned = planDrawPositionBye(params);
+  if (planned.unplanned !== undefined) return placeOnTheExitWalk(params, planned.seatHydration);
   planned.commit?.();
   return planned.result;
 }
@@ -57,7 +61,7 @@ function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
 }
 
 /** the writer's placement, once nothing it could refuse after writing does (`byeWalkRefusal`) */
-function placeOnTheExitWalk(params: AssignDrawPositionByeArgs, seatHydration?: HydratedMatchUp[]) {
+function placeOnTheExitWalk(params: PublicAssignDrawPositionByeArgs, seatHydration?: HydratedMatchUp[]) {
   const checked = byeWalkRefusal({ ...params, inContextDrawMatchUps: seatHydration });
   if (checked.refusal) return checked.refusal;
   const { matchUpsMap, inContextDrawMatchUps } = checked;

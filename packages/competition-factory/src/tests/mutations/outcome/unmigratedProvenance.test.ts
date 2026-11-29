@@ -174,6 +174,26 @@ it('force leaves the stored legacy receipt intact if the requested score itself 
   expect(engine.getTournament().tournamentRecord).toEqual(before);
 });
 
+it.each([false, true])('public BYE writer parameters are refused before an unmigrated source (force %s)', (force) => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    nonRandom: 5333,
+    drawProfiles: [{ drawSize: 8, automated: false }],
+  });
+  const { source, unrelated, structureId, drawId } = seats(tournamentRecord);
+  source.sideExitProvenance = { 1: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: unrelated.matchUpId } };
+  engine.setState(tournamentRecord);
+  const before = structuredClone(engine.getTournament().tournamentRecord);
+  const notices = captureNotices(() => {
+    const params = { drawId, structureId, drawPosition: 1, activityAsked: true, force };
+    const result = engine.assignDrawPositionBye(params);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.context?.params).toEqual(['activityAsked']);
+    expect(result.info).toBeUndefined();
+  });
+  expect(notices).toEqual([]);
+  expect(engine.getTournament().tournamentRecord).toEqual(before);
+});
+
 it.each(['source', 'receiver'] as const)('public BYE placement checks each marked %s and permits force', (mark) => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     nonRandom: 5333,
