@@ -1,3 +1,4 @@
+import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
@@ -392,6 +393,8 @@ export function addMatchUpContext({
 
     Object.assign(matchUpWithContext, makeDeepCopy({ sides }, true, true));
   }
+
+  if (matchUpWithContext.sideExitProvenance) projectExitReceiptSides(matchUpWithContext, structure, drawDefinition);
 
   if (tournamentParticipants && matchUpWithContext.sides) {
     hydrateSides({

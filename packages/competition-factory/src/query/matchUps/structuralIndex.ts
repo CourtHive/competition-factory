@@ -1,3 +1,4 @@
+import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { createHydrationCache, getCachedParticipantLookup, HydrationCache } from './hydrationCache';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -397,6 +398,7 @@ function indexMatchUp({
       : {}),
     sides,
   } as HydratedMatchUp;
+  if (entry.sideExitProvenance) projectExitReceiptSides(entry, structure, drawDefinition);
   // a tiebreak-only or timed set reads as hydration presents it (`annotateScoreSets`), on the entry's own copy
   if (matchUpFormat && entry.score?.scoreStringSide1 && annotates(matchUpFormat)) {
     entry.score = makeDeepCopy(entry.score, false, true);
