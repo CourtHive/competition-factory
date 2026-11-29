@@ -1,3 +1,4 @@
+import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
 import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -470,6 +471,32 @@ it.each(['missing', 'own-fold', 'second-fold'] as const)(
     expect(observed.pure).toEqual([true]);
   },
 );
+
+it('discards a seat program that names a different target than the one owed', () => {
+  const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
+  const reference = replay('v1', prepared);
+  const original = byeChain.doubleExitSeatOps;
+  let mismatched = 0;
+  const seatPlan = vi.spyOn(byeChain, 'doubleExitSeatOps').mockImplementation((...args) => {
+    const result = original(...args);
+    if (result?.kind !== 'planned') return result;
+    mismatched++;
+    return {
+      ...result,
+      targetMatchUpId: 'different-target',
+      get ops(): OutcomeOp[] {
+        throw new Error('read the operations for a different seat');
+      },
+    };
+  });
+  try {
+    expect(replay('v2', prepared)).toEqual({ ...reference, writes: 0 });
+    expect(mismatched).toBeGreaterThan(0);
+    expect(observed.pure).toEqual([true]);
+  } finally {
+    seatPlan.mockRestore();
+  }
+});
 
 it('a nested child fold failure leaves the live draw unchanged and falls back as one call', () => {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home serves'))![1]);

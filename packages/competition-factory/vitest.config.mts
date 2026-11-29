@@ -103,16 +103,11 @@ export default defineConfig({
         },
       },
     ],
-    // Default pinned to NATIVE (production parity) as of the 2026-07-03 writeMode flip. The whole
-    // suite passes under NATIVE; the former `*.native.test.*` first-class-storage siblings are now
-    // ordinary specs that run under this default. Legacy-shape storage specs opt back into LEGACY via
-    // the `legacyMode()` helper; behavioral specs cover all modes via `writeModeMatrix`.
-    // setSchemaWriteModeLegacy.ts is retained for the legacyMode() helper.
     setupFiles: [
       ...(auditNoticeWrites ? ['./src/tests/testHarness/noticePayloadWriteCheck.ts'] : []),
       './src/tests/testHarness/resetGlobalState.ts',
       './src/tests/testHarness/catalogueIntegrity.ts',
-      './src/tests/testHarness/setSchemaWriteModeNative.ts',
+      './src/tests/testHarness/setDrawAuditDefaults.ts',
       './src/tests/testHarness/seedMathRandom.ts',
       './src/tests/testHarness/corpusRecord.ts',
       './src/tests/testHarness/noticeCoverage.ts',

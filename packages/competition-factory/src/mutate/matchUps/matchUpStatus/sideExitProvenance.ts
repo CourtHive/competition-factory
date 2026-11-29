@@ -4,7 +4,6 @@ import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structu
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { cameDownLoserLink } from '@Mutate/matchUps/drawPositions/cameDownLoserLink';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { writeNativeEnabled } from '@Global/state/globalState';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { definedAttributes } from '@Tools/definedAttributes';
 
@@ -29,9 +28,6 @@ import {
 /**
  * Paired writer/reader for `matchUp.sideExitProvenance`: which side exited, and the exit that produced it, keyed by
  * `sideNumber`, in one fixed shape, carrying `sourceMatchUpId`.
- *
- * WRITE MODE. Native writes are gated on `writeNativeEnabled()` (true for NATIVE and BRIDGE), so the field follows the
- * same switch as the other CODES first-class transitions.
  */
 
 /**
@@ -84,9 +80,6 @@ export function decidesForTheSide(previousMatchUpStatus?: MatchUpStatusUnion): b
  *
  * `RETIRED` is not default-flavoured, which matches `carryOverMatchUpStatus`'s existing decision to
  * carry a retirement forward as a `WALKOVER`.
- *
- * Takes the statuses as ARGUMENTS rather than reading provenance: provenance writes are gated on
- * `writeNativeEnabled()`, so under LEGACY mode there would be nothing to read.
  */
 export function collapseDoubleExitStatus(sideStatuses: (MatchUpStatusUnion | undefined)[]): MatchUpStatusUnion {
   const known = sideStatuses.filter(Boolean);
@@ -220,7 +213,7 @@ export function mergeSideExitProvenance({
   provenance?: SideExitProvenance;
   matchUp?: MatchUp;
 }): boolean {
-  if (!matchUp || !writeNativeEnabled()) return false;
+  if (!matchUp) return false;
   const admitted = admissibleOn(matchUp, provenance);
   if (!admitted || !Object.keys(admitted).length) return false;
   matchUp.sideExitProvenance = { ...matchUp.sideExitProvenance, ...admitted };
@@ -287,7 +280,7 @@ export function setSideExitProvenance({
   provenance?: SideExitProvenance;
   matchUp?: MatchUp;
 }): void {
-  if (!matchUp || !writeNativeEnabled()) return;
+  if (!matchUp) return;
   if (provenance && Object.keys(provenance).length) {
     matchUp.sideExitProvenance = provenance;
   } else {
@@ -315,7 +308,7 @@ export function refreshArrivalsFrom({
   matchUpId?: string;
 }): MatchUp[] {
   const refreshed: MatchUp[] = [];
-  if (!matchUpId || !matchUpStatus || !writeNativeEnabled()) return refreshed;
+  if (!matchUpId || !matchUpStatus) return refreshed;
   for (const matchUp of matchUps ?? []) {
     const provenance = matchUp.sideExitProvenance;
     if (!provenance) continue;
