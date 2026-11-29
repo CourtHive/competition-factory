@@ -1,5 +1,5 @@
 import { currentSideReceipts, directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
-import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
 import { releaseHoldersByeFromTarget } from '@Mutate/drawDefinitions/positionGovernor/releaseHoldersByeFromTarget';
 import { advanceDrawPosition, assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
@@ -1470,7 +1470,7 @@ function producedReceipts({
       ? keyWinnerFeederReceipt({ provenance, structure, receiver, feeder, sideNumber, drawDefinition })
       : keyDirectLoserReceipt(provenance, loserSeat, receiver.matchUpId, sideNumber);
   if (!records || !paired) return records;
-  return keyWinnerFeederReceipt({
+  const pairedRecords = keyWinnerFeederReceipt({
     provenance: records,
     drawDefinition,
     structure,
@@ -1478,6 +1478,9 @@ function producedReceipts({
     feeder: paired,
     sideNumber: 3 - sideNumber,
   });
+  return !loserSeat && pairedRecords[sideNumber] && pairedRecords[3 - sideNumber]
+    ? keyReversedWinnerPair(pairedRecords, receiver, structure, feeder, paired, sideNumber)
+    : pairedRecords;
 }
 
 // an exit recorded on `sideNumber` and none on the other side

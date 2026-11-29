@@ -49,6 +49,48 @@ export function keyWinnerFeederReceipt({
   return current;
 }
 
+/** Two occupied seats can reverse while the double exit is settling. The historical origins stay put;
+ * each actual winner edge must independently identify the opposite current seat. */
+export function keyReversedWinnerPair(
+  provenance: SideExitProvenance,
+  receiver: HydratedMatchUp,
+  structure: Structure,
+  feeder: HydratedMatchUp,
+  paired: HydratedMatchUp,
+  sideNumber: number,
+) {
+  const otherSide = 3 - sideNumber;
+  const entry = provenance[sideNumber];
+  const otherEntry = provenance[otherSide];
+  if (
+    !entry ||
+    !otherEntry ||
+    receiver.structureId !== structure.structureId ||
+    feeder.structureId !== structure.structureId ||
+    paired.structureId !== structure.structureId ||
+    feeder.matchUpId === paired.matchUpId ||
+    entry.sourceMatchUpId !== feeder.matchUpId ||
+    otherEntry.sourceMatchUpId !== paired.matchUpId
+  )
+    return provenance;
+  const donors = matchUpsOf(structure)?.filter((m) => m.winnerMatchUpId === receiver.matchUpId);
+  if (donors?.length !== 2) return provenance;
+  const onSide = (id: string, side: number) => {
+    const donor = donors.find((m) => m.matchUpId === id);
+    const occupied = receiver.sides?.filter((s) => s.drawPosition && donor?.drawPositions?.includes(s.drawPosition));
+    return occupied?.length === 1 && occupied[0].sideNumber === side;
+  };
+  if (!onSide(feeder.matchUpId, otherSide) || !onSide(paired.matchUpId, sideNumber)) return provenance;
+  const current = {
+    ...provenance,
+    [feederReceiptKey('winner', structure.structureId, feeder.matchUpId)]: entry,
+    [feederReceiptKey('winner', structure.structureId, paired.matchUpId)]: otherEntry,
+  };
+  delete current[sideNumber];
+  delete current[otherSide];
+  return current;
+}
+
 /** With two winner feeders, the current occupied position fixes the side. With neither seat occupied,
  * the draw's feeder order fixes it. The stored receipt does not change when that side changes. */
 export function winnerFeederSide(target: HydratedMatchUp, feeder: MatchUp, other: MatchUp, index: number) {

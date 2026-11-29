@@ -1,3 +1,6 @@
+import { captureNotices } from '../notifications/noticeConformance/harness';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
 import { dropStaleStatusReasons, dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { withdrawArrivalsByResult } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import {
@@ -23,7 +26,7 @@ import {
   projectExitReceiptSides,
 } from '@Query/matchUps/exitReceiptSides';
 import { exitCarriedFrom, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
-import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import {
   BYE,
   COMPLETED,
@@ -32,7 +35,7 @@ import {
   DOUBLE_WALKOVER,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import type { DrawLink, Structure } from '@Types/tournamentTypes';
+import type { DrawLink, SideExitProvenance, Structure } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { afterEach, expect, it } from 'vitest';
 
@@ -890,4 +893,73 @@ it.each([1, 2])('stores and clears a carried walkover when side %i wins before a
   ).toEqual({ [3 - winningSide]: entry });
   expect(engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: clearOutcome }).success).toBe(true);
   expect(stored()?.sideExitProvenance).toBeUndefined();
+});
+
+it.each([1, 2])('anchors both reversed arrivals to the donating winner IDs in orientation %s', (side) => {
+  const [first, second] = side === 1 ? [feeder, other] : [other, feeder];
+  const entries: SideExitProvenance = {
+    [side]: { sourceMatchUpId: first.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER },
+    [3 - side]: { sourceMatchUpId: second.matchUpId, previousMatchUpStatus: BYE },
+  };
+  const verified = keyReversedWinnerPair(entries, receiver, structure, first, second, side);
+  const expected = Object.fromEntries(
+    [first, second].map((donor, index) => {
+      expect(donor.winnerMatchUpId).toBe(receiver.matchUpId);
+      const entry = entries[index === 0 ? side : 3 - side];
+      return [JSON.stringify(['winner', context.structureId, donor.matchUpId]), entry];
+    }),
+  );
+  expect(verified).toEqual(expected);
+  const hydrated = { ...receiver, sideExitProvenance: verified };
+  projectExitReceiptSides(hydrated, structure);
+  expect(hydrated.sideExitProvenance).toEqual({ [3 - side]: entries[side], [side]: entries[3 - side] });
+});
+
+it.each([
+  { name: 'only the first reverses', first: [21], second: [21] },
+  { name: 'first donor ambiguous', first: [8, 21], second: [8] },
+  { name: 'second donor ambiguous', first: [21], second: [8, 21] },
+  { name: 'both donors ambiguous', first: [8, 21], second: [8, 21] },
+])('refuses the whole planned write when $name', ({ first, second }) => {
+  const a = { ...feeder, drawPositions: first };
+  const b = { ...other, drawPositions: second };
+  const draw = { drawId: 'd', structures: [{ ...structure, matchUps: [a, b, receiver] }] };
+  const entries: SideExitProvenance = {
+    1: { sourceMatchUpId: a.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER },
+    2: { sourceMatchUpId: b.matchUpId, previousMatchUpStatus: BYE },
+  };
+  const unresolved = keyReversedWinnerPair(entries, receiver, draw.structures[0], a, b, 1);
+  expect(unresolved).toBe(entries);
+  for (const force of [false, true]) {
+    const before = structuredClone(draw);
+    const notices = captureNotices(() => {
+      const result = applyOwnedPlan({
+        shape: 'direction',
+        args: { drawDefinition: draw, request: { flags: { propagateRetirementAsExit: false } }, force },
+        ops: [
+          { op: 'setMatchUpDrawPositions', matchUpId: a.matchUpId, drawPositions: [] },
+          { op: 'setSideExitProvenance', matchUpId: receiver.matchUpId, provenance: unresolved },
+        ],
+      });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(result.info).toContain(receiver.matchUpId);
+    });
+    expect(notices).toEqual([]);
+    expect(draw).toEqual(before);
+  }
+});
+
+it('leaves an ordinary two-winner assignment and mismatched historical origins alone', () => {
+  const entries: SideExitProvenance = {
+    1: { sourceMatchUpId: other.matchUpId, previousMatchUpStatus: BYE },
+    2: { sourceMatchUpId: feeder.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER },
+  };
+  expect(keyReversedWinnerPair(entries, receiver, structure, other, feeder, 1)).toBe(entries);
+  expect(keyReversedWinnerPair(entries, receiver, structure, feeder, other, 1)).toBe(entries);
+  const first = keyWinnerFeederReceipt({ provenance: entries, receiver, structure, feeder: other, sideNumber: 1 });
+  const result = keyWinnerFeederReceipt({ provenance: first, receiver, structure, feeder, sideNumber: 2 });
+  expect(result).toEqual({
+    [JSON.stringify(['winner', context.structureId, other.matchUpId])]: entries[1],
+    [JSON.stringify(['winner', context.structureId, feeder.matchUpId])]: entries[2],
+  });
 });
