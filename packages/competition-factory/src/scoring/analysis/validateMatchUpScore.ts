@@ -274,8 +274,8 @@ function validateTiebreakWinner(
 function validateTiebreakSet(
   winnerScore: number,
   loserScore: number,
-  setTo: number,
-  tiebreakAt: number,
+  setTo: number | undefined,
+  tiebreakAt: number | undefined,
   side1TiebreakScore: number,
   side2TiebreakScore: number,
   tiebreakFormat: any,
@@ -476,6 +476,7 @@ export function validateSetScore(
   // valid set in `SET1-S:6`, an advantage set, and `retainScoreForFormat` kept it across a change of
   // format (measured 2026-10-02). `parse` writes `noTiebreak` for such a set; a hand-built format with
   // neither tiebreak field reads the same way.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
   const formatHasTiebreak = !setFormat.noTiebreak && !!(tiebreakFormat || typeof tiebreakAt === 'number');
   if (hasExplicitTiebreak && !formatHasTiebreak) {
     return { isValid: false, error: 'Tiebreak scores recorded for a set whose format has no tiebreak' };

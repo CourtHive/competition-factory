@@ -749,6 +749,7 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
 
 ### Types and schema
 
+- **Parsed set formats use `SetFormat`.** (#6731) TypeScript callers that assign to `setFormat` or `finalSetFormat` must use the declared field types. For example, pass a number for `tiebreakAt`.
 - **`Structure` and `DrawLink` become hard unions.** Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. `tournament.schema.json` gains the matching `oneOf`/`if`.
 - **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold.
 - **Stricter types** across the package (the `implicit-any` campaign). Some loosely typed call sites may need annotations.
