@@ -2,10 +2,9 @@ import {
   cannotPartlyCommit,
   PARTIAL_COMMIT_METHODS,
   queueCannotPartlyCommit,
-  WRITES_BEFORE_REFUSING,
 } from '@Assemblies/engines/parts/rollbackSnapshot';
 import { defined } from '@Tests/helpers/defined';
-import { addNotice, getNoticeBuffer, getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
+import { addNotice, getNoticeBuffer, getTournamentRecords } from '@Global/state/globalState';
 import { setStateProvider } from '@Global/state/globalState';
 import { deleteNotices, readMutationStatus, setSubscriptions } from '@Global/state/globalState';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
@@ -23,11 +22,6 @@ import { join, relative } from 'node:path';
 // constants
 import { COURT_NOT_FOUND, MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { MODIFY_MATCHUP, MODIFY_VENUE } from '@Constants/topicConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 /**
  * WHEN A ROLLBACK NEEDS A SNAPSHOT (engines/parts/rollbackSnapshot.ts). A call or queue that is one directive of a
@@ -38,8 +32,6 @@ import {
  * Which path ran is observable on a refusal: a restored snapshot is installed as the engine's records, so the record
  * object the engine holds afterwards is a different object; with no snapshot it is the same one.
  *
- * `setMatchUpStatus` cannot partly commit under the v2 outcome pipeline only, so the cases that use it as a method
- * taking no snapshot run under v2 (the suite's setup restores its own mode before each test).
  */
 useEngineCatch();
 
@@ -83,6 +75,15 @@ function setup() {
 const held = () => getTournamentRecords()[TOURNAMENT_ID];
 const stored = () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
 
+function refusedPlacements(drawId: string, participantId: string) {
+  const params = { drawId, structureId: 'unknown', drawPosition: 1 };
+  return [
+    ['assignDrawPositionBye', params, true],
+    ['assignDrawPosition', { ...params, bye: true }, true],
+    ['assignDrawPosition', { ...params, participantId }, false],
+  ] as const;
+}
+
 function watch(topics: string[]) {
   const delivered: string[] = [];
   setSubscriptions({
@@ -100,41 +101,26 @@ describe('which calls take a snapshot', () => {
   const builtin = (name: string) => (governors as any).matchUpGovernor[name];
 
   it('one factory method that cannot partly commit takes none', () => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
-    expect(cannotPartlyCommit('setMatchUpStatus', builtin('setMatchUpStatus'), {})).toBe(true);
-    const assignDrawPosition = (governors as any).drawsGovernor.assignDrawPosition;
-    expect(cannotPartlyCommit('assignDrawPosition', assignDrawPosition, { participantId: 'p' })).toBe(true);
-    expect(cannotPartlyCommit('modifyVenue', (governors as any).venueGovernor.modifyVenue, {})).toBe(true);
-  });
-
-  it('a bulk method, a BYE placement, or a custom method keeps the snapshot', () => {
-    expect(cannotPartlyCommit('bulkMatchUpStatusUpdate', builtin('bulkMatchUpStatusUpdate'), {})).toBe(false);
-    expect(cannotPartlyCommit('resetAdHocMatchUps', builtin('resetAdHocMatchUps'), {})).toBe(false);
-    expect(cannotPartlyCommit('deleteCourts', (governors as any).venueGovernor.deleteCourts, {})).toBe(false);
+    expect(cannotPartlyCommit('setMatchUpStatus', builtin('setMatchUpStatus'))).toBe(true);
     const { assignDrawPosition, assignDrawPositionBye } = (governors as any).drawsGovernor;
-    expect(cannotPartlyCommit('assignDrawPositionBye', assignDrawPositionBye, {})).toBe(false);
+    expect(cannotPartlyCommit('assignDrawPosition', assignDrawPosition)).toBe(true);
     expect(cannotPartlyCommit('assignDrawPosition', assignDrawPosition, { bye: true })).toBe(false);
-    expect(cannotPartlyCommit('customRefusal', customRefusal, {})).toBe(false);
-    // a custom method registered under a factory name is still custom
-    expect(cannotPartlyCommit('setMatchUpStatus', customRefusal, {})).toBe(false);
+    expect(cannotPartlyCommit('assignDrawPositionBye', assignDrawPositionBye)).toBe(false);
+    expect(cannotPartlyCommit('modifyVenue', (governors as any).venueGovernor.modifyVenue)).toBe(true);
+    const methods = { setMatchUpStatus: builtin('setMatchUpStatus') };
+    expect(queueCannotPartlyCommit([{ method: 'setMatchUpStatus', params: {} }], methods)).toBe(true);
   });
 
-  it('setMatchUpStatus keeps the snapshot under any outcome pipeline but v2', () => {
-    // v1, which the differential also runs on the stored record, can refuse after writing
-    for (const [pipeline, snapshot] of [
-      [OUTCOME_PIPELINE_V1, true],
-      [OUTCOME_PIPELINE_DIFFERENTIAL, true],
-      [OUTCOME_PIPELINE_V2, false],
-    ] as const) {
-      setOutcomePipeline(pipeline);
-      expect(cannotPartlyCommit('setMatchUpStatus', builtin('setMatchUpStatus'), {})).toBe(!snapshot);
-      const methods = { setMatchUpStatus: builtin('setMatchUpStatus') };
-      expect(queueCannotPartlyCommit([{ method: 'setMatchUpStatus', params: {} }], methods)).toBe(!snapshot);
-    }
+  it('a bulk method or a custom method keeps the snapshot', () => {
+    expect(cannotPartlyCommit('bulkMatchUpStatusUpdate', builtin('bulkMatchUpStatusUpdate'))).toBe(false);
+    expect(cannotPartlyCommit('resetAdHocMatchUps', builtin('resetAdHocMatchUps'))).toBe(false);
+    expect(cannotPartlyCommit('deleteCourts', (governors as any).venueGovernor.deleteCourts)).toBe(false);
+    expect(cannotPartlyCommit('customRefusal', customRefusal)).toBe(false);
+    // a custom method registered under a factory name is still custom
+    expect(cannotPartlyCommit('setMatchUpStatus', customRefusal)).toBe(false);
   });
 
   it('a queue of more than one directive keeps the snapshot', () => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
     const methods = { setMatchUpStatus: builtin('setMatchUpStatus') };
     const directive = { method: 'setMatchUpStatus', params: {} };
     expect(queueCannotPartlyCommit([directive], methods)).toBe(true);
@@ -165,10 +151,10 @@ describe('which calls take a snapshot', () => {
     expect(importers.sort()).toEqual(Object.keys(writers).sort());
     expect([...PARTIAL_COMMIT_METHODS].sort()).toEqual([...Object.values(writers), ...composed].sort());
 
-    // and no governor exposes one of them, or a BYE placement, under a name the lists do not hold
+    // and no governor exposes one of them under a name the list does not hold
     const watched = new Map<unknown, string>();
     for (const governor of Object.values(governors) as any[])
-      for (const name of [...PARTIAL_COMMIT_METHODS, ...Object.keys(WRITES_BEFORE_REFUSING)])
+      for (const name of [...PARTIAL_COMMIT_METHODS, 'assignDrawPosition', 'assignDrawPositionBye'])
         if (governor[name]) watched.set(governor[name], name);
     for (const governor of Object.values(governors) as any[])
       for (const [name, method] of Object.entries(governor))
@@ -178,7 +164,6 @@ describe('which calls take a snapshot', () => {
 
 describe('sync engine', () => {
   it('a refused single directive takes no snapshot and returns what the snapshot path returns', () => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
     const { drawId, outcome } = setup();
     const params = { drawId, matchUpId: 'unknown', outcome };
     const before = stored();
@@ -225,7 +210,7 @@ describe('sync engine', () => {
     expect(delivered.length).toBeGreaterThan(0);
   });
 
-  it('a BYE placement keeps the snapshot', () => {
+  it('single BYE placements keep a rollback snapshot and ordinary placements skip it', () => {
     const {
       tournamentRecord,
       drawIds: [drawId],
@@ -234,18 +219,13 @@ describe('sync engine', () => {
       drawProfiles: [{ drawSize: 4, automated: false }],
     });
     tournamentEngine.setState(tournamentRecord);
-    // refused for an unknown structure: the placement itself is not what is under test
-    const params = { drawId, structureId: 'unknown', drawPosition: 1 };
-    const placements: [string, object, boolean][] = [
-      ['assignDrawPositionBye', params, true],
-      ['assignDrawPosition', { ...params, bye: true }, true],
-      [
-        'assignDrawPosition',
-        { ...params, participantId: defined(tournamentRecord.participants, 'participants')[0].participantId },
-        false,
-      ],
-    ];
-    for (const [method, placement, snapshot] of placements) {
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+    for (const [method, placement, snapshot] of refusedPlacements(drawId, participantId)) {
+      const beforeDirect = held();
+      const direct = tournamentEngine[method]({ ...placement, rollbackOnError: true });
+      expect(direct.error).toBeDefined();
+      expect(direct.rolledBack).toBe(true);
+      expect(held() === beforeDirect).toBe(!snapshot);
       const record = held();
       const result: any = tournamentEngine.executionQueue([{ method, params: placement }], true);
       expect(result.error).toBeDefined();
@@ -357,8 +337,26 @@ describe('async engine', () => {
   };
   const name = async () => (await asyncEngine.getTournament()).tournamentRecord?.tournamentName;
 
+  it('takes a snapshot for both public BYE routes on direct calls and single-directive queues', async () => {
+    await request(async ({ drawId, tournamentRecord }) => {
+      const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+      for (const [method, params, snapshot] of refusedPlacements(drawId, participantId)) {
+        const beforeDirect = held();
+        const direct = await asyncEngine[method]({ ...params, rollbackOnError: true });
+        expect(direct.error).toBeDefined();
+        expect(direct.rolledBack).toBe(true);
+        expect(held() === beforeDirect).toBe(!snapshot);
+
+        const beforeQueue = held();
+        const queued = await asyncEngine.executionQueue([{ method, params }], true);
+        expect(queued.error).toEqual(direct.error);
+        expect(queued.rolledBack).toBe(true);
+        expect(held() === beforeQueue).toBe(!snapshot);
+      }
+    });
+  });
+
   it('a refused single directive takes no snapshot; a queue of two does; both return the same refusal', async () => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
     const outcomes = await request(async ({ drawId, matchUps, outcome }) => {
       const params = { drawId, matchUpId: 'unknown', outcome };
       const record = held();

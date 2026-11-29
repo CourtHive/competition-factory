@@ -5,6 +5,15 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { INVALID_VALUES, MISSING_VALUE, MISSING_ASYNC_STATE_PROVIDER } from '@Constants/errorConditionConstants';
 import {
   createInstanceState,
+  DEFERRED_PAYLOAD,
+  getFactoryBackend,
+  getNoticeBuffer,
+  getPayloads,
+  readMutationStatus,
+  restoreMutationStatus,
+  setFactoryBackend,
+  setNoticeBuffer,
+  setStateProvider,
   getDevContext,
   setDevContext,
   timeKeeper,
@@ -493,6 +502,86 @@ describe('globalState', () => {
       const status = cycleMutationStatus();
       expect(typeof status).toBe('boolean');
     });
+  });
+
+  it('keeps the installed factory backend when a replacement cannot dispatch methods', () => {
+    const previous = getFactoryBackend();
+    const backend = { name: 'fixture', implements: () => false, invoke: vi.fn() };
+    try {
+      expect(setFactoryBackend(backend)).toEqual({ success: true });
+      for (const invalid of [null, { implements: backend.implements }, { invoke: backend.invoke }]) {
+        expect(Reflect.apply(setFactoryBackend, undefined, [invalid])).toEqual({ error: INVALID_VALUES });
+        expect(getFactoryBackend()).toBe(backend);
+      }
+    } finally {
+      setFactoryBackend(previous);
+    }
+  });
+
+  it("preserves an older provider's pending mutation on read and clears its pending state on rollback", () => {
+    const previous = getProvider();
+    let modified = true;
+    const clear = vi.fn(() => {
+      const wasModified = modified;
+      modified = false;
+      return wasModified;
+    });
+    const clearNotices = vi.fn();
+    try {
+      setStateProvider({
+        ...previous,
+        cycleMutationStatus: clear,
+        setMutationStatus: undefined,
+        getNoticeBuffer: undefined,
+        setNoticeBuffer: undefined,
+        deleteNotices: clearNotices,
+      });
+      expect(readMutationStatus()).toBeUndefined();
+      expect(modified).toBe(true);
+      expect(clear).not.toHaveBeenCalled();
+      expect(getNoticeBuffer()).toBeUndefined();
+
+      restoreMutationStatus(true);
+      setNoticeBuffer([]);
+      expect(modified).toBe(false);
+      expect(clear).toHaveBeenCalledOnce();
+      expect(clearNotices).toHaveBeenCalledOnce();
+    } finally {
+      setStateProvider(previous);
+    }
+  });
+
+  it('reads buffered payloads from an older provider and drops deferred payloads that resolve to nothing', () => {
+    const previous = getProvider();
+    const value = { matchUpId: 'm' };
+    const build = vi.fn(() => undefined);
+    const getBuffered = vi.fn(() => [value, { [DEFERRED_PAYLOAD]: build }]);
+    try {
+      setStateProvider({ ...previous, getPayloads: undefined, getNotices: getBuffered });
+      expect(getPayloads({ topic: 'fixture' })).toEqual([value]);
+      expect(getBuffered).toHaveBeenCalledWith({ topic: 'fixture' });
+      expect(build).toHaveBeenCalledOnce();
+    } finally {
+      setStateProvider(previous);
+    }
+  });
+
+  it('reports an instance-creation failure and refuses method registration on a provider without a setter', () => {
+    const previous = getProvider();
+    const failure = new Error('instance unavailable');
+    try {
+      setStateProvider({
+        ...previous,
+        setMethods: undefined,
+        createInstanceState: () => {
+          throw failure;
+        },
+      });
+      expect(createInstanceState()).toEqual({ error: failure });
+      expect(setMethods({ fixture: vi.fn() })).toEqual({ error: INVALID_VALUES, info: 'provider has no setMethods' });
+    } finally {
+      setStateProvider(previous);
+    }
   });
 
   describe('getProvider', () => {

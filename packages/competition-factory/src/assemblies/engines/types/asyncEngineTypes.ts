@@ -1,6 +1,6 @@
 import type { AsyncEngineDirectMethod } from './asyncEngineDirectMethods';
 import type { FactoryEngineMethod, ResultType } from '@Types/factoryTypes';
-import type { getOutcomePipeline } from '@Global/state/globalState';
+import type { MethodRemovedResult } from '@Global/state/methodRemoved';
 import type { EngineSetup, FactoryEngineTyped, QueueDirectives } from './engineTypes';
 import type { MethodSignatures } from './methodSignatures';
 
@@ -26,8 +26,12 @@ export interface AsyncEngineSetup
   dryRun<Custom extends string = never>(directives: QueueDirectives<Custom>): MaybeAsync<PreviewResult<'dryRun'>>;
   explain(method: string, params?: Record<string, any>): MaybeAsync<PreviewResult<'explain'>>;
   version(): string;
-  outcomePipeline(mode: ReturnType<typeof getOutcomePipeline>): AsyncFactoryEngine;
-  getOutcomePipeline: typeof getOutcomePipeline;
+  /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed */
+  outcomePipeline(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed */
+  getOutcomePipeline(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; use `setMatchUpStatus` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes) */
+  setMatchUpState(...removed: unknown[]): MethodRemovedResult;
 }
 
 type GovernorNames = Exclude<FactoryEngineMethod, AsyncEngineDirectMethod | 'execute' | 'executionQueue'>;
