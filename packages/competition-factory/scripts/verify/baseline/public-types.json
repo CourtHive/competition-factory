@@ -1360,9 +1360,6 @@
     "timeInsideBlock": {
       "fallback": 1
     },
-    "todsAvailabilityToBlocks": {
-      "fallback": 1
-    },
     "toggleParticipantCheckInState": {
       "param:index": 1
     },
