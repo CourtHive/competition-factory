@@ -85,10 +85,22 @@ const policyTypes = [...new Set<string>([...Object.values(policyConstants), POLI
 );
 
 describe('PolicyDefinitions', () => {
-  it('has one key per policy type the factory defines, and no other', () => {
-    const keys = Object.keys(schema.definitions.PolicyDefinitions.properties);
+  it('describes the current policy types and accepts the display policy on stored records', () => {
+    const { display, ...current } = schema.definitions.PolicyDefinitions.properties;
+    expect(display).toEqual({ type: 'object' });
+    expect(policyTypes).not.toContain('display');
+    const keys = Object.keys(current);
     expect(keys.toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(policyTypes);
     expect(schema.definitions.PolicyDefinitions.additionalProperties).toEqual(false);
+  });
+
+  it('loads and reads a stored display policy', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord();
+    const display = { public: { showCourts: true } };
+    const stored = { ...tournamentRecord, appliedPolicies: { display } };
+    expect(record(stored), ajv.errorsText(record.errors)).toBe(true);
+    expect(tournamentEngine.setState(stored).success).toBe(true);
+    expect(tournamentEngine.getPolicyDefinitions({ policyTypes: ['display'] }).policyDefinitions).toEqual({ display });
   });
 
   it('accepts every bundled and catalogue policy keyed by policy type', () => {
