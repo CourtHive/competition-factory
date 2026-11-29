@@ -1,4 +1,3 @@
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
 import { addParticipant } from '@Mutate/participants/addParticipant';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import tournamentEngine from '@Engines/syncEngine';
@@ -45,86 +44,84 @@ function createTeam() {
   return result.participant;
 }
 
-writeModeMatrix(() => {
-  it('creates, persists, replaces, preserves and clears TEAM branding', () => {
-    const team = createTeam();
-    expect(team.teamColors).toEqual(stored);
-    const reload = () => {
-      const record = makeDeepCopy(tournamentEngine.getTournament().tournamentRecord);
-      tournamentEngine.setState(record);
-      return tournamentEngine.getParticipants().participants.find((p: any) => p.participantId === team.participantId);
-    };
-    expect(reload().teamColors).toEqual(team.teamColors);
-    let result: any = tournamentEngine.modifyParticipant({
-      participant: {
-        participantId: team.participantId,
-        teamColors: {
-          palette: [{ colorId: 'accent', value: '#ffeedd' }],
-          display: { roles: { 'team.accent': 'accent' } },
-        },
+it('creates, persists, replaces, preserves and clears TEAM branding', () => {
+  const team = createTeam();
+  expect(team.teamColors).toEqual(stored);
+  const reload = () => {
+    const record = makeDeepCopy(tournamentEngine.getTournament().tournamentRecord);
+    tournamentEngine.setState(record);
+    return tournamentEngine.getParticipants().participants.find((p: any) => p.participantId === team.participantId);
+  };
+  expect(reload().teamColors).toEqual(team.teamColors);
+  let result: any = tournamentEngine.modifyParticipant({
+    participant: {
+      participantId: team.participantId,
+      teamColors: {
+        palette: [{ colorId: 'accent', value: '#ffeedd' }],
+        display: { roles: { 'team.accent': 'accent' } },
       },
+    },
+  });
+  expect(result.success).toBe(true);
+  expect(reload().teamColors).toEqual(replaced);
+  for (const value of [undefined, null]) {
+    result = tournamentEngine.modifyParticipant({
+      participant: { participantId: team.participantId, teamColors: value },
     });
     expect(result.success).toBe(true);
     expect(reload().teamColors).toEqual(replaced);
-    for (const value of [undefined, null]) {
-      result = tournamentEngine.modifyParticipant({
-        participant: { participantId: team.participantId, teamColors: value },
-      });
-      expect(result.success).toBe(true);
-      expect(reload().teamColors).toEqual(replaced);
-    }
-    result = tournamentEngine.modifyParticipant({ participant: { participantId: team.participantId, teamColors: {} } });
-    expect(result.success).toBe(true);
-    expect(reload()).not.toHaveProperty('teamColors');
-  });
+  }
+  result = tournamentEngine.modifyParticipant({ participant: { participantId: team.participantId, teamColors: {} } });
+  expect(result.success).toBe(true);
+  expect(reload()).not.toHaveProperty('teamColors');
+});
 
-  it.each([
-    { value: [] },
-    { value: new Date('2026-11-09') },
-    { value: '#ffffff' },
-    ...[
-      { secondary: '#ffffff' },
-      { primary: '#ffffff' },
-      { primary: 'red' },
-      { primary: '#fff' },
-      { primary: '#11223344' },
-      { primary: 'var(--team)' },
-      { primary: '#ffffff', unknown: true },
-      { primary: '#ffffff', secondary: null },
-    ].map((value) => ({ value })),
-  ])('refuses malformed colors atomically: $value', ({ value: teamColors }) => {
-    const team = createTeam();
-    const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
-    let result: any = tournamentEngine.modifyParticipant({
-      participant: { participantId: team.participantId, participantName: 'Must not change', teamColors },
-    });
-    expect(result.error).toBeDefined();
-    expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
-    const record: any = { tournamentId: 'empty' };
-    result = addParticipant({ tournamentRecord: record, participant: { participantType: TEAM, teamColors } as any });
-    expect(result.error).toBeDefined();
-    expect(record).toEqual({ tournamentId: 'empty' });
+it.each([
+  { value: [] },
+  { value: new Date('2026-11-09') },
+  { value: '#ffffff' },
+  ...[
+    { secondary: '#ffffff' },
+    { primary: '#ffffff' },
+    { primary: 'red' },
+    { primary: '#fff' },
+    { primary: '#11223344' },
+    { primary: 'var(--team)' },
+    { primary: '#ffffff', unknown: true },
+    { primary: '#ffffff', secondary: null },
+  ].map((value) => ({ value })),
+])('refuses malformed colors atomically: $value', ({ value: teamColors }) => {
+  const team = createTeam();
+  const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  let result: any = tournamentEngine.modifyParticipant({
+    participant: { participantId: team.participantId, participantName: 'Must not change', teamColors },
   });
+  expect(result.error).toBeDefined();
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
+  const record: any = { tournamentId: 'empty' };
+  result = addParticipant({ tournamentRecord: record, participant: { participantType: TEAM, teamColors } as any });
+  expect(result.error).toBeDefined();
+  expect(record).toEqual({ tournamentId: 'empty' });
+});
 
-  it('refuses non-TEAM creation and modification', () => {
-    createTeam();
-    const participant = tournamentEngine
-      .getParticipants()
-      .participants.find((p: any) => p.participantType === 'INDIVIDUAL');
-    let result: any = tournamentEngine.modifyParticipant({
-      participant: { participantId: participant.participantId, teamColors: colors },
-    });
-    expect(result.error).toBeDefined();
-    result = tournamentEngine.addParticipant({
-      participant: {
-        participantType: 'GROUP',
-        participantRole: 'COMPETITOR',
-        participantName: 'Group',
-        teamColors: colors,
-      },
-    });
-    expect(result.error).toBeDefined();
+it('refuses non-TEAM creation and modification', () => {
+  createTeam();
+  const participant = tournamentEngine
+    .getParticipants()
+    .participants.find((p: any) => p.participantType === 'INDIVIDUAL');
+  let result: any = tournamentEngine.modifyParticipant({
+    participant: { participantId: participant.participantId, teamColors: colors },
   });
+  expect(result.error).toBeDefined();
+  result = tournamentEngine.addParticipant({
+    participant: {
+      participantType: 'GROUP',
+      participantRole: 'COMPETITOR',
+      participantName: 'Group',
+      teamColors: colors,
+    },
+  });
+  expect(result.error).toBeDefined();
 });
 
 describe('stored TeamColors schema', () => {

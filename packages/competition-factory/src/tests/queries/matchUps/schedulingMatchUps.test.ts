@@ -4,7 +4,8 @@ import { allCompetitionMatchUps } from '@Query/matchUps/getAllCompetitionMatchUp
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
+import { LEGACY } from '@Constants/schemaWriteModeConstants';
+import { storePlacement } from '@Tests/helpers/storedPlacement';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -122,15 +123,12 @@ describe('the scheduling projection is the hydration a scheduler reads', () => {
     compare(tournamentRecord);
   });
 
-  it('scheduled matchUps: dates, times, courts and court orders', scheduledMatchUps);
+  it('scheduled matchUps: dates, times, courts and court orders', () => scheduledMatchUps(false));
 });
 
-// the schedule written as timeItems, which hydration reads as the schedule
-legacyMode('the scheduling projection reads a stored schedule', () => {
-  it('scheduled matchUps, their schedule in timeItems', scheduledMatchUps);
-});
+it('reads a stored schedule from legacy timeItems', () => scheduledMatchUps(true));
 
-function scheduledMatchUps() {
+function scheduledMatchUps(useTimeItems: boolean) {
   mocksEngine.generateTournamentRecord({
     venueProfiles: [{ courtsCount: 4, startTime: '08:00', endTime: '20:00' }],
     drawProfiles: [{ drawSize: 32 }, { drawSize: 16, eventType: DOUBLES }],
@@ -153,5 +151,8 @@ function scheduledMatchUps() {
   }));
   expect(tournamentEngine.bulkScheduleMatchUps({ matchUpDetails }).success).toEqual(true);
   const { tournamentRecord } = tournamentEngine.getTournament();
+  if (useTimeItems) {
+    for (const { drawId, matchUpId } of matchUpDetails) storePlacement(tournamentRecord, drawId, matchUpId, LEGACY);
+  }
   expect(compare(tournamentRecord)).toBeGreaterThan(0);
 }

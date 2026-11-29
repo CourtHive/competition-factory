@@ -1,18 +1,14 @@
 import { getCheckedInParticipantIds } from '@Query/matchUp/getCheckedInParticipantIds';
 import { getMatchUpParticipantIds } from '@Query/matchUp/getMatchUpParticipantIds';
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
 
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
-import { DECLARED_ATTRIBUTION, PARTICIPANT_ATTRIBUTION } from '@Constants/presenceConstants';
-import { UNSUPPORTED_IN_LEGACY_MODE } from '@Constants/errorConditionConstants';
+import { DECLARED_ATTRIBUTION } from '@Constants/presenceConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { ContactRelationshipEnum } from '@Types/tournamentTypes';
-import { CHECK_IN } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { DOUBLES } from '@Constants/matchUpTypes';
 
@@ -113,55 +109,21 @@ it('appends once when the same attestationId is replayed', () => {
   expect(readMatchUp(matchUpId).checkIns.length).toEqual(1);
 });
 
-legacyMode('attribution cannot be represented by a timeItem', () => {
-  it('refuses an attributed check-in rather than dropping the attester', () => {
-    const { drawId, matchUpId, individualParticipantIds } = doublesFixture();
+it(`resolves check-in state from the recorded attestations`, () => {
+  const { drawId, matchUpId, individualParticipantIds } = doublesFixture();
 
-    const result: any = tournamentEngine.checkInParticipant({
-      attributedTo: { attributionType: PARTICIPANT_ATTRIBUTION, participantId: individualParticipantIds?.[1] },
-      participantId: individualParticipantIds?.[0],
-      matchUpId,
-      drawId,
-    });
+  tournamentEngine.checkInParticipant({ participantId: individualParticipantIds?.[0], matchUpId, drawId });
+  tournamentEngine.checkInParticipant({ participantId: individualParticipantIds?.[1], matchUpId, drawId });
 
-    // a silently discarded attester is the fail-quiet shape the architectural standards forbid
-    expect(result.error).toEqual(UNSUPPORTED_IN_LEGACY_MODE);
-  });
+  // behavioural, so asserted through the query rather than against either storage shape
+  const state: any = getCheckedInParticipantIds({ matchUp: readMatchUp(matchUpId) });
+  expect(state.allParticipantsCheckedIn).toEqual(false);
+  expect(state.checkedInParticipantIds).toContain(individualParticipantIds?.[0]);
+  expect(state.checkedInParticipantIds).toContain(individualParticipantIds?.[1]);
 
-  it('still writes an unattributed check-in as a legacy timeItem', () => {
-    const { drawId, matchUpId, individualParticipantIds } = doublesFixture();
+  tournamentEngine.checkOutParticipant({ participantId: individualParticipantIds?.[0], matchUpId, drawId });
 
-    const result: any = tournamentEngine.checkInParticipant({
-      participantId: individualParticipantIds?.[0],
-      matchUpId,
-      drawId,
-    });
-    expect(result).toMatchObject(SUCCESS);
-
-    const matchUp = readMatchUp(matchUpId);
-    expect(matchUp.timeItems.length).toEqual(1);
-    expect(matchUp.timeItems[0].itemType).toEqual(CHECK_IN);
-    expect(matchUp.timeItems[0].itemValue).toEqual(individualParticipantIds?.[0]);
-  });
-});
-
-writeModeMatrix((mode) => {
-  it(`resolves check-in state identically in every write mode (${mode})`, () => {
-    const { drawId, matchUpId, individualParticipantIds } = doublesFixture();
-
-    tournamentEngine.checkInParticipant({ participantId: individualParticipantIds?.[0], matchUpId, drawId });
-    tournamentEngine.checkInParticipant({ participantId: individualParticipantIds?.[1], matchUpId, drawId });
-
-    // behavioural, so asserted through the query rather than against either storage shape
-    const state: any = getCheckedInParticipantIds({ matchUp: readMatchUp(matchUpId) });
-    expect(state.allParticipantsCheckedIn).toEqual(false);
-    expect(state.checkedInParticipantIds).toContain(individualParticipantIds?.[0]);
-    expect(state.checkedInParticipantIds).toContain(individualParticipantIds?.[1]);
-
-    tournamentEngine.checkOutParticipant({ participantId: individualParticipantIds?.[0], matchUpId, drawId });
-
-    const after: any = getCheckedInParticipantIds({ matchUp: readMatchUp(matchUpId) });
-    expect(after.checkedInParticipantIds).not.toContain(individualParticipantIds?.[0]);
-    expect(after.checkedInParticipantIds).toContain(individualParticipantIds?.[1]);
-  });
+  const after: any = getCheckedInParticipantIds({ matchUp: readMatchUp(matchUpId) });
+  expect(after.checkedInParticipantIds).not.toContain(individualParticipantIds?.[0]);
+  expect(after.checkedInParticipantIds).toContain(individualParticipantIds?.[1]);
 });

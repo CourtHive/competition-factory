@@ -1,6 +1,5 @@
-import { addTournamentExtension, removeTournamentExtension } from '@Mutate/extensions/addRemoveExtensions';
+import { removeTournamentExtension } from '@Mutate/extensions/addRemoveExtensions';
 import { getRecordLinkedTournamentIds } from '@Acquire/getRecordLinkedTournamentIds';
-import { writeLegacyEnabled, writeNativeEnabled } from '@Global/state/globalState';
 import { modifyTournamentDetailNotice } from './tournamentDetailNotice';
 import { getTournamentIds } from '@Query/tournaments/getTournamentIds';
 import { removeExtension } from '@Mutate/extensions/removeExtension';
@@ -14,13 +13,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
 
 /**
- * Stamp a single tournamentRecord with its linked-tournament list, per the
- * current schemaWriteMode.
- *
- * NATIVE writes the flat `record.linkedTournamentIds` first-class attribute
- * and strips any legacy extension. LEGACY writes the legacy wrapper
- * extension `{tournamentIds: []}` and strips any first-class field. BRIDGE
- * writes both. When `tournamentIds` is empty, both surfaces are cleared.
+ * Update the native links and announce changes to either stored representation.
  */
 function writeRecordLinkedTournamentIds(tournamentRecord: Tournament, tournamentIds: string[]): void {
   const before = linkSurfaces(tournamentRecord);
@@ -41,20 +34,13 @@ function linkSurfaces(tournamentRecord: Tournament): string {
 
 function linkedTournamentIdsWrite(tournamentRecord: Tournament, tournamentIds: string[]): void {
   const isClear = !tournamentIds.length;
-  if (writeNativeEnabled() && !isClear) {
+  if (!isClear) {
     tournamentRecord.linkedTournamentIds = [...tournamentIds];
   } else if (tournamentRecord?.linkedTournamentIds !== undefined) {
     delete tournamentRecord.linkedTournamentIds;
   }
 
-  if (writeLegacyEnabled() && !isClear) {
-    addTournamentExtension({
-      tournamentRecord,
-      extension: { name: LINKED_TOURNAMENTS, value: { tournamentIds: [...tournamentIds] } },
-    });
-  } else {
-    removeTournamentExtension({ tournamentRecord, name: LINKED_TOURNAMENTS });
-  }
+  removeTournamentExtension({ tournamentRecord, name: LINKED_TOURNAMENTS });
 }
 
 type LinkTournamentsArgs = {

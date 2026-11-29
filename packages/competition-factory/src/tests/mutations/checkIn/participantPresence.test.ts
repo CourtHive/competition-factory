@@ -1,6 +1,5 @@
 import { getParticipantSignInStatus } from '@Query/participant/signInStatus';
 import { defined } from '@Tests/helpers/defined';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
 
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,7 +7,6 @@ import { expect, it } from 'vitest';
 
 // constants
 import { SIGNED_IN, SIGNED_OUT, SIGN_IN_STATUS } from '@Constants/participantConstants';
-import { UNSUPPORTED_IN_LEGACY_MODE } from '@Constants/errorConditionConstants';
 import { DECLARED_ATTRIBUTION } from '@Constants/presenceConstants';
 import { ContactRelationshipEnum } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -222,32 +220,4 @@ it('promotes a legacy sign-in log through migrateTournamentRecord', () => {
   expect(
     defined(defined(migrated, 'migrated').timeItems, 'timeItems').filter((t: any) => t.itemType === SIGN_IN_STATUS),
   ).toEqual([]);
-});
-
-legacyMode('sign-in attribution cannot be represented by a timeItem', () => {
-  it('refuses an attributed sign-in rather than dropping the attester', () => {
-    const { participantId } = fixture();
-
-    const result: any = tournamentEngine.modifyParticipantsSignInStatus({
-      attributedTo: { attributionType: DECLARED_ATTRIBUTION, name: 'A. Desk' },
-      participantIds: [participantId],
-      signInState: SIGNED_IN,
-    });
-
-    expect(result.error).toEqual(UNSUPPORTED_IN_LEGACY_MODE);
-  });
-
-  it('still writes an unattributed sign-in as a legacy timeItem', () => {
-    const { participantId } = fixture();
-
-    const result: any = tournamentEngine.modifyParticipantsSignInStatus({
-      participantIds: [participantId],
-      signInState: SIGNED_IN,
-    });
-    expect(result).toMatchObject(SUCCESS);
-
-    const participant = readParticipant(participantId);
-    expect(participant.timeItems.filter((t: any) => t.itemType === SIGN_IN_STATUS).length).toEqual(1);
-    expect(participant.timeItems.find((t: any) => t.itemType === SIGN_IN_STATUS).itemValue).toEqual(SIGNED_IN);
-  });
 });

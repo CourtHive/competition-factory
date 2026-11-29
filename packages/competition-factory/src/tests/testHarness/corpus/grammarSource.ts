@@ -1,10 +1,10 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import { stringify } from '@Helpers/matchUpFormatCode/stringify';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { canonicalHash, canonicalObject } from './hash';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { getSchemaWriteMode } from '@Global/state/globalState';
 import * as fixtureFormats from '@Fixtures/scoring/matchUpFormats';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { createHash } from 'crypto';
@@ -138,7 +138,7 @@ export function grammarScenario(code: string) {
   return {
     corpusVersion: 1,
     factoryVersion: factoryVersion(),
-    schemaWriteMode: getSchemaWriteMode(),
+    schemaWriteMode: NATIVE,
     canonicalization: 'RFC8785',
     scenarioId: `grammar/${slug(code)}`,
     source: { kind: 'authored', ref: `grammar ${JSON.stringify(code)}` },

@@ -1,6 +1,15 @@
-import { addMatchUpTimeItem, resetMatchUpTimeItems } from '@Mutate/timeItems/matchUps/matchUpTimeItems';
+import {
+  addMatchUpPresenceAttestation,
+  addMatchUpTimeItem,
+  resetMatchUpTimeItems,
+} from '@Mutate/timeItems/matchUps/matchUpTimeItems';
 import { defined } from '@Tests/helpers/defined';
-import { addTimeItem, resetTimeItems, addEventTimeItem } from '@Mutate/timeItems/addTimeItem';
+import {
+  appendFirstClassOrTimeItem,
+  addTimeItem,
+  resetTimeItems,
+  addEventTimeItem,
+} from '@Mutate/timeItems/addTimeItem';
 import { getTimeItemValues } from '@Acquire/getTimeItemValues';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -21,6 +30,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // constants
+import { CHECKED_IN } from '@Constants/presenceConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 
 describe('addTimeItem edge cases', () => {
@@ -538,6 +548,47 @@ describe('publishOrderOfPlay full lifecycle', () => {
     // re-publish
     result = tournamentEngine.publishParticipants({ embargo: new Date(Date.now() + 86400000).toISOString() });
     expect(result.success).toEqual(true);
+  });
+});
+
+describe('stored presence attestations', () => {
+  const attestation = {
+    attestationId: 'arrival',
+    participantId: 'player',
+    state: CHECKED_IN,
+    occurredAt: '2030-01-01T09:00:00Z',
+  } as const;
+
+  it('creates a first-class presence log once when the record has no history', () => {
+    const element = {};
+    const params = { element, attribute: 'checkIns', attestation, legacyItemTypes: [] };
+    expect(appendFirstClassOrTimeItem(params).success).toBe(true);
+    expect(appendFirstClassOrTimeItem(params).success).toBe(true);
+    expect(element).toEqual({ checkIns: [attestation] });
+  });
+
+  it('refuses invalid log arguments before changing storage', () => {
+    const element = {};
+    const params = { element, attribute: 'checkIns', attestation, legacyItemTypes: [] };
+    expect(appendFirstClassOrTimeItem().error).toEqual(MISSING_VALUE);
+    expect(appendFirstClassOrTimeItem({ ...params, element: undefined }).error).toEqual(INVALID_VALUES);
+    expect(appendFirstClassOrTimeItem({ ...params, attribute: '' }).error).toEqual(INVALID_VALUES);
+    expect(element).toEqual({});
+  });
+
+  it('preserves the draw when the matchUp is absent or its attestation has no subject', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
+    const drawDefinition = defined(tournamentRecord.events?.[0].drawDefinitions?.[0]);
+    const matchUpId = defined(drawDefinition.structures?.[0].matchUps?.[0].matchUpId);
+    const before = structuredClone(drawDefinition);
+    expect(addMatchUpPresenceAttestation({ drawDefinition, matchUpId: 'missing', attestation }).error).toEqual(
+      MATCHUP_NOT_FOUND,
+    );
+    expect(
+      addMatchUpPresenceAttestation({ drawDefinition, matchUpId, attestation: { ...attestation, participantId: '' } })
+        .error,
+    ).toEqual(INVALID_VALUES);
+    expect(drawDefinition).toEqual(before);
   });
 });
 
