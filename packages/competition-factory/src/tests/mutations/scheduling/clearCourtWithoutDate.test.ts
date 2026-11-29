@@ -1,10 +1,10 @@
-import { setSchemaWriteMode } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { storePlacement } from '@Tests/helpers/storedPlacement';
+import { describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
+import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 
 /**
  * A court CLEAR needs no day. `addMatchUpScheduleItems` applies `courtId` only together with a `scheduledDate`, which
@@ -14,10 +14,7 @@ import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
  * TMX#2022 works around it by sending the date).
  */
 describe('clearing a court without a scheduledDate', () => {
-  afterEach(() => setSchemaWriteMode(LEGACY));
-
-  function setup(mode: string) {
-    setSchemaWriteMode(mode as any);
+  function setup(mode: SchemaWriteMode) {
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 8 }],
       venueProfiles: [{ courtsCount: 2 }],
@@ -42,12 +39,15 @@ describe('clearing a court without a scheduledDate', () => {
       },
     });
     expect(result.success).toEqual(true);
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    storePlacement(tournamentRecord, drawId, matchUpId, mode);
+    tournamentEngine.setState(tournamentRecord);
     const read = () => tournamentEngine.findMatchUp({ drawId, matchUpId }).matchUp.schedule;
     expect(read()).toMatchObject({ courtId: court.courtId, courtOrder: 1, scheduledTime: '09:00' });
     return { drawId, matchUpId, court, read };
   }
 
-  it.each([LEGACY, BRIDGE, NATIVE])('clears the court and keeps the day and time (%s)', (mode) => {
+  it.each([LEGACY, BRIDGE, NATIVE] as const)('clears the court and keeps the day and time (%s)', (mode) => {
     const { drawId, matchUpId, read } = setup(mode);
 
     let result: any = tournamentEngine.addMatchUpScheduleItems({
@@ -65,7 +65,7 @@ describe('clearing a court without a scheduledDate', () => {
     expect(schedule).toMatchObject({ scheduledDate: '2026-11-17', scheduledTime: '09:00' });
   });
 
-  it.each([LEGACY, BRIDGE, NATIVE])(
+  it.each([LEGACY, BRIDGE, NATIVE] as const)(
     'an assignment still needs its day: a court without a date is not applied (%s)',
     (mode) => {
       const { drawId, matchUpId, court, read } = setup(mode);

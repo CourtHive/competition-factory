@@ -4,6 +4,7 @@ import { setClock, setCompetitionClock, type CompetitionTimeProvider } from '@To
 import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFootprint';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
+import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
 import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
@@ -18,8 +19,6 @@ import {
   setDeepCopy,
   setDevContext,
   getDevContext,
-  setSchemaWriteMode,
-  getSchemaWriteMode,
   setOutcomePipeline,
   getOutcomePipeline,
   setStampScope,
@@ -68,11 +67,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine);
   };
   engine.getDevContext = (contextCriteria) => getDevContext(contextCriteria);
-  engine.schemaWriteMode = (mode) => {
-    const result = setSchemaWriteMode(mode);
-    return processResult(engine, result);
+  const removedWriteMode = (method: 'schemaWriteMode' | 'getSchemaWriteMode') => {
+    const result = schemaWriteModeRemoved(method);
+    processResult(engine, result);
+    return result;
   };
-  engine.getSchemaWriteMode = () => getSchemaWriteMode();
+  engine.schemaWriteMode = () => removedWriteMode('schemaWriteMode');
+  engine.getSchemaWriteMode = () => removedWriteMode('getSchemaWriteMode');
   engine.outcomePipeline = (mode) => {
     const result = setOutcomePipeline(mode);
     return processResult(engine, result);

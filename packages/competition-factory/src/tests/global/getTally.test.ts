@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { MISSING_POSITION_ASSIGNMENTS, NOT_FOUND } from '@Constants/errorConditionConstants';
-import { LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
 
 const TALLY_VALUE = { groupOrder: 1, rankOrder: 2, MPctSum: 0.5 };
 
@@ -22,7 +20,6 @@ describe('getTally — mode-agnostic positionAssignment.tally read', () => {
   });
 
   it('reads first-class pa.tally when NATIVE-written', () => {
-    setSchemaWriteMode(NATIVE);
     const result: any = tournamentEngine.getTally({
       positionAssignment: { drawPosition: 1, tally: TALLY_VALUE },
     });
@@ -30,7 +27,6 @@ describe('getTally — mode-agnostic positionAssignment.tally read', () => {
   });
 
   it('reads legacy extension when LEGACY-written', () => {
-    setSchemaWriteMode(LEGACY);
     const result: any = tournamentEngine.getTally({
       positionAssignment: {
         drawPosition: 1,
@@ -41,7 +37,6 @@ describe('getTally — mode-agnostic positionAssignment.tally read', () => {
   });
 
   it('first-class wins when both are present (BRIDGE-written record)', () => {
-    setSchemaWriteMode(NATIVE);
     const result: any = tournamentEngine.getTally({
       positionAssignment: {
         drawPosition: 1,
