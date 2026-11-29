@@ -903,12 +903,6 @@ export interface ScheduleScenario {
 }
 
 /**
- * Why an exit sits on one side of a matchUp, recorded per side.
- *
- * `sideNumber` is a KEY rather than an array index, the element shape is fixed, and
- * `sourceMatchUpId` makes an entry attributable to the exit that produced it.
- */
-/**
  * One element of `MatchUp.matchUpStatusCodes`, as records written before 8.0.0 hold it: a scoring policy code at a
  * side's position (`['', 'DM']`), or the record shape some earlier versions stored. Nothing writes it and nothing
  * reads it to decide behaviour.
@@ -923,6 +917,7 @@ export type MatchUpStatusCodeRecord = {
 /** A scoring policy code, or the record shape an earlier version stored. */
 export type MatchUpStatusCodeElement = string | number | MatchUpStatusCodeRecord;
 
+/** The recorded origin of an exit or arrival. Its immediate feeder can be a later matchUp in the draw. */
 export type SideExitProvenanceEntry = {
   /** the status this side was given as a result of the upstream exit, e.g. WALKOVER / DEFAULTED */
   matchUpStatus?: MatchUpStatusUnion;
@@ -932,8 +927,8 @@ export type SideExitProvenanceEntry = {
   sourceMatchUpId?: string;
 };
 
-/** Keyed by sideNumber (1 | 2). Serialises as `{ "1": {...}, "2": {...} }`. */
-export type SideExitProvenance = Record<number, SideExitProvenanceEntry>;
+/** A stored feeder key, or a positional side on an older record or an in-context query. */
+export type SideExitProvenance = { [feederOrSide: string]: SideExitProvenanceEntry };
 
 /**
  * `matchUp.delegatedOutcome`: an unofficial outcome from another application, for display before the official
@@ -1029,8 +1024,7 @@ export interface MatchUp {
   // CODES first-class: previously stored as schedule-related timeItems
   schedule?: MatchUpSchedule;
   score?: Score;
-  // CODES first-class: per-side provenance for an exit PRODUCED by propagation.
-  // Keyed by sideNumber, so there is no positional padding and no polymorphism.
+  // Exit and arrival receipts keyed on the receiving matchUp. In-context queries resolve each verified feeder to its current side.
   sideExitProvenance?: SideExitProvenance;
   sides?: Side[];
   startDate?: string;

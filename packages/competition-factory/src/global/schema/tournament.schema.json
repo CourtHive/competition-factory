@@ -5757,9 +5757,15 @@
     },
     "SideExitProvenance": {
       "type": "object",
-      "description": "Keyed by sideNumber.",
+      "description": "Keyed by the incoming feeder, or by side number on older records.",
       "propertyNames": {
-        "enum": ["1", "2"]
+        "type": "string",
+        "anyOf": [
+          { "enum": ["1", "2"] },
+          {
+            "pattern": "^\\[\"(?:winner|loser)\",\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))+\",\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))+\"\\]$"
+          }
+        ]
       },
       "additionalProperties": {
         "$ref": "#/definitions/SideExitProvenanceEntry"

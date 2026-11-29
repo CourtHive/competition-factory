@@ -720,6 +720,16 @@ array never makes a record count as unmigrated, and a write is not refused for i
 the matchUps it touches. A reason held only in the array of such a record is not moved into the keyed fields by the
 engine; the separate record migration does that.
 
+### Match-up exit receipt keys
+
+A stored `MatchUp.sideExitProvenance` can use positional keys or encoded feeder keys. An in-context match-up query
+resolves a verified feeder to the side it currently serves. Read `matchUp.sideExitProvenance?.[1]` or
+`matchUp.sideExitProvenance?.[2]` when displaying a side.
+
+In TypeScript, `keyof NonNullable<MatchUp['sideExitProvenance']>` widens from `number` to `string | number`.
+Numeric keys remain valid. Code that assigns an arbitrary receipt key to a `number` must first narrow it. Compare
+with `1`, `2`, `'1'` or `'2'` for a positional key, or retain the full key when copying a stored receipt (#6739, `705185af7`).
+
 ### Migrate stored side exit receipts offline
 
 From an 8.x factory checkout, build the package and run the migration on a tournament export. Each JSONL row must have
