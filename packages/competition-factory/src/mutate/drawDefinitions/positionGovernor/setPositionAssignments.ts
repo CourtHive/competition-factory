@@ -38,7 +38,7 @@ export function setPositionAssignments({
   tournamentRecord,
   drawDefinition,
   event,
-}: any): ResultType {
+}: SetPositionAssignmentsArgs): ResultType {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!Array.isArray(structurePositionAssignments)) return { error: INVALID_VALUES };
 
@@ -143,11 +143,11 @@ type StructurePositionAssignments = {
   structureId: string;
 };
 
-type PayloadRefusalArgs = {
+type SetPositionAssignmentsArgs = {
   structurePositionAssignments: StructurePositionAssignments[];
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
-  drawDefinition: DrawDefinition;
+  drawDefinition?: DrawDefinition;
   event?: Event;
 };
 
@@ -170,7 +170,7 @@ function payloadRefusal({
   tournamentRecord,
   drawDefinition,
   event,
-}: PayloadRefusalArgs): ResultType | undefined {
+}: SetPositionAssignmentsArgs & { drawDefinition: DrawDefinition }): ResultType | undefined {
   for (const { structureId, positionAssignments, seedAssignments } of structurePositionAssignments) {
     if (!positionAssignments) continue;
 
