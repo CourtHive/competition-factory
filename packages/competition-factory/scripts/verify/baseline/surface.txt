@@ -2044,7 +2044,6 @@ regenerateParticipantNames
 registerPreviewMethod
 registerSuggestions
 rejectApplication
-remapDrawDefinitionMatchUpIds
 removeCertification
 removeCollectionDefinition
 removeCollectionGroup
@@ -2312,7 +2311,6 @@ validMatchUpStatuses
 validMatchUps
 validateCategory
 validateCertification
-validateCollectionDefinition
 validateDateAvailability
 validateLineUp
 validateMCPMatch

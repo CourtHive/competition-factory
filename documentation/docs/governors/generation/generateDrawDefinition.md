@@ -268,7 +268,7 @@ type TargetMatchUpId = {
 };
 ```
 
-This is the recommended approach for **preserving external matchUp IDs** when importing draws from other tournament management systems. See [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) for the standalone function and detailed use cases.
+This is the recommended approach for **preserving external matchUp IDs** when importing draws from other tournament management systems. The generator applies the supplied targets before returning the draw. [Matching rules](/docs/implementation/draws/remapDrawDefinitionMatchUpIds)
 
 **Example:**
 
@@ -318,6 +318,6 @@ reconstructed.
 
 - [Draw Types](/docs/concepts/draw-types) — all supported draw type configurations
 - [Exit Profiles](/docs/concepts/exit-profiles) — how structures are fingerprinted in multi-structure draws
-- [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) — standalone post-generation ID remapping
+- [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) — matching rules for external IDs
 - [Policies](/docs/concepts/policies) — seeding, avoidance, and positioning policies
 - [Flights](/docs/concepts/events/flights) — splitting entries across multiple draws
