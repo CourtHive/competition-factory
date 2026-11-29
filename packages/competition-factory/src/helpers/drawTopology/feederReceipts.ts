@@ -1,3 +1,4 @@
+import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { matchUpsOf } from './structureMembers';
 
 import type { DrawDefinition, MatchUp, Structure } from '@Types/tournamentTypes';
@@ -26,8 +27,24 @@ function winnerFeederSide(target: HydratedMatchUp, feeder: MatchUp, other: Match
   return undefined;
 }
 
+/** In a rematch the domestic feeder and final share both positions. Their ordered positions
+ * bind the same side in both matches; the backdraw's positions belong to a different structure. */
+function rematchWinnerSide(feeder: MatchUp, target: HydratedMatchUp) {
+  if (feeder.winningSide !== 1 && feeder.winningSide !== 2) return undefined;
+  const status = feeder.matchUpStatus;
+  if (status !== COMPLETED && status !== WALKOVER && status !== RETIRED && status !== DEFAULTED) return undefined;
+  const [lower, upper] = feeder.drawPositions ?? [];
+  if (feeder.drawPositions?.length !== 2 || !(lower < upper) || target.sides?.length !== 2) return undefined;
+  if (
+    target.sides.some((side) => side.sideNumber === 1 && side.drawPosition === lower) &&
+    target.sides.some((side) => side.sideNumber === 2 && side.drawPosition === upper)
+  )
+    return feeder.winningSide;
+  return undefined;
+}
+
 /** Resolve the certified winner of the previous round, or one of the two winners a normal bracket pairs. */
-function sideOfWinnerEdge(key: string, target: HydratedMatchUp, members?: MatchUp[]) {
+function sideOfWinnerEdge(key: string, target: HydratedMatchUp, members?: MatchUp[], linkedFinal = false) {
   if (target.drawPositions?.some(Boolean) && !target.sides?.some((side) => side.drawPosition)) return undefined;
   const feeders = members
     ?.filter((m) => m.winnerMatchUpId === target.matchUpId)
@@ -49,6 +66,7 @@ function sideOfWinnerEdge(key: string, target: HydratedMatchUp, members?: MatchU
     if (!occupied.length) return 2;
     const joined = occupied.filter((s) => !!s.drawPosition && feeder.drawPositions?.includes(s.drawPosition));
     if (joined.length === 1) return joined[0].sideNumber;
+    if (linkedFinal && joined.length === 2) return rematchWinnerSide(feeder, target);
     return occupied.length === 1 && occupied[0].sideNumber === 1 ? 2 : undefined;
   }
   if (
@@ -90,15 +108,15 @@ function linkedFinalWinnerSide(key: string, target: HydratedMatchUp, draw?: Draw
   if (!source || donors?.length !== 1 || receivers?.length !== 1 || receivers[0].matchUpId !== target.matchUpId)
     return undefined;
   const [donor] = donors;
-  if (
-    key !== feederReceiptKey('winner', source.structureId, donor.matchUpId) ||
-    (donor.winnerMatchUpId && donor.winnerMatchUpId !== target.matchUpId)
-  )
-    return undefined;
+  if (donor.winnerMatchUpId && donor.winnerMatchUpId !== target.matchUpId) return undefined;
   const domestic = members?.filter((m) => m.winnerMatchUpId === target.matchUpId);
   if (domestic?.length !== 1) return undefined;
-  const side = sideOfWinnerEdge(feederReceiptKey('winner', target.structureId, domestic[0].matchUpId), target, members);
-  return side === 1 || side === 2 ? 3 - side : undefined;
+  const domesticKey = feederReceiptKey('winner', target.structureId, domestic[0].matchUpId);
+  const externalKey = feederReceiptKey('winner', source.structureId, donor.matchUpId);
+  if (key !== domesticKey && key !== externalKey) return undefined;
+  const side = sideOfWinnerEdge(domesticKey, target, members, true);
+  if (side !== 1 && side !== 2) return undefined;
+  return key === domesticKey ? side : 3 - side;
 }
 
 export function sideOfWinnerFeederKey(
