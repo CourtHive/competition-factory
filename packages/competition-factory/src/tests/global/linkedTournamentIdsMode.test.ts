@@ -1,3 +1,5 @@
+import { unlinkTournaments } from '@Mutate/tournaments/tournamentLinks';
+import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -105,4 +107,18 @@ describe('stored tournament links', () => {
     expect(recordA.linkedTournamentIds).toBeUndefined();
     expect(findExtension({ element: recordA, name: LINKED_TOURNAMENTS }).extension).toBeUndefined();
   });
+});
+
+it('refuses to unlink an empty set of tournament records', () => {
+  expect(unlinkTournaments({ tournamentRecords: {} }).error).toEqual(MISSING_TOURNAMENT_RECORDS);
+});
+
+it('clears a peer whose only stored link is the tournament being removed', () => {
+  competitionEngine.reset();
+  for (const tournamentId of ['a', 'b']) {
+    competitionEngine.setTournamentRecord({ tournamentId, tournamentName: tournamentId, linkedTournamentIds: ['a'] });
+  }
+  expect(competitionEngine.unlinkTournament({ tournamentId: 'a' }).success).toBe(true);
+  expect(getRecord('a').linkedTournamentIds).toBeUndefined();
+  expect(getRecord('b').linkedTournamentIds).toBeUndefined();
 });

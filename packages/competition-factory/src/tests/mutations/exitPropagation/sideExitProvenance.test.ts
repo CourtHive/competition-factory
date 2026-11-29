@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import {
   buildSideExitProvenance,
   producedExitStatus,
+  refreshArrivalsFrom,
   setSideExitProvenance,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
@@ -124,4 +125,16 @@ it('refuses to guess a side, and maps produced statuses', () => {
   expect(producedExitStatus(DOUBLE_DEFAULT)).toEqual(DEFAULTED);
   // a BYE is not a double exit and must NOT be relabelled as a walkover
   expect(producedExitStatus('BYE')).toEqual('BYE');
+});
+
+it('keeps a stored arrival when the source id or new status is missing', () => {
+  const provenance = { 1: { sourceMatchUpId: 'source', previousMatchUpStatus: WALKOVER } } as const;
+  const matchUps = [{ matchUpId: 'target', sideExitProvenance: provenance }];
+  expect(refreshArrivalsFrom({ matchUps, matchUpStatus: DEFAULTED })).toEqual([]);
+  expect(refreshArrivalsFrom({ matchUps, matchUpId: 'source' })).toEqual([]);
+  expect(provenance[1].previousMatchUpStatus).toBe(WALKOVER);
+});
+
+it('accepts an absent matchUp when clearing exit provenance', () => {
+  expect(() => setSideExitProvenance({})).not.toThrow();
 });
