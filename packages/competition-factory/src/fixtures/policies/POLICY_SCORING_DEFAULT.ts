@@ -16,17 +16,18 @@ export const POLICY_SCORING_DEFAULT = {
      */
     requireParticipantsForScoring: false,
     /**
-     * without a SCORING_POLICY which sets { requireAllPositionsAssigned: false },  all stage:MAIN, stageSequence:1 drawPositions must be assigned **BEFORE** scoring is enabled,
-     * scoring is enabled in consolation and compass/playoff structures when not all drawPositions have been filled
+     * Whether every drawPosition of a structure must be assigned (a participant, a BYE or a qualifier) before its
+     * matchUps can be scored. `true` here applies to every structure; `stage[stage].stageSequence[n]` below applies to
+     * one stage sequence. A draw still being positioned can be scored by default: a policy that requires it says so.
      */
-    requireAllPositionsAssigned: undefined, // default is true; NOT required when value is false
+    requireAllPositionsAssigned: undefined, // absent or false: not required
     /**
      * The three propagation flags are SILENT here on purpose (the policy governs,
      * both ways). A policy that says `true` or `false` on one of these overrules the call; a policy
      * that is silent leaves it to the call, and the engine's own default applies when neither
      * speaks (`undefined` for the two below, `false` for `propagateRetirementAsExit`). The DEFAULT
      * is the policy of "no governing rule", so it says nothing; a provider that forbids a flag sets
-     * it `false` explicitly, as `POLICY_SCORING_USTA` sets its two `true`.
+     * it `false` explicitly, as `TEMPLATE_SCORING_USTA` sets its two `true`.
      */
     allowChangePropagation: undefined, // silent: a call's `allowChangePropagation` decides
     propagateExitStatus: undefined, // silent: a call's `propagateExitStatus` decides
@@ -49,7 +50,7 @@ export const POLICY_SCORING_DEFAULT = {
      * This DOES change behaviour for a caller who passes `propagateExitStatus: true` while using the
      * default policy — previously a retirement carried onward there. That is the point of the
      * ruling, and the one place the engine was deciding a rules question on a federation's behalf.
-     * `POLICY_SCORING_USTA` sets it `true` explicitly so its observable behaviour is unchanged.
+     * `TEMPLATE_SCORING_USTA` sets it `true` explicitly so its observable behaviour is unchanged.
      *
      * It has no effect when `propagateExitStatus` is off, which is the factory default — so a
      * provider that has never enabled exit propagation is unaffected either way.
@@ -59,7 +60,8 @@ export const POLICY_SCORING_DEFAULT = {
       [MAIN]: {
         stageSequence: {
           1: {
-            requireAllPositionsAssigned: true,
+            // the default does not require MAIN to be fully positioned; a policy that does sets this true
+            requireAllPositionsAssigned: false,
           },
         },
       },

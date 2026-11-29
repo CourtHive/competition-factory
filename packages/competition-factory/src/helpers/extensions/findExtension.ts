@@ -11,20 +11,22 @@ type FindExtensionType = {
   tournamentRecords?: TournamentRecords;
   params?: { [key: string]: any };
   discover?: boolean | string[];
-  element?: any;
+  element?: { extensions?: Extension[] };
   name: string;
 };
 
-type ExtensionResult = ResultType & {
-  extension?: Extension;
+/** `V` is what the caller knows the named extension's value to be; it is `unknown` unless stated */
+type ExtensionResult<V> = ResultType & {
+  extension?: Extension & { value: V };
 };
+type Found<V> = ExtensionResult<V>['extension'];
 
-export function findExtension({
+export function findExtension<V = unknown>({
   discover, // boolean or array of keys to discover extensions on specified params
   element,
   name,
   ...params
-}: FindExtensionType): ExtensionResult {
+}: FindExtensionType): ExtensionResult<V> {
   if (!element || !name) {
     if (discover && params) {
       const attr = Object.keys(params)
@@ -52,7 +54,7 @@ export function findExtension({
 
   if (!Array.isArray(element.extensions)) return { info: 'no extensions' };
 
-  const extension = element.extensions.find((extension) => extension?.name === name);
+  const extension = element.extensions.find((extension) => extension?.name === name) as Found<V>;
 
   const info = !extension ? NOT_FOUND : undefined;
 

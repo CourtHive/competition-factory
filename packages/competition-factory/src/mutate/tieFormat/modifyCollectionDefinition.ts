@@ -7,6 +7,7 @@ import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { nonTeamTieFormatTargetRefusal } from '@Validators/nonTeamTieFormat';
 import { withEventChangeNotice } from '@Mutate/events/eventChangeNotice';
 import { coercedGender, normalizeGender } from '@Helpers/coercedGender';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
@@ -14,7 +15,7 @@ import { updateTieFormat } from '@Mutate/tieFormat/updateTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { TieScoreSourceEnum } from '@Types/tournamentTypes';
+import { CollectionDefinition, TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { tieFormatTelemetry } from './tieFormatTelemetry';
 import { isConvertableInteger } from '@Tools/math';
 import { intersection } from '@Tools/arrays';
@@ -73,6 +74,10 @@ type ModifyCollectionDefinitionArgs = {
 // A tieFormat written to the event, or to event.tieFormats (where a draw's, structure's or matchUp's
 // shared tieFormat lives), modifies the event: announced with MODIFY_EVENT when it changed.
 export function modifyCollectionDefinition(params: ModifyCollectionDefinitionArgs) {
+  // a tieFormat edit on an event or draw that is not TEAM is refused, before anything is written
+  const targetRefusal = nonTeamTieFormatTargetRefusal(params);
+  if (targetRefusal)
+    return { ...targetRefusal, stack: ['modifyCollectionDefinition'] } as ReturnType<typeof modifyDefinition>;
   return withEventChangeNotice(params, () => modifyDefinition(params));
 }
 
@@ -145,14 +150,14 @@ function modifyDefinition({
   }
 
   const { matchUp, structure, tieFormat: existingTieFormat } = result;
-  const tieFormat = copyTieFormat(existingTieFormat);
+  const tieFormat = copyTieFormat(existingTieFormat)!;
 
   const sourceCollectionDefinition = existingTieFormat?.collectionDefinitions.find(
     (collectionDefinition) => collectionDefinition.collectionId === collectionId,
   );
   const targetCollectionDefinition = tieFormat?.collectionDefinitions.find(
     (collectionDefinition) => collectionDefinition.collectionId === collectionId,
-  );
+  ) as CollectionDefinition;
 
   if (!sourceCollectionDefinition)
     return decorateResult({
@@ -240,7 +245,7 @@ function modifyDefinition({
         return collectionDefinition;
       }
     });
-    tieFormat.collectionGroups = tieFormat.collectionGroups.filter(
+    tieFormat.collectionGroups = tieFormat.collectionGroups!.filter(
       ({ groupNumber }) => groupNumber !== targetCollectionGroupNumber,
     );
     modifications.push({

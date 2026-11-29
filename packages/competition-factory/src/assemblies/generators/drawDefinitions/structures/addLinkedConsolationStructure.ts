@@ -1,3 +1,4 @@
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { attachConsolationStructures } from '@Mutate/drawDefinitions/attachStructures';
 import { getGenerators } from '@Generators/drawDefinitions/getGenerators';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -14,6 +15,8 @@ import {
   MISSING_STRUCTURE,
   UNRECOGNIZED_DRAW_TYPE,
 } from '@Constants/errorConditionConstants';
+import type { ResultType } from '@Types/factoryTypes';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 
 type LoserLinkDefinition = {
   sourceRoundNumber: number;
@@ -29,7 +32,7 @@ type GenerateConsolationArgs = {
 };
 
 type AddLinkedConsolationStructureArgs = GenerateConsolationArgs & {
-  drawDefinition: any;
+  drawDefinition: DrawDefinition;
   structureId?: string;
   links: LoserLinkDefinition[];
 };
@@ -45,7 +48,7 @@ export function generateConsolationStructure({
   drawSize = 2,
   matchUpFormat,
   matchUpType,
-}: GenerateConsolationArgs) {
+}: GenerateConsolationArgs): ResultType & { structures?: Structure[] } {
   const generatorParams = {
     stage: CONSOLATION,
     stageSequence: 1,
@@ -80,8 +83,11 @@ export function addLinkedConsolationStructure({
   matchUpFormat,
   matchUpType,
   links: linkDefs = [],
-}: AddLinkedConsolationStructureArgs) {
+}: AddLinkedConsolationStructureArgs): ResultType & { addedStructureIds?: string[] } {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal({ drawDefinition });
+  if (storedRefusal) return storedRefusal;
 
   if (!mainStructureId) {
     mainStructureId = drawDefinition.structures?.find((s: any) => s.stage === MAIN)?.structureId;

@@ -4,7 +4,7 @@ import { itemDateIso } from '@Query/ladder/getChallengeState';
 
 // constants and types
 import type { LadderPolicy } from '@Types/ladderTypes';
-import type { MatchUp } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import {
   EITHER,
   OPERATOR,
@@ -15,14 +15,14 @@ import {
 } from '@Constants/ladderConstants';
 
 type AttestationArgs = {
-  matchUp?: any;
+  matchUp?: MatchUp;
   /** Optional: resolved from `drawDefinition` when absent, so an engine caller can pass `drawId`. */
   policy?: LadderPolicy;
   matchUpId?: string;
-  tournamentRecord?: any;
-  drawDefinition?: any;
-  structure?: any;
-  event?: any;
+  tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
+  structure?: Structure;
+  event?: Event;
 };
 
 export type Attestation = {
@@ -34,6 +34,8 @@ export type Attestation = {
   disputed: boolean;
   reason?: string;
 };
+
+type AttestationValue = { participantId?: string; operator?: boolean } | undefined;
 
 const latest = (matchUp: MatchUp | undefined, itemType: string) =>
   (matchUp?.timeItems ?? [])
@@ -59,9 +61,9 @@ export function getResultAttestation(params: AttestationArgs): Attestation {
   const confirmed = latest(matchUp, RESULT_CONFIRMED);
   const disputed = latest(matchUp, RESULT_DISPUTED);
 
-  const submittedBy = submitted?.itemValue?.participantId;
-  const confirmedBy = confirmed?.itemValue?.participantId;
-  const confirmedByOperator = !!confirmed?.itemValue?.operator;
+  const submittedBy = (submitted?.itemValue as AttestationValue)?.participantId;
+  const confirmedBy = (confirmed?.itemValue as AttestationValue)?.participantId;
+  const confirmedByOperator = !!(confirmed?.itemValue as AttestationValue)?.operator;
 
   // A dispute raised AFTER a confirmation does not un-confirm it — an operator resolves that. A
   // dispute standing alone leaves the result unvalidated, which is the point of tracking it.

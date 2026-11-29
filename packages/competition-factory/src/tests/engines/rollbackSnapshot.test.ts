@@ -4,6 +4,7 @@ import {
   queueCannotPartlyCommit,
   WRITES_BEFORE_REFUSING,
 } from '@Assemblies/engines/parts/rollbackSnapshot';
+import { defined } from '@Tests/helpers/defined';
 import { addNotice, getNoticeBuffer, getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
 import { setStateProvider } from '@Global/state/globalState';
 import { deleteNotices, readMutationStatus, setSubscriptions } from '@Global/state/globalState';
@@ -157,9 +158,12 @@ describe('which calls take a snapshot', () => {
       'mutate/events/bulkMatchUpStatusUpdate.ts': 'bulkMatchUpStatusUpdate',
       'mutate/structures/resetAdHocMatchUps.ts': 'resetAdHocMatchUps',
       'mutate/venues/deleteCourt.ts': 'deleteCourts',
+      'mutate/matchUps/schedule/bulkScheduleTournamentMatchUps.ts': 'bulkScheduleTournamentMatchUps',
     };
+    // a bulk method whose items are another listed bulk method's (one tournament's batch after another)
+    const composed = ['bulkScheduleMatchUps'];
     expect(importers.sort()).toEqual(Object.keys(writers).sort());
-    expect([...PARTIAL_COMMIT_METHODS].sort()).toEqual(Object.values(writers).sort());
+    expect([...PARTIAL_COMMIT_METHODS].sort()).toEqual([...Object.values(writers), ...composed].sort());
 
     // and no governor exposes one of them, or a BYE placement, under a name the lists do not hold
     const watched = new Map<unknown, string>();
@@ -235,7 +239,11 @@ describe('sync engine', () => {
     const placements: [string, object, boolean][] = [
       ['assignDrawPositionBye', params, true],
       ['assignDrawPosition', { ...params, bye: true }, true],
-      ['assignDrawPosition', { ...params, participantId: tournamentRecord.participants[0].participantId }, false],
+      [
+        'assignDrawPosition',
+        { ...params, participantId: defined(tournamentRecord.participants, 'participants')[0].participantId },
+        false,
+      ],
     ];
     for (const [method, placement, snapshot] of placements) {
       const record = held();

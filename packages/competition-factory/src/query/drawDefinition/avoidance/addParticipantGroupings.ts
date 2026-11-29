@@ -4,6 +4,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { GROUP, INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ParticipantsProfile } from '@Types/factoryTypes';
 import { Participant } from '@Types/tournamentTypes';
+import type { HydratedParticipant } from '@Types/hydrated';
 
 type AddParticipantGroupingsArgs = {
   participantsProfile?: ParticipantsProfile;
@@ -16,10 +17,12 @@ export function addParticipantGroupings({
   participants = [],
   deepCopy, // will skip deepCopy only if false
 }: AddParticipantGroupingsArgs) {
-  const groupMap = new Map<string, { participantId: string; participantName: string }>();
+  const groupMap = new Map<string, { participantId: string; participantName?: string }>();
 
-  const participantsWithGroupings =
-    deepCopy !== false ? makeDeepCopy(participants, participantsProfile?.convertExtensions, true) : participants;
+  // the copy, or the participants themselves, are hydrated in place below
+  // prettier-ignore
+  const participantsWithGroupings: HydratedParticipant[] =
+    deepCopy !== false ? makeDeepCopy(participants, participantsProfile?.convertExtensions, true) as HydratedParticipant[] : participants as HydratedParticipant[];
   const teamParticipants = participantsWithGroupings.filter((participant) => participant.participantType === TEAM);
   const groupParticipants = participantsWithGroupings.filter((participant) => participant.participantType === GROUP);
 
@@ -55,13 +58,13 @@ export function addParticipantGroupings({
 
       (teamsOf.get(participantId) ?? []).forEach((team) => {
         if (!participant.teamParticipantIds?.includes(team.participantId)) {
-          participant.teamParticipantIds.push(team.participantId);
+          participant.teamParticipantIds!.push(team.participantId);
           if (!groupMap.get(team.participantId))
             groupMap.set(team.participantId, {
               participantName: team.participantName,
               participantId: team.participantId,
             });
-          participant.teams.push({
+          participant.teams!.push({
             participantRoleResponsibilities: team.participantRoleResponsibilities,
             participantOtherName: team.participantOtherName,
             participantName: team.participantName,
@@ -71,14 +74,14 @@ export function addParticipantGroupings({
         }
       });
       (pairsOf.get(participantId) ?? []).forEach((pair) => {
-        if (!participant.pairParticipantIds.includes(pair.participantId)) {
-          participant.pairParticipantIds.push(pair.participantId);
+        if (!participant.pairParticipantIds!.includes(pair.participantId)) {
+          participant.pairParticipantIds!.push(pair.participantId);
         }
       });
       (groupsOf.get(participantId) ?? []).forEach((group) => {
-        if (!participant.groupParticipantIds.includes(group.participantId)) {
-          participant.groupParticipantIds.push(group.participantId);
-          participant.groups.push({
+        if (!participant.groupParticipantIds!.includes(group.participantId)) {
+          participant.groupParticipantIds!.push(group.participantId);
+          participant.groups!.push({
             participantRoleResponsibilities: group.participantRoleResponsibilities,
             participantOtherName: group.participantOtherName,
             participantName: group.participantName,

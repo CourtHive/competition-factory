@@ -1,6 +1,7 @@
 import { addDrawNotice, addMatchUpsNotice, stampUnannounced } from '@Mutate/notifications/drawNotifications';
 import { addEventNotice } from '@Mutate/notifications/eventNotifications';
 import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
@@ -31,7 +32,8 @@ type AddEventArgs = {
   suppressNotifications?: boolean;
   tournamentRecord: Tournament;
   internalUse?: boolean;
-  event: any; // any because eventId need not be present
+  /** eventId need not be present: one is minted. A `tieFormatName` without a `tieFormat` is refused. */
+  event: Partial<Event> & { tieFormatName?: string };
 };
 export function addEvent({ suppressNotifications, tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
   context?: { [key: string]: any };
@@ -73,6 +75,10 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     endDate,
     ...event,
   };
+
+  // a tieFormat describes a TEAM tie: on any other event it is refused, not stored beside the event's matchUpFormat
+  const tieFormatRefusal = nonTeamTieFormatRefusal(event, eventRecord.eventType);
+  if (tieFormatRefusal) return tieFormatRefusal;
 
   // normalize accepted TODS short codes (M/F/X/A) to the canonical extended form
   // so events are stored with a canonical gender at rest
@@ -143,5 +149,5 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     stampUnannounced({ tournamentId, matchUps: allEventMatchUps({ event: newEvent }).matchUps ?? [] });
   }
 
-  return { ...SUCCESS, event: eventRecord };
+  return { ...SUCCESS, event: eventRecord as Event };
 }

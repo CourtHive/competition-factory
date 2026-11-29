@@ -7,7 +7,8 @@ import { ErrorType } from '@Constants/errorConditionConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 
 // types
-import type { HydratedParticipant, HydratedSide } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
+import type { MatchUp } from '@Types/tournamentTypes';
 
 export type MatchUpRatingDelta = {
   perspectiveSideNumber?: number;
@@ -25,7 +26,8 @@ type GetMatchUpRatingDeltaArgs = {
   sideNumber?: number;
   ascending?: boolean;
   scaleName?: string;
-  matchUp: any;
+  /** stored or hydrated: the ratings are read from hydrated side participants, and a side without one has none */
+  matchUp: Partial<MatchUp> | Partial<HydratedMatchUp>;
 };
 
 function participantIds(participant?: HydratedParticipant): string[] {
@@ -131,7 +133,7 @@ export function getMatchUpRatingDelta({
   scaleName,
   matchUp,
 }: GetMatchUpRatingDeltaArgs): MatchUpRatingDelta {
-  const sides = matchUp?.sides;
+  const sides = matchUp?.sides as HydratedSide[] | undefined;
   if (!Array.isArray(sides) || sides.length !== 2) return {};
 
   const index = perspectiveIndex({ participantId, sideNumber, sides });

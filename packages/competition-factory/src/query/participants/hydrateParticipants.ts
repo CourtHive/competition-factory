@@ -61,7 +61,8 @@ export function hydrateParticipants({
     };
   }
 
-  let participants: HydratedParticipant[] = makeDeepCopy(subset ?? tournamentRecord.participants, false, true) ?? [];
+  let participants: HydratedParticipant[] =
+    (makeDeepCopy(subset ?? tournamentRecord.participants, false, true) as HydratedParticipant[] | undefined) ?? [];
 
   if (participantsProfile?.withIOC || participantsProfile?.withISO2)
     participants.forEach((participant) => addNationalityCode({ participant, ...participantsProfile }));

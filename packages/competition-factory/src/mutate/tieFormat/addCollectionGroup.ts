@@ -1,5 +1,6 @@
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
+import { nonTeamTieFormatTargetRefusal } from '@Validators/nonTeamTieFormat';
 import { withEventChangeNotice } from '@Mutate/events/eventChangeNotice';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { validateTieFormat } from '@Validators/validateTieFormat';
@@ -7,13 +8,30 @@ import { collectionGroupUpdate } from './collectionGroupUpdate';
 
 // constants
 import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import type { CollectionGroup, DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 
 // A tieFormat written to the event, or to event.tieFormats (where a draw's, structure's or matchUp's
 // shared tieFormat lives), modifies the event: announced with MODIFY_EVENT when it changed.
 export function addCollectionGroup(params: Parameters<typeof addGroup>[0]) {
+  // a tieFormat edit on an event or draw that is not TEAM is refused, before anything is written
+  const targetRefusal = nonTeamTieFormatTargetRefusal(params);
+  if (targetRefusal) return { ...targetRefusal, stack: ['addCollectionGroup'] } as ReturnType<typeof addGroup>;
   return withEventChangeNotice(params, () => addGroup(params));
 }
 
+type AddCollectionGroupArgs = {
+  updateInProgressMatchUps?: boolean;
+  tournamentRecord?: Tournament;
+  groupDefinition: CollectionGroup;
+  drawDefinition?: DrawDefinition;
+  collectionIds: string[];
+  tieFormatName?: string;
+  structureId?: string;
+  matchUpId?: string;
+  matchUp?: MatchUp;
+  eventId?: string;
+  event?: Event;
+};
 function addGroup({
   updateInProgressMatchUps = true,
   tournamentRecord,
@@ -26,7 +44,7 @@ function addGroup({
   matchUp,
   eventId,
   event,
-}) {
+}: AddCollectionGroupArgs) {
   const stack = 'addCollectionGroup';
   if (!Array.isArray(collectionIds)) return decorateResult({ result: { error: MISSING_VALUE }, stack });
 
@@ -42,10 +60,11 @@ function addGroup({
   if (result?.error) return decorateResult({ result, stack });
 
   const structure = result?.structure;
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- any falsy matchUp falls back to the one found
   matchUp = matchUp || result?.matchUp;
   const existingTieFormat = result?.tieFormat;
   const originalValueGoal = existingTieFormat?.winCriteria.valueGoal;
-  const tieFormat = copyTieFormat(existingTieFormat);
+  const tieFormat = copyTieFormat(existingTieFormat)!;
 
   result = validateTieFormat({ tieFormat });
   if (result.error) return decorateResult({ result, stack });
@@ -93,5 +112,5 @@ function addGroup({
     matchUp,
     eventId,
     event,
-  });
+  } as Parameters<typeof collectionGroupUpdate>[0]);
 }

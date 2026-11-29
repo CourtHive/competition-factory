@@ -9,6 +9,7 @@
  * setSchemaWriteModeLegacy.ts) — these tests own the new behavior.
  */
 import { describe, expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -21,6 +22,7 @@ import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode } from '@Constants/schemaWriteM
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { TALLY } from '@Constants/extensionConstants';
 import { SINGLES } from '@Constants/eventConstants';
+import type { TallyResult } from '@Types/tournamentTypes';
 
 function buildCompletedRRTournament(mode: SchemaWriteMode) {
   setSchemaWriteMode(mode);
@@ -46,7 +48,7 @@ function buildCompletedRRTournament(mode: SchemaWriteMode) {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles });
   tournamentEngine.setState(tournamentRecord);
 
-  const drawId = tournamentRecord.events[0].drawDefinitions[0].drawId;
+  const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
 
   // RR draws nest the group structures under a CONTAINER top-level structure.
@@ -69,7 +71,7 @@ describe('NATIVE mode — tally', () => {
     for (const assignment of tallied) {
       expect(assignment.tally).toEqual(expect.any(Object));
       expect(typeof assignment.tally.matchUpsWon).toEqual('number');
-      const { extension } = findExtension({ element: assignment, name: TALLY });
+      const { extension } = findExtension<TallyResult>({ element: assignment, name: TALLY });
       expect(extension).toBeUndefined();
     }
   });
@@ -84,7 +86,7 @@ describe('LEGACY mode — tally', () => {
     expect(withExtension.length).toBeGreaterThan(0);
 
     for (const assignment of withExtension) {
-      const { extension } = findExtension({ element: assignment, name: TALLY });
+      const { extension } = findExtension<TallyResult>({ element: assignment, name: TALLY });
       expect(extension?.value).toEqual(expect.any(Object));
       expect(typeof extension?.value.matchUpsWon).toEqual('number');
       expect(assignment.tally).toBeUndefined();
@@ -101,7 +103,7 @@ describe('BRIDGE mode — tally', () => {
     expect(dualWrites.length).toBeGreaterThan(0);
 
     for (const assignment of dualWrites) {
-      const { extension } = findExtension({ element: assignment, name: TALLY });
+      const { extension } = findExtension<TallyResult>({ element: assignment, name: TALLY });
       expect(assignment.tally).toEqual(extension?.value);
     }
   });

@@ -1,4 +1,5 @@
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
+import { defined } from '@Tests/helpers/defined';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -26,7 +27,7 @@ it('can add drawPositionsRange to inContext matchUps in a SINGLE_ELIMINATION str
   const { eventId } = eventResult;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
@@ -64,12 +65,12 @@ it('can add drawPositionsRange to inContext matchUps in a SINGLE_ELIMINATION str
     if (roundNumber === undefined || roundPosition === undefined) throw new Error('Missing fixture round coordinates');
     const expectation = expectations?.[roundNumber][roundPosition];
     if (expectation) {
-      expect(expectation).toEqual(drawPositionsRange.firstRoundDrawPositionsRange);
+      expect(expectation).toEqual(defined(drawPositionsRange).firstRoundDrawPositionsRange);
     }
 
     if (drawPositions) {
       const filteredDrawPositions = drawPositions.filter(Boolean);
-      const overlap = intersection(filteredDrawPositions, drawPositionsRange.possibleDrawPositions);
+      const overlap = intersection(filteredDrawPositions, defined(drawPositionsRange).possibleDrawPositions);
       if (filteredDrawPositions.length) {
         expect(overlap.length).toBeGreaterThan(0);
       }
@@ -110,12 +111,12 @@ it('can add drawPositionsRange to inContext matchUps in a FEED_IN_CHAMPIONSHIP_T
     if (roundNumber === undefined || roundPosition === undefined) throw new Error('Missing fixture round coordinates');
     const expectation = expectations?.[roundNumber][roundPosition];
     if (expectation) {
-      expect(expectation).toEqual(drawPositionsRange.firstRoundDrawPositionsRange);
+      expect(expectation).toEqual(defined(drawPositionsRange).firstRoundDrawPositionsRange);
     }
 
     if (drawPositions) {
       const filteredDrawPositions = drawPositions.filter(Boolean);
-      const overlap = intersection(filteredDrawPositions, drawPositionsRange.possibleDrawPositions);
+      const overlap = intersection(filteredDrawPositions, defined(drawPositionsRange).possibleDrawPositions);
       if (filteredDrawPositions.length) {
         expect(overlap.length).toBeGreaterThan(0);
       }

@@ -7,6 +7,7 @@ import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -15,7 +16,7 @@ import { addGoesTo } from '@Query/matchUps/addGoesTo';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
-import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import { GenerateDrawDefinitionArgs, PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -47,11 +48,11 @@ type GenerateDrawTypeAndModify = {
   qualifiersCount?: number;
   stageSequence?: number;
   matchUpFormat?: string;
-  structureOptions?: any;
+  structureOptions?: GenerateDrawDefinitionArgs['structureOptions'];
   tieFormat?: TieFormat;
   drawType?: string;
   drawSize?: number;
-  feedPolicy?: any;
+  feedPolicy?: PolicyDefinitions['feedIn'];
   isMock?: boolean;
   event?: Event;
 };
@@ -75,9 +76,18 @@ export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawType
       stack,
     });
 
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return decorateResult({ result: storedRefusal, stack });
   const drawDefinition = modifyOriginal ? params.drawDefinition : makeDeepCopy(params.drawDefinition, false, true);
 
   let { tieFormat, matchUpType } = params;
+  const typeRefusal = nonTeamTieFormatRefusal(
+    { tieFormat },
+    undefined,
+    matchUpType ?? drawDefinition.matchUpType ?? params.event?.eventType,
+  );
+  if (typeRefusal) return decorateResult({ result: typeRefusal, stack });
   if (tieFormat) {
     const result = validateTieFormat({ tieFormat, enforceValues: true });
     if (result.error) return result;

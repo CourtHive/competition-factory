@@ -3,6 +3,7 @@ import { ownMethod } from '@Tools/ownMethod';
 import { traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { generateQualifyingLink } from './links/generateQualifyingLink';
+import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
@@ -15,7 +16,7 @@ import { isPowerOf2 } from '@Tools/math';
 
 // constants and types
 import { DrawDefinition, DrawLink, Structure, TieFormat } from '@Types/tournamentTypes';
-import { PlayoffAttributes, PolicyDefinitions } from '@Types/factoryTypes';
+import { PlayoffAttributes, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import {
@@ -55,7 +56,11 @@ type GenerateDrawStructuresAndLinksArgs = {
   isMock?: boolean;
   uuids?: string[];
 };
-export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAndLinksArgs) {
+export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAndLinksArgs): ResultType & {
+  qualifyingResult?: { qualifyingDrawPositionsCount?: number; qualifiersCount: number };
+  structures?: Structure[];
+  links?: DrawLink[];
+} {
   const {
     enforceMinimumDrawSize = true,
     overwriteExisting,
@@ -68,6 +73,16 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     uuids,
   } = params ?? {};
 
+  const typeRefusal = nonTeamTieFormatRefusal(
+    { tieFormat },
+    undefined,
+    params.matchUpType ?? drawDefinition?.matchUpType,
+  );
+  if (typeRefusal) return decorateResult({ result: typeRefusal, stack: 'generateDrawStructuresAndLinks' });
+
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return decorateResult({ result: storedRefusal, stack: 'generateDrawStructuresAndLinks' });
   const drawSize = ensureInt(params.drawSize);
 
   const drawTypeCoercion =

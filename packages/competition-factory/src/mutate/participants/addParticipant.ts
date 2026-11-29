@@ -15,9 +15,9 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { GROUP, INDIVIDUAL, PAIR, participantTypes, TEAM } from '@Constants/participantConstants';
-import { Participant, Tournament } from '@Types/tournamentTypes';
+import { Participant, Person, Tournament } from '@Types/tournamentTypes';
 import { ADD_PARTICIPANTS } from '@Constants/topicConstants';
-import { TournamentRecords } from '@Types/factoryTypes';
+import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_PARTICIPANT_TYPE,
@@ -39,7 +39,11 @@ type AddParticipantType = {
   disableNotice?: boolean;
   pairOverride?: boolean;
   tournamentId?: string;
-  participant: any; // participantId may be missing and is added by the method
+  /** participantId may be missing: the method mints one. A person is stored as given, with or without a personId */
+  participant: Omit<Participant, 'participantId' | 'person'> & {
+    person?: Omit<Person, 'personId'> & { personId?: string };
+    participantId?: string;
+  };
   /** the record's participants indexed by a caller adding a batch (addParticipants); else the record is scanned */
   participantsIndex?: ParticipantsIndex;
 };
@@ -103,14 +107,17 @@ function individualIdsOf(tournamentParticipants: Participant[], participantsInde
   );
 }
 
+/** The participant added (when asked for), or the one already present; or the refusal. */
+export type AddParticipantResult = ResultType & { participant?: Participant; existingParticipant?: boolean };
+
 type ParticipantPlan = {
-  result: ReturnType<typeof definedAttributes>;
+  result: AddParticipantResult;
   writes?: (() => void)[];
   notice?: Parameters<typeof addNotice>[0];
-  committedResult?: () => ReturnType<typeof definedAttributes>;
+  committedResult?: () => AddParticipantResult;
 };
 
-export function addParticipant(params: AddParticipantType) {
+export function addParticipant(params: AddParticipantType): AddParticipantResult {
   const plan = planAddParticipant(params);
   for (const write of plan.writes ?? []) write();
   if (plan.notice) addNotice(plan.notice);
@@ -157,8 +164,8 @@ export function planAddParticipant(params: AddParticipantType): ParticipantPlan 
   // A missing list is initialized in the original order.
   writes.push(() => {
     const target = list ?? tournamentRecord.participants!;
-    target.push(participant);
-    if (participantsIndex) indexParticipant(participantsIndex, participant, target.length - 1);
+    target.push(participant as Participant);
+    if (participantsIndex) indexParticipant(participantsIndex, participant as Participant, target.length - 1);
   });
 
   const result = { ...SUCCESS };

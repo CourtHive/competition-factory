@@ -19,7 +19,7 @@ describe('removeMutationLock direct coverage', () => {
 
   it('returns MISSING_VALUE when neither lockId nor scope provided', () => {
     mocksEngine.generateTournamentRecord({ setState: true });
-    const { tournamentRecord } = tournamentEngine.getTournament();
+    const tournamentRecord = defined(tournamentEngine.getTournament().tournamentRecord, 'tournamentRecord');
 
     const result = removeMutationLock({ tournamentRecord });
     expect(result.error).toEqual(MISSING_VALUE);
@@ -121,7 +121,7 @@ describe('removeMutationLock direct coverage', () => {
     const venue = { venueName: 'Test Venue' };
     const addVenueResult = tournamentEngine.addVenue({ venue });
     expect(addVenueResult.success).toEqual(true);
-    const venueId = addVenueResult.venue.venueId;
+    const venueId = defined(addVenueResult.venue, 'venue').venueId;
 
     const { lockId } = tournamentEngine.addMutationLock({
       scope: 'SCHEDULING',
