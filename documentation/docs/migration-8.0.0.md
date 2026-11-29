@@ -729,6 +729,10 @@ retrying. This refusal applies with `force: true` and leaves the record and noti
 A new exit receipt identifies the immediate winner or loser feeder in its key. Its `sourceMatchUpId` identifies the
 match-up where the exit originated, even when a BYE carries it through another round.
 
+When scoring carries a walkover past a BYE and the receiving side changes during that score, subscribers now receive
+the walkover earlier in the `modifyMatchUp` batch, with context `modifyMatchUpScore`. The engine no longer emits
+`reconcileProvenanceSides` for that walkover.
+
 **Records written before 8.0.0.** A record that holds the array is read as it is, and `matchUpStatusCodes` stays on
 the `MatchUp` type and in `tournament.schema.json`, marked deprecated, so such a record still types and validates. The
 array never makes a record count as unmigrated, and a write is not refused for it: any 8.x write removes the array from

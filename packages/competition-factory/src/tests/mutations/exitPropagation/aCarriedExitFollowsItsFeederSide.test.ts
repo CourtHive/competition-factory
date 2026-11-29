@@ -1,3 +1,5 @@
+import { captureNotices } from '../notifications/noticeConformance/harness';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { reconcileProvenanceSides } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -506,4 +508,43 @@ it('reconciles an undecided imported positional receipt to the side reached by i
   const before = structuredClone(drawDefinition);
   reconcileProvenanceSides({ drawDefinition });
   expect(drawDefinition).toEqual(before);
+});
+
+it('announces the carried walkover while scoring, before its main-draw consequences', () => {
+  const drawId = 'notify-carried-walkover';
+  const trigger = FULL_SCHEDULE.findIndex(
+    (step) => coordinate(step) === 'Main|1|13' && step.outcome.matchUpStatus === DOUBLE_WALKOVER,
+  );
+  expect(trigger).toBeGreaterThan(0);
+  expect(
+    replay(CONFIG, FULL_SCHEDULE.slice(0, trigger), drawId, POLICY_OFF, undefined, { relational: false }).verdict,
+  ).toBe('clean');
+  const matches = getDrawMatchUps(drawId);
+  const target = matches.find((m) => coordinate(m) === 'Main|1|13');
+  const notices = captureNotices(() => {
+    const result = observeMutation({
+      drawId,
+      matchUpId: target.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: DOUBLE_WALKOVER },
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.thrown).toBeUndefined();
+  });
+  const rows = notices
+    .filter((n) => n.topic === MODIFY_MATCHUP)
+    .map(({ payload }) => [
+      coordinate(matches.find((m) => m.matchUpId === payload.matchUp.matchUpId)),
+      payload.matchUp.matchUpStatus,
+      payload.context,
+    ]);
+  expect(rows).toEqual([
+    ['Main|1|13', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Consolation|1|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Consolation|2|7', 'BYE', 'modifyMatchUpScore'],
+    ['Consolation|3|4', WALKOVER, 'modifyMatchUpScore'],
+    ['Main|2|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Main|3|4', WALKOVER, 'modifyMatchUpScore'],
+    ['Main|4|2', 'TO_BE_PLAYED', 'assignMatchUpDrawPosition'],
+  ]);
 });
