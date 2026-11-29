@@ -132,6 +132,22 @@ it.each(['native', 'legacy', 'both', 'unrelated'] as const)('preserves borrowed 
   }
 });
 
+it('creates a native team lineup when neither storage location has a template', () => {
+  const { initial, directive } = acceptedSubstitution();
+  const draw = initial.events[0].drawDefinitions[0];
+  delete draw.lineUps;
+  draw.extensions = [];
+  engine.setState(initial, false);
+  expect(engine[method](directive.params).success).toBe(true);
+  const team = initial.participants.find(
+    (p) => p.participantType === 'TEAM' && p.individualParticipantIds.includes(directive.params.newParticipantId),
+  );
+  expect(draw.lineUps[team.participantId]).toContainEqual(
+    expect.objectContaining({ participantId: directive.params.newParticipantId }),
+  );
+  expect(draw.extensions).toEqual([]);
+});
+
 function acceptedSubstitution() {
   const { initial, directive } = structuredClone(fixtures[1]);
   const old = initial.participants.find((p) => p.participantId === directive.params.existingParticipantId);
