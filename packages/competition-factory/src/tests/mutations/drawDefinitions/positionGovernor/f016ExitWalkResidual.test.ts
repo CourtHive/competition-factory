@@ -3,8 +3,8 @@ import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
-import { OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
+import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 import { describe, expect, it } from 'vitest';
 
 // constants

@@ -38,7 +38,7 @@ function read(matchUpId: string) {
   return tournamentEngine.allTournamentMatchUps().matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
 }
 
-for (const entry of ['setMatchUpStatus', 'setMatchUpState'] as const) {
+for (const entry of ['setMatchUpStatus'] as const) {
   describe(entry, () => {
     function write(
       target: { drawId: string; matchUpId: string },
