@@ -482,9 +482,27 @@ it.each([
   const target = drawDefinition.structures
     .flatMap((structure: any) => structure.matchUps ?? [])
     .find((matchUp: any) => matchUp.matchUpId === targetId);
-  const entry = target.sideExitProvenance[1];
+  const [entry] = Object.values(target.sideExitProvenance ?? {});
+  expect(entry).toMatchObject({ sourceMatchUpId: expect.any(String), matchUpStatus: WALKOVER });
   target.sideExitProvenance = { 2: entry };
   Object.assign(target, result);
+  const before = structuredClone(drawDefinition);
+  reconcileProvenanceSides({ drawDefinition });
+  expect(drawDefinition).toEqual(before);
+});
+
+it('reconciles an undecided imported positional receipt to the side reached by its historic feeder', () => {
+  const drawId = 'imported-side-key';
+  const drawDefinition = build(SCHEDULE, drawId);
+  const targetId = getDrawMatchUps(drawId).find((m) => coordinate(m) === TARGET).matchUpId;
+  const target = drawDefinition.structures
+    .flatMap((structure: any) => structure.matchUps ?? [])
+    .find((m: any) => m.matchUpId === targetId);
+  const [entry] = Object.values(target.sideExitProvenance ?? {});
+  expect(entry).toMatchObject({ sourceMatchUpId: expect.any(String), matchUpStatus: WALKOVER });
+  target.sideExitProvenance = { 2: entry };
+  reconcileProvenanceSides({ drawDefinition });
+  expect(target.sideExitProvenance).toEqual({ 1: entry });
   const before = structuredClone(drawDefinition);
   reconcileProvenanceSides({ drawDefinition });
   expect(drawDefinition).toEqual(before);

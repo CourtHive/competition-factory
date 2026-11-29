@@ -2,8 +2,9 @@ import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatu
 import { INVALID_VALUES, INVALID_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { MUTATIONS } from '@Constants/topicConstants';
-import { BYE, COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
@@ -277,4 +278,53 @@ it('a forced score touches only its draw in a session containing two legacy tour
   expect(seats(engine.getTournament().tournamentRecord).source.sideExitProvenance).toBeUndefined();
   expect(engine.setTournamentId(second.tournamentId).success).toBe(true);
   expect(engine.getTournament().tournamentRecord).toEqual(beforeSecond);
+});
+
+it('forcing a clean placement through a double exit preserves the resulting draw and mutation notices', () => {
+  setClock('2026-01-01T00:00:00Z');
+  const {
+    tournamentRecord,
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8, automated: false, drawType: FIRST_MATCH_LOSER_CONSOLATION }],
+    nonRandom: 1,
+  });
+  engine.setState(tournamentRecord, false);
+  const draw = defined(engine.getEvent({ drawId }).drawDefinition, 'draw');
+  const main = defined(draw.structures, 'structures')[0];
+  const participants = defined(tournamentRecord.participants, 'participants');
+  for (const [i, pos] of [3, 4].entries()) {
+    expect(
+      engine.assignDrawPosition({
+        drawId,
+        structureId: main.structureId,
+        drawPosition: pos,
+        participantId: participants[i].participantId,
+      }).success,
+    ).toBe(true);
+  }
+  const contested = defined(
+    engine
+      .allDrawMatchUps({ drawId, inContext: true })
+      .matchUps?.find((m) => m.structureId === main.structureId && m.roundNumber === 1 && m.drawPositions?.includes(3)),
+    'double exit',
+  );
+  expect(
+    engine.setMatchUpStatus({ drawId, matchUpId: contested.matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } })
+      .success,
+  ).toBe(true);
+  const original = structuredClone(engine.getTournament().tournamentRecord);
+  const place = (force: boolean) => {
+    engine.setState(structuredClone(original), false);
+    const notices = captureNotices(() => {
+      expect(
+        engine.assignDrawPositionBye({ drawId, structureId: main.structureId, drawPosition: 1, force }).success,
+      ).toBe(true);
+    });
+    return { record: structuredClone(engine.getTournament().tournamentRecord), topics: notices.map((n) => n.topic) };
+  };
+  const standard = place(false);
+  expect(standard.record).not.toEqual(original);
+  expect(standard.topics.length).toBeGreaterThan(0);
+  expect(place(true)).toEqual(standard);
 });

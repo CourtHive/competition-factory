@@ -1,4 +1,4 @@
-import { changedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { changedProvenanceRefusal, plannedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
 import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -6,6 +6,7 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
+import type { MatchUp } from '@Types/tournamentTypes';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
@@ -121,4 +122,17 @@ it('checks every written original before an earlier receiver with competing feed
   });
   expect(notices).toEqual([]);
   expect(stored).toEqual(before);
+});
+
+it('withdrawing a BYE checks only the winners whose positions it clears', () => {
+  const legacy: MatchUp = {
+    matchUpId: 'winner',
+    sideExitProvenance: { 1: { sourceMatchUpId: 'origin', previousMatchUpStatus: DOUBLE_WALKOVER } },
+  };
+  const stored = new Map([[legacy.matchUpId, legacy]]);
+  const withdrawal = { op: 'withdrawBye', structureId: 'structure', drawPosition: 1 } as const;
+  expect(plannedProvenanceRefusal([withdrawal], stored, true)).toBeUndefined();
+  const targeted = { ...withdrawal, clearedWinnerIds: [legacy.matchUpId] };
+  expect(plannedProvenanceRefusal([targeted], stored, true)?.error).toEqual(INVALID_VALUES);
+  expect(plannedProvenanceRefusal([targeted], stored, false)).toBeUndefined();
 });

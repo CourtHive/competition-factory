@@ -1,0 +1,174 @@
+import { carriedEntryAt, bringCarryHome } from '@Mutate/matchUps/drawPositions/carryHome';
+import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
+import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { receiptView } from '@Query/matchUps/structuralIndex';
+import { positionTargets } from '@Query/matchUp/positionTargets';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
+import { defined } from '@Tests/helpers/defined';
+import mocksEngine from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+import type { DrawDefinition, MatchUp, SideExitProvenanceEntry } from '@Types/tournamentTypes';
+import { afterEach, expect, it } from 'vitest';
+
+afterEach(() => engine.reset());
+
+it('finds the returning participant in the historical source when their old side has no current position', () => {
+  const carry = { sourceMatchUpId: 'first-round', matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER } as const;
+  const target: MatchUp = {
+    matchUpId: 'receiving',
+    roundNumber: 2,
+    drawPositions: [1, 2],
+    sideExitProvenance: { 2: carry },
+  };
+  const draw: DrawDefinition = {
+    drawId: 'draw',
+    structures: [
+      { structureId: 'home', matchUps: [target] },
+      {
+        structureId: 'source',
+        matchUps: [{ matchUpId: 'first-round', drawPositions: [3, 4] }],
+        positionAssignments: [
+          { drawPosition: 1, participantId: 'opponent' },
+          { drawPosition: 3, participantId: 'returning' },
+        ],
+      },
+    ],
+  };
+  const locate = (participantId: string, entry: SideExitProvenanceEntry = carry) => {
+    target.sideExitProvenance = { 2: entry };
+    return carriedEntryAt({
+      drawDefinition: draw,
+      structureId: 'home',
+      matchUp: target,
+      drawPosition: 9,
+      positionAssignments: [{ drawPosition: 9, participantId }],
+    });
+  };
+  expect(locate('returning')).toEqual(carry);
+  expect(locate('opponent')).toBeUndefined();
+  expect(locate('returning', { ...carry, sourceMatchUpId: 'missing' })).toBeUndefined();
+});
+
+function returnedLoser() {
+  const drawId = 'returning-to-linked-seat';
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8, participantsCount: 8, drawId }],
+    nonRandom: 19,
+    setState: true,
+  });
+  const opening = defined(
+    engine
+      .allDrawMatchUps({ drawId, inContext: true })
+      .matchUps?.find((m) => m.structureName === 'Main' && m.roundNumber === 1 && m.roundPosition === 1),
+    'opening',
+  );
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: opening.matchUpId,
+      outcome: { winningSide: 1, matchUpStatus: WALKOVER },
+      propagateExitStatus: true,
+    }).success,
+  ).toBe(true);
+  const drawDefinition = defined(engine.getEvent({ drawId }).drawDefinition, 'draw');
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const inContextDrawMatchUps = defined(
+    getAllDrawMatchUps({ drawDefinition, matchUpsMap, inContext: true }).matchUps,
+    'context',
+  );
+  const source = defined(
+    inContextDrawMatchUps.find((m) => m.matchUpId === opening.matchUpId),
+    'source',
+  );
+  const target = positionTargets({
+    drawDefinition,
+    inContextDrawMatchUps,
+    inContextMatchUp: source,
+    matchUpId: source.matchUpId,
+  });
+  const drawPosition = defined(target.targetMatchUps?.loserTargetDrawPosition, 'loser position');
+  const receiver = defined(target.targetMatchUps?.loserMatchUp, 'loser receiver');
+  const structure = defined(
+    drawDefinition.structures?.find((s) => s.structureId === receiver.structureId),
+    'loser structure',
+  );
+  const stored = defined(
+    matchUpsOf(structure)?.find((m) => m.matchUpId === receiver.matchUpId),
+    'raw loser receiver',
+  );
+  expect(source.loserMatchUpId).toBe(stored.matchUpId);
+  expect(stored.drawPositions).toContain(drawPosition);
+  delete stored.sideExitProvenance;
+  stored.matchUpStatus = TO_BE_PLAYED;
+  delete stored.winningSide;
+  const key = JSON.stringify(['loser', source.structureId, source.matchUpId]);
+  const side = defined(
+    getDrawPositionSideNumber({ drawDefinition, structureId: structure.structureId, drawPosition, matchUp: stored }),
+    'returning side',
+  );
+  return { drawDefinition, matchUpsMap, inContextDrawMatchUps, drawPosition, source, structure, stored, key, side };
+}
+
+it('a returning loser restores the carried walkover at the linked seat and awards its opponent', () => {
+  const { drawDefinition, drawPosition, source, structure, stored, key, side } = returnedLoser();
+  const carry = {
+    sourceMatchUpId: source.matchUpId,
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: WALKOVER,
+  } as const;
+  const args = {
+    drawDefinition,
+    structureId: structure.structureId,
+    matchUps: [stored],
+    drawPosition,
+    carry,
+    from: { matchUpId: 'later', roundNumber: (stored.roundNumber ?? 0) + 1 },
+  };
+  bringCarryHome(args);
+  expect(stored.sideExitProvenance).toEqual({ [key]: carry });
+  expect(stored.matchUpStatus).toBe(WALKOVER);
+  expect(stored.winningSide).toBe(3 - side);
+  const before = structuredClone(drawDefinition);
+  bringCarryHome(args);
+  expect(drawDefinition).toEqual(before);
+});
+
+it('records a new arrival on the certified loser edge when the draw positions have already been stored', () => {
+  const { drawDefinition, matchUpsMap, inContextDrawMatchUps, source, stored, key } = returnedLoser();
+  recordSourceSideProvenance({
+    drawDefinition,
+    matchUpsMap,
+    inContextDrawMatchUps,
+    matchUp: stored,
+    sourceMatchUpId: source.matchUpId,
+    sourceMatchUpStatus: WALKOVER,
+  });
+  expect(stored.sideExitProvenance).toEqual({
+    [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
+  });
+});
+
+it('finds a stored receipt inside the requested round-robin group and declines an unknown structure', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: ROUND_ROBIN, drawSize: 8, participantsCount: 8 }],
+    nonRandom: 27,
+  });
+  const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'draws')[0];
+  const group = defined(defined(draw.structures, 'structures')[0].structures, 'groups')[0];
+  const match = defined(matchUpsOf(group), 'group matches')[0];
+  match.sideExitProvenance = {
+    [JSON.stringify(['winner', group.structureId, 'old-donor'])]: {
+      sourceMatchUpId: 'old-donor',
+      previousMatchUpStatus: WALKOVER,
+    },
+  };
+  expect(receiptView(match, group.structureId, draw)).toMatchObject({
+    matchUpId: match.matchUpId,
+    structureId: group.structureId,
+  });
+  expect(receiptView(match, 'absent-group', draw)).toBeUndefined();
+});

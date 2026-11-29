@@ -81,3 +81,22 @@ it('leaves the stored record unchanged when a writer refuses after changing its 
   expect(unit).toEqual({ refused: { error: INVALID_VALUES } });
   expect(records.tournamentRecord.tournamentName).toBe(original);
 });
+
+it('refuses a new positional receipt with no incoming feeder before replaying the writer', () => {
+  const { records, matchUpId } = fixture();
+  const before = structuredClone(records);
+  const unit = planUnit({
+    records,
+    matchUpId,
+    checkWrittenReceipts: 'new',
+    run: ({ drawDefinition }) => {
+      const opening = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matches')[0];
+      opening.sideExitProvenance = { 1: { sourceMatchUpId: 'outside-this-draw', previousMatchUpStatus: 'WALKOVER' } };
+      return { success: true };
+    },
+  });
+  expect(unit).toEqual({
+    refused: { error: INVALID_VALUES, info: `The receiving feeder for matchUp ${matchUpId} cannot be verified.` },
+  });
+  expect(records).toEqual(before);
+});
