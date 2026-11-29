@@ -25,6 +25,21 @@ import {
   SCORES_PRESENT,
 } from '@Constants/errorConditionConstants';
 
+test.each(['remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const)(
+  'bare engines refuse the retired governor method %s',
+  (method) => {
+    const refusal = {
+      error: METHOD_REMOVED,
+      context: { method, migration: expect.stringContaining('#engine-and-governor-routes') },
+    };
+    for (const engine of [syncEngine, askEngine]) {
+      expect(engine[method]({})).toMatchObject(refusal);
+      expect(engine.execute({ method })).toMatchObject(refusal);
+    }
+    expect(syncEngine.executionQueue([{ method }])).toMatchObject(refusal);
+  },
+);
+
 test.each(['todsAvailabilityToBlocks', 'dateAvailabilityToBlocks'] as const)('bare engines refuse %s', (method) => {
   const refusal = {
     error: {

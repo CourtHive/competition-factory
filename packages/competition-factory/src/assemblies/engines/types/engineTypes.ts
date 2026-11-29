@@ -195,7 +195,12 @@ type SyncEngineSetupName = keyof EngineSetup<unknown> | 'executionQueue' | 'exec
  *   const engine = tournamentEngine as FactoryEngineTyped;
  */
 /** engine methods removed in 8.0.0 that stay on the engine to say so: each returns METHOD_REMOVED */
-type RemovedEngineMethodNames = 'outcomePipeline' | 'getOutcomePipeline' | 'setMatchUpState';
+type RemovedEngineMethodNames =
+  | 'outcomePipeline'
+  | 'getOutcomePipeline'
+  | 'remapDrawDefinitionMatchUpIds'
+  | 'setMatchUpState'
+  | 'validateCollectionDefinition';
 
 export type FactoryEngineTyped = MethodSignatures &
   SyncEngineSetup &
@@ -212,6 +217,10 @@ export type FactoryEngineTyped = MethodSignatures &
     getOutcomePipeline(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; use `setMatchUpStatus` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes) */
     setMatchUpState(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
+    remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
+    validateCollectionDefinition(...removed: unknown[]): MethodRemovedResult;
 
     /**
      * Developer-JOY unwrap query facade — see `src/forge/q.ts`.

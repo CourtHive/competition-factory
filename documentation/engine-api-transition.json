@@ -2341,7 +2341,7 @@
         "line": 25
       },
       "governors": ["drawsGovernor"],
-      "engineDisposition": "scheduled-for-removal",
+      "engineDisposition": "removed",
       "standaloneDisposition": "review-required",
       "externalConfirmation": "confirmed",
       "replacement": null,
@@ -2945,7 +2945,7 @@
         "line": 24
       },
       "governors": ["queryGovernor", "tieFormatGovernor"],
-      "engineDisposition": "scheduled-for-removal",
+      "engineDisposition": "removed",
       "standaloneDisposition": "review-required",
       "externalConfirmation": "confirmed",
       "replacement": null,

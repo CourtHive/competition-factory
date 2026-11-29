@@ -84,6 +84,8 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   engine.getOutcomePipeline = () => {
     return removed('getOutcomePipeline');
   };
+  engine.remapDrawDefinitionMatchUpIds = () => removed('remapDrawDefinitionMatchUpIds', ENGINE_ROUTE_REMOVED);
+  engine.validateCollectionDefinition = () => removed('validateCollectionDefinition', ENGINE_ROUTE_REMOVED);
   engine.setMatchUpState = () => {
     return removed('setMatchUpState', ENGINE_ROUTE_REMOVED);
   };

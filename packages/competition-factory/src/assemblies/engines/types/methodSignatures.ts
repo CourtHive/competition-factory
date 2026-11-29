@@ -87,7 +87,6 @@ import type { getTournamentVisibleFrom, isTournamentVisible } from '@Query/publi
 import type { generateAdHocRounds } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocRounds';
 import type { processCompetitionRound } from '@Mutate/drawDefinitions/competition/processCompetitionRound';
 import type { setDrawPositionPreferences } from '@Mutate/drawDefinitions/draft/setDrawPositionPreferences';
-import type { remapDrawDefinitionMatchUpIds } from '@Mutate/drawDefinitions/remapDrawDefinitionMatchUpIds';
 import type { removeMatchUpCourtAssignment } from '@Mutate/matchUps/schedule/removeMatchUpCourtAssignment';
 import type { proColumnResolve } from '@Mutate/matchUps/schedule/schedulers/proScheduler/proColumnResolve';
 import type { createTeamsFromParticipantAttributes } from '@Mutate/participants/createTeamsFromAttributes';
@@ -222,7 +221,6 @@ import type { positionActions } from '@Query/drawDefinition/positionActions/posi
 import type { getParticipantMembership } from '@Query/participants/getParticipantMembership';
 import type { validateSchedulingProfile } from '@Query/scheduling/validateSchedulingProfile';
 import type { tieFormatGenderValidityCheck } from '@Validators/tieFormatGenderValidityCheck';
-import type { validateCollectionDefinition } from '@Validators/validateCollectionDefinition';
 import type { checkSetIsComplete } from '@Helpers/matchUpFormatCode/setRules/setCompletion';
 import type { addDrawOtherId, setDrawOtherIds } from '@Mutate/drawDefinitions/drawOtherIds';
 import type { promoteAlternate, promoteAlternates } from '@Mutate/entries/promoteAlternate';
@@ -1352,8 +1350,6 @@ export interface MethodSignatures {
   refreshLadderRatings: EngineMethod<typeof refreshLadderRatings>;
   regenerateParticipantNames: EngineMethod<typeof regenerateParticipantNames>;
   rejectApplication: EngineMethod<typeof rejectApplication>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  remapDrawDefinitionMatchUpIds: EngineMethod<typeof remapDrawDefinitionMatchUpIds>;
   removeCertification: EngineMethod<typeof removeCertification>;
   removeCollectionDefinition: EngineMethod<typeof removeCollectionDefinition>;
   removeCollectionGroup: EngineMethod<typeof removeCollectionGroup>;
@@ -1525,8 +1521,6 @@ export interface MethodSignatures {
   /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
   validateCategory: EngineMethod<typeof validateCategory>;
   validateCertification: EngineMethod<typeof validateCertification>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  validateCollectionDefinition: EngineMethod<typeof validateCollectionDefinition>;
   /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
   validateLineUp: EngineMethod<typeof validateLineUp>;
   /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */

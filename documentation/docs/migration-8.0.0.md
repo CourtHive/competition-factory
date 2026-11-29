@@ -231,7 +231,6 @@ instead. Methods that stay are not listed.
 | `drawsGovernor.isAdHocType`                    | `tools.draws.isAdHocType`           | Positional arguments: call it directly, not through an engine.                                 |
 | `drawsGovernor.isLadder`                       | `tools.draws.isLadder`              | Positional arguments: call it directly, not through an engine.                                 |
 | `drawsGovernor.predictDrawCompetitiveBands`    | None                                | See [its reference](/docs/implementation/draws/predictDrawCompetitiveBands).                   |
-| `drawsGovernor.remapDrawDefinitionMatchUpIds`  | None                                | See [its reference](/docs/implementation/draws/remapDrawDefinitionMatchUpIds).                 |
 | `drawsGovernor.updateTeamLineUp`               | None                                | See [its reference](/docs/implementation/draws/updateTeamLineUp).                              |
 | `drawsGovernor.validatePlayoffGroups`          | `tools.draws.validatePlayoffGroups` | The same params object.                                                                        |
 
@@ -366,7 +365,6 @@ instead. Methods that stay are not listed.
 | `queryGovernor.predictMatchUpCompetitiveBands`  | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands).                               |
 | `queryGovernor.publicFindVenue`                 | None                                          | See [its reference](/docs/implementation/scheduling/publicFindVenue).                                           |
 | `queryGovernor.resolveEntryFee`                 | `tools.entries.resolveEntryFee`               | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.validateCollectionDefinition`    | None                                          | See [its reference](/docs/implementation/validation/validateCollectionDefinition).                              |
 | `queryGovernor.validateLineUp`                  | None                                          | See [its reference](/docs/implementation/validation/validateLineUp).                                            |
 | `queryGovernor.validatePlayoffGroups`           | `tools.draws.validatePlayoffGroups`           | The same params object.                                                                                         |
 | `queryGovernor.validatePresenceAttribution`     | None                                          | See [its reference](/docs/implementation/records/validatePresenceAttribution).                                  |
@@ -436,10 +434,9 @@ instead. Methods that stay are not listed.
 
 #### tieFormatGovernor
 
-| Old call                                         | Replacement | Notes                                                                              |
-| ------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------- |
-| `tieFormatGovernor.removeOrphanedTieFormats`     | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats).     |
-| `tieFormatGovernor.validateCollectionDefinition` | None        | See [its reference](/docs/implementation/validation/validateCollectionDefinition). |
+| Old call                                     | Replacement | Notes                                                                          |
+| -------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `tieFormatGovernor.removeOrphanedTieFormats` | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats). |
 
 #### tournamentGovernor
 
@@ -485,6 +482,7 @@ and earlier carry no tags at all.
 - **127 governor routes leave the production governors, and 122 of them leave the engines too.** The other five keep their engine method because another governor still holds the name (`isValidMatchUpFormat`, `cleanExpiredMutationLocks` and the three mocks-governor simulation aliases). See the [engine API transition](/docs/implementation/engine-api-transition-8) for the list, the replacement where one exists, and the standalone-export decision for each.
 - **`matchUpFormatCode` and `matchUpFormatGovernor` are retired.** `tools.formats` is the single format surface, including the format validators.
 - **`addFinishingRounds`** leaves its governor, and **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
+- **`remapDrawDefinitionMatchUpIds` and `validateCollectionDefinition`** are removed from their governors. Calling either name on an engine returns `ERR_METHOD_REMOVED`. To preserve external matchUp IDs, pass `targetMatchUpIds` to `generateDrawDefinition`. Collection creation and tie-format validation continue to validate collection definitions.
 - **`setMatchUpState`** is removed from `matchUpGovernor` and the engine surface: a call through an engine returns `METHOD_REMOVED`. It could refuse a result after writing part of it. Use `setMatchUpStatus`.
 - **`tournamentGovernor.query.cleanExpiredMutationLocks`** is removed; the function stays on `tournamentGovernor.mutate`, because it writes.
 - **The mocks-governor simulation aliases** (`generateOutcome`, `generateOutcomeFromScoreString`, `completeDrawMatchUps`) are removed from `mocksGovernor`. Use `simulationGovernor`. `mocksEngine` mounts `simulationGovernor`, so `mocksEngine.generateOutcome` and the other two keep working unchanged.
