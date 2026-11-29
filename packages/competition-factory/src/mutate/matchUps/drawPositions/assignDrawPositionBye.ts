@@ -90,6 +90,8 @@ import {
  */
 
 export type AssignDrawPositionByeArgs = {
+  /** Permit this write on matchUps whose side-exit provenance still uses numeric keys. */
+  force?: boolean;
   /**
    * Set by a propagation cascade that KNOWS it is placing this BYE.
    *
