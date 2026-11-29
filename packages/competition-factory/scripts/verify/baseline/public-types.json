@@ -1320,9 +1320,6 @@
     "setParticipantScaleItems": {
       "param:index": 1
     },
-    "setPositionAssignments": {
-      "param:index": 1
-    },
     "setSchedulingProfile": {
       "param:index": 1
     },
