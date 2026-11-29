@@ -194,7 +194,7 @@ node scripts/shardTiming.mjs calibrate full vitest.shardDurations.json \
   .vitest/duration-history/full-*/shard-timing.json
 ```
 
-Use `pr` and PR artifacts separately. The tool takes the latest five supplied independent
+Both tiers run the single outcome pipeline. Use `pr` and PR artifacts separately. The tool takes the latest five supplied independent
 verified CI runs, with at least two runs required, within one tier/pipeline/Node/tooling/worker
 cohort. The newest inventory must match the current source. Each file's median uses only
 observations with its current case fingerprint: a suite that grew cannot inherit a median of
@@ -207,14 +207,14 @@ and the generated per-tier provenance receipt; CI never rewrites committed weigh
 
 Manual dispatch adds `coverage-workers: default | 2 | 4`. Its default preserves normal behavior;
 PRs and checkpoint pushes keep the existing policy. Every option retains full matrices,
-differential coverage, isolation, four shards and the same threshold-bearing merge.
+pipeline coverage, isolation, four shards and the same threshold-bearing merge.
 
 Run an interleaved comparison at one source commit: default / 2 / 2 / default. First confirm
 that default resolves to a different worker count; if it already resolves to two, compare four
 instead. Compare both repetitions' maximum shard times, total elapsed shard time, import/test
 cost and environment metadata. Do not change the default based on one observation or local
 performance. If the result is inconclusive, retain the existing policy. Any policy change
-requires a new full differential validation at that exact commit.
+requires a new full coverage run at that exact commit.
 
 ### Post-split CI comparison and calibration
 

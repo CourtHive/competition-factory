@@ -19,7 +19,7 @@ function shards(day = 1) {
       sha: `sha${day}`,
       startedAt: `2026-11-${String(day).padStart(2, '0')}T00:00:00Z`,
       tier: 'full',
-      pipeline: 'differential',
+      pipeline: 'v2',
       node: 'v26.0.0',
       vitest: '5.0.5',
       platform: 'linux',
@@ -168,6 +168,18 @@ test('the pr tier calibrates from v2 coverage runs only: weights measured under 
   );
   assert.throws(() => calibrate([prReport(1, 'v1'), prReport(2, 'v1')], inventory, 'pr'), /incorrect pipeline/);
   assert.throws(() => calibrate([prReport(1, 'v2'), prReport(2, 'v1')], inventory, 'pr'), /mixed calibration cohorts/);
+});
+
+test('full coverage weights reject reports from the retired differential pipeline', () => {
+  const history = [1, 2].map((day) =>
+    mergeTimings(
+      shards(day).map((shard) => ({ ...shard, context: { ...shard.context, pipeline: 'differential' } })),
+      inventory,
+      {},
+      true,
+    ),
+  );
+  assert.throws(() => calibrate(history, inventory, 'full'), /incorrect pipeline/);
 });
 
 test('new files and changed case inventories use fresh observations instead of stale medians', () => {
