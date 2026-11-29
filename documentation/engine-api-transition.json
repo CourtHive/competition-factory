@@ -2798,20 +2798,20 @@
       }
     },
     {
-      "name": "todsAvailabilityToBlocks",
+      "name": "dateAvailabilityToBlocks",
       "source": {
         "path": "src/assemblies/governors/availabilityGovernor/bridge.ts",
         "symbol": "todsAvailabilityToBlocks",
         "line": 353
       },
       "governors": ["availabilityGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "removed",
       "externalConfirmation": "confirmed",
       "replacement": null,
-      "destination": "implementation/scheduling/todsAvailabilityToBlocks",
+      "destination": "implementation/engine-api-transition-8",
       "previous": [],
-      "documentationMentions": ["availability-engine/block-types-and-algorithms.md"],
+      "documentationMentions": [],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
