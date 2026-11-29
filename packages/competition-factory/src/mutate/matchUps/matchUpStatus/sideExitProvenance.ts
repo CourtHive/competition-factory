@@ -1,3 +1,4 @@
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { arrivedByResult, carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideDrawPosition, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
@@ -737,6 +738,43 @@ function splitWithdrawnEntries(provenance: SideExitProvenance, sources: Set<stri
   return { retained, removedAny, removedAnExit };
 }
 
+/** An empty winner feeder can still owe a produced exit while the other feeder temporarily holds both
+ * receiving positions. Withdrawing an unrelated arrival leaves that award until its own producer is withdrawn. */
+function retainsPendingWinnerExit(
+  matchUp: MatchUp,
+  retained: SideExitProvenance,
+  structureId: string,
+  drawDefinition?: DrawDefinition,
+): boolean {
+  if (!matchUp.winningSide || (matchUp.matchUpStatus !== WALKOVER && matchUp.matchUpStatus !== DEFAULTED)) return false;
+  const entries = Object.entries(retained);
+  if (entries.length !== 1) return false;
+  const [key, entry] = entries[0];
+  const sourceId = entry.sourceMatchUpId;
+  if (
+    !sourceId ||
+    key !== feederReceiptKey('winner', structureId, sourceId) ||
+    entry.matchUpStatus !== matchUp.matchUpStatus ||
+    !isDoubleExit(entry.previousMatchUpStatus) ||
+    producedExitStatus(entry.previousMatchUpStatus) !== entry.matchUpStatus
+  )
+    return false;
+
+  const structure = drawDefinition?.structures?.find((s) => s.structureId === structureId);
+  const feeders = matchUpsOf(structure)?.filter((m) => m.winnerMatchUpId === matchUp.matchUpId);
+  const positions = matchUp.drawPositions?.filter(Boolean);
+  if (feeders?.length !== 2 || positions?.length !== 2 || positions[0] === positions[1]) return false;
+  const donor = feeders.find((m) => m.matchUpId === sourceId);
+  const other = feeders.find((m) => m.matchUpId !== sourceId);
+  return (
+    !!donor &&
+    positions.every((position) => other?.drawPositions?.includes(position)) &&
+    !donor.winningSide &&
+    donor.matchUpStatus === entry.matchUpStatus &&
+    !donor.drawPositions?.some(Boolean)
+  );
+}
+
 /**
  * Withdraw one matchUp's entries, if any of them name a source in `sources`.
  *
@@ -769,6 +807,10 @@ function withdrawFromMatchUp(
    */
   const exitsRetained = withoutWinnersOrigins({ provenance: retained, matchUp, structureId, drawDefinition });
   const retainsAnExit = !!deriveExitStateFromProvenance(exitsRetained) || !isAnyExit(matchUp.matchUpStatus);
+  if (!retainsAnExit && !removedAnExit && retainsPendingWinnerExit(matchUp, retained, structureId, drawDefinition)) {
+    setSideExitProvenance({ provenance: retained, matchUp });
+    return undefined;
+  }
 
   // On a BYE matchUp a BYE-status entry only ever accompanies a carried exit (the convergence that relays an exit past
   // the BYE records both sides). With every exit gone it describes nothing: the matchUp is simply a BYE again, as forward
