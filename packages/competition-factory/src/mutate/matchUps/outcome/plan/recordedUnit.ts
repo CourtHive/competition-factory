@@ -1,4 +1,4 @@
-import { unmigratedProvenanceRefusal, unverifiedFeederRefusal } from '../provenanceWrite';
+import { changedProvenanceRefusal } from '../provenanceWrite';
 import {
   drawMatchUps,
   drawStructures,
@@ -84,12 +84,14 @@ export function planUnit<T extends PlacementRecords>({
   run,
   returnStoredObjects,
   checkWrittenReceipts,
+  commitWithWriter,
 }: {
   records: T;
   matchUpId?: string;
   run: UnitRun<T>;
   returnStoredObjects?: boolean;
   checkWrittenReceipts?: 'all' | 'new';
+  commitWithWriter?: boolean;
 }) {
   const stampedBefore = stampedInThisCall(records.drawDefinition);
   const draws = replayedDraws();
@@ -128,14 +130,14 @@ export function planUnit<T extends PlacementRecords>({
           checkWrittenReceipts === 'all'
             ? new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]))
             : undefined;
-        const matchUps = () => drawMatchUps(drawDefinition);
-        for (const changed of changedMatchUps(drawDefinition, before)) {
-          const refusal =
-            unmigratedProvenanceRefusal(stored?.get(changed.matchUpId)) ??
-            unverifiedFeederRefusal(changed.sideExitProvenance, changed.matchUpId, matchUps);
-          if (refusal) return { refused: refusal };
-        }
+        const refusal = changedProvenanceRefusal(changedMatchUps(drawDefinition, before), stored, () =>
+          drawMatchUps(drawDefinition),
+        );
+        if (refusal) return { refused: refusal };
       }
+      // A public BYE exit walk keeps the original writer's first mutation and its own notice sequence.
+      // The accepted run below reuses the draft's draws and clock readings.
+      if (commitWithWriter) return undefined;
       const after = placed(drawDefinition);
       const moved = after.length !== before.placed.length || after.some((entity, at) => entity !== before.placed[at]);
       if (moved || outside() !== before.outside) return undefined;

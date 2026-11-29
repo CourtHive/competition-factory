@@ -31,6 +31,20 @@ export function unverifiedFeederRefusal(
   };
 }
 
+export function changedProvenanceRefusal(
+  changedMatchUps: Iterable<MatchUp>,
+  originals: ReadonlyMap<string, MatchUp> | undefined,
+  matchUps: () => Iterable<MatchUp>,
+) {
+  let unverified: MatchUp | undefined;
+  for (const changed of changedMatchUps) {
+    const refusal = unmigratedProvenanceRefusal(originals?.get(changed.matchUpId));
+    if (refusal) return refusal;
+    if (!unverified && hasPositionalReceipts(changed)) unverified = changed;
+  }
+  return unverified && unverifiedFeederRefusal(unverified.sideExitProvenance, unverified.matchUpId, matchUps);
+}
+
 /** Only writes carrying a new or replaced receipt need an edge. Clearing a receipt never creates one. */
 function writtenReceipts(op: OutcomeOp) {
   switch (op.op) {
@@ -62,13 +76,15 @@ export function plannedProvenanceRefusal(
   refuseUnmigrated: boolean,
 ) {
   const matchUps = () => stored.values();
-  for (const op of ops) {
-    if (refuseUnmigrated) {
+  if (refuseUnmigrated) {
+    for (const op of ops) {
       for (const id of writtenMatchUps(op)) {
         const refusal = unmigratedProvenanceRefusal(stored.get(id));
         if (refusal) return refusal;
       }
     }
+  }
+  for (const op of ops) {
     if ('matchUpId' in op && op.matchUpId) {
       const unverified = unverifiedFeederRefusal(writtenReceipts(op), op.matchUpId, matchUps);
       if (unverified) return unverified;

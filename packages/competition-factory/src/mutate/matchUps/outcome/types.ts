@@ -8,6 +8,7 @@ import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatu
 import type {
   DrawDefinition,
   Event,
+  MatchUp,
   MatchUpStatusUnion,
   PositionAssignment,
   Score,
@@ -517,7 +518,7 @@ export type RecordCopy = {
  * the call's whole answer, warnings included. Undefined where the call cannot be run on a copy (a record it names is
  * not in the copy).
  */
-export type WriteOnCopy = (copy: RecordCopy) => ResultType | undefined;
+export type WriteOnCopy = (copy: RecordCopy, changed?: () => Iterable<MatchUp>) => ResultType | undefined;
 /** Complete a detached native write's public return on its copy, before replay onto storage. */
 export type CopyFinish = { owned: ResultType; matchUpsMap: MatchUpsMap };
 

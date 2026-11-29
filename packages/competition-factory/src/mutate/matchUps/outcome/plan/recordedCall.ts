@@ -4,6 +4,7 @@ import {
   drawStructures,
   nothingChanged,
   objectsOf,
+  changedMatchUps,
   readBefore,
   recordedOps,
   shapeOf,
@@ -182,7 +183,7 @@ export function recordWholeCall(
           placed: placed(drawDefinition),
           outside: outside(),
         };
-        const ran = runOnCopy(args, copied);
+        const ran = runOnCopy(args, copied, () => changedMatchUps(drawDefinition, before));
         if (!ran) return undefined;
         if (ran.error) {
           refusal = refusedOnStored(ran, originals);
@@ -286,9 +287,9 @@ function settledOnCopy(args: BuildViewArgs, copy: RecordCopy, outside: () => str
 }
 
 /** a throw is v1's to make on the stored record, as it makes it today */
-function runOnCopy(args: BuildViewArgs, copy: RecordCopy) {
+function runOnCopy(args: BuildViewArgs, copy: RecordCopy, changed: () => Iterable<MatchUp>) {
   try {
-    return args.writeOnCopy?.(copy);
+    return args.writeOnCopy?.(copy, changed);
   } catch {
     return undefined;
   }

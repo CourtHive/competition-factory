@@ -55,6 +55,7 @@ function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
     records: params,
     run: placeDrawPositionBye,
     checkWrittenReceipts: 'all',
+    commitWithWriter: true,
     returnStoredObjects: true,
   });
   return 'refused' in planned ? planned.refused : applyUnit(planned);

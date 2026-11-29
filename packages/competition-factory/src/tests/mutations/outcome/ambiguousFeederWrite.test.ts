@@ -1,3 +1,5 @@
+import { changedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -92,4 +94,31 @@ it('refuses an unmigrated source before evaluating its competing winner feeders'
   });
   expect(notices).toEqual([]);
   expect(engine.getTournament().tournamentRecord).toEqual(before);
+});
+
+it('checks every written original before an earlier receiver with competing feeders', () => {
+  const { params, receiver } = bracket(true, true);
+  const stored = engine.getTournament().tournamentRecord;
+  const draw = defined(defined(stored.events, 'events')[0].drawDefinitions, 'draws')[0];
+  const matches = defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matches');
+  const originals = new Map(matches.map((m) => [m.matchUpId, m]));
+  const source = defined(originals.get(params.matchUpId), 'source');
+  const pending = { ...receiver, sideExitProvenance: { 1: { sourceMatchUpId: source.matchUpId } } };
+  const before = structuredClone(stored);
+  const notices = captureNotices(() => {
+    const result = applyOwnedPlan({
+      shape: 'direction',
+      args: { drawDefinition: draw, request: { flags: { propagateRetirementAsExit: false } } },
+      ops: [
+        { op: 'setSideExitProvenance', matchUpId: receiver.matchUpId, provenance: pending.sideExitProvenance },
+        { op: 'setMatchUpDrawPositions', matchUpId: source.matchUpId, drawPositions: [] },
+      ],
+    });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.info).toContain('unmigrated sideExitProvenance');
+    const rehearsal = changedProvenanceRefusal([pending, source], originals, () => originals.values());
+    expect(rehearsal?.info).toContain('unmigrated sideExitProvenance');
+  });
+  expect(notices).toEqual([]);
+  expect(stored).toEqual(before);
 });

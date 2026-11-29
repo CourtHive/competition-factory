@@ -2,7 +2,7 @@ import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWr
 import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { cloneState } from '@Tools/cloneState';
-import { unverifiedFeederRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
@@ -319,6 +319,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   // each copy this call's v1 wrote, with the readings its settle passes were handed
   const copies = new WeakMap<object, V1Target>();
   const instants = replayedInstants();
+  let rehearsed = false;
+  let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
   const v2 = decideOutcomeV2({
     force: params.force,
     request: {
@@ -338,7 +340,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
         enableAutoCalc,
       },
     },
-    writeOnCopy: (copy) => draws.record(() => instants.record(() => writeOnCopy(copy))),
+    writeOnCopy: (copy, changed) => draws.record(() => instants.record(() => writeOnCopy(copy, changed))),
     settleOnCopy,
     instantsExact: instants.exact,
     recordDraws: draws.record,
@@ -370,25 +372,29 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     matchUpsMap,
     params,
   };
-  // A direct fallback has no op list to check. Inspect its writes on a draft before releasing the live call;
-  // a refusal issued by scoring itself keeps its usual dispatch and notice semantics.
-  if (params.force !== true) {
+  const refusal = fallbackProvenanceRefusal();
+  if (refusal) return decorateResult({ result: refusal, stack });
+  return draws.replay(() => instants.replay(() => runV1(stored)));
+
+  /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
+   * A route that made no recording still needs one check before its first live write. */
+  function fallbackProvenanceRefusal() {
+    if (params.force === true || rehearsed) return rehearsalRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
-    const preview = withDraftWrites(() =>
-      withoutSettleTelemetry(() => draws.record(() => instants.record(() => writeOnCopy(copy)))),
-    );
-    if (preview?.success) {
-      const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
-      for (const changed of changedMatchUps(copy.drawDefinition, before)) {
-        const refusal =
-          unmigratedProvenanceRefusal(originals.get(changed.matchUpId)) ??
-          unverifiedFeederRefusal(changed.sideExitProvenance, changed.matchUpId, () => originals.values());
-        if (refusal) return decorateResult({ result: refusal, stack });
-      }
+    try {
+      withDraftWrites(() =>
+        withoutSettleTelemetry(() =>
+          draws.record(() =>
+            instants.record(() => writeOnCopy(copy, () => changedMatchUps(copy.drawDefinition, before))),
+          ),
+        ),
+      );
+    } catch {
+      // A scoring exception belongs to the live call, with the writes and readings up to its throw.
     }
+    return rehearsalRefusal;
   }
-  return draws.replay(() => instants.replay(() => runV1(stored)));
 
   /**
    * RECORDED (`outcome/plan/recordedCall.ts`): this call's v1 write on a copy of the record, with the copy's own map
@@ -396,7 +402,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
    * (every record the engine holds) is handed the copy of each, the one it is made in among them. Not for a call
    * naming a record the copy does not hold.
    */
-  function writeOnCopy(copy: RecordCopy) {
+  function writeOnCopy(copy: RecordCopy, changed?: () => Iterable<MatchUp>) {
     const records = copiedRecords(copy);
     if (!records) return undefined;
     const copied = copy.tournamentRecord;
@@ -412,7 +418,13 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       matchUpsMap: map,
     };
     copies.set(copy.drawDefinition, target);
-    return runV1(target);
+    rehearsed = true;
+    const ran = runV1(target);
+    if (ran.success && changed && params.force !== true) {
+      const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
+      rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
+    }
+    return ran;
   }
 
   /**
