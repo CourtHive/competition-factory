@@ -230,7 +230,6 @@ Directives
 DisciplineEnum
 DisciplineProfile
 DisciplineUnion
-DisplayPolicy
 DistributionBin
 DistributionGap
 DocumentLink
