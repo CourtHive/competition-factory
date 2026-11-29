@@ -1402,10 +1402,6 @@
       "param:index": 1,
       "ret:keys": 1
     },
-    "validateCategory": {
-      "param:keys": 1,
-      "ret:any": 1
-    },
     "validateCertification": {
       "ret:keys": 1
     },

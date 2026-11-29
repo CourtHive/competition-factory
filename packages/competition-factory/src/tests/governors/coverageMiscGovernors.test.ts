@@ -22,7 +22,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { INVALID_VALUES, MISSING_EVENT, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { INVALID_CATEGORY, INVALID_VALUES, MISSING_EVENT, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { COMPLETED, RETIRED, WALKOVER, BYE } from '@Constants/matchUpStatusConstants';
 import { MISSING_SANCTIONING_RECORD, DRAFT } from '@Constants/sanctioningConstants';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
@@ -84,6 +84,10 @@ describe('validateCategory', () => {
   it('returns error for non-object category', () => {
     let result: any = validateCategory({ category: 'not-an-object' });
     expect(result.error).toBe(INVALID_VALUES);
+  });
+
+  it('returns the category age error directly', () => {
+    expect(validateCategory({ category: { ageMinDate: 'invalid-date' } })).toEqual({ error: INVALID_CATEGORY });
   });
 
   it('validates a category with categoryName', () => {
