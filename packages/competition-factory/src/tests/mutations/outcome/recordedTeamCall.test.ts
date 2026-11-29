@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -13,7 +13,7 @@ import { createSeededRandom } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -35,11 +35,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
 
@@ -76,7 +71,6 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
  */
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -91,7 +85,6 @@ function generate(
   drawProfile: Record<string, unknown>,
   { bare, nonRandom = 1 }: { bare?: true; nonRandom?: number } = {},
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -113,8 +106,7 @@ const duals = () =>
 const singles = (dual: any) => dual.tieMatchUps.filter((line: any) => line.matchUpType === 'SINGLES');
 
 /** the calls from a copy of `prepared`, each its own engine call, or all in one (`queued`) */
-function play(mode: OutcomePipelineMode, prepared: Tournament, calls: Call[], queued = false) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(prepared: Tournament, calls: Call[], queued = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -127,7 +119,7 @@ function play(mode: OutcomePipelineMode, prepared: Tournament, calls: Call[], qu
       ]),
     ),
   });
-  setOutcomePipeline(mode);
+
   setClock('2026-10-25T00:01:00.000Z');
   v1Writes.count = 0;
   recorder.asked = 0;
@@ -173,13 +165,13 @@ describe('a recorded line tells the ledger of its own stamp', () => {
       { matchUpId: line.matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } },
       { matchUpId: line.matchUpId, outcome: won(2) },
     ];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls, true);
+    const v1 = play(prepared, calls, true);
     expect(JSON.parse(v1.results)[0].results.map((result: any) => result.success)).toEqual([true, true]);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls, true);
+    {
+      const actual = play(prepared, calls, true);
       // the clear is recorded; the line's first result is one the planners write
       expect([actual.asked, actual.made]).toEqual([1, 1]);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -217,12 +209,11 @@ describe("a recorded line's result holds its dual's stored score, the very objec
     Object.assign(reported?.tieFormat ?? {}, { scoreSource: 'REPORTED' });
 
     const calls: Call[] = [{ matchUpId: second.matchUpId, outcome: won(2) }];
-    for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const) {
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+    {
       tournamentEngine.setState(structuredClone(prepared), false);
       const held = storedDual(matchUpId).score;
       expect(held).toBeDefined();
-      setOutcomePipeline(mode);
+
       setClock('2026-10-25T00:01:00.000Z');
       recorder.made = 0;
       v1Writes.count = 0;
@@ -231,11 +222,11 @@ describe("a recorded line's result holds its dual's stored score, the very objec
       // the dual's score is the object it was, and the result holds it
       expect(storedDual(matchUpId).score).toBe(held);
       expect(result.tieMatchUpResult.score).toBe(held);
-      if (mode === OUTCOME_PIPELINE_V2) expect([recorder.made, v1Writes.count]).toEqual([1, 0]);
+      expect([recorder.made, v1Writes.count]).toEqual([1, 0]);
     }
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    const v1 = play(prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -256,10 +247,10 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     ).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome: won(1) }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].error.code).toEqual(MISSING_ASSIGNMENTS.code);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       // asked for (the planners abstain), and not made: v1's error on the copy is v1's answer, made on the stored record
       expect([actual.asked, actual.made]).toEqual([1, 0]);
       expect(actual.v1Writes).toEqual(v1.v1Writes);
@@ -279,9 +270,9 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     const line = singles(duals()[0])[0];
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    const v1 = play(prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 0]);
       expect(JSON.parse(actual.results)[0].error.code).toEqual(MISSING_ASSIGNMENTS.code);
       expect(actual.results).toEqual(v1.results);
@@ -315,10 +306,10 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     }
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -352,12 +343,12 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     ).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: dual.tieMatchUps[0].matchUpId, outcome: { matchUpStatus } }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -380,12 +371,12 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: fourth.tieMatchUps[5].matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     expect(nextDual(v1.record, fourth.matchUpId).winningSide).toEqual(2);
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -486,9 +477,9 @@ describe("along a seeded walk of a TEAM draw, a call a recording is asked for le
     for (let step = 0; step < 160; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
-      const v1 = play(OUTCOME_PIPELINE_V1, record, [call]);
+      const v1 = play(record, [call]);
       const next = stored();
-      const v2 = play(OUTCOME_PIPELINE_V2, record, [call]);
+      const v2 = play(record, [call]);
       record = next;
       if (!v2.asked) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
@@ -540,8 +531,7 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
             outcome: won(winningSide, matchUpType === 'DOUBLES' ? '8-1' : '6-1 6-1'),
           },
         };
-        for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-          setOutcomePipeline(mode);
+        {
           expect(tournamentEngine.setState(structuredClone(prepared)).success).toBe(true);
           const before = canonicalJson(stored());
           const refused = tournamentEngine.executionQueue([structuredClone(directive)], false);

@@ -1,7 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { expect } from 'vitest';
@@ -34,7 +34,7 @@ export function timedScore(matchUp: MatchUp) {
 export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
   const linked = drawType === ROUND_ROBIN_WITH_PLAYOFF;
   const drawId = 'timed-playoff';
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 },
     drawProfiles: [

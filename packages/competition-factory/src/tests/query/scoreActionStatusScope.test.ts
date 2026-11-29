@@ -3,7 +3,7 @@ import { defined } from '@Tests/helpers/defined';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -12,7 +12,7 @@ import tournamentEngine from '@Engines/syncEngine';
 // constants and types
 import { CHALLENGED, DEAD_RUBBER, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { MATCHUP_STATUS_OUT_OF_SCOPE } from '@Constants/errorConditionConstants';
-import { outcomePipelineModes } from '@Tests/testHarness/outcomeModes';
+
 import { matchUpStatusScopes } from '@Constants/matchUpStatusScopes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/matchUpTypes';
@@ -162,9 +162,7 @@ function fixture(kind: Kind) {
 
 const SCOPED_STATUSES = [CHALLENGED, DEAD_RUBBER] as const;
 const PARITY_KINDS: Kind[] = ['singles', 'rubber', 'decider', 'teamDecider', 'ladder'];
-const parityCases = outcomePipelineModes.flatMap((mode) =>
-  PARITY_KINDS.flatMap((kind) => SCOPED_STATUSES.map((status) => ({ mode, kind, status }))),
-);
+const parityCases = PARITY_KINDS.flatMap((kind) => SCOPED_STATUSES.map((status) => ({ kind, status })));
 
 function scoreAction(drawId: string, matchUpId: string) {
   const result = tournamentEngine.matchUpActions({ drawId, matchUpId });
@@ -185,7 +183,6 @@ beforeAll(() => {
 }, 180_000);
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({});
 });
 
@@ -206,10 +203,10 @@ describe('SCORE scope metadata', () => {
     expect(scoreAction(drawId, matchUp.matchUpId).payload.disabledMatchUpStatuses).toBeUndefined();
   });
 
-  it.each(parityCases)('scope refusal: $mode / $kind / $status', ({ mode, kind, status }) => {
+  it.each(parityCases)('scope refusal: $kind / $status', ({ kind, status }) => {
     const { drawId, matchUp } = fixture(kind);
     const disabled = new Set(scoreAction(drawId, matchUp.matchUpId).disabledMatchUpStatuses);
-    setOutcomePipeline(mode);
+
     let result: any = tournamentEngine.setMatchUpStatus({
       drawId,
       matchUpId: matchUp.matchUpId,

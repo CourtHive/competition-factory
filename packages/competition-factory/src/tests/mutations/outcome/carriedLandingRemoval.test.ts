@@ -1,13 +1,13 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
@@ -40,7 +40,6 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({ subscriptions: {} });
 });
 
@@ -79,8 +78,7 @@ const ONWARD: Scenario = {
   measured: ['East|1|15', { matchUpStatus: DEFAULTED, winningSide: 1 }],
 };
 
-function play(mode: OutcomePipelineMode, { config, setup, measured }: Scenario) {
-  setOutcomePipeline(mode);
+function play({ config, setup, measured }: Scenario) {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(config, drawId, policyDefinitions)).toEqual(true);
   setup();
@@ -130,8 +128,8 @@ function play(mode: OutcomePipelineMode, { config, setup, measured }: Scenario) 
 }
 
 it('a carried exit converging at a landing that links its loser on is planned by v2 as v1 removes and serves it', () => {
-  const v1 = play('v1', SERVED);
-  const v2 = play('v2', SERVED);
+  const v1 = play(SERVED);
+  const v2 = play(SERVED);
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);
@@ -143,8 +141,8 @@ it('a carried exit converging at a landing that links its loser on is planned by
 });
 
 it('a landing whose first carrier went on past its loser matchUp is not removed by v2: the call stays v1s', () => {
-  const v1 = play('v1', ONWARD);
-  const v2 = play('v2', ONWARD);
+  const v1 = play(ONWARD);
+  const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);

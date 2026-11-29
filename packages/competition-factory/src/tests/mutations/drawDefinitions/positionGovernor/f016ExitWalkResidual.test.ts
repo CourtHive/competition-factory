@@ -3,8 +3,7 @@ import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
+
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -122,10 +121,9 @@ describe('the exit walk keeps the writer, and its one well-formed late refusal',
     const seat = matchUps.find((m: any) => m.structureId === consolation.structureId && m.drawPositions?.includes(3));
     const outcome = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
     // setup on the written record, scored under v2: differential compares v1's stamps on a seat v1 never wrote itself
-    const mode = getOutcomePipeline();
-    setOutcomePipeline(OUTCOME_PIPELINE_V2);
+
     expect(tournamentEngine.setMatchUpStatus({ matchUpId: seat.matchUpId, outcome, drawId }).success).toBe(true);
-    setOutcomePipeline(mode);
+
     const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
     const result: any = tournamentEngine.assignDrawPositionBye({
       drawId,

@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
@@ -12,7 +12,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -24,11 +24,7 @@ import {
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   MODIFY_DRAW_DEFINITION,
   MODIFY_MATCHUP,
@@ -82,7 +78,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -244,7 +240,6 @@ function prepare(
   }: Scenario,
   realClock: boolean,
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock(realClock ? undefined : '2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -347,8 +342,7 @@ function prepare(
   return record;
 }
 
-function play(mode: OutcomePipelineMode, { step }: Scenario, prepared: any, realClock = false) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play({ step }: Scenario, prepared: any, realClock = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -362,7 +356,7 @@ function play(mode: OutcomePipelineMode, { step }: Scenario, prepared: any, real
     ),
   });
   const matchUpId = step.dual ? findDual(step.target).matchUpId : findLine(step.target);
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   if (!realClock) setClock('2026-10-25T00:01:00.000Z');
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
@@ -1812,12 +1806,12 @@ describe('under v2, a TEAM line is v2s, deciding its dual or not, and leaves exa
       // CONTROL: the loser's seat holds no line-up before the step, and holds one after v1's exactly where v1 carries it
       for (const seat of seats) expect(heldLineUp(seat)).toBeUndefined();
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario, prepared, realClock);
+      const v1 = play(scenario, prepared, realClock);
       for (const seat of seats) expect(!!heldLineUp(seat)?.length).toEqual(seat.carried);
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario, prepared, realClock);
+      const v2 = play(scenario, prepared, realClock);
       // the differential compares v2's plan with v1's write, notices included: a divergence would throw
-      expect(play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared, realClock).result.success).toEqual(true);
+      expect(play(scenario, prepared, realClock).result.success).toEqual(true);
       expect(v1.result.success).toEqual(true);
 
       expect(v2.v1Writes).toEqual(0);
@@ -2008,21 +2002,20 @@ const RECORDED: [string, Scenario][] = [
 describe("a TEAM dual or line the planners abstain from is read off v1's whole write, and is v2s", () => {
   it.each(RECORDED)('%s', (_label, scenario) => {
     const prepared = prepare(scenario, false);
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario, prepared);
+    const v1 = play(scenario, prepared);
     expect(v1.result.success).toEqual(true);
 
     recorder.refuse = true;
-    expect(play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared).result.success).toEqual(true);
+    expect(play(scenario, prepared).result.success).toEqual(true);
     recorder.refuse = false;
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario, prepared);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.result).toEqual(v1.result);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-      expect(actual.graph).toEqual(v1.graph);
-    }
+    const compared = play(scenario, prepared);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.result).toEqual(v1.result);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
+    expect(compared.graph).toEqual(v1.graph);
   });
 });

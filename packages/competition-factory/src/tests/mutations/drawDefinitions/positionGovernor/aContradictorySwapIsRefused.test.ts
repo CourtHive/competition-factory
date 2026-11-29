@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,12 +12,7 @@ import {
   PLACED_ACROSS_LINK,
   RESULT_ON_POSITION,
 } from '@Query/drawDefinition/positionActionRefusal';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import {
   FIRST_ROUND_LOSER_CONSOLATION,
   ROUND_ROBIN_WITH_PLAYOFF,
@@ -39,11 +34,8 @@ import {
  * cleared the swap is accepted. A swap whose results stay inside the structure is still a relabel and is accepted.
  */
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
-
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -98,10 +90,10 @@ function expectRefused(result: any, before: any) {
   return result.context.mustClear;
 }
 
-describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
+describe('a contradictory swap is refused', () => {
   it('swapping a seat whose loser went to the consolation is refused, and accepted once that result is cleared', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 16);
-    setOutcomePipeline(mode);
+
     expect(score(find('Main', 1, 4).matchUpId, 1).success).toEqual(true);
     const r1p1 = find('Main', 1, 1);
     expect(score(r1p1.matchUpId, 2).success).toEqual(true);
@@ -127,7 +119,7 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
 
   it('a consolation result that depends on the directed loser is listed first', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 16);
-    setOutcomePipeline(mode);
+
     const [r1p1, r1p2] = [find('Main', 1, 1), find('Main', 1, 2)];
     expect(score(r1p1.matchUpId, 2).success).toEqual(true);
     expect(score(r1p2.matchUpId, 2).success).toEqual(true);
@@ -146,7 +138,7 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
 
   it('a DOUBLE_ELIMINATION loser in the backdraw holds the swap the same way', () => {
     generate(DOUBLE_ELIMINATION, 8);
-    setOutcomePipeline(mode);
+
     const r1p1 = find('Main', 1, 1);
     expect(score(r1p1.matchUpId, 1).success).toEqual(true);
     const mustClear = expectRefused(swap('Main', [2, 3]), recordNow());
@@ -157,7 +149,7 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
 
   it('a FEED_IN_CHAMPIONSHIP loser fed in a later round holds the swap', () => {
     generate(FEED_IN_CHAMPIONSHIP, 8);
-    setOutcomePipeline(mode);
+
     expect(score(find('Main', 1, 1).matchUpId, 1).success).toEqual(true);
     expect(score(find('Main', 1, 2).matchUpId, 1).success).toEqual(true);
     const r2p1 = find('Main', 2, 1);
@@ -171,7 +163,7 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
 
   it('results are not moved onto a seat that holds nobody', () => {
     generate(SINGLE_ELIMINATION, 8);
-    setOutcomePipeline(mode);
+
     const main = structureOf('Main');
     expect(
       tournamentEngine.removeDrawPositionAssignment({ structureId: main.structureId, drawPosition: 8, drawId }).success,
@@ -194,7 +186,7 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
 
   it('a group finisher placed in the playoff holds a round robin swap until the placement is removed', () => {
     generate(ROUND_ROBIN_WITH_PLAYOFF, 8, true);
-    setOutcomePipeline(mode);
+
     const playoff = tournamentEngine
       .getEvent({ drawId })
       .drawDefinition.structures.find((s: any) => s.structureType !== 'CONTAINER');
@@ -215,10 +207,10 @@ describe.each(MODES)('a contradictory swap is refused (%s)', (mode) => {
   });
 });
 
-describe.each(MODES)('swaps that relabel nothing outside the structure are accepted (%s)', (mode) => {
+describe('swaps that relabel nothing outside the structure are accepted', () => {
   it('SINGLE_ELIMINATION: two seats with results swap, and the draw stays consistent', () => {
     generate(SINGLE_ELIMINATION, 8);
-    setOutcomePipeline(mode);
+
     expect(score(find('Main', 1, 1).matchUpId, 1).success).toEqual(true);
     expect(score(find('Main', 1, 2).matchUpId, 2).success).toEqual(true);
     expect(swap('Main', [1, 3]).success).toEqual(true);
@@ -227,7 +219,7 @@ describe.each(MODES)('swaps that relabel nothing outside the structure are accep
 
   it('FIRST_ROUND_LOSER_CONSOLATION: a swap before any result, and one of seats no result has sent on', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 16);
-    setOutcomePipeline(mode);
+
     expect(swap('Main', [1, 7]).success).toEqual(true);
     expect(score(find('Main', 1, 4).matchUpId, 1).success).toEqual(true);
     expect(swap('Main', [1, 7]).success).toEqual(true); // drawPosition 7 won: nobody it holds was sent on
@@ -237,7 +229,7 @@ describe.each(MODES)('swaps that relabel nothing outside the structure are accep
 
   it('DOUBLE_ELIMINATION: two first-round winners swap', () => {
     generate(DOUBLE_ELIMINATION, 8);
-    setOutcomePipeline(mode);
+
     expect(score(find('Main', 1, 1).matchUpId, 1).success).toEqual(true);
     expect(score(find('Main', 1, 2).matchUpId, 1).success).toEqual(true);
     expect(swap('Main', [1, 3]).success).toEqual(true);

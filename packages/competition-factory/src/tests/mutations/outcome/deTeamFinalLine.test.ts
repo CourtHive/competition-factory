@@ -8,13 +8,12 @@ import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { inDraftWrites } from '@Global/state/withDraftWrites';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 
 import { CONSOLATION, DOUBLE_ELIMINATION, LOSER, MAIN } from '@Constants/drawDefinitionConstants';
 import type { Tournament } from '@Types/tournamentTypes';
@@ -22,14 +21,11 @@ import { TEAM } from '@Constants/matchUpTypes';
 
 const drawId = 'd';
 const target = { structureName: 'Main', roundNumber: 3, roundPosition: 1 };
-let previous: ReturnType<typeof getOutcomePipeline>;
-beforeEach(() => {
-  previous = getOutcomePipeline();
-});
+
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline(previous);
+
   setClock();
 });
 
@@ -84,7 +80,7 @@ it.each([
     const call = prepare(side, off, held);
     const program = vi.spyOn(family, 'teamFinalLine');
     program.mockReturnValueOnce(undefined);
-    const reference = playCall('v2', call);
+    const reference = playCall(call);
     expect(reference.result.success).toBe(true);
     const referenceAlias = scoreAlias(reference, call.params.matchUpId);
     expect(program).toHaveBeenCalledTimes(1);
@@ -92,14 +88,14 @@ it.each([
     const nestedWriter = vi.spyOn(nested, 'recordDoubleExitCascade').mockReturnValue(undefined);
     const oldWriter = vi.spyOn(legacy, 'setMatchUpState');
     program.mockClear();
-    const native = playCall('v2', call);
+    const native = playCall(call);
     expect(program.mock.results.map(({ value }) => !!value?.ops)).toEqual([true]);
     expect(wholeWriter).not.toHaveBeenCalled();
     expect(nestedWriter).not.toHaveBeenCalled();
     expect(oldWriter).not.toHaveBeenCalled();
     expect(scoreAlias(native, call.params.matchUpId)).toBe(referenceAlias);
     expectPlayedParity(native, reference);
-    expectPlayedParity(playCall('differential', call), reference);
+    expectPlayedParity(playCall(call), reference);
   },
 );
 
@@ -148,9 +144,9 @@ it.each([
   }
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native.mock.results.some(({ value }) => value?.ops)).toBe(false);
   expectPlayedParity(actual, baseline);
 });
@@ -172,7 +168,7 @@ it('reads the stamp ledger once, before planning, when its getter changes the se
       return native ? planned(...args) : undefined;
     });
     measuring = true;
-    const actual = playCall('v2', call);
+    const actual = playCall(call);
     measuring = false;
     expect([edited, editedBeforePlanning]).toEqual([true, true]);
     // the edit was read by the view, so the circuit no longer qualifies: the recorder writes the call, handed
@@ -223,7 +219,7 @@ it('preserves an independent live edit on pre-stamped parents during detached de
     recorder.mockClear();
     planner.mockImplementationOnce((...args) => (native ? planned(...args) : undefined));
     measuring = true;
-    const actual = playCall('v2', call);
+    const actual = playCall(call);
     measuring = false;
     expect([seeded, edited]).toEqual([true, true]);
     expect(recorder).toHaveBeenCalledTimes(native ? 0 : 1);
@@ -271,7 +267,7 @@ it('restores the caller-owned score extension before falling back on a changed r
       measuring = true;
       return native ? planned(...args) : undefined;
     });
-    const actual = playCall('v2', call, true);
+    const actual = playCall(call, true);
     expect(edited).toBe(true);
     expect(borrowed.revision).toBe(1);
     return actual;
@@ -301,9 +297,9 @@ it('matches the recorder when the request carries a non-plain value', () => {
   call.params.outcome = { winningSide: 1, score: { extensions: [{ name: 'client clock', value: new Date(0) }] } };
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native).toHaveBeenCalledTimes(1);
   expectPlayedParity(actual, baseline);
 });
@@ -312,13 +308,13 @@ it('abstains to the existing writer when a detached phase throws', () => {
   const call = prepare(2);
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
   const recorder = vi.spyOn(whole, 'recordWholeCall');
   vi.spyOn(lineUps, 'ensureSideLineUps').mockImplementationOnce(() => {
     throw new Error('detached phase');
   });
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native.mock.results.map(({ value }) => value)).toEqual([{ abstain: 'cascade' }]);
   expect(recorder).not.toHaveBeenCalled();
   expectPlayedParity(actual, baseline);

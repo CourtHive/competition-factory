@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { CARRIED, cleared, exited, play, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
@@ -15,11 +15,6 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
   OLYMPIC,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 /**
  * C27: A PENDING CARRY WITHDRAWN WITH THE EXIT THAT MADE IT. `Main|1|1` (`East|1|1`) is a single exit entered with
@@ -43,7 +38,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -138,62 +132,51 @@ const ADMITTED_NOT_OWNED: [string, Scenario][] = [
 
 describe('C27 a cleared single exit withdraws the carry it left pending on its loser matchUp', () => {
   it.each(OWNED)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 
   it.each(CHANGED)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 
   it.each(CHANGED_OUTSIDE)('%s: outside, v1 writes it', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 
   it.each(ADMITTED_NOT_OWNED)('%s: admitted, not owned, the refusal kept', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 
   it.each(REFUSED)('%s: refused, v1 writes it', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 });

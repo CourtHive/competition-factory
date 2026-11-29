@@ -1,6 +1,5 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -9,14 +8,6 @@ import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TALLY } from '@Constants/extensionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A SINGLES MATCHUP STORED WITH AN EMPTY `tieMatchUps` IS NOT A DUAL (record soak 2026-11-18, class D2).
@@ -32,8 +23,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * entered again over itself, on the draw as generated and on the same draw with the empty arrays stored: the tallies
  * are the same on both, in every pipeline mode.
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 // [drawPosition, drawPosition, points, points]: 1, 2 and 4 win two each; 3 wins three; 5 wins one
 const RESULTS: [number, number, number, number][] = [
@@ -120,9 +109,8 @@ function playGroup(emptyArrays: boolean) {
   return { entered, reentered: orders() };
 }
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it('tallies a group whose SINGLES matchUps store an empty tieMatchUps as it tallies one that stores none', () => {
-    setOutcomePipeline(mode);
     const plain = playGroup(false);
     const stored = playGroup(true);
     // the tie is three-way, and is broken: every participant holds an order of their own

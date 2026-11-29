@@ -6,11 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import type { MatchUp } from '@Types/tournamentTypes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -79,31 +74,30 @@ const KEPT_OUT_CARRIED: Scenario = {
 
 describe('a call whose planned ops leave settle work', () => {
   it("is read off v1's whole write, and is v2s", () => {
-    const v1 = play(OUTCOME_PIPELINE_V1, KEPT_OUT_CARRIED);
+    const v1 = play(KEPT_OUT_CARRIED);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
 
     // CONTROL: with no recording the planners' ops are the plan, and a settle pass has work on what they leave
     recorder.refuse = true;
     recorder.asked = 0;
-    play(OUTCOME_PIPELINE_DIFFERENTIAL, KEPT_OUT_CARRIED);
+    play(KEPT_OUT_CARRIED);
     recorder.refuse = false;
     expect(recorder.asked).toEqual(1);
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, KEPT_OUT_CARRIED);
-    const v2 = play(OUTCOME_PIPELINE_V2, KEPT_OUT_CARRIED);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-    }
+    const compared = play(KEPT_OUT_CARRIED);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.results).toEqual(v1.results);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
   });
 
   it('stays the call it was where the recording is not made: no fold more, and v1 writes it', () => {
-    const v1 = play(OUTCOME_PIPELINE_V1, KEPT_OUT_CARRIED);
+    const v1 = play(KEPT_OUT_CARRIED);
     recorder.refuse = true;
     folds.count = 0;
-    const v2 = play(OUTCOME_PIPELINE_V2, KEPT_OUT_CARRIED);
+    const v2 = play(KEPT_OUT_CARRIED);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
@@ -131,10 +125,10 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
   };
 
   it('a matchUp the call leaves as it was is stored as it was', () => {
-    play(OUTCOME_PIPELINE_V1, { ...SHARED_CODES, steps: [] });
+    play({ ...SHARED_CODES, steps: [] });
     const before = JSON.stringify(consolation(2));
 
-    const v1 = play(OUTCOME_PIPELINE_V1, SHARED_CODES);
+    const v1 = play(SHARED_CODES);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
     const graph = storedGraph();
     expect(JSON.stringify(consolation(2))).toEqual(before);
@@ -142,16 +136,16 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
     // CONTROL: the call is one the planners plan and a settle pass has work on, so it is recorded
     recorder.refuse = true;
     recorder.asked = 0;
-    play(OUTCOME_PIPELINE_DIFFERENTIAL, SHARED_CODES);
+    play(SHARED_CODES);
     recorder.refuse = false;
     expect(recorder.asked).toBeGreaterThan(0);
 
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+    {
       recorder.asked = 0;
-      const actual = play(mode, SHARED_CODES);
+      const actual = play(SHARED_CODES);
       // the setup's own calls are recorded too, with one pipeline: the call itself is among them
       expect(recorder.asked).toBeGreaterThan(0);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -164,10 +158,10 @@ describe('a call whose planned ops settle clean', () => {
   const FIRST_WINNER: Scenario = { drawProfile: { drawSize: 8 }, steps: [{ target: R1(1), outcome: won(1) }] };
 
   it('is asked for no recording, and is folded once', () => {
-    const v1 = play(OUTCOME_PIPELINE_V1, FIRST_WINNER);
+    const v1 = play(FIRST_WINNER);
     recorder.asked = 0;
     folds.count = 0;
-    const v2 = play(OUTCOME_PIPELINE_V2, FIRST_WINNER);
+    const v2 = play(FIRST_WINNER);
     expect(recorder.asked).toEqual(0);
     // `settles` is asked of the plan, and `finalizePlan` takes the fold that answered it
     expect(folds.count).toEqual(1);
