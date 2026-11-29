@@ -7,7 +7,7 @@ import addFormats from 'ajv-formats';
 import Ajv from 'ajv';
 
 // constants
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
+
 import { STAMP_SCOPE_MODIFIED, STAMP_SCOPE_TOURNAMENT } from '@Constants/stampScopeConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 
@@ -66,29 +66,26 @@ describe('stampScope', () => {
     expect(draws.D2.factory).toBeUndefined();
   });
 
-  it.each([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2])(
-    "'modified' stamps only the draw a score entry changed (%s)",
-    (pipeline) => {
-      let result: any = tournamentEngine.stampScope(STAMP_SCOPE_MODIFIED);
-      expect(result.success).toEqual(true);
-      tournamentEngine.outcomePipeline(pipeline);
-      const { matchUpId } = load();
+  it("'modified' stamps only the draw a score entry changed", () => {
+    let result: any = tournamentEngine.stampScope(STAMP_SCOPE_MODIFIED);
+    expect(result.success).toEqual(true);
+    tournamentEngine.outcomePipeline('v2');
+    const { matchUpId } = load();
 
-      result = tournamentEngine.setMatchUpStatus({ drawId: 'D1', matchUpId, outcome });
-      expect(result.success).toEqual(true);
-      const { tournamentRecord, draws } = state();
-      expect(draws.D1.factory.version).toEqual(factoryVersion());
-      expect(typeof draws.D1.factory.timeStamp).toEqual('number');
-      expect(draws.D2.factory).toBeUndefined();
-      expect(tournamentRecord.factory).toBeUndefined();
+    result = tournamentEngine.setMatchUpStatus({ drawId: 'D1', matchUpId, outcome });
+    expect(result.success).toEqual(true);
+    const { tournamentRecord, draws } = state();
+    expect(draws.D1.factory.version).toEqual(factoryVersion());
+    expect(typeof draws.D1.factory.timeStamp).toEqual('number');
+    expect(draws.D2.factory).toBeUndefined();
+    expect(tournamentRecord.factory).toBeUndefined();
 
-      const valid = validate(tournamentRecord);
-      expect({ valid, errors: ajv.errorsText(validate.errors) }).toEqual({ valid: true, errors: 'No errors' });
+    const valid = validate(tournamentRecord);
+    expect({ valid, errors: ajv.errorsText(validate.errors) }).toEqual({ valid: true, errors: 'No errors' });
 
-      tournamentEngine.outcomePipeline(OUTCOME_PIPELINE_V1);
-      tournamentEngine.stampScope();
-    },
-  );
+    tournamentEngine.outcomePipeline('v1');
+    tournamentEngine.stampScope();
+  });
 
   it("'modified' stamps the tournament for a change outside its draws, and both for a queue that makes both", () => {
     tournamentEngine.stampScope(STAMP_SCOPE_MODIFIED);

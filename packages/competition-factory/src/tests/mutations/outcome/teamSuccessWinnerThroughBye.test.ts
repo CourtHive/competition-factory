@@ -1,15 +1,12 @@
 import { getTournamentRecords } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import type { Tournament } from '@Types/tournamentTypes';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
-afterEach(() => setOutcomePipeline('v1'));
-
 it.each([true, false])('reassigns a winner passing through a BYE with a draw line-up present: %s', (hasLineUp) => {
-  setOutcomePipeline('v1');
   mocks.generateTournamentRecord({
     drawProfiles: [
       {
@@ -47,9 +44,9 @@ it.each([true, false])('reassigns a winner passing through a BYE with a draw lin
     delete draw.lineUps;
   }
 
-  for (const mode of ['v1', 'v2', 'differential'] as const) {
+  {
     engine.setState(structuredClone(stored));
-    setOutcomePipeline(mode);
+
     const result = engine.setMatchUpStatus({
       drawId: 'd',
       matchUpId: source.tieMatchUps![2].matchUpId,

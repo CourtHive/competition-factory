@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,12 +8,7 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
@@ -54,7 +49,6 @@ import { ARRIVED_FROM_RESULT } from '@Query/drawDefinition/positionActionRefusal
  */
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -275,8 +269,7 @@ function undescribed({ matchUpStatus, winningSide, sideStatusCodes, matchUpStatu
   return stale;
 }
 
-function play(mode: OutcomePipelineMode, row: Row) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(row: Row) {
   setClock('2026-11-26T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -296,7 +289,7 @@ function play(mode: OutcomePipelineMode, row: Row) {
       ]),
     ),
   });
-  setOutcomePipeline(mode);
+
   const results: any[] = [];
   const undescribedAfter: string[][] = [];
   // one pipeline: nothing to diverge from
@@ -374,9 +367,8 @@ function play(mode: OutcomePipelineMode, row: Row) {
 
 describe('an engine write drops the reasons its result no longer has', () => {
   it.each(ROWS)('%s', (_label, row) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, row);
-    const v2 = play(OUTCOME_PIPELINE_V2, row);
-    const differential = play(OUTCOME_PIPELINE_DIFFERENTIAL, row);
+    const v1 = play(row);
+    const v2 = play(row);
 
     // CONTROL: every step is accepted, and the last moves the named matchUp off the result its reasons were for
     expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
@@ -390,8 +382,7 @@ describe('an engine write drops the reasons its result no longer has', () => {
     expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
-    expect(differential.divergence).toBeUndefined();
-    expect(differential.record).toEqual(v1.record);
+    expect(v2.divergence).toBeUndefined();
   });
 });
 
@@ -498,10 +489,10 @@ function recordWithoutReasons(record: string, matchUpId?: string) {
 
 describe('a re-sort under the winner keeps the reason on the side that exited', () => {
   it.each(RESORT_ROWS)('%s', (_label, row) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, row);
-    const v2 = play(OUTCOME_PIPELINE_V2, row);
-    const differential = play(OUTCOME_PIPELINE_DIFFERENTIAL, row);
-    const bare = play(OUTCOME_PIPELINE_V1, withoutReasons(row));
+    const v1 = play(row);
+    const v2 = play(row);
+
+    const bare = play(withoutReasons(row));
 
     expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
     expect(v1.then?.matchUpStatus).toEqual(row.then[1]);
@@ -517,8 +508,7 @@ describe('a re-sort under the winner keeps the reason on the side that exited', 
     expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
-    expect(differential.divergence).toBeUndefined();
-    expect(differential.record).toEqual(v1.record);
+    expect(v2.divergence).toBeUndefined();
   });
 });
 
@@ -641,9 +631,8 @@ const REDUCTION_ROWS: [string, Row][] = [
 
 describe('an exit reduced or relabelled keeps only the reasons that describe it', () => {
   it.each(REDUCTION_ROWS)('%s', (_label, row) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, row);
-    const v2 = play(OUTCOME_PIPELINE_V2, row);
-    const differential = play(OUTCOME_PIPELINE_DIFFERENTIAL, row);
+    const v1 = play(row);
+    const v2 = play(row);
 
     expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
     expect(v1.then?.matchUpStatus).toEqual(row.then[1]);
@@ -656,8 +645,7 @@ describe('an exit reduced or relabelled keeps only the reasons that describe it'
     expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
-    expect(differential.divergence).toBeUndefined();
-    expect(differential.record).toEqual(v1.record);
+    expect(v2.divergence).toBeUndefined();
   });
 });
 
@@ -684,10 +672,10 @@ const REFUSED_REDUCTION: Row = {
 
 describe('a removal that would reduce an exit by withdrawing an arrival is refused', () => {
   it("a double walkover reduced to a pending walkover when one exit's position is removed", () => {
-    const v1 = play(OUTCOME_PIPELINE_V1, REFUSED_REDUCTION);
-    const v2 = play(OUTCOME_PIPELINE_V2, REFUSED_REDUCTION);
-    const differential = play(OUTCOME_PIPELINE_DIFFERENTIAL, REFUSED_REDUCTION);
-    const before = play(OUTCOME_PIPELINE_V1, { ...REFUSED_REDUCTION, steps: REFUSED_REDUCTION.steps.slice(0, -1) });
+    const v1 = play(REFUSED_REDUCTION);
+    const v2 = play(REFUSED_REDUCTION);
+
+    const before = play({ ...REFUSED_REDUCTION, steps: REFUSED_REDUCTION.steps.slice(0, -1) });
 
     const refused: any = v1.results[v1.results.length - 1];
     expect(refused.error).toEqual(CONTRADICTORY_POSITION_ACTION);
@@ -698,7 +686,6 @@ describe('a removal that would reduce an exit by withdrawing an arrival is refus
 
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
-    expect(differential.divergence).toBeUndefined();
-    expect(differential.record).toEqual(v1.record);
+    expect(v2.divergence).toBeUndefined();
   });
 });

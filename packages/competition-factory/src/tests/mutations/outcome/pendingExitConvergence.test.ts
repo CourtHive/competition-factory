@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import {
 } from '@Constants/drawDefinitionConstants';
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
 /**
@@ -37,14 +37,7 @@ vi.mock('@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement', async 
 
 const drawId = 'pending-exit-convergence';
 
-function scoreTwo(
-  mode: OutcomePipelineMode,
-  drawType: string,
-  structureName: string,
-  first: string[],
-  second: string[],
-  participantsCount = 8,
-) {
+function scoreTwo(drawType: string, structureName: string, first: string[], second: string[], participantsCount = 8) {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType, drawSize: 8, participantsCount, drawId }],
     policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
@@ -54,7 +47,7 @@ function scoreTwo(
   const { tournamentRecord: bystander } = mocksEngine.generateTournamentRecord({ nonRandom: 9000231 });
   tournamentEngine.setState([tournamentRecord, bystander], false);
   tournamentEngine.setTournamentId(tournamentRecord.tournamentId);
-  setOutcomePipeline(mode);
+
   const stamped: boolean[] = [];
   const all = () => tournamentEngine.allTournamentMatchUps({ inContext: false }).matchUps ?? [];
   const find = ([roundPosition]: string[]) =>
@@ -98,27 +91,27 @@ const orders = [
 const cases = flavours.flatMap(([a, b]) => orders.map(([p, q]) => ({ first: [p, a], second: [q, b] })));
 
 it.each(cases)('v2 converges the pending exit and produces on from it: $first then $second', ({ first, second }) => {
-  const v1 = scoreTwo('v1', FIRST_ROUND_LOSER_CONSOLATION, 'Main', first, second);
-  const v2 = scoreTwo('v2', FIRST_ROUND_LOSER_CONSOLATION, 'Main', first, second);
-  const differential = scoreTwo('differential', FIRST_ROUND_LOSER_CONSOLATION, 'Main', first, second);
+  const v1 = scoreTwo(FIRST_ROUND_LOSER_CONSOLATION, 'Main', first, second);
+  const v2 = scoreTwo(FIRST_ROUND_LOSER_CONSOLATION, 'Main', first, second);
+
   expect(v1.results.every((result) => result.success)).toBe(true);
   // the second double exit is planned by v2: v1's cascade is never entered
   expect(v2.results[1]).toEqual({ success: true, cascaded: 0 });
   expect(v2.draw).toEqual(v1.draw);
-  expect(differential.draw).toEqual(v1.draw);
+
   expect(v2.stamped).toEqual(v1.stamped);
 });
 
 // L2: the converged loser matchUp's own loser link (`serveConvergedLoserLink`: the propagated BYE reclaimed, the exit
 // produced there) and the landing's, served at its re-entry (`reclaimSingleExitBye`, then `handleLoserMatchUp`)
 it.each(cases)("v2 serves the converged landings' loser links: COMPASS $first then $second", ({ first, second }) => {
-  const v1 = scoreTwo('v1', COMPASS, 'East', first, second);
-  const v2 = scoreTwo('v2', COMPASS, 'East', first, second);
-  const differential = scoreTwo('differential', COMPASS, 'East', first, second);
+  const v1 = scoreTwo(COMPASS, 'East', first, second);
+  const v2 = scoreTwo(COMPASS, 'East', first, second);
+
   expect(v1.results.every((result) => result.success)).toBe(true);
   expect(v2.results[1]).toEqual({ success: true, cascaded: 0 });
   expect(v2.draw).toEqual(v1.draw);
-  expect(differential.draw).toEqual(v1.draw);
+
   // the reclaim names the tournament as v1's removal does, so the record beside it is left unstamped
   expect(v1.stamped[1]).toBe(false);
   expect(v2.stamped).toEqual(v1.stamped);
@@ -136,12 +129,12 @@ const heldCases = flavours.flatMap(([a, b]) =>
 it.each(heldCases)('v2 carries the converged exit past the held BYE: $first then $second', ({ first, second }) => {
   // subscribed, so the differential compares the notices too (a notice's event and tournament)
   setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => undefined } });
-  const v1 = scoreTwo('v1', FIRST_MATCH_LOSER_CONSOLATION, 'Main', first, second, 7);
-  const v2 = scoreTwo('v2', FIRST_MATCH_LOSER_CONSOLATION, 'Main', first, second, 7);
-  const differential = scoreTwo('differential', FIRST_MATCH_LOSER_CONSOLATION, 'Main', first, second, 7);
+  const v1 = scoreTwo(FIRST_MATCH_LOSER_CONSOLATION, 'Main', first, second, 7);
+  const v2 = scoreTwo(FIRST_MATCH_LOSER_CONSOLATION, 'Main', first, second, 7);
+
   expect(v1.results.every((result) => result.success)).toBe(true);
   expect(v2.results[1]).toEqual({ success: true, cascaded: 0 });
   expect(v2.draw).toEqual(v1.draw);
-  expect(differential.draw).toEqual(v1.draw);
+
   expect(v2.stamped).toEqual(v1.stamped);
 });

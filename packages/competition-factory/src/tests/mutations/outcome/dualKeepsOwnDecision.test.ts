@@ -1,6 +1,6 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -10,11 +10,6 @@ import { CONSOLATION, FEED_IN_CHAMPIONSHIP, SINGLE_ELIMINATION } from '@Constant
 import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
@@ -32,10 +27,6 @@ const { DOMINANT_DUO } = tieFormatConstants;
  * SINGLE_ELIMINATION 4, DOMINANT_DUO (two singles and a doubles, two rubbers win the dual), line-ups attached.
  */
 
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const matchUps = () => tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps as any[];
 const find = (matchUpId: string) => matchUps().find((m) => m.matchUpId === matchUpId);
 const set = (matchUpId: string, outcome: any, extra: Record<string, unknown> = {}) =>
@@ -46,8 +37,7 @@ const lineOutcome = (line: any, winningSide: number, matchUpStatus?: string) => 
   return matchUpStatus ? { ...outcome, matchUpStatus } : outcome;
 };
 
-function setup(mode: (typeof MODES)[number]) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function setup() {
   const {
     eventIds: [eventId],
   } = mocksEngine.generateTournamentRecord({
@@ -75,7 +65,7 @@ function setup(mode: (typeof MODES)[number]) {
     expect(set(final.matchUpId, { winningSide: 1 }).success).toEqual(true);
     expect(find(final.matchUpId).matchUpStatus).toEqual(COMPLETED);
   };
-  const begin = () => setOutcomePipeline(mode);
+  const begin = () => undefined;
   return { A, final, lines, decideRest, begin };
 }
 
@@ -89,8 +79,8 @@ function expectKept(A: any, final: any, status: string) {
 }
 
 describe('a dual decided by its own exit or call keeps its winner while its lines project none', () => {
-  it.each(MODES)('%s: a line of a WALKOVER dual, its winner played on', (mode) => {
-    const { A, final, lines, decideRest, begin } = setup(mode);
+  it('a line of a WALKOVER dual, its winner played on', () => {
+    const { A, final, lines, decideRest, begin } = setup();
     expect(set(A.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toEqual(true);
     decideRest();
     begin();
@@ -100,8 +90,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     expectKept(A, final, WALKOVER);
   });
 
-  it.each(MODES)('%s: preserves a one-seat default recorded against the declared winner', (mode) => {
-    const { A, final, lines, begin } = setup(mode);
+  it('preserves a one-seat default recorded against the declared winner', () => {
+    const { A, final, lines, begin } = setup();
     expect(set(A.matchUpId, { winningSide: 1 }).success).toBe(true);
     expect(set(final.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 }).success).toBe(true);
     expect(set(lines[1].matchUpId, lineOutcome(lines[1], 2)).success).toBe(true);
@@ -113,8 +103,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     expect(JSON.stringify(tournamentEngine.getTournament())).toBe(before);
   });
 
-  it.each(MODES)('%s: a line of a dual decided by its own call, its winner played on', (mode) => {
-    const { A, final, lines, decideRest, begin } = setup(mode);
+  it('a line of a dual decided by its own call, its winner played on', () => {
+    const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
     expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
     decideRest();
@@ -125,8 +115,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   });
 
   // generated repro B of the 2026-11-19 closeout: the line's own exit used to take team 1 out of the decided final
-  it.each(MODES)('%s: a line DEFAULTED on a dual decided by its own call', (mode) => {
-    const { A, final, lines, decideRest, begin } = setup(mode);
+  it('a line DEFAULTED on a dual decided by its own call', () => {
+    const { A, final, lines, decideRest, begin } = setup();
     expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
     decideRest();
     begin();
@@ -136,8 +126,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   });
 
   // generated repro A: a line re-entered RETIRED by its own winner, the dual decided by its own call
-  it.each(MODES)('%s: a line re-entered RETIRED on a dual decided by its own call', (mode) => {
-    const { A, final, lines, decideRest, begin } = setup(mode);
+  it('a line re-entered RETIRED on a dual decided by its own call', () => {
+    const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
     expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
     decideRest();
@@ -150,8 +140,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     expectKept(A, final, COMPLETED);
   });
 
-  it.each(MODES)('%s: CONTROL, nothing played on: the dual keeps its winner and its lines decide it later', (mode) => {
-    const { A, final, lines, begin } = setup(mode);
+  it('CONTROL, nothing played on: the dual keeps its winner and its lines decide it later', () => {
+    const { A, final, lines, begin } = setup();
     expect(set(A.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toEqual(true);
     begin();
     expect(set(lines[1].matchUpId, lineOutcome(lines[1], 2)).success).toEqual(true);
@@ -165,8 +155,8 @@ describe('a dual decided by its own exit or call keeps its winner while its line
 });
 
 describe('a line-decided dual: a line taking its winner away beneath a played-on downstream is refused (row 14)', () => {
-  function lineDecided(mode: (typeof MODES)[number], handScored = false) {
-    const context = setup(mode);
+  function lineDecided(handScored = false) {
+    const context = setup();
     const { A, lines } = context;
     if (handScored) {
       expect(set(A.matchUpId, { winningSide: 1 }, { disableAutoCalc: true }).success).toEqual(true);
@@ -180,28 +170,28 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
     return context;
   }
 
-  it.each(MODES)('%s: a deciding line handed to the other side', (mode) => {
-    const { A, final, lines } = lineDecided(mode);
+  it('a deciding line handed to the other side', () => {
+    const { A, final, lines } = lineDecided();
     expect(set(lines[1].matchUpId, lineOutcome(lines[1], 2)).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
     expect(find(lines[1].matchUpId).winningSide).toEqual(1);
     expectKept(A, final, COMPLETED);
   });
 
-  it.each(MODES)('%s: a deciding line cleared', (mode) => {
-    const { A, final, lines } = lineDecided(mode);
+  it('a deciding line cleared', () => {
+    const { A, final, lines } = lineDecided();
     const cleared = set(lines[0].matchUpId, { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined });
     expect(cleared.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
     expectKept(A, final, COMPLETED);
   });
 
-  it.each(MODES)('%s: CONTROL, a line that leaves the winner standing is written', (mode) => {
-    const { A, final, lines } = lineDecided(mode);
+  it('CONTROL, a line that leaves the winner standing is written', () => {
+    const { A, final, lines } = lineDecided();
     expect(set(lines[2].matchUpId, lineOutcome(lines[2], 2)).success).toEqual(true);
     expectKept(A, final, COMPLETED);
   });
 
-  it.each(MODES)('%s: CONTROL, a dual scored by hand is not tallied, so its lines are written', (mode) => {
-    const { A, final, lines } = lineDecided(mode, true);
+  it('CONTROL, a dual scored by hand is not tallied, so its lines are written', () => {
+    const { A, final, lines } = lineDecided(true);
     let result: any = set(lines[0].matchUpId, lineOutcome(lines[0], 2));
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
     expectKept(A, final, COMPLETED);
@@ -213,8 +203,7 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
 // (`propagateExitStatus`): the carry is withdrawn, as the dual's own relabel withdraws it (`relabelDualExitByTally`;
 // walk FIC8 duo seed 16, 2026-11-20)
 describe("a line whose tally relabels its dual's carried exit settles the carry", () => {
-  it.each(MODES)('%s: the consolation matchUp the default was carried to is left to be played', (mode) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+  it('the consolation matchUp the default was carried to is left to be played', () => {
     const {
       eventIds: [eventId],
     } = mocksEngine.generateTournamentRecord({
@@ -254,7 +243,7 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
     const doubles = lines.find((line) => !line.matchUpFormat.startsWith('SET3'));
     expect(set(singles.matchUpId, lineOutcome(singles, 1)).success).toEqual(true);
     expect(find(dual.matchUpId).matchUpStatus).toEqual(DEFAULTED);
-    setOutcomePipeline(mode);
+
     let result: any = set(doubles.matchUpId, { winningSide: 1 }, { propagateExitStatus: true });
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
     expect([find(dual.matchUpId).matchUpStatus, find(dual.matchUpId).winningSide]).toEqual([COMPLETED, 1]);

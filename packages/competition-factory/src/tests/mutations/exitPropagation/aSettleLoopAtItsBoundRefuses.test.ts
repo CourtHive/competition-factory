@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline, setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
@@ -7,10 +7,10 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_V1 } from '@Tests/testHarness/outcomeModes';
+
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
 
 /**
@@ -32,16 +32,15 @@ type Site = keyof typeof SETTLE_PASS_LIMITS;
  * One call at `site`'s lowered limit, under v1 by default: under `differential` the planted refusal is a divergence (v1
  * refused, v2 planned the success) and the call throws, which the last case below asserts once.
  */
-function atLimitZero(site: Site, enter: () => any, pipeline: OutcomePipelineMode = OUTCOME_PIPELINE_V1) {
+function atLimitZero(site: Site, enter: () => any) {
   const saved = SETTLE_PASS_LIMITS[site];
-  const savedPipeline = getOutcomePipeline();
+
   SETTLE_PASS_LIMITS[site] = 0;
-  setOutcomePipeline(pipeline);
+
   try {
     return enter();
   } finally {
     SETTLE_PASS_LIMITS[site] = saved;
-    setOutcomePipeline(savedPipeline);
   }
 }
 

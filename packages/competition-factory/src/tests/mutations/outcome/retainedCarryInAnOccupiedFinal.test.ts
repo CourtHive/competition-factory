@@ -21,7 +21,7 @@ it('a reserved final keeps the certified winner receipt and refuses a positional
     ),
     'occupied final',
   );
-  expect(play('v2', scenario).results[0].success).toBe(true);
+  expect(play(scenario).results[0].success).toBe(true);
   const prepared = defined(engine.getTournament().tournamentRecord, 'tournament');
   const draw = defined(defined(prepared.events, 'events')[0].drawDefinitions, 'draws')[0];
   const final = defined(

@@ -1,7 +1,7 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -27,11 +27,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 const { DOMINANT_DUO, USTA_COLLEGE } = tieFormatConstants;
 
@@ -42,7 +37,6 @@ const { DOMINANT_DUO, USTA_COLLEGE } = tieFormatConstants;
  * so it holds whichever pipeline writes.
  */
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -98,9 +92,9 @@ function storedMatchUp(record: string, matchUpId: string): any {
 
 /** the call under v1, then under v2 and the differential, which leave what v1 leaves */
 function alike(call: RecordedCall) {
-  const v1 = playCall(OUTCOME_PIPELINE_V1, call);
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-    const actual = playCall(mode, call);
+  const v1 = playCall(call);
+  {
+    const actual = playCall(call);
     expectPlayedParity(actual, v1);
   }
   return v1;

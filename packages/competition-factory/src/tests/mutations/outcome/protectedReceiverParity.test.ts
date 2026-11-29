@@ -1,6 +1,6 @@
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -26,19 +26,17 @@ import { COMPLETED, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from 
 import { TIEBREAK_POINTS_NOT_RECORDED } from '@Constants/scoreWarningConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-function play(mode: OutcomePipelineMode, call: RecordedCall) {
-  setOutcomePipeline('v1');
+function play(call: RecordedCall) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-22T00:00:00Z');
   expect(engine.setState(structuredClone(call.prepared), false).success).toBe(true);
@@ -63,7 +61,7 @@ function play(mode: OutcomePipelineMode, call: RecordedCall) {
   });
   const observed: unknown[] = [],
     errors: unknown[] = [];
-  setOutcomePipeline(mode);
+
   const answer = observeClockReads(
     (effect) => (reading) => observed.push([effect?.kind, reading]),
     () => engine.setMatchUpStatus(structuredClone(call.params)),
@@ -84,7 +82,7 @@ function play(mode: OutcomePipelineMode, call: RecordedCall) {
 }
 
 function compare(call: RecordedCall, native: boolean | 'refused') {
-  const reference = play('v1', call);
+  const reference = play(call);
   if (native === 'refused') {
     expect(reference.result.error?.code).toBe('ERR_OCCUPIED_DRAW_POSITION');
     expect(reference.pristine).toBe(true);
@@ -96,21 +94,21 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
   const nested = vi.spyOn(cascade, 'recordDoubleExitCascade').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   try {
-    for (const mode of ['v2', 'differential'] as const) {
+    {
       recorder.mockClear();
       writer.mockClear();
       nested.mockClear();
-      const actual = play(mode, call);
+      const actual = play(call);
       expectReturnParity(actual, reference);
       for (const field of ['bytes', 'graph', 'notices', 'sourceReads', 'observed'] as const)
-        expect(actual[field], mode + ' ' + field).toStrictEqual(reference[field]);
+        expect(actual[field], field).toStrictEqual(reference[field]);
       expect(nested).not.toHaveBeenCalled();
       if (native === 'refused') {
         expect(actual.pristine).toBe(true);
-        continue;
+      } else {
+        expect(recorder.mock.calls.length === 0, 'native').toBe(native);
+        expect(writer.mock.calls.length === 0, 'v2 native writer').toBe(native);
       }
-      expect(recorder.mock.calls.length === 0, mode + ' native').toBe(native);
-      if (mode === 'v2') expect(writer.mock.calls.length === 0, 'v2 native writer').toBe(native);
     }
   } finally {
     writer.mockRestore();

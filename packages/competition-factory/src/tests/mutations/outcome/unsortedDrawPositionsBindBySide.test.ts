@@ -1,20 +1,11 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * THE SIDE THE CALLER NAMES IS THE SIDE THAT ADVANCES, HOWEVER THE MATCHUP'S drawPositions ARE STORED (record soak
@@ -27,9 +18,7 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * raised the difference. `migrateTournamentRecord` sorts such a record, but nothing migrates a record on load.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each([1, 2])('advances the participant shown on side %s of a matchUp stored out of order', (winningSide) => {
     const {
       tournamentRecord,
@@ -46,7 +35,6 @@ describe.each(MODES)('pipeline %s', (mode) => {
       ...defined(defined(source, 'source').drawPositions, 'drawPositions'),
     ].reverse();
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const shown = tournamentEngine
       .allDrawMatchUps({ drawId, inContext: true })

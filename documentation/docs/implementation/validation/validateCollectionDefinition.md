@@ -4,9 +4,9 @@ title: validateCollectionDefinition
 
 # validateCollectionDefinition
 
-:::warning 8.0.0 engine API transition
+:::warning Removed engine route
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method was **removed from the public governors in 8.0.0**. Calling `validateCollectionDefinition` on a tournament engine returns `ERR_METHOD_REMOVED`. `addCollectionDefinition` and tie-format validation still check the collection definition as part of their normal operation.
 
 :::
 
@@ -28,39 +28,24 @@ export function validateCollectionDefinition({
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
-
-## Consumer evidence
-
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The retired engine call returns the removal error before writing to the tournament record.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `queryGovernor`, `tieFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor exports:** `queryGovernor` and `tieFormatGovernor`.
+- **Standalone package API after 8.0.0:** decision pending. The package has no standalone export for this function.
 - **Implementation:** [`src/validators/validateCollectionDefinition.ts` — `validateCollectionDefinition`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/validateCollectionDefinition.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
+- `addCollectionDefinition` and tie-format validation still check the collection definition as part of their normal operation.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The following examples describe the 7.x API.
 
 ### From governors/tie-format-governor.md
 
 Validates that a collectionDefinition is properly formed and compatible with event/category constraints.
 
-```js
-const { valid } = engine.validateCollectionDefinition({
-  collectionDefinition, // required
-  checkCollectionIds, // optional boolean - check that collectionIds are present
-  referenceCategory, // optional - category for comparison if eventId is not provided
-  referenceGender, // optional - expected gender if eventId is not provided
-  checkCategory, // optional boolean - defaults to true
-  checkGender, // optional boolean - defaults to true
-  eventId, // required only for checking gender
-});
-```
+In 7.x the engine accepted a collection definition and options for checking its IDs, gender and category.
 
 **Returns:**
 

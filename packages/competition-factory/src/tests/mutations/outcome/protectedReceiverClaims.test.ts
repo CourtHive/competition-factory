@@ -1,6 +1,6 @@
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { planWinnerArrivals } from '@Mutate/matchUps/outcome/plan/directionOps';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { planWrite } from '@Mutate/matchUps/outcome/write';
@@ -13,7 +13,6 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
 
 afterEach(() => {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock();
 });

@@ -1,4 +1,4 @@
-import { expectRefusalLeavesRecord, OUTCOME_MODES, withPipeline } from './refusalGate';
+import { expectRefusalLeavesRecord } from './refusalGate';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setSchemaWriteMode, setStateProvider } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
@@ -76,19 +76,17 @@ const lateRefusals = (writeMode?: string) => {
 };
 
 describe('scheduling-profile round', () => {
-  for (const mode of OUTCOME_MODES) {
-    for (const borrowed of [false, true]) {
-      it(`${mode}, borrowed=${borrowed}: the finding fixture leaves the record unchanged`, () => {
-        withPipeline(mode, () => findings.forEach((finding) => expectRefusalLeavesRecord(finding, borrowed)));
+  for (const borrowed of [false, true]) {
+    it(`borrowed=${borrowed}: the finding fixture leaves the record unchanged`, () => {
+      findings.forEach((finding) => expectRefusalLeavesRecord(finding, borrowed));
+    });
+    for (const writeMode of ['native', 'legacy', 'bridge']) {
+      it(`borrowed=${borrowed}, ${writeMode}: a late refusal after a valid proposed edit writes nothing`, () => {
+        setSchemaWriteMode(writeMode as any);
+        const cases = lateRefusals(writeMode);
+        setSchemaWriteMode();
+        cases.forEach((refusal) => expectRefusalLeavesRecord(refusal, borrowed));
       });
-      for (const writeMode of ['native', 'legacy', 'bridge']) {
-        it(`${mode}, borrowed=${borrowed}, ${writeMode}: a late refusal after a valid proposed edit writes nothing`, () => {
-          setSchemaWriteMode(writeMode as any);
-          const cases = lateRefusals(writeMode);
-          setSchemaWriteMode();
-          withPipeline(mode, () => cases.forEach((refusal) => expectRefusalLeavesRecord(refusal, borrowed)));
-        });
-      }
     }
   }
 

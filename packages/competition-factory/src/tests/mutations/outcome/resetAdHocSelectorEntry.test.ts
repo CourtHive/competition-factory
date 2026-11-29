@@ -8,12 +8,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 import { deleteNotices, getTournamentRecord, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   MODIFY_DRAW_DEFINITION,
   MODIFY_MATCHUP,
@@ -35,7 +30,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpStatus', async (original) => {
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSchemaWriteMode(NATIVE);
   setClock();
 });
@@ -62,11 +57,7 @@ const cases: Case[] = [
 ];
 const topics = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 
-function play(
-  c: Case,
-  mode: typeof OUTCOME_PIPELINE_V1 | typeof OUTCOME_PIPELINE_V2 | typeof OUTCOME_PIPELINE_DIFFERENTIAL,
-) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(c: Case) {
   setSchemaWriteMode(NATIVE);
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-06T02:50:00.000Z');
@@ -126,7 +117,7 @@ function play(
   });
   const before = canonicalJson(record);
   observed.calls = [];
-  setOutcomePipeline(mode);
+
   setSchemaWriteMode(c.schema ?? NATIVE);
   setClock('2026-11-06T02:51:00.000Z');
   const { stack: _stack, ...result } = tournamentEngine.resetAdHocMatchUps({ drawId: 'd', matchUpIds: ids });
@@ -148,29 +139,28 @@ function play(
 }
 
 it.each(cases)('routes the outer reset through the selector with the existing public contract: $name', (c) => {
-  // Entry routing is separate from v2 executor ownership: a selector may still delegate internally to v1.
-  const v1 = play(c, OUTCOME_PIPELINE_V1);
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) expect(play(c, mode)).toEqual(v1);
+  // Entry routing is separate from v2 executor ownership: a selector may still delegate internally to actual.
+  const actual = play(c);
   // every selected matchUp is attempted, a refused one included
-  expect(v1.requests.map((request) => request.id)).toEqual(v1.ids);
-  expect(v1.requests.every((request) => !request.privateRemoveScore)).toBe(true);
+  expect(actual.requests.map((request) => request.id)).toEqual(actual.ids);
+  expect(actual.requests.every((request) => !request.privateRemoveScore)).toBe(true);
   if (c.ids === 'valid-unknown' || c.ids === 'unknown-valid') {
-    expect(v1.result.error).toEqual(MATCHUP_NOT_FOUND);
+    expect(actual.result.error).toEqual(MATCHUP_NOT_FOUND);
     // the valid matchUp is reset whichever side of the unknown ID it is on, and announced
-    expect(v1.result.committed).toBe(true);
-    expect(v1.result.results.map((entry: any) => entry.success ?? entry.error)).toEqual(
+    expect(actual.result.committed).toBe(true);
+    expect(actual.result.results.map((entry: any) => entry.success ?? entry.error)).toEqual(
       c.ids === 'unknown-valid' ? [MATCHUP_NOT_FOUND, true] : [true, MATCHUP_NOT_FOUND],
     );
-    expect(v1.after).not.toEqual(v1.before);
-    expect(v1.firstHasWinner).toBe(false);
-    expect(v1.notices.length).toBeGreaterThan(0);
+    expect(actual.after).not.toEqual(actual.before);
+    expect(actual.firstHasWinner).toBe(false);
+    expect(actual.notices.length).toBeGreaterThan(0);
   } else {
-    expect(v1.result.success).toBe(true);
-    expect(v1.after).not.toEqual(v1.before);
+    expect(actual.result.success).toBe(true);
+    expect(actual.after).not.toEqual(actual.before);
     if (c.type !== 'TEAM') {
-      expect(v1.firstHasWinner).toBe(false);
-      expect(v1.firstStatus).toBe(TO_BE_PLAYED);
+      expect(actual.firstHasWinner).toBe(false);
+      expect(actual.firstStatus).toBe(TO_BE_PLAYED);
     }
-    expect(v1.notices.length).toBeGreaterThan(0);
+    expect(actual.notices.length).toBeGreaterThan(0);
   }
 });

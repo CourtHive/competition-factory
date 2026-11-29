@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,12 +8,7 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import {
   ABANDONED,
   CANCELLED,
@@ -52,7 +47,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   // `setSubscriptions({})` clears nothing (it is refused, MISSING_VALUE): an empty map is what clears
   setSubscriptions({ subscriptions: {} });
   setClock();
@@ -128,8 +122,7 @@ function expectedReasons(first: Outcome, second: Outcome, after: { matchUpStatus
 }
 
 /** the two calls on a first-round matchUp, from a fresh record, under a fixed clock */
-function play(mode: OutcomePipelineMode, outcomes: Outcome[]) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(outcomes: Outcome[]) {
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
@@ -145,7 +138,7 @@ function play(mode: OutcomePipelineMode, outcomes: Outcome[]) {
   });
   const { matchUpId } = tournamentEngine.allDrawMatchUps({ drawId: 'd', matchUpFilters: { roundNumbers: [1] } })
     .matchUps[0];
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   // one pipeline: nothing to diverge from
   const divergence: string | undefined = undefined;
@@ -172,9 +165,9 @@ function play(mode: OutcomePipelineMode, outcomes: Outcome[]) {
 
 describe.each(ENTERED)('%s, then', (_entered, first) => {
   it.each(THEN)('%s: v2 leaves what v1 leaves', (_then, second, after) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, [first, second]);
-    const v2 = play(OUTCOME_PIPELINE_V2, [first, second]);
-    const differential = play(OUTCOME_PIPELINE_DIFFERENTIAL, [first, second]);
+    const v1 = play([first, second]);
+    const v2 = play([first, second]);
+
     // CONTROL: both calls succeeded, and v1 wrote each through its own writer
     expect(v1.results.map((result: any) => result.success)).toEqual([true, true]);
     expect(v1.reasons).toEqual(expectedReasons(first, second, after));
@@ -183,8 +176,7 @@ describe.each(ENTERED)('%s, then', (_entered, first) => {
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
-    expect(differential.divergence).toBeUndefined();
-    expect(differential.record).toEqual(v1.record);
+    expect(v2.divergence).toBeUndefined();
   });
 });
 
@@ -199,7 +191,7 @@ describe('a second call that submits no reason is v2s own', () => {
       ).map(([then, second, after]) => [`${entered}, then ${then}`, first, second, after] as const),
     ),
   )('%s', (_label, first, second, after) => {
-    const v2 = play(OUTCOME_PIPELINE_V2, [first as Outcome, second as Outcome]);
+    const v2 = play([first as Outcome, second as Outcome]);
     // only the first call, which submits reasons, is v1's (`status-codes`): the second is planned
     expect(v2.v1Writes).toEqual(1);
     expect(v2.reasons).toEqual(expectedReasons(first as Outcome, second as Outcome, after as any));

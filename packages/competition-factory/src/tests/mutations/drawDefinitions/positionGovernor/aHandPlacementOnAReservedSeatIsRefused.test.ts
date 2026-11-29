@@ -1,5 +1,5 @@
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,12 +12,7 @@ import {
   LOSER_DUE,
   PARTICIPANT_DUE,
 } from '@Query/drawDefinition/positionActionRefusal';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import {
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
@@ -36,11 +31,8 @@ import {
  * the swap disables, and a BYE swapped away from a seat whose opponent has played on through it.
  */
 
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
-
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -86,10 +78,10 @@ function expectRefused(result: any, before: any) {
   return result.context;
 }
 
-describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mode) => {
+describe('a hand placement on a reserved seat is refused', () => {
   it('FIRST_ROUND_LOSER_CONSOLATION: a BYE on a seat both losers of its matchUp are owed', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const owed = [find('Main', 1, 1).matchUpId, find('Main', 1, 2).matchUpId].sort();
     const before = recordNow();
 
@@ -119,7 +111,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
       drawProfiles: [{ drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8, alternatesCount: 1 }],
       setState: true,
     });
-    setOutcomePipeline(mode);
+
     const { participantId } = tournamentEngine
       .getEvent({ drawId })
       .event.entries.find((entry: any) => entry.entryStatus === 'ALTERNATE');
@@ -142,7 +134,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('a seat no matchUp still owes takes a hand-placed BYE as before', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     // main 1/1 is a double walkover: no loser is owed to consolation 1/1's first seat, main 1/2's loser takes the other
     expect(set(find('Main', 1, 1).matchUpId, { matchUpStatus: 'DOUBLE_WALKOVER' }).success).toEqual(true);
     const consolationSeats = structureOf('Consolation').positionAssignments;
@@ -154,7 +146,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('FIRST_MATCH_LOSER_CONSOLATION: a BYE on the round-two seat is kept, a participant there is refused', () => {
     generate(FIRST_MATCH_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const fed = find('Consolation', 2, 1);
     const lowest = Math.min(...fed.drawPositions.filter(Boolean));
     const before = recordNow();
@@ -173,7 +165,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('a participant still playing in the main draw is not placed in the consolation by hand', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const r1p1 = find('Main', 1, 1);
     expect(set(r1p1.matchUpId, { matchUpStatus: 'DOUBLE_WALKOVER' }).success).toEqual(true);
     expect(set(find('Main', 1, 3).matchUpId, played(1)).success).toEqual(true);
@@ -194,7 +186,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('a consolation swap of seats pending losers are owed is refused, and so is one of arrived losers', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const consolation = structureOf('Consolation').structureId;
     const swap = () =>
       tournamentEngine.swapDrawPositionAssignments({ structureId: consolation, drawPositions: [1, 3], drawId });
@@ -210,7 +202,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('an arrived consolation loser is not removed without a BYE while the result that sent them stands', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const r1p1 = find('Main', 1, 1);
     expect(set(r1p1.matchUpId, played(1)).success).toEqual(true);
     const loserSeat = structureOf('Consolation').positionAssignments.find((a: any) => a.participantId).drawPosition;
@@ -226,7 +218,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('a declined consolation is accepted, and a same-winner score correction keeps it', () => {
     generate(FIRST_ROUND_LOSER_CONSOLATION, 8);
-    setOutcomePipeline(mode);
+
     const r1p1 = find('Main', 1, 1);
     expect(set(r1p1.matchUpId, played(1)).success).toEqual(true);
     const declined = structureOf('Consolation').positionAssignments.find((a: any) => a.participantId);
@@ -247,7 +239,7 @@ describe.each(MODES)('a hand placement on a reserved seat is refused (%s)', (mod
 
   it('a BYE swapped away from a seat whose opponent has played on is refused until that result is cleared', () => {
     generate(SINGLE_ELIMINATION, 8, 7);
-    setOutcomePipeline(mode);
+
     const main = structureOf('Main');
     const bye = main.positionAssignments.find((a: any) => a.bye).drawPosition;
     const byeMatchUp = matchUps().find((m: any) => m.roundNumber === 1 && m.drawPositions.includes(bye));

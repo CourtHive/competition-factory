@@ -1,7 +1,6 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { BYE, COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -16,8 +15,6 @@ import { FIRST_MATCH_LOSER_CONSOLATION, CONSOLATION, MAIN } from '@Constants/dra
  * hold its starting record.
  */
 const DRAW_ID = 'past-a-bye';
-
-afterEach(() => setOutcomePipeline());
 
 const at = (stage: string, roundNumber: number, roundPosition: number): any =>
   tournamentEngine

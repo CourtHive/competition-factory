@@ -15,11 +15,6 @@ import { DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/dr
 import { ABANDONED, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -114,21 +109,20 @@ const ROWS: [string, AbstainReason, Scenario][] = [
 
 describe('a call the planners abstain from is recorded whole', () => {
   it.each(ROWS)('%s (%s)', (_label, _reason, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
 
     recorder.refuse = true;
-    play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    play(scenario);
     recorder.refuse = false;
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-    }
+    const compared = play(scenario);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.results).toEqual(v1.results);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
   });
 });
 
@@ -139,13 +133,11 @@ describe('a call the planners abstain from is recorded whole', () => {
 it('clears the scored time from the stored schedule', () => {
   const first = (record: string) => JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps[0];
   const scored: Scenario = { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: won(1) }] };
-  for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const) {
-    const stamped = first(play(mode, scored).record);
+  {
+    const stamped = first(play(scored).record);
     expect(stamped.schedule.scoredTime).toBeDefined();
     expect(JSON.stringify(stamped.timeItems ?? [])).not.toContain('2026-10-25T00:01');
-    const unstamped = first(
-      play(mode, { ...scored, steps: [...scored.steps, { target: R1(1), outcome: cleared }] }).record,
-    );
+    const unstamped = first(play({ ...scored, steps: [...scored.steps, { target: R1(1), outcome: cleared }] }).record);
     expect(unstamped.schedule).toEqual({});
     expect(JSON.stringify(unstamped)).not.toContain('2026-10-25T00:01');
   }

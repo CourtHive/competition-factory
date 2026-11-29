@@ -1,6 +1,6 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 // constants and types
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Tests/testHarness/outcomeModes';
+
 import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
@@ -49,12 +49,10 @@ const STEPS: [string, any][] = [
 ];
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({ subscriptions: {} });
 });
 
-function play(mode: OutcomePipelineMode) {
-  setOutcomePipeline(mode);
+function play() {
   setSubscriptions({ subscriptions: {} });
   const config = { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: FEED_IN_CHAMPIONSHIP };
   expect(prepareDraw({ ...config, seed: 103 } as any, drawId, policyDefinitions)).toEqual(true);
@@ -115,8 +113,8 @@ function play(mode: OutcomePipelineMode) {
 }
 
 it('a policy-off produced convergence places its onward loser-seat BYE as v1 does, planned by v2', () => {
-  const v1 = play('v1');
-  const v2 = play('v2');
+  const v1 = play();
+  const v2 = play();
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v1.notices.length).toBeGreaterThan(0);

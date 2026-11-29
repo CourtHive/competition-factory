@@ -8,7 +8,7 @@ import {
 } from '@Tests/testHarness/exitPropagation/pipelineCost';
 import { deepCorrectionScenario, runPath } from '@Tests/testHarness/exitPropagation/correctionDivergence';
 import { setSubscriptions } from '@Global/state/globalState';
-import { getOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import type { CallRecord, Selector, Site } from '@Tests/testHarness/exitPropagation/pipelineCost';
 import type { DivergenceConfig } from '@Tests/testHarness/exitPropagation/correctionDivergence';
 import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/producedExitPolicy';
@@ -27,11 +27,7 @@ import {
 
 // constants
 import { COMPLETED, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Tests/testHarness/outcomeModes';
+
 import { LUCKY_DRAW, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -156,30 +152,17 @@ const matrixCell = (drawType: string, exitStatus: string) =>
 // the functions a draw-wide HYDRATION is asked for through, at the top of the stack
 const anyHydration: Selector = (site) =>
   !site.nested && site.inContext && ['getAllDrawMatchUps', 'getDrawMatchUps'].includes(site.fn);
-/**
- * THE VIEW ORACLE'S OWN READS (§ 3.2; test-only, `differential` only): the shadow's hydration and the working view's
- * projection, made to check the view, not to decide the call. Kept out of the pipeline's cost under `differential`
- * and reported apart. Under `v2`, where S2 will fold owned calls into the working view, its projection is the
- * pipeline's own work and counts.
- */
+// The native pipeline owns every draw hydration and top-level map build. The
+// diagnostics below identify which caller requested them without excluding any.
 const viewOracleRead: Selector = (site) =>
-  getOutcomePipeline() === OUTCOME_PIPELINE_DIFFERENTIAL &&
   /^(hydrateShadow@viewOracle|apply@overlay|indexOracle@decide|precheckOracle@indexPrecheck)/.test(site.caller);
-/**
- * A RECORDED CASCADE'S READS UNDER `differential` (a declared allowance): v2 runs v1's double-exit module
- * and settle passes on its working copy, and `differential` then runs v1 on the stored draw as well, so the same reads
- * are made twice. The copy's are kept out of the ceiling there and reported apart. Under `v2` they are the call's own
- * cost and count: v1 is not asked.
- */
-const recordedRead: Selector = (site) =>
-  getOutcomePipeline() === OUTCOME_PIPELINE_DIFFERENTIAL && site.caller === RECORDED_CASCADE_SITE;
-const hydration: Selector = (site) => anyHydration(site) && !viewOracleRead(site) && !recordedRead(site);
+const recordedRead: Selector = (site) => site.caller === RECORDED_CASCADE_SITE;
+const hydration = anyHydration;
 const top =
   (fn: string): Selector =>
   (site) =>
     !site.nested && site.fn === fn;
-// the `getMatchUpsMap` builds the pipeline asks for itself; the settle precheck's completeness run builds its own
-const pipelineMap: Selector = (site) => top('getMatchUpsMap')(site) && !viewOracleRead(site) && !recordedRead(site);
+const pipelineMap = top('getMatchUpsMap');
 
 function playCell(arm: string, cell: (typeof ALL_CELLS)[number], policy?: any): CallRecord[] {
   setSubscriptions({});
@@ -485,7 +468,7 @@ const GATED: {
   worstAllowance?: (mode: string) => number;
 }[] = [
   {
-    allowance: (mode) => (mode === OUTCOME_PIPELINE_DIFFERENTIAL ? 1 : 0),
+    allowance: (mode) => (mode === 'differential' ? 1 : 0),
     name: 'hydrations',
     selector: hydration,
   },
@@ -493,7 +476,7 @@ const GATED: {
     allowance: () => 0,
     // A RECORDED CASCADE'S OWN MAP (declared): under `v2` a recorded call builds the map of its working
     // copy besides the call's own, so its worst call may cost one more build than v1's. The total stays v1's.
-    worstAllowance: (mode) => (mode === OUTCOME_PIPELINE_V2 ? 1 : 0),
+    worstAllowance: (mode) => (mode === 'v2' ? 1 : 0),
     selector: pipelineMap,
     name: 'getMatchUpsMap',
   },
@@ -515,7 +498,6 @@ function measureArms(records: CallRecord[]): Record<string, ArmCeilings> {
 it.skipIf(!gated)(
   'the hydration gate: no arm asks the draw for more than v1 did',
   () => {
-    const mode = getOutcomePipeline();
     const { records } = collectCensus();
     const measured = measureArms(records);
     const baseline: Record<string, ArmCeilings> | undefined = fs.existsSync(BASELINE)
@@ -530,10 +512,10 @@ it.skipIf(!gated)(
         const now = measured[arm];
         expect(now.calls, `${arm}: setMatchUpStatus calls`).toEqual(ceilings.calls);
         for (const { name, allowance: allowed, worstAllowance } of GATED) {
-          const allowance = allowed(mode);
+          const allowance = allowed('v2');
           const limit = {
             total: ceilings[name].total + allowance * ceilings.calls,
-            worst: ceilings[name].worst + allowance + (worstAllowance?.(mode) ?? 0),
+            worst: ceilings[name].worst + allowance + (worstAllowance?.('v2') ?? 0),
           };
           for (const measure of ['total', 'worst'] as const) {
             const line = `${arm} ${name} ${measure}: ${now[name][measure]} against ${limit[measure]}`;
@@ -546,27 +528,31 @@ it.skipIf(!gated)(
 
     const update = process.env.HYDRATIONS_UPDATE === '1';
     if (update && (!baseline || rises.length === 0 || process.env.HYDRATIONS_ACCEPT_RISE === '1')) {
-      expect(mode, 'the baseline is v1 counts; write it under OUTCOME_PIPELINE=v1').toEqual(OUTCOME_PIPELINE_V1);
-      fs.writeFileSync(BASELINE, JSON.stringify({ mode, arms: measured }, undefined, 2) + '\n');
+      // The comparison adds the working copy's map to the stored worst-call ceiling.
+      // Remove that same allowance on write so refreshing a baseline cannot compound it.
+      const extraMap = GATED.find(({ name }) => name === 'getMatchUpsMap')?.worstAllowance?.('v2') ?? 0;
+      for (const arm of Object.values(measured)) {
+        arm.getMatchUpsMap.worst = Math.max(0, arm.getMatchUpsMap.worst - extraMap);
+      }
+      fs.writeFileSync(BASELINE, JSON.stringify({ mode: 'v2', arms: measured }, undefined, 2) + '\n');
       process.stdout.write(`[verify:hydrations] wrote ${path.relative(process.cwd(), BASELINE)}\n`);
       return;
     }
 
     expect(baseline, `no baseline at ${BASELINE}; run with HYDRATIONS_UPDATE=1`).toBeDefined();
-    // under v2 and differential the ceiling is v1's plus an allowance, so slack there is not a number to write down
-    if (falls.length && mode === OUTCOME_PIPELINE_V1)
+    if (falls.length)
       process.stdout.write(
         `[verify:hydrations] ${falls.length} below the ceiling (lower it with HYDRATIONS_UPDATE=1):\n  ${falls.join('\n  ')}\n`,
       );
-    if (mode === OUTCOME_PIPELINE_DIFFERENTIAL)
+    if (enabled)
       process.stdout.write(
-        `[verify:hydrations] the oracles' own hydrations (view, index, settle precheck), outside the ceiling: ${
+        `[verify:hydrations] hydrations requested by view, index, and settle-precheck callers: ${
           distribution(records, (site) => anyHydration(site) && viewOracleRead(site)).total
-        }; a recorded cascade's on the working copy, which v1 then repeats on the stored draw: ${
+        }; hydrations requested by a recorded cascade on the working copy: ${
           distribution(records, (site) => anyHydration(site) && recordedRead(site)).total
         }\n`,
       );
-    expect(rises, `asked the draw for more than the ceiling allows under ${mode}`).toEqual([]);
+    expect(rises, `asked the draw for more than the ceiling allows for the outcome pipeline`).toEqual([]);
   },
   600_000,
 );

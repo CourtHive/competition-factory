@@ -1,5 +1,5 @@
 import { getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
 } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V2 } from '@Tests/testHarness/outcomeModes';
 
 /**
  * `rollbackOnError` on a `setMatchUpStatus` that v1 refuses only after writing. Swapping two decided first-round
@@ -27,7 +26,6 @@ const TOURNAMENT_ID = 'rollback-outcome-pipeline';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -94,7 +92,6 @@ const recordNow = () => structuredClone(tournamentEngine.getTournament().tournam
 const held = () => getTournamentRecords()[TOURNAMENT_ID];
 
 it('under v2, the same refusal takes no snapshot and leaves the record as it was', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V2);
   const refused = setUp();
   const before = recordNow();
   const record = held();

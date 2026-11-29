@@ -6,7 +6,7 @@ import {
   type RecordedCall,
 } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { setSubscriptions } from '@Global/state/globalState';
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
+
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -25,7 +25,7 @@ import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline('v1');
+
   setClock();
 });
 
@@ -89,17 +89,17 @@ function knownFeederKey(call: RecordedCall, receiver: MatchUp, kind: 'winner' | 
 }
 
 function compare(call: RecordedCall, native?: boolean) {
-  const reference = playCall('v1', call);
+  const reference = playCall(call);
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  for (const mode of ['v2', 'differential'] as const) {
+  {
     recorder.mockClear();
     writer.mockClear();
-    const actual = playCall(mode, call);
+    const actual = playCall(call);
     expectPlayedParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     if (native !== undefined) expect(recorder.mock.calls.length === 0).toBe(native);
-    if (native && mode === 'v2') expect(writer).not.toHaveBeenCalled();
+    if (native) expect(writer).not.toHaveBeenCalled();
   }
   return reference;
 }
@@ -230,7 +230,7 @@ it.each(['direct loser', 'winner relay'] as const)(
         2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
       };
     }
-    const result = playCall('v2', call);
+    const result = playCall(call);
     expect(result.result.error.code).toBe('ERR_INVALID_VALUES');
     expect(result.result.info).toContain('unmigrated');
     expect(result.record).toBe(canonicalJson(call.prepared));

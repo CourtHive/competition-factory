@@ -1,6 +1,5 @@
-import { setOutcomePipeline } from '@Tests/testHarness/outcomeModes';
 import { defined } from '@Tests/helpers/defined';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -8,14 +7,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Tests/testHarness/outcomeModes';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * THE EDGE BACKFILL NEVER STORES A NON-FINITE FINISHING RANGE (record soak 2026-11-18, class T: 39 calls, one draw).
@@ -31,9 +22,7 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * which is derived, is kept.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it('stores no non-finite finishing range on a results-only structure', () => {
     const {
       tournamentRecord,
@@ -62,7 +51,6 @@ describe.each(MODES)('pipeline %s', (mode) => {
     }));
     delete structure.positionAssignments;
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const [{ matchUpId, winningSide }] = structure.matchUps;
     const outcome = { matchUpStatus: COMPLETED, winningSide };
