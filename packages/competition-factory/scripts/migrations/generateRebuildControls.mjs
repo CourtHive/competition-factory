@@ -1,5 +1,5 @@
 // The reference is the actual current writer output before any test-only evidence is removed.
-import { stripDrawRebuildEvidence } from './stripDrawRebuildEvidence.mjs';
+import { sideOnlyRebuildInput, stripDrawRebuildEvidence } from './stripDrawRebuildEvidence.mjs';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 
@@ -13,6 +13,8 @@ const { tournamentEngine, mocksEngine } = require('../../dist/index.js');
 const drawTypes = [
   'SINGLE_ELIMINATION',
   'FIRST_ROUND_LOSER_CONSOLATION',
+  'FIRST_MATCH_LOSER_CONSOLATION',
+  'MODIFIED_FEED_IN_CHAMPIONSHIP',
   'FEED_IN_CHAMPIONSHIP',
   'COMPASS',
   'DOUBLE_ELIMINATION',
@@ -23,22 +25,6 @@ const getDraw = (engine) => engine.getTournament().tournamentRecord.events[0].dr
 
 async function emit(row) {
   if (!process.stdout.write(JSON.stringify(row) + '\n')) await once(process.stdout, 'drain');
-}
-
-function sideOnlyInput(reference, drawId) {
-  const input = stripDrawRebuildEvidence(reference);
-  const views = new Map(
-    tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps.map((m) => [m.matchUpId, m]),
-  );
-  const structure = input.structures[0];
-  delete structure.positionAssignments;
-  for (const m of structure.matchUps) {
-    const view = views.get(m.matchUpId);
-    m.sides = view.sides.map(({ sideNumber, participantId }) => ({ sideNumber, participantId }));
-    delete m.drawPositions;
-    delete m.winnerMatchUpId;
-  }
-  return input;
 }
 
 for (let seed = 1; seed <= seedCount; seed++) {
@@ -74,11 +60,22 @@ for (let seed = 1; seed <= seedCount; seed++) {
     const referenceDraw = getDraw(tournamentEngine);
     const row = { seed, drawType, drawDefinition: stripDrawRebuildEvidence(referenceDraw), referenceDraw };
     await emit(row);
-    if (drawType === 'SINGLE_ELIMINATION')
+    if (
+      [
+        'SINGLE_ELIMINATION',
+        'COMPASS',
+        'FIRST_MATCH_LOSER_CONSOLATION',
+        'MODIFIED_FEED_IN_CHAMPIONSHIP',
+        'FEED_IN_CHAMPIONSHIP',
+      ].includes(drawType)
+    )
       await emit({
         seed,
         drawType,
-        drawDefinition: sideOnlyInput(referenceDraw, drawId),
+        drawDefinition: sideOnlyRebuildInput(
+          referenceDraw,
+          tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps,
+        ),
         referenceDraw,
         verifyCoordinates: true,
       });

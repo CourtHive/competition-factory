@@ -1,4 +1,7 @@
-import { stripDrawRebuildEvidence } from '../../../scripts/migrations/stripDrawRebuildEvidence.mjs';
+import {
+  sideOnlyRebuildInput,
+  stripDrawRebuildEvidence,
+} from '../../../scripts/migrations/stripDrawRebuildEvidence.mjs';
 import { drawsGovernor } from '@Assemblies/governors';
 import { rebuildDrawDefinition } from '../../forge/rebuildDrawDefinition';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -304,5 +307,129 @@ it('exposes an unverified scoring format only when the caller requests import re
       'left',
     ]);
     expect(result.drawDefinition.structures![0].matchUps![2].score).toEqual(left.score);
+  }
+});
+
+const linkedFormats = [
+  'COMPASS',
+  'FIRST_MATCH_LOSER_CONSOLATION',
+  'MODIFIED_FEED_IN_CHAMPIONSHIP',
+  'FEED_IN_CHAMPIONSHIP',
+  'FEED_IN_CHAMPIONSHIP_TO_SF',
+  'FEED_IN_CHAMPIONSHIP_TO_QF',
+  'FEED_IN_CHAMPIONSHIP_TO_R16',
+];
+
+function linkedControl(drawType: string, complete: boolean) {
+  const {
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType, drawSize: 16, participantsCount: 14 }],
+    nonRandom: 11,
+    completeAllMatchUps: complete,
+    setState: true,
+  });
+  const views = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps;
+  if (!complete) {
+    // Include main R2 losers (some entered through a BYE) and a played receiving match.
+    for (const m of views().filter((m) => m.stage === 'MAIN' && m.roundNumber! <= 2)) {
+      if (m.matchUpStatus === 'BYE') continue;
+      expect(
+        tournamentEngine.setMatchUpStatus({
+          drawId,
+          matchUpId: m.matchUpId,
+          outcome: { winningSide: 2, matchUpStatus: 'COMPLETED' },
+        }).success,
+      ).toBe(true);
+    }
+    const receiving = views().find(
+      (m) =>
+        m.stage !== 'MAIN' &&
+        m.sides?.filter((s) => s.participantId).length === 2 &&
+        m.matchUpStatus === 'TO_BE_PLAYED',
+    );
+    expect(receiving).toBeDefined();
+    expect(
+      tournamentEngine.setMatchUpStatus({
+        drawId,
+        matchUpId: receiving!.matchUpId,
+        outcome: { winningSide: 1, matchUpStatus: 'COMPLETED' },
+      }).success,
+    ).toBe(true);
+  }
+  const reference: DrawDefinition = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
+  return { reference, input: sideOnlyRebuildInput(reference, views()) as DrawDefinition };
+}
+
+it.each(linkedFormats)('recovers every winner and loser target in positioned and side-only %s snapshots', (format) => {
+  for (const complete of [false, true]) {
+    const { reference, input } = linkedControl(format, complete);
+    const positioned = stripDrawRebuildEvidence(reference);
+    const masked = rebuildDrawDefinition(positioned);
+    expect(masked.status, JSON.stringify(masked.status === 'unresolved' && masked)).toBe('candidate');
+    if (masked.status === 'candidate')
+      expect(masked.drawDefinition).toEqual(stripDrawRebuildEvidence(reference, { provenance: false }));
+    input.structures!.reverse();
+    for (const s of input.structures!) s.matchUps!.reverse();
+    const annotated = input.structures![0].matchUps![0];
+    annotated.notes = 'Confirm official at desk';
+    annotated.schedule = { official: 'chair-id' };
+    const before = structuredClone(input);
+    const result = rebuildDrawDefinition(input);
+    expect(result.status, JSON.stringify(result.status === 'unresolved' && result)).toBe('candidate');
+    if (result.status !== 'candidate') continue;
+    expect(result.normalizedStructureIds).toEqual(input.structures!.map((s) => s.structureId));
+    expect(input).toEqual(before);
+    for (const s of result.drawDefinition.structures!) {
+      const original = reference.structures!.find((other) => s.structureId === other.structureId)!;
+      expect(s.positionAssignments).toEqual(original.positionAssignments);
+      for (const m of s.matchUps!) {
+        const ref = original.matchUps!.find((other) => other.matchUpId === m.matchUpId)!;
+        expect([m.drawPositions, m.winnerMatchUpId, m.loserMatchUpId, m.sideExitProvenance]).toEqual([
+          ref.drawPositions,
+          ref.winnerMatchUpId,
+          ref.loserMatchUpId,
+          ref.sideExitProvenance,
+        ]);
+        if (m.matchUpId === annotated.matchUpId) expect(m).toMatchObject(annotated);
+      }
+    }
+  }
+});
+
+it('refuses incomplete links, a contradictory loser target and an incorrect receiving side', () => {
+  const { input } = linkedControl('MODIFIED_FEED_IN_CHAMPIONSHIP', false);
+  const truncated = structuredClone(input);
+  truncated.links!.pop();
+  expect(rebuildDrawDefinition(truncated)).toMatchObject({ status: 'unresolved', reason: 'incomplete-import-links' });
+
+  const source = input.structures![0].matchUps![0];
+  source.loserMatchUpId = source.matchUpId;
+  expect(rebuildDrawDefinition(input)).toMatchObject({ status: 'unresolved', reason: 'conflicting-feeder-slot' });
+  delete source.loserMatchUpId;
+  const receiver = input.structures![1].matchUps!.find((m) => m.sides?.some((s) => s.participantId))!;
+  receiver.sides!.find((s) => s.participantId)!.participantId = 'another-entrant';
+  expect(rebuildDrawDefinition(input)).toMatchObject({ status: 'unresolved' });
+});
+
+it('uses positioned main-draw evidence when only the receiving structure needs reconstruction', () => {
+  const { reference, input } = linkedControl('FIRST_MATCH_LOSER_CONSOLATION', false);
+  const source = stripDrawRebuildEvidence(reference).structures![0];
+  source.positionAssignments![0].notes = 'Desk check-in';
+  const wrongCondition = structuredClone(input);
+  delete wrongCondition.links!.find((link) => link.source.roundNumber === 2)!.linkCondition;
+  expect(rebuildDrawDefinition(wrongCondition)).toMatchObject({
+    status: 'unresolved',
+    reason: 'incomplete-import-links',
+  });
+
+  input.structures![0] = source;
+  const result = rebuildDrawDefinition(input);
+  expect(result).toMatchObject({ status: 'candidate', normalizedStructureIds: [input.structures![1].structureId] });
+  if (result.status === 'candidate') {
+    expect(result.drawDefinition.structures![0]).toMatchObject(source);
+    expect(result.drawDefinition.structures![1].positionAssignments).toEqual(
+      reference.structures![1].positionAssignments,
+    );
   }
 });

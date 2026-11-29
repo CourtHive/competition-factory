@@ -54,16 +54,20 @@ function provenance(draw) {
 }
 
 function knockoutCoordinates(draw) {
-  const structure = draw.structures[0];
-  return {
-    matches: new Map(
-      structure.matchUps.map((m) => [
-        m.matchUpId,
-        [m.roundPosition, m.winnerMatchUpId, (m.drawPositions ?? []).filter(Number.isInteger)],
-      ]),
-    ),
-    assignments: new Map(structure.positionAssignments.map((a) => [a.drawPosition, [a.participantId, !!a.bye]])),
-  };
+  return new Map(
+    draw.structures.map((structure) => [
+      structure.structureId,
+      {
+        matches: new Map(
+          structure.matchUps.map((m) => [
+            m.matchUpId,
+            [m.roundPosition, m.winnerMatchUpId, m.loserMatchUpId, (m.drawPositions ?? []).filter(Number.isInteger)],
+          ]),
+        ),
+        assignments: new Map(structure.positionAssignments.map((a) => [a.drawPosition, [a.participantId, !!a.bye]])),
+      },
+    ]),
+  );
 }
 
 function integrityErrors(drawDefinition) {
@@ -72,23 +76,23 @@ function integrityErrors(drawDefinition) {
   return new Set((result.inconsistencies ?? []).filter((i) => i.severity === 'error').map((i) => i.fingerprint));
 }
 
-// Coordinate inference can add a handful of geometry fields to the single structure. Compare everything else,
+// Coordinate inference can add a handful of geometry fields to structures. Compare everything else,
 // including any coordinates the source actually supplied and every stored side annotation.
 function annotationsPreserved(input, result) {
   const output = stripDrawRebuildEvidence(result.drawDefinition, { timestamps: false });
-  if (result.normalizedStructureId) {
-    const original = input.structures[0];
-    const normalized = output.structures[0];
-    for (const key of ['stage', 'stageSequence', 'finishingPosition', 'positionAssignments']) {
-      if (!Object.hasOwn(original, key)) delete normalized[key];
-      else if (key === 'positionAssignments' && original[key].length === 0) normalized[key] = [];
-    }
-    const byId = new Map(original.matchUps.map((m) => [m.matchUpId, m]));
-    for (const match of normalized.matchUps)
-      for (const key of ['roundPosition', 'drawPositions', 'winnerMatchUpId']) {
-        if (!Object.hasOwn(byId.get(match.matchUpId), key)) delete match[key];
+  if (result.normalizedStructureIds?.length)
+    for (const normalized of output.structures) {
+      const original = input.structures.find((s) => s.structureId === normalized.structureId);
+      for (const key of ['stage', 'stageSequence', 'finishingPosition', 'positionAssignments']) {
+        if (!Object.hasOwn(original, key)) delete normalized[key];
+        else if (key === 'positionAssignments' && original[key].length === 0) normalized[key] = [];
       }
-  }
+      const byId = new Map(original.matchUps.map((m) => [m.matchUpId, m]));
+      for (const match of normalized.matchUps)
+        for (const key of ['roundPosition', 'drawPositions', 'winnerMatchUpId', 'loserMatchUpId']) {
+          if (!Object.hasOwn(byId.get(match.matchUpId), key)) delete match[key];
+        }
+    }
   return isDeepStrictEqual(input, output);
 }
 const lines = createInterface({ input: createReadStream(inputPath), crlfDelay: Infinity });
@@ -105,7 +109,7 @@ for await (const line of lines) {
     continue;
   }
   counts.candidates++;
-  if (result.normalizedStructureId) counts.normalized++;
+  if (result.normalizedStructureIds?.length) counts.normalized++;
   counts.unverifiedScoreFormats += result.directives.filter((d) => d.params.disableScoreValidation).length;
   if (!annotationsPreserved(input, result)) counts.annotationOrSportingChanges++;
   if (flags.includes('--integrity')) {

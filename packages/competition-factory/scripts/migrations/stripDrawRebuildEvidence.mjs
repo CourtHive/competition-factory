@@ -73,3 +73,24 @@ export function stripDrawRebuildEvidence(snapshot, { provenance = true, timestam
   draw.structures?.forEach(stripStructure);
   return draw;
 }
+
+// Preserve side numbering and identities from the independent read model before hiding the coordinates.
+export function sideOnlyRebuildInput(reference, matchUps) {
+  const input = stripDrawRebuildEvidence(reference);
+  const views = new Map(matchUps.map((m) => [m.matchUpId, m]));
+  for (const structure of input.structures) {
+    delete structure.positionAssignments;
+    for (const m of structure.matchUps) {
+      const stored = m.sides ?? [];
+      m.sides = views.get(m.matchUpId).sides.map(({ sideNumber, participantId }) => {
+        const side = { ...stored.find((s) => s.sideNumber === sideNumber), sideNumber, participantId };
+        delete side.drawPosition;
+        return side;
+      });
+      delete m.drawPositions;
+      delete m.winnerMatchUpId;
+      delete m.loserMatchUpId;
+    }
+  }
+  return input;
+}
