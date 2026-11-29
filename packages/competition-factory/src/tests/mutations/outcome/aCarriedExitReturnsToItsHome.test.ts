@@ -1,3 +1,4 @@
+import * as drawPositionSides from '@Query/matchUps/getDrawPositionSides';
 import * as exitProvenance from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
   settleRederivedDoubleExit,
@@ -19,7 +20,6 @@ import { receiptView } from '@Query/matchUps/structuralIndex';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -119,7 +119,12 @@ function returnedLoser() {
   delete stored.winningSide;
   const key = JSON.stringify(['loser', source.structureId, source.matchUpId]);
   const side = defined(
-    getDrawPositionSideNumber({ drawDefinition, structureId: structure.structureId, drawPosition, matchUp: stored }),
+    drawPositionSides.getDrawPositionSideNumber({
+      drawDefinition,
+      structureId: structure.structureId,
+      drawPosition,
+      matchUp: stored,
+    }),
     'returning side',
   );
   return { drawDefinition, matchUpsMap, inContextDrawMatchUps, drawPosition, source, structure, stored, key, side };
@@ -293,5 +298,59 @@ it('bounds stale receipt reconciliation if a withdrawal returns without removing
     expect(drawDefinition).toEqual(before);
   } finally {
     withdrawal.mockRestore();
+  }
+});
+
+it('keeps the opposite semifinal receipt when the side lookup cannot resolve a departing finalist', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 4, participantsCount: 4 }],
+    nonRandom: 19,
+  });
+  const event = defined(tournamentRecord.events, 'events')[0];
+  const drawDefinition = defined(event.drawDefinitions, 'draws')[0];
+  const structure = defined(drawDefinition.structures, 'structures')[0];
+  const matches = defined(matchUpsOf(structure), 'matches');
+  const opening = defined(
+    matches.find((match) => match.roundNumber === 1 && match.roundPosition === 1),
+    'semifinal',
+  );
+  const other = defined(
+    matches.find((match) => match.roundNumber === 1 && match.roundPosition === 2),
+    'other semifinal',
+  );
+  const final = defined(
+    matches.find((match) => match.roundNumber === 2),
+    'final',
+  );
+  const position = defined(opening.drawPositions, 'opening positions')[0];
+  final.drawPositions = [position];
+  const receipt = {
+    sourceMatchUpId: other.matchUpId,
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: WALKOVER,
+  } as const;
+  const otherKey = JSON.stringify(['winner', structure.structureId, other.matchUpId]);
+  final.sideExitProvenance = { [otherKey]: receipt };
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const inContextDrawMatchUps = getAllDrawMatchUps({ drawDefinition, matchUpsMap, inContext: true }).matchUps;
+  const resolveSide = drawPositionSides.getDrawPositionSideNumber;
+  const lookup = vi
+    .spyOn(drawPositionSides, 'getDrawPositionSideNumber')
+    .mockImplementation((params) => (params.matchUp?.matchUpId === final.matchUpId ? undefined : resolveSide(params)));
+  try {
+    const result = drawPositionRemovals({
+      drawPosition: position,
+      structureId: structure.structureId,
+      inContextDrawMatchUps,
+      tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      event,
+    });
+    expect(result.drawPositionCleared).toBe(true);
+    expect(final.drawPositions ?? []).not.toContain(position);
+    expect(final.sideExitProvenance).toEqual({ [otherKey]: receipt });
+  } finally {
+    lookup.mockRestore();
   }
 });

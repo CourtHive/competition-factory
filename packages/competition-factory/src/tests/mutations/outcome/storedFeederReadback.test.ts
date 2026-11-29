@@ -174,6 +174,15 @@ it('a final reached by a unique winner link keeps the external feeder distinct f
   projectExitReceiptSides(target, destination, drawDefinition);
   expect(target.sideExitProvenance).toEqual({ 1: receipt });
 
+  const secondDonor = { ...external, matchUpId: 'second-backdraw-final' };
+  const ambiguousSource = { ...source, matchUps: [external, secondDonor] };
+  const unresolvedDonor = { ...final, sideExitProvenance: keyed };
+  projectExitReceiptSides(unresolvedDonor, destination, {
+    ...drawDefinition,
+    structures: [ambiguousSource, destination],
+  });
+  expect(unresolvedDonor.sideExitProvenance).toEqual(keyed);
+
   for (const links of [[], [link, link], [{ ...link, linkCondition: 'conditional' }]]) {
     const unresolved = { ...final, sideExitProvenance: keyed };
     projectExitReceiptSides(unresolved, destination, { ...drawDefinition, links });
