@@ -769,6 +769,12 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
   `getTournament().tournamentRecord` may be `undefined`, the chaining methods return the engine, and
   `executionQueue(...).results` is `unknown[]`. Narrow before reading. Only the availability helpers that leave the
   engine and the outcome pipeline selectors keep the open signature (#6692).
+- **Position assignment requests are typed.** For `setPositionAssignments`, pass an array of structures with a
+  string `structureId` and optional `positionAssignments` and `seedAssignments` arrays. Each position assignment
+  takes a numeric `drawPosition`. The same shape applies to a typed queue directive (#6735).
+- **Match-up format refusals have a typed result.** A refused format check on `setMatchUpStatus`,
+  `removeMatchUpOutcome`, `enableTieAutoCalc` or `abandonTournamentMatchUps` carries an error without a match-up.
+  To read a match-up after an outcome change, call `findMatchUp` with its ID (#6736).
 - **Queue directives and notice payloads are typed.** A directive passed to `executionQueue` or `dryRun` on
   `tournamentEngine`, `competitionEngine` and the asynchronous engine, or to the standalone `dryRun`, is keyed by its
   method: `params` is checked against that method's parameter object, where it was `{ [key: string]: any }`. When the
