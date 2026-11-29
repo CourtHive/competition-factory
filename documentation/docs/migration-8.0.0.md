@@ -717,6 +717,15 @@ engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: ABANDONED
 **Reading a reason.** Read `sideStatusCodes[sideNumber]` and `matchUpStatusCode`. Nothing in 8.x reads the array to
 decide anything. Which side exited, and where an exit came from, is `sideExitProvenance`.
 
+**Writing with positional exit receipts.** `setMatchUpStatus` and `assignDrawPositionBye` return `ERR_INVALID_VALUES`
+when a match-up they would change has a `sideExitProvenance` entry keyed by side number. Migrate the stored receipts
+before writing, or pass `force: true` to discard the affected positional entries on an accepted write. For
+`bulkMatchUpStatusUpdate`, set `force` on the individual outcome. A refused write preserves the record and emits no
+notices. Scheduling-only updates preserve the receipts (#6737, `ac76cd892`).
+
+A new exit receipt identifies the immediate winner or loser feeder in its key. Its `sourceMatchUpId` identifies the
+match-up where the exit originated, even when a BYE carries it through another round.
+
 **Records written before 8.0.0.** A record that holds the array is read as it is, and `matchUpStatusCodes` stays on
 the `MatchUp` type and in `tournament.schema.json`, marked deprecated, so such a record still types and validates. The
 array never makes a record count as unmigrated, and a write is not refused for it: any 8.x write removes the array from
