@@ -267,6 +267,8 @@ A snapshot is still taken for:
 - a custom method, whether imported with `importMethods` or passed to `execute`: the factory cannot know whether it
   writes before refusing.
 
+A state provider that implements `makeDeepCopy` supplies its own rollback snapshot for every call or queue with rollback enabled.
+
 The single-call BYE snapshot remains in place until all public placement paths, including the exit-walk fallback,
 are verified to refuse before their first write. That verification is the prerequisite for removing the snapshot.
 

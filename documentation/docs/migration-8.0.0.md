@@ -499,7 +499,7 @@ and earlier carry no tags at all.
 - **`addPoint` no longer mutates the matchUp it is given.** Use its return value.
 - **Generators no longer attach.** `generateLineUps` (`attach`), `generateFlightProfile` (`attachFlightProfile`), `drawMatic` (`updateParticipantRatings`), `generateDrawTypeAndModifyDrawDefinition` (`modifyOriginal`), `generateEventsFromTieFormat` (attaching unless `addEvents: false`) and `generateTournamentRecord` through an engine return what they generate. Call the matching attach mutation to store it.
 - **Writes are native only.** The `LEGACY` and `BRIDGE` schema write modes are removed. Records written by them are still read.
-- **The `appliedPolicies` extension is no longer written** (the first-class `appliedPolicies` attribute replaces it). It is still read from older records.
+- **Policies are written to the owning element’s `appliedPolicies` attribute.** (#6728) Attaching or removing a policy preserves the other policies on that element and removes its legacy `appliedPolicies` extension. Records that still hold the extension can be read and migrated.
 - **The positional `matchUpStatusCodes` array is no longer written or accepted.** Reasons are submitted and stored keyed; see [status reason codes](#status-reason-codes-keyed-input-no-positional-array) and [records written before 8.0.0](#records-written-before-800).
 - **Penalties refuse the old label spellings and the two misspelled type values** (the deprecated aliases of `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN`). Store `PenaltyTypeEnum` codes.
 - **Date helpers need the instant.** Exported date helpers lose their implicit "now" in 8.0.0. In 7.x, pass a Date or ISO date string as the second argument to `tools.plainDate.isDateInPast(dateString, asOf)` and `tools.generateTimeCode(index, asOf)`. When omitted, both still read the call clock.
@@ -744,7 +744,7 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export.
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`.
 - The competitionFormat fixtures' `label` fields.
-- `todsAvailabilityToBlocks` and `dateAvailabilityToBlocks` were removed from every route with no replacement (#6711). Callers who need the conversion must build the blocks directly. Both names return `ERR_METHOD_REMOVED` on engines, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. The availability types `TodsDateAvailability`, `TodsVenue` and `TodsCourt` are now `VenueDateAvailability`, `AvailabilityVenue` and `AvailabilityCourt`.
+- `todsAvailabilityToBlocks` and `dateAvailabilityToBlocks` were removed from every route with no replacement (#6711, `c3384691a9`). Callers who need the conversion must build the blocks directly. Both names return `ERR_METHOD_REMOVED` on engines, including bare engines where named dispatch previously returned `ERR_NOT_FOUND_METHOD`. The availability types `TodsDateAvailability`, `TodsVenue` and `TodsCourt` are now `VenueDateAvailability`, `AvailabilityVenue` and `AvailabilityCourt`.
 
 ### Types and schema
 
@@ -961,8 +961,8 @@ asked for every participant (`participants`) for score entry. In 8.0.0 it answer
 the participants the draw references (`drawParticipants`), as a 7.x call passing `outcomePipeline: 'v2'` did. A
 storage layer that loads by footprint loads less for score entry.
 
-**A refusal never leaves writes behind.** Under v1, a refused `setMatchUpStatus` could leave earlier writes on the
-record. In 8.0.0 a refusal never does, and `rollbackOnError` is not needed for that.
+**A refused `setMatchUpStatus` leaves the record unchanged.** Under v1, the call could leave earlier writes on the
+record. In 8.0.0 it checks for refusals before writing, including when rollback is disabled.
 
 The notice-payload audit build (`pnpm build:notice-diagnostics`) turned its write check on with
 `setOutcomePipeline('differential', { checkNoticePayloadWrites: true })`. In 8.0.0 the check is on from the moment the
@@ -983,6 +983,9 @@ naming one is refused with `INVALID_VALUES`, its `context.params` naming the key
 | `addMatchUpStartTime`, `addMatchUpEndTime`                                             | `recordedOrderChecked`                                                                                                              |
 | `modifyCourt`, `modifyCourtAvailability`                                               | `venueMatchUps`                                                                                                                     |
 | `addEvent`                                                                             | `internalUse`                                                                                                                       |
+| `automatedPositioning`                                                                 | `matchUpsMap`, `inContextDrawMatchUps`                                                                                              |
 
-Drop them; pass the ids. `rollbackOnError` now takes a snapshot only for a queue of more than one directive, a bulk
-method or a custom method.
+Pass the ids and let the method resolve the draw state. With the built-in state provider, `rollbackOnError` takes a
+snapshot for a queue of two or more directives, a bulk writer, a custom method, or a public BYE placement. The BYE
+forms are `assignDrawPositionBye` and `assignDrawPosition` with `bye: true`, whether called directly or as the only
+queue directive. A state provider that implements `makeDeepCopy` supplies its own rollback snapshot.

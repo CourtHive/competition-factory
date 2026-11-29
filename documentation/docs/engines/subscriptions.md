@@ -10,7 +10,7 @@ A call that returns an error delivers no notices, with one exception. A bulk mut
 
 In 7.x, subscription payloads are read-only, including the array and every object reachable through it. To update a score, take the matchUp ID from the notice and use it in a subsequent `setMatchUpStatus` call. Keep display-only annotations in a separate application object.
 
-### Auditing a provider or subscriber
+## Auditing a provider or subscriber
 
 The published package delivers each payload as it is: in some pipelines it is the live record object, and copying or freezing it would add latency. A standalone audit engine checks for writes instead. Build it from a Factory source checkout at the revision you want to audit, with Git, Node 24 or later and the pnpm version in the checkout's `packageManager` field. From the workspace root run:
 
