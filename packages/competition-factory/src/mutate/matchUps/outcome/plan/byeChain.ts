@@ -487,7 +487,13 @@ type DoubleExitSeats = {
   heldLoser?: HeldLoser;
   /** the held exit carried on past the unfillable seat's BYE: the matchUp it lands in and the position's advance there,
    * which v1 makes after the produced exit (S7) */
-  heldBeyond?: { matchUpId: string; feederId: string; arrivalSide: 1 | 2; advanceOps: OutcomeOp[] };
+  heldBeyond?: {
+    matchUpId: string;
+    feederId: string;
+    arrivalSide: 1 | 2;
+    receiver: HydratedMatchUp;
+    advanceOps: OutcomeOp[];
+  };
 };
 
 type HeldLoser = {
@@ -974,7 +980,7 @@ function heldBeyond(
   held: HeldLoser,
   unfillable: ByeChain,
   drawPosition: number,
-): { matchUpId: string; feederId: string; arrivalSide: 1 | 2 } | undefined {
+): Omit<NonNullable<DoubleExitSeats['heldBeyond']>, 'advanceOps'> | undefined {
   const landing = indexed(view, held.onward?.matchUpId);
   const beyond = indexed(view, unfillable.onward?.matchUpId);
   // the landing in the structure's last round: no measured call reaches it (S7), v1's
@@ -989,9 +995,18 @@ function heldBeyond(
   if (!positions.includes(drawPosition) || positions.length > 2) return undefined;
   const fedFrom = (2 - ((landing.roundPosition ?? 0) % 2)) as 1 | 2;
   const arrivalSide = positions.length === 2 ? lowerFirst(positions, drawPosition) : fedFrom;
-  return heldLanding(view, landing, beyond, arrivalSide)
-    ? { matchUpId: beyond.matchUpId, feederId: landing.matchUpId, arrivalSide }
-    : undefined;
+  if (!heldLanding(view, landing, beyond, arrivalSide)) return undefined;
+  // The advance is committed before this receipt. The remaining position can change sides when its partner arrives.
+  const receiver = {
+    ...beyond,
+    drawPositions: positions,
+    sides: positions.flatMap((position) =>
+      position
+        ? [{ drawPosition: position, sideNumber: position === drawPosition ? arrivalSide : 3 - arrivalSide }]
+        : [],
+    ),
+  };
+  return { matchUpId: beyond.matchUpId, feederId: landing.matchUpId, arrivalSide, receiver };
 }
 
 /** the held exit written where it lands past the unfillable seat's BYE: pending, its origin on the arrival side */
@@ -1010,7 +1025,7 @@ function heldBeyondOps(
   const provenance = plannedWinnerReceipt(
     view,
     built,
-    indexed(view, matchUpId),
+    beyond.receiver,
     indexed(view, beyond.feederId),
     beyond.arrivalSide,
   );

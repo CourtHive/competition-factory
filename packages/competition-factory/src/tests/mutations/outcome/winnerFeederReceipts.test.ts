@@ -14,6 +14,7 @@ import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { FIRST_MATCH_LOSER_CONSOLATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { defined } from '@Tests/helpers/defined';
+import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import {
   currentReceiptKey,
@@ -801,4 +802,51 @@ it('re-scoring or withdrawing an arrival follows the recorded origin across both
   };
   withdrawArrivalFrom({ sourceMatchUpId: feeder.matchUpId, matchUp });
   expect(matchUp.sideExitProvenance).toBeUndefined();
+});
+
+it('a held exit uses the arriving position after it reorders the final beyond the BYE', () => {
+  const drawId = 'held-exit-after-placement';
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 5, drawId }],
+    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false, propagateExitStatus: true } },
+    nonRandom: 9000230,
+  });
+  engine.setState(tournamentRecord);
+  const all = () => defined(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'draw matchUps');
+  const at = (name: string, round: number, position: number) =>
+    defined(
+      all().find((m) => m.structureName === name && m.roundNumber === round && m.roundPosition === position),
+      'matchUp',
+    );
+  const source = at('Main', 1, 2);
+  const feeder = at('Consolation', 2, 1);
+  const final = at('Consolation', 3, 1);
+  expect(feeder.winnerMatchUpId).toBe(final.matchUpId);
+  expect(final.drawPositions).toEqual([2]);
+  expect(
+    engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: { matchUpStatus: DOUBLE_DEFAULT } })
+      .success,
+  ).toBe(true);
+  const after = at('Consolation', 3, 1);
+  const receipt = {
+    sourceMatchUpId: source.matchUpId,
+    previousMatchUpStatus: DOUBLE_DEFAULT,
+    matchUpStatus: DEFAULTED,
+  };
+  expect(after.drawPositions).toEqual([2, 4]);
+  expect(after.sideExitProvenance).toEqual({ 2: receipt });
+  const raw = engine
+    .getEvent({ drawId })
+    .drawDefinition?.structures?.flatMap((s) => matchUpsOf(s) ?? [])
+    .find((m) => m.matchUpId === final.matchUpId);
+  expect(raw?.sideExitProvenance).toEqual({
+    [JSON.stringify(['winner', feeder.structureId, feeder.matchUpId])]: receipt,
+  });
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: source.matchUpId,
+      outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+    }).success,
+  ).toBe(true);
 });
