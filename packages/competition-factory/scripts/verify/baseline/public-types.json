@@ -1080,14 +1080,8 @@
     "overlappingRange": {
       "fallback": 1
     },
-    "parse": {
-      "ret:keys": 2
-    },
     "parseCSV": {
       "ret:index": 1
-    },
-    "parseMatchUpFormat": {
-      "ret:keys": 2
     },
     "parseMCPPoint": {
       "param:index": 1
@@ -1496,12 +1490,6 @@
     "formats.compareTieFormats": {
       "param:keys": 1,
       "ret:keys": 6
-    },
-    "formats.parse": {
-      "ret:keys": 2
-    },
-    "formats.stringify": {
-      "param:keys": 2
     },
     "formats.validateTieFormat": {
       "param:keys": 1
