@@ -548,7 +548,7 @@ function withdrawnAwardPosition({
 }): number | undefined {
   const { winningSide } = targetMatchUp;
   if (!winningSide || !pairedPreviousMatchUp || !nextWinnerMatchUp) return undefined;
-  const origins = getSideExitProvenance({ matchUp: noContextTargetMatchUp });
+  const origins = currentSideReceipts(noContextTargetMatchUp, targetMatchUp, drawDefinition);
   const pairedOrigin = origins?.[winningSide];
   const exitOrigin = origins?.[3 - winningSide];
   if (

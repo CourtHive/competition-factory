@@ -98,8 +98,18 @@ it.each(['v1', 'v2', 'differential'] as const)(
   (mode) => {
     const { source, semi, other } = setup(true);
     const origins = semi.sideExitProvenance!;
-    expect(origins[1].sourceMatchUpId).toBe(matches()[0].matchUpId);
-    origins[1].sourceMatchUpId = other.matchUpId;
+    const feeder = matches()[0];
+    expect(feeder.winnerMatchUpId).toBe(semi.matchUpId);
+    const key = JSON.stringify([
+      'winner',
+      record().events![0].drawDefinitions![0].structures![0].structureId,
+      feeder.matchUpId,
+    ]);
+    expect(engine.findMatchUp({ drawId, matchUpId: semi.matchUpId }).matchUp.sideExitProvenance[1]).toEqual(
+      origins[key],
+    );
+    expect(origins[key].sourceMatchUpId).toBe(feeder.matchUpId);
+    origins[key].sourceMatchUpId = other.matchUpId;
     setOutcomePipeline(mode);
     const result = engine.setMatchUpStatus(outcome(source.matchUpId, WALKOVER, 2));
     expect(result.success).toBe(true);
