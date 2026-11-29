@@ -1,5 +1,5 @@
 import { modifyTournamentDetailNotice } from '@Mutate/tournaments/tournamentDetailNotice';
-import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
+import { writeAppliedPolicies } from './writeAppliedPolicies';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
@@ -70,7 +70,8 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
   if (element) {
     const plan = planPolicies(params, element);
     if (plan.error) return plan;
-    const result = writePolicies(element, plan);
+    element.extensions ??= [];
+    const result = writeAppliedPolicies(element, plan.appliedPolicies);
     if (result.error) return result;
     applied.push(...plan.applied);
     // the record now says which policies it pins; the defaults stamp says what it relies on for the rest (a record
@@ -83,14 +84,13 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
         tournamentId: params.tournamentId,
       });
     } else if (params.event && params.tournamentRecord) {
-      // applied policies are an event extension. Only a call that names its tournament is announced:
+      // Only a call that names its tournament is announced:
       // the mock generators attach policies to an event before it is added to any record.
       modifyEventNotice({
         tournamentId: params.tournamentRecord.tournamentId,
         event: params.event,
       });
     } else if (element === params.tournamentRecord) {
-      // the tournament's own policies are a root extension
       modifyTournamentDetailNotice({
         tournamentRecord: element,
         detail: { extensions: element.extensions ?? [], appliedPolicies: element.appliedPolicies ?? null },
@@ -110,7 +110,8 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
       const tournamentRecord = tournamentRecords[tournamentId];
       const plan = plans[index];
       if (plan.error || !plan.applied.length) continue;
-      const result = writePolicies(tournamentRecord, plan);
+      tournamentRecord.extensions ??= [];
+      const result = writeAppliedPolicies(tournamentRecord, plan.appliedPolicies);
       if (result.error) return result;
       applied.push(...plan.applied);
       stampDefaultsIfAbsent(tournamentRecord);
@@ -176,16 +177,4 @@ function planPolicies(params: any, element: any): PolicyPlan {
   }
 
   return applied.length ? { appliedPolicies, applied } : { error: EXISTING_POLICY_TYPE, appliedPolicies, applied };
-}
-
-/** Writes a plan that took policies: the attribute, the extension or both, by schema write mode. */
-function writePolicies(element: { extensions?: Extension[] }, plan: PolicyPlan): ResultType {
-  element.extensions ??= [];
-  // NATIVE removes a stale extension
-  return setFirstClassOrExtension({
-    attribute: 'appliedPolicies',
-    name: APPLIED_POLICIES,
-    value: plan.appliedPolicies,
-    element,
-  });
 }
