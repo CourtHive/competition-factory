@@ -1,3 +1,4 @@
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { changedProvenanceRefusal } from '../provenanceWrite';
 import {
   drawMatchUps,
@@ -130,9 +131,11 @@ export function planUnit<T extends PlacementRecords>({
           checkWrittenReceipts === 'all'
             ? new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]))
             : undefined;
-        const refusal = changedProvenanceRefusal(changedMatchUps(drawDefinition, before), stored, () =>
-          drawMatchUps(drawDefinition),
-        );
+        // A forced write can only create a receipt refusal on a match that still has a positional key.
+        // recordedOps compares every match later to capture all writes, including receipt removal.
+        const include = checkWrittenReceipts === 'new' ? hasPositionalReceipts : undefined;
+        const changed = changedMatchUps(drawDefinition, before, include);
+        const refusal = changedProvenanceRefusal(changed, stored, () => drawMatchUps(drawDefinition));
         if (refusal) return { refused: refusal };
       }
       // A public BYE exit walk keeps the original writer's first mutation and its own notice sequence.

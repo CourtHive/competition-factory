@@ -191,8 +191,13 @@ export function nothingChanged(drawDefinition: DrawDefinition, before: RecordedB
  */
 const asData = cloneData;
 
-export function* changedMatchUps(drawDefinition: DrawDefinition, before: RecordedBefore) {
+export function* changedMatchUps(
+  drawDefinition: DrawDefinition,
+  before: RecordedBefore,
+  include?: (matchUp: MatchUp) => boolean,
+) {
   for (const matchUp of drawMatchUps(drawDefinition)) {
+    if (include && !include(matchUp)) continue;
     if (!unchanged(ownState(matchUp, MATCHUP_CHILDREN), before.matchUps.get(matchUp.matchUpId))) yield matchUp;
   }
 }
