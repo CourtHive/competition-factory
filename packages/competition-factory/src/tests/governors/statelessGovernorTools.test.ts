@@ -24,7 +24,7 @@ import { ADVANCE_TOP_N } from '@Constants/seasonConstants';
 /**
  * THE STATELESS GOVERNOR TOOLS, CONFIRMED (slice A of the engine API migration).
  *
- * The candidates are the 99 governor exports a role inventory of the governors
+ * The candidates are the remaining governor exports a role inventory of the governors
  * lists as a query taking one params object and naming no state key in its signature. A candidate is CONFIRMED when, for
  * every input below, three calls give deep-equal results: through the engine with no record loaded, through the engine
  * with a realistic record loaded (the input taken from that record where it has one, so a function that started reading
@@ -276,7 +276,6 @@ const CONFIRMED: Record<string, Case[]> = {
     entries: clone(eliminationEvent.entries).map((entry: any, i: number) => ({ ...entry, entryPosition: i + 1 })),
   })),
   getMaxSetScore: one(() => ({ setTo: 6, tiebreakAt: 6, opponentScore: 5 })),
-  getParticipantPoints: one(() => ({ pointAwards: clone(POINT_AWARDS), personId: 'alice' })),
   getRoundMatchUps: one(() => ({ matchUps: clone(singles) })),
   getScaleValues: one(() => ({ participant: rated() })),
   getSeasonAdvancement: one(() => ({ season: championship(), matchUps: seasonMatchUps })),
@@ -343,7 +342,6 @@ const CONFIRMED: Record<string, Case[]> = {
   validateScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   validateSeason: one(() => ({ season: SEASON() })),
   validateStatusTransition: one(() => ({ fromStatus: 'DRAFT', toStatus: 'SUBMITTED' })),
-  validateTieFormat: one(() => ({ tieFormat: clone(tieFormat) })),
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -528,7 +526,6 @@ const REFUSALS: Record<string, { param: string; invalid: Params }> = {
   applyDerivedRankings: { param: 'entries', invalid: { entries: 'not a list', filter: {} } },
   generateRankingList: { param: 'pointAwards', invalid: { pointAwards: {} } },
   getAwardProfile: { param: 'awardProfiles', invalid: { awardProfiles: 'not a list' } },
-  getParticipantPoints: { param: 'pointAwards', invalid: { pointAwards: 7, personId: 'alice' } },
   runValidationPipeline: { param: 'engine', invalid: { engine: {} } },
 };
 

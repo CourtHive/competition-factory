@@ -753,10 +753,6 @@
     "getParticipantMembership": {
       "ret:index": 1
     },
-    "getParticipantPoints": {
-      "param:index": 1,
-      "ret:index": 1
-    },
     "getParticipantPresenceHistory": {
       "ret:keys": 1
     },
@@ -808,10 +804,6 @@
     },
     "getPublishState": {
       "ret:keys": 1
-    },
-    "getQualityWinPoints": {
-      "param:index": 2,
-      "param:keys": 1
     },
     "getQuickStats": {
       "param:index": 1
@@ -1417,9 +1409,6 @@
     },
     "validateSet": {
       "ret:keys": 1
-    },
-    "validateTieFormat": {
-      "param:keys": 1
     },
     "venueDayKey": {
       "fallback": 1

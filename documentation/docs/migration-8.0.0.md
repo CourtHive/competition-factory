@@ -372,12 +372,10 @@ instead. Methods that stay are not listed.
 
 #### rankingGovernor
 
-| Old call                               | Replacement                           | Notes                            |
-| -------------------------------------- | ------------------------------------- | -------------------------------- |
-| `rankingGovernor.applyDerivedRankings` | `tools.rankings.deriveRankingList`    | The same params object. Renamed. |
-| `rankingGovernor.getAwardPoints`       | `tools.rankings.getAwardPoints`       | The same params object.          |
-| `rankingGovernor.getParticipantPoints` | `tools.rankings.getParticipantPoints` | The same params object.          |
-| `rankingGovernor.getQualityWinPoints`  | `tools.rankings.getQualityWinPoints`  | The same params object.          |
+| Old call                               | Replacement                        | Notes                            |
+| -------------------------------------- | ---------------------------------- | -------------------------------- |
+| `rankingGovernor.applyDerivedRankings` | `tools.rankings.deriveRankingList` | The same params object. Renamed. |
+| `rankingGovernor.getAwardPoints`       | `tools.rankings.getAwardPoints`    | The same params object.          |
 
 #### sanctioningGovernor
 
@@ -429,7 +427,6 @@ instead. Methods that stay are not listed.
 | `scoreGovernor.validateMatchUpScore`     | `tools.scoring.validateMatchUpScore`     | Positional arguments: call it directly, not through an engine.                                        |
 | `scoreGovernor.validateMCPMatch`         | `tools.scoring.validateMCPMatch`         | Positional arguments: call it directly, not through an engine.                                        |
 | `scoreGovernor.validateSetScore`         | `tools.scoring.validateSetScore`         | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateTieFormat`        | `tools.formats.validateTieFormat`        | The same params object.                                                                               |
 
 #### tieFormatGovernor
 
@@ -481,6 +478,7 @@ and earlier carry no tags at all.
 - **127 governor routes leave the production governors, and 122 of them leave the engines too.** The other five keep their engine method because another governor still holds the name (`isValidMatchUpFormat`, `cleanExpiredMutationLocks` and the three mocks-governor simulation aliases). See the [engine API transition](/docs/implementation/engine-api-transition-8) for the list, the replacement where one exists, and the standalone-export decision for each.
 - **`matchUpFormatCode` and `matchUpFormatGovernor` are retired.** `tools.formats` is the single format surface, including the format validators.
 - **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
+- **`rankingGovernor.getParticipantPoints`, `rankingGovernor.getQualityWinPoints` and `scoreGovernor.validateTieFormat`** are removed (#6755). Use `tools.rankings.getParticipantPoints`, `tools.rankings.getQualityWinPoints` and `tools.formats.validateTieFormat`, respectively. Each takes the same params object. Calling a retired name through an engine returns `ERR_METHOD_REMOVED`. [Route retirement](https://github.com/CourtHive/competition-factory/commit/c55108419f9b68135a525ee855fb6daad68dfa1e).
 - **`addFinishingRounds`** leaves `drawsGovernor` (#6752). Use `import { addFinishingRounds } from 'tods-competition-factory/finishing-rounds'` and call `addFinishingRounds({ matchUps, finishingPositionOffset })` to stamp the supplied array in place. Engine calls to the retired route return `ERR_METHOD_REMOVED`. [Finishing-rounds implementation](https://github.com/CourtHive/competition-factory/commit/8aa5b4d7bbd096c7d2676545a4b1520714ec5678).
 - **`remapDrawDefinitionMatchUpIds` and `validateCollectionDefinition`** are removed from their governors (#6741). Calling either name on an engine returns `ERR_METHOD_REMOVED`. To preserve external matchUp IDs, pass `targetMatchUpIds` to `generateDrawDefinition`. Collection creation and tie-format validation continue to validate collection definitions.
 - **`setMatchUpState`** is removed from `matchUpGovernor` and the engine surface: a call through an engine returns `METHOD_REMOVED`. It could refuse a result after writing part of it. Use `setMatchUpStatus`.
