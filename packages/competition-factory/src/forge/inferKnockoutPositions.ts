@@ -9,6 +9,7 @@ function sideIds(m: MatchUp) {
   return [1, 2].map((n) => m.sides?.find((s) => s.sideNumber === n)?.participantId);
 }
 
+// A pending feeder can carry its position on a stored side before the match has drawPositions.
 function recordedRoundSlot(match: MatchUp) {
   const raw = match.drawPositions?.find((n) => n > 0);
   if (raw) return Math.ceil(raw / 2 ** match.roundNumber!);
