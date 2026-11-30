@@ -1243,7 +1243,6 @@ addEventExtension
 addEventProposal
 addEventTimeItem
 addExtension
-addFinishingRounds
 addFlight
 addGoesTo
 addIndividualParticipantIds
@@ -1510,6 +1509,7 @@ findMatchUpFormatTiming
 findParticipant
 findPolicy
 findVenue
+finishing-rounds/addFinishingRounds
 firstClassOrExtension
 fixtures
 flagComplianceIssues

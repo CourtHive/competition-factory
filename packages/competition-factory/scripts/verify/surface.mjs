@@ -31,7 +31,10 @@ const LOCAL_BASELINE = join(BASELINE_DIR, 'surface.txt');
 const DIST_DTS = join(FACTORY_ROOT, 'dist/tods-competition-factory.d.ts');
 // Subpath exports with their own declarations: each name is recorded as `<subpath>/<name>`, so
 // dropping the subpath, or a name from it, is a removal like any other.
-const SUBPATH_DTS = { governors: join(FACTORY_ROOT, 'dist/governors.d.ts') };
+const SUBPATH_DTS = {
+  governors: join(FACTORY_ROOT, 'dist/governors.d.ts'),
+  'finishing-rounds': join(FACTORY_ROOT, 'dist/finishing-rounds.d.mts'),
+};
 
 function log(msg) {
   process.stdout.write(`[verify:surface] ${msg}\n`);
