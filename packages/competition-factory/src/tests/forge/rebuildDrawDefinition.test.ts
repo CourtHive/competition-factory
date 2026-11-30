@@ -273,6 +273,54 @@ it('compares recorded positions with the inferred sequence in its original order
   }
 });
 
+it.each([
+  { reason: 'unresolved-import-round', id: 'right', fields: { roundNumber: 0 } },
+  { reason: 'ambiguous-import-side', id: 'right', fields: { sides: [{ sideNumber: 1 }, { sideNumber: 1 }] } },
+  { reason: 'invalid-import-winner', id: 'right', fields: { winningSide: 2, sides: [{ sideNumber: 1 }] } },
+  { reason: 'unresolved-import-bye', id: 'right', fields: { matchUpStatus: 'BYE' } },
+  { reason: 'conflicting-final-slot', id: 'final', fields: { roundPosition: 2 } },
+  {
+    reason: 'duplicate-import-side',
+    id: 'final',
+    fields: {
+      sides: [
+        { sideNumber: 1, participantId: 'a' },
+        { sideNumber: 2, participantId: 'a' },
+      ],
+    },
+  },
+  { reason: 'conflicting-feeder-side', id: 'right', fields: { winnerMatchUpId: 'left' } },
+  { reason: 'missing-feeder-target', id: 'right', fields: { winnerMatchUpId: 'missing-final' } },
+  { reason: 'unsupported-team-match', id: 'right', fields: { matchUpType: 'TEAM' } },
+])('identifies the offending match for $reason and preserves the imported snapshot', ({ reason, id, fields }) => {
+  const draw = sideOnlyDraw();
+  const match = draw.structures![0].matchUps!.find((m) => m.matchUpId === id)!;
+  Object.assign(match, fields);
+  const before = structuredClone(draw);
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason, matchUpId: id });
+  expect(draw).toEqual(before);
+});
+
+it('refuses an incomplete bracket and duplicate assigned seats without filling in the import', () => {
+  const draw = sideOnlyDraw();
+  const structure = draw.structures![0];
+  structure.matchUps = structure.matchUps!.filter((m) => m.matchUpId !== 'final');
+  const incomplete = structuredClone(draw);
+  expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'incomplete-import-bracket' });
+  expect(draw).toEqual(incomplete);
+  structure.positionAssignments = [
+    { drawPosition: 1, participantId: 'a' },
+    { drawPosition: 1, participantId: 'b' },
+  ];
+  const duplicate = structuredClone(draw);
+  expect(rebuildDrawDefinition(draw)).toMatchObject({
+    status: 'unresolved',
+    reason: 'ambiguous-position-assignments',
+    matchUpId: 'right',
+  });
+  expect(draw).toEqual(duplicate);
+});
+
 it('returns unresolved for a contradicted slot, missing feeder evidence, or repeated opening entrant', () => {
   const draw = sideOnlyDraw();
   const [right, final, left] = draw.structures![0].matchUps!;
