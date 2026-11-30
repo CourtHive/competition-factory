@@ -32,6 +32,8 @@ export interface AsyncEngineSetup
   getOutcomePipeline(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; use `setMatchUpStatus` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes) */
   setMatchUpState(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
+  addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
   remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */

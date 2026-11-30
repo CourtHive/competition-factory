@@ -27,7 +27,7 @@
   "addEventProposal": "mutation",
   "addEventTimeItem": "mutation",
   "addExtension": "mutation",
-  "addFinishingRounds": "generate",
+  "addFinishingRounds": "engine",
   "addFlight": "mutation",
   "addGoesTo": "query",
   "addIndividualParticipantIds": "mutation",

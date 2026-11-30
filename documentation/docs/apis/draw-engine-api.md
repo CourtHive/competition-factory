@@ -2,17 +2,9 @@
 title: drawEngine API
 ---
 
-// NOTEXPORTED: should it be?
-
 ## addFinishingRounds
 
-```js
-addFinishingRounds({
-  finishingPositionOffset = 0, // required for sub-structures; e.g. consolation fed from R32 would have { finishingPositionOffset: 16 } — see Finishing Positions concept
-  roundLimit, // for qualifying, offset the final round so that qualifyinground is finishingRound
-  matchUps, // required - matchUps belonging to a single structure
-});
-```
+See [`addFinishingRounds` from `tods-competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) for the supported 8.0 draw tool.
 
 ---
 

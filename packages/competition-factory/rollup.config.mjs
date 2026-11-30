@@ -11,6 +11,7 @@ import path from 'path';
 const tsConfig = JSON.parse(await fs.readFile(new URL('./tsconfig.base.json', import.meta.url)));
 const srcIndex = 'src/index.ts';
 const constantsIndex = 'src/constants/index.ts';
+const finishingRounds = 'src/query/structure/addFinishingRounds.ts';
 // `tods-competition-factory/score-entry-state`: a headless score-entry state engine with its own entry point, so a
 // consumer that needs it never loads the root barrel, an engine or global engine state.
 const scoreEntryStateIndex = 'src/scoreEntryState/index.ts';
@@ -94,6 +95,8 @@ function createExport({ input, folder, packageName, cjs, esm }) {
     output.push(...cjsBuilds);
   }
   return {
+    // Root and subpath CJS bundles share the opt-in logger, even when the engine loads second.
+    external: ['@Tools/finishingRoundRuntime'],
     plugins: [
       typescript({ tsconfig: './tsconfig.json', declaration: false, sourceMap: true }),
       compileTimeConstants,
@@ -105,12 +108,18 @@ function createExport({ input, folder, packageName, cjs, esm }) {
 
     onwarn,
     input,
-    output,
+    output: output.map((config) => ({
+      ...config,
+      paths: {
+        '@Tools/finishingRoundRuntime': folder ? '../finishingRoundRuntime.cjs' : './finishingRoundRuntime.cjs',
+      },
+    })),
   };
 }
 
 const cjsExports = [
   { input: srcIndex, cjs: true },
+  { input: finishingRounds, cjs: true, folder: 'finishing-rounds', packageName: 'finishing-rounds' },
   // Separate from the root bundle: a constants consumer loads no engine or global state.
   { input: constantsIndex, cjs: true, folder: 'constants', packageName: 'constants' },
   // its own bundle, not a re-export of the root's: `require('tods-competition-factory/score-entry-state')` loads the
@@ -146,7 +155,7 @@ const esmExport = [
   {
     // the score-entry-state entry is a second input to the same module tree: `dist/esm/scoreEntryState/index.mjs`
     // imports the narrow scoring modules it reads, so a bundler resolving the subpath sees only that graph
-    input: [srcIndex, scoreEntryStateIndex, constantsIndex],
+    input: [srcIndex, scoreEntryStateIndex, constantsIndex, finishingRounds],
     onwarn,
     plugins: [
       typescript({ tsconfig: './tsconfig.json', declaration: false, sourceMap: false, outDir: `${distPath}/esm` }),
@@ -194,6 +203,19 @@ const scoreEntryStateTypes = [
   },
 ];
 
+const finishingRoundsTypes = {
+  input: finishingRounds,
+  onwarn,
+  plugins: [dts({ compilerOptions: { paths: tsConfig.compilerOptions.paths } })],
+  output: { file: `${distPath}/finishing-rounds.d.ts`, format: 'es' },
+};
+
+const finishingRoundRuntimeCjs = {
+  input: 'src/tools/finishingRoundRuntime.ts',
+  plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, sourceMap: false })],
+  output: { file: `${distPath}/finishingRoundRuntime.cjs`, format: 'cjs', exports: 'named' },
+};
+
 const constantsTypes = [
   {
     input: constantsIndex,
@@ -203,4 +225,12 @@ const constantsTypes = [
   },
 ];
 
-export default [...cjsExports, ...esmExport, ...engineTypes, ...scoreEntryStateTypes, ...constantsTypes];
+export default [
+  ...cjsExports,
+  ...esmExport,
+  ...engineTypes,
+  ...scoreEntryStateTypes,
+  ...constantsTypes,
+  finishingRoundsTypes,
+  finishingRoundRuntimeCjs,
+];

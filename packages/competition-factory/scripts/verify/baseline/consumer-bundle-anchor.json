@@ -74,6 +74,11 @@
     "syncEngine + governors subpath namespace": {
       "raw": 839646,
       "gzip": 254746
+    },
+    "finishing-rounds subpath": {
+      "raw": 6071,
+      "gzip": 2555,
+      "seeded": "2026-11-30"
     }
   }
 }

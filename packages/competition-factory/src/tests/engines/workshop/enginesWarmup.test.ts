@@ -25,7 +25,7 @@ import {
   SCORES_PRESENT,
 } from '@Constants/errorConditionConstants';
 
-test.each(['remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const)(
+test.each(['addFinishingRounds', 'remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const)(
   'bare engines refuse the retired governor method %s',
   (method) => {
     const refusal = {

@@ -7,6 +7,10 @@
  * published artifact — caught here, before users hit it.
  */
 
+import type { addFinishingRounds as cjsFinishingRounds } from 'tods-competition-factory/finishing-rounds' with {
+  'resolution-mode': 'require',
+};
+import { addFinishingRounds } from 'tods-competition-factory/finishing-rounds';
 import type {
   Episode,
   EpisodeGame,
@@ -158,3 +162,7 @@ const carriesPointsToMatch: SmokePointsTo['pointsToMatch'] = [0, 0];
 
 export type { SmokeGame, SmokeSet, SmokePoint };
 export { neededIsEpisodeNeeded, carriesPointsToMatch };
+
+// The standalone package entry includes its input and return declarations.
+addFinishingRounds({ matchUps: [], finishingPositionOffset: 2 });
+export const requireStamp: typeof cjsFinishingRounds = addFinishingRounds;

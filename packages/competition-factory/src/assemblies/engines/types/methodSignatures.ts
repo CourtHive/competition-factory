@@ -442,7 +442,6 @@ import type { getEntryStatusReports } from '@Query/entries/entryStatusReport';
 import type { getMaxEntryPosition } from '@Query/entries/getMaxEntryPosition';
 import type { getEventCompleteness } from '@Query/event/getEventCompleteness';
 import type { getAvailableReports } from '@Query/reports/getAvailableReports';
-import type { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import type { analyzeTournament } from '@Query/tournaments/analyzeTournament';
 import type { getTournamentInfo } from '@Query/tournaments/getTournamentInfo';
 import type { generateScoreString } from '@Scoring/views/generateScoreString';
@@ -764,8 +763,6 @@ export interface MethodSignatures {
   addEventProposal: EngineMethod<typeof addEventProposal>;
   addEventTimeItem: EngineMethod<typeof addEventTimeItem>;
   addExtension: EngineMethod<typeof addElementExtension>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  addFinishingRounds: EngineMethod<typeof addFinishingRounds>;
   addFlight: EngineMethod<typeof addFlight>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use one of: migrateTournamentRecord (stores the edges; promoted.goesTo) | POST /provider-key/tournaments | `addDrawDefinition` | getDrawData/getStructureData/getEventData; readModel.applyProgressionEdges for flattened matchUps (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
   addGoesTo: EngineMethod<typeof addGoesTo>;

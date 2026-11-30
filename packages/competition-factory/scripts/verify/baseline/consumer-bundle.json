@@ -2219,5 +2219,34 @@
       "constants/resultConstants.mjs": 19,
       "constants/participantConstants.mjs": 14
     }
+  },
+  "finishing-rounds subpath": {
+    "raw": 6071,
+    "gzip": 2555,
+    "modules": 17,
+    "acknowledged": {
+      "date": "2026-11-30",
+      "reason": "Standalone finishing-rounds entry for stamping imported match-ups without loading an engine.",
+      "previousGzip": null
+    },
+    "areas": {
+      "query/matchUps": 2660,
+      "query/structure": 1073,
+      "tools/runtime.mjs": 465,
+      "tools/definedAttributes.mjs": 393,
+      "tools/arrays.mjs": 341,
+      "validators/validMatchUp.mjs": 230,
+      "constants/matchUpStatusValues.mjs": 156,
+      "constants/errorConditionConstants.mjs": 123,
+      "tools/objects.mjs": 109,
+      "tools/ensureInt.mjs": 96,
+      "tools/numeric.mjs": 93,
+      "tools/math.mjs": 65,
+      "tools/finishingRoundRuntime.mjs": 41,
+      "tools/sorting.mjs": 36,
+      "constants/matchUpStatusConstants.mjs": 26,
+      "constants/resultConstants.mjs": 20,
+      "constants/matchUpTypes.mjs": 13
+    }
   }
 }

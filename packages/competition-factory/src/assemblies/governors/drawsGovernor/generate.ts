@@ -10,7 +10,6 @@ export { generateAdHocRounds } from '@Generators/drawDefinitions/drawTypes/adHoc
 export { generateConsolationStructure } from '@Generators/drawDefinitions/structures/addLinkedConsolationStructure';
 export { generateSwissRound } from '@Generators/drawDefinitions/drawTypes/adHoc/swiss/generateSwissRound';
 export { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
-export { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 export { autoSeeding } from '@Generators/drawDefinitions/autoSeeding';
 export { getDrawFit } from '@Generators/drawDefinitions/getDrawFit';
 export { getDrawFitProposals } from '@Generators/drawDefinitions/getDrawFitProposals';
