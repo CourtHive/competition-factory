@@ -144,7 +144,7 @@ See [Profile Selection](/docs/scale-engine/ranking-points-pipeline#profile-selec
 
 ### getAwardPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getAwardPoints`](/docs/implementation/records/getAwardPoints). Package-export status is a separate decision.
+Use `tools.rankings.getAwardPoints(params)` with the same params object. See [the migration reference](/docs/implementation/records/getAwardPoints).
 
 ### getQualityWinPoints
 

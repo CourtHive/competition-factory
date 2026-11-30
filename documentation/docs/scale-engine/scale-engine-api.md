@@ -195,6 +195,8 @@ Selects the best-matching award profile using [specificity scoring](/docs/scale-
 
 ### getAwardPoints
 
+Use `tools.rankings.getAwardPoints` with the same params object in 8.0.0.
+
 ```ts
 getAwardPoints(params: {
   valueObj: PositionValue;

@@ -1304,7 +1304,6 @@ analyzeSet
 analyzeTournament
 anonymizeTournamentRecord
 applyAvailabilityToTournamentRecord
-applyDerivedRankings
 applyLadderMovement
 applyLineUps
 applyOutcomes

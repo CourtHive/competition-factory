@@ -38,7 +38,6 @@
     "courtGridRows.scheduledDate": "callerShape",
     "generateDrawStructuresAndLinks.qualifyingProfiles": "model",
     "generateScoreString.sets": "inPlaceSort",
-    "getAwardPoints.valueObj": "model",
     "getParticipantResults.tallyPolicy": "undeclaredField",
     "getProfileRounds.schedulingProfile": "unguarded",
     "getRounds.schedulingProfile": "unguarded",

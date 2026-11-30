@@ -6,7 +6,7 @@ title: applyDerivedRankings
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from `rankingGovernor` at 8.0.0**. Its 7.x route still works. It leaves the engines with it. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the production governors and engines in 8.0.0**. Use `tools.rankings.deriveRankingList(params)` with the same params object. The retired engine call returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -20,12 +20,12 @@ export function applyDerivedRankings(params?: Partial<ApplyDerivedRankingsArgs>)
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error without writing tournament state or emitting notices.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `rankingGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declarations:** `rankingGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.rankings.deriveRankingList`.
 - **Implementation:** [`src/query/scales/applyDerivedRankings.ts` — `applyDerivedRankings`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/query/scales/applyDerivedRankings.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.rankings.deriveRankingList`, the same function under the name of what it does.
 

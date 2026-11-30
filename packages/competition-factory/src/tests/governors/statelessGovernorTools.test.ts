@@ -220,12 +220,6 @@ const CONFIRMED: Record<string, Case[]> = {
   analyzeMatchUp: one(() => ({ matchUp: clone(final) }), 'a completed final from the loaded record'),
   analyzeScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   analyzeSet: one(() => ({ setObject: clone(SETS[1]), matchUpScoringFormat: parse(FORMAT) })),
-  applyDerivedRankings: one(() => ({
-    entries: RANKING_LIST(),
-    filter: { ageRange: { max: 16 } },
-    asOfDate: '2026-12-31',
-    participantContext: { ageAtDate: (personId: string) => (personId === 'bob' ? 18 : 15) },
-  })),
   calculateMatchUpMargin: one(() => ({ matchUp: clone(final) })),
   calculateWinCriteria: one(() => clone(tieFormat)),
   categoryCanContain: one(() => ({
@@ -249,7 +243,6 @@ const CONFIRMED: Record<string, Case[]> = {
   })),
   filterMatchUps: one(() => ({ matchUps: clone(singles), roundNumbers: [1], matchUpStatuses: [COMPLETED] })),
   generateRankingList: one(() => ({ pointAwards: clone(POINT_AWARDS), asOfDate: '2026-12-31' })),
-  getAwardPoints: one(() => ({ valueObj: [{ drawSize: 32, value: 100 }, { value: 10 }], drawSize: 32 })),
   getAwardProfile: one(() => ({
     awardProfiles: clone(TEMPLATE_RANKING_POINTS_WTA[POLICY_TYPE_RANKING_POINTS].awardProfiles),
     participation: { participationOrder: 1, rankingStage: MAIN },
@@ -523,7 +516,6 @@ describe('an empty input', () => {
 
 // the five former throwers: the standard refusal for the required input, alike through the engine and called directly
 const REFUSALS: Record<string, { param: string; invalid: Params }> = {
-  applyDerivedRankings: { param: 'entries', invalid: { entries: 'not a list', filter: {} } },
   generateRankingList: { param: 'pointAwards', invalid: { pointAwards: {} } },
   getAwardProfile: { param: 'awardProfiles', invalid: { awardProfiles: 'not a list' } },
   runValidationPipeline: { param: 'engine', invalid: { engine: {} } },
@@ -546,7 +538,7 @@ describe('a former thrower refuses a missing or invalid required input', () => {
   });
 
   it('refuses a missing filter, not only missing entries', () => {
-    expect(governors.rankingGovernor.applyDerivedRankings({ entries: RANKING_LIST() } as any)).toMatchObject({
+    expect(tools.rankings.deriveRankingList({ entries: RANKING_LIST() } as any)).toMatchObject({
       error: MISSING_VALUE,
       info: { param: 'filter' },
     });

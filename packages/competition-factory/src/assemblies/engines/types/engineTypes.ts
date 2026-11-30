@@ -200,6 +200,8 @@ type RemovedEngineMethodNames =
   | 'outcomePipeline'
   | 'getOutcomePipeline'
   | 'addFinishingRounds'
+  | 'applyDerivedRankings'
+  | 'getAwardPoints'
   | 'getParticipantPoints'
   | 'getQualityWinPoints'
   | 'validateTieFormat'
@@ -224,6 +226,10 @@ export type FactoryEngineTyped = MethodSignatures &
     setMatchUpState(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
     addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.rankings.deriveRankingList`. Returns `METHOD_REMOVED`. */
+    applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */
+    getAwardPoints(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.getParticipantPoints`. Returns `METHOD_REMOVED`. */
     getParticipantPoints(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.getQualityWinPoints`. Returns `METHOD_REMOVED`. */
