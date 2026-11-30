@@ -258,6 +258,21 @@ it('infers an in-flight knockout from sides and verifies the result with the pub
   expect(repeated).toMatchObject({ status: 'candidate', drawDefinition: result.drawDefinition });
 });
 
+it('compares recorded positions with the inferred sequence in its original order', () => {
+  const draw = sideOnlyDraw();
+  const final = draw.structures![0].matchUps![1];
+  final.drawPositions = [1, 4];
+  expect(rebuildDrawDefinition(draw).status).toBe('candidate');
+  for (const positions of [[4, 1], [1], [1, 3]]) {
+    final.drawPositions = positions;
+    expect(rebuildDrawDefinition(draw)).toMatchObject({
+      status: 'unresolved',
+      reason: 'conflicting-import-positions',
+      matchUpId: final.matchUpId,
+    });
+  }
+});
+
 it('returns unresolved for a contradicted slot, missing feeder evidence, or repeated opening entrant', () => {
   const draw = sideOnlyDraw();
   const [right, final, left] = draw.structures![0].matchUps!;
