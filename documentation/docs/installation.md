@@ -2,6 +2,14 @@
 title: Installation
 ---
 
+:::info[7.51.0 is the final release of `tods-competition-factory`]
+
+The factory continues as [`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0.
+Every published 7.x version stays installable. For applications upgrading from 7.51.0,
+[Migration to 8.0.0](./migration-8.0.0.md) lists the changes to make before switching packages.
+
+:::
+
 ## Requirements
 
 - **Node.js 24 or later** for server-side and build-time use (`engines.node` is `>=24`).
@@ -68,7 +76,7 @@ Only these entry points are supported. Paths inside `dist/` are not part of the 
 ```js
 import { askEngine } from 'tods-competition-factory';
 
-askEngine.version(); // the installed version, e.g. '7.40.0'
+askEngine.version(); // the installed version, e.g. '7.51.0'
 ```
 
 ## A first tournament

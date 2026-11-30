@@ -1,6 +1,6 @@
 {
   "name": "documentation",
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -19,13 +19,13 @@
     "@docusaurus/core": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@mdx-js/react": "^3.1.1",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "clsx": "2.1.1",
-    "courthive-components": "7.23.0",
+    "courthive-components": "7.24.0",
     "leaflet": "^1.9.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "tods-competition-factory": "7.50.0"
+    "tods-competition-factory": "7.51.0"
   },
   "browserslist": {
     "production": [

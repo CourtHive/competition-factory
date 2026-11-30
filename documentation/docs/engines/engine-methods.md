@@ -927,7 +927,7 @@ engine.setCompetitionClock(); // competition time follows setClock again
 **Removed in 8.0.0.** 8.0.0 has one outcome pipeline, so there is nothing to choose: the method stays on the engine
 only to say so. A call returns an error result, `METHOD_REMOVED` (code `ERR_METHOD_REMOVED`), whose context names the
 method and links the [migration guide](/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed); it selects
-nothing and never throws. Remove the call. In 7.x it chose between `'v2'` (the default), `'v1'` and `'differential'`.
+nothing and never throws. Remove the call. Through 7.51.0, the final 7.x release, it chose between `'v2'` (the default), `'v1'` and `'differential'`.
 
 ```js
 const { error, context } = engine.outcomePipeline('v2'); // METHOD_REMOVED, context.method 'outcomePipeline'
