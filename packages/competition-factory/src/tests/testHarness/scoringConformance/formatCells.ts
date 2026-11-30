@@ -18,6 +18,7 @@ const FORMAT_KEYS = new Set([
   'matchMods',
   'setFormat',
   'finalSetFormat',
+  'numberedSetFormats',
   'gameFormat',
   'matchUpConstraint',
   'simplified',
@@ -55,8 +56,8 @@ export function unknownKeys(parsed: FormatStructure): string[] {
     for (const key of Object.keys(value)) if (!known.has(key)) unknown.push(`${path}.${key}`);
   };
   check(parsed, FORMAT_KEYS, 'format');
-  for (const name of ['setFormat', 'finalSetFormat'] as const) {
-    const set = parsed[name];
+  const segments = { setFormat: parsed.setFormat, finalSetFormat: parsed.finalSetFormat, ...parsed.numberedSetFormats };
+  for (const [name, set] of Object.entries(segments)) {
     check(set, SET_KEYS, name);
     check(set?.tiebreakFormat, TIEBREAK_KEYS, `${name}.tiebreakFormat`);
     check(set?.tiebreakSet, TIEBREAK_KEYS, `${name}.tiebreakSet`);
@@ -133,6 +134,9 @@ export function formatCell(parsed: FormatStructure): string {
     matchSpec(parsed),
     parsed.matchRoot ?? 'SET',
     `set:${segmentCell(parsed.setFormat)}`,
+    ...(parsed.numberedSetFormats
+      ? [`numbered:${Object.values(parsed.numberedSetFormats).map(segmentCell).join('/')}`]
+      : []),
     // only an overtime format carries the coordinate, so no cell without -O: changes its id
     ...(parsed.overtimeFormat ? [overtimeCell(parsed.overtimeFormat)] : []),
     `final:${final}`,

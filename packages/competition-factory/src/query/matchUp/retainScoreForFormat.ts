@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parse, ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
 import { validateSetScore } from '@Scoring/analysis/validateMatchUpScore';
@@ -101,7 +102,7 @@ function setFormatAt(parsed: ParsedFormat | undefined, index: number): any {
   if (parsed.overtimeFormat) return parsed.setFormat;
   const count = setCountOf(parsed);
   const isDeciding = count !== undefined && index === count - 1;
-  return (isDeciding && parsed.finalSetFormat) || parsed.setFormat;
+  return governingSetFormat(parsed, index + 1, isDeciding);
 }
 
 /**
@@ -146,7 +147,7 @@ export function retainScoreForFormat(params?: RetainScoreArgs): RetainedScore {
     const isDecidingSet = finalSetGoverns(parsed, index + 1, count !== undefined && index === count - 1);
     // `allowIncomplete: false` deliberately: where the rule DID change, a part-entered set has no
     // claim to survive it — the values were typed against a question that is no longer being asked.
-    const { isValid, error } = validateSetScore(set, matchUpFormat, isDecidingSet, false);
+    const { isValid, error } = validateSetScore(set, matchUpFormat, isDecidingSet, false, index + 1);
     if (!isValid) {
       reason ??= error;
       break;

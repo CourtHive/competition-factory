@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
@@ -46,7 +47,7 @@ export function generateScoreString(
   if (!sets) return { error: MISSING_VALUE, info: 'missing sets' };
 
   const parsedFormat: any = matchUpFormat && parse(matchUpFormat);
-  const { bestOf, finalSetFormat, setFormat } = parsedFormat ?? {};
+  const { bestOf } = parsedFormat ?? {};
 
   const scoresInSideOrder = !winnerFirst || !winningSide || winningSide === 1;
   const reverseScores = reversed || !scoresInSideOrder;
@@ -68,7 +69,7 @@ export function generateScoreString(
     // a 0-0 pair is no points, so it is never printed as `(0)` — the record it would describe has dropped it
     const currentSet = withoutZeroZeroTiebreak(set);
     const isFinalSet = finalSetGoverns(parsedFormat, currentSet.setNumber, !!bestOf && currentSet.setNumber === bestOf);
-    const format = isFinalSet && finalSetFormat ? finalSetFormat : setFormat;
+    const format = governingSetFormat(parsedFormat, currentSet.setNumber, isFinalSet);
     const hasGameScores = (set) => isNumeric(set?.side1Score) || isNumeric(set?.side2Score);
     const hasTiebreakScores = (set) => isNumeric(set?.side1TiebreakScore) || isNumeric(set?.side2TiebreakScore);
 

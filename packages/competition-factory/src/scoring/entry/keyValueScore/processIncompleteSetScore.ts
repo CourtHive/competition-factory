@@ -45,8 +45,7 @@ type CheckValidSide2ScoreArgs = {
   set: any;
 };
 function checkValidSide2Score({ analysis, set = {}, value }: CheckValidSide2ScoreArgs) {
-  const setFormat =
-    (analysis.isDecidingSet && analysis.matchUpScoringFormat.finalSetFormat) || analysis.matchUpScoringFormat.setFormat;
+  const setFormat = analysis.setFormat;
   const { tiebreakAt, setTo, tiebreakFormat, noTiebreak, winBy } = setFormat;
   const { side1Score } = set;
 

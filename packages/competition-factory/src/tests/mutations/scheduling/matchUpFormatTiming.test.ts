@@ -116,6 +116,8 @@ test.each([
   { matchUpFormat: 'SET1-S:T20', expectedMinutes: 20 },
   { matchUpFormat: 'SET3-S:T15', expectedMinutes: 45 },
   { matchUpFormat: 'SET5-S:T10', expectedMinutes: 50 },
+  { matchUpFormat: 'SET3-S:T15/TB7-S2:T20/TB7', expectedMinutes: 50 },
+  { matchUpFormat: 'SET3-S:T15/TB7-S2:6/TB7', expectedMinutes: 90 },
   // Final-set time differs from regular sets.
   { matchUpFormat: 'SET3-S:T15-F:T10', expectedMinutes: 40 },
   // Exactly-N formats play all N segments: the count is `exactly`, not `bestOf` (which they leave undefined).

@@ -135,9 +135,11 @@ export function buildStructuralIndex({
 const annotatingFormats = new Map<string, boolean>();
 function annotates(matchUpFormat: string): boolean {
   if (!annotatingFormats.has(matchUpFormat)) {
-    const { finalSetFormat, setFormat } = parse(matchUpFormat) ?? {};
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
-    annotatingFormats.set(matchUpFormat, !!(finalSetFormat?.tiebreakSet || setFormat?.tiebreakSet || setFormat?.timed));
+    const { finalSetFormat, setFormat, numberedSetFormats } = parse(matchUpFormat) ?? {};
+    annotatingFormats.set(
+      matchUpFormat,
+      !!(numberedSetFormats ?? finalSetFormat?.tiebreakSet ?? setFormat?.tiebreakSet ?? setFormat?.timed),
+    );
   }
   return !!annotatingFormats.get(matchUpFormat);
 }

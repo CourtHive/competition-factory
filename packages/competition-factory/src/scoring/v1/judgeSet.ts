@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * judgeSet - the set format that governs a set.
  *
@@ -23,5 +24,5 @@ export function setFormatFor(
     if (set.winningSide === 2) setsWon[1]++;
   }
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, setNumber);
-  return isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  return governingSetFormat(formatStructure, setNumber, isDecidingSet);
 }

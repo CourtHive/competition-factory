@@ -86,3 +86,21 @@ export function isTiebreakWon(
   if (winnerPoints === tiebreakTo) return true;
   return !NoAD && winnerPoints - loserPoints === margin;
 }
+
+/** The result reported at time, with either the tied totals at expiry or the credited final totals. */
+export function timedSetWinningSide(
+  set: { side1Score?: number; side2Score?: number; side1TiebreakScore?: number; side2TiebreakScore?: number },
+  tiebreak: { tiebreakTo?: number; NoAD?: boolean },
+): 1 | 2 | undefined {
+  const { side1Score, side2Score, side1TiebreakScore: a, side2TiebreakScore: b } = set;
+  if (side1Score === undefined || side2Score === undefined) return undefined;
+  const diff = side1Score - side2Score;
+  const leader = (diff > 0 && 1) || (diff < 0 && 2) || undefined;
+  // An unreported tiebreak can leave 0–0 beside a credited total in a live game-level result.
+  if ((a === undefined && b === undefined) || (a === 0 && b === 0)) return leader;
+  if (a === undefined || b === undefined || !Number.isSafeInteger(a) || !Number.isSafeInteger(b) || Math.min(a, b) < 0)
+    return undefined;
+  if (!isTiebreakWon(Math.max(a, b), Math.min(a, b), tiebreak)) return undefined;
+  const winner = a > b ? 1 : 2;
+  return !leader || (Math.abs(diff) === 1 && leader === winner) ? winner : undefined;
+}

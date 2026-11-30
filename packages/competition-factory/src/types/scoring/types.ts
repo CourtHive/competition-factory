@@ -595,6 +595,7 @@ export interface FormatStructure {
   matchRoot?: string; // Only when NOT 'SET': 'HAL' | 'QTR' | 'PER' | 'INN' | 'RND' | 'FRM' | 'MAP' | 'MAT'
   matchMods?: string[]; // Unknown modifier letters (forward compat)
   setFormat?: SetFormatStructure;
+  numberedSetFormats?: Record<number, SetFormatStructure>;
   finalSetFormat?: SetFormatStructure;
   overtimeFormat?: {
     count: number | 'unlimited';

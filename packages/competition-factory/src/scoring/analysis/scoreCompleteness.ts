@@ -1,3 +1,4 @@
+import { hasNumberedSetSection, INVALID_NUMBERED_FORMAT } from '@Helpers/matchUpFormatCode/numberedSets';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { validateSetScore } from '@Scoring/analysis/validateMatchUpScore';
 import { setPlayedAfterDecision } from '@Scoring/analysis/setCount';
@@ -48,7 +49,10 @@ export function checkScoreCompleteness({ matchUpFormat, matchUpStatus, winningSi
 } {
   if (!matchUpFormat || !sets?.length) return { isComplete: true };
   const parsed = parse(matchUpFormat);
-  if (!parsed) return { isComplete: true };
+  if (!parsed)
+    return hasNumberedSetSection(matchUpFormat)
+      ? { isComplete: false, info: INVALID_NUMBERED_FORMAT }
+      : { isComplete: true };
 
   const maxSetNumber = parsed.bestOf ?? parsed.exactly;
   const claimsCompletion = matchUpStatus === COMPLETED || (!matchUpStatus && !!winningSide);
@@ -60,7 +64,7 @@ export function checkScoreCompleteness({ matchUpFormat, matchUpStatus, winningSi
     const mustBeFinished = !isLastSet || claimsCompletion;
     const isDecidingSet = finalSetGoverns(parsed, setNumber, !!maxSetNumber && setNumber === maxSetNumber);
 
-    const { isValid, error } = validateSetScore(set, matchUpFormat, isDecidingSet, !mustBeFinished);
+    const { isValid, error } = validateSetScore(set, matchUpFormat, isDecidingSet, !mustBeFinished, index + 1);
     if (!isValid) return { isComplete: false, info: `Set ${setNumber}: ${error}` };
   }
 
