@@ -1,4 +1,5 @@
 import { checkSetIsComplete, getLeadingSide } from '@Helpers/matchUpFormatCode/setRules/setCompletion';
+import { timedSetWinningSide } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 
 // types
 import type { ParsedFormat } from '@Helpers/matchUpFormatCode/parse';
@@ -20,6 +21,8 @@ export function getSetWinningSide({
   setObject,
 }: GetSetWinningSideArgs) {
   if (!setObject) return undefined;
+  const format = (isDecidingSet && matchUpScoringFormat?.finalSetFormat) || matchUpScoringFormat?.setFormat;
+  if (format?.timed && format.tiebreakFormat) return timedSetWinningSide(setObject, format.tiebreakFormat);
   const leadingSide = getLeadingSide({ set: setObject });
   const setIsComplete = checkSetIsComplete({
     matchUpScoringFormat,

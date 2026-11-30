@@ -16,6 +16,7 @@ import { isMatchUpStatus } from '@Constants/isMatchUpStatus';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { setPlayedAfterDecision } from './setCount';
 import {
+  timedSetWinningSide,
   tiebreakSetGames,
   isTiebreakGamesScore,
   tiebreakSetCeiling,
@@ -353,7 +354,7 @@ function validateRegularSet(
   return { isValid: true };
 }
 
-/** A timed set: a completed one needs a score, and a tied points-based one its tiebreak. */
+/** A completed timed set needs a result under its declared rule for a tie at time. */
 function validateTimedSet(
   set: SetType,
   setFormat: any,
@@ -366,19 +367,20 @@ function validateTimedSet(
     const side1Score = set.side1Score ?? 0;
     const side2Score = set.side2Score ?? 0;
 
-    // At least one side should have a score for completed timed set, but for a period of an aggregate, which
-    // counts toward a total and may finish 0-0 (a goalless half, a scoreless overtime period). A 0-0 period
-    // never has a winner: one that names one is refused (and so is a decider's tiebreak in a bolt's place)
-    if (side1Score === 0 && side2Score === 0 && (!aggregate || set.winningSide)) {
-      return { isValid: false, error: 'Timed set requires at least one side to have scored' };
-    }
-
-    // For points-based (not aggregate), tied scores need tiebreak if format specifies
-    if (setFormat.based === 'P' && side1Score === side2Score && side1Score > 0 && setFormat.tiebreakFormat) {
-      const hasTiebreak = set.side1TiebreakScore !== undefined || set.side2TiebreakScore !== undefined;
-      if (!hasTiebreak) {
-        return { isValid: false, error: 'Tied timed set requires tiebreak' };
+    if (setFormat.tiebreakFormat) {
+      const winner = timedSetWinningSide(set, setFormat.tiebreakFormat);
+      if (!winner) {
+        const missing = set.side1TiebreakScore === undefined && set.side2TiebreakScore === undefined;
+        return {
+          isValid: false,
+          error: missing ? 'Tied timed set requires tiebreak' : 'Timed tiebreak points do not decide the reported set',
+        };
       }
+      if (set.winningSide && winner !== set.winningSide)
+        return { isValid: false, error: 'Timed tiebreak contradicts the set winner' };
+    } else if (side1Score === 0 && side2Score === 0 && (!aggregate || set.winningSide)) {
+      // Aggregate periods may end scoreless with no winner.
+      return { isValid: false, error: 'Timed set requires at least one side to have scored' };
     }
     // For aggregate (match-level A), tied individual sets are fine - winner determined by total aggregate
   }

@@ -182,10 +182,9 @@ export function isSetComplete(
 ): boolean {
   const setFormat = getSetFormatForIndex(setIndex, config);
 
-  // A timed set is complete when both sides have values; the scores need no relationship
-  if (isSetTimed(setFormat)) {
-    return scores.side1 !== undefined && scores.side1 !== null && scores.side2 !== undefined && scores.side2 !== null;
-  }
+  // A level total at expiry is still in play when the segment requires a tiebreak.
+  if (isSetTimed(setFormat) && !setFormat?.tiebreakFormat) return scores.side1 != null && scores.side2 != null;
+  if (isSetTimed(setFormat) && scores.side1 === scores.side2) return false;
 
   if (isSetTiebreakOnly(setFormat)) return tiebreakOnlyWinner(setIndex, scores, config) !== undefined;
 
@@ -270,6 +269,7 @@ export function shouldShowTiebreak(
   config: MatchUpConfig,
 ): boolean {
   const analysis = setAnalysis(setIndex, scores, config);
+  if (analysis.setFormat?.timed && analysis.setFormat.tiebreakFormat) return scores.side1 === scores.side2;
   return !!analysis.hasTiebreakCondition && !!analysis.leadingSide;
 }
 

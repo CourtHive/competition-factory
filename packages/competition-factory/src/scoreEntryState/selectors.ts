@@ -51,6 +51,7 @@ import {
   isFinalSetIndex,
   isEntered,
   readCell,
+  toFactorySet,
 } from './model';
 import {
   getSetFormatForIndex,
@@ -236,8 +237,13 @@ function setError(
   // A single timed 0–0 cannot be completed. Ask the factory for its completion refusal,
   // while a chosen non-completed ending still records the unfinished score as before.
   const allowIncomplete = resolveEnding(model).hasEnding || !scorelessSingleTimedSet(entry, index, config);
+  const format = getSetFormatForIndex(index, config);
+  const set =
+    format?.timed && format.tiebreakFormat
+      ? toFactorySet(entry, index, config)
+      : strictSetShape(entry, isSetTiebreakOnly(format));
   const { isValid, error: message } = validateSetScore(
-    strictSetShape(entry, isSetTiebreakOnly(getSetFormatForIndex(index, config))),
+    set,
     model.matchUpFormat,
     isFinalSetIndex(index, config),
     allowIncomplete,
@@ -267,7 +273,7 @@ function unfinishedBeforeLast(model: ScoreEntryModel): ScoreEntryIssue | undefin
  * Every set that holds anything is shown, whatever came before it — this is the rule that ends the
  * ghost set: a cleared set 1 beside a typed set 2 shows BOTH, one empty and one full, so the operator
  * sees the score the model has. Then one empty set opens after the last holding one, and only when
- * everything before it is settled and the match is not decided; a timed format plays every bolt, so
+ * everything before it is settled and the match is not decided; an exactly-N format plays every regulation set, so
  * for it the only question is whether one is left. A tiebreak column sits beside a set whose games call
  * for points it does not yet have, or that the operator has reopened.
  */
@@ -297,15 +303,23 @@ function opensSet(model: ScoreEntryModel, index: number, config: MatchUpConfig):
   if (isOvertimeFormat(config)) return !isMatchComplete(enteredFactorySets(model.sets.slice(0, index), config), config);
   // An aggregate format's decider (set N + 1) is played only when the N sets leave the total level
   if (index + 1 === deciderSetNumberOf(config)) return aggregateIsLevel(model, index);
-  if (isSetTimed(getSetFormatForIndex(index - 1, config))) return true;
+  if (config.exactly !== undefined) return true;
   return decidingIndex(model.sets, config) === undefined && getMatchWinner(enteredSets(model), config) === undefined;
 }
 
 /** Whether the first `count` sets leave the aggregate total level. */
 function aggregateIsLevel(model: ScoreEntryModel, count: number): boolean {
-  const counted = model.sets.slice(0, count);
-  const total = (side: 'side1' | 'side2') => counted.reduce((sum, entry) => sum + (entry[side] ?? 0), 0);
-  return total('side1') === total('side2');
+  const config = configOf(model);
+  return (
+    model.sets.slice(0, count).reduce((margin, entry, index) => {
+      const format = getSetFormatForIndex(index, config);
+      if (format?.timed && format.tiebreakFormat) {
+        const set = toFactorySet(entry, index, config);
+        return margin + (set.side1Score ?? 0) - (set.side2Score ?? 0);
+      }
+      return margin + (entry.side1 ?? 0) - (entry.side2 ?? 0);
+    }, 0) === 0
+  );
 }
 
 // ── Per-set questions, shared by the answers above ───────────────────
@@ -339,7 +353,13 @@ export function isSettled(model: ScoreEntryModel, index: number): boolean {
 
   const config = configOf(model);
   const setFormat = getSetFormatForIndex(index, config);
-  if (isSetTimed(setFormat)) return !scorelessSingleTimedSet(entry, index, config);
+  if (isSetTimed(setFormat)) {
+    if (!setFormat?.tiebreakFormat) return !scorelessSingleTimedSet(entry, index, config);
+    const set = toFactorySet(entry, index, config);
+    return (
+      !!set.winningSide && validateSetScore(set, model.matchUpFormat, isFinalSetIndex(index, config), false).isValid
+    );
+  }
 
   return validateSetScore(
     strictSetShape(entry, isSetTiebreakOnly(setFormat)),
@@ -389,7 +409,12 @@ function tiebreakPartial(model: ScoreEntryModel, index: number): boolean {
 /** Whether the set's games say a tiebreak was played and neither side's points are recorded. */
 function tiebreakUnrecorded(model: ScoreEntryModel, index: number): boolean {
   const entry = model.sets[index];
-  return tiebreakApplies(model, index) && entry.tiebreak1 === undefined && entry.tiebreak2 === undefined;
+  return (
+    !isSetTimed(getSetFormatForIndex(index, configOf(model))) &&
+    tiebreakApplies(model, index) &&
+    entry.tiebreak1 === undefined &&
+    entry.tiebreak2 === undefined
+  );
 }
 
 /**
@@ -409,12 +434,20 @@ function tiebreakApplies(model: ScoreEntryModel, index: number): boolean {
   const entry = model.sets[index];
   if (!isEntered(entry)) return false;
   const config = configOf(model);
-  if (isSetTiebreakOnly(getSetFormatForIndex(index, config))) return false;
+  const format = getSetFormatForIndex(index, config);
+  if (isSetTiebreakOnly(format)) return false;
+  if (isSetTimed(format) && format?.tiebreakFormat && (entry.tiebreak1 !== undefined || entry.tiebreak2 !== undefined))
+    return true;
   return shouldShowTiebreak(index, { side1: entry.side1 as number, side2: entry.side2 as number }, config);
 }
 
 function tiebreakVisible(model: ScoreEntryModel, index: number, editingSet: number | undefined): boolean {
-  return tiebreakApplies(model, index) && (tiebreakOutstanding(model, index) || editingSet === index);
+  if (!tiebreakApplies(model, index)) return false;
+  return (
+    tiebreakOutstanding(model, index) ||
+    editingSet === index ||
+    isSetTimed(getSetFormatForIndex(index, configOf(model)))
+  );
 }
 
 /** The index of the last set holding anything, or `undefined` when nothing has been typed. */

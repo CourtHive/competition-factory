@@ -1,6 +1,6 @@
 import { finalSetGoverns, unlevelDeciderRefusal } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
-import { tiebreakSetCeiling } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
+import { timedSetWinningSide, tiebreakSetCeiling } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import { parsedFormatCanEndTied } from '@Helpers/matchUpFormatCode/tiedFormat';
 import { timedSetWinnerContradicts } from '@Scoring/analysis/timedSetWinner';
@@ -86,7 +86,13 @@ function validateSet(
     if (!isValidTiebreak) return false;
   }
 
-  if (setValues?.timed && timedSetWinnerContradicts(set)) return false;
+  if (setValues?.timed) {
+    if (timedSetWinnerContradicts(set)) return false;
+    if (setValues.tiebreakFormat && (!isLastSet || setWinningSide)) {
+      const winner = timedSetWinningSide(set, setValues.tiebreakFormat);
+      if (!winner || (setWinningSide && setWinningSide !== winner)) return false;
+    }
+  }
   if (!setValues.setTo) return true;
 
   // The ceiling is the tiebreak winner's games wherever the format puts its tiebreak: 6 for `@5`, 7 for

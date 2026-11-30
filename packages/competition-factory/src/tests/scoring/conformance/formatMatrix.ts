@@ -131,6 +131,8 @@ export const FORMAT_MATRIX: Record<string, MatrixEntry> = {
     TIEBREAK_SETS,
   'bestOf | SET | set:tiebreakSet(noAD) | final:same | game:traditional | noClock | knownModifiers': TIEBREAK_SETS,
   'bestOf | SET | set:timed(G,@RALLY) | final:same | game:traditional | noClock | knownModifiers': TIMED_SEGMENTS,
+  'bestOf | SET | set:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    TIMED_SEGMENTS,
   'bestOf | SET | set:timed(G,tiebreak) | final:same | game:traditional | noClock | knownModifiers': TIMED_SEGMENTS,
   'bestOf | SET | set:timed(G) | final:same | game:traditional | noClock | knownModifiers': TIMED_SEGMENTS,
   'bestOf | SET | set:timed(G) | final:same | game:traditional(deuceCap) | noClock | knownModifiers': TIMED_SEGMENTS,
