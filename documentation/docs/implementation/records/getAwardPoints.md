@@ -6,7 +6,7 @@ title: getAwardPoints
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the production governors and engines in 8.0.0**. Use `tools.rankings.getAwardPoints(params)` with the same params object. The retired engine call returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -27,16 +27,16 @@ export function getAwardPoints({
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error without writing tournament state or emitting notices.
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The consumer inventory found no direct call to the retired route.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `rankingGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declarations:** `rankingGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.rankings.getAwardPoints`.
 - **Implementation:** [`src/query/scales/getAwardPoints.ts` — `getAwardPoints`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/scales/getAwardPoints.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.rankings.getAwardPoints`, the same function (available from 7.49).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

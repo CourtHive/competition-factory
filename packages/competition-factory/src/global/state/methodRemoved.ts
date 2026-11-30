@@ -19,6 +19,8 @@ export const REMOVED_ENGINE_METHODS: ReadonlySet<string> = new Set(['outcomePipe
 export const REMOVED_METHOD_MIGRATIONS: ReadonlyMap<string, string> = new Map([
   ...[...REMOVED_ENGINE_METHODS].map((method): [string, string] => [method, OUTCOME_PIPELINE_REMOVED]),
   ['addFinishingRounds', ENGINE_ROUTE_REMOVED],
+  ['applyDerivedRankings', ENGINE_ROUTE_REMOVED],
+  ['getAwardPoints', ENGINE_ROUTE_REMOVED],
   ['getParticipantPoints', ENGINE_ROUTE_REMOVED],
   ['getQualityWinPoints', ENGINE_ROUTE_REMOVED],
   ['validateTieFormat', ENGINE_ROUTE_REMOVED],

@@ -44,6 +44,8 @@ function loaded() {
 
 const retiredGovernorMethods = [
   'addFinishingRounds',
+  'applyDerivedRankings',
+  'getAwardPoints',
   'getParticipantPoints',
   'getQualityWinPoints',
   'validateTieFormat',
@@ -74,6 +76,10 @@ describe('the sync engine', () => {
 
   it('omits the retired governor exports', () => {
     expect(governors.drawsGovernor).not.toHaveProperty('addFinishingRounds');
+    expect(governors.rankingGovernor).not.toHaveProperty('applyDerivedRankings');
+    expect(governors.rankingGovernor.query).not.toHaveProperty('applyDerivedRankings');
+    expect(governors.rankingGovernor).not.toHaveProperty('getAwardPoints');
+    expect(governors.rankingGovernor.query).not.toHaveProperty('getAwardPoints');
     expect(governors.rankingGovernor).not.toHaveProperty('getParticipantPoints');
     expect(governors.rankingGovernor.query).not.toHaveProperty('getParticipantPoints');
     expect(governors.rankingGovernor).not.toHaveProperty('getQualityWinPoints');

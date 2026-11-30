@@ -426,7 +426,6 @@ import type { publishOrderOfPlay } from '@Mutate/timeItems/publishOrderOfPlay';
 import type { getDraftState } from '@Query/drawDefinition/draft/getDraftState';
 import type { getStructureData } from '@Query/drawDefinition/getStructureData';
 import type { getResultAttestation } from '@Query/ladder/getResultAttestation';
-import type { applyDerivedRankings } from '@Query/scales/applyDerivedRankings';
 import type { getSeasonAdvancement } from '@Query/season/getSeasonAdvancement';
 import type { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import type { validatePlayoffGroups } from '@Validators/validatePlayoffGroups';
@@ -558,7 +557,6 @@ import type { generateReport } from '@Query/reports/generateReport';
 import type { analyzeDraws } from '@Query/tournaments/analyzeDraws';
 import type { removeSeeding } from '@Mutate/entries/removeSeeding';
 import type { addCourt, addCourts } from '@Mutate/venues/addCourt';
-import type { getAwardPoints } from '@Query/scales/getAwardPoints';
 import type { planNextPeriod } from '@Query/season/planNextPeriod';
 import type { analyzeScore } from '@Scoring/analysis/analyzeScore';
 import type { ScoringEngine } from '@Scoring/engine/ScoringEngine';
@@ -823,8 +821,6 @@ export interface MethodSignatures {
   analyzeSet: EngineMethod<typeof analyzeSet>;
   analyzeTournament: EngineMethod<typeof analyzeTournament>;
   anonymizeTournamentRecord: EngineMethod<typeof anonymizeTournamentRecord>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.rankings.deriveRankingList` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  applyDerivedRankings: EngineMethod<typeof applyDerivedRankings>;
   applyLadderMovement: EngineMethod<typeof applyLadderMovement>;
   applyLineUps: EngineMethod<typeof applyLineUps>;
   applyOutcomes: EngineMethod<typeof applyOutcomes>;
@@ -985,8 +981,6 @@ export interface MethodSignatures {
   getAvailableQualifyingTargets: EngineMethod<typeof getAvailableQualifyingTargets>;
   getAvailableReports: EngineMethod<typeof getAvailableReports>;
   getAvailableTransitions: EngineMethod<typeof getAvailableTransitions>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.rankings.getAwardPoints` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  getAwardPoints: EngineMethod<typeof getAwardPoints>;
   getAwardProfile: EngineMethod<typeof getAwardProfile>;
   getCalendarConflicts: EngineMethod<typeof getCalendarConflicts>;
   getCategoryAgeDetails: EngineMethod<typeof getCategoryAgeDetails>;
