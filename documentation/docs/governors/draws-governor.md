@@ -50,17 +50,7 @@ engine.addDrawDefinitionTimeItem({
 
 ## addFinishingRounds
 
-Adds finishing rounds to an existing structure for placement matchUps.
-
-```js
-engine.addFinishingRounds({
-  drawId, // required
-  structureId, // required
-  finishingPositions, // required - array of positions to play off
-});
-```
-
-**Purpose:** Add placement matchUps for specific [finishing positions](/docs/concepts/finishing-positions).
+Use [`addFinishingRounds` from `tods-competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
 
 ---
 

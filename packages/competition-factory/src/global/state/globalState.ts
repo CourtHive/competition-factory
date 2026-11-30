@@ -1,3 +1,5 @@
+import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
+import { xa } from '@Tools/extractAttributes';
 import { isFunction, isObject } from '@Tools/objects';
 import { installCallRuntime, installCopySnapshot } from '@Tools/runtime';
 import syncGlobalState from './syncGlobalState';
@@ -110,6 +112,8 @@ const globalState: GlobalStateTypes = {
 };
 
 let _globalStateProvider: any = syncGlobalState;
+// A custom copy provider can transform the numeric count read by the legacy accessor.
+finishingRoundRuntime.matchUpsCount = xa('matchUpsCount');
 installCallRuntime(syncGlobalState);
 installCopySnapshot(deepCopyEnabled());
 

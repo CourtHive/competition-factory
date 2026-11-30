@@ -125,9 +125,9 @@ function governorsSubpath(root) {
 
 // Where a `tods-competition-factory/tools/<domain>` subpath resolves for a bundler, read the same way. A release
 // without the subpath has no target, so its fixture is anchored from the current build.
-const toolsSubpath = (domain) => (root) => {
+const packageSubpath = (subpath) => (root) => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const target = pkg.exports?.[`./tools/${domain}`]?.import?.default;
+  const target = pkg.exports?.[subpath]?.import?.default;
   return target ? join(root, target) : undefined;
 };
 
@@ -148,7 +148,11 @@ const TOOLS_DOMAINS = [
 const toolsSubpathFixtures = Object.fromEntries(
   TOOLS_DOMAINS.map((domain) => [
     `tools/${domain} subpath`,
-    { imports: [], namespaces: { domain: toolsSubpath(domain) }, body: 'console.log(Object.values(domain).length);' },
+    {
+      imports: [],
+      namespaces: { domain: packageSubpath(`./tools/${domain}`) },
+      body: 'console.log(Object.values(domain).length);',
+    },
   ]),
 );
 
@@ -182,8 +186,13 @@ const FIXTURES = {
   // The recommended scoring client: the score governor, the `tools/scoring` subpath and fixtures, no engine.
   'scoreGovernor + tools/scoring subpath + fixtures': {
     imports: ['scoreGovernor', 'fixtures'],
-    namespaces: { scoring: toolsSubpath('scoring') },
+    namespaces: { scoring: packageSubpath('./tools/scoring') },
     body: 'console.log(typeof scoreGovernor, typeof fixtures, Object.values(scoring).length);',
+  },
+  'finishing-rounds subpath': {
+    imports: [],
+    namespaces: { domain: packageSubpath('./finishing-rounds') },
+    body: 'console.log(Object.values(domain).length);',
   },
   ...toolsSubpathFixtures,
   'TMX import union': {

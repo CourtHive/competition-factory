@@ -1,3 +1,4 @@
+import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
 import { getDevContext } from '@Global/state/globalState';
 import { installDevLog } from '@Tools/runtime';
 import { isString } from '@Tools/objects';
@@ -5,6 +6,7 @@ import { logColors } from './logColors';
 
 const globalLog: any[] = [];
 installDevLog(pushGlobalLog);
+finishingRoundRuntime.logger = () => (getDevContext({ finishingRound: true }) ? pushGlobalLog : undefined);
 
 export function pushGlobalLog(value: any, devContextOverride?) {
   if (isString(value)) value = { method: value };

@@ -95,6 +95,10 @@ try {
   fail('require() smoke failed against tarball', err);
 }
 
+log('finishing-rounds subpath smoke (require + import)…');
+run('node finishingRounds.runtime.mjs', { cwd: fixture });
+run('node finishingRounds.runtime.mjs', { cwd: fixture, env: { ...process.env, NODE_ENV: 'production' } });
+
 // The governors subpath, through the package's own `exports` map: require resolves the CJS shim,
 // import resolves the ESM governors barrel. Both must carry the same governors as the root.
 log('governors subpath smoke (require + import)…');

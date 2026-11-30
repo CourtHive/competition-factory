@@ -3444,20 +3444,20 @@
         "line": 37
       },
       "governors": ["drawsGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
-      "replacement": null,
+      "replacement": "addFinishingRounds from tods-competition-factory/finishing-rounds",
       "destination": "implementation/draws/addFinishingRounds",
       "previous": [],
       "documentationMentions": ["governors/draws-governor.md", "apis/draw-engine-api.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
-      "consumerMentions": [],
-      "consumerReview": "removal or rename recorded in the 8.0.0 migration guide; added to the manifest 2026-11-26",
+      "consumerMentions": ["courthive-rankings/src/modules/ingest/preprocess.ts"],
+      "consumerReview": "Rankings uses the tool to backfill missing finishing ranges on imported MAIN and PLAY_OFF structures.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "standalone helper mutates supplied match-ups; retired engine route does not write",
+        "notices": "none in helper or removal result",
+        "evidence": "addFinishingRounds stamps finishingRound and finishingPositionRange on the supplied match-ups. The direct engine mount returns the standard removal result; removedMethods.test.ts checks the loaded record."
       }
     },
     {

@@ -51,6 +51,7 @@ const BUNDLE_OF = {
   'tods-competition-factory': 'root',
   constants: 'constants',
   'score-entry-state': 'score-entry-state',
+  'finishing-rounds': 'finishing-rounds',
   governors: 'governors',
 };
 // `dist/tools/<domain>.d.*`, the per-domain tools subpaths: aliases of the root's `tools.<domain>` members
@@ -155,7 +156,7 @@ export function checkPackage(packageDir, deprecations) {
   }
   for (const [bundle, set] of totals)
     if (set.size > 1) problems.push(`the ${bundle} declaration copies carry different tag counts: ${[...set]}`);
-  for (const bundle of ['root', 'constants', 'score-entry-state', 'governors', 'tools'])
+  for (const bundle of [...Object.values(BUNDLE_OF), 'tools'])
     if (!totals.has(bundle)) problems.push(`no ${bundle} declaration file shipped`);
   return { problems, report, files };
 }
