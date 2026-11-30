@@ -42,6 +42,8 @@ export function matchUpConfigFor(matchUpFormat?: string): MatchUpConfig {
     exactly: effective?.exactly,
     aggregate: effective?.aggregate,
     setFormat: effective?.setFormat,
+    ...(effective?.numberedSetFormats && { numberedSetFormats: effective.numberedSetFormats }),
+    ...(effective?.gameFormat && { gameFormat: effective.gameFormat }),
     finalSetFormat: effective?.finalSetFormat,
     ...(effective?.overtimeFormat && { overtimeFormat: effective.overtimeFormat }),
   };

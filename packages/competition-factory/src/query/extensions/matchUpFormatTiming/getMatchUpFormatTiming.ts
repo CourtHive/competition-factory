@@ -170,6 +170,21 @@ function timedDefaultMinutesOf(matchUpFormat?: string): number | undefined {
   return minutes;
 }
 
+// Only an entirely timed match has a duration derivable from the set clocks.
+function numberedMinutes(
+  parsed: NonNullable<ReturnType<typeof parseMatchUpFormat>>,
+  setMinutes: number,
+): number | undefined {
+  const overrides = Object.values(parsed.numberedSetFormats ?? {});
+  if (parsed.finalSetFormat) overrides.push(parsed.finalSetFormat);
+  let total = (parsed.bestOf! - overrides.length) * setMinutes;
+  for (const set of overrides) {
+    if (!set.timed || set.minutes === undefined) return undefined;
+    total += set.minutes;
+  }
+  return total;
+}
+
 function deriveTimedDefaultMinutes(parsed: ReturnType<typeof parseMatchUpFormat>): number | undefined {
   if (!parsed) return undefined;
 
@@ -180,6 +195,7 @@ function deriveTimedDefaultMinutes(parsed: ReturnType<typeof parseMatchUpFormat>
   const setMinutes =
     parsed.setFormat?.timed && typeof parsed.setFormat.minutes === 'number' ? parsed.setFormat.minutes : undefined;
   if (typeof setMinutes !== 'number') return undefined;
+  if (parsed.numberedSetFormats) return numberedMinutes(parsed, setMinutes);
 
   // An exactly-N format plays all N segments and leaves `bestOf` undefined: reading only `bestOf` priced
   // SET2XA-S:T45P as one 45-minute half

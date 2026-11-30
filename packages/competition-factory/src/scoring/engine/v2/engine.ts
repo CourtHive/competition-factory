@@ -760,7 +760,8 @@ export class ScoringEngine {
   }
 
   isNoAd(): boolean {
-    const setFormat = this.structure()?.setFormat;
+    const format = this.structure();
+    const setFormat = format?.numberedSetFormats ? this.getSetInPlayFormat() : format?.setFormat;
     return !!(setFormat?.NoAD || setFormat?.gameFormat?.NoAD);
   }
 
@@ -770,7 +771,8 @@ export class ScoringEngine {
   }
 
   getTiebreakAt(): number | null {
-    const setFormat = this.structure()?.setFormat;
+    const format = this.structure();
+    const setFormat = format?.numberedSetFormats ? this.getSetInPlayFormat() : format?.setFormat;
     if (!setFormat || setFormat.tiebreakSet) return null;
     if (!setFormat.tiebreakFormat) return null;
     const at = setFormat.tiebreakAt;

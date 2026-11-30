@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 
 // types
@@ -54,14 +55,14 @@ export function withoutZeroZeroTiebreak<T extends TiebreakPoints>(set: T): T {
 
 /** The format a given set is played to: the final set's where the format names one and this is it. */
 export function formatForSet(matchUpScoringFormat: ParsedFormat | undefined, setNumber?: number) {
-  const { bestOf, exactly, finalSetFormat, setFormat } = matchUpScoringFormat ?? {};
+  const { bestOf, exactly } = matchUpScoringFormat ?? {};
   const maxSetNumber = bestOf || exactly;
   const isDecidingSet = finalSetGoverns(
     matchUpScoringFormat,
     setNumber,
     !!(setNumber && maxSetNumber && setNumber === maxSetNumber),
   );
-  return (isDecidingSet && finalSetFormat) || setFormat;
+  return governingSetFormat(matchUpScoringFormat, setNumber, isDecidingSet);
 }
 
 type SideValues = [number | undefined, number | undefined];

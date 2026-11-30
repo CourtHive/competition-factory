@@ -247,6 +247,7 @@ function setError(
     model.matchUpFormat,
     isFinalSetIndex(index, config),
     allowIncomplete,
+    index + 1,
   );
 
   if (isValid || !message) return undefined;
@@ -366,6 +367,7 @@ export function isSettled(model: ScoreEntryModel, index: number): boolean {
     model.matchUpFormat,
     isFinalSetIndex(index, config),
     false,
+    index + 1,
   ).isValid;
 }
 

@@ -84,7 +84,8 @@ function refusedForNewUse(parsed: ParsedFormat, matchUpFormat: string): boolean 
   if (parsed.overtimeFormat) return !resolveFormat(matchUpFormat, { allowOvertime: true });
   const setFormat: SetSpec = parsed.setFormat;
   const finalSetFormat: SetSpec = parsed.finalSetFormat;
-  if ([setFormat, finalSetFormat].some(tiebreakBelowSetToLessOne)) return true;
+  if ([setFormat, finalSetFormat, ...Object.values(parsed.numberedSetFormats ?? {})].some(tiebreakBelowSetToLessOne))
+    return true;
   if (!parsed.aggregate) return false;
   // every segment of an aggregate is summed: the set format always, and the final-set format too unless
   // it is an exactly-N aggregate's decider, set N + 1, which is not one of the N (§ 9.4)

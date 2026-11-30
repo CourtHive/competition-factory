@@ -1,3 +1,8 @@
+import {
+  governingSetFormat,
+  hasNumberedSetSection,
+  INVALID_NUMBERED_FORMAT,
+} from '@Helpers/matchUpFormatCode/numberedSets';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 /**
@@ -407,11 +412,24 @@ function unreadableFormat(matchUpFormat: unknown): boolean {
   return matchUpFormat !== undefined && matchUpFormat !== null && typeof matchUpFormat !== 'string';
 }
 
+function unparsedScoreFormat(code: string) {
+  return hasNumberedSetSection(code) ? { isValid: false, error: INVALID_NUMBERED_FORMAT } : { isValid: true };
+}
+
+function numberedPositionError(setNumber: number | undefined, bestOf: number, position?: number, final?: boolean) {
+  if (position !== undefined && setNumber !== position) return `Expected set number ${position}`;
+  if (setNumber === undefined) return final ? undefined : 'A numbered set format requires a set number';
+  if (!Number.isSafeInteger(setNumber) || setNumber < 1 || setNumber > bestOf)
+    return 'Set number is outside the match format';
+  return undefined;
+}
+
 export function validateSetScore(
   set: unknown,
   matchUpFormat?: string,
   isDecidingSet?: boolean,
   allowIncomplete?: boolean,
+  position?: number,
 ): { isValid: boolean; error?: string };
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function validateSetScore(
@@ -419,6 +437,7 @@ export function validateSetScore(
   matchUpFormat?: string,
   isDecidingSet?: boolean,
   allowIncomplete?: boolean,
+  position?: number,
 ): { isValid: boolean; error?: string } {
   // input it cannot read is refused, never passed as valid: through an engine a params object arrived as `set`
   if (!set || typeof set !== 'object' || Array.isArray(set)) return { isValid: false, error: UNREADABLE_SET };
@@ -428,9 +447,15 @@ export function validateSetScore(
   if (!matchUpFormat) return { isValid: true };
 
   const parsed = parse(matchUpFormat);
-  if (!parsed) return { isValid: true };
+  if (!parsed) return unparsedScoreFormat(matchUpFormat);
 
-  const setFormat = isDecidingSet && parsed.finalSetFormat ? parsed.finalSetFormat : parsed.setFormat;
+  const setNumber = set.setNumber ?? position;
+  if (parsed.numberedSetFormats) {
+    const error = numberedPositionError(setNumber, parsed.bestOf!, position, isDecidingSet);
+    if (error) return { isValid: false, error };
+  }
+  const final = parsed.numberedSetFormats && setNumber !== undefined ? setNumber === parsed.bestOf : isDecidingSet;
+  const setFormat = governingSetFormat(parsed, setNumber, final);
   if (!setFormat) return { isValid: true };
 
   if (setFormat.combinedPointTotal) {
@@ -527,6 +552,7 @@ export function validateMatchUpScore(
   }
 
   // Parse matchUpFormat once
+  const parsed = parse(matchUpFormat ?? '');
   const bestOfMatch = matchUpFormat?.match(/SET(\d+)/)?.[1];
   const bestOfSets = bestOfMatch ? Number.parseInt(bestOfMatch) : 3;
 
@@ -548,15 +574,17 @@ export function validateMatchUpScore(
   // Validate each set against matchUpFormat
   for (let i = 0; i < sets.length; i++) {
     const set = sets[i];
+    if (!set || typeof set !== 'object' || Array.isArray(set))
+      return { isValid: false, error: `Set ${i + 1}: ${UNREADABLE_SET}` };
 
     // Check if this specific set is the deciding set (last possible set in the match)
-    const isDecidingSet = finalSetGoverns(parse(matchUpFormat ?? ''), i + 1, i + 1 === bestOfSets);
+    const isDecidingSet = finalSetGoverns(parsed, i + 1, i + 1 === bestOfSets);
     const isLastSet = i === sets.length - 1;
 
-    const setHasWinner = set.winningSide !== undefined;
+    const setHasWinner = set?.winningSide !== undefined;
     const allowIncomplete = isLastSet && (lastSetMayBeOpen || (matchInProgress && !setHasWinner));
 
-    const setValidation = validateSetScore(set, matchUpFormat, isDecidingSet, allowIncomplete);
+    const setValidation = validateSetScore(set, matchUpFormat, isDecidingSet, allowIncomplete, i + 1);
 
     if (!setValidation.isValid) {
       return {
@@ -573,11 +601,11 @@ export function validateMatchUpScore(
 
   // An `exactly` format is COMPLETED only once every set is played — the engine's `analyzeScore` refuses
   // fewer, and a dialog gating Submit here must not offer it
-  const exactly = parse(matchUpFormat ?? '')?.exactly;
+  const exactly = parsed?.exactly;
   if (exactly && matchUpStatus === COMPLETED && sets.length < exactly) {
     return { isValid: false, error: `exactly ${exactly} sets are played; ${sets.length} recorded` };
   }
-  const unlevelDecider = unlevelDeciderRefusal(parse(matchUpFormat ?? ''), sets);
+  const unlevelDecider = unlevelDeciderRefusal(parsed, sets);
   if (unlevelDecider) return { isValid: false, error: unlevelDecider };
 
   return { isValid: true };

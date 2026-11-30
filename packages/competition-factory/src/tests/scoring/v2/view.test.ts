@@ -27,6 +27,12 @@ function viewAfter(format: string, before: TimelineEntry[]) {
 }
 
 describe('pointsToGame: the fewest points in a row, against the predicate that completes the game', () => {
+  it('keeps first-set points calculable while the required timed set makes points to match unknown', () => {
+    const view = viewAfter('SET3-S:6/TB7-S2:T20/TB7-F:TB10', []);
+    expect(view.pointsToSet).toEqual([24, 24]);
+    expect(view.pointsToMatch).toEqual([-1, -1]);
+  });
+
   it('a traditional game, from deuce, No-Ad and a deuce cap', () => {
     expect(viewAfter('SET3-S:6/TB7', []).pointsToGame).toEqual([4, 4]);
     expect(viewAfter('SET3-S:6/TB7', pts('112')).pointsToGame).toEqual([2, 3]);

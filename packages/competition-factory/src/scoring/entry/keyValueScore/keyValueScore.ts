@@ -1,3 +1,4 @@
+import { hasNumberedSetSection, INVALID_NUMBERED_FORMAT } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getMatchUpWinner, removeFromScore, getHighTiebreakValue } from './keyValueUtilities';
 import { getLeadingSide } from '@Helpers/matchUpFormatCode/setRules/setCompletion';
 import { processIncompleteSetScore } from './processIncompleteSetScore';
@@ -267,6 +268,15 @@ export function keyValueScore(params) {
   // overtime and a shootout are entered in the dialog only: keyed entry has no phase for a period
   // and no tally for a shootout
   const parsedFormat = matchUpFormat ? parse(matchUpFormat) : undefined;
+  if (!parsedFormat && hasNumberedSetSection(matchUpFormat)) return { updated: false, info: INVALID_NUMBERED_FORMAT };
+  // Timed keyed entry has no input for the two independent tiebreak totals at expiry.
+  if (
+    parsedFormat?.numberedSetFormats &&
+    [parsedFormat.setFormat, ...Object.values(parsedFormat.numberedSetFormats), parsedFormat.finalSetFormat].some(
+      (segment) => segment?.timed,
+    )
+  )
+    return { updated: false, info: 'Use the score dialog for numbered formats with timed sets' };
   if (parsedFormat?.overtimeFormat || parsedFormat?.finalSetFormat?.shootout) {
     return { updated: false, info: 'overtime and shootout formats are scored in the score dialog' };
   }

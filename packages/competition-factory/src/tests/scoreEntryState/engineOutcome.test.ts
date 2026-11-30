@@ -122,6 +122,27 @@ describe('a submitted score state is what setMatchUpStatus records', () => {
     expect(scoreString(reopened)).toBe(matchUp.score.scoreStringSide1);
   });
 
+  it('records and reopens a match using a numbered timed second set and a deciding tiebreak', () => {
+    const matchUpFormat = 'SET3-S:6/TB7-S2:T20/TB7-F:TB10';
+    const target = scoringTarget(matchUpFormat);
+    const model = typed(createScoreEntryModel({ matchUpFormat }), [6, 4], [3, 3, 0, 7], [10, 8]);
+    const matchUp = apply(target, submitted(model));
+    expect(matchUp.matchUpFormat).toBe(matchUpFormat);
+    expect(matchUp.matchUpStatus).toBe(COMPLETED);
+    expect(matchUp.winningSide).toBe(1);
+    expect(matchUp.score.sets[1]).toMatchObject({
+      timed: true,
+      side1Score: 3,
+      side2Score: 4,
+      side1TiebreakScore: 0,
+      side2TiebreakScore: 7,
+    });
+    expect(matchUp.score.sets[2]).toMatchObject({ tiebreakSet: true, side1TiebreakScore: 10, side2TiebreakScore: 8 });
+    const reopened = createScoreEntryModel({ matchUpFormat, sets: matchUp.score.sets, matchUp });
+    expect(enteredSets(reopened)).toEqual(enteredSets(model));
+    expect(scoreString(reopened)).toBe('6-4 3-4(0) [10-8]');
+  });
+
   it('a retirement keeps its part-score and the reason, on the side that retired', () => {
     const target = scoringTarget();
     let model = typed(createScoreEntryModel(), [6, 4], [2, 1]);

@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { finalSetGoverns, unlevelDeciderRefusal } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { timedSetWinningSide, tiebreakSetCeiling } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
@@ -57,9 +58,7 @@ function validateSet(
   const maxSetScore = Math.max(side1Score ?? 0, side2Score ?? 0);
   const hasTiebreak = side1TiebreakScore ?? side2TiebreakScore;
 
-  const { finalSetFormat, setFormat } = matchUpScoringFormat;
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
-  const setValues = isFinalSet ? finalSetFormat || setFormat : setFormat;
+  const setValues = governingSetFormat(matchUpScoringFormat, setNumber, isFinalSet)!;
 
   // An advantage set has no tiebreak to record and is won by two clear games (or its declared `winBy`).
   // This accepted tiebreak points and a one-game margin in `SET1-S:6` — measured 2026-10-02, the
@@ -187,7 +186,9 @@ export function analyzeScore({
   const maxSetsCount = Math.max(...setsWinCounts);
   const maxSetsInstances = instanceCount(setsWinCounts)[maxSetsCount];
   // a match that may finish level (a timed set, an even count of sets: `SET2X-S:6/TB7` 6-3 3-6) completes with no winner
-  const timed = matchUpScoringFormat?.setFormat?.timed || matchUpScoringFormat?.finalSetFormat?.timed;
+  const timed =
+    !matchUpScoringFormat?.numberedSetFormats &&
+    (matchUpScoringFormat?.setFormat?.timed || matchUpScoringFormat?.finalSetFormat?.timed);
 
   // For calculating setsToWin, both bestOf and exactly use the same formula: Math.ceil(N/2)
   // - bestOf: play up to N sets, first to Math.ceil(N/2) wins

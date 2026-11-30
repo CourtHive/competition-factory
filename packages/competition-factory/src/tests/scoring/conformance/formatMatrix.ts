@@ -27,6 +27,10 @@ const TIEBREAK_VARIANTS: MatrixEntry = {
   status: 'conformance',
   cases: ['src/tests/scoring/conformance/tiebreakSetVariants.conformance.test.ts'],
 };
+const NUMBERED_SETS: MatrixEntry = {
+  status: 'conformance',
+  cases: ['src/tests/scoring/conformance/numberedSets.conformance.test.ts'],
+};
 const TIMED_SEGMENTS: MatrixEntry = {
   status: 'conformance',
   cases: ['src/tests/scoring/conformance/timedSegments.conformance.test.ts'],
@@ -130,6 +134,16 @@ export const FORMAT_MATRIX: Record<string, MatrixEntry> = {
   'bestOf | SET | set:tiebreakSet(@RALLY) | final:tiebreakSet(@RALLY) | game:traditional | noClock | knownModifiers':
     TIEBREAK_SETS,
   'bestOf | SET | set:tiebreakSet(noAD) | final:same | game:traditional | noClock | knownModifiers': TIEBREAK_SETS,
+  'bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
+  'bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak)/standard(tiebreak)/timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
+  'bestOf | SET | set:standard(tiebreak) | numbered:tiebreakSet/standard(tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
+  'bestOf | SET | set:timed(G,tiebreak) | numbered:timed(G,tiebreak) | final:same | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
+  'bestOf | SET | set:timed(G,tiebreak) | numbered:standard(tiebreak) | final:same | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
   'bestOf | SET | set:timed(G,@RALLY) | final:same | game:traditional | noClock | knownModifiers': TIMED_SEGMENTS,
   'bestOf | SET | set:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
     TIMED_SEGMENTS,

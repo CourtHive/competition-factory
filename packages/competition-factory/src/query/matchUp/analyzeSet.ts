@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import {
   isTiebreakGamesScore,
   isTiebreakWon,
@@ -54,7 +55,7 @@ export function analyzeSet(params) {
   const setFormat =
     (isDecidingSet && matchUpScoringFormat?.finalSetFormat) ||
     (overtimePeriodGoverns(matchUpScoringFormat, setNumber) && matchUpScoringFormat?.overtimeFormat?.setFormat) ||
-    matchUpScoringFormat?.setFormat;
+    governingSetFormat(matchUpScoringFormat, setNumber);
   if (setFormat?.combinedPointTotal) {
     const analysis = analyzeCombinedPointSet(setObject, setFormat);
     return {

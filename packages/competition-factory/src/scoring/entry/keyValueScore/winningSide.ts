@@ -13,10 +13,7 @@ export function getWinningSide({ analysis, set }) {
   // tiebreak games score with no points is a set whose points are BEING typed, finished when its closer is. The
   // engine records a bare `7-6` (ruling V11) and, since 7.33.0, `checkSetIsComplete` calls it complete — the
   // right answer for a score that arrives whole, and the wrong one for a keystroke in the middle of a tiebreak.
-  const setFormat =
-    isDecidingSet && matchUpScoringFormat?.finalSetFormat
-      ? matchUpScoringFormat.finalSetFormat
-      : matchUpScoringFormat?.setFormat;
+  const setFormat = analysis.setFormat;
   if (!isTiebreakSet && tiebreakEntryOpen(set, setFormat)) return undefined;
 
   const setIsComplete = checkSetIsComplete({

@@ -1,8 +1,9 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 // Format Converter Module
 
 import type { FormatStructure, SetFormatStructure, GameFormatStructure } from '@Types/scoring/types';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
-import { stringify } from '@Helpers/matchUpFormatCode/stringify';
+import { stringify, stringifySet, stringifyGameFormat } from '@Helpers/matchUpFormatCode/stringify';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 
 /**
@@ -29,6 +30,8 @@ export function extractFormatProperties(parsedFormat: any) {
     // Match level
     bestOf,
     exactly,
+
+    ...(parsedFormat.numberedSetFormats && { numberedSetFormats: parsedFormat.numberedSetFormats }),
 
     // Set level
     setThreshold: setFormat?.setTo,
@@ -69,6 +72,14 @@ export function extractFormatProperties(parsedFormat: any) {
 export function getFormatDescription(code: string): string | undefined {
   const parsed = parse(code);
   if (parsed) {
+    if (parsed.numberedSetFormats) {
+      const sections = [`default set ${stringifySet(parsed.setFormat)}`];
+      for (const [number, segment] of Object.entries(parsed.numberedSetFormats))
+        sections.push(`set ${number} ${stringifySet(segment)}`);
+      if (parsed.finalSetFormat) sections.push(`deciding set ${stringifySet(parsed.finalSetFormat)}`);
+      if (parsed.gameFormat) sections.push(`games ${stringifyGameFormat(parsed.gameFormat)}`);
+      return `Best of ${parsed.bestOf} sets, ${sections.join(', ')}`;
+    }
     const props = extractFormatProperties(parsed);
 
     let desc = '';
@@ -147,7 +158,7 @@ export function resolveSetType(
     return 'standard';
   }
 
-  const sf = formatStructure.setFormat;
+  const sf = governingSetFormat(formatStructure, setNumber ?? setsWon[0] + setsWon[1] + 1);
   if (!sf) return 'standard';
 
   if (sf.tiebreakSet) return 'tiebreakOnly';
@@ -243,11 +254,10 @@ export function isLiveDecidingSet(
  */
 export function getPointsToGame(
   formatStructure: FormatStructure,
-  context: { isDecidingSet: boolean; inTiebreak: boolean; isFinalSetTiebreak: boolean },
+  context: { isDecidingSet: boolean; inTiebreak: boolean; isFinalSetTiebreak: boolean; setNumber?: number },
 ): number | undefined {
   const { isDecidingSet, inTiebreak, isFinalSetTiebreak } = context;
-  const sf =
-    isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  const sf = governingSetFormat(formatStructure, context.setNumber, isDecidingSet);
 
   if (sf?.timed) return undefined;
 
