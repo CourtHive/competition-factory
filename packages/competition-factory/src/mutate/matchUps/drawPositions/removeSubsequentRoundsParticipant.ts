@@ -1,3 +1,4 @@
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
 import { rekeySideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
@@ -195,7 +196,7 @@ function removeDrawPosition({
   // arriving opposite the produced exit was moved on without being awarded it (ADVANCED_FROM_UNDECIDED, then a stall).
   const standingExit =
     matchUp.matchUpStatus === BYE
-      ? deriveExitStateFromProvenance(matchUp.sideExitProvenance)?.matchUpStatus
+      ? deriveExitStateFromProvenance(storedSideReceipts(matchUp, structureId, drawDefinition))?.matchUpStatus
       : undefined;
 
   matchUp.matchUpStatus =
@@ -288,7 +289,7 @@ function carriedAwardToEmptySeat({ matchUp, positionAssignments, drawDefinition,
     drawDefinition,
     structureId,
   });
-  const entry = carrierSide ? matchUp.sideExitProvenance?.[carrierSide] : undefined;
+  const entry = carrierSide ? storedSideReceipts(matchUp, structureId, drawDefinition)?.[carrierSide] : undefined;
   if (!carriedExitStatus(entry) || isDoubleExit(entry?.previousMatchUpStatus)) return undefined;
   return carrierSide === 1 ? 2 : 1;
 }

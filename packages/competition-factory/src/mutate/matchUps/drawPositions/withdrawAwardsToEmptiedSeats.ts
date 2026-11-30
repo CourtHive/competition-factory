@@ -1,5 +1,5 @@
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
-import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -49,7 +49,7 @@ export function withdrawAwardsToEmptiedSeats({
     if (!seat || !clearedDrawPositions.includes(seat)) continue;
     const stands = awardStands({
       rederived: { matchUpStatus, winningSide },
-      retained: getSideExitProvenance({ matchUp }),
+      retained: storedSideReceipts(matchUp, structureId, drawDefinition),
       targetMatchUp: matchUp,
       positionAssignments,
       drawDefinition,

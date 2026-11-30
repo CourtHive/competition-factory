@@ -2,7 +2,7 @@ import { holdsReasons } from '../reasons';
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { ownByeChain, sourceSeatFrame, unfillableByeChain, walkChain } from './byeChain';
 import { landingLoserLink, type LandingService } from './landingLoserLink';
-import { producedTarget, producedTargetReason } from './producedTarget';
+import { plannedWinnerReceipt, producedTarget, producedTargetReason } from './producedTarget';
 import { pendingConvergence } from './pendingConvergence';
 import { SINGLE_EXITS, indexed } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
@@ -95,11 +95,12 @@ export function producedConvergedReason(
     return undefined;
   const matchUpStatus = collapseDoubleExitStatus([write.matchUpStatus, landing.matchUpStatus]);
   if (matchUpStatus !== converged.matchUpStatus) return undefined;
-  const provenance = buildSideExitProvenance({
+  const arriving = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
     sourceMatchUpId: request.matchUpId,
     sourceSideNumber: target.fedSide,
   });
+  const provenance = plannedWinnerReceipt(view, arriving, landing, source, target.fedSide);
   const reentry = landingReentry(view, context, { landing, matchUpStatus, provenance, pending });
   if (!reentry) return undefined;
   const planned = { own, pending, landing, fedSide: target.fedSide, matchUpStatus, provenance, reentry };

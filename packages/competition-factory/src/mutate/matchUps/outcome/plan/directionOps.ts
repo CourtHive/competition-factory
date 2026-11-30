@@ -1,3 +1,5 @@
+import type { HydratedMatchUp } from '@Types/hydrated';
+import { plannedWinnerReceipt } from './producedTarget';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import {
   accountsForAssignment,
@@ -54,7 +56,7 @@ export function winnerPlacementOps(
   if (!winner || !position || !target) return [];
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
   const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
-  if (award) return pendingProducedArrivalOps(write, award);
+  if (award) return pendingProducedArrivalOps(view, write, award);
   const standing = route === 'winner' ? standingWinnerAward(view, write) : undefined;
   if (standing) return standingWinnerAwardOps(standing);
   const replaced = changesWinner(view, route, write)
@@ -270,6 +272,7 @@ function standingWinnerAwardOps({
 
 /** C19: applyPositionToMatchUp's award, source origin, placement and advanceIntoWinnerMatchUp. */
 function pendingProducedArrivalOps(
+  view: OutcomeView,
   write: MatchUpWrite,
   {
     entry,
@@ -280,11 +283,12 @@ function pendingProducedArrivalOps(
     sourceMatchUpId,
   }: NonNullable<ReturnType<typeof pendingProducedArrival>>,
 ): OutcomeOp[] {
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus,
     sourceMatchUpId,
     sourceSideNumber: side,
   });
+  const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
   return [
     {
       op: 'setMatchUpResult',
@@ -424,15 +428,29 @@ export function linkedWinnerStamp(view: OutcomeView, placed: OutcomeOp[]): Outco
     : [];
 }
 
-function placementWrites(path: PlacementClaim[], sourceId?: string): OutcomeOp[] {
+function placementWrites(view: OutcomeView, path: PlacementClaim[], source?: HydratedMatchUp): OutcomeOp[] | undefined {
   const ops: OutcomeOp[] = [];
   for (const step of path) {
     if (!step.announce) continue;
     const { match, position, positions, awardedSide } = step;
-    const origin: SideExitProvenance | undefined =
-      awardedSide && positions.length === 1 && sourceId && step === path[0]
-        ? { [awardedSide]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: sourceId } }
-        : undefined;
+    let origin: SideExitProvenance | undefined;
+    if (awardedSide && positions.length === 1 && source && step === path[0]) {
+      // This placement has already resolved the lone draw position's receiving side. Its feeder
+      // certifies the stored key; an unsupported placement is left to the recorded direction path.
+      const receiver = {
+        ...match,
+        drawPositions: positions,
+        sides: [{ drawPosition: position, sideNumber: awardedSide }],
+      };
+      origin = plannedWinnerReceipt(
+        view,
+        { [awardedSide]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: source.matchUpId } },
+        receiver,
+        source,
+        awardedSide,
+      );
+      if (!origin || Object.hasOwn(origin, awardedSide)) return undefined;
+    }
     ops.push(
       {
         op: 'setMatchUpDrawPositions',
@@ -543,10 +561,8 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const protectedCount = [...win, ...loss].filter((step) => step.awardedSide).length;
   if (!protectedCount || protectedCount > 2) return undefined;
   const assignment = arrivalOps(view, entrant);
-  return [
-    ...placementWrites(win, source.matchUpId),
-    ...assignment,
-    ...placementWrites(loss),
-    ...arrivalReturnOps(assignment),
-  ];
+  const winnerWrites = placementWrites(view, win, source);
+  const loserWrites = placementWrites(view, loss);
+  if (!winnerWrites || !loserWrites) return undefined;
+  return [...winnerWrites, ...assignment, ...loserWrites, ...arrivalReturnOps(assignment)];
 }

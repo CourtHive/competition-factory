@@ -329,10 +329,11 @@ function retainedRelayReservation(
   const geometry = args.rebuild([...ops, ...earlyReleasedLandings(reannounced), reserved], args.route);
   const side = sideOf(geometry && indexed(geometry.view, onward.matchUpId), held);
   if (!side) return undefined;
-  const [foreign] = Object.values(copy.kept.provenance);
+  // The re-derived receipt already carries its verified incoming edge. Its current side may move
+  // as the reservation is seated; retaining the edge preserves the same arrival across that move.
   return {
     target,
-    onward: { matchUpId: onward.matchUpId, drawPositions, provenance: { [side]: foreign } },
+    onward: { matchUpId: onward.matchUpId, drawPositions, provenance: copy.kept.provenance },
   };
 }
 

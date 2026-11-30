@@ -147,22 +147,17 @@ export function propagateUnfillableLoserBye({
     const pending = !!pendingExit && !matchUp?.winningSide;
     if (!pending && (!matchUp?.winningSide || !isExit(matchUp.matchUpStatus))) return undefined;
 
-    const provenance = getSideExitProvenance({ matchUp }) ?? {};
-    const exitingSides = ([1, 2] as const).filter((sideNumber) => carriedExitStatus(provenance[sideNumber]));
-
-    /**
-     * EXACTLY ONE side may carry an exit. Two is a convergence — nobody wins it and
-     * `progressExitStatus` RULE 4 owns that state — and zero means a referee recorded this exit
-     * directly, where the loser is a real person who did not appear and the loser link should carry
-     * them.
-     */
-    if (exitingSides.length !== 1) return undefined;
-    // and the exited side must be the side that LOST, or this matchUp's loser is a real participant
-    if (!pending && matchUp?.winningSide === exitingSides[0]) return undefined;
+    const stored = getSideExitProvenance({ matchUp });
+    // A played exit has no receipt. A convergence has more than one. Neither can owe this BYE.
+    if (!stored || Object.values(stored).filter((entry) => !!carriedExitStatus(entry)).length !== 1) return undefined;
   }
 
   const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
   const inContextMatchUp = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
+  if (matchUp?.matchUpStatus !== BYE) {
+    const side = ([1, 2] as const).find((side) => carriedExitStatus(inContextMatchUp?.sideExitProvenance?.[side]));
+    if (!side || matchUp?.winningSide === side) return undefined;
+  }
   const targetData = positionTargets({ inContextDrawMatchUps, drawDefinition, matchUpId });
   if (targetData.error) return decorateResult({ result: targetData, stack: 'propagateUnfillableLoserBye' });
   const {

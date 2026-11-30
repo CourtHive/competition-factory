@@ -1,3 +1,4 @@
+import { winnerFeederSide } from '@Helpers/drawTopology/feederReceipts';
 import { setSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -87,7 +88,9 @@ function provenanceCandidates(matchUpsMap: MatchUpsMap) {
     if (matchUp.winningSide || completedStatuses.has(matchUp.matchUpStatus ?? '') || checkScoreHasValue({ matchUp }))
       return false;
     const sides = Object.keys(matchUp.sideExitProvenance ?? {});
-    return sides.length === 1 && !!carriedExitStatus(matchUp.sideExitProvenance?.[sides[0]]);
+    return (
+      sides.length === 1 && ['1', '2'].includes(sides[0]) && !!carriedExitStatus(matchUp.sideExitProvenance?.[sides[0]])
+    );
   });
 }
 
@@ -116,7 +119,7 @@ export function findMisplacedProvenance({
     const feeder = feederReached(entry.sourceMatchUpId, target, byId);
     const index = feeders.findIndex((candidate) => candidate.matchUpId === feeder?.matchUpId);
     if (index === -1) continue;
-    const expected = feederSide(target, feeders[index], feeders[1 - index], index);
+    const expected = winnerFeederSide(target, feeders[index], feeders[1 - index], index);
     if (!expected || expected === current) continue;
     misplaced.push({ stored, expected, entry });
   }
@@ -132,17 +135,4 @@ function feederReached(sourceMatchUpId: string, target: HydratedMatchUp, byId: M
     current = current.winnerMatchUpId ? byId.get(current.winnerMatchUpId) : undefined;
   }
   return undefined;
-}
-
-/** the side a feeder's seat occupies as the target's seats now read */
-function feederSide(target: HydratedMatchUp, feeder: HydratedMatchUp, other: HydratedMatchUp, index: number) {
-  const seatedFrom = (source: HydratedMatchUp) => {
-    const positions = new Set(source.drawPositions ?? []);
-    return target.sides?.find((side) => side?.drawPosition && positions.has(side.drawPosition))?.sideNumber;
-  };
-  const own = seatedFrom(feeder);
-  if (own === 1 || own === 2) return own;
-  const opposite = seatedFrom(other);
-  if (opposite === 1 || opposite === 2) return 3 - opposite;
-  return index + 1;
 }

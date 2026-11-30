@@ -1,3 +1,4 @@
+import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { addNotice, DEFERRED_PAYLOAD, getTopics, markModified } from '@Global/state/globalState';
 import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { UNANNOUNCED_WRITE, UNNAMED_TOURNAMENT } from '@Global/state/noticeIdentity';
@@ -118,6 +119,10 @@ export function applyTemporalPhases(
   const source = stored.get(phases.result.matchUpId);
   const destination = phases.arrival && stored.get(phases.arrival.matchUpId);
   if (!source || (phases.arrival && !destination)) return { error: INVALID_VALUES };
+  if (args.force !== true) {
+    const refusal = unmigratedProvenanceRefusal(source) ?? unmigratedProvenanceRefusal(destination);
+    if (refusal) return refusal;
+  }
   const tournamentId = tournamentRecord?.tournamentId;
   const result = applyOutcomeOps(drawDefinition, [{ ...phases.result, stampsScoredTime: false }], undefined, {
     phase: 'ordinary-result',
@@ -191,7 +196,10 @@ export function applyOwnedPlan({
     return matchUp ? [matchUp] : [];
   });
   if (cleanupTargets.length !== cleanup.length) return { error: INVALID_VALUES };
-  const applied = applyOutcomeOps(drawDefinition, completedOps, undefined, { bindResultInputs: true });
+  const applied = applyOutcomeOps(drawDefinition, completedOps, undefined, {
+    bindResultInputs: true,
+    refuseUnmigrated: args.force !== true,
+  });
   if (applied.error) return { error: INVALID_VALUES, info: applied.error };
 
   const tournamentId = tournamentRecord?.tournamentId;

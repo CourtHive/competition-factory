@@ -28,7 +28,7 @@ import { ErrorType, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConsta
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { ResultType } from '@Types/factoryTypes';
-import { MatchUp } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
 
 /**
  * Removes the participant (or BYE) at a drawPosition, optionally withdrawing the entry and replacing it with a BYE.
@@ -99,7 +99,7 @@ export function removeAssignment(params): ResultType & { participantId?: string 
 
   // the exits the removal re-derives keep only the reasons that still describe them, settled once it is complete
   const { result, reduced } = collectReducedExits(() => clearAndReplace(params, stack));
-  if (!result.error) settleReducedExitReasons(reduced);
+  if (!result.error) settleReducedExitReasons(reduced, params.drawDefinition);
   return result;
 }
 
@@ -107,8 +107,8 @@ export function removeAssignment(params): ResultType & { participantId?: string 
  * The withdrawn side's reason goes with its exit. Each matchUp here was announced by the removal that re-derived it,
  * in this call and by reference, so its notice carries what is settled here and its stamp is already taken.
  */
-function settleReducedExitReasons(reduced: MatchUp[]) {
-  for (const matchUp of new Set<MatchUp>(reduced)) dropWithdrawnExitReasons(matchUp);
+function settleReducedExitReasons(reduced: MatchUp[], drawDefinition?: DrawDefinition) {
+  for (const matchUp of new Set<MatchUp>(reduced)) dropWithdrawnExitReasons(matchUp, drawDefinition);
 }
 
 function clearAndReplace(params, stack: string): ResultType & { participantId?: string } {

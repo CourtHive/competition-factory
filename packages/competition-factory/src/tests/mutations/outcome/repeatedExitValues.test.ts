@@ -1,3 +1,4 @@
+import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { readFileSync } from 'node:fs';
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -182,17 +183,19 @@ it.each(['JSON null', 'own undefined', 'absent'] as const)(
     const west = call.prepared.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'West');
     const farther = (matchUpsOf(west) ?? []).find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
     const provenance = farther.sideExitProvenance!;
-    expect(provenance[1]?.matchUpStatus).toBe(DEFAULTED);
-    expect(provenance[2]?.previousMatchUpStatus).toBe(WALKOVER);
-    const kept = structuredClone(provenance[2]);
-    if (slot === 'absent') delete provenance[1];
-    else Object.assign(provenance, { 1: slot === 'JSON null' ? null : undefined });
+    const first = storedReceiptKey(call.prepared, farther, 1);
+    const second = storedReceiptKey(call.prepared, farther, 2);
+    expect(provenance[first]?.matchUpStatus).toBe(DEFAULTED);
+    expect(provenance[second]?.previousMatchUpStatus).toBe(WALKOVER);
+    const kept = structuredClone(provenance[second]);
+    if (slot === 'absent') delete provenance[first];
+    else Object.assign(provenance, { [first]: slot === 'JSON null' ? null : undefined });
     const reference = compare(call, true);
     expect(reference.notices).toHaveLength(3);
     const after = JSON.parse(reference.record) as typeof call.prepared;
     const stored = after
       .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
       .find((m) => m.matchUpId === farther.matchUpId);
-    expect(stored?.sideExitProvenance?.[2]).toEqual(kept);
+    expect(stored?.sideExitProvenance?.[second]).toEqual(kept);
   },
 );

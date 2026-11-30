@@ -1,5 +1,8 @@
 import {
   callStatusReasons,
+  dropUndescribedStatusReasons,
+  dropWithdrawnExitReasons,
+  getSideStatusCode,
   readStatusReasonsInput,
   writeStatusReasons,
 } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -9,7 +12,16 @@ import { holdsReasons } from '@Mutate/matchUps/outcome/reasons';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { ABANDONED, COMPLETED, DEFAULTED, DOUBLE_WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
+import {
+  ABANDONED,
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 
 describe('an outcome submits its reasons keyed, and the shape is checked before anything is written', () => {
@@ -92,4 +104,27 @@ describe('the helpers around the keyed reasons', () => {
     expect(keyedStatusCodes({ matchUpStatus: ABANDONED, reasonCode: 'OA' })).toEqual({ matchUpStatusCode: 'OA' });
     expect(keyedStatusCodes({ matchUpStatus: RETIRED, winningSide: 1 })).toBeUndefined();
   });
+});
+
+it('reads reasons only for a specified side and retains only the standing exit across a BYE', () => {
+  const match: MatchUp = {
+    matchUpId: 'receiving',
+    matchUpStatus: BYE,
+    sideStatusCodes: { 1: 'W1', 2: 'DM' },
+    sideExitProvenance: {
+      1: { sourceMatchUpId: 'origin', matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER },
+    },
+  };
+  expect(getSideStatusCode({ matchUp: match, sideNumber: 1 })).toBe('W1');
+  expect(getSideStatusCode({ matchUp: match, sideNumber: 2 })).toBe('DM');
+  expect(getSideStatusCode({ matchUp: match, sideNumber: 3 })).toBeUndefined();
+  expect(getSideStatusCode({ matchUp: match })).toBeUndefined();
+  dropWithdrawnExitReasons(match);
+  expect(match.sideStatusCodes).toEqual({ 1: 'W1' });
+  delete match.sideExitProvenance;
+  dropWithdrawnExitReasons(match);
+  expect(match.sideStatusCodes).toBeUndefined();
+  const before = structuredClone(match);
+  dropUndescribedStatusReasons(match);
+  expect(match).toEqual(before);
 });

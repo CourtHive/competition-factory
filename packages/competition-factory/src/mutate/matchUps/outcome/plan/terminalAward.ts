@@ -1,3 +1,4 @@
+import { plannedWinnerReceipt } from './producedTarget';
 import { holdsReasons } from '../reasons';
 import { blankScore, CLEAR_SCORE, indexed, scoreless, sideOf, structureStamps, unplaced } from './planShared';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
@@ -9,7 +10,6 @@ import { resultOps } from './resultOps';
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpWrite, PlanArgs, RebuildView } from '../types';
-import type { SideExitProvenance } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -52,10 +52,19 @@ function terminalMainAward(
     stampsScoredTime: false,
     retainedExitPlanned: true,
   };
-  const provenance: SideExitProvenance = {
-    ...main.sideExitProvenance,
-    [side]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: args.request.matchUpId },
-  };
+  if (!placed) return undefined;
+  const receiver = indexed(placed.view, main.matchUpId);
+  const feeder = indexed(placed.view, args.request.matchUpId);
+  const retained = plannedWinnerReceipt(placed.view, { [3 - side]: kept[1] }, receiver, origin, 3 - side);
+  const arrival = plannedWinnerReceipt(
+    placed.view,
+    { [side]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: args.request.matchUpId } },
+    receiver,
+    feeder,
+    side,
+  );
+  if (!retained || !arrival || retained[3 - side] || arrival[side]) return undefined;
+  const provenance = { ...retained, ...arrival };
   return { result, provenance };
 }
 
@@ -180,7 +189,8 @@ export function retainedCarriedAwardOps(
   if (!side || carrier?.participantId !== award.participantId || empty?.drawPosition !== award.reservedDrawPosition)
     return undefined;
   if (empty.participantId !== arrival?.participantId || empty.bye || empty.qualifier) return undefined;
-  const [entry] = Object.values(award.provenance);
+  const [key] = Object.keys(award.provenance);
+  if (!key?.startsWith('["')) return undefined;
   const result: Extract<OutcomeOp, { op: 'setMatchUpResult' }> = {
     op: 'setMatchUpResult',
     matchUpId: award.matchUpId,
@@ -194,7 +204,7 @@ export function retainedCarriedAwardOps(
   };
   return [
     reserve,
-    { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: { [side]: entry } },
+    { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: award.provenance },
     result,
     ...(arrival ? [] : [{ ...result, announcedAs: 'advanceWinner' as const }]),
   ];

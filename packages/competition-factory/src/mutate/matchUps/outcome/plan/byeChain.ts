@@ -1,3 +1,5 @@
+import { plannedWinnerReceipt } from './producedTarget';
+import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { holdsReasons } from '../reasons';
 import { buildCarriedExitProvenance, buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus, arrivedByResult, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
@@ -193,11 +195,15 @@ function displacedByeOps(working: WorkingView, holders: MatchUp[], seat: Seat, n
     });
     if (side !== 1 && side !== 2) return [];
     const provenance = getSideExitProvenance({ matchUp: held });
-    if (!carriedExitStatus(provenance?.[side])) return [];
+    const receiver = working.inContextDrawMatchUps.find((entry) => entry.matchUpId === held.matchUpId);
+    if (!provenance || !receiver) return [];
+    const own = currentReceiptKey(held, receiver, working.drawDefinition, side);
+    if (!own || !carriedExitStatus(provenance[own])) return [];
     const kept = { ...provenance };
-    delete kept[side];
-    const other = kept[3 - side];
-    if (other?.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete kept[3 - side];
+    delete kept[own];
+    const opposite = currentReceiptKey(held, receiver, working.drawDefinition, 3 - side);
+    const other = opposite && kept[opposite];
+    if (opposite && other && other.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete kept[opposite];
     return [
       {
         op: 'setSideExitProvenance',
@@ -235,7 +241,7 @@ function displacedByeLineUps(working: WorkingView, seat: Seat, named: boolean): 
 
 function byeResultOps(entry: MatchUp, quiet: { announcesEvent?: false }): OutcomeOp[] {
   const provenance = getSideExitProvenance({ matchUp: entry });
-  const arrivals = ([1, 2] as const).filter((side) => arrivedByResult(provenance?.[side]));
+  const arrivals = Object.keys(provenance ?? {}).filter((key) => arrivedByResult(provenance?.[key]));
   const kept = { ...provenance };
   for (const side of arrivals) delete kept[side];
   return [
@@ -481,7 +487,13 @@ type DoubleExitSeats = {
   heldLoser?: HeldLoser;
   /** the held exit carried on past the unfillable seat's BYE: the matchUp it lands in and the position's advance there,
    * which v1 makes after the produced exit (S7) */
-  heldBeyond?: { matchUpId: string; arrivalSide: 1 | 2; advanceOps: OutcomeOp[] };
+  heldBeyond?: {
+    matchUpId: string;
+    feederId: string;
+    arrivalSide: 1 | 2;
+    receiver: HydratedMatchUp;
+    advanceOps: OutcomeOp[];
+  };
 };
 
 type HeldLoser = {
@@ -500,6 +512,7 @@ type HeldLoser = {
 type HeldAward = { next?: { matchUpId: string; drawPositions: number[] } };
 
 type ProducedLoser = {
+  directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   matchUpId: string;
   /** the loser matchUp's structure, which v1's score write there stamps */
   structureId: string;
@@ -967,7 +980,7 @@ function heldBeyond(
   held: HeldLoser,
   unfillable: ByeChain,
   drawPosition: number,
-): { matchUpId: string; arrivalSide: 1 | 2 } | undefined {
+): Omit<NonNullable<DoubleExitSeats['heldBeyond']>, 'advanceOps'> | undefined {
   const landing = indexed(view, held.onward?.matchUpId);
   const beyond = indexed(view, unfillable.onward?.matchUpId);
   // the landing in the structure's last round: no measured call reaches it (S7), v1's
@@ -982,18 +995,40 @@ function heldBeyond(
   if (!positions.includes(drawPosition) || positions.length > 2) return undefined;
   const fedFrom = (2 - ((landing.roundPosition ?? 0) % 2)) as 1 | 2;
   const arrivalSide = positions.length === 2 ? lowerFirst(positions, drawPosition) : fedFrom;
-  return heldLanding(view, landing, beyond, arrivalSide) ? { matchUpId: beyond.matchUpId, arrivalSide } : undefined;
+  if (!heldLanding(view, landing, beyond, arrivalSide)) return undefined;
+  // The advance is committed before this receipt. The remaining position can change sides when its partner arrives.
+  const receiver = {
+    ...beyond,
+    drawPositions: positions,
+    sides: positions.flatMap((position) =>
+      position
+        ? [{ drawPosition: position, sideNumber: position === drawPosition ? arrivalSide : 3 - arrivalSide }]
+        : [],
+    ),
+  };
+  return { matchUpId: beyond.matchUpId, feederId: landing.matchUpId, arrivalSide, receiver };
 }
 
 /** the held exit written where it lands past the unfillable seat's BYE: pending, its origin on the arrival side */
-function heldBeyondOps(frame: SeatFrame, beyond: { matchUpId: string; arrivalSide: 1 | 2 }): OutcomeOp[] {
+function heldBeyondOps(
+  view: OutcomeView,
+  frame: SeatFrame,
+  beyond: NonNullable<DoubleExitSeats['heldBeyond']>,
+): OutcomeOp[] {
   const status = frame.cascadeStatus;
-  const provenance = buildCarriedExitProvenance({
+  const built = buildCarriedExitProvenance({
     ...frame.lineage,
     matchUpStatus: status,
     exitingSideNumber: beyond.arrivalSide,
   });
   const { matchUpId } = beyond;
+  const provenance = plannedWinnerReceipt(
+    view,
+    built,
+    beyond.receiver,
+    indexed(view, beyond.feederId),
+    beyond.arrivalSide,
+  );
   return [
     {
       op: 'setMatchUpResult',
@@ -1010,7 +1045,7 @@ function heldBeyondOps(frame: SeatFrame, beyond: { matchUpId: string; arrivalSid
 }
 
 /** the exit recorded on the BYE matchUps and carried on, as v1 writes them, the loser matchUp first */
-function heldLoserOps(frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
+function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
   const status = frame.cascadeStatus;
   const entry = (exitingSideNumber: 1 | 2) =>
     buildCarriedExitProvenance({
@@ -1019,13 +1054,18 @@ function heldLoserOps(frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
       exitingSideNumber,
     });
   const blank = toBePlayed.score;
+  let previousFeederId: string | undefined;
   const write = (
     matchUpId: string,
     matchUpStatus: MatchUpStatusUnion,
     side: 1 | 2,
     awarded?: HeldAward,
   ): OutcomeOp[] => {
-    const provenance = entry(side);
+    const built = entry(side);
+    const provenance = previousFeederId
+      ? plannedWinnerReceipt(view, built, indexed(view, matchUpId), indexed(view, previousFeederId), side)
+      : keyDirectLoserReceipt(built, view.targets.directLoserSeat, matchUpId, side);
+    previousFeederId = matchUpId;
     return [
       {
         op: 'setMatchUpResult',
@@ -1101,6 +1141,7 @@ export function producedLoser(view: OutcomeView): ProducedLoser | undefined {
   // nothing advances (S7)
   if (!seatSide || (!onward && (loserMatchUp.winnerMatchUpId || opposite.length !== 1))) return undefined;
   const produced: ProducedLoser = {
+    directLoserSeat: targets.directLoserSeat,
     matchUpId: loserMatchUp.matchUpId,
     structureId: loserMatchUp.structureId,
     seatSide,
@@ -1127,11 +1168,12 @@ export function producedLoserOps(
   produced: ProducedLoser,
 ): OutcomeOp[] {
   const matchUpStatus = frame.cascadeStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: frame.lineage.previousMatchUpStatus,
     sourceMatchUpId: frame.lineage.sourceMatchUpId,
     sourceSideNumber: produced.seatSide,
   });
+  const provenance = keyDirectLoserReceipt(built, produced.directLoserSeat, produced.matchUpId, produced.seatSide);
   return [
     ...(produced.beyond ? [...produced.beyond.assigns, ...produced.beyond.writes] : []),
     {
@@ -1185,12 +1227,12 @@ export function doubleExitSeatOps(
     targetMatchUpId: entry?.matchUpId,
     ops: [
       ...(produced ? producedLoserOps(frame, produced) : []),
-      ...(held ? heldLoserOps(frame, held) : []),
+      ...(held ? heldLoserOps(view, frame, held) : []),
       ...(own ? [...own.assigns, ...own.writes] : []),
       ...(unfillable ? [...unfillable.assigns, ...unfillable.writes] : []),
     ],
     after: [
-      ...(seats.heldBeyond ? [...seats.heldBeyond.advanceOps, ...heldBeyondOps(frame, seats.heldBeyond)] : []),
+      ...(seats.heldBeyond ? [...seats.heldBeyond.advanceOps, ...heldBeyondOps(view, frame, seats.heldBeyond)] : []),
       ...(seats.after ?? []),
     ],
   };

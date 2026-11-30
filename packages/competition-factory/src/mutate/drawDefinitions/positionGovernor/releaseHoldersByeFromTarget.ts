@@ -1,5 +1,6 @@
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
-import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -61,13 +62,14 @@ export function releaseHoldersByeFromTarget({
     matchUp: stored,
     drawDefinition,
   });
-  const provenance = { ...getSideExitProvenance({ matchUp: stored }) };
-  const arrival = provenance[arrivalSideNumber];
-  if (arrival?.matchUpStatus === BYE && !carriedExitStatus(arrival)) delete provenance[arrivalSideNumber];
+  const provenance = { ...stored.sideExitProvenance };
+  const key = currentReceiptKey(stored, nextWinnerMatchUp, drawDefinition, arrivalSideNumber);
+  const arrival = key && provenance[key];
+  if (key && arrival && arrival.matchUpStatus === BYE && !carriedExitStatus(arrival)) delete provenance[key];
   clearSideExitProvenance(stored);
   if (Object.keys(provenance).length) setSideExitProvenance({ matchUp: stored, provenance });
   // what the other side left: a pending exit, or nothing
-  const derived = deriveExitStateFromProvenance(getSideExitProvenance({ matchUp: stored }));
+  const derived = deriveExitStateFromProvenance(currentSideReceipts(stored, nextWinnerMatchUp, drawDefinition));
   stored.matchUpStatus = derived?.matchUpStatus ?? TO_BE_PLAYED;
   delete stored.winningSide;
   // AND WHOEVER PASSED THAT BYE COMES BACK WITH IT, as for any BYE position released from a matchUp

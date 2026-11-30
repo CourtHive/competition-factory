@@ -1,9 +1,10 @@
-import { carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { nonDirectingMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { isDoubleExit } from '@Validators/isExit';
 
 // types and constants
-import { MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import {
   ABANDONED,
@@ -209,12 +210,16 @@ function keepOnly(matchUp: MatchUp, kept: StatusReasons): void {
  * Applied wherever a write touches a matchUp, at its `updatedAt` stamp: in v1 at the notice stamp, in v2 at the
  * reducer's stamp fold.
  */
-export function dropStaleStatusReasons(matchUp?: MatchUp | null): void {
+export function dropStaleStatusReasons(
+  matchUp?: MatchUp | null,
+  drawDefinition?: DrawDefinition,
+  structureId?: string,
+): void {
   if (!matchUp || (!matchUp.matchUpStatusCode && !matchUp.sideStatusCodes)) return;
   if (REASON_STATUSES.has(matchUp.matchUpStatus as string)) return;
   const sideStatusCodes: Record<number, string> = {};
   if (matchUp.matchUpStatus === BYE) {
-    const provenance = getSideExitProvenance({ matchUp });
+    const provenance = storedSideReceipts(matchUp, structureId, drawDefinition);
     for (const sideNumber of [1, 2]) {
       const code = matchUp.sideStatusCodes?.[sideNumber];
       if (code && carriedExitStatus(provenance?.[sideNumber])) sideStatusCodes[sideNumber] = code;
@@ -247,12 +252,17 @@ export function dropUndescribedStatusReasons(matchUp: MatchUp): void {
  * Applied where the re-derived result is written, not at the stamp: a route that passes through an intermediate exit
  * writes the matchUp again from the reasons it holds.
  */
-export function dropWithdrawnExitReasons(matchUp: MatchUp): void {
+export function dropWithdrawnExitReasons(
+  matchUp: MatchUp,
+  drawDefinition?: DrawDefinition,
+  structureId?: string,
+): void {
   if (!matchUp.matchUpStatusCode && !matchUp.sideStatusCodes) return;
   // a removal can leave the matchUp a BYE or undecided by the time it is settled: the stamp's rule holds there
-  if (!REASON_STATUSES.has(matchUp.matchUpStatus as string)) return dropStaleStatusReasons(matchUp);
+  if (!REASON_STATUSES.has(matchUp.matchUpStatus as string))
+    return dropStaleStatusReasons(matchUp, drawDefinition, structureId);
   if (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus)) return dropUndescribedStatusReasons(matchUp);
-  const provenance = getSideExitProvenance({ matchUp });
+  const provenance = storedSideReceipts(matchUp, structureId, drawDefinition);
   const sideStatusCodes: Record<number, string> = {};
   for (const sideNumber of [1, 2]) {
     const code = matchUp.sideStatusCodes?.[sideNumber];
