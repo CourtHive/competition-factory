@@ -354,6 +354,35 @@ it('reconstructs a numbered pending feeder and a structural first-round BYE', ()
   }
 });
 
+it('recovers a pending feeder from its side position and rejects the opposite seat in the same match', () => {
+  const draw = sideOnlyDraw();
+  const [right, final] = draw.structures![0].matchUps!;
+  right.matchUpStatus = 'TO_BE_PLAYED';
+  delete right.winningSide;
+  final.matchUpStatus = 'TO_BE_PLAYED';
+  final.sides = final.sides?.filter((side) => side.sideNumber === 1);
+  const side = right.sides!.find((held) => held.sideNumber === 1)!;
+  Object.assign(side, { drawPosition: 3 });
+  const before = structuredClone(draw);
+  const rebuilt = rebuildDrawDefinition(draw);
+  expect(rebuilt.status).toBe('candidate');
+  if (rebuilt.status === 'candidate') {
+    expect(rebuilt.drawDefinition.structures![0].matchUps![0]).toMatchObject({
+      matchUpId: right.matchUpId,
+      roundPosition: 2,
+      drawPositions: [3, 4],
+    });
+  }
+  expect(draw).toEqual(before);
+
+  Object.assign(side, { drawPosition: 4 });
+  expect(rebuildDrawDefinition(draw)).toMatchObject({
+    status: 'unresolved',
+    reason: 'conflicting-import-positions',
+    matchUpId: right.matchUpId,
+  });
+});
+
 it('exposes an unverified scoring format only when the caller requests import replay', () => {
   const draw = sideOnlyDraw();
   const left = draw.structures![0].matchUps![2];
