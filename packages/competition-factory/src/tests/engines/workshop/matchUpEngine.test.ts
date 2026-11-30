@@ -8,7 +8,7 @@ import { setDevContext } from '@Global/state/globalState';
 import * as globalState from '@Global/state/globalState';
 
 // constants
-import { INVALID_OBJECT, INVALID_TIE_FORMAT, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { INVALID_OBJECT, INVALID_VALUES, METHOD_REMOVED, MISSING_VALUE } from '@Constants/errorConditionConstants';
 
 describe('matchUpEngine', () => {
   beforeEach(() => {
@@ -21,6 +21,13 @@ describe('matchUpEngine', () => {
   });
 
   // ─── Core engine methods ────────────────────────────────────────────
+
+  it('directs callers of the retired tie validator to its replacement', () => {
+    expect(matchUpEngineSync.validateTieFormat({})).toMatchObject({
+      error: METHOD_REMOVED,
+      context: { method: 'validateTieFormat', migration: expect.stringContaining('#engine-and-governor-routes') },
+    });
+  });
 
   it.each([matchUpEngineSync])('throws appropriate errors', async (matchUpEngine) => {
     let result = await matchUpEngine.setState();
@@ -245,12 +252,10 @@ describe('matchUpEngine', () => {
 
     it('does not call setState for rollback when snapshot is falsy', () => {
       setupMatchUp();
-      // validateTieFormat({}) returns INVALID_TIE_FORMAT unmocked too, so the spy check is what proves the
-      // mocked failure is the one being rolled back.
-      const spy = vi.spyOn(scoreGovernor, 'validateTieFormat').mockReturnValueOnce({ error: INVALID_TIE_FORMAT });
-      const result = matchUpEngineSync.validateTieFormat({});
+      const spy = vi.spyOn(scoreGovernor, 'validateScore').mockReturnValueOnce({ error: INVALID_VALUES });
+      const result = matchUpEngineSync.validateScore({});
       expect(spy).toHaveBeenCalled();
-      expect(result?.error).toEqual(INVALID_TIE_FORMAT);
+      expect(result?.error).toEqual(INVALID_VALUES);
       expect(result?.rolledBack).toBe(false);
     });
 
@@ -258,10 +263,10 @@ describe('matchUpEngine', () => {
 
     it('notifies subscribers when result has success and no delay/doNotNotify', () => {
       setupMatchUp();
-      vi.spyOn(scoreGovernor, 'validateTieFormat').mockReturnValueOnce({ success: true });
+      vi.spyOn(scoreGovernor, 'validateScore').mockReturnValueOnce({ success: true });
       const notify = vi.spyOn(notifyModule, 'notifySubscribers');
       const deleteNotices = vi.spyOn(globalState, 'deleteNotices');
-      const result = matchUpEngineSync.validateTieFormat({});
+      const result = matchUpEngineSync.validateScore({});
       expect(result?.success).toBe(true);
       expect(notify).toHaveBeenCalledTimes(1);
       expect(deleteNotices).toHaveBeenCalledTimes(1);
@@ -269,10 +274,10 @@ describe('matchUpEngine', () => {
 
     it('skips notification and deleteNotices when delayNotify is true', () => {
       setupMatchUp();
-      vi.spyOn(scoreGovernor, 'validateTieFormat').mockReturnValueOnce({ success: true });
+      vi.spyOn(scoreGovernor, 'validateScore').mockReturnValueOnce({ success: true });
       const notify = vi.spyOn(notifyModule, 'notifySubscribers');
       const deleteNotices = vi.spyOn(globalState, 'deleteNotices');
-      const result = matchUpEngineSync.validateTieFormat({ delayNotify: true });
+      const result = matchUpEngineSync.validateScore({ delayNotify: true });
       // delayNotify: the notices are kept for the caller to flush later
       expect(result?.success).toBe(true);
       expect(notify).not.toHaveBeenCalled();
@@ -281,10 +286,10 @@ describe('matchUpEngine', () => {
 
     it('skips notification but calls deleteNotices when doNotNotify is true', () => {
       setupMatchUp();
-      vi.spyOn(scoreGovernor, 'validateTieFormat').mockReturnValueOnce({ success: true });
+      vi.spyOn(scoreGovernor, 'validateScore').mockReturnValueOnce({ success: true });
       const notify = vi.spyOn(notifyModule, 'notifySubscribers');
       const deleteNotices = vi.spyOn(globalState, 'deleteNotices');
-      const result = matchUpEngineSync.validateTieFormat({ doNotNotify: true });
+      const result = matchUpEngineSync.validateScore({ doNotNotify: true });
       // doNotNotify: nothing is sent, and the notices are discarded
       expect(result?.success).toBe(true);
       expect(notify).not.toHaveBeenCalled();

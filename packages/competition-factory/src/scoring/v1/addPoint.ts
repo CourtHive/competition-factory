@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * addPoint - Add a point to a matchUp
  *
@@ -132,8 +133,7 @@ export function addPoint(matchUp: MatchUp, options: AddPointOptions, config?: Ad
 
   // Determine the active set format
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, setNumber);
-  const activeSetFormat: SetFormatStructure | undefined =
-    isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  const activeSetFormat: SetFormatStructure | undefined = governingSetFormat(formatStructure, setNumber, isDecidingSet);
   if (!inputLevels(activeSetFormat).point) throw inputLevelError('point');
 
   // Derive the server if not provided, where the set in play derives one (§ 10): none is derived in a
@@ -773,7 +773,7 @@ export function liveSetFormat(matchUp: MatchUp, formatStructure: FormatStructure
     if (set.winningSide === 2) setsWon[1]++;
   }
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, openSetNumber(matchUp.score.sets));
-  return isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  return governingSetFormat(formatStructure, openSetNumber(matchUp.score.sets), isDecidingSet);
 }
 
 /** The service rule of the set the next point lands in. */

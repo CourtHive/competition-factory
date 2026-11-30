@@ -1,3 +1,4 @@
+import { plannedProvenanceRefusal } from './provenanceWrite';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -555,6 +556,7 @@ type Stamped = { updatedAt?: string | Date };
 /** Unknown temporal values belong to the projection cursor, never to stored or hydrated records. */
 export type TemporalProjection = { scoredTimes: Set<string>; updatedAt: Set<string> };
 type FoldContext = {
+  refuseUnmigrated?: boolean;
   stampedBefore?: Set<string>;
   temporal?: TemporalProjection;
   phase?: 'ordinary-result' | 'ordinary-arrival';
@@ -952,7 +954,7 @@ function foldParticipantResults(op: OpOf<'setParticipantResults'>, { groups, str
 
 function foldStamp(
   op: OpOf<'stampUpdatedAt'>,
-  { matchUps, structures }: DrawIndex,
+  { matchUps, structures, structureOf }: DrawIndex,
   drawDefinition: DrawDefinition,
   context: FoldContext,
 ): Folded {
@@ -968,7 +970,7 @@ function foldStamp(
     // as v1's stamp does: the pre-8.0.0 positional codes go from a matchUp the call touches, and so do reasons that no
     // longer describe its result
     dropLegacyStatusCodes(target as MatchUp);
-    dropStaleStatusReasons(target as MatchUp);
+    dropStaleStatusReasons(target as MatchUp, drawDefinition, structureOf.get(op.id));
     flushScoredTime(target as MatchUp, context);
   }
   return {};
@@ -986,6 +988,10 @@ export function applyOutcomeOps(
   effects: Omit<FoldContext, 'stampedBefore'> = {},
 ): Folded {
   const index = indexDraw(drawDefinition);
+  if (effects.refuseUnmigrated !== undefined) {
+    const refusal = plannedProvenanceRefusal(ops, index.matchUps, effects.refuseUnmigrated);
+    if (refusal) return { error: refusal.info };
+  }
   const context: FoldContext = {
     ...effects,
     stampedBefore,

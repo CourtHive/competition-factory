@@ -1,3 +1,4 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { checkHeldByeClaims } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -64,11 +65,12 @@ it('keeps the occupied terminal position opposite a BYE supported by the paired 
 it('relabels the held carry if the terminal seat itself records this source', () => {
   const call = terminalRelabel();
   const { source, terminal } = seats(call.prepared);
+  const key = fixtureFeederKey(call.prepared, terminal, 'loser', 'East', 2, 2);
   terminal.sideExitProvenance = {
-    2: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
+    [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
   };
   const after = seats(compareHeldClaims(call, false));
-  expect(after.terminal.sideExitProvenance?.[2]).toEqual({
+  expect(after.terminal.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     matchUpStatus: WALKOVER,
     previousMatchUpStatus: WALKOVER,

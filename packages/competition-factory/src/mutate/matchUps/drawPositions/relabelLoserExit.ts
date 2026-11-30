@@ -1,3 +1,4 @@
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { removeOnwardLoserPlacements } from '@Mutate/matchUps/drawPositions/removeOnwardLoserPlacements';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
 import { byeSeatsOwedTo } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
@@ -335,9 +336,11 @@ function clearByeHeldCarry(args: RelabelArgs, byeHeld: HydratedMatchUp, loserPar
   const stored = args.matchUpsMap?.drawMatchUps?.find((matchUp: MatchUp) => matchUp.matchUpId === byeHeld.matchUpId);
   const side = byeHeld.sides?.find((candidate) => candidate?.participantId === loserParticipantId)?.sideNumber;
   const provenance = stored?.sideExitProvenance;
-  if (!stored || !provenance || (side !== 1 && side !== 2) || !provenance[side]) return;
+  if (!stored || !provenance || (side !== 1 && side !== 2)) return;
+  const key = currentReceiptKey(stored, byeHeld, args.drawDefinition, side);
+  if (!key) return;
   const remaining: SideExitProvenance = { ...provenance };
-  delete remaining[side];
+  delete remaining[key];
   setSideExitProvenance({ matchUp: stored, provenance: remaining });
   if (!Object.keys(remaining).length) clearSideExitProvenance(stored);
   modifyMatchUpNotice({
@@ -371,15 +374,16 @@ function relabelByeHeldCarries(args: RelabelArgs, matchUps: HydratedMatchUp[] | 
       (candidate: MatchUp) => candidate.matchUpId === matchUp.matchUpId,
     );
     const side = matchUp.sides?.find((candidate) => candidate?.participantId === loserParticipantId)?.sideNumber;
-    const entry = (side === 1 || side === 2) && stored?.sideExitProvenance?.[side];
+    const key = stored && side && currentReceiptKey(stored, matchUp, args.drawDefinition, side);
+    const entry = key && stored?.sideExitProvenance?.[key];
     // a direct carry records the source's own status twice; anything else (a produced exit) is not this relabel's
-    if (!stored || !entry || entry.matchUpStatus === entered) continue;
+    if (!stored || !key || !entry || entry.matchUpStatus === entered) continue;
     if (entry.previousMatchUpStatus !== entry.matchUpStatus) continue;
     if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) continue;
     setSideExitProvenance({
       provenance: {
         ...stored.sideExitProvenance,
-        [side]: { ...entry, matchUpStatus: entered, previousMatchUpStatus: entered },
+        [key]: { ...entry, matchUpStatus: entered, previousMatchUpStatus: entered },
       },
       matchUp: stored,
     });

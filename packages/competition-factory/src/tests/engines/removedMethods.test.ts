@@ -42,7 +42,14 @@ function loaded() {
   };
 }
 
-const retiredGovernorMethods = ['remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const;
+const retiredGovernorMethods = [
+  'addFinishingRounds',
+  'getParticipantPoints',
+  'getQualityWinPoints',
+  'validateTieFormat',
+  'remapDrawDefinitionMatchUpIds',
+  'validateCollectionDefinition',
+] as const;
 
 describe('the sync engine', () => {
   it.each([
@@ -66,6 +73,13 @@ describe('the sync engine', () => {
   });
 
   it('omits the retired governor exports', () => {
+    expect(governors.drawsGovernor).not.toHaveProperty('addFinishingRounds');
+    expect(governors.rankingGovernor).not.toHaveProperty('getParticipantPoints');
+    expect(governors.rankingGovernor.query).not.toHaveProperty('getParticipantPoints');
+    expect(governors.rankingGovernor).not.toHaveProperty('getQualityWinPoints');
+    expect(governors.rankingGovernor.query).not.toHaveProperty('getQualityWinPoints');
+    expect(governors.scoreGovernor).not.toHaveProperty('validateTieFormat');
+    expect(governors.scoreGovernor.query).not.toHaveProperty('validateTieFormat');
     expect(governors.drawsGovernor).not.toHaveProperty('remapDrawDefinitionMatchUpIds');
     expect(governors.drawsGovernor.mutate).not.toHaveProperty('remapDrawDefinitionMatchUpIds');
     expect(governors.tieFormatGovernor).not.toHaveProperty('validateCollectionDefinition');

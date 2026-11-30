@@ -171,7 +171,7 @@ export function replaceTieMatchUpParticipantId(params: ReplaceTieMatchUpParticip
     collectionId,
   });
 
-  const { writes, notices, effects } = replacementEffects();
+  const { writes, notices, effects } = replacementEffects(drawDefinition);
   writes.push(planFieldWrite(dualMatchUp, 'sides', sides));
   const noticeContext = { tournamentId: tournamentRecord.tournamentId, drawDefinition, event };
   modifyMatchUpNotice({ ...noticeContext, matchUp: dualMatchUp, context: 'ensureSidLineUps' }, effects);

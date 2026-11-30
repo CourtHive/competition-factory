@@ -11,6 +11,8 @@ import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { awardStands } from '@Mutate/matchUps/drawPositions/awardStands';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
+import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -922,7 +924,7 @@ function updateMatchUpStatusAfterRemoval({
     // long-standing reading, which clears the origins and takes the award back
     (initialDrawPositions?.includes(sidePosition)
       ? (sideFedFromPosition({ targetMatchUp, drawPosition: sidePosition, drawDefinition, structureId }) ??
-        sideOfRemovedBye({ targetMatchUp, initialDrawPositions, initialMatchUpStatus }))
+        sideOfRemovedBye({ targetMatchUp, initialDrawPositions, initialMatchUpStatus, structureId, drawDefinition }))
       : undefined) ??
     sideBesideHeldPosition({ targetMatchUp, initialDrawPositions, removedDrawPosition, drawDefinition, structureId });
   // a matchUp holding NO position, from which none was removed, has nothing a clear can take, so it loses no origin
@@ -937,8 +939,9 @@ function updateMatchUpStatusAfterRemoval({
   // relayed in at dp 9; re-scoring `Main|1|5` took dp 9 out, dp 4 crossed to its bracket side 2, and the walkover was
   // kept on side 1 — a pending exit, so the award's advance of dp 4 into `4|1` was never released).
   const clearedSideNow = rekeyed && clearedSideNumber ? 3 - clearedSideNumber : clearedSideNumber;
+  const view = receiptView(targetMatchUp, structureId, drawDefinition);
   const retained = touchedHere
-    ? retainProvenanceBesideRemoval(targetMatchUp.sideExitProvenance, clearedSideNow)
+    ? retainProvenanceBesideRemoval(targetMatchUp, clearedSideNow, view, drawDefinition)
     : targetMatchUp.sideExitProvenance && { ...targetMatchUp.sideExitProvenance };
   clearSideExitProvenance(targetMatchUp);
   if (retained) targetMatchUp.sideExitProvenance = retained;
@@ -960,7 +963,7 @@ function updateMatchUpStatusAfterRemoval({
     targetMatchUp.matchUpStatus = rederived.matchUpStatus;
     targetMatchUp.winningSide = awardStands({
       rederived,
-      retained,
+      retained: currentSideReceipts(targetMatchUp, view, drawDefinition),
       positionAssignments,
       targetMatchUp,
       drawDefinition,
@@ -1063,18 +1066,25 @@ function sideOfRemovedBye({
   initialMatchUpStatus,
   initialDrawPositions,
   targetMatchUp,
+  structureId,
+  drawDefinition,
 }: {
   initialMatchUpStatus?: MatchUpStatusUnion;
   initialDrawPositions?: number[];
   targetMatchUp: MatchUp;
+  structureId: string;
+  drawDefinition: DrawDefinition;
 }): number | undefined {
   if (initialMatchUpStatus !== BYE || initialDrawPositions?.filter(Boolean).length !== 1) return undefined;
-  const byeSides = ([1, 2] as const).filter(
-    (sideNumber) => targetMatchUp.sideExitProvenance?.[sideNumber]?.matchUpStatus === BYE,
+  const provenance = storedSideReceipts(
+    { ...targetMatchUp, drawPositions: initialDrawPositions },
+    structureId,
+    drawDefinition,
   );
+  const byeSides = ([1, 2] as const).filter((sideNumber) => provenance?.[sideNumber]?.matchUpStatus === BYE);
   if (byeSides.length === 1) return byeSides[0];
   const exitSides = ([1, 2] as const).filter((sideNumber) => {
-    const entry = targetMatchUp.sideExitProvenance?.[sideNumber];
+    const entry = provenance?.[sideNumber];
     return !!entry && (isAnyExit(entry.matchUpStatus) || !!carriedExitStatus(entry));
   });
   if (exitSides.length !== 1) return undefined;
@@ -1132,16 +1142,19 @@ function readSidesBefore({ matchUps, drawDefinition, structureId }): SidesBefore
   return sides;
 }
 
-function retainProvenanceBesideRemoval(provenance: any, clearedSideNumber?: number) {
-  if (!provenance) return undefined;
-  if (!clearedSideNumber) return undefined;
-  const retained: any = {};
-  for (const sideNumber of [1, 2]) {
-    const entry = provenance[sideNumber];
-    if (!entry) continue;
-    if (sideNumber !== clearedSideNumber) retained[sideNumber] = { ...entry };
-  }
-  return Object.keys(retained).length ? retained : undefined;
+function retainProvenanceBesideRemoval(
+  matchUp: MatchUp,
+  side: number | undefined,
+  view: HydratedMatchUp | undefined,
+  drawDefinition: DrawDefinition,
+) {
+  const provenance = matchUp.sideExitProvenance;
+  if (!provenance || !side) return undefined;
+  const key = view ? currentReceiptKey(matchUp, view, drawDefinition, side) : String(side);
+  const kept = Object.fromEntries(
+    Object.entries(provenance).filter(([storedKey, entry]) => storedKey !== key && entry),
+  );
+  return Object.keys(kept).length ? kept : undefined;
 }
 
 /**

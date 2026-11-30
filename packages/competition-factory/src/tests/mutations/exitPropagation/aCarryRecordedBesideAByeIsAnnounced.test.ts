@@ -71,5 +71,7 @@ it('the BYE-held matchUp a carry is recorded on is announced in the call that re
   // ...and the matchUp it is written on is announced, carrying the entry
   const notice = announced.find((candidate) => candidate.matchUp?.matchUpId === holder.matchUpId);
   expect(notice).toBeDefined();
-  expect(notice.matchUp.sideExitProvenance?.[2]).toEqual(holder.sideExitProvenance[2]);
+  const feeder = find(drawId, 'East|1|2');
+  const key = JSON.stringify(['loser', feeder.structureId, feeder.matchUpId]);
+  expect(notice.matchUp.sideExitProvenance?.[key]).toEqual(holder.sideExitProvenance[2]);
 });

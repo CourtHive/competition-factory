@@ -486,8 +486,8 @@ It is the per-participant view of exactly the computation `generateRankingList` 
 so the two agree on totals for the same awards and rules:
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
-const { getParticipantPoints } = scaleEngine;
+import { tools } from 'tods-competition-factory';
+const { getParticipantPoints } = tools.rankings;
 
 const { buckets, totalPoints } = getParticipantPoints({
   pointAwards: allAwards,

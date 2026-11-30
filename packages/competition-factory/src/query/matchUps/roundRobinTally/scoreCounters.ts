@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { finalSetGoverns, overtimePeriodGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parseTallyFormat } from './parseTallyFormat';
 import { ensureInt } from '@Tools/ensureInt';
@@ -189,7 +190,7 @@ function formatOf(parsed: Readonly<ParsedFormat> | undefined, setNumber: number)
   if (parsed?.finalSetFormat && finalSetGoverns(parsed, setNumber, setNumber === parsed.bestOf))
     return parsed.finalSetFormat;
   if (overtimePeriodGoverns(parsed, setNumber)) return parsed?.overtimeFormat?.setFormat;
-  return parsed?.setFormat;
+  return governingSetFormat(parsed, setNumber);
 }
 
 function getSetsToWin(bestOfGames) {

@@ -1,4 +1,4 @@
-import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
+import { currentSideReceipts, projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { createHydrationCache, getCachedParticipantLookup, HydrationCache } from './hydrationCache';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -77,6 +77,28 @@ type BuildStructuralIndexArgs = {
 // the context first and the stored matchUp over it, empty values dropped, as hydration does (`addMatchUpContext`)
 const onlyDefined = (obj: object) => definedAttributes(obj, undefined, true, true);
 
+/** Resolve stored seats for a mutation that has only the raw matchUp, restricting the index to this receiver. */
+export function receiptView(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
+  if (!drawDefinition || !Object.keys(matchUp.sideExitProvenance ?? {}).some((key) => key.startsWith('["')))
+    return undefined;
+  const top =
+    structureId &&
+    drawDefinition.structures?.find(
+      (s) => s.structureId === structureId || structuresOf(s)?.some((item) => item.structureId === structureId),
+    );
+  if (structureId && !top) return undefined;
+  return buildStructuralIndex({
+    drawDefinition,
+    structureIds: top ? new Set([top.structureId]) : undefined,
+    matchUpIds: new Set([matchUp.matchUpId]),
+    team: true,
+  }).matchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+}
+
+export function storedSideReceipts(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
+  return currentSideReceipts(matchUp, receiptView(matchUp, structureId, drawDefinition), drawDefinition);
+}
+
 export function buildStructuralIndex({
   tournamentRecord,
   drawDefinition,
@@ -113,9 +135,11 @@ export function buildStructuralIndex({
 const annotatingFormats = new Map<string, boolean>();
 function annotates(matchUpFormat: string): boolean {
   if (!annotatingFormats.has(matchUpFormat)) {
-    const { finalSetFormat, setFormat } = parse(matchUpFormat) ?? {};
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
-    annotatingFormats.set(matchUpFormat, !!(finalSetFormat?.tiebreakSet || setFormat?.tiebreakSet || setFormat?.timed));
+    const { finalSetFormat, setFormat, numberedSetFormats } = parse(matchUpFormat) ?? {};
+    annotatingFormats.set(
+      matchUpFormat,
+      !!(numberedSetFormats ?? finalSetFormat?.tiebreakSet ?? setFormat?.tiebreakSet ?? setFormat?.timed),
+    );
   }
   return !!annotatingFormats.get(matchUpFormat);
 }

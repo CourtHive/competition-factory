@@ -7,7 +7,7 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 99,
+  "candidates": 97,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
@@ -35,7 +35,6 @@
     "getMatchUpUpset",
     "getMaxEntryPosition",
     "getMaxSetScore",
-    "getParticipantPoints",
     "getRoundMatchUps",
     "getScaleValues",
     "getSeasonAdvancement",
@@ -68,8 +67,7 @@
     "validatePlayoffGroups",
     "validateScore",
     "validateSeason",
-    "validateStatusTransition",
-    "validateTieFormat"
+    "validateStatusTransition"
   ],
   "excluded": {
     "allCompetitionMatchUps": {
@@ -253,7 +251,6 @@
     "getMatchUpUpset": "tools.matchUps.getMatchUpUpset",
     "getMaxEntryPosition": "tools.entries.getMaxEntryPosition",
     "getMaxSetScore": "tools.scoring.getMaxSetScore",
-    "getParticipantPoints": "tools.rankings.getParticipantPoints",
     "getRoundMatchUps": "tools.matchUps.getRoundMatchUps",
     "getScaleValues": "tools.rankings.getScaleValues",
     "getSeasonAdvancement": "tools.seasons.getSeasonAdvancement",
@@ -285,8 +282,7 @@
     "validatePlayoffGroups": "tools.draws.validatePlayoffGroups",
     "validateScore": "tools.scoring.validateScore",
     "validateSeason": "tools.seasons.validateSeason",
-    "validateStatusTransition": "tools.sanctioning.validateStatusTransition",
-    "validateTieFormat": "tools.formats.validateTieFormat"
+    "validateStatusTransition": "tools.sanctioning.validateStatusTransition"
   },
   "unexposed": {
     "parseScoreString": "tools.scoring.parseScoreString is a different reader (positional, strict-capable); its default answers as the governor function does"

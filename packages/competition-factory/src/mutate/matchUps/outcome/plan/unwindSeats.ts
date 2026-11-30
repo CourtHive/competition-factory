@@ -1,3 +1,4 @@
+import { plannedWinnerReceipt } from './producedTarget';
 import { holdsReasons } from '../reasons';
 import { blankScore, indexed, positionsOf, scoreless, seatKey, sideOf, undecided, unwoundClean } from './planShared';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
@@ -63,7 +64,7 @@ export function convergedChain(
     if (holdsReasons(matchUp)) return undefined;
     const provenance = matchUp.sideExitProvenance ?? {};
     const sides = ([1, 2] as const).filter((side) => provenance[side]);
-    const previousId = previous.matchUpId;
+    const previousId: string = previous.matchUpId;
     const withdrawnSide = sides.find((side) => provenance[side]?.sourceMatchUpId === previousId);
     if (!withdrawnSide || !carriedExitStatus(provenance[withdrawnSide])) return undefined;
     const [keptSide, ...keptMore] = sides.filter((side) => side !== withdrawnSide);
@@ -77,8 +78,12 @@ export function convergedChain(
     // re-derives to
     const keptEntry = keptMore.length ? undefined : provenance[keptSide];
     const matchUpStatus = carriedExitStatus(keptEntry);
-    if (!keptEntry || !matchUpStatus) return undefined;
-    chain.push({ matchUpId: matchUp.matchUpId, rederived: { matchUpStatus, provenance: { [keptSide]: keptEntry } } });
+    const retainedKey = view.retainedReceiptKey?.(matchUp, Number(keptSide));
+    if (!keptEntry || !matchUpStatus || !retainedKey) return undefined;
+    chain.push({
+      matchUpId: matchUp.matchUpId,
+      rederived: { matchUpStatus, provenance: { [retainedKey]: keptEntry } },
+    });
     previous = matchUp;
     matchUp = indexed(view, matchUp.winnerMatchUpId);
   }
@@ -621,34 +626,36 @@ function occupiedFinalCarrier(
   drawPosition: number,
   participantId: string,
   withdrawn: Set<string>,
-): boolean {
+): HydratedMatchUp | undefined {
   const source = indexed(view, entry.sourceMatchUpId);
-  if (!source?.winningSide || source.matchUpStatus !== entry.previousMatchUpStatus) return false;
-  if (source.matchUpStatus !== WALKOVER && source.matchUpStatus !== DEFAULTED) return false;
-  if (entry.matchUpStatus !== source.matchUpStatus || !scoreless(source) || holdsReasons(source)) return false;
+  if (!source?.winningSide || source.matchUpStatus !== entry.previousMatchUpStatus) return undefined;
+  if (source.matchUpStatus !== WALKOVER && source.matchUpStatus !== DEFAULTED) return undefined;
+  if (entry.matchUpStatus !== source.matchUpStatus || !scoreless(source) || holdsReasons(source)) return undefined;
   const loser = source.sides?.find((side) => side.sideNumber === 3 - (source.winningSide as number));
-  if (loser?.participantId !== participantId) return false;
+  if (loser?.participantId !== participantId) return undefined;
   const visited = new Set<string>();
   let at = indexed(view, source.loserMatchUpId);
+  let lastFeeder: HydratedMatchUp | undefined;
   while (at && at.matchUpId !== final.matchUpId) {
-    if (visited.has(at.matchUpId)) return false;
+    if (visited.has(at.matchUpId)) return undefined;
     visited.add(at.matchUpId);
     if (at.structureId !== final.structureId || at.loserMatchUpId || at.matchUpStatus !== BYE || at.winningSide)
-      return false;
-    if (!scoreless(at) || holdsReasons(at)) return false;
+      return undefined;
+    if (!scoreless(at) || holdsReasons(at)) return undefined;
     const side = sideOf(at, drawPosition);
     const carrier = at.sides?.find((candidate) => candidate.sideNumber === side);
     const bye = at.sides?.find((candidate) => candidate.bye);
-    if (carrier?.participantId !== participantId || !bye?.drawPosition) return false;
-    if (withdrawn.has(seatKey({ structureId: at.structureId, drawPosition: bye.drawPosition }))) return false;
+    if (carrier?.participantId !== participantId || !bye?.drawPosition) return undefined;
+    if (withdrawn.has(seatKey({ structureId: at.structureId, drawPosition: bye.drawPosition }))) return undefined;
     const [carried, ...more] = Object.entries(at.sideExitProvenance ?? {});
-    if (!carried || more.length || Number(carried[0]) !== side) return false;
+    if (!carried || more.length || Number(carried[0]) !== side) return undefined;
     if (carried[1].sourceMatchUpId !== source.matchUpId || carried[1].previousMatchUpStatus !== source.matchUpStatus)
-      return false;
-    if (carried[1].matchUpStatus !== entry.matchUpStatus) return false;
+      return undefined;
+    if (carried[1].matchUpStatus !== entry.matchUpStatus) return undefined;
+    lastFeeder = at;
     at = indexed(view, at.winnerMatchUpId);
   }
-  return visited.size > 0 && at?.matchUpId === final.matchUpId;
+  return at?.matchUpId === final.matchUpId ? lastFeeder : undefined;
 }
 
 /** A clear withdraws a produced copy from an occupied final, retaining the real carrier's own award. */
@@ -687,8 +694,9 @@ function occupiedFinalRelaySeatOps(
     return undefined;
   const carried = carriedExitStatus(kept);
   if (!carried || next.matchUpStatus !== collapseDoubleExitStatus([status, carried])) return undefined;
-  if (!occupiedFinalCarrier(view, next, kept, carrier.drawPosition, carrier.participantId, withdrawn)) return undefined;
-  const provenance = { [side]: kept };
+  const feeder = occupiedFinalCarrier(view, next, kept, carrier.drawPosition, carrier.participantId, withdrawn);
+  const provenance = plannedWinnerReceipt(view, { [side]: kept }, next, feeder, side);
+  if (!feeder || !provenance || provenance[side]) return undefined;
   return [
     ...retainedHomeOps(bye, drawPosition, status, withdraw, {
       retainedCarriedAward: {

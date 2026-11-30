@@ -117,6 +117,7 @@ const anonymize = (projection: any[]): any => {
   // `sourceMatchUpId`, and the two runs generate different ids for the corresponding matchUp. Without
   // relabelling, every cell carrying provenance would differ on identity alone and this oracle would
   // report a behavioural difference that is not one.
+  const structureLabels = new Map(projection.map((structure, index) => [structure.structureId, index]));
   const matchUpLabels = new Map<string, number>();
   const matchUpLabel = (matchUpId: string) => {
     if (!matchUpLabels.has(matchUpId)) matchUpLabels.set(matchUpId, matchUpLabels.size);
@@ -135,6 +136,12 @@ const anonymize = (projection: any[]): any => {
     if (!value || typeof value !== 'object') return value;
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => {
+        if (key.startsWith('["winner",') || key.startsWith('["loser",')) {
+          const [edge, owner, donor] = JSON.parse(key);
+          expect(structureLabels.has(owner)).toBe(true);
+          expect(matchUpLabels.has(donor)).toBe(true);
+          return [JSON.stringify([edge, structureLabels.get(owner), matchUpLabel(donor)]), relabelIds(entry)];
+        }
         if (!ID_KEYS.includes(key)) return [key, relabelIds(entry)];
         if (typeof entry === 'string') return [key, matchUpLabel(entry)];
         // a claim list is relabelled elementwise and SORTED: the set is what carries meaning, and

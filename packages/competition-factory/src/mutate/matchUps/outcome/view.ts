@@ -1,3 +1,4 @@
+import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
 import { holdsReasons } from './reasons';
 import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
@@ -469,6 +470,13 @@ function carryLevels(
     // no clean matchUp beyond that BYE: RULE 1 again through the BYEs past it, or the carry stops (S6 tail)
     const passage = seat?.opponentBye && !through ? byePassage(next, drawPosition, draw) : undefined;
     levels.push({
+      directLoserSeat: directLoserSeat(
+        draw.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === fromMatchUpId),
+        next,
+        targetLinks?.loserTargetLink,
+        drawPosition,
+        true,
+      ),
       linkCondition: targetLinks?.loserTargetLink?.linkCondition,
       record: storedSideRecord(matchUpsMap, next.matchUpId),
       carriesExit: carriesExit(next, draw),
@@ -1886,6 +1894,14 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
 
   return {
     ...empty,
+    drawDefinition,
+    retainedReceiptKey: (entry, side) => {
+      const stored = matchUpsMap.mappedMatchUps[entry.structureId]?.matchUps?.find(
+        (m) => m.matchUpId === entry.matchUpId,
+      );
+      const key = stored && currentReceiptKey(stored, entry, drawDefinition, side);
+      return key?.startsWith('["') ? key : undefined;
+    },
     inContextDrawMatchUps,
     structural,
     formatRecognized: formatRecognizedFor(
@@ -2005,6 +2021,16 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       // a winner link out of the structure, with or without a winner matchUp (a qualifying final places its winner by
       // position in the main structure): a final whose winner goes nowhere has none
       winnerLink: !!targetData?.targetLinks?.winnerTargetLink,
+      directLoserSeat:
+        carriesOn(request, targetData) || isDoubleExit(request.matchUpStatus)
+          ? directLoserSeat(
+              inContextMatchUp,
+              targetData?.targetMatchUps?.loserMatchUp,
+              targetData?.targetLinks?.loserTargetLink,
+              targetData?.targetMatchUps?.loserTargetDrawPosition,
+              true,
+            )
+          : undefined,
       loserLink: targetData?.targetLinks?.loserTargetLink
         ? {
             linkCondition: targetData.targetLinks.loserTargetLink.linkCondition,

@@ -171,8 +171,7 @@ function getStaleOrigins({
     const provenance = getSideExitProvenance({ matchUp });
     if (!provenance) continue;
 
-    for (const sideNumber of [1, 2] as const) {
-      const entry = provenance[sideNumber];
+    for (const entry of Object.values(provenance)) {
       const sourceMatchUpId = entry?.sourceMatchUpId;
       // DELIVERED, NOT MERELY ARRIVED: only an entry whose origin was a DOUBLE exit records a carried
       // exit. One naming a single exit or a COMPLETED records that this side's occupant arrived having
@@ -223,8 +222,7 @@ function getStaleRelays({
   const candidates: Relay[] = [];
   for (const { matchUp, structureId } of byId.values()) {
     const provenance = getSideExitProvenance({ matchUp });
-    for (const sideNumber of [1, 2] as const) {
-      const entry = provenance?.[sideNumber];
+    for (const entry of Object.values(provenance ?? {})) {
       const sourceMatchUpId = entry?.sourceMatchUpId;
       if (!sourceMatchUpId || !isDoubleExit(entry?.previousMatchUpStatus)) continue;
       if (!isDoubleExit(byId.get(sourceMatchUpId)?.matchUp.matchUpStatus)) continue;
@@ -293,8 +291,7 @@ function strandedCarries({
   for (const { matchUp, structureId } of byId.values()) {
     if (matchUp.collectionId) continue;
     const provenance = getSideExitProvenance({ matchUp });
-    for (const sideNumber of [1, 2] as const) {
-      const entry = provenance?.[sideNumber];
+    for (const entry of Object.values(provenance ?? {})) {
       const sourceMatchUpId = entry?.sourceMatchUpId;
       if (!sourceMatchUpId || !carriedExitStatus(entry) || isDoubleExit(entry?.previousMatchUpStatus)) continue;
       const source = hydrated.get(sourceMatchUpId);

@@ -81,6 +81,10 @@ if (fs.existsSync(scoreEntryStateDts)) {
   fs.copyFileSync(scoreEntryStateDts, './dist/score-entry-state.d.cts');
 }
 
+for (const extension of ['d.mts', 'd.cts']) {
+  fs.copyFileSync('./dist/finishing-rounds.d.ts', `./dist/finishing-rounds.${extension}`);
+}
+
 // The constants declarations are built from their own entry, never from the root declarations.
 const constantsDts = './dist/constants.d.ts';
 if (fs.existsSync(constantsDts)) {

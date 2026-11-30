@@ -88,9 +88,10 @@ it('removes exit-propagation residue from a BYE matchUp when a draw is reset', (
   // the two BYE matchUps reported, by coordinate
   const westBefore = at(rawMatchUps(), 'West', 1, 1);
   expect(westBefore.matchUpStatus).toEqual(BYE);
-  // The legacy-array half of this control is gone; the line below is the same claim on the
-  // surface that survives, and it names the SIDE, which a length could not.
-  expect(westBefore.sideExitProvenance?.[2]?.previousMatchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(target.loserMatchUpId).toBe(westBefore.matchUpId);
+  const receipt = westBefore.sideExitProvenance?.[JSON.stringify(['loser', target.structureId, target.matchUpId])];
+  expect(receipt?.previousMatchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(at(contextMatchUps(), 'West', 1, 1).sideExitProvenance?.[2]).toEqual(receipt);
   // the BYE the double walkover sent on: since the byeClaims ledger retired no claim records it, and the
   // reset must still leave North|1|1 with nothing describing the undone exit
   const northBefore = at(rawMatchUps(), 'North', 1, 1);

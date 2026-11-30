@@ -73,9 +73,21 @@ function run(label: string, steps: Step[]) {
     ).toBeUndefined();
   }
 
+  const hydrated = getDrawMatchUps(drawId);
+  const contextById = new Map(hydrated.map((match) => [match.matchUpId, match]));
+  const incoming = hydrated.filter(
+    (match) => match.structureName === 'Main' && match.roundNumber === 1 && [1, 2].includes(match.roundPosition),
+  );
+  expect(incoming).toHaveLength(2);
   const projected: Record<string, any> = {};
   for (const structure of getDrawDefinition(drawId).structures ?? []) {
     for (const matchUp of structure.matchUps ?? []) {
+      const receipts = contextById.get(matchUp.matchUpId)?.sideExitProvenance;
+      if (structure.structureName === 'Consolation' && matchUp.roundNumber === 1 && matchUp.roundPosition === 1) {
+        expect(Object.keys(matchUp.sideExitProvenance ?? {}).sort()).toEqual(
+          incoming.map((feeder) => JSON.stringify(['loser', feeder.structureId, feeder.matchUpId])).sort(),
+        );
+      }
       projected[`${structure.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`] = {
         // An empty array and an absent key are the same statement — "no codes on this matchUp" —
         // and `transitions.ts`' `blankToNull` is where the harness already says so. Normalising with
@@ -84,9 +96,9 @@ function run(label: string, steps: Step[]) {
         matchUpStatusCodes: matchUp.matchUpStatusCodes?.length ? matchUp.matchUpStatusCodes : null,
         // sourceMatchUpId is a fresh UUID per generated draw, so it cannot be compared between the
         // two runs; that every entry HAS one is asserted separately below.
-        sideExitProvenance: matchUp.sideExitProvenance
+        sideExitProvenance: receipts
           ? Object.fromEntries(
-              Object.entries(matchUp.sideExitProvenance).map(([side, entry]: any) => [
+              Object.entries(receipts).map(([side, entry]: any) => [
                 side,
                 { matchUpStatus: entry?.matchUpStatus, previousMatchUpStatus: entry?.previousMatchUpStatus },
               ]),

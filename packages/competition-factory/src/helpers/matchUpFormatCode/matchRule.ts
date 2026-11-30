@@ -54,6 +54,7 @@ export type MatchRule = {
   /** sets a side needs in best of N (§ 9.1) */
   setsToWin: number;
   ordinary: SegmentRule;
+  numbered?: Record<number, SegmentRule>;
   /** the final-segment format (`-F:`), when declared */
   final?: SegmentRule;
   overtime?: OvertimeRule;
@@ -182,6 +183,14 @@ export function resolveFormat(code: string | undefined, options: FormatResolutio
     aggregate: !!parsed.aggregate,
     setsToWin: Math.floor(n / 2) + 1,
     ordinary,
+    ...(parsed.numberedSetFormats && {
+      numbered: Object.fromEntries(
+        Object.entries(parsed.numberedSetFormats).map(([ordinal, segment]) => [
+          ordinal,
+          segmentRule(segment, parsed.gameFormat, context),
+        ]),
+      ),
+    }),
     ...(final ? { final } : {}),
     ...(overtime
       ? {
@@ -234,5 +243,7 @@ export function finalGoverns(match: MatchRule, setNumber: number, setsWon: Pair)
 /** the rule governing set `setNumber` (§ 3.2) */
 export function ruleForSet(match: MatchRule, setNumber: number, setsWon: Pair): SegmentRule {
   if (match.overtime && overtimeGoverns(match, setNumber)) return match.overtime.rule;
-  return match.final && finalGoverns(match, setNumber, setsWon) ? match.final : match.ordinary;
+  return match.final && finalGoverns(match, setNumber, setsWon)
+    ? match.final
+    : (match.numbered?.[setNumber] ?? match.ordinary);
 }

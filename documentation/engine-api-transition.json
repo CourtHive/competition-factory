@@ -1294,8 +1294,8 @@
         "line": 11
       },
       "governors": ["rankingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.rankings.getParticipantPoints",
       "destination": "implementation/records/getParticipantPoints",
@@ -1312,12 +1312,12 @@
         "scale-engine/scale-engine-api.md"
       ],
       "testHarnessReach": "not product usage; does not retain a production route",
-      "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerMentions": ["External ranking service (November 2026 integrator audit)"],
+      "consumerReview": "An external integrator reported the ranking governor call in 7.x. Its supported 8.0 route takes the same params object.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal paths. The tools export uses the original implementation."
       }
     },
     {
@@ -1438,8 +1438,8 @@
         "line": 26
       },
       "governors": ["rankingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.rankings.getQualityWinPoints",
       "destination": "implementation/records/getQualityWinPoints",
@@ -1456,12 +1456,12 @@
         "scale-engine/scale-engine-api.md"
       ],
       "testHarnessReach": "not product usage; does not retain a production route",
-      "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerMentions": ["External ranking service (November 2026 integrator audit)"],
+      "consumerReview": "An external integrator reported the ranking governor call in 7.x. Its supported 8.0 route takes the same params object.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal paths. The tools export uses the original implementation."
       }
     },
     {
@@ -3260,8 +3260,8 @@
         "line": 22
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.formats.validateTieFormat",
       "destination": "implementation/validation/validateTieFormat",
@@ -3278,12 +3278,12 @@
         "tools/tools-overview.md"
       ],
       "testHarnessReach": "not product usage; does not retain a production route",
-      "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerMentions": ["TMX/src/components/overlays/editTieFormat.js/tieFormatRows.test.ts"],
+      "consumerReview": "The TMX migration test uses tools.formats. An external integrator named the validator in its team-tie workflow without specifying the receiver.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal paths. The tools export uses the original implementation."
       }
     },
     {
@@ -3444,20 +3444,20 @@
         "line": 37
       },
       "governors": ["drawsGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
-      "replacement": null,
+      "replacement": "addFinishingRounds from tods-competition-factory/finishing-rounds",
       "destination": "implementation/draws/addFinishingRounds",
       "previous": [],
       "documentationMentions": ["governors/draws-governor.md", "apis/draw-engine-api.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
-      "consumerMentions": [],
-      "consumerReview": "removal or rename recorded in the 8.0.0 migration guide; added to the manifest 2026-11-26",
+      "consumerMentions": ["courthive-rankings/src/modules/ingest/preprocess.ts"],
+      "consumerReview": "Rankings uses the tool to backfill missing finishing ranges on imported MAIN and PLAY_OFF structures.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "standalone helper mutates supplied match-ups; retired engine route does not write",
+        "notices": "none in helper or removal result",
+        "evidence": "addFinishingRounds stamps finishingRound and finishingPositionRange on the supplied match-ups. The direct engine mount returns the standard removal result; removedMethods.test.ts checks the loaded record."
       }
     },
     {

@@ -174,6 +174,15 @@ it('a final reached by a unique winner link keeps the external feeder distinct f
   projectExitReceiptSides(target, destination, drawDefinition);
   expect(target.sideExitProvenance).toEqual({ 1: receipt });
 
+  const secondDonor = { ...external, matchUpId: 'second-backdraw-final' };
+  const ambiguousSource = { ...source, matchUps: [external, secondDonor] };
+  const unresolvedDonor = { ...final, sideExitProvenance: keyed };
+  projectExitReceiptSides(unresolvedDonor, destination, {
+    ...drawDefinition,
+    structures: [ambiguousSource, destination],
+  });
+  expect(unresolvedDonor.sideExitProvenance).toEqual(keyed);
+
   for (const links of [[], [link, link], [{ ...link, linkCondition: 'conditional' }]]) {
     const unresolved = { ...final, sideExitProvenance: keyed };
     projectExitReceiptSides(unresolved, destination, { ...drawDefinition, links });
@@ -330,7 +339,7 @@ it('retains a stored positional receipt when a qualified feeder reaches that occ
   expect(target.sideExitProvenance).toBe(stored);
 });
 
-it('reads the current writer’s numerical loser receipt and its qualified counterpart on the same admitted first-match seat', () => {
+it('reads the qualified loser receipt written by scoring and the older positional form on the same first-match seat', () => {
   const drawId = 'read-first-match-loser';
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType: 'FIRST_MATCH_LOSER_CONSOLATION', drawSize: 8, participantsCount: 5, drawId }],
@@ -358,13 +367,14 @@ it('reads the current writer’s numerical loser receipt and its qualified count
     'receiver',
   );
   const entry = { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId };
-  expect(member.sideExitProvenance).toEqual({ 1: entry });
+  const key = JSON.stringify(['loser', source.structureId, source.matchUpId]);
+  expect(member.sideExitProvenance).toEqual({ [key]: entry });
   const read = () => all().find((m) => m.matchUpId === member.matchUpId)?.sideExitProvenance;
   expect(read()).toEqual({ 1: entry });
-  const key = JSON.stringify(['loser', source.structureId, source.matchUpId]);
-  member.sideExitProvenance = { [key]: entry };
+  member.sideExitProvenance = { 1: entry };
   engine.setState(record);
   expect(read()).toEqual({ 1: entry });
+  member.sideExitProvenance = { [key]: entry };
   const link = defined(
     draw.links?.find((link) => link.linkCondition === 'FIRST_MATCHUP'),
     'conditional link',

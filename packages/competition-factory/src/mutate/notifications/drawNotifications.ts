@@ -78,12 +78,17 @@ function drawUpdatedAt(drawDefinition: DrawDefinition, structureIds?: string[], 
 }
 
 /** Stamp a matchUp to mark that it has just been modified: `stampUpdatedAt`, so once per call. */
-function stampMatchUpUpdatedAt(matchUp?: MatchUp | null, effects = liveNoticeEffects) {
+function stampMatchUpUpdatedAt(
+  matchUp?: MatchUp | null,
+  effects = liveNoticeEffects,
+  drawDefinition?: DrawDefinition,
+  structureId?: string,
+) {
   // a write leaves no pre-8.0.0 positional codes on a matchUp it touches (`dropLegacyStatusCodes`), and no reason
   // that no longer describes its result (`dropStaleStatusReasons`)
   if (!effects.planStamp) {
     dropLegacyStatusCodes(matchUp);
-    dropStaleStatusReasons(matchUp);
+    dropStaleStatusReasons(matchUp, drawDefinition, structureId);
   }
   stampUpdatedAt(matchUp, effects);
 }
@@ -102,7 +107,7 @@ export function stampUnannounced({
   tournamentId?: string;
   matchUps?: MatchUp[];
 }) {
-  for (const matchUp of matchUps ?? []) stampMatchUpUpdatedAt(matchUp);
+  for (const matchUp of matchUps ?? []) stampMatchUpUpdatedAt(matchUp, liveNoticeEffects, drawDefinition);
   if (drawDefinition) drawUpdatedAt(drawDefinition);
   markModified(tournamentId);
 }
@@ -119,7 +124,7 @@ export function addMatchUpsNotice({ drawDefinition, tournamentId, matchUps, even
   // matchUps table, arena relay, audit log) can distinguish freshly-
   // touched matchUps from stale ones without walking drawDefinition.
   if (Array.isArray(matchUps)) {
-    for (const matchUp of matchUps) stampMatchUpUpdatedAt(matchUp);
+    for (const matchUp of matchUps) stampMatchUpUpdatedAt(matchUp, liveNoticeEffects, drawDefinition);
   }
   addNotice({
     payload: { matchUps, tournamentId, eventId },
@@ -271,7 +276,7 @@ export function modifyMatchUpNotice(
   // Stamp the matchUp itself so consumers can see at-a-glance that it
   // was just touched (complements the drawDefinition + structure
   // timestamps written above via `modifyDrawNotice`).
-  stampMatchUpUpdatedAt(matchUp, effects);
+  stampMatchUpUpdatedAt(matchUp, effects, drawDefinition, structureId);
   // Most-specific grain wins. A matchUp lives in a DRAW, and an origin system supplies only the grains
   // it actually models — a UTR flight carries tournament + draw ids with NO event grain at all
   // (see drawOrigin in readModelRows). Resolving only the event origin would leave those notices with

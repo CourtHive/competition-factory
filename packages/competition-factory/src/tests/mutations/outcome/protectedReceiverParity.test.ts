@@ -1,3 +1,4 @@
+import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
@@ -126,7 +127,7 @@ function at(record: Tournament, name: string, round: number, position: number) {
 it('delivers the linked loser past a structural BYE to a standing foreign default', () => {
   const call = oneReceiver();
   const before = at(call.prepared, 'Consolation', 2, 2);
-  expect(before.sideExitProvenance?.[1]?.matchUpStatus).toBe(DEFAULTED);
+  expect(before.sideExitProvenance?.[storedReceiptKey(call.prepared, before, 1)]?.matchUpStatus).toBe(DEFAULTED);
   const { record } = compare(call, true);
   expect(at(record, 'Consolation', 2, 2)).toMatchObject({
     winningSide: 2,
@@ -142,7 +143,9 @@ it('delivers the winner through two independently produced walkovers', () => {
     [3, 1],
   ]) {
     const before = at(call.prepared, 'Main', round, position);
-    expect(before.sideExitProvenance?.[1]?.previousMatchUpStatus).toBe(DOUBLE_WALKOVER);
+    expect(before.sideExitProvenance?.[storedReceiptKey(call.prepared, before, 1)]?.previousMatchUpStatus).toBe(
+      DOUBLE_WALKOVER,
+    );
     expect(at(record, 'Main', round, position)).toMatchObject({
       winningSide: 2,
       drawPositions: [7],
@@ -209,8 +212,8 @@ it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment']
     const changed = structuredClone(original);
     const structures = changed.prepared.events![0].drawDefinitions![0].structures!;
     const consolation = structures.find((s) => s.structureName === 'Consolation')!;
-    const origin = consolation.matchUps!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!
-      .sideExitProvenance![1];
+    const target = consolation.matchUps!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+    const origin = target.sideExitProvenance![storedReceiptKey(changed.prepared, target, 1)];
     const feeder = structures.flatMap((s) => s.matchUps ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
     if (condition === 'retagged origin') origin.sourceMatchUpId = 'unrelated-feeder';
     if (condition === 'wrong feeder outcome') feeder.matchUpStatus = COMPLETED;

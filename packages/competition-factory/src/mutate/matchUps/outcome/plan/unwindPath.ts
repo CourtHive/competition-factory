@@ -127,7 +127,8 @@ function pendingAwardRemoval(
     return undefined;
   if (at.matchUpStatus !== status || kept[0] !== String(3 - at.winningSide)) return undefined;
   if (foreign.structureId !== at.structureId || !pendingAwardSeatStands(view, at)) return undefined;
-  return { drawPosition: held[0], provenance: { [Number(kept[0])]: kept[1] } };
+  const key = view.retainedReceiptKey?.(at, Number(kept[0]));
+  return key ? { drawPosition: held[0], provenance: { [key]: kept[1] } } : undefined;
 }
 
 /** The award becoming pending still sends nobody to its already unfillable loser seat. */
@@ -701,6 +702,8 @@ function unwoundOwnConvergence(view: OutcomeView, seat: WinnerLoserSeat, relay?:
   const own = start.sideExitProvenance?.[fedSide];
   const keptSide = (3 - fedSide) as 1 | 2;
   const kept = start.sideExitProvenance?.[keptSide];
+  const retainedKey = view.retainedReceiptKey?.(start, keptSide);
+  if (!retainedKey) return undefined;
   const status = carriedExitStatus(kept);
   const source = indexed(view, kept?.sourceMatchUpId);
   if (Object.keys(start.sideExitProvenance ?? {}).length !== 2 || own?.sourceMatchUpId !== relay?.sourceId)
@@ -731,7 +734,7 @@ function unwoundOwnConvergence(view: OutcomeView, seat: WinnerLoserSeat, relay?:
       score: blankScore(),
       stampsScoredTime: false,
     },
-    { op: 'setSideExitProvenance', matchUpId: start.matchUpId, provenance: { [keptSide]: kept } },
+    { op: 'setSideExitProvenance', matchUpId: start.matchUpId, provenance: { [retainedKey]: kept } },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: start.matchUpId },
     { op: 'stampUpdatedAt', entity: 'structure', id: seat.structureId },
   ];

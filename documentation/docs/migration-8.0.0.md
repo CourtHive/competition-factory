@@ -219,7 +219,6 @@ instead. Methods that stay are not listed.
 
 | Old call                                       | Replacement                         | Notes                                                                                          |
 | ---------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `drawsGovernor.addFinishingRounds`             | None                                | See [its reference](/docs/implementation/draws/addFinishingRounds).                            |
 | `drawsGovernor.addGoesTo`                      | Several routes                      | See [the supported routes](/docs/implementation/records/addGoesTo#supported-migration-routes). |
 | `drawsGovernor.generateDrawStructuresAndLinks` | None                                | See [its reference](/docs/implementation/draws/generateDrawStructuresAndLinks).                |
 | `drawsGovernor.getDrawCompleteness`            | None                                | See [its reference](/docs/implementation/draws/getDrawCompleteness).                           |
@@ -373,12 +372,10 @@ instead. Methods that stay are not listed.
 
 #### rankingGovernor
 
-| Old call                               | Replacement                           | Notes                            |
-| -------------------------------------- | ------------------------------------- | -------------------------------- |
-| `rankingGovernor.applyDerivedRankings` | `tools.rankings.deriveRankingList`    | The same params object. Renamed. |
-| `rankingGovernor.getAwardPoints`       | `tools.rankings.getAwardPoints`       | The same params object.          |
-| `rankingGovernor.getParticipantPoints` | `tools.rankings.getParticipantPoints` | The same params object.          |
-| `rankingGovernor.getQualityWinPoints`  | `tools.rankings.getQualityWinPoints`  | The same params object.          |
+| Old call                               | Replacement                        | Notes                            |
+| -------------------------------------- | ---------------------------------- | -------------------------------- |
+| `rankingGovernor.applyDerivedRankings` | `tools.rankings.deriveRankingList` | The same params object. Renamed. |
+| `rankingGovernor.getAwardPoints`       | `tools.rankings.getAwardPoints`    | The same params object.          |
 
 #### sanctioningGovernor
 
@@ -430,7 +427,6 @@ instead. Methods that stay are not listed.
 | `scoreGovernor.validateMatchUpScore`     | `tools.scoring.validateMatchUpScore`     | Positional arguments: call it directly, not through an engine.                                        |
 | `scoreGovernor.validateMCPMatch`         | `tools.scoring.validateMCPMatch`         | Positional arguments: call it directly, not through an engine.                                        |
 | `scoreGovernor.validateSetScore`         | `tools.scoring.validateSetScore`         | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateTieFormat`        | `tools.formats.validateTieFormat`        | The same params object.                                                                               |
 
 #### tieFormatGovernor
 
@@ -481,7 +477,9 @@ and earlier carry no tags at all.
 
 - **127 governor routes leave the production governors, and 122 of them leave the engines too.** The other five keep their engine method because another governor still holds the name (`isValidMatchUpFormat`, `cleanExpiredMutationLocks` and the three mocks-governor simulation aliases). See the [engine API transition](/docs/implementation/engine-api-transition-8) for the list, the replacement where one exists, and the standalone-export decision for each.
 - **`matchUpFormatCode` and `matchUpFormatGovernor` are retired.** `tools.formats` is the single format surface, including the format validators.
-- **`addFinishingRounds`** leaves its governor, and **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
+- **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
+- **`rankingGovernor.getParticipantPoints`, `rankingGovernor.getQualityWinPoints` and `scoreGovernor.validateTieFormat`** are removed (#6755). Use `tools.rankings.getParticipantPoints`, `tools.rankings.getQualityWinPoints` and `tools.formats.validateTieFormat`, respectively. Each takes the same params object. Calling a retired name through an engine returns `ERR_METHOD_REMOVED`. [Route retirement](https://github.com/CourtHive/competition-factory/commit/c55108419f9b68135a525ee855fb6daad68dfa1e).
+- **`addFinishingRounds`** leaves `drawsGovernor` (#6752). Use `import { addFinishingRounds } from 'tods-competition-factory/finishing-rounds'` and call `addFinishingRounds({ matchUps, finishingPositionOffset })` to stamp the supplied array in place. Engine calls to the retired route return `ERR_METHOD_REMOVED`. [Finishing-rounds implementation](https://github.com/CourtHive/competition-factory/commit/8aa5b4d7bbd096c7d2676545a4b1520714ec5678).
 - **`remapDrawDefinitionMatchUpIds` and `validateCollectionDefinition`** are removed from their governors (#6741). Calling either name on an engine returns `ERR_METHOD_REMOVED`. To preserve external matchUp IDs, pass `targetMatchUpIds` to `generateDrawDefinition`. Collection creation and tie-format validation continue to validate collection definitions.
 - **`setMatchUpState`** is removed from `matchUpGovernor` and the engine surface: a call through an engine returns `METHOD_REMOVED`. It could refuse a result after writing part of it. Use `setMatchUpStatus`.
 - **`tournamentGovernor.query.cleanExpiredMutationLocks`** is removed; the function stays on `tournamentGovernor.mutate`, because it writes.
@@ -713,6 +711,23 @@ engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: ABANDONED
 
 **Reading a reason.** Read `sideStatusCodes[sideNumber]` and `matchUpStatusCode`. Nothing in 8.x reads the array to
 decide anything. Which side exited, and where an exit came from, is `sideExitProvenance`.
+
+**Writing with positional exit receipts.** `setMatchUpStatus` and `assignDrawPositionBye` return `ERR_INVALID_VALUES`
+when a match-up they would change has a `sideExitProvenance` entry keyed by side number. Migrate the stored receipts
+before writing, or pass `force: true` to discard the affected positional entries on an accepted write. For
+`bulkMatchUpStatusUpdate`, set `force` on the individual outcome. A refused write preserves the record and emits no
+notices. Scheduling-only updates preserve the receipts (#6737, `ac76cd892`).
+
+A scoring write also returns `ERR_INVALID_VALUES` when competing incoming feeders prevent it from identifying the
+receiving side. The error names the receiving match-up and the incoming feeders. Correct the draw links before
+retrying. This refusal applies with `force: true` and leaves the record and notifications untouched.
+
+A new exit receipt identifies the immediate winner or loser feeder in its key. Its `sourceMatchUpId` identifies the
+match-up where the exit originated, even when a BYE carries it through another round.
+
+When scoring carries a walkover past a BYE and the receiving side changes during that score, subscribers now receive
+the walkover earlier in the `modifyMatchUp` batch, with context `modifyMatchUpScore`. The engine no longer emits
+`reconcileProvenanceSides` for that walkover.
 
 **Records written before 8.0.0.** A record that holds the array is read as it is, and `matchUpStatusCodes` stays on
 the `MatchUp` type and in `tournament.schema.json`, marked deprecated, so such a record still types and validates. The

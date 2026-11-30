@@ -163,6 +163,16 @@
         "default": "./dist/tools/seasons.js"
       }
     },
+    "./finishing-rounds": {
+      "import": {
+        "types": "./dist/finishing-rounds.d.mts",
+        "default": "./dist/esm/query/structure/addFinishingRounds.mjs"
+      },
+      "require": {
+        "types": "./dist/finishing-rounds.d.cts",
+        "default": "./dist/finishing-rounds/index.js"
+      }
+    },
     "./score-entry-state": {
       "import": {
         "types": "./dist/score-entry-state.d.mts",
@@ -198,6 +208,9 @@
       ],
       "transform": [
         "./dist/transform.d.ts"
+      ],
+      "finishing-rounds": [
+        "./dist/finishing-rounds.d.ts"
       ],
       "governors": [
         "./dist/governors.d.ts"
