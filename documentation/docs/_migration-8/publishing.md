@@ -11,3 +11,5 @@
 | `publishingGovernor.isVisiblyPublished`      | `tools.publishing.isVisiblyPublished`      | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
 
 <!-- end generated governor table -->
+
+In 8.0.0, replace the publishing and query governor aliases of `isVisiblyPublished` with `tools.publishing.isVisiblyPublished(detail, asOf)`. Pass the read instant as the second argument. For `isTournamentPublished(record)`, use `getPublishState` and read `publishState.tournament.status.published`. The `isTournamentVisible` governor and engine routes retire without a public replacement.
