@@ -30,9 +30,6 @@
 | `queryGovernor.isEmbargoed`                     | `tools.publishing.isEmbargoed`                | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
 | `queryGovernor.isIndeterminateFee`              | `tools.entries.isIndeterminateFee`            | Positional arguments: call it directly, not through an engine.                                                  |
 | `queryGovernor.isLadder`                        | `tools.draws.isLadder`                        | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isTournamentPublished`           | the `getPublishState` query                   | It takes a whole record.                                                                                        |
-| `queryGovernor.isTournamentVisible`             | None                                          | See [its reference](/docs/implementation/records/isTournamentVisible).                                          |
-| `queryGovernor.isVisiblyPublished`              | `tools.publishing.isVisiblyPublished`         | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
 | `queryGovernor.participantScheduledMatchUps`    | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                                                         |
 | `queryGovernor.predictDrawCompetitiveBands`     | None                                          | See [its reference](/docs/implementation/draws/predictDrawCompetitiveBands).                                    |
 | `queryGovernor.predictMatchUpCompetitiveBands`  | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands).                               |

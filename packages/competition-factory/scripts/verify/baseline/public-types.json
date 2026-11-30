@@ -55,9 +55,6 @@
     "addExtension": {
       "param:index": 1
     },
-    "addFinishingRounds": {
-      "ret:index": 3
-    },
     "addGoesTo": {
       "param:index": 1,
       "ret:index": 8
@@ -968,12 +965,6 @@
       "fallback": 1
     },
     "isEmbargoed": {
-      "param:index": 1
-    },
-    "isTournamentPublished": {
-      "param:index": 1
-    },
-    "isVisiblyPublished": {
       "param:index": 1
     },
     "iterateDayTicks": {

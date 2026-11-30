@@ -1817,8 +1817,8 @@
         "line": 14
       },
       "governors": ["publishingGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": "the getPublishState query",
       "destination": "implementation/records/isTournamentPublished",
@@ -1826,11 +1826,11 @@
       "documentationMentions": ["governors/publishing-governor.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerReview": "The consumer inventory found no direct call to the retired route.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1841,8 +1841,8 @@
         "line": 109
       },
       "governors": ["publishingGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/isTournamentVisible",
@@ -1850,11 +1850,11 @@
       "documentationMentions": ["governors/publishing-governor.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerReview": "The consumer inventory found no direct call to the retired route.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1865,8 +1865,8 @@
         "line": 11
       },
       "governors": ["publishingGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.publishing.isVisiblyPublished",
       "destination": "implementation/records/isVisiblyPublished",
@@ -1879,11 +1879,11 @@
       "documentationMentions": ["governors/publishing-governor.md", "migration-3.0.0.md", "migration-7.0.0.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerReview": "An external publishing integration uses this predicate with a fixed instant.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {

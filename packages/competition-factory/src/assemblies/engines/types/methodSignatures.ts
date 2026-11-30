@@ -83,7 +83,6 @@ import type { addQualifyingStructure } from '@Generators/drawDefinitions/structu
 import type { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
 import type { modifyParticipantsPaymentStatus } from '@Mutate/participants/modifyParticipantsPaymentStatus';
 import type { getEntryFeeRange, isIndeterminateFee, resolveEntryFee } from '@Query/entries/resolveEntryFee';
-import type { getTournamentVisibleFrom, isTournamentVisible } from '@Query/publishing/tournamentVisibility';
 import type { generateAdHocRounds } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocRounds';
 import type { processCompetitionRound } from '@Mutate/drawDefinitions/competition/processCompetitionRound';
 import type { setDrawPositionPreferences } from '@Mutate/drawDefinitions/draft/setDrawPositionPreferences';
@@ -312,6 +311,7 @@ import type { setMatchUpCalledAt } from '@Mutate/matchUps/schedule/setMatchUpCal
 import type { setMatchUpDailyLimits } from '@Mutate/tournaments/setMatchUpDailyLimits';
 import type { isValidForQualifying } from '@Query/drawDefinition/isValidForQualifying';
 import type { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import type { getTournamentVisibleFrom } from '@Query/publishing/tournamentVisibility';
 import type { getTournamentPointAwards } from '@Query/scales/getTournamentPointAwards';
 import type { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import type { bulkMatchUpStatusUpdate } from '@Mutate/events/bulkMatchUpStatusUpdate';
@@ -340,8 +340,6 @@ import type { getMatchUpDailyLimits } from '@Query/extensions/getMatchUpDailyLim
 import type { getCompetitionFormat } from '@Query/hierarchical/getCompetitionFormat';
 import type { getCompetitionMatchUps } from '@Query/matchUps/getCompetitionMatchUps';
 import type { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
-import type { isEmbargoed, isVisiblyPublished } from '@Query/publishing/isEmbargoed';
-import type { isTournamentPublished } from '@Query/publishing/isTournamentPublished';
 import type { getAggregateTeamResults } from '@Query/scales/getAggregateTeamResults';
 import type { validateScheduleScenario } from '@Validators/validateScheduleScenario';
 import type { hydrateTournamentRecord } from '@Mutate/base/hydrateTournamentRecord';
@@ -568,6 +566,7 @@ import type { disableCourts } from '@Mutate/venues/disableCourts';
 import type { disableVenues } from '@Mutate/venues/disableVenues';
 import type { getDualIssues } from '@Query/matchUp/getDualIssues';
 import type { getVenuesReport } from '@Query/venues/venuesReport';
+import type { isEmbargoed } from '@Query/publishing/isEmbargoed';
 import type { repairScore } from '@Scoring/analysis/repairScore';
 import type { pbpValidator } from '@Scoring/replay/pbpValidator';
 import type { validateSeason } from '@Validators/validateSeason';
@@ -1236,17 +1235,11 @@ export interface MethodSignatures {
   isLadder: EngineMethod<typeof isLadder>;
   isScheduleLocked: EngineMethod<typeof isScheduleLocked>;
   issueChallenge: EngineMethod<typeof issueChallenge>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use the getPublishState query (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  isTournamentPublished: EngineMethod<typeof isTournamentPublished>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  isTournamentVisible: EngineMethod<typeof isTournamentVisible>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.isValidMatchUpFormat` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
   isValid: EngineMethod<typeof isValidMatchUpFormat>;
   isValidForQualifying: EngineMethod<typeof isValidForQualifying>;
   isValidMatchUpFormat: EngineMethod<typeof isValidMatchUpFormat>;
   isValidSeedPosition: EngineMethod<typeof isValidSeedPosition>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.publishing.isVisiblyPublished` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  isVisiblyPublished: EngineMethod<typeof isVisiblyPublished>;
   keyValueScore: EngineMethod<typeof keyValueScore>;
   linkTournaments: EngineMethod<typeof linkTournaments>;
   luckyDrawAdvancement: EngineMethod<typeof luckyDrawAdvancement>;

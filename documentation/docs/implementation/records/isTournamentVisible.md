@@ -6,7 +6,7 @@ title: isTournamentVisible
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the production governors and engines in 8.0.0**. The visibility predicate remains an internal implementation. There is no public replacement. The retired engine call returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -21,16 +21,16 @@ export function isTournamentVisible({ tournamentRecord, asOf }: VisibilityArgs):
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error without writing tournament state or emitting notices.
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The consumer inventory found no direct call to the retired route.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `publishingGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declarations:** `publishingGovernor`, `queryGovernor`.
+- **Standalone package API after 8.0.0:** internal.
 - **Implementation:** [`src/query/publishing/tournamentVisibility.ts` — `isTournamentVisible`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/publishing/tournamentVisibility.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

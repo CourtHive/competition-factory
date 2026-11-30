@@ -505,7 +505,7 @@ Returns `false` for `undefined`, missing `embargo` field, or expired/invalid emb
 
 ## isVisiblyPublished
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Package-export status is a separate decision.
+Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. See [the migration reference](/docs/implementation/records/isVisiblyPublished).
 
 ## getVenueData
 
@@ -1051,15 +1051,13 @@ An `embargo` records the publish **now** and withholds the tournament from listi
 published state is intent, so it flips the moment you call this; the clock is applied where the reading
 happens, which means nothing has to run at midnight for the tournament to appear.
 
-Ask `getTournamentVisibleFrom` when a tournament may be listed, and `isTournamentVisible` whether it may be
-listed at an instant:
+Read publication intent from the loaded tournament and use `getTournamentVisibleFrom` for its listing time:
 
 ```js
 engine.publishTournamentInfo({ embargo: '2027-01-15T09:00:00Z' });
-
-engine.isTournamentPublished(tournamentRecord); // true — intent, immediately
+const { publishState } = engine.getPublishState();
+const published = publishState.tournament.status.published; // true immediately
 engine.getTournamentVisibleFrom({ tournamentRecord }); // '2027-01-15T09:00:00Z'
-engine.isTournamentVisible({ tournamentRecord }); // false, until the embargo lifts
 ```
 
 `getTournamentVisibleFrom` returns `null` for "now", and that is the answer for nearly every tournament.
