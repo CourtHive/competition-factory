@@ -1,6 +1,6 @@
 name: Verify
 
-# Runs the full verification suite on every PR + push to master. The `verify`
+# Runs the full verification suite on every PR and on pushes to next and master. The `verify`
 # script is also wired into `prepublishOnly`, so this acts as the canary —
 # any check that fails here will also block publish, but here we catch it
 # at PR time instead of at release-tag time.
@@ -35,7 +35,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [next, master]
   # Manual runs exercise the checkpoint path on the selected ref: full matrices and coverage.
   workflow_dispatch:
     inputs:
@@ -82,11 +82,12 @@ jobs:
     # merge push is skipped. npm-publish.yml then proves the tree was verified
     # (verify:verified-release) rather than re-running the chain.
     if: >
-      github.event_name != 'push' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/master' ||
       !contains(github.event.head_commit.message, 'release-please--branches--')
     runs-on: ubuntu-latest
     outputs:
       light: ${{ steps.scope.outputs.light }}
+      docs: ${{ steps.docs.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -104,6 +105,38 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
+
+      - name: Verify ci-complete covers every job
+        run: |
+          ruby -ryaml -e '
+            jobs = YAML.load_file(".github/workflows/verify.yml").fetch("jobs")
+            expected = jobs.keys - ["ci-complete"]
+            abort "ci-complete must directly need every other job" unless jobs.fetch("ci-complete").fetch("needs").sort == expected.sort
+          '
+
+      - name: Check whether documentation changed
+        id: docs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base='HEAD^1'
+          if [[ "$EVENT_NAME" == push ]]; then base="$PUSH_BEFORE"; fi
+          build=true
+          # Build on a manual run or when a multi-commit push exceeds the checkout depth.
+          if [[ "$EVENT_NAME" != workflow_dispatch ]] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            if git diff --quiet "$base" HEAD -- documentation/ \
+              packages/competition-factory/scripts/verify/engineApiTransition.mjs \
+              .github/workflows/docs.yml .github/workflows/verify.yml; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  docs:
+    needs: scope
+    if: needs.scope.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
 
   gates:
     needs: scope
@@ -617,7 +650,7 @@ jobs:
     needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, notice-audit]
     if: >
       always() && (
-        github.event_name != 'push' ||
+        github.event_name != 'push' || github.ref != 'refs/heads/master' ||
         !contains(github.event.head_commit.message, 'release-please--branches--')
       )
     timeout-minutes: 5
@@ -658,3 +691,18 @@ jobs:
           check team-arms "$TEAM" "$heavy"
           check notice-audit "$NOTICE_AUDIT" "$notice_audit"
           exit $bad
+
+  # The single required check for next. Include each job directly so needs exposes its result.
+  ci-complete:
+    name: ci-complete
+    needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, notice-audit, docs, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check all job results
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+          jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' <<< "$JOBS"
