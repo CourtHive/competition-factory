@@ -41,16 +41,14 @@ The consumer inventory found no direct call to the retired route.
 - **Replacement workflow:** use `tools.rankings.getAwardPoints`, the same function (available from 7.49).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
-
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
-
-### From governors/ranking-governor.md
+## Using the tools export
 
 Resolves a position value object into numeric points. The `accessor` is derived from [`finishingPositionRange`](/docs/concepts/finishing-positions#accessor).
 
 ```js
-const { awardPoints, requireWin } = rankingGovernor.getAwardPoints({
+import { tools } from 'tods-competition-factory';
+
+const { awardPoints, requireWin } = tools.rankings.getAwardPoints({
   valueObj: finishingPositionRanges[accessor],
   level: 3,
   drawSize: 32,
