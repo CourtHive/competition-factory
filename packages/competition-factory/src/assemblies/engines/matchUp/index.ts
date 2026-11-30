@@ -1,5 +1,6 @@
 import { setDeepCopy, setDevContext, getDevContext, deleteNotices, handleCaughtError } from '@Global/state/globalState';
 import { getMatchUps, getMatchUp, setState, getState, reset } from './stateMethods';
+import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved';
 import * as scoreGovernor from '@Assemblies/governors/scoreGovernor';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { factoryVersion } from '@Functions/global/factoryVersion';
@@ -17,6 +18,7 @@ export const matchUpEngine = (() => {
       reset();
       return { ...SUCCESS };
     },
+    validateTieFormat: () => methodRemoved('validateTieFormat', undefined, ENGINE_ROUTE_REMOVED),
     drawId: undefined,
     error: undefined,
     success: false,

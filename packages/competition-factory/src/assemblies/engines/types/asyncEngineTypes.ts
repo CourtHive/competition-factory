@@ -34,6 +34,12 @@ export interface AsyncEngineSetup
   setMatchUpState(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
   addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.rankings.getParticipantPoints`. Returns `METHOD_REMOVED`. */
+  getParticipantPoints(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.rankings.getQualityWinPoints`. Returns `METHOD_REMOVED`. */
+  getQualityWinPoints(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.formats.validateTieFormat`. Returns `METHOD_REMOVED`. */
+  validateTieFormat(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
   remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */

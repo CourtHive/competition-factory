@@ -86,6 +86,9 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return removed('getOutcomePipeline');
   };
   engine.addFinishingRounds = () => removed('addFinishingRounds', ENGINE_ROUTE_REMOVED);
+  engine.getParticipantPoints = () => removed('getParticipantPoints', ENGINE_ROUTE_REMOVED);
+  engine.getQualityWinPoints = () => removed('getQualityWinPoints', ENGINE_ROUTE_REMOVED);
+  engine.validateTieFormat = () => removed('validateTieFormat', ENGINE_ROUTE_REMOVED);
   engine.remapDrawDefinitionMatchUpIds = () => removed('remapDrawDefinitionMatchUpIds', ENGINE_ROUTE_REMOVED);
   engine.validateCollectionDefinition = () => removed('validateCollectionDefinition', ENGINE_ROUTE_REMOVED);
   engine.setMatchUpState = () => {

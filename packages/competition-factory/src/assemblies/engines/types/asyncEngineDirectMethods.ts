@@ -11,6 +11,8 @@ export type AsyncEngineDirectMethod =
   | 'getDevContext'
   | 'getLoadedFootprint'
   | 'getOutcomePipeline'
+  | 'getParticipantPoints'
+  | 'getQualityWinPoints'
   | 'getSaveDrawDeletions'
   | 'getSchemaWriteMode'
   | 'getStampScope'
@@ -42,5 +44,6 @@ export type AsyncEngineDirectMethod =
   | 'stampScope'
   | 'todsAvailabilityToBlocks'
   | 'validateCollectionDefinition'
+  | 'validateTieFormat'
   | 'version'
   | 'waitFor';

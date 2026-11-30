@@ -599,7 +599,7 @@ const { isValid } = scoreGovernor.validateMatchUpScore(sets, 'SET3-S:TB10');
 
 ## validateTieFormat
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateTieFormat`](/docs/implementation/validation/validateTieFormat). Package-export status is a separate decision.
+Use [`tools.formats.validateTieFormat`](/docs/implementation/validation/validateTieFormat) with the same params object in 8.0.0. The former governor export is removed.
 
 ## ScoringEngine Methods
 

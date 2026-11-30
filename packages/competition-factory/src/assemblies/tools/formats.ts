@@ -16,8 +16,7 @@ export { isValidMatchUpFormat, validateMatchUpFormat } from '@Validators/isValid
 export { stringify } from '@Helpers/matchUpFormatCode/stringify';
 export { parse } from '@Helpers/matchUpFormatCode/parse';
 
-// tieFormats: also tieFormatGovernor (compareTieFormats, tieFormatGenderValidityCheck), scoreGovernor
-// (validateTieFormat) and matchUpGovernor (calculateWinCriteria)
+// Shared with tieFormatGovernor (compareTieFormats, tieFormatGenderValidityCheck) and matchUpGovernor (calculateWinCriteria).
 export { tieFormatGenderValidityCheck } from '@Validators/tieFormatGenderValidityCheck';
 export { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 export { calculateWinCriteria } from '@Helpers/tieFormats/calculateWinCriteria';

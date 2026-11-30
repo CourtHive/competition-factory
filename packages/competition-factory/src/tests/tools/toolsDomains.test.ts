@@ -1,3 +1,5 @@
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import * as governors from '@Assemblies/governors';
 import { describe, expect, it } from 'vitest';
 import * as tools from '@Assemblies/tools';
@@ -26,7 +28,6 @@ const FORMATS = [
 const QUERIES = {
   formats: {
     tieFormatGovernor: ['compareTieFormats', 'tieFormatGenderValidityCheck'],
-    scoreGovernor: ['validateTieFormat'],
     matchUpGovernor: ['calculateWinCriteria'],
   },
   scoring: {
@@ -126,7 +127,15 @@ const GOVERNOR_SCORING = [
 
 describe('tools.formats', () => {
   it('holds exactly the matchUpFormat functions', () => {
-    expect(Object.keys(tools.formats).sort()).toEqual([...FORMATS, ...queriesOf('formats')].sort());
+    expect(Object.keys(tools.formats).sort()).toEqual(
+      [...FORMATS, 'validateTieFormat', ...queriesOf('formats')].sort(),
+    );
+  });
+
+  it('validates a tie through the formats tool', () => {
+    expect(tools.formats.validateTieFormat({ tieFormat: resolveTieFormat('DOMINANT_DUO') })).toMatchObject({
+      success: true,
+    });
   });
 
   it.each(FORMATS)('%s is the matchUpFormat governor function', (name) => {
@@ -238,8 +247,27 @@ describe('tools.rankings', () => {
     expect(tools.rankings.deriveRankingList).toBe(governors.rankingGovernor.applyDerivedRankings);
   });
 
-  it.each(['getParticipantPoints', 'getQualityWinPoints'])('%s is the ranking governor function', (name) => {
-    expect(tools.rankings[name]).toBe(governors.rankingGovernor[name]);
+  it('keeps the point award validation on the standalone tool', () => {
+    expect(tools.rankings.getParticipantPoints()).toMatchObject({
+      error: MISSING_VALUE,
+      info: { param: 'pointAwards' },
+    });
+    expect(tools.rankings.getParticipantPoints({ pointAwards: 7 as any })).toMatchObject({
+      error: INVALID_VALUES,
+      info: { param: 'pointAwards' },
+    });
+  });
+
+  it('computes quality wins on the standalone tool', () => {
+    expect(
+      tools.rankings.getQualityWinPoints({
+        qualityWinProfiles: [],
+        wonMatchUpIds: [],
+        mappedMatchUps: {},
+        participantSideMap: {},
+        tournamentParticipants: [],
+      }),
+    ).toEqual({ qualityWinPoints: 0, qualityWins: [] });
   });
 
   it('totals one person from point awards', () => {

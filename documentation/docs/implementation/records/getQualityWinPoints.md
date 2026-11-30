@@ -6,7 +6,7 @@ title: getQualityWinPoints
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the production governors and engines in 8.0.0**. Call `tools.rankings.getQualityWinPoints(params)` with the same params object. Named engine calls return `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -28,30 +28,28 @@ export function getQualityWinPoints({
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error without writing tournament state or emitting notices.
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22. A later integrator audit (2026-11-06) found it in use; that call moves to `tools.rankings.getQualityWinPoints`.
+An external integrator reported the ranking governor call in 7.x. Its supported 8.0 route takes the same params object.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `rankingGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor:** `rankingGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.rankings.getQualityWinPoints`.
 - **Implementation:** [`src/query/scales/getQualityWinPoints.ts` — `getQualityWinPoints`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/scales/getQualityWinPoints.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.rankings.getQualityWinPoints` (available from 7.49).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
-
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
-
-### From governors/ranking-governor.md
+## Using the public tool
 
 Computes quality win bonus points for a participant's won matchUps.
 
 ```js
-const { qualityWinPoints, qualityWins } = rankingGovernor.getQualityWinPoints({
+import { tools } from 'tods-competition-factory';
+
+const { qualityWinPoints, qualityWins } = tools.rankings.getQualityWinPoints({
   qualityWinProfiles,
   wonMatchUpIds,
   mappedMatchUps,

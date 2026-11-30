@@ -41,7 +41,6 @@
     "getAwardPoints.valueObj": "model",
     "getParticipantResults.tallyPolicy": "undeclaredField",
     "getProfileRounds.schedulingProfile": "unguarded",
-    "getQualityWinPoints.qualityWinProfiles": "model",
     "getRounds.schedulingProfile": "unguarded",
     "getScheduledRoundsDetails.rounds": "unguarded",
     "refreshEventDrawOrder.event": "unguarded",
@@ -55,7 +54,6 @@
     "resetVoluntaryConsolationStructure.event": "unguarded",
     "resetVoluntaryConsolationStructure.resetEntries": "unguarded",
     "resetVoluntaryConsolationStructure.tournamentRecord": "unguarded",
-    "validateScheduleScenario.scenario": "validator",
-    "validateTieFormat.tieFormat": "validator"
+    "validateScheduleScenario.scenario": "validator"
   }
 }

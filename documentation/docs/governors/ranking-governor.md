@@ -148,7 +148,7 @@ See [Profile Selection](/docs/scale-engine/ranking-points-pipeline#profile-selec
 
 ### getQualityWinPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getQualityWinPoints`](/docs/implementation/records/getQualityWinPoints). Package-export status is a separate decision.
+Use [`tools.rankings.getQualityWinPoints`](/docs/implementation/records/getQualityWinPoints) with the same params object in 8.0.0. The former governor export is removed.
 
 ### generateRankingList
 
@@ -183,7 +183,7 @@ See [Multi-Tournament Aggregation](/docs/scale-engine/aggregation) for detailed 
 
 ### getParticipantPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getParticipantPoints`](/docs/implementation/records/getParticipantPoints). Package-export status is a separate decision.
+Use [`tools.rankings.getParticipantPoints`](/docs/implementation/records/getParticipantPoints) with the same params object in 8.0.0. The former governor export is removed.
 
 ## Mutation Methods
 
