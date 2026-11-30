@@ -78,7 +78,7 @@ const QUERIES = {
     eventGovernor: ['categoryCanContain'],
   },
   rankings: {
-    rankingGovernor: ['generateRankingList', 'getAwardPoints', 'getAwardProfile'],
+    rankingGovernor: ['generateRankingList', 'getAwardProfile'],
     participantGovernor: ['getScaleValues', 'participantScaleItem'],
   },
   seasons: {
@@ -238,6 +238,7 @@ describe('tools.rankings', () => {
         'DEFAULT_ROLLING_PERIOD_DAYS',
         'computeAwardWindow',
         'deriveRankingList',
+        'getAwardPoints',
         'getParticipantPoints',
         'getQualityWinPoints',
         'isAwardInWindow',
@@ -247,8 +248,12 @@ describe('tools.rankings', () => {
     );
   });
 
-  it('deriveRankingList is the ranking governor applyDerivedRankings, under a derivation name', () => {
-    expect(tools.rankings.deriveRankingList).toBe(governors.rankingGovernor.applyDerivedRankings);
+  it('selects the matching draw-size award on the standalone tool', () => {
+    const result = tools.rankings.getAwardPoints({
+      valueObj: [{ drawSize: 32, value: 100 }, { value: 10 }],
+      drawSize: 32,
+    });
+    expect(result.awardPoints).toBe(100);
   });
 
   it('keeps the point award validation on the standalone tool', () => {

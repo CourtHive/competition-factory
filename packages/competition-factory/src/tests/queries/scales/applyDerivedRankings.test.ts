@@ -1,4 +1,4 @@
-import { applyDerivedRankings } from '@Query/scales/applyDerivedRankings';
+import { deriveRankingList } from '@Assemblies/tools/rankings';
 import type { RankingListEntry } from '@Query/scales/generateRankingList';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ const mkEntry = (personId: string, totalPoints: number, rank: number): RankingLi
   droppedResults: [],
 });
 
-describe('applyDerivedRankings', () => {
+describe('deriveRankingList', () => {
   it('filters by ageRange max (ČTS U16 = U18 ranking filtered to ≤16)', () => {
     const entries: RankingListEntry[] = [
       mkEntry('p1', 1000, 1), // age 17
@@ -21,7 +21,7 @@ describe('applyDerivedRankings', () => {
     ];
 
     const ages: Record<string, number> = { p1: 17, p2: 16, p3: 15, p4: 18 };
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { ageRange: { max: 16 } },
       participantContext: { ageAtDate: (id) => ages[id] },
@@ -40,7 +40,7 @@ describe('applyDerivedRankings', () => {
     const entries: RankingListEntry[] = [mkEntry('p1', 500, 1), mkEntry('p2', 400, 2), mkEntry('p3', 300, 3)];
 
     const ages: Record<string, number> = { p1: 11, p2: 13, p3: 15 };
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { ageRange: { min: 13 } },
       participantContext: { ageAtDate: (id) => ages[id] },
@@ -58,7 +58,7 @@ describe('applyDerivedRankings', () => {
     ];
 
     const ages: Record<string, number> = { p1: 12, p2: 14, p3: 16, p4: 18 };
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { ageRange: { min: 13, max: 16 } },
       participantContext: { ageAtDate: (id) => ages[id] },
@@ -71,7 +71,7 @@ describe('applyDerivedRankings', () => {
     const entries: RankingListEntry[] = [mkEntry('p1', 1000, 1), mkEntry('p2', 800, 2)];
 
     // Only p1 has age data; p2 returns undefined.
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { ageRange: { max: 16 } },
       participantContext: { ageAtDate: (id) => (id === 'p1' ? 15 : undefined) },
@@ -84,7 +84,7 @@ describe('applyDerivedRankings', () => {
     const entries: RankingListEntry[] = [mkEntry('p1', 1000, 1), mkEntry('p2', 800, 2), mkEntry('p3', 600, 3)];
 
     const agingUp = new Set(['p2']);
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { excludePlayersAgingUp: true },
       participantContext: {
@@ -104,7 +104,7 @@ describe('applyDerivedRankings', () => {
     ];
 
     const ages: Record<string, number> = { p1: 18, p2: 14, p3: 18, p4: 12 };
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: { ageRange: { max: 16 } },
       participantContext: { ageAtDate: (id) => ages[id] },
@@ -120,7 +120,7 @@ describe('applyDerivedRankings', () => {
       mkEntry('p2', 80, 9),
     ];
 
-    const result = applyDerivedRankings({
+    const result = deriveRankingList({
       entries,
       filter: {},
     });

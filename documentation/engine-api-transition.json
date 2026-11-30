@@ -826,8 +826,8 @@
         "line": 12
       },
       "governors": ["rankingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.rankings.getAwardPoints",
       "destination": "implementation/records/getAwardPoints",
@@ -840,11 +840,11 @@
       "documentationMentions": ["governors/ranking-governor.md", "scale-engine/scale-engine-api.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
-      "consumerReview": "no-name-mentions-in-scanned-files",
+      "consumerReview": "The consumer inventory found no direct call to the retired route.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -3420,8 +3420,8 @@
         "line": 53
       },
       "governors": ["rankingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.rankings.deriveRankingList",
       "destination": "implementation/records/applyDerivedRankings",
@@ -3429,11 +3429,11 @@
       "documentationMentions": ["governors/ranking-governor.md"],
       "testHarnessReach": "not product usage; does not retain a production route",
       "consumerMentions": [],
-      "consumerReview": "removal or rename recorded in the 8.0.0 migration guide; added to the manifest 2026-11-26",
+      "consumerReview": "The rankings aggregation service uses the standalone derivation tool.",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {

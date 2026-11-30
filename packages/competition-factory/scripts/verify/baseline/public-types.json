@@ -150,9 +150,6 @@
     "applyAvailabilityToTournamentRecord": {
       "fallback": 1
     },
-    "applyDerivedRankings": {
-      "ret:index": 2
-    },
     "applyScheduleScenario": {
       "param:index": 1,
       "ret:keys": 1
@@ -549,10 +546,6 @@
       "ret:keys": 1
     },
     "getAvailableTransitions": {
-      "ret:keys": 1
-    },
-    "getAwardPoints": {
-      "param:keys": 1,
       "ret:keys": 1
     },
     "getAwardProfile": {
