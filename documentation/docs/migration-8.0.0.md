@@ -6,6 +6,11 @@ title: Migration to 8.0.0 (preparation)
 
 This guide describes preparation for the next major release. **The engine routes described below remain available in 7.x.**
 
+7.51.0 is the final release of `tods-competition-factory`. The factory continues as
+[`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0. Migrate in two steps: first, on
+7.51.0, clear the deprecations this guide lists, where every route 8.0.0 removes still works and says what replaces it;
+then change the package name.
+
 ## Before you upgrade
 
 ### Release order
@@ -456,7 +461,7 @@ instead. Methods that stay are not listed.
 
 Each change below is planned for 8.0.0 and announced in 7.x; one marked _proposed_ still awaits its final decision. The 8.0.0 release notes repeat this list with links.
 
-From the first 7.x release after 7.48.0, the published type declarations carry a `@deprecated` tag, which an editor
+From 7.49.0, the published type declarations carry a `@deprecated` tag, which an editor
 shows as a strike-through with its message, on:
 
 - each method leaving the engines and governors, and each positional governor function moving to `tools` or
@@ -854,7 +859,7 @@ produces), whether the engine copies it (`setState(record)`, the default) or bor
 
 ### Packaging
 
-- **The package is `competition-factory`.** `tods-competition-factory` 7.x stays installable and is not maintained after 8.0.0.
+- **The package is `competition-factory`.** 7.51.0 is the final release of `tods-competition-factory`. Every published 7.x version stays installable, and 7.x is not maintained after 8.0.0.
 - **Named catalogue formats and organisation policies move to `@courthive/competition-catalogue`, as templates.** Their policy exports are renamed from `POLICY_` to `TEMPLATE_`. The factory keeps its own defaults and the provider-neutral presets. See [The resource catalogue](#the-resource-catalogue).
 
 ### The resource catalogue
@@ -980,7 +985,7 @@ sets `category` and `gender` on its collections.
 
 **Stored records read unchanged.** Every stored TEAM tie carries its full `tieFormat`, and a `tieFormatName` on a stored
 record is a label: no reader consults a catalogue, so a record whose format the catalogue lacks reads, scores and
-rates as before. A ratings preset that 7.x stored by value (its full policy as `ratingsPolicy`, the name beside it as
+rates as before. A ratings preset that 7.51.0 stored by value (its full policy as `ratingsPolicy`, the name beside it as
 `ratingsPolicyName`) rates without the catalogue. A record stored before that with only a preset name is read
 unchanged; to rate it, attach the policy object (`modifyEvent` with the `competitionFormat`, or `attachPolicies` with
 `allowReplacement`), or pass `ratingsPolicy` to `generateDynamicRatings`.
