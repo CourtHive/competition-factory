@@ -122,6 +122,7 @@ export { defaultsHash, defaultsHashes } from './fixtures/policies/defaultsHash';
 export type { DisciplineProfile } from './fixtures/disciplines/disciplineProfiles';
 
 // PURE STATS — usable without an engine instance.
+export { rebuildDrawDefinition, type DrawRebuildResult } from './forge/rebuildDrawDefinition';
 export { detectLegacyShape, type LegacyShapeCounts } from './query/tournaments/detectLegacyShape';
 export { computeRatingDistributionStats } from './query/formatWizard/distributionStats';
 
