@@ -124,7 +124,8 @@ function positionMatch(m: MatchUp, positions: Map<string, number>): Refusal | un
   }
   if (
     m.drawPositions !== undefined &&
-    (m.drawPositions.length !== seats.length || seats.some((p, i) => p !== m.drawPositions?.[i]))
+    (m.drawPositions.length !== seats.length ||
+      m.drawPositions.findIndex((position, i) => position !== seats[i]) !== -1)
   )
     return refuse('conflicting-import-positions', m);
   m.drawPositions ??= seats;

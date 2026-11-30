@@ -1,5 +1,4 @@
 import { holdsReasons } from '../reasons';
-import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -20,7 +19,7 @@ import {
 
 // constants and types
 import { BYE, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { CarriedLanding, FrameLineage } from './carriedContinuation';
+import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
@@ -348,15 +347,26 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
   const release = awarded?.participantId ? releasedAward(view, landing.entry, awarded.drawPosition) : undefined;
   if (release === false) return undefined;
   const relabel = entered === WALKOVER || entered === DEFAULTED;
-  const relayOps = relays.flatMap(({ entry, sideNumber }): OutcomeOp[] => {
-    const provenance = relabel
-      ? buildCarriedExitProvenance({
-          previousMatchUpStatus: entered,
-          sourceMatchUpId: request.matchUpId,
-          matchUpStatus: entered,
-          exitingSideNumber: sideNumber,
-        })
-      : undefined;
+  const keys = new Map<string, string>();
+  if (relabel) {
+    for (const { entry, sideNumber } of [...relays, landing]) {
+      const key = view.retainedReceiptKey?.(entry, sideNumber);
+      if (!key) return undefined;
+      keys.set(entry.matchUpId, key);
+    }
+  }
+  // Each held landing has exactly one verified receipt. A relabel changes its statuses while keeping its feeder.
+  const relabelledReceipt = ({ entry, sideNumber }: HeldCarryAt) => {
+    const key = keys.get(entry.matchUpId);
+    const receipt = entry.sideExitProvenance?.[sideNumber];
+    if (key && receipt && (entered === WALKOVER || entered === DEFAULTED)) {
+      return { [key]: { ...receipt, previousMatchUpStatus: entered, matchUpStatus: entered } };
+    }
+    return undefined;
+  };
+  const relayOps = relays.flatMap((relay): OutcomeOp[] => {
+    const { entry } = relay;
+    const provenance = relabelledReceipt(relay);
     return [
       ...(provenance
         ? [
@@ -377,14 +387,7 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
       { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ];
   });
-  const provenance = relabel
-    ? buildCarriedExitProvenance({
-        previousMatchUpStatus: entered,
-        sourceMatchUpId: request.matchUpId,
-        matchUpStatus: entered,
-        exitingSideNumber: landing.sideNumber,
-      })
-    : undefined;
+  const provenance = relabelledReceipt(landing);
   const releaseOps: OutcomeOp[] =
     release && !relabel
       ? [
@@ -515,16 +518,21 @@ function continuationFor(
   status: MatchUpStatusUnion,
   origin: Partial<FrameLineage> = {},
   participantId?: string,
+  directLoserSeat?: CarryFrame['directLoserSeat'],
 ) {
   const chain = view.targets.carryLevels;
   if (first.carriesOn && (!chain || chain.bounded || chain.levels[0]?.fromMatchUpId !== first.matchUpId))
     return undefined;
-  const terminal = (landing: CarriedLanding, source: Partial<FrameLineage>) =>
+  const terminal = (
+    landing: CarriedLanding,
+    source: Partial<FrameLineage>,
+    directSeat?: CarryFrame['directLoserSeat'],
+  ) =>
     landing.converged
       ? {
           convergence: convergenceOps(
             view,
-            landing.converged,
+            { ...landing.converged, directLoserSeat: directSeat },
             status,
             source.sourceMatchUpId,
             source.previousMatchUpStatus,
@@ -533,8 +541,9 @@ function continuationFor(
       : {};
   let index = 0;
   return carriedContinuation(
+    view,
     status,
-    { kind: 'carry', landing: first, lineage: origin, ...terminal(first, origin) },
+    { kind: 'carry', landing: first, lineage: origin, directLoserSeat, ...terminal(first, origin, directLoserSeat) },
     () => {
       const level = chain?.levels[index++];
       const landing = level && levelLanding(view, level, status);
@@ -544,7 +553,8 @@ function continuationFor(
         kind: 'carry',
         landing,
         lineage,
-        ...terminal(landing, lineage),
+        directLoserSeat: level.directLoserSeat,
+        ...terminal(landing, lineage, level.directLoserSeat),
         ...(participantId
           ? { assignment: { structureId: level.structureId, drawPosition: level.drawPosition, participantId } }
           : {}),
@@ -596,6 +606,7 @@ function carriedOps(
         previousMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
       },
       loser.participantId,
+      view.targets.directLoserSeat,
     ) ?? { relay: [], landing: [] }
   );
 }

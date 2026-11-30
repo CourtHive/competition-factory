@@ -1,4 +1,4 @@
-import { getSideExitProvenance, carriedExitStatus, getExitSides } from '@Helpers/drawTopology/sideExitProvenance';
+import { getSideExitProvenance, carriedExitStatus, exitReceiptSides } from '@Helpers/drawTopology/sideExitProvenance';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
 import { arrivedOverLoserLink } from '@Mutate/drawDefinitions/matchUpGovernor/removeDoubleExit';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
@@ -6,6 +6,7 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -73,7 +74,7 @@ export function settleRederivedDoubleExits({
     // re-derived to a single exit, or — when the lost origin's seat became a BYE — to a BYE
     if (isDoubleExit(matchUp.matchUpStatus)) continue;
     if (!isExit(matchUp.matchUpStatus) && matchUp.matchUpStatus !== BYE) continue;
-    if (liveExitSides({ matchUp, drawMatchUps }).length !== 1) continue;
+    if (liveExitReceipts(matchUp, drawMatchUps).length !== 1) continue;
     const settled = settleRederivedDoubleExit({ ...args, matchUpId: matchUp.matchUpId });
     if (settled?.error) return settled;
   }
@@ -86,10 +87,10 @@ export function settleRederivedDoubleExits({
  * w2 9100488: a double exit upstream turned `South|1|4` into a BYE), its entry stays behind and names
  * an origin that no longer exits — so the count is of origins, not of entries.
  */
-function liveExitSides({ matchUp, drawMatchUps }: { matchUp?: MatchUp; drawMatchUps: MatchUp[] }): number[] {
-  const provenance = getSideExitProvenance({ matchUp });
-  return getExitSides({ matchUp }).filter((sideNumber) => {
-    const origin = drawMatchUps.find((candidate) => candidate.matchUpId === provenance?.[sideNumber]?.sourceMatchUpId);
+function liveExitReceipts(matchUp: MatchUp | undefined, drawMatchUps: MatchUp[]) {
+  return Object.values(getSideExitProvenance({ matchUp }) ?? {}).filter((entry) => {
+    if (!carriedExitStatus(entry)) return false;
+    const origin = drawMatchUps.find((candidate) => candidate.matchUpId === entry.sourceMatchUpId);
     return isAnyExit(origin?.matchUpStatus);
   });
 }
@@ -122,22 +123,24 @@ export function settleRederivedDoubleExit({
 }: SettleArgs & { matchUpId: string }): ResultType | undefined {
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   const stored = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
-  const [keptSide] = liveExitSides({ matchUp: stored, drawMatchUps: matchUpsMap.drawMatchUps });
-  const keptEntry = getSideExitProvenance({ matchUp: stored })?.[keptSide];
-  const origin = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === keptEntry?.sourceMatchUpId);
-  // The carrier is the kept origin's LOSER, wherever it sits now. Not the participant at `keptSide`: a
-  // provenance key is the side the exit ARRIVED at, and sides re-sort by drawPosition once an opponent
-  // arrives (census de 9300879: the carrier arrived on side 2 at drawPosition 3, the opponent then took
-  // drawPosition 4, and the side-2 read replayed the walkover with the OPPONENT as its carrier).
-  // A double-exit origin has no winningSide and so no carrier: its produced exit is pending, not carried.
+  const live = liveExitReceipts(stored, matchUpsMap.drawMatchUps);
+  if (!stored || !live.length) return undefined;
   const inContextMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps;
+  const inContext = inContextMatchUps?.find((candidate) => candidate.matchUpId === matchUpId);
+  const current = currentSideReceipts(stored, inContext, drawDefinition);
+  const keptSide = exitReceiptSides(current).find((side) => current?.[side] && live.includes(current[side]));
+  if (!keptSide || !inContext) return undefined;
+  const keptEntry = current?.[keptSide];
+  const storedKey = currentReceiptKey(stored, inContext, drawDefinition, keptSide);
+  if (!keptEntry || !storedKey) return undefined;
+  const origin = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === keptEntry.sourceMatchUpId);
+  if (!origin) return undefined;
+  // The carrier is the origin's loser, regardless of their current side. A double exit has no carrier.
   const originInContext = inContextMatchUps?.find((candidate) => candidate.matchUpId === origin?.matchUpId);
   const carrierId = originInContext?.winningSide
     ? originInContext.sides?.find((side) => side.sideNumber !== originInContext.winningSide)?.participantId
     : undefined;
-  const inContext = inContextMatchUps?.find((candidate) => candidate.matchUpId === matchUpId);
   const carrierSide = inContext?.sides?.find((side) => carrierId && side.participantId === carrierId)?.sideNumber;
-  if (!stored || !keptEntry || !origin) return undefined;
   if (!carrierSide) {
     // The kept origin is a DOUBLE EXIT: nothing was carried here, an exit was PRODUCED onto this matchUp, and the
     // participant who stands here (the withdrawn origin's relabelled loser) is simply present opposite it. The
@@ -274,7 +277,8 @@ export function settleRederivedDoubleExit({
   // (sweep seed 6141627: a South final became a BYE, its kept entry was cleared and never re-stamped).
   // It is kept at the carrier's CURRENT side, where the replay stamps it too, never at its old key.
   clearSideExitProvenance(stored);
-  setSideExitProvenance({ provenance: { [carrierSide]: { ...keptEntry } }, matchUp: stored });
+  const key = storedKey === '1' || storedKey === '2' ? carrierSide : storedKey;
+  setSideExitProvenance({ provenance: { [key]: { ...keptEntry } }, matchUp: stored });
   if (stored.matchUpStatus !== BYE) stored.matchUpStatus = TO_BE_PLAYED;
   delete stored.winningSide;
   blankExitCodes(stored);
@@ -472,8 +476,10 @@ export function carryExitOnward({
   event?: Event;
 }): ResultType | undefined {
   let current: CarriedExit | undefined = context;
+  let immediateFeederId: string | undefined;
   for (let failsafe = 0; current?.loserMatchUp && failsafe < 10; failsafe += 1) {
     const progressResult = progressExitStatus({
+      immediateFeederId,
       sourceMatchUpStatus: current.sourceMatchUpStatus,
       sourceWinningSide: current.sourceWinningSide,
       loserParticipantId: current.loserParticipantId,
@@ -487,6 +493,7 @@ export function carryExitOnward({
     });
     // a refused write is returned, never dropped, exactly as `setMatchUpStatus`'s own loop returns it (F3)
     if (progressResult?.error) return progressResult;
+    immediateFeederId = current.loserMatchUp.matchUpId;
     current = progressResult?.context?.loserMatchUp ? { ...current, ...progressResult.context } : undefined;
   }
   return undefined;

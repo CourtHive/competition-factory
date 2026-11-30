@@ -55,12 +55,17 @@ function play(drawId: string, steps: Step[]) {
 }
 
 function arrival(drawId: string) {
-  const matchUpId = getDrawMatchUps(drawId).find((matchUp: any) => key(matchUp) === 'West|2|2').matchUpId;
+  const matchUps = getDrawMatchUps(drawId);
+  const receiver = matchUps.find((matchUp: any) => key(matchUp) === 'West|2|2');
+  const feeder = matchUps.find((matchUp: any) => key(matchUp) === 'West|1|4');
+  const matchUpId = receiver.matchUpId;
   const stored = getDrawDefinition(drawId)
     .structures.flatMap((structure: any) => structure.matchUps ?? [])
     .find((matchUp: any) => matchUp.matchUpId === matchUpId);
   expect(stored.matchUpStatus).toEqual(WALKOVER);
-  return stored.sideExitProvenance?.[stored.winningSide];
+  const arrival = stored.sideExitProvenance?.[JSON.stringify(['winner', feeder.structureId, feeder.matchUpId])];
+  expect(arrival).toEqual(receiver.sideExitProvenance?.[receiver.winningSide]);
+  return arrival;
 }
 
 it('the arrival records the default while the default stands', () => {

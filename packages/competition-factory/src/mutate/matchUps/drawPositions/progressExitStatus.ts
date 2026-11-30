@@ -1,3 +1,6 @@
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { currentReceiptKey, directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { assignMatchUpDrawPosition, directWinner } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -56,6 +59,8 @@ function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId
 }
 
 export function progressExitStatus({
+  immediateFeederId = '',
+  directLoser = false,
   propagateExitStatus,
   sourceMatchUpStatus,
   loserParticipantId,
@@ -110,6 +115,57 @@ export function progressExitStatus({
 
   const targetProvenance = getSideExitProvenance({ matchUp: updatedLoserMatchUp });
   const loserParticipantSide = updatedLoserMatchUp.sides?.find((s) => s.participantId === loserParticipantId);
+  const feeder =
+    directLoser || !immediateFeederId
+      ? sourceMatchUp
+      : inContextMatchUps?.find((m) => m.matchUpId === immediateFeederId);
+  const direct =
+    feeder?.loserMatchUpId === updatedLoserMatchUp.matchUpId &&
+    (updatedLoserMatchUp.roundNumber === 1 || updatedLoserMatchUp.hasFedDrawPosition)
+      ? positionTargets({
+          drawDefinition,
+          inContextDrawMatchUps: inContextMatchUps,
+          matchUpId: feeder.matchUpId,
+          inContextMatchUp: feeder,
+        })
+      : undefined;
+  const seat = directLoserSeat(
+    feeder,
+    updatedLoserMatchUp,
+    direct?.targetLinks?.loserTargetLink,
+    direct?.targetMatchUps?.loserTargetDrawPosition,
+    true,
+  );
+  const carriedReceipt = (sideNumber: number | undefined) => {
+    const provenance = buildCarriedExitProvenance({
+      exitingSideNumber: sideNumber,
+      previousMatchUpStatus: sourceMatchUpStatus,
+      matchUpStatus: carryOverMatchUpStatus,
+      sourceMatchUpId,
+    });
+    // Settlement can restart on the already-seated carrier. Its stored receipt proves the immediate hop
+    // even when the replay begins several rounds away from the historical source.
+    if (!immediateFeederId && !directLoser && sideNumber && provenance?.[sideNumber] && sourceMatchUpId) {
+      const stored = matchUpsMap?.drawMatchUps?.find(
+        (m: { matchUpId: string }) => m.matchUpId === updatedLoserMatchUp.matchUpId,
+      );
+      const retained = stored && currentReceiptKey(stored, updatedLoserMatchUp, drawDefinition, sideNumber);
+      if (retained?.startsWith('["') && stored.sideExitProvenance?.[retained]?.sourceMatchUpId === sourceMatchUpId) {
+        return { [retained]: provenance[sideNumber] };
+      }
+    }
+    if (feeder?.winnerMatchUpId === updatedLoserMatchUp.matchUpId && provenance && sideNumber) {
+      return keyWinnerFeederReceipt({
+        drawDefinition,
+        provenance,
+        feeder,
+        receiver: updatedLoserMatchUp,
+        sideNumber,
+        inContextMatchUps,
+      });
+    }
+    return keyDirectLoserReceipt(provenance, seat, updatedLoserMatchUp.matchUpId, sideNumber);
+  };
 
   let loserMatchUpStatus = carryOverMatchUpStatus;
   let winningSide: number | undefined = undefined;
@@ -166,12 +222,7 @@ export function progressExitStatus({
         (m) => m.matchUpId === loserMatchUp.matchUpId,
       );
       const recorded = mergeSideExitProvenance({
-        provenance: buildCarriedExitProvenance({
-          exitingSideNumber: loserParticipantSide.sideNumber,
-          previousMatchUpStatus: sourceMatchUpStatus,
-          matchUpStatus: carryOverMatchUpStatus,
-          sourceMatchUpId,
-        }),
+        provenance: carriedReceipt(loserParticipantSide.sideNumber),
         matchUp: stored,
       });
       // The BYE matchUp's state is not rewritten (it stays a BYE), so no state write announces it: the entry is
@@ -211,12 +262,7 @@ export function progressExitStatus({
     // EXITED upstream — so the provenance is built once. RULE 4 additionally leaves the opponent's
     // entry, stamped by the earlier propagation, untouched: the write below merges rather than
     // replaces.
-    exitProvenance = buildCarriedExitProvenance({
-      exitingSideNumber: loserParticipantSide.sideNumber,
-      previousMatchUpStatus: sourceMatchUpStatus,
-      matchUpStatus: carryOverMatchUpStatus,
-      sourceMatchUpId,
-    });
+    exitProvenance = carriedReceipt(loserParticipantSide.sideNumber);
 
     // HAS THE OPPONENT ITSELF EXITED? That is RULE 4's question, and it was asked as
     // `isExit(loserMatchUp.matchUpStatus)` — two errors in one expression, each of which alone sends

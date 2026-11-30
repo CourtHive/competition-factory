@@ -28,16 +28,18 @@ import {
   VOLUNTARY_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
 
+type OutcomeParams = {
+  drawId: string;
+  matchUpId: string;
+  outcome: MatchUpOutcome;
+  matchUpFormat?: string;
+  propagateExitStatus: boolean;
+  disableScoreValidation?: true;
+};
+
 type Directive = {
   method: 'setMatchUpStatus';
-  params: {
-    drawId: string;
-    matchUpId: string;
-    outcome: MatchUpOutcome;
-    matchUpFormat?: string;
-    propagateExitStatus: boolean;
-    disableScoreValidation?: true;
-  };
+  params: OutcomeParams;
 };
 type Unresolved = { status: 'unresolved'; reason: string; matchUpId?: string; detail?: string };
 export type DrawRebuildResult =
@@ -274,7 +276,7 @@ function removeProducedByes(draw: DrawDefinition) {
 
 function enterOutcome(
   context: ReturnType<typeof replayContext>,
-  params: Directive['params'],
+  params: OutcomeParams,
   allowUnverifiedScoreFormat: boolean,
 ) {
   let result = setMatchUpStatus({ ...context, ...params });
@@ -406,7 +408,7 @@ function replayOutcomes(
     if (!next) return unresolved('no-ready-result', [...pending][0].matchUpId);
     pending.delete(next);
     if (sameOutcome(next, working.get(next.matchUpId)!)) continue; // already produced by a feeder
-    const params: Directive['params'] = {
+    const params: OutcomeParams = {
       drawId: draw.drawId,
       matchUpId: next.matchUpId,
       outcome: structuredClone(outcome(next)),

@@ -1,3 +1,4 @@
+import { removeDoubleExit } from '@Mutate/drawDefinitions/matchUpGovernor/removeDoubleExit';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
@@ -261,4 +262,17 @@ it('preserves the public error fields and diagnostic array on a refused lucky ou
   const refused = alike(stored(), { matchUpId, outcome: { matchUpStatus: 'INVALID_STATUS' } });
   expect(refused.returned.result.error).toBeDefined();
   expect(refused.returned.arrayStack).toBe(true);
+});
+
+it('leaves a lucky draw untouched when an unwind has no indexed downstream receipts', () => {
+  const source: MatchUp = { matchUpId: 'double-exit', matchUpStatus: DOUBLE_WALKOVER };
+  const waiting: MatchUp = { matchUpId: 'next-round', matchUpStatus: TO_BE_PLAYED };
+  const drawDefinition = {
+    drawId: 'lucky',
+    drawType: LUCKY_DRAW,
+    structures: [{ structureId: 'main', matchUps: [source, waiting] }],
+  };
+  const before = structuredClone(drawDefinition);
+  expect(removeDoubleExit({ drawDefinition, matchUp: source }).success).toBe(true);
+  expect(drawDefinition).toEqual(before);
 });

@@ -81,3 +81,48 @@ it('leaves the stored record unchanged when a writer refuses after changing its 
   expect(unit).toEqual({ refused: { error: INVALID_VALUES } });
   expect(records.tournamentRecord.tournamentName).toBe(original);
 });
+
+it('refuses a new positional receipt with no incoming feeder before replaying the writer', () => {
+  const { records, matchUpId } = fixture();
+  const before = structuredClone(records);
+  const unit = planUnit({
+    records,
+    matchUpId,
+    checkWrittenReceipts: 'new',
+    run: ({ drawDefinition }) => {
+      const opening = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matches')[0];
+      opening.sideExitProvenance = { 1: { sourceMatchUpId: 'outside-this-draw', previousMatchUpStatus: 'WALKOVER' } };
+      return { success: true };
+    },
+  });
+  expect(unit).toEqual({
+    refused: { error: INVALID_VALUES, info: `The receiving feeder for matchUp ${matchUpId} cannot be verified.` },
+  });
+  expect(records).toEqual(before);
+});
+
+it('replays a writer that returns a changed score it detached from its match', () => {
+  const { records, matchUpId } = fixture();
+  const match = defined(defined(records.drawDefinition.structures, 'structures')[0].matchUps, 'opening')[0];
+  match.score = { scoreStringSide1: '6-2' };
+  const original = match.score;
+  const result = planUnit({
+    records,
+    matchUpId,
+    returnStoredObjects: true,
+    run: ({ drawDefinition }) => {
+      const current = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'opening')[0];
+      const prior = defined(current.score, 'original score');
+      prior.scoreStringSide1 = '6-3';
+      current.score = { scoreStringSide1: '6-4' };
+      return { success: true, score: prior };
+    },
+  });
+  expect(original.scoreStringSide1).toBe('6-2');
+  expect(result).toHaveProperty('rehearsed', true);
+  if (!('rehearsed' in result)) throw new Error('expected the writer to replay');
+  const applied = applyUnit(result);
+  expect('score' in applied && applied.score).toBe(original);
+  expect(original.scoreStringSide1).toBe('6-3');
+  expect(match.score).toEqual({ scoreStringSide1: '6-4' });
+});

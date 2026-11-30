@@ -71,10 +71,24 @@ it("a Backdraw double walkover cleared leaves the Main final's produced walkover
 
   const matchUpId = enter(drawId, PROBE);
   // the two exits converge in the final
-  expect(find(drawId, 'Main|4|1').matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  const final = find(drawId, 'Main|4|1');
+  expect(final.matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  const domestic = find(drawId, 'Main|3|1');
+  const relay = find(drawId, 'Backdraw|4|1');
+  const incoming = JSON.stringify(['winner', relay.structureId, relay.matchUpId]);
+  const standing = JSON.stringify(['winner', domestic.structureId, domestic.matchUpId]);
+  const storedFinal = () =>
+    getDrawDefinition(drawId)
+      .structures.flatMap((structure: any) => structure.matchUps ?? [])
+      .find((match: any) => match.matchUpId === final.matchUpId);
+  const receipts = storedFinal().sideExitProvenance;
+  expect(Object.keys(receipts).sort()).toEqual([incoming, standing].sort());
+  expect(receipts[incoming].sourceMatchUpId).toEqual(matchUpId);
+  expect(receipts[standing].sourceMatchUpId).toEqual(domestic.matchUpId);
 
   const cleared = observeMutation({ propagateExitStatus: true, matchUpId, outcome: clearOutcome, drawId });
   expect(cleared.error).toBeUndefined();
+  expect(storedFinal().sideExitProvenance).toEqual({ [standing]: receipts[standing] });
   expect(find(drawId, 'Main|4|1').matchUpStatus).toEqual(WALKOVER);
   expect(find(drawId, 'Main|4|1').winningSide).toBeUndefined();
   // and the whole draw is the one the standing results reach

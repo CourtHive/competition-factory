@@ -1,3 +1,4 @@
+import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { feedInMatchUps } from '@Assemblies/generators/drawDefinitions/feedInMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
@@ -186,7 +187,7 @@ export function prepareLinkedReplay(draw: DrawDefinition) {
       delete m.sideStatusCodes;
       delete m.matchUpStatusCode;
       m.matchUpStatus = TO_BE_PLAYED;
-      m.drawPositions = positions;
+      m.drawPositions = normalizeDrawPositions(positions);
     }
     s.positionAssignments = assignments.sort((a, b) => a.drawPosition - b.drawPosition);
   }

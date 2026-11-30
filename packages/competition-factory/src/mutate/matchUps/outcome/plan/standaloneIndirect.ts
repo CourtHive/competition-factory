@@ -7,7 +7,7 @@ import { producedAwardWriteOps } from './producedExit';
 import { convergenceOps } from './carriedConvergence';
 import { directionReason } from './directionReasons';
 import { isDoubleExit } from '@Validators/isExit';
-import { producedTarget } from './producedTarget';
+import { plannedWinnerReceipt, producedTarget } from './producedTarget';
 import { resultOps } from './resultOps';
 import {
   blankScore,
@@ -226,6 +226,7 @@ function standalonePendingConvergence(
   )
     return undefined;
   const plan: Convergence = {
+    directLoserSeat: view.targets.directLoserSeat,
     matchUpId: relay.matchUpId,
     matchUpStatus: status,
     sideNumber: side,
@@ -266,13 +267,15 @@ function standaloneFreshProducedAward(
   if (!scoreless(paired) || holdsReasons(paired)) return undefined;
   const onward = onwardFrom(view, entry, awarded.drawPosition);
   if (!onward) return undefined;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpId: source.matchUpId,
     sourceMatchUpStatus: status,
     sourceSideNumber: target.fedSide,
     pairedMatchUpId: paired.matchUpId,
     pairedMatchUpStatus: paired.matchUpStatus,
   });
+  const own = plannedWinnerReceipt(view, built, entry, source, target.fedSide);
+  const provenance = plannedWinnerReceipt(view, own, entry, paired, target.awardedSide);
   return producedAwardWriteOps(entry.matchUpId, target.matchUpStatus, target.awardedSide, provenance, onward);
 }
 

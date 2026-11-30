@@ -1,3 +1,4 @@
+import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
 import { carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -84,14 +85,17 @@ export function producingDoubleExit({
   matchUpsMap: MatchUpsMap;
   matchUp: MatchUp;
 }): string | undefined {
-  const provenance = getSideExitProvenance({ matchUp }) ?? {};
-  const exited = ([1, 2] as const).filter((sideNumber) => carriedExitStatus(provenance[sideNumber]));
-  if (exited.length !== 1) return undefined;
-  const sourceMatchUpId = provenance[exited[0]]?.sourceMatchUpId;
-  const origin = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === sourceMatchUpId);
-  if (!origin || !isDoubleExit(origin.matchUpStatus)) return undefined;
+  const stored = getSideExitProvenance({ matchUp });
+  if (!stored || !Object.values(stored).some((entry) => !!carriedExitStatus(entry))) return undefined;
   const matchUps =
     inContextDrawMatchUps ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps;
+  const receiver = matchUps?.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+  const provenance = currentSideReceipts(matchUp, receiver, drawDefinition);
+  const exited = ([1, 2] as const).filter((side) => carriedExitStatus(provenance?.[side]));
+  if (exited.length !== 1) return undefined;
+  const sourceMatchUpId = provenance?.[exited[0]]?.sourceMatchUpId;
+  const origin = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === sourceMatchUpId);
+  if (!origin || !isDoubleExit(origin.matchUpStatus)) return undefined;
   const inContextOrigin = matchUps?.find((candidate) => candidate.matchUpId === origin.matchUpId);
   const straight =
     inContextOrigin?.winnerMatchUpId === matchUp.matchUpId || inContextOrigin?.loserMatchUpId === matchUp.matchUpId;

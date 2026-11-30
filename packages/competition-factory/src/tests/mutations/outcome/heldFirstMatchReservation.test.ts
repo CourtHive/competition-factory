@@ -1,3 +1,4 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import * as claims from '@Mutate/matchUps/outcome/plan/standingReservation';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
@@ -77,10 +78,11 @@ it('refreshes a source-owned arrival beyond the marked reservation', () => {
   const call = correction(20460202, 25, true, true);
   const next = matchUpsOf(consolationOf(call.prepared))!.find((m) => m.roundNumber === 3)!;
   const sourceId = call.params.matchUpId as string;
-  next.sideExitProvenance = { 1: { sourceMatchUpId: sourceId, previousMatchUpStatus: COMPLETED } };
+  const key = fixtureFeederKey(call.prepared, next, 'winner', 'Consolation', 2, 1);
+  next.sideExitProvenance = { [key]: { sourceMatchUpId: sourceId, previousMatchUpStatus: COMPLETED } };
   const after = compareHeldClaims(call, false);
   const receiver = matchUpsOf(consolationOf(after))!.find((m) => m.matchUpId === next.matchUpId)!;
-  expect(receiver.sideExitProvenance?.[1]).toEqual({ sourceMatchUpId: sourceId, previousMatchUpStatus: WALKOVER });
+  expect(receiver.sideExitProvenance?.[key]).toEqual({ sourceMatchUpId: sourceId, previousMatchUpStatus: WALKOVER });
 });
 
 it('leaves a pre-existing unmarked consolation BYE in its original form', () => {
@@ -109,11 +111,12 @@ it('re-evaluates the feed when the losing participant occupies the reserved posi
   home.matchUpStatus = TO_BE_PLAYED;
   const after = consolationOf(compareHeldClaims(call, false));
   const linked = matchUpsOf(after)!.find((m) => m.matchUpId === home.matchUpId)!;
+  const key = fixtureFeederKey(call.prepared, home, 'loser', 'Main', 2, 1);
   expect(linked).toMatchObject({
     matchUpStatus: WALKOVER,
     winningSide: 2,
     sideExitProvenance: {
-      1: { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId },
+      [key]: { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId },
     },
   });
   expect(after.positionAssignments!.find((a) => a.drawPosition === 1)).toEqual(seat);

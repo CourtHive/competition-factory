@@ -1,4 +1,5 @@
-import { carriedExitStatus, getExitSides, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
+import { carriedExitStatus, exitReceiptSides, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
 import { matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -98,7 +99,7 @@ function carryPastByes({
 
 function carryCandidates(matchUpsMap: MatchUpsMap, carriedOn: Set<string>): MatchUp[] {
   return matchUpsMap.drawMatchUps.filter(
-    (matchUp) => matchUp.matchUpStatus === BYE && !carriedOn.has(matchUp.matchUpId) && carriedSides(matchUp).length,
+    (matchUp) => matchUp.matchUpStatus === BYE && !carriedOn.has(matchUp.matchUpId) && isPropagatedExit({ matchUp }),
   );
 }
 
@@ -122,11 +123,6 @@ export function findOwedCarry({
     .find(Boolean);
 }
 
-function carriedSides(matchUp: MatchUp): number[] {
-  const provenance = getSideExitProvenance({ matchUp });
-  return [1, 2].filter((sideNumber) => carriedExitStatus(provenance?.[sideNumber]));
-}
-
 /** the carry a BYE matchUp still owes: one carrier, standing a round on in a matchUp that has recorded nothing */
 function owedCarry({
   inContextDrawMatchUps,
@@ -139,10 +135,11 @@ function owedCarry({
   matchUpsMap: MatchUpsMap;
   byeMatchUp: MatchUp;
 }) {
-  const sides = carriedSides(byeMatchUp);
-  if (sides.length !== 1) return undefined;
-  const entry = getSideExitProvenance({ matchUp: byeMatchUp })?.[sides[0]];
   const inContextBye = inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === byeMatchUp.matchUpId);
+  const current = currentSideReceipts(byeMatchUp, inContextBye, drawDefinition);
+  const sides = exitReceiptSides(current);
+  if (sides.length !== 1) return undefined;
+  const entry = current?.[sides[0]];
   const carrierId = inContextBye?.sides?.find((side) => side.sideNumber === sides[0])?.participantId;
   if (!carrierId || !entry?.sourceMatchUpId || !inContextBye) return undefined;
   if (byeLeftByAHolder({ inContextBye, inContextDrawMatchUps, drawDefinition, matchUpsMap })) return undefined;
@@ -196,7 +193,8 @@ function byeLeftByAHolder({
     if (feeder.winningSide || feeder.sides?.some((side) => side?.participantId)) return false;
     if (!matchUpHoldsBye({ drawDefinition, matchUp: feeder })) return false;
     const stored = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === feeder.matchUpId);
-    const [exitSideNumber] = getExitSides({ matchUp: stored });
-    return !!exitSideNumber && isExit(getSideExitProvenance({ matchUp: stored })?.[exitSideNumber]?.matchUpStatus);
+    const receipts = currentSideReceipts(stored, feeder, drawDefinition);
+    const [first] = exitReceiptSides(receipts);
+    return !!first && isExit(receipts?.[first]?.matchUpStatus);
   });
 }

@@ -2,6 +2,7 @@ import { ClearDrawPosition, withdrawByeSeats } from '@Mutate/matchUps/matchUpSta
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { bringCarryHome, carryLeavingWith } from '@Mutate/matchUps/drawPositions/carryHome';
 import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
@@ -249,7 +250,8 @@ export function releaseAdvancedDrawPosition({
       // and the BYE label went with the BYE position: what remains is the exit the matchUp still records, or undecided
       if (matchUp.matchUpStatus === BYE && !remaining.some((position) => byeDrawPositions.has(position))) {
         matchUp.matchUpStatus =
-          deriveExitStateFromProvenance(getSideExitProvenance({ matchUp }))?.matchUpStatus ?? TO_BE_PLAYED;
+          deriveExitStateFromProvenance(storedSideReceipts(matchUp, structureId, drawDefinition))?.matchUpStatus ??
+          TO_BE_PLAYED;
       }
     }
 
@@ -420,7 +422,7 @@ function advancedByProducedExit({
   if (!isExit(feeder.matchUpStatus) || !feeder.winningSide) return false;
   if (getWinningSideDrawPosition({ drawDefinition, structureId, matchUp: feeder }) !== drawPosition) return false;
 
-  const provenance = getSideExitProvenance({ matchUp: feeder });
+  const provenance = storedSideReceipts(feeder, structureId, drawDefinition);
   if (!isDoubleExit(provenance?.[3 - feeder.winningSide]?.previousMatchUpStatus)) return false;
   // PROTOTYPE (census A1 int2 dpws): the advance is the produced exit's only while its award would stand with the seat
   // empty; an award read off the occupant who is leaving is taken back (`withdrawAwardsToEmptiedSeats`), and the

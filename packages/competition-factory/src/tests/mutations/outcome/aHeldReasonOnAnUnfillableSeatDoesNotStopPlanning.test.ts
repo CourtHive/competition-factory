@@ -75,6 +75,7 @@ function play({ reason }: { reason: boolean }) {
 
   const inContext = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
   const coordinateOf = new Map<string, string>(inContext.map((m: any) => [m.matchUpId, key(m)]));
+  const currentReceipts = new Map(inContext.map((m: any) => [m.matchUpId, m.sideExitProvenance] as const));
   const { structures } = tournamentEngine.getEvent({ drawId: 'd' }).drawDefinition;
   const structureName = new Map<string, string>(structures.map((s: any) => [s.structureId, s.structureName]));
   const name = (notice: string) =>
@@ -93,7 +94,7 @@ function play({ reason }: { reason: boolean }) {
       sideExitProvenance:
         m.sideExitProvenance &&
         Object.fromEntries(
-          Object.entries(m.sideExitProvenance).map(([side, entry]: [string, any]) => [
+          Object.entries(currentReceipts.get(m.matchUpId) ?? {}).map(([side, entry]: [string, any]) => [
             side,
             {
               matchUpStatus: entry.matchUpStatus,

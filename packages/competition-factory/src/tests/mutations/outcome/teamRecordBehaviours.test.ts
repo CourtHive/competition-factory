@@ -444,7 +444,9 @@ describe('a team arriving at a produced walkover records where it came from, its
     expect([final.matchUpStatus, final.drawPositions.filter(Boolean)]).toEqual([WALKOVER, [second.drawPositions[1]]]);
     const arrivedOn = final.winningSide;
     expect(arrivedOn).toBeDefined();
-    expect(final.sideExitProvenance[arrivedOn]).toEqual({
+    const key = JSON.stringify(['winner', second.structureId, second.matchUpId]);
+    expect(dual(2, 1).sideExitProvenance[arrivedOn]).toEqual(final.sideExitProvenance[key]);
+    expect(final.sideExitProvenance[key]).toEqual({
       previousMatchUpStatus: COMPLETED,
       sourceMatchUpId: second.matchUpId,
     });

@@ -1,3 +1,4 @@
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { blankScore, SINGLE_EXITS, carriedStatus, indexed, isSettleWrite, sideOf } from './planShared';
 import { producedTarget, producedTargetOps, producedTargetReason } from './producedTarget';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -68,6 +69,8 @@ export function convergedReason(
 
 /** RULE 4 where a carrier lands: the matchUp, the carrier's side there, the double exit, and where it produces its exit */
 export type Convergence = {
+  /** The current carry was observed coming directly through this loser link. */
+  directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   matchUpId: string;
   sideNumber: 1 | 2;
   matchUpStatus: MatchUpStatusUnion;
@@ -241,12 +244,13 @@ export function convergenceOps(
   served?: (written: OutcomeOp[]) => OutcomeOp[] | undefined,
 ): OutcomeOp[] {
   const { matchUpId, matchUpStatus, sideNumber, target } = convergence;
-  const provenance = buildCarriedExitProvenance({
+  const arriving = buildCarriedExitProvenance({
     exitingSideNumber: sideNumber,
     matchUpStatus: carried,
     previousMatchUpStatus,
     sourceMatchUpId,
   });
+  const provenance = keyDirectLoserReceipt(arriving, convergence.directLoserSeat, matchUpId, sideNumber);
   const score = convergence.score ?? (matchUpStatus === DOUBLE_WALKOVER ? blankScore() : undefined);
   const previousLoser = indexed(view, matchUpId)?.sides?.find((side) => side.sideNumber !== sideNumber)?.participantId;
   const seats = (convergence.seats ?? []).map((op): OutcomeOp => {
@@ -334,7 +338,7 @@ export function convergedOps(
     });
   const ops = convergenceOps(
     view,
-    convergence,
+    { ...convergence, directLoserSeat: view.targets.directLoserSeat },
     carried,
     request.matchUpId,
     write.matchUpStatus as MatchUpStatusUnion,

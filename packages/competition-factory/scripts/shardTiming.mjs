@@ -17,13 +17,9 @@ const median = (items) => {
 };
 const finite = (value) => Number.isFinite(value) && value >= 0;
 
-// The outcome pipeline each tier's coverage shards run under (verify.yml `coverage-shard`): checkpoints and master
-// pushes under the differential, PRs into dev under v2, the engine's default since the flip (Path A step 3). The
-// pipeline is part of the cohort, so weights measured under one pipeline never calibrate another; the `pr` weights
-// recorded under v1 before the flip are recalibrated from CI runs of the new cohort, never from local timings.
-export const COVERAGE_PIPELINE_BY_TIER = { full: 'differential', pr: 'v2' };
-// What an unset OUTCOME_PIPELINE runs (OUTCOME_PIPELINE_DEFAULT in src/constants/outcomePipelineConstants.ts)
-const DEFAULT_OUTCOME_PIPELINE = 'v2';
+// Both coverage tiers run the single pipeline. Keep its identifier in the cohort so
+// reports from an older checkout cannot supply calibration weights for this one.
+export const COVERAGE_PIPELINE_BY_TIER = { full: 'v2', pr: 'v2' };
 
 export function timingContext(config, env = process.env) {
   return {
@@ -33,7 +29,7 @@ export function timingContext(config, env = process.env) {
     sha: env.GITHUB_SHA ?? null,
     startedAt: new Date().toISOString(),
     tier: env.FACTORY_MATRIX_TIER || 'full',
-    pipeline: env.OUTCOME_PIPELINE || DEFAULT_OUTCOME_PIPELINE,
+    pipeline: 'v2',
     backend: env.FACTORY_BACKEND || 'native',
     teamArms: env.TEAM_ARMS === '1',
     timezone: env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone,

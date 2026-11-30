@@ -234,11 +234,16 @@ function drawMatchUps() {
   const stored = new Map(
     tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: false }).matchUps.map((m: any) => [m.matchUpId, m]),
   );
-  return inContext.map((m: any) => ({ key: key(m), matchUpId: m.matchUpId, stored: stored.get(m.matchUpId) as any }));
+  return inContext.map((m: any) => ({
+    key: key(m),
+    matchUpId: m.matchUpId,
+    stored: stored.get(m.matchUpId) as any,
+    currentReceipts: m.sideExitProvenance,
+  }));
 }
 
 /** the reasons a stored matchUp holds that its status and winner do not describe, by the rule stated above */
-function undescribed({ matchUpStatus, winningSide, sideStatusCodes, matchUpStatusCode, sideExitProvenance }: any) {
+function undescribed({ matchUpStatus, winningSide, sideStatusCodes, matchUpStatusCode }: any, sideExitProvenance: any) {
   const stale: string[] = [];
   const held = Object.keys(sideStatusCodes ?? {}).map(Number);
   // a BYE, or a single exit still pending its opponent, stands over the exits its provenance holds, and may keep theirs
@@ -339,7 +344,9 @@ function play(row: Row) {
     } else result = tournamentEngine.resetDrawDefinition({ drawId: 'd' });
     results.push(result);
     undescribedAfter.push(
-      drawMatchUps().flatMap(({ key, stored }) => undescribed(stored).map((stale) => `${key}: ${stale}`)),
+      drawMatchUps().flatMap(({ key, stored, currentReceipts }) =>
+        undescribed(stored, currentReceipts).map((stale) => `${key}: ${stale}`),
+      ),
     );
   });
   const last = drawMatchUps().find((m) => m.key === row.then[0])?.stored;

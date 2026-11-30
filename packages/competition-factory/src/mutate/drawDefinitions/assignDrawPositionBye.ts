@@ -1,3 +1,5 @@
+import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
+import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import {
@@ -34,10 +36,29 @@ export type PublicAssignDrawPositionByeArgs = Omit<AssignDrawPositionByeArgs, (t
 export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const internal = BYE_WRITER_PARAMS.filter((key) => (params as Record<string, unknown>)?.[key] !== undefined);
   if (internal.length) return { error: INVALID_VALUES, context: { params: internal } };
+  if (params.force === true && params.drawDefinition) {
+    return forceProvenanceWrite({ records: params, run: placeRequestedBye });
+  }
+  return placeRequestedBye(params);
+}
+
+function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const planned = planDrawPositionBye(params);
   if (planned.unplanned !== undefined) return placeOnTheExitWalk(params, planned.seatHydration);
   planned.commit?.();
   return planned.result;
+}
+
+/** An exit walk can reach several receivers. Only the matchUps the accepted placement would change are checked. */
+function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
+  const planned = planUnit({
+    records: params,
+    run: placeDrawPositionBye,
+    checkWrittenReceipts: 'all',
+    commitWithWriter: true,
+    returnStoredObjects: true,
+  });
+  return 'refused' in planned ? planned.refused : applyUnit(planned);
 }
 
 /** the writer's placement, once nothing it could refuse after writing does (`byeWalkRefusal`) */
@@ -46,5 +67,6 @@ function placeOnTheExitWalk(params: PublicAssignDrawPositionByeArgs, seatHydrati
   if (checked.refusal) return checked.refusal;
   const { matchUpsMap, inContextDrawMatchUps } = checked;
   // the planner asked the seat's activity of the record as it stands, and nothing is written before the writer asks it
-  return placeDrawPositionBye({ ...params, matchUpsMap, inContextDrawMatchUps, activityAsked: true });
+  const request = { ...params, matchUpsMap, inContextDrawMatchUps, activityAsked: true };
+  return params.force === true ? placeDrawPositionBye(request) : checkedExitPlacement(request);
 }

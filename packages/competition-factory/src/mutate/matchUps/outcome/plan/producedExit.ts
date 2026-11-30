@@ -1,3 +1,4 @@
+import { plannedWinnerReceipt } from './producedTarget';
 import { holdsReasons } from '../reasons';
 import { releaseWalk } from '../unwindWalk';
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
@@ -160,13 +161,16 @@ function producedOps(
   const reserving = !!entry?.feedRound && !awarded?.participantId;
   const onward =
     entry && (paired || reserving) && awarded?.drawPosition ? onwardFrom(view, entry, awarded.drawPosition) : undefined;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
     sourceSideNumber: 3 - produced.winningSide,
     sourceMatchUpId: request.matchUpId,
     // the opponent standing there arrived from the feeder beside this one: its origin is recorded too
     ...(paired ? { pairedMatchUpStatus: paired.matchUpStatus, pairedMatchUpId: paired.matchUpId } : {}),
   });
+  const source = indexed(view, request.matchUpId);
+  const ownReceipt = plannedWinnerReceipt(view, built, entry, source, 3 - produced.winningSide);
+  const provenance = plannedWinnerReceipt(view, ownReceipt, entry, paired, produced.winningSide);
   const award = producedAwardWriteOps(
     produced.matchUpId,
     produced.matchUpStatus,
@@ -174,7 +178,6 @@ function producedOps(
     provenance,
     onward,
   );
-  const source = indexed(view, request.matchUpId);
   if (!source || !entry || source.structureId !== entry.structureId) return award;
   const own = entry.drawPositions?.filter((dp): dp is number => !!dp && !!source.drawPositions?.includes(dp));
   if (!own?.length) return award;
