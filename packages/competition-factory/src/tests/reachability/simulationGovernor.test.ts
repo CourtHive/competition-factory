@@ -7,21 +7,16 @@ import tournamentEngine from '@Engines/syncEngine';
 // constants
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
-/**
- * The simulation governor holds the methods that play a draw out or set one up. They were mocks-governor
- * methods, which read as test tooling although TMX drives `completeDrawMatchUps` from its draw control bar
- * through `executionQueue`. The move changes their governor, not their engine name, and the mocks governor
- * keeps the old names (deprecated) until 8.0.0, so this suite pins both: the new home, the old aliases,
- * and that the engine call a client sends still works.
- */
+// Clients dispatch these names through the engine, including completeDrawMatchUps from the draw control bar.
 const MOVED = ['completeDrawMatchUps', 'generateOutcome', 'generateOutcomeFromScoreString'];
 
 describe('simulationGovernor', () => {
-  test('the moved methods are on the simulation governor and still on the mocks governor', () => {
+  test('the simulation methods are public only on their supported governor', () => {
     for (const method of MOVED) {
       expect(typeof governors.simulationGovernor[method]).toEqual('function');
-      // the deprecated alias is the same function, so the two can never drift
-      expect(governors.mocksGovernor[method]).toBe(governors.simulationGovernor[method]);
+      expect(governors.mocksGovernor).not.toHaveProperty(method);
+      expect(governors.mocksGovernor.generate).not.toHaveProperty(method);
+      expect(governors.mocksGovernor.mutate).not.toHaveProperty(method);
     }
   });
 

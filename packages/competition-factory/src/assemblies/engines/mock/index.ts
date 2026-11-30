@@ -72,10 +72,7 @@ export const mocksEngine: MocksEngine = (() => {
     },
   };
 
-  // simulationGovernor is mounted so that mocksEngine.generateOutcome, generateOutcomeFromScoreString and
-  // completeDrawMatchUps survive the removal of their mocksGovernor aliases at 8.0.0: the names are part of the
-  // MocksEngine surface, and a caller moved to the bare governor would lose this engine's nonRandom seeding.
-  // Mounted first, so mocksGovernor's own keys win where the two governors share one.
+  // Keep simulation on the mocks engine so seeded calls use its random source and captured clock.
   importGovernors([simulationGovernor, mocksGovernor]);
 
   return engine as MocksEngine;

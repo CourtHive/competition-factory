@@ -1,11 +1,13 @@
 <!-- part: mocksGovernor -->
 
+<!-- end generated governor table -->
+
 #### mocksGovernor
 
-| Old call                                       | Replacement                                         | Notes                                                                                 |
-| ---------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `mocksGovernor.completeDrawMatchUps`           | `simulationGovernor.completeDrawMatchUps`           | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
-| `mocksGovernor.generateOutcome`                | `simulationGovernor.generateOutcome`                | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
-| `mocksGovernor.generateOutcomeFromScoreString` | `simulationGovernor.generateOutcomeFromScoreString` | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
+| Former call                                    | Replacement                                         |
+| ---------------------------------------------- | --------------------------------------------------- |
+| `mocksGovernor.completeDrawMatchUps`           | `simulationGovernor.completeDrawMatchUps`           |
+| `mocksGovernor.generateOutcome`                | `simulationGovernor.generateOutcome`                |
+| `mocksGovernor.generateOutcomeFromScoreString` | `simulationGovernor.generateOutcomeFromScoreString` |
 
-<!-- end generated governor table -->
+The replacement methods take the same parameters. Keep seeded calls on `mocksEngine` so `nonRandom` uses the engine’s random source. Tournament engine and execution queue calls keep their existing names.

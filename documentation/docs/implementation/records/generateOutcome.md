@@ -6,7 +6,7 @@ title: generateOutcome
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from `mocksGovernor` at 8.0.0**. Its 7.x route still works. The name stays on `simulationGovernor`, so the engine method stays too. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This alias is **removed from `mocksGovernor` in 8.0.0**. Use `simulationGovernor.generateOutcome` with the same parameters. Engine callers keep the same method name. [Migration guide](/docs/migration-8.0.0#by-governor)
 
 :::
 
@@ -24,8 +24,8 @@ export function generateOutcome(params);
 
 ## Availability and ownership
 
-- **Production governor declarations:** `mocksGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Production governor declarations:** `simulationGovernor`.
+- **Standalone package API after 8.0.0:** supported through `simulationGovernor.generateOutcome`.
 - **Implementation:** [`src/assemblies/generators/simulation/generateOutcome.ts` — `generateOutcome`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/assemblies/generators/simulation/generateOutcome.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `simulationGovernor.generateOutcome`, the same function. `mocksEngine.generateOutcome` is unchanged: `mocksEngine` mounts `simulationGovernor`. Keep seeded calls (`nonRandom`) on `mocksEngine`.
 

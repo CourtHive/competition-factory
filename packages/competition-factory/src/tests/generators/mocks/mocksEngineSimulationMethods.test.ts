@@ -7,8 +7,6 @@ const SIMULATION_METHODS = Object.keys(simulationGovernor).filter(
 );
 
 describe('mocksEngine mounts simulationGovernor', () => {
-  // applyOutcomes exists only on simulationGovernor, so this fails if the mount is dropped; the other three
-  // currently also resolve through the mocksGovernor aliases that 8.0.0 removes
   it.each(SIMULATION_METHODS)('exposes %s', (method) => {
     expect(typeof mocksEngine[method]).toEqual('function');
   });
