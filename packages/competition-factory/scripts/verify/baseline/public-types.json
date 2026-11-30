@@ -163,9 +163,6 @@
     "applyTournamentRankingPoints": {
       "ret:index": 1
     },
-    "assignDrawPositionBye": {
-      "param:index": 1
-    },
     "assignMatchUpCourt": {
       "param:index": 1
     },
@@ -362,9 +359,6 @@
     },
     "enableCourts": {
       "param:index": 1
-    },
-    "enableTieAutoCalc": {
-      "ret:index": 1
     },
     "enableVenues": {
       "param:index": 1
@@ -750,9 +744,6 @@
     "getOfficialEligibility": {
       "ret:keys": 1
     },
-    "getOutcomePipeline": {
-      "fallback": 1
-    },
     "getPairedParticipant": {
       "ret:keys": 1
     },
@@ -1072,9 +1063,6 @@
       "param:index": 1,
       "ret:index": 6
     },
-    "outcomePipeline": {
-      "fallback": 1
-    },
     "overlappingRange": {
       "fallback": 1
     },
@@ -1291,10 +1279,6 @@
     },
     "setMatchUpDailyLimits": {
       "param:index": 2
-    },
-    "setMatchUpState": {
-      "param:index": 2,
-      "ret:any": 1
     },
     "setMatchUpStatus": {
       "param:index": 1
