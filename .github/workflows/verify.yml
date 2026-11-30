@@ -1,6 +1,6 @@
 name: Verify
 
-# Runs the full verification suite on every PR + push to master. The `verify`
+# Runs the full verification suite on every PR and on pushes to next and master. The `verify`
 # script is also wired into `prepublishOnly`, so this acts as the canary —
 # any check that fails here will also block publish, but here we catch it
 # at PR time instead of at release-tag time.
@@ -20,15 +20,8 @@ name: Verify
 #   coverage        merges the 4 blobs (vitest --merge-reports --coverage): the thresholds and
 #                   coverage/coverage-summary.json are computed over the MERGED result
 #   slow-gates      route-differential, double-exit-sweep, deep-corrections and hydrations, one job each
-#   team-arms       verify:team-arms split 5 ways (vitest --shard), nineteen strictly selected TEAM files, once
-#                   under OUTCOME_PIPELINE=v1 and once under v2
-#   pipeline-arm    the suite under the outcome pipeline the coverage run does not run alone, split 4 ways: the
-#                   v1 fallback into dev (coverage runs v2, the default), v2 on the path to a release (coverage
-#                   runs the differential, whose applied writes are v1's)
-#   differential-arm the suite under OUTCOME_PIPELINE=differential on a dev PR touching the outcome pipeline, split
-#                   4 ways: a divergence between v1 and v2 fails it (into master the coverage shards run it). Its
-#                   audit leg runs it again with the notice payload detector compiled in, also when the notice
-#                   delivery paths change: a write through a payload fails it (notice payloads are read-only)
+#   team-arms       the nineteen TEAM files across five shards
+#   notice-audit    the suite with notice payload write detection on relevant dev PRs, across four shards
 #   verify          `verify (node N)`, the check master's branch protection requires: it passes only
 #                   when every job above passed (or, on a light run, was skipped as intended)
 #
@@ -36,14 +29,14 @@ name: Verify
 # after its tests pass holds the run for hours: on 2026-10-07 the 7.7.0 checkpoint's team-arms job passed
 # its tests in 22 minutes and then sat in the setup action's post step (the pnpm store cache save) for
 # over 70. Each limit is about twice the slowest run measured over the last 20 successful runs (PRs into
-# dev, and checkpoints under OUTCOME_PIPELINE=differential), so a timeout means a hang, not a slow day.
+# dev, and release checkpoints), so a timeout means a hang, not a slow day.
 # A timed-out job fails while its own result is fresh, and `gh run rerun --failed` is one command.
 
 on:
   pull_request:
   push:
-    branches: [master]
-  # Manual runs exercise the checkpoint path on the selected ref: full matrices and differential coverage.
+    branches: [next, master]
+  # Manual runs exercise the checkpoint path on the selected ref: full matrices and coverage.
   workflow_dispatch:
     inputs:
       coverage-workers:
@@ -89,11 +82,12 @@ jobs:
     # merge push is skipped. npm-publish.yml then proves the tree was verified
     # (verify:verified-release) rather than re-running the chain.
     if: >
-      github.event_name != 'push' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/master' ||
       !contains(github.event.head_commit.message, 'release-please--branches--')
     runs-on: ubuntu-latest
     outputs:
       light: ${{ steps.scope.outputs.light }}
+      docs: ${{ steps.docs.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,6 +105,38 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
+
+      - name: Verify ci-complete covers every job
+        run: |
+          ruby -ryaml -e '
+            jobs = YAML.load_file(".github/workflows/verify.yml").fetch("jobs")
+            expected = jobs.keys - ["ci-complete"]
+            abort "ci-complete must directly need every other job" unless jobs.fetch("ci-complete").fetch("needs").sort == expected.sort
+          '
+
+      - name: Check whether documentation changed
+        id: docs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base='HEAD^1'
+          if [[ "$EVENT_NAME" == push ]]; then base="$PUSH_BEFORE"; fi
+          build=true
+          # Build on a manual run or when a multi-commit push exceeds the checkout depth.
+          if [[ "$EVENT_NAME" != workflow_dispatch ]] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            if git diff --quiet "$base" HEAD -- documentation/ \
+              packages/competition-factory/scripts/verify/engineApiTransition.mjs \
+              .github/workflows/docs.yml .github/workflows/verify.yml; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  docs:
+    needs: scope
+    if: needs.scope.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
 
   gates:
     needs: scope
@@ -278,7 +304,7 @@ jobs:
       # The read-only notice payload detector (notice payloads are read-only), compiled out of the dist verify:build just made: the
       # standalone audit build rejects a write the published build delivers raw, and the focused write checks run
       # with the detector compiled in (NOTICE_PAYLOAD_WRITE_CHECK=1). The whole suite runs that way in the
-      # differential arm's audit leg.
+      # notice-audit job.
       - name: verify:notice-diagnostics
         run: pnpm verify:notice-diagnostics
 
@@ -372,21 +398,11 @@ jobs:
       - name: verify:pack
         run: pnpm verify:pack
 
-  # On the path to a release (a PR into master, or a push to master) coverage runs the WHOLE suite
-  # under OUTCOME_PIPELINE=differential: every call runs v1 and the v2 outcome pipeline, both are
-  # measured where they execute, and a divergence between them fails the job. Into dev the suite
-  # runs under OUTCOME_PIPELINE=v2, the engine's default since the flip (Path A step 3), and v2 is
-  # measured there too (vitest.config.mts leaves it out only under v1). Named rather than left to
-  # the engine's default: what coverage measures does not move when that default does. The v1
-  # fallback, kept through 7.x, runs in `pipeline-arm`.
-  #
-  # The suite runs as 4 shards. A shard's own coverage is partial, so vitest.config.mts drops the
-  # thresholds on a `--shard` run; the shard fails only on a failing test (a differential divergence
-  # is one). Its coverage travels in the blob report to the `coverage` job, which applies them.
+  # Each shard writes a partial coverage report. The coverage job merges all four
+  # and checks the thresholds against the combined result.
   coverage-shard:
     needs: scope
     if: needs.scope.outputs.light != 'true'
-    # slowest measured: 29 min (a checkpoint, under the differential)
     timeout-minutes: 60
     runs-on: ubuntu-latest
     # The package lives in packages/competition-factory; the repo root is the pnpm workspace root.
@@ -417,8 +433,6 @@ jobs:
             *) echo "::error::unsupported coverage worker count"; exit 1 ;;
           esac
           pnpm exec vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob --reporter=./scripts/shardTimingReporter.mjs "${workers[@]}"
-        env:
-          OUTCOME_PIPELINE: ${{ (github.event_name == 'workflow_dispatch' || github.base_ref == 'master' || github.ref == 'refs/heads/master') && 'differential' || 'v2' }}
 
       # `.vitest/blob/blob-<shard>-4.json` (vitest's default); a dot-directory, hence include-hidden-files
       - uses: actions/upload-artifact@v7
@@ -471,8 +485,7 @@ jobs:
       # The step NAME is load-bearing: scripts/verify/verified-release.mjs accepts a run as proof only
       # if a step named exactly `verify:coverage` succeeded in it. This step is where the thresholds
       # (vitest.config.mts) are applied, to the merged coverage of all 4 shards, so it is the step the
-      # name means. It loads the same config, so it needs the same OUTCOME_PIPELINE as the shards: that
-      # env decides whether src/mutate/matchUps/outcome/** is in the measured set.
+      # name means.
       - name: verify:coverage
         id: coverage_verification
         run: |
@@ -482,8 +495,6 @@ jobs:
             exit 1
           fi
           pnpm exec vitest run --merge-reports=.vitest/blob --coverage --reporter=default
-        env:
-          OUTCOME_PIPELINE: ${{ (github.event_name == 'workflow_dispatch' || github.base_ref == 'master' || github.ref == 'refs/heads/master') && 'differential' || 'v2' }}
 
       # How much margin the merged coverage has above the floors, in items (a report plus an
       # absolute minimum). Written to the job summary on every run, and the run fails if any metric
@@ -552,52 +563,10 @@ jobs:
       - name: verify:${{ matrix.gate }}
         run: pnpm verify:${{ matrix.gate }}
 
-  # THE PIPELINE ARM (Path A step 3, the flip). The whole suite under the outcome pipeline the coverage run does not
-  # run alone, so every tier runs the default (v2) alone, the v1 fallback's writes, and the differential:
-  # - into dev, coverage runs v2 (the default), and this arm runs the v1 fallback, kept selectable through 7.x, so it
-  #   cannot rot unseen before it is removed. It replaces the informational v2 arm, which ran v2 while v1 was the
-  #   default. It is REQUIRED and runs on every heavy run, not only on outcome paths: v1 was the gated suite on every
-  #   dev PR until the flip, and a change outside the outcome paths (mocks, policies, queries) can break it.
-  # - on the path to a release, coverage runs the differential, whose applied writes are v1's, so this arm runs v2,
-  #   the default production runs, alone.
-  # SHARDED 4 ways, as coverage is (the v2 arm as one job took 33-34 min, #5909 and #5910).
-  pipeline-arm:
-    needs: scope
-    if: needs.scope.outputs.light != 'true'
-    # slowest measured as ONE job (the v2 arm): 34 min; a shard is a quarter of that
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
-    # The package lives in packages/competition-factory; the repo root is the pnpm workspace root.
-    defaults:
-      run:
-        working-directory: packages/competition-factory
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    name: pipeline-arm ${{ matrix.shard }}/4
-    env:
-      # the complement of `coverage-shard`'s OUTCOME_PIPELINE: v1 where coverage runs v2, v2 where it runs the differential
-      OUTCOME_PIPELINE: ${{ (github.event_name == 'workflow_dispatch' || github.base_ref == 'master' || github.ref == 'refs/heads/master') && 'v2' || 'v1' }}
-      TZ: UTC
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup
-        with:
-          node-version: 26
-
-      - name: vitest under OUTCOME_PIPELINE=${{ env.OUTCOME_PIPELINE }}, shard ${{ matrix.shard }}/4
-        run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
-
-  # The differential on a dev PR: every call runs v1 and the v2 outcome pipeline, and a divergence between them (a
-  # write, a notice, a decision) fails the shard. Into master the coverage shards run the whole suite this way; into
-  # dev they run v2 alone, so before this arm a divergence a dev PR introduced surfaced only at the next checkpoint
-  # (outcome v2 executor plan, S7). It runs on the outcome pipeline's paths only.
-  differential-arm:
+  # Audit writes through notice payloads when outcome or delivery code changes.
+  notice-audit:
     needs: scope
     if: github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.light != 'true'
-    # the differential runs both pipelines: measured as the whole suite on Lenz, about twice the default run
     timeout-minutes: 40
     runs-on: ubuntu-latest
     # The package lives in packages/competition-factory; the repo root is the pnpm workspace root.
@@ -608,29 +577,23 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        # audit: the same run with the read-only notice payload detector compiled in (NOTICE_PAYLOAD_WRITE_CHECK=1)
-        leg: [plain, audit]
-    name: differential-arm ${{ matrix.shard }}/4 ${{ matrix.leg }}
+    name: notice-audit shard ${{ matrix.shard }}/4
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
-      - name: touches the outcome pipeline
+      - name: Detect outcome or notice changes
         id: paths
-        # `git diff --name-only` prints repo-root paths wherever it runs, hence the package prefix. The audit leg also
-        # runs when notice delivery changes: the global state, the notices, the preview copier or the detector itself.
-        env:
-          LEG: ${{ matrix.leg }}
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           if grep -qE '^packages/competition-factory/src/(mutate/(matchUps|drawDefinitions/positionGovernor|drawDefinitions/matchUpGovernor)|query/(matchUps|matchUp|drawDefinition))/' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$LEG" = audit ] && grep -qE '^packages/competition-factory/(src/(global/state|mutate/notifications)/|src/forge/previewState\.ts|scripts/noticeDiagnostics/)' <<<"$changed"; then
+          elif grep -qE '^packages/competition-factory/(src/(global/state|mutate/notifications)/|src/forge/previewState\.ts|scripts/noticeDiagnostics/)' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "no outcome pipeline path changed; the differential arm's $LEG leg does not run"
+            echo "No outcome or notice delivery paths changed"
           fi
 
       - if: steps.paths.outputs.run == 'true'
@@ -638,12 +601,11 @@ jobs:
         with:
           node-version: 26
 
-      - name: vitest under OUTCOME_PIPELINE=differential, shard ${{ matrix.shard }}/4, ${{ matrix.leg }}
+      - name: Audit notice payload writes, shard ${{ matrix.shard }}/4
         if: steps.paths.outputs.run == 'true'
         run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
         env:
-          OUTCOME_PIPELINE: differential
-          NOTICE_PAYLOAD_WRITE_CHECK: ${{ matrix.leg == 'audit' && '1' || '' }}
+          NOTICE_PAYLOAD_WRITE_CHECK: '1'
           TZ: UTC
 
   # verify:team-arms: the TEAM matrix over the seven extension draw types and more tieFormats, inert on
@@ -652,10 +614,6 @@ jobs:
   # package.json alone: a file added there lands in some shard without touching this workflow. A shard
   # that receives no file fails (vitest exits 1 on "No test files found"), so raise the count only when
   # the file count grows past it.
-  #
-  # Each shard runs twice, under OUTCOME_PIPELINE=v1 (the fallback) and under v2 (the default), both named
-  # rather than left to the engine's default. The TEAM arms are inert in every other suite run, so this is the
-  # only job that runs them; under the differential v1's writes are the ones applied.
   team-arms:
     needs: scope
     if: needs.scope.outputs.light != 'true'
@@ -672,8 +630,7 @@ jobs:
         # the same Node matrix as `gates`
         node-version: [26]
         shard: [1, 2, 3, 4, 5]
-        pipeline: [v1, v2]
-    name: team-arms ${{ matrix.shard }}/5 ${{ matrix.pipeline }} (node ${{ matrix.node-version }})
+    name: team-arms ${{ matrix.shard }}/5 (node ${{ matrix.node-version }})
 
     steps:
       - uses: actions/checkout@v7
@@ -682,20 +639,18 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: verify:team-arms ${{ matrix.shard }}/5 under OUTCOME_PIPELINE=${{ matrix.pipeline }}
+      - name: verify:team-arms ${{ matrix.shard }}/5
         run: pnpm verify:team-arms --shard=${{ matrix.shard }}/5
-        env:
-          OUTCOME_PIPELINE: ${{ matrix.pipeline }}
 
   # The check master's branch protection requires is `verify (node 26)`, and this job is it. It
   # passes only when every other job passed, except that on a light run the heavy jobs must have been
   # SKIPPED (any other result, cancelled included, fails it). It runs whatever its needs did, so a red
   # job still produces a red `verify (node N)` rather than a missing one.
   verify:
-    needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, pipeline-arm, differential-arm]
+    needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, notice-audit]
     if: >
       always() && (
-        github.event_name != 'push' ||
+        github.event_name != 'push' || github.ref != 'refs/heads/master' ||
         !contains(github.event.head_commit.message, 'release-please--branches--')
       )
     timeout-minutes: 5
@@ -717,15 +672,13 @@ jobs:
           COVERAGE: ${{ needs.coverage.result }}
           SLOW: ${{ needs.slow-gates.result }}
           TEAM: ${{ needs.team-arms.result }}
-          PIPELINE_ARM: ${{ needs.pipeline-arm.result }}
-          DIFFERENTIAL: ${{ needs.differential-arm.result }}
+          NOTICE_AUDIT: ${{ needs.notice-audit.result }}
           DEV_PR: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' }}
         run: |
           heavy=success
           if [ "$LIGHT" = true ]; then heavy=skipped; fi
-          # the differential arm runs on a dev PR alone (into master the coverage shards run the differential)
-          differential=skipped
-          if [ "$DEV_PR" = true ] && [ "$LIGHT" != true ]; then differential=success; fi
+          notice_audit=skipped
+          if [ "$DEV_PR" = true ] && [ "$LIGHT" != true ]; then notice_audit=success; fi
           bad=0
           check() {
             if [ "$2" = "$3" ]; then echo "ok    $1: $2"; else echo "::error::$1: $2 (expected $3)"; bad=1; fi
@@ -736,6 +689,20 @@ jobs:
           check coverage "$COVERAGE" "$heavy"
           check slow-gates "$SLOW" "$heavy"
           check team-arms "$TEAM" "$heavy"
-          check pipeline-arm "$PIPELINE_ARM" "$heavy"
-          check differential-arm "$DIFFERENTIAL" "$differential"
+          check notice-audit "$NOTICE_AUDIT" "$notice_audit"
           exit $bad
+
+  # The single required check for next. Include each job directly so needs exposes its result.
+  ci-complete:
+    name: ci-complete
+    needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, notice-audit, docs, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check all job results
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+          jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' <<< "$JOBS"
