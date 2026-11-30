@@ -23,6 +23,7 @@ import {
   DOUBLE_WALKOVER,
   DOUBLE_DEFAULT,
   TO_BE_PLAYED,
+  IN_PROGRESS,
   DEAD_RUBBER,
   CANCELLED,
   ABANDONED,
@@ -770,13 +771,10 @@ function getStalledPositionInconsistencies(
   roundRobinGroupStructureIds: Set<string>,
   drawType?: string,
 ): StructureInconsistency[] {
-  /**
-   * PLAYABILITY, which is a different question from being stalled and must stay narrow. A
-   * `DOUBLE_WALKOVER` holding two participants has no `winningSide` and is nonetheless finished, so
-   * widening this would report a completed draw as still in progress.
-   */
-  const playableShape = (matchUp: any) =>
-    !matchUp.winningSide && (!matchUp.matchUpStatus || matchUp.matchUpStatus === TO_BE_PLAYED);
+  // A scheduled or in-progress match with two occupants can still supply a winner.
+  // A double walkover can also have two occupants and no winning side, but has finished.
+  const playableShape = ({ winningSide, matchUpStatus }: MatchUp) =>
+    !winningSide && (!matchUpStatus || matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS);
   const occupants = (matchUp: any) => (matchUp.sides ?? []).filter((side: any) => side?.participantId && !side?.bye);
 
   const drawMatchUps = (allDrawMatchUps as any[]).filter((matchUp) => !matchUp.collectionId);
