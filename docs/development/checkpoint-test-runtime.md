@@ -277,3 +277,10 @@ below cover the contracts that earlier suites also compared across pipeline mode
 Transition and integrity properties, targeted regressions, fault-injection checks and frozen
 replay continue to exercise these contracts. The PR and checkpoint coverage jobs merge all
 four shards before evaluating coverage thresholds.
+
+Pull requests and pushes to `next` report `ci-complete`. It waits for every job
+in Verify, including the documentation build when it applies. A failed or cancelled
+job blocks the aggregate. A skipped job passes the aggregate, while `verify (node 26)`
+also checks that each package gate ran or skipped as expected for that event.
+A source-only pull request can therefore pass with the docs job skipped.
+All five TEAM shards run once against the surviving outcome pipeline.
