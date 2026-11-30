@@ -34,20 +34,17 @@ An external publishing integration uses this predicate with a fixed instant.
 - **Replacement workflow:** use `tools.publishing.isVisiblyPublished` (available since 7.33).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
-
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
-
-### From governors/publishing-governor.md
+## Using the tools export
 
 Returns `true` if a publishing detail is both published **and** not currently embargoed. Combines the `published` flag check with the embargo expiry check.
 
 ```js
-import { publishingGovernor } from 'tods-competition-factory';
+import { tools } from 'tods-competition-factory';
 
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 
-if (publishingGovernor.isVisiblyPublished(drawDetail)) {
+const asOf = new Date();
+if (tools.publishing.isVisiblyPublished(drawDetail, asOf)) {
   // Draw is published and any embargo has expired — show to public
 }
 ```
@@ -57,6 +54,7 @@ if (publishingGovernor.isVisiblyPublished(drawDetail)) {
 | Parameter | Type                            | Description                                                                  |
 | --------- | ------------------------------- | ---------------------------------------------------------------------------- |
 | `detail`  | `PublishingDetail \| undefined` | Any publishing detail object with `published` and optional `embargo` fields. |
+| `asOf`    | `Date \| string`                | Read instant used to evaluate the embargo.                                   |
 
 **Returns:** `boolean` — `true` when `detail.published === true` and `isEmbargoed(detail)` is `false`.
 
