@@ -1868,8 +1868,6 @@ isOdd
 isPowerOf2
 isRoundWinnerLink
 isScheduleLocked
-isTournamentPublished
-isTournamentVisible
 isValid
 isValidEmbargoDate
 isValidForQualifying
