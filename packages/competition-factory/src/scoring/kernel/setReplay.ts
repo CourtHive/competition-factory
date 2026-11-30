@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { overtimeLayout, scoringPeriod } from '@Helpers/matchUpFormatCode/overtimeContext';
 import { createContext, initialState, positionOf, step } from './reduce';
 import { finalGoverns } from '@Helpers/matchUpFormatCode/matchRule';
@@ -106,5 +107,5 @@ export function setInPlayFormat(
     return period?.phase === 'DECIDER' ? structure.finalSetFormat : structure.setFormat;
   }
   const final = finalGoverns(match, setNumber, setsWon(state.sets.slice(0, setNumber - 1)));
-  return final && structure.finalSetFormat ? structure.finalSetFormat : structure.setFormat;
+  return governingSetFormat(structure, setNumber, final);
 }

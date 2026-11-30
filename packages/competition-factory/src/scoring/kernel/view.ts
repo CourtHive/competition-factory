@@ -86,7 +86,10 @@ function laterSets(match: MatchRule, set: { setNumber: number; won: Pair; side: 
   const after: Pair = [...set.won];
   for (let k = 1; k <= set.count; k += 1) {
     after[set.side] += 1;
-    total += setMinimum(ruleForSet(match, set.setNumber + k, after));
+    const rule = ruleForSet(match, set.setNumber + k, after);
+    // No run of points can close a future timed set without the clock action.
+    if (match.numbered && rule.kind === 'timed') return -1;
+    total += setMinimum(rule);
   }
   return total;
 }
@@ -104,7 +107,8 @@ function pointsToMatchFor(position: ServicePosition, state: ScoringState, toSet:
   if (match.aggregate) return aggregateToMatch(position, before, toSet, side);
   if (match.mode === 'bestOf') {
     const needed = match.setsToWin - won[side] - 1;
-    return toSet + laterSets(match, { setNumber: set.setNumber, won, side, count: Math.max(needed, 0) });
+    const later = laterSets(match, { setNumber: set.setNumber, won, side, count: Math.max(needed, 0) });
+    return later < 0 ? -1 : toSet + later;
   }
   const remaining = match.n - set.setNumber;
   if (won[side] + 1 + remaining <= won[other]) return -1;

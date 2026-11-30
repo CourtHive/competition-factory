@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { checkValidMatchTiebreak, testTiebreakEntry } from './keyValueUtilities';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
@@ -21,7 +22,7 @@ export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, valu
 
   const matchUpScoringFormat: any = parse(matchUpFormat);
   const isDecidingSet = finalSetGoverns(matchUpScoringFormat, setNumber, setNumber === matchUpScoringFormat?.bestOf);
-  const setFormat = (isDecidingSet && matchUpScoringFormat?.finalSetFormat) || (matchUpScoringFormat?.setFormat ?? {});
+  const setFormat = governingSetFormat(matchUpScoringFormat, setNumber, isDecidingSet) ?? {};
   const isTimedSet = setFormat?.timed;
 
   const finalSet = isDecidingSet && sets[matchUpScoringFormat?.bestOf - 1];

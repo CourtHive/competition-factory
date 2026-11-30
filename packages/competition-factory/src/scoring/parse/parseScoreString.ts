@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
@@ -64,8 +65,7 @@ export function parseScoreString({ tiebreakTo = 7, scoreString = '', matchUpForm
     if (!parsedFormat || !isTiebreakOnlySet) return false;
 
     const isDecidingSet = finalSetGoverns(parsedFormat, setNumber, setNumber === bestOfSets);
-    const setFormat =
-      isDecidingSet && parsedFormat.finalSetFormat ? parsedFormat.finalSetFormat : parsedFormat.setFormat;
+    const setFormat = governingSetFormat(parsedFormat, setNumber, isDecidingSet);
 
     if (!setFormat) return false;
 
@@ -78,8 +78,7 @@ export function parseScoreString({ tiebreakTo = 7, scoreString = '', matchUpForm
     if (!parsedFormat) return tiebreakTo;
 
     const isDecidingSet = finalSetGoverns(parsedFormat, setNumber, setNumber === bestOfSets);
-    const setFormat =
-      isDecidingSet && parsedFormat.finalSetFormat ? parsedFormat.finalSetFormat : parsedFormat.setFormat;
+    const setFormat = governingSetFormat(parsedFormat, setNumber, isDecidingSet);
 
     // For tiebreak-only sets, check tiebreakSet.tiebreakTo first
     return setFormat?.tiebreakSet?.tiebreakTo ?? setFormat?.tiebreakFormat?.tiebreakTo ?? tiebreakTo;

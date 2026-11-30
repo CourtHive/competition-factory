@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import {
   isTiebreakGamesScore,
   isTiebreakWon,
@@ -54,7 +55,7 @@ export function analyzeSet(params) {
   const setFormat =
     (isDecidingSet && matchUpScoringFormat?.finalSetFormat) ||
     (overtimePeriodGoverns(matchUpScoringFormat, setNumber) && matchUpScoringFormat?.overtimeFormat?.setFormat) ||
-    matchUpScoringFormat?.setFormat;
+    governingSetFormat(matchUpScoringFormat, setNumber);
   if (setFormat?.combinedPointTotal) {
     const analysis = analyzeCombinedPointSet(setObject, setFormat);
     return {
@@ -112,6 +113,14 @@ export function analyzeSet(params) {
     setFormat,
   });
 
+  const winningSide = getSetWinningSide({
+    isTimedSet: expectTimedSet,
+    matchUpScoringFormat,
+    isDecidingSet,
+    isTiebreakSet,
+    setObject,
+  });
+
   const isValidSetOutcome = deriveValidSetOutcome({
     isValidOutsSetOutcome:
       (expectOutsSet && isValidOutsSetOutcome(setObject, sideGameScores)) ||
@@ -120,7 +129,9 @@ export function analyzeSet(params) {
     isValidTiebreakSetOutcome,
     expectStandardSet,
     expectTiebreakSet,
-    expectTimedSet,
+    validTimedOutcome:
+      expectTimedSet &&
+      (!setFormat.tiebreakFormat || (!!winningSide && (!isCompletedSet || winningSide === setObject.winningSide))),
     isTiebreakSet,
   });
 
@@ -129,14 +140,6 @@ export function analyzeSet(params) {
     !(expectTiebreakSet && !isTiebreakSet) &&
     !(expectStandardSet && isTiebreakSet) &&
     (!isCompletedSet || isValidSetOutcome);
-
-  const winningSide = getSetWinningSide({
-    isTimedSet: expectTimedSet,
-    matchUpScoringFormat,
-    isDecidingSet,
-    isTiebreakSet,
-    setObject,
-  });
 
   const analysis: { [key: string]: any } = {
     expectTiebreakSet,
@@ -218,13 +221,13 @@ function deriveValidSetOutcome({
   isValidTiebreakSetOutcome,
   expectStandardSet,
   expectTiebreakSet,
-  expectTimedSet,
+  validTimedOutcome,
   isTiebreakSet,
 }) {
   return (
     (expectStandardSet && !isTiebreakSet && isValidStandardSetOutcome) ||
     (expectTiebreakSet && isTiebreakSet && isValidTiebreakSetOutcome) ||
-    expectTimedSet ||
+    validTimedOutcome ||
     isValidOutsSetOutcome
   );
 }

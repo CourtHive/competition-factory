@@ -3,6 +3,7 @@ import { parseOvertimeFormat, type OvertimeFormat } from './overtimeFormat';
 import { parseCombinedPointFormat } from './combinedPointFormat';
 import { isConvertableInteger } from '@Tools/numeric';
 import { isString } from '@Tools/objects';
+import { hasNumberedSetSection, supportsNumberedSets, supportsNumberedSegment } from './numberedSets';
 import { stringify } from './stringify';
 
 // constants
@@ -60,6 +61,7 @@ export type ParsedFormat = {
   matchRoot?: string; // only included when NOT 'SET' (backward compat)
   aggregate?: boolean; // only included when true (match-level A mod)
   matchMods?: string[]; // raw unknown modifiers for forward compat
+  numberedSetFormats?: Record<number, SetFormat>;
   finalSetFormat?: SetFormat;
   overtimeFormat?: OvertimeFormat;
   simplified?: boolean;
@@ -101,6 +103,7 @@ const wellFormed = new Map<string, boolean>();
 
 export function parse(matchUpFormatCode: string): (ParsedFormat & { setFormat: SetFormat }) | undefined;
 export function parse(matchUpFormatCode: string): ParsedFormat | undefined {
+  if (hasNumberedSetSection(matchUpFormatCode)) return parseNumberedMatch(matchUpFormatCode);
   const parsed = canonicalObject(parseLenient(matchUpFormatCode));
   if (!parsed) return undefined;
   let isWellFormed = wellFormed.get(matchUpFormatCode);
@@ -109,6 +112,48 @@ export function parse(matchUpFormatCode: string): ParsedFormat | undefined {
     wellFormed.set(matchUpFormatCode, isWellFormed);
   }
   return isWellFormed ? parsed : undefined;
+}
+
+/** Parse the contiguous ordinal sections with the same strict segment codec as ordinary sets.
+ * Validate their positions before removing redundant overrides or folding the last ordinal into -F.
+ */
+function parseNumberedMatch(code: string): ParsedFormat | undefined {
+  const [head, ordinary, ...sections] = code.split('-');
+  if (!/^SET[1-9]\d*$/.test(head) || !ordinary?.startsWith('S:')) return undefined;
+  const n = Number(head.slice(3));
+  const overrides: Record<number, SetFormat> = {};
+  let previous = 1;
+  let index = 0;
+  for (; index < sections.length; index++) {
+    const ordinal = /^S([1-9]\d*):(.+)$/.exec(sections[index]);
+    if (!ordinal) break;
+    const number = Number(ordinal[1]);
+    if (number <= previous || number > n) return undefined;
+    const segment = parse('SET1-S:' + ordinal[2])?.setFormat;
+    if (!segment || !supportsNumberedSegment(segment)) return undefined;
+    overrides[number] = segment;
+    previous = number;
+  }
+  const tail = sections.slice(index);
+  if (!index || tail.some((section) => /^S\d/.test(section))) return undefined;
+  const parsed = parse([head, ordinary, ...tail].join('-'));
+  if (!parsed || !supportsNumberedSets(parsed) || !supportsNumberedSegment(parsed.setFormat)) return undefined;
+  if (parsed.finalSetFormat && !supportsNumberedSegment(parsed.finalSetFormat)) return undefined;
+  const last = overrides[n];
+  if (last) {
+    // parse may already have omitted an explicit -F identical to the default.
+    if (
+      tail.some((section) => section.startsWith('F:')) &&
+      !sameSegment(last, parsed.finalSetFormat ?? parsed.setFormat)
+    )
+      return undefined;
+    if (!sameSegment(last, parsed.setFormat)) parsed.finalSetFormat = last;
+    delete overrides[n];
+  }
+  for (const [key, segment] of Object.entries(overrides))
+    if (sameSegment(segment, parsed.setFormat)) delete overrides[Number(key)];
+  if (Object.keys(overrides).length) parsed.numberedSetFormats = overrides;
+  return parsed;
 }
 
 /** The parsed object without what an equivalent spelling adds: a final set like the set, a timed `G`, a default game. */

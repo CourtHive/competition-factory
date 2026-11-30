@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
@@ -507,7 +508,8 @@ export function addMatchUpContext({
 export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
   const parsedFormat = parse(matchUpFormat);
   const { bestOf, finalSetFormat, setFormat } = parsedFormat ?? {};
-  if (!finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed) return;
+  if (!parsedFormat?.numberedSetFormats && !finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed)
+    return;
 
   matchUpWithContext.score.sets = matchUpWithContext.score.sets
     .sort((a, b) => a.setNumber - b.setNumber)
@@ -516,7 +518,7 @@ export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
       // as set 3 by position and annotated it with the ordinary format
       const setNumber = set.setNumber ?? i + 1;
       const isDecidingSet = finalSetGoverns(parsedFormat, setNumber, setNumber === bestOf);
-      const currentSetFormat = isDecidingSet && finalSetFormat ? finalSetFormat : setFormat;
+      const currentSetFormat = governingSetFormat(parsedFormat, setNumber, isDecidingSet);
       const isTiebreakOnly = currentSetFormat?.tiebreakSet && !currentSetFormat?.timed;
       const isTimed = currentSetFormat?.timed;
 

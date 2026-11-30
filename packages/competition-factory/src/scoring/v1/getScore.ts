@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * getScore - Get current score from matchUp
  *
@@ -101,8 +102,11 @@ function computePointDisplay(matchUp: MatchUp, points: number[]): [string, strin
   let isTiebreak = isTiebreakOnly;
   if (!isTiebreak && setType === 'standard') {
     const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, matchUp.score.sets.length);
-    const activeSetFormat: SetFormatStructure | undefined =
-      isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+    const activeSetFormat: SetFormatStructure | undefined = governingSetFormat(
+      formatStructure,
+      matchUp.score.sets.length,
+      isDecidingSet,
+    );
 
     isTiebreak = isStandardSetTiebreak(activeSetFormat, currentSet.side1Score || 0, currentSet.side2Score || 0);
   }
@@ -141,8 +145,7 @@ function computeSituation(matchUp: MatchUp): PointSituation | undefined {
 
   // Determine active set format
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, setNumber);
-  const activeSetFormat: SetFormatStructure | undefined =
-    isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  const activeSetFormat: SetFormatStructure | undefined = governingSetFormat(formatStructure, setNumber, isDecidingSet);
 
   // The server for the next point, and whether it is derived (§ 10.4, § 11.2): where none is derived the
   // server is a placeholder, and nothing that turns on the server (game point, break point) is reported

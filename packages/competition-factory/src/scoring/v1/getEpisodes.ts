@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * getEpisodes - Transform point history into structured episodes
  *
@@ -214,10 +215,11 @@ function detectTiebreak(
   if (setType === 'tiebreakOnly' || setType === 'matchTiebreak') return true;
   if (setType !== 'standard') return false;
 
-  const activeSetFormat =
-    isLiveDecidingSet(formatStructure, setsWon, pointSet + 1) && formatStructure.finalSetFormat
-      ? formatStructure.finalSetFormat
-      : formatStructure.setFormat;
+  const activeSetFormat = governingSetFormat(
+    formatStructure,
+    pointSet + 1,
+    isLiveDecidingSet(formatStructure, setsWon, pointSet + 1),
+  );
   if (!activeSetFormat || !setHasTiebreak(activeSetFormat)) return false;
   const tiebreakAt =
     typeof activeSetFormat.tiebreakAt === 'number' ? activeSetFormat.tiebreakAt : (activeSetFormat.setTo ?? 6);

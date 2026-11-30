@@ -344,6 +344,8 @@ it without replaying it, and `undo` pops it, which is already the rule.
 
 ### 3.2 Which format governs a set
 
+In a best-of tennis match with numbered sections, the complete segment declared for the current one-based set number governs its games, points and closure. Missing ordinals inherit the ordinary set. The best-of win threshold still controls whether a subsequent set is played. For example, in `SET3-S:6/TB7-S2:T20/TB7-F:TB10`, expiry during a level second set starts its local tiebreak. A split after that tiebreak opens the ten-point decider. While winning the match still requires a future timed set, `pointsToMatch` is −1 for that side because closing the set requires a clock action. The legacy single-key input directs numbered formats with timed sets to the score dialog, which accepts both tiebreak totals.
+
 The ordinary format (`-S:`) governs every set except the one the final-segment format (`-F:`) governs:
 
 1. **best of N**: the set played with both sides one set from winning (the deciding set), read from
@@ -1405,6 +1407,14 @@ on a cited id the matrix does not hold, and on a cell line that names no section
 - `bestOf | SET | set:timed(G) | final:timed(G,tiebreak) | game:traditional | noClock | knownModifiers` — § 3.2 rule 1, § 6.4 rule 2, § 9.1; `timedSegments` (`SET3-S:T10-F:T10/TB7`), `viewsReadTheGoverningFormat.test.ts`
 - `bestOf | SET | set:timed(G) | final:timed(G) | game:traditional(deuceCap) | noClock | knownModifiers` — § 3.2, § 3.5, § 6.2 rule 2; `timedSegments` (`SET3-S:T10-G:TN3D-F:T20`)
 - `bestOf | SET | set:timed(G,@RALLY) | final:same | game:traditional | noClock | knownModifiers` — § 6.3; `timedSegments` (`SET3-S:T20@RALLY`)
+- `bestOf | SET | set:timed(P,tiebreak) | numbered:standard(tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, § 6.4, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:standard(tiebreak) | numbered:timed(P,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, § 6.4, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:timed(G,tiebreak) | numbered:timed(G,tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:timed(G,tiebreak) | numbered:standard(tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak)/standard(tiebreak)/timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:standard(tiebreak) | numbered:tiebreakSet/standard(tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 6.4 rule 2 and § 3.1. In `SET3-S:T20/TB7-F:TB10`, a level timed set plays its own tiebreak. The winner gains one game. Two set wins close the match, and a split opens the match tiebreak. Covered by `timedSegments` and `timedSetProgression.test.ts`.
 - `bestOf | SET | set:timed(G,tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 4.3, § 6.4 rule 2; `timedSegments` (`SET3-S:T20/TB7`, `SET3-S:T10/TB1`, `SET3-S:T10G/TB1`), `timedSetTiebreak.test.ts`
 - `bestOf | SET | set:timed(P) | final:same | game:traditional | noClock | knownModifiers` — § 6.1, § 6.2 rule 1, § 6.4; `timedSegments` (`SET3-S:T10P`, `SET1-S:T20P`, `SET1-S:T10P`)
 - `bestOf | SET | set:timed(P,tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 4.3, § 6.4 rule 2; `timedSegments` (`SET3-S:T10P/TB1`, `SET3-S:T10P/TB7`, `SET3-S:T10P/TB10`, `SET5-S:T10P/TB1`)

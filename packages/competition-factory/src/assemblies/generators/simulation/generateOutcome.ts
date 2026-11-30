@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getSetComplement, getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { generateOvertimeOutcome } from '@Assemblies/generators/simulation/generateOvertimeOutcome';
@@ -238,7 +239,7 @@ function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePerce
 
 function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, winningSide, sideWeight, random }) {
   const parsedFormat = parse(matchUpFormat);
-  const { bestOf = 1, exactly, setFormat, finalSetFormat } = parsedFormat ?? {};
+  const { bestOf = 1, exactly, finalSetFormat } = parsedFormat ?? {};
 
   const sets: SetType[] = [];
   const weightedSide = randomInt(0, 1, random);
@@ -273,7 +274,7 @@ function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, 
   for (const setNumber of setsToGenerate) {
     const isFinalSet = finalSetGoverns(parsedFormat, setNumber, setNumber === (exactly ?? bestOf));
     const { set, incomplete, winningSideNumber } = generateSet({
-      setFormat: (isFinalSet && finalSetFormat) || setFormat,
+      setFormat: governingSetFormat(parsedFormat, setNumber, isFinalSet),
       incomplete: incompleteAt === setNumber,
       pointsPerMinute,
       matchUpStatus,

@@ -25,19 +25,20 @@ Configure matchUp formats interactively and generate CODES-compliant format code
 A matchUpFormat code has the structure:
 
 ```text
-{ROOT}{count}[X][A]-S:{setSpec}[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]
+{ROOT}{count}[X][A]-S:{setSpec}[-S{ordinal}:{setSpec}]…[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]
 ```
 
-| Segment   | Description                              | Examples                                                      |
-| --------- | ---------------------------------------- | ------------------------------------------------------------- |
-| `{ROOT}`  | Match root type (see table below)        | `SET`, `HAL`, `QTR`, `PER`, `RND`, `FRM`, `MAP`, `MAT`, `INN` |
-| `{count}` | Number of segments                       | `3`, `5`, `7`, `12`                                           |
-| `X`       | Exactly this many segments (not best-of) | `SET7X` = exactly 7 sets                                      |
-| `A`       | Aggregate scoring across segments        | `HAL2A` = 2 halves, aggregate                                 |
-| `-S:`     | Segment (set) format specification       | `-S:6/TB7`, `-S:T10P`, `-S:TB11`, `-S:O3`                     |
-| `-G:`     | Game-level format within segments        | `-G:3C`, `-G:TN3D`                                            |
-| `-F:`     | Final segment format (when different)    | `-F:TB10`, `-F:6/TB7@12`                                      |
-| `-M:`     | Match-level constraint                   | `-M:T50` (50-minute match time cap)                           |
+| Segment         | Description                                            | Examples                                                      |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| `{ROOT}`        | Match root type (see table below)                      | `SET`, `HAL`, `QTR`, `PER`, `RND`, `FRM`, `MAP`, `MAT`, `INN` |
+| `{count}`       | Number of segments                                     | `3`, `5`, `7`, `12`                                           |
+| `X`             | Exactly this many segments (not best-of)               | `SET7X` = exactly 7 sets                                      |
+| `A`             | Aggregate scoring across segments                      | `HAL2A` = 2 halves, aggregate                                 |
+| `-S:`           | Segment (set) format specification                     | `-S:6/TB7`, `-S:T10P`, `-S:TB11`, `-S:O3`                     |
+| `-S2:` … `-SN:` | Complete rule for a numbered set in odd best-of tennis | `-S2:T20/TB7`, `-S4:4/TB7`                                    |
+| `-G:`           | Game-level format within segments                      | `-G:3C`, `-G:TN3D`                                            |
+| `-F:`           | Final segment format (when different)                  | `-F:TB10`, `-F:6/TB7@12`                                      |
+| `-M:`           | Match-level constraint                                 | `-M:T50` (50-minute match time cap)                           |
 
 ### Simplified Form
 

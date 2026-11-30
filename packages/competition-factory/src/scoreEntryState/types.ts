@@ -1,3 +1,4 @@
+import type { GameFormatStructure } from '@Types/scoring/types';
 import type { OvertimeFormat } from '@Helpers/matchUpFormatCode/overtimeFormat';
 
 /**
@@ -54,6 +55,8 @@ export type MatchUpConfig = {
   /** An aggregate format's `-F:` decider is set N + 1, which the factory places only when it sees this flag. */
   aggregate?: boolean;
   setFormat?: SetFormat;
+  gameFormat?: GameFormatStructure;
+  numberedSetFormats?: Record<number, SetFormat>;
   finalSetFormat?: SetFormat;
   /** `-O:`: periods past regulation while the aggregate is level. */
   overtimeFormat?: OvertimeFormat;
