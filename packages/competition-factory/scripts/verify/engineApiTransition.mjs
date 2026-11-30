@@ -4,11 +4,14 @@ import { dirname, resolve, join } from 'node:path';
 import { REPO_ROOT } from '../lib/repoRoot.mjs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import migrationGuide from '../../../../documentation/migration-guide.cjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const docs = join(REPO_ROOT, 'documentation/docs');
 const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'documentation/engine-api-transition.json'), 'utf8'));
-const read = (relative) => readFileSync(join(docs, relative), 'utf8');
+
+const read = (relative) =>
+  relative === 'migration-8.0.0.md' ? migrationGuide.assembleGuide() : readFileSync(join(docs, relative), 'utf8');
 function check(data, readPage = read) {
   assert.equal(data.schemaVersion, 1);
   assert.equal(data.methods.length, data.candidateCount, 'candidate inventory lost an entry');

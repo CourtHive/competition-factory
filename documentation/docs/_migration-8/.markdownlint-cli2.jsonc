@@ -1,0 +1,4 @@
+{
+  // Local links can target a part in another area. lint:md checks MD051 on the assembled page.
+  "config": { "MD051": false },
+}

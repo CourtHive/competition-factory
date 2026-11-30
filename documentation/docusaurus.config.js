@@ -74,6 +74,21 @@ module.exports = {
     ],
   ],
   plugins: [
+    function migrationGuide() {
+      return {
+        name: 'assemble-migration-guide',
+        configureWebpack() {
+          const { guidePath } = require('./migration-guide.cjs');
+          return {
+            module: {
+              rules: [
+                { test: (path) => path === guidePath, enforce: 'pre', use: require.resolve('./migration-guide.cjs') },
+              ],
+            },
+          };
+        },
+      };
+    },
     [
       require.resolve('@cmfcmf/docusaurus-search-local'),
       {

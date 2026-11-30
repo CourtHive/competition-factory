@@ -15,6 +15,7 @@
  * history, and a naive implementation would find zero breaking commits and report success — a check
  * that cannot report dirty. Every precondition below is therefore an error, not a skip.
  */
+import migrationGuide from '../../../../documentation/migration-guide.cjs';
 import { PACKAGE_PATH, RELEASE_MANIFEST, REPO_ROOT } from '../lib/repoRoot.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -131,7 +132,7 @@ if (!breaking.length) {
 if (!existsSync(join(ROOT, guidePath))) {
   fail(`${breaking.length} breaking commit(s) since ${baseTag} but no ${guidePath}`);
 }
-const guide = readFileSync(join(ROOT, guidePath), 'utf8');
+const guide = guideMajor === 8 ? migrationGuide.assembleGuide() : readFileSync(join(ROOT, guidePath), 'utf8');
 
 /**
  * The PR this run belongs to, when it is a `pull_request` build.
