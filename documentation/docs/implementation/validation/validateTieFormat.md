@@ -41,7 +41,7 @@ Provides validation for `tieFormat` objects. See [tieFormats](/docs/concepts/tie
 ```js
 import { tools } from 'tods-competition-factory';
 
-const { success, error } = tools.formats.validateTieFormat({
+const { valid, error } = tools.formats.validateTieFormat({
   checkCollectionIds, // ensure collectionId is present on all collections
   enforceValues, // optional - refuse negative values and an unreachable valueGoal (save-time rules)
   enforceGender,

@@ -133,8 +133,10 @@ describe('tools.formats', () => {
   });
 
   it('validates a tie through the formats tool', () => {
-    expect(tools.formats.validateTieFormat({ tieFormat: resolveTieFormat('DOMINANT_DUO') })).toMatchObject({
-      success: true,
+    expect(
+      tools.formats.validateTieFormat({ tieFormat: resolveTieFormat('DOMINANT_DUO'), checkCollectionIds: false }),
+    ).toMatchObject({
+      valid: true,
     });
   });
 

@@ -283,8 +283,8 @@ getParticipantPoints(params: {
 Returns a per-participant breakdown showing which results count and which are dropped, organized by bucket.
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
-const { getParticipantPoints } = scaleEngine;
+import { tools } from 'tods-competition-factory';
+const { getParticipantPoints } = tools.rankings;
 
 const { buckets, totalPoints } = getParticipantPoints({
   pointAwards: allAwards,
@@ -313,6 +313,8 @@ for (const bucket of buckets) {
 ## Quality Win Methods
 
 ### getQualityWinPoints
+
+Call `tools.rankings.getQualityWinPoints(params)` for quality-win bonuses.
 
 ```ts
 getQualityWinPoints(params: {
