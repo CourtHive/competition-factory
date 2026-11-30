@@ -87,9 +87,9 @@ of a timed set (§ 3.4); its `G` is an equivalent spelling (§ 4).
 6. **A combined total** (`P…`, § 3.4) is allowed only as the `-S:` segment of `SET1`, with no `X`, `A`, match
    modifier, `-G:`, `-F:` or `-M:`; never as `-F:`.
 
-**Numbered sets.** An odd best-of-`N` tennis match (`SET`, N ≥ 3) can override a regulation set by position. Write `-S2:` through `-SN:` directly after the default `-S:`, once per position in increasing order. Each value is a complete segment. Every segment in the match must decide a winner. Supported segments are standard sets, tiebreak-only sets and games-based timed sets with a local tiebreak. Match-wide game rules apply. Match clocks, overtime, match modifiers and segment modifiers are outside this grammar.
+**Numbered sets.** An odd best-of-`N` tennis match (`SET`, N ≥ 3) can override a regulation set by position. Write `-S2:` through `-SN:` directly after the default `-S:`, once per position in increasing order. Each value is a complete segment. Every segment in the match must decide a winner. Supported segments are standard sets, tiebreak-only sets and timed sets that count games or points and specify a local tiebreak. Match-wide game rules apply. Match clocks, overtime, match modifiers and segment modifiers are outside this grammar.
 
-For example, `SET3-S:6/TB7-S2:T20/TB7-F:TB10` plays standard tennis, a twenty-minute second set, then a match tiebreak if needed. The parsed object stores intermediate overrides in the optional one-based map `numberedSetFormats`. Stringification omits overrides identical to the default. An override of the final ordinal serializes as `-F:`. Both spellings can appear together only when their rules agree.
+For example, `SET3-S:6/TB7-S2:T20/TB7-F:TB10` plays standard tennis, a twenty-minute second set, then a match tiebreak if needed. In `SET3-S:T20P/TB1-S2:6/TB7-F:TB1`, the first set counts individual points for twenty minutes. A tie at expiry triggers one deciding point for that set. A split after the standard second set triggers a separate one-point match tiebreak. The parsed object stores intermediate overrides in the optional one-based map `numberedSetFormats`. Stringification omits overrides identical to the default. An override of the final ordinal serializes as `-F:`. Both spellings can appear together only when their rules agree.
 
 ### 3.3 Game and match sections
 

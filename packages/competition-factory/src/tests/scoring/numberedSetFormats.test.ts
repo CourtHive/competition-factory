@@ -42,7 +42,9 @@ it.each([
   'HAL3-S:6-S2:TB7',
   'SET3-S:T20-S2:6',
   'SET3-S:6-S2:T20',
-  'SET3-S:6-S2:T20P/TB7',
+  'SET3-S:6-S2:T20P',
+  'SET3-S:T20P-S2:6/TB7-F:TB1',
+  'SET3-S:6-S2:TB7-F:T20P',
   'SET3-S:6-S2:O3',
   'SET3-S:6-S2:P32',
   'SET3-S:6-S2:TB7-M:T60',
@@ -51,6 +53,14 @@ it.each([
   expect(parse(code)).toBeUndefined();
   expect(valid(code)).toBe(false);
 });
+
+it.each(['SET3-S:T20P/TB1-S2:6/TB7-F:TB1', 'SET3-S:6/TB7-S2:T20P/TB7-F:TB10'])(
+  'accepts and round trips %s with points counted at time',
+  (code) => {
+    expect(valid(code)).toBe(true);
+    expect(stringify(parse(code))).toBe(code);
+  },
+);
 
 it('applies new-use restrictions to each override', () => {
   const code = 'SET5-S:6-S2:6/TB7@2';

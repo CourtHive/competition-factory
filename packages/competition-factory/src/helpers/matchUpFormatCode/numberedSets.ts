@@ -36,6 +36,6 @@ export function supportsNumberedSets(format: FormatStructure): boolean {
 /** Every segment must decide a winner so the final ordinal and the deciding set coincide. */
 export function supportsNumberedSegment(set?: SetFormatStructure): boolean {
   if (!set || set.modifier || set.tiebreakSet?.modifier || set.tiebreakFormat?.modifier) return false;
-  if (set.timed) return set.based !== 'P' && !!set.tiebreakFormat?.tiebreakTo;
+  if (set.timed) return !!set.tiebreakFormat?.tiebreakTo;
   return !!(set.setTo || set.tiebreakSet?.tiebreakTo);
 }

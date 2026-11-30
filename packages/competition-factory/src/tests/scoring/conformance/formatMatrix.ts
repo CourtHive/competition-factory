@@ -134,6 +134,10 @@ export const FORMAT_MATRIX: Record<string, MatrixEntry> = {
   'bestOf | SET | set:tiebreakSet(@RALLY) | final:tiebreakSet(@RALLY) | game:traditional | noClock | knownModifiers':
     TIEBREAK_SETS,
   'bestOf | SET | set:tiebreakSet(noAD) | final:same | game:traditional | noClock | knownModifiers': TIEBREAK_SETS,
+  'bestOf | SET | set:timed(P,tiebreak) | numbered:standard(tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
+  'bestOf | SET | set:standard(tiebreak) | numbered:timed(P,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
+    NUMBERED_SETS,
   'bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':
     NUMBERED_SETS,
   'bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak)/standard(tiebreak)/timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers':

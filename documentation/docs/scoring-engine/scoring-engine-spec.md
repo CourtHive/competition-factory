@@ -1407,6 +1407,8 @@ on a cited id the matrix does not hold, and on a cell line that names no section
 - `bestOf | SET | set:timed(G) | final:timed(G,tiebreak) | game:traditional | noClock | knownModifiers` — § 3.2 rule 1, § 6.4 rule 2, § 9.1; `timedSegments` (`SET3-S:T10-F:T10/TB7`), `viewsReadTheGoverningFormat.test.ts`
 - `bestOf | SET | set:timed(G) | final:timed(G) | game:traditional(deuceCap) | noClock | knownModifiers` — § 3.2, § 3.5, § 6.2 rule 2; `timedSegments` (`SET3-S:T10-G:TN3D-F:T20`)
 - `bestOf | SET | set:timed(G,@RALLY) | final:same | game:traditional | noClock | knownModifiers` — § 6.3; `timedSegments` (`SET3-S:T20@RALLY`)
+- `bestOf | SET | set:timed(P,tiebreak) | numbered:standard(tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, § 6.4, `numberedSets.conformance.test.ts`.
+- `bestOf | SET | set:standard(tiebreak) | numbered:timed(P,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, § 6.4, `numberedSets.conformance.test.ts`.
 - `bestOf | SET | set:timed(G,tiebreak) | numbered:timed(G,tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
 - `bestOf | SET | set:timed(G,tiebreak) | numbered:standard(tiebreak) | final:same | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.
 - `bestOf | SET | set:standard(tiebreak) | numbered:timed(G,tiebreak) | final:tiebreakSet | game:traditional | noClock | knownModifiers` — § 3.2, `numberedSets.conformance.test.ts`.

@@ -143,6 +143,22 @@ describe('a submitted score state is what setMatchUpStatus records', () => {
     expect(scoreString(reopened)).toBe('6-4 3-4(0) [10-8]');
   });
 
+  it('stores the expiry point and the match point separately in a mixed points-based format', () => {
+    const matchUpFormat = 'SET3-S:T20P/TB1-S2:6/TB7-F:TB1';
+    const model = typed(createScoreEntryModel({ matchUpFormat }), [10, 10, 1, 0], [4, 6], [0, 1]);
+    const matchUp = apply(scoringTarget(matchUpFormat), submitted(model));
+    expect(matchUp.winningSide).toBe(2);
+    expect(matchUp.matchUpStatus).toBe(COMPLETED);
+    expect(matchUp.score.sets).toMatchObject([
+      { side1Score: 11, side2Score: 10, side1TiebreakScore: 1, side2TiebreakScore: 0, winningSide: 1 },
+      { side1Score: 4, side2Score: 6, winningSide: 2 },
+      { side1TiebreakScore: 0, side2TiebreakScore: 1, winningSide: 2 },
+    ]);
+    const reopened = createScoreEntryModel({ matchUpFormat, matchUp, sets: matchUp.score.sets });
+    expect(enteredSets(reopened)).toEqual(enteredSets(model));
+    expect(scoreString(reopened)).toBe('11-10(0) 4-6 [0-1]');
+  });
+
   it('a retirement keeps its part-score and the reason, on the side that retired', () => {
     const target = scoringTarget();
     let model = typed(createScoreEntryModel(), [6, 4], [2, 1]);
