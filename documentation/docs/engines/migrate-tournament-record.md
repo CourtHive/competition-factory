@@ -38,7 +38,7 @@ A missing or invalid record argument returns `MISSING_TOURNAMENT_RECORD`. Ordina
 
 ## When to call it
 
-Run it at ingest and after upgrading to a version with new repair categories, including for already-native records. Repeating the same supported repairs is safe; an unchanged record can report zero promotions. It is best-effort: unknown envelopes/penalty labels and non-derivable edges remain unchanged, so success does not certify a purely native or fully valid record. It does not reconstruct missing historical exit provenance. Use integrity queries separately.
+Run it at ingest and after upgrading to a version with new repair categories, including for already-native records. Repeating the same supported repairs is safe; an unchanged record can report zero promotions. It is best-effort: unknown envelopes/penalty labels and non-derivable edges remain unchanged, so success does not certify a purely native or fully valid record. It does not reconstruct missing historical exit provenance. For a draw missing exit provenance, evaluate a snapshot rebuild and compare the integrity findings before persisting a candidate. [Rebuild and verify an in-flight draw](./rebuild-draw-definition.md#verify-an-in-flight-draw)
 
 Common seams:
 
