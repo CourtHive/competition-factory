@@ -3,14 +3,12 @@ title: Availability Governor
 ---
 
 ```js
-import { availabilityGovernor } from 'tods-competition-factory';
-// or, with the AvailabilityEngine: the `availability` namespace re-exports every module below
 import { availability } from 'tods-competition-factory';
 ```
 
-The **availabilityGovernor** is the pure utility layer under the [Availability Engine](../availability-engine/availability-engine-overview.md):
-the algorithms and translations the engine is built from, exported so they can be used without an engine instance. It
-holds no state and mutates nothing except where a function is explicitly a writer (`applyAvailabilityToTournamentRecord`).
+The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations
+listed below. In 8.0.0, call these helpers directly with their existing arguments. See the
+[availability governor migration table](/docs/migration-8.0.0#availabilitygovernor).
 
 Court availability works in the **inverted paradigm**: a court is available unless a block says otherwise, and
 overlapping blocks resolve to non-overlapping segments by type precedence. See

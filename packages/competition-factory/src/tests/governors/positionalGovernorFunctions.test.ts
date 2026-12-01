@@ -79,6 +79,6 @@ describe('the detector', () => {
   it('sees the known positional functions in the real governors', () => {
     const found = positionalInGovernors(governors as Record<string, unknown>);
     expect(found.get('validateMatchUpScore')).toContain('scoreGovernor');
-    expect(found.size).toBeGreaterThan(50);
+    expect(found.get('calculateCapacityStats')).toContain('availabilityGovernor');
   });
 });

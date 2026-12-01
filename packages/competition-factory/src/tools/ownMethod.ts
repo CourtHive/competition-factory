@@ -8,9 +8,22 @@
  */
 export type RegisteredMethod = (...args: unknown[]) => unknown;
 
+// A registered retirement is callable through the public raw registry. A queue must still reject it
+// in preflight, before an earlier directive can write. User functions with the same name remain callable.
+const removedMethodRegistrations = new WeakSet<object>();
+
+export function registerRemovedMethod<T extends RegisteredMethod>(method: T): T {
+  removedMethodRegistrations.add(method);
+  return method;
+}
+
+export function isRemovedMethodRegistration(method: object): boolean {
+  return removedMethodRegistrations.has(method);
+}
+
 /** `T` names the registry's function type where the caller knows it (a generator table); engines take the default. */
 export function ownMethod<T = RegisteredMethod>(source: unknown, name: unknown): T | undefined {
   if (!source || typeof name !== 'string' || !Object.hasOwn(source as object, name)) return undefined;
   const candidate = (source as Record<string, unknown>)[name];
-  return typeof candidate === 'function' ? (candidate as T) : undefined;
+  return typeof candidate === 'function' && !isRemovedMethodRegistration(candidate) ? (candidate as T) : undefined;
 }

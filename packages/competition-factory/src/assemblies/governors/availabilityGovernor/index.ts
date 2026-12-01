@@ -1,20 +1,36 @@
-/**
- * Availability Governor - Barrel Export
- *
- * Utility modules for court-availability scheduling: types, rail derivation,
- * capacity curves, collision detection, conflict evaluation,
- * time granularity, plan state, validation, and factory bridge.
- *
- * Renamed from temporalGovernor for factory 5.0.0 to free the "Temporal" name
- * for the TC39 Temporal API migration (targeted 5.1.0).
- */
-
 export * from './types';
-export * from './railDerivation';
-export * from './capacityCurve';
-export * from './collisionDetection';
-export * from './conflictEvaluators';
-export * from './timeGranularity';
-export * from './planState';
-export * from './validationPipeline';
-export * from './bridge';
+export { courtKey, resolveStatus } from './railDerivation';
+export type { CapacityDiff, CapacityStats } from './capacityCurve';
+export { calculateCapacityStats } from './capacityCurve';
+export {
+  adjacentBlockEvaluator,
+  blockDurationEvaluator,
+  courtOverlapEvaluator,
+  dayBoundaryEvaluator,
+  defaultEvaluators,
+  formatConflicts,
+  getHighestSeverity,
+  lightingEvaluator,
+  maintenanceWindowEvaluator,
+  matchWindowEvaluator,
+} from './conflictEvaluators';
+export type { DayPlan, PlanItem } from './planState';
+export type {
+  FixAction,
+  IssueIndex,
+  RuleResult,
+  ValidationPhase,
+  ValidationPipelineParams,
+  ValidationPipelineResult,
+  ValidationSeverity,
+} from './validationPipeline';
+export type {
+  AvailabilityCourt,
+  AvailabilityVenue,
+  BridgeConfig,
+  SchedulingProfile,
+  SchedulingProfileItem,
+  SchedulingProfileRound,
+  SchedulingSelection,
+  VenueDateAvailability,
+} from './bridge';

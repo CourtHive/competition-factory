@@ -1,3 +1,4 @@
+import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
 import { registerBuiltinPreviewMethods } from '../../forge/previewMethods.ts';
 import * as namespaces from './namespaces.ts';
 
@@ -25,7 +26,10 @@ export const scoreGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(names
 export const simulationGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.simulationGovernor);
 export const tieFormatGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.tieFormatGovernor);
 export const tournamentGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.tournamentGovernor);
-export const availabilityGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.availabilityGovernor);
+export const availabilityGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.availabilityGovernor,
+  retiredAvailabilityMethods,
+);
 export const officiatingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.officiatingGovernor);
 export const practiceGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.practiceGovernor);
 export const venueGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.venueGovernor);

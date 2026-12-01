@@ -1,19 +1,27 @@
-import { getDevContext, handleCaughtError, setStateMethods } from '@Global/state/globalState';
+import { registerStateMethods } from '@Global/state/registerStateMethods';
+import { getDevContext, handleCaughtError, setGlobalMethods, setMethods } from '@Global/state/globalState';
 import { registerEngineMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
-import { isFunction } from '@Tools/objects';
+import { isRemovedMethodRegistration } from '@Tools/ownMethod';
 
 // constants and types
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 export function methodImporter(engine, engineInvoke, submittedMethods, traverse, maxDepth, global): ResultType {
-  const setResult = setStateMethods(submittedMethods, traverse, maxDepth, global);
+  const setResult = registerStateMethods(
+    submittedMethods,
+    traverse,
+    maxDepth,
+    global ? setGlobalMethods : setMethods,
+    engine,
+  );
   if (setResult.error) return setResult;
   const methods = setResult.methods ?? [];
 
-  const methodNames = Object.keys(methods).filter((key) => isFunction(methods[key]));
+  const methodNames = Object.keys(methods);
   registerEngineMethods(engine, methods, methodNames);
   methodNames.forEach((methodName) => {
+    if (isRemovedMethodRegistration(methods[methodName])) return;
     engine[methodName] = (params) => {
       const invoke = () =>
         // params nested, never spread beside the method: a function-valued param (a call's own

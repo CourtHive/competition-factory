@@ -86,6 +86,90 @@ type ReadOptions = { convertExtensions?: boolean; removeExtensions?: boolean };
  * `outcomePipeline` / `getOutcomePipeline` are typed by each engine on its own.
  */
 export interface EngineSetup<Engine> {
+  /** @deprecated Use `availability.EvaluatorRegistry`. Returns `METHOD_REMOVED`. */
+  EvaluatorRegistry(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.applyAvailabilityToTournamentRecord`. Returns `METHOD_REMOVED`. */
+  applyAvailabilityToTournamentRecord(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.buildDayRange`. Returns `METHOD_REMOVED`. */
+  buildDayRange(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.buildEdges`. Returns `METHOD_REMOVED`. */
+  buildEdges(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.buildSchedulingProfileFromUISelections`. Returns `METHOD_REMOVED`. */
+  buildSchedulingProfileFromUISelections(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.calculateCourtHours`. Returns `METHOD_REMOVED`. */
+  calculateCourtHours(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.clampDragToCollisions`. Returns `METHOD_REMOVED`. */
+  clampDragToCollisions(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.clampToDayRange`. Returns `METHOD_REMOVED`. */
+  clampToDayRange(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.compareCapacityCurves`. Returns `METHOD_REMOVED`. */
+  compareCapacityCurves(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.computePlanItemId`. Returns `METHOD_REMOVED`. */
+  computePlanItemId(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.courtDayKey`. Returns `METHOD_REMOVED`. */
+  courtDayKey(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.createFollowByEvaluator`. Returns `METHOD_REMOVED`. */
+  createFollowByEvaluator(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.deriveRailSegments`. Returns `METHOD_REMOVED`. */
+  deriveRailSegments(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.diffMinutes`. Returns `METHOD_REMOVED`. */
+  diffMinutes(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.extractDay`. Returns `METHOD_REMOVED`. */
+  extractDay(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.filterCapacityCurve`. Returns `METHOD_REMOVED`. */
+  filterCapacityCurve(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.findBlocksContainingTime`. Returns `METHOD_REMOVED`. */
+  findBlocksContainingTime(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.generateCapacityCurve`. Returns `METHOD_REMOVED`. */
+  generateCapacityCurve(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.groupConflictsBySeverity`. Returns `METHOD_REMOVED`. */
+  groupConflictsBySeverity(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.hhmmToMinutes`. Returns `METHOD_REMOVED`. */
+  hhmmToMinutes(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.intervalsOverlap`. Returns `METHOD_REMOVED`. */
+  intervalsOverlap(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.iterateDayTicks`. Returns `METHOD_REMOVED`. */
+  iterateDayTicks(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.mergeAdjacentSegments`. Returns `METHOD_REMOVED`. */
+  mergeAdjacentSegments(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.mergeOverlappingAvailability`. Returns `METHOD_REMOVED`. */
+  mergeOverlappingAvailability(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.minutesToHhmm`. Returns `METHOD_REMOVED`. */
+  minutesToHhmm(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.overlappingRange`. Returns `METHOD_REMOVED`. */
+  overlappingRange(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.railsToDateAvailability`. Returns `METHOD_REMOVED`. */
+  railsToDateAvailability(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.rangesOverlap`. Returns `METHOD_REMOVED`. */
+  rangesOverlap(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.resolveCourtId`. Returns `METHOD_REMOVED`. */
+  resolveCourtId(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.resolveVenueId`. Returns `METHOD_REMOVED`. */
+  resolveVenueId(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.runValidationPipeline`. Returns `METHOD_REMOVED`. */
+  runValidationPipeline(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.sampleCapacityCurve`. Returns `METHOD_REMOVED`. */
+  sampleCapacityCurve(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.snapIsoToGranularity`. Returns `METHOD_REMOVED`. */
+  snapIsoToGranularity(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.snapToGranularity`. Returns `METHOD_REMOVED`. */
+  snapToGranularity(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.sortBlocksByStart`. Returns `METHOD_REMOVED`. */
+  sortBlocksByStart(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.sortEdges`. Returns `METHOD_REMOVED`. */
+  sortEdges(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.timeInsideBlock`. Returns `METHOD_REMOVED`. */
+  timeInsideBlock(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.validateDateAvailability`. Returns `METHOD_REMOVED`. */
+  validateDateAvailability(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.validateSchedulingProfileFormat`. Returns `METHOD_REMOVED`. */
+  validateSchedulingProfileFormat(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.validateSegments`. Returns `METHOD_REMOVED`. */
+  validateSegments(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.venueDayKey`. Returns `METHOD_REMOVED`. */
+  venueDayKey(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.venueKey`. Returns `METHOD_REMOVED`. */
+  venueKey(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. There is no replacement. */
   todsAvailabilityToBlocks(params?: unknown): ReturnType<typeof availabilityMethodRemoved>;
   /** @deprecated Removed in 8.0.0. There is no replacement. */

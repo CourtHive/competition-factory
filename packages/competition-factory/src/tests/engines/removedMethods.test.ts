@@ -8,6 +8,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import * as governors from '@Assemblies/governors';
 import asyncEngine from '@Engines/asyncEngine';
 import * as tools from '@Assemblies/tools';
+import * as availability from '@Assemblies/engines/availability';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -42,6 +43,51 @@ function loaded() {
     unchanged: () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord) === before,
   };
 }
+
+const retiredAvailabilityMethods = [
+  'EvaluatorRegistry',
+  'applyAvailabilityToTournamentRecord',
+  'buildDayRange',
+  'buildEdges',
+  'buildSchedulingProfileFromUISelections',
+  'calculateCourtHours',
+  'clampDragToCollisions',
+  'clampToDayRange',
+  'compareCapacityCurves',
+  'computePlanItemId',
+  'courtDayKey',
+  'createFollowByEvaluator',
+  'deriveRailSegments',
+  'diffMinutes',
+  'extractDay',
+  'filterCapacityCurve',
+  'findBlocksContainingTime',
+  'generateCapacityCurve',
+  'groupConflictsBySeverity',
+  'hhmmToMinutes',
+  'intervalsOverlap',
+  'iterateDayTicks',
+  'mergeAdjacentSegments',
+  'mergeOverlappingAvailability',
+  'minutesToHhmm',
+  'overlappingRange',
+  'railsToDateAvailability',
+  'rangesOverlap',
+  'resolveCourtId',
+  'resolveVenueId',
+  'runValidationPipeline',
+  'sampleCapacityCurve',
+  'snapIsoToGranularity',
+  'snapToGranularity',
+  'sortBlocksByStart',
+  'sortEdges',
+  'timeInsideBlock',
+  'validateDateAvailability',
+  'validateSchedulingProfileFormat',
+  'validateSegments',
+  'venueDayKey',
+  'venueKey',
+] as const;
 
 const retiredDrawMethods = [
   'addGoesTo',
@@ -83,6 +129,7 @@ const retiredGovernorMethods = [
   'isValid',
   'validateMatchUpFormat',
   ...retiredDrawMethods,
+  ...retiredAvailabilityMethods,
   ...retiredScoreMethods,
   'addFinishingRounds',
   'applyDerivedRankings',
@@ -135,6 +182,16 @@ describe('the sync engine', () => {
     const params = { matchUpFormat: 'SET3-S:6/TB7' };
     expect(tournamentEngine.isValidMatchUpFormat(params)).toBe(true);
   });
+
+  it.each(retiredAvailabilityMethods)(
+    'keeps %s on standalone availability and refuses it on an unloaded engine',
+    (method) => {
+      expect(governors.availabilityGovernor).not.toHaveProperty(method);
+      expect(typeof availability[method]).toBe('function');
+      tournamentEngine.reset();
+      expect(tournamentEngine[method]({})).toMatchObject(removal(method));
+    },
+  );
 
   it.each(retiredDrawMethods)('omits %s from the retired draw governor placements', (method) => {
     for (const receiver of [

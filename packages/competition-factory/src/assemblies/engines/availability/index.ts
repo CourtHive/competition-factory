@@ -11,5 +11,12 @@
 // Core engine
 export { AvailabilityEngine } from './AvailabilityEngine';
 
-// Re-export all governor modules
-export * from '@Assemblies/governors/availabilityGovernor';
+export * from '@Assemblies/governors/availabilityGovernor/types';
+export * from '@Assemblies/governors/availabilityGovernor/railDerivation';
+export * from '@Assemblies/governors/availabilityGovernor/capacityCurve';
+export * from '@Assemblies/governors/availabilityGovernor/collisionDetection';
+export * from '@Assemblies/governors/availabilityGovernor/conflictEvaluators';
+export * from '@Assemblies/governors/availabilityGovernor/timeGranularity';
+export * from '@Assemblies/governors/availabilityGovernor/planState';
+export * from '@Assemblies/governors/availabilityGovernor/validationPipeline';
+export * from '@Assemblies/governors/availabilityGovernor/bridge';
