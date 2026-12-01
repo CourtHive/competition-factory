@@ -48,6 +48,44 @@ describe('retired governor routes on composed engines', () => {
     expect(engine).not.toHaveProperty(retired);
   });
 
+  it('walks a custom method collection once and keeps its symbol metadata private', () => {
+    const engine = createEngine(true);
+    let visits = 0;
+    const metadata = Symbol();
+    const methods = new Proxy(
+      {
+        get [metadata]() {
+          throw new Error('a private symbol must not be read');
+        },
+        local: () => ({ success: true }),
+      },
+      {
+        ownKeys: (target) => {
+          visits++;
+          return Reflect.ownKeys(target);
+        },
+      },
+    );
+    engine.importMethods(methods);
+    expect(visits).toBe(1);
+    expect(engine).toHaveProperty('local');
+    expect(engine).not.toHaveProperty(retired);
+  });
+
+  it('reinstalls a refusal after a custom override without updating a different engine', async () => {
+    const first = createEngine(true);
+    const second = createEngine(true);
+    first.importMethods(availabilityGovernor);
+    second.importMethods(availabilityGovernor);
+    first.importMethods(custom);
+    expect(await first[retired]({})).toMatchObject({ source: 'custom' });
+    expect(second[retired]({})).toEqual(refusal);
+    expect(first.error).toBeUndefined();
+    first.importMethods(availabilityGovernor);
+    expect(first[retired]({})).toEqual(refusal);
+    expect(first.error).toEqual(METHOD_REMOVED);
+  });
+
   it('returns a named refusal from the public raw registry even without an engine', () => {
     setStateMethods(custom, false, 0, false);
     expect(getMethods()[retired]({})).toMatchObject({ source: 'custom' });

@@ -12,9 +12,9 @@ type GovernorInstaller = (
 
 // Each import visits the same namespaces as the ordinary method walker. Only a selected governor installs stubs.
 // A unique enumerable symbol survives object spread and never appears in the public string-keyed method list.
-const governorInstallers: GovernorInstaller[] = [];
+let visitGovernor: GovernorInstaller | undefined;
 export function registerGovernorInstaller(install: GovernorInstaller): void {
-  governorInstallers.push(install);
+  visitGovernor = install;
 }
 
 export function registerStateMethods(
@@ -29,7 +29,7 @@ export function registerStateMethods(
   const collectionFilter = Array.isArray(traverse) ? traverse : [];
   const methods = {};
   const attrWalker = (obj, depth = 0) => {
-    for (const install of governorInstallers) install(engine, obj, methods);
+    visitGovernor?.(engine, obj, methods);
     Object.keys(obj).forEach((key) => {
       if (isFunction(obj[key])) {
         methods[key] = obj[key];
