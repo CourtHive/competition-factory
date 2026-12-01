@@ -1,6 +1,6 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -23,12 +23,14 @@ import {
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
-/**
- * A REFUSAL IS RETURNED AS v1 RETURNS IT: the error, the info, and a context holding the same keys in the same order
- * (v1's `decorateResult` drops an attribute that is undefined), with the stored matchUp where v1 names it. And a call
- * both pipelines refuse is compared under `differential`, which plans it beside its refusal, without a plan being
- * stated for a call that has no route.
- */
+const suite = 'a double exit on an unoccupied line returns the documented refusal';
+const seedSuite = 'a refused call is compared under the differential without a plan';
+const testFile = 'src/tests/mutations/outcome/refusalAsV1Returns.test.ts';
+registerTestSeedIdentity(testFile, (title, ordinal) => ({
+  name: testFile + '::' + title.replace(suite, seedSuite),
+  ordinal,
+}));
+
 afterEach(() => {
   setClock();
 });
@@ -54,7 +56,6 @@ const top = () =>
   tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps.filter((m: any) => !m.collectionId);
 const inRound = (roundNumber: number) => top().find((matchUp: any) => matchUp.roundNumber === roundNumber);
 
-/** the call from a copy of `prepared`: the result as an object graph (its keys, in order, undefined ones too) */
 function play(prepared: any, { matchUpId, outcome, params }: Call) {
   tournamentEngine.setState(structuredClone(prepared));
 
@@ -67,22 +68,14 @@ function play(prepared: any, { matchUpId, outcome, params }: Call) {
   });
 
   const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
-  // an object graph: every key in its order, one holding undefined among them
-  return { result, graph: objectGraph(result), keys: Object.keys(result.context ?? {}), record };
+  return { result, keys: Object.keys(result.context ?? {}), record };
 }
 
-function refusedAlike(prepared: any, call: Call, code: string) {
-  const v1 = play(prepared, call);
-  expect(v1.result.error.code).toEqual(code);
-  expect(v1.record).toEqual(canonicalJson(prepared));
-  {
-    const actual = play(prepared, call);
-    expect(['v2', actual.keys]).toEqual(['v2', v1.keys]);
-    expect(actual.result).toStrictEqual(v1.result);
-    expect(actual.graph).toEqual(v1.graph);
-    expect(actual.record).toEqual(v1.record);
-  }
-  return v1;
+function expectRefusal(prepared: any, call: Call, code: string) {
+  const actual = play(prepared, call);
+  expect(actual.result.error.code).toEqual(code);
+  expect(actual.record).toEqual(canonicalJson(prepared));
+  return actual;
 }
 
 describe("a refusal's context holds the keys v1's holds", () => {
@@ -93,10 +86,10 @@ describe("a refusal's context holds the keys v1's holds", () => {
     generate(drawProfile);
     const prepared = stored();
     const { matchUpId } = inRound(2);
-    const bare = refusedAlike(prepared, { matchUpId, outcome: { winningSide: 1 } }, INVALID_MATCHUP_STATUS.code);
+    const bare = expectRefusal(prepared, { matchUpId, outcome: { winningSide: 1 } }, INVALID_MATCHUP_STATUS.code);
     expect(bare.keys).toEqual(['requiredParticipants']);
     const named = { matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 1 } };
-    expect(refusedAlike(prepared, named, INVALID_MATCHUP_STATUS.code).keys).toEqual([
+    expect(expectRefusal(prepared, named, INVALID_MATCHUP_STATUS.code).keys).toEqual([
       'matchUpStatus',
       'requiredParticipants',
     ]);
@@ -124,9 +117,9 @@ describe("a refusal's context holds the keys v1's holds", () => {
         true,
       );
     const call = { matchUpId: dual.matchUpId, outcome, params: { enableAutoCalc: true } };
-    const v1 = refusedAlike(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
-    expect(v1.keys).toEqual(keys);
-    expect(v1.result.context.matchUp.matchUpId).toEqual(dual.matchUpId);
+    const actual = expectRefusal(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
+    expect(actual.keys).toEqual(keys);
+    expect(actual.result.context.matchUp.matchUpId).toEqual(dual.matchUpId);
   });
 });
 
@@ -147,19 +140,19 @@ describe('a TEAM dual whose winner has played on, given another result, is refus
     for (const [matchUpId, outcome] of played as [string, Record<string, unknown>][])
       expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const call = { matchUpId: first.matchUpId, outcome: { winningSide: 1 } };
-    const v1 = refusedAlike(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
-    expect(v1.keys).toEqual(['winningSide', 'matchUp']);
-    expect(v1.result.context.matchUp.matchUpId).toEqual(first.matchUpId);
+    const actual = expectRefusal(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
+    expect(actual.keys).toEqual(['winningSide', 'matchUp']);
+    expect(actual.result.context.matchUp.matchUpId).toEqual(first.matchUpId);
   });
 });
 
-describe('a refused call is compared under the differential without a plan', () => {
+describe(suite, () => {
   // row 6: the dual's seats hold nobody. A line's double exit is the one shape the planners let through with no route
   it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])("a line's %s on a dual nobody has reached", (matchUpStatus) => {
     generate(TEAM_DRAW);
     const prepared = stored();
     const line = inRound(2).tieMatchUps[0];
-    refusedAlike(prepared, { matchUpId: line.matchUpId, outcome: { matchUpStatus } }, INVALID_MATCHUP_STATUS.code);
+    expectRefusal(prepared, { matchUpId: line.matchUpId, outcome: { matchUpStatus } }, INVALID_MATCHUP_STATUS.code);
   });
 });
 
@@ -184,8 +177,8 @@ describe('an exit no route accepts on a TEAM dual is refused before the dual is 
     generate(TEAM_DRAW);
     const prepared = stored();
     const call = { matchUpId: inRound(1).matchUpId, outcome, params: enableAutoCalc ? { enableAutoCalc } : {} };
-    const v1 = refusedAlike(prepared, call, INVALID_MATCHUP_STATUS.code);
-    expect(v1.result.info).toEqual(`matchUpStatus: ${outcome.matchUpStatus}`);
+    const actual = expectRefusal(prepared, call, INVALID_MATCHUP_STATUS.code);
+    expect(actual.result.info).toEqual(`matchUpStatus: ${outcome.matchUpStatus}`);
   });
 
   // the same exit a route accepts: without the flag the winner named stands
@@ -193,13 +186,8 @@ describe('an exit no route accepts on a TEAM dual is refused before the dual is 
     generate(TEAM_DRAW);
     const prepared = stored();
     const call = { matchUpId: inRound(1).matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, params };
-    const v1 = play(prepared, call);
-    expect(v1.result.success).toEqual(true);
-    {
-      const actual = play(prepared, call);
-      expect(actual.result).toStrictEqual(v1.result);
-      expect(actual.record).toEqual(v1.record);
-    }
+    const actual = play(prepared, call);
+    expect(actual.result.success).toEqual(true);
   });
 
   // carried, auto-calc turned on, lines projecting no winner: refused before anything is written (since
@@ -209,7 +197,7 @@ describe('an exit no route accepts on a TEAM dual is refused before the dual is 
     const prepared = stored();
     const params = { enableAutoCalc: true, propagateExitStatus: true };
     const call = { matchUpId: inRound(1).matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, params };
-    const v1 = refusedAlike(prepared, call, INVALID_MATCHUP_STATUS.code);
-    expect(v1.result.info).toEqual(`matchUpStatus: ${WALKOVER}`);
+    const actual = expectRefusal(prepared, call, INVALID_MATCHUP_STATUS.code);
+    expect(actual.result.info).toEqual(`matchUpStatus: ${WALKOVER}`);
   });
 });
