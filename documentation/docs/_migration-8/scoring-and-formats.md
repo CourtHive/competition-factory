@@ -12,7 +12,7 @@
 
 <!-- end generated governor table -->
 
-In #6768 the format governor's `isAggregateFormat`, `isValid` and `validateMatchUpFormat` placements have retired. Use the matching `tools.formats` functions, spelling the former `isValid` alias as `isValidMatchUpFormat`. Callers using the `matchUpFormatCode.isValidMatchUpFormat` alias can switch to `tools.formats.isValidMatchUpFormat` with the same arguments.
+In [#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/94b8df8ddcd2ab321e960fbc04be53894e087786) the format governor's `isAggregateFormat`, `isValid` and `validateMatchUpFormat` placements have retired. Use the matching `tools.formats` functions, spelling the former `isValid` alias as `isValidMatchUpFormat`. Callers using the `matchUpFormatCode.isValidMatchUpFormat` alias can switch to `tools.formats.isValidMatchUpFormat` with the same arguments.
 
 <!-- part: scoreGovernor -->
 
@@ -38,7 +38,7 @@ In #6768 the format governor's `isAggregateFormat`, `isValid` and `validateMatch
 
 <!-- end generated governor table -->
 
-The following score-governor routes (#6768) are retired in 8.0.0. Their former engine calls return `ERR_METHOD_REMOVED`.
+The following score-governor routes ([#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/fcf9bbab3d28fb45ec05a646242b673da63470e0)) are retired in 8.0.0. Their former engine calls return `ERR_METHOD_REMOVED`.
 
 | Former call                         | Supported replacement               |
 | ----------------------------------- | ----------------------------------- |
