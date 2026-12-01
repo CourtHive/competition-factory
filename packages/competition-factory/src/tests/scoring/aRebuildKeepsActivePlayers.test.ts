@@ -1,5 +1,5 @@
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
-import { createMatchUp } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, expect, test } from 'vitest';
 
 // Every point records the players on court when it was played (`activePlayers`). A rebuild of the

@@ -100,10 +100,10 @@ async function argumentPilot() {
   };
   const filename = join(root, '__engine_doc_argument_pilot.ts');
   const source = `import type { MethodSignatures } from './src/assemblies/engines/types/methodSignatures';
-  declare const addGoesTo: MethodSignatures['addGoesTo'];
+  declare const getDrawInconsistencies: MethodSignatures['getDrawInconsistencies'];
   declare const addNotes: MethodSignatures['addNotes'];
-  addGoesTo({ drawId: 'draw' });
-  addGoesTo({ sourceStructureId: 'fictional-key' });
+  getDrawInconsistencies({ drawId: 'draw' });
+  getDrawInconsistencies({ sourceStructureId: 'fictional-key' });
   addNotes({ sourceStructureId: 'untyped-contract-control' });
   declare const methods: MethodSignatures;`;
   const host = ts.createCompilerHost(options);
@@ -178,10 +178,10 @@ async function argumentPilot() {
   const lines = program
     .getSemanticDiagnostics(sf)
     .map((error) => sf.getLineAndCharacterOfPosition(error.start).line + 1);
-  assert(lines.includes(5), 'generated signatures accepted addGoesTo fictional parameter');
+  assert(lines.includes(5), 'generated signatures accepted getDrawInconsistencies fictional parameter');
   assert(!lines.includes(4), 'generated signatures refused valid drawId hint');
   console.log(
-    `[engine-api-transition] argument pilot: addGoesTo rejects fictional keys; addNotes ${lines.includes(6) ? 'checked' : 'untyped (not checked)'}`,
+    `[engine-api-transition] argument pilot: getDrawInconsistencies rejects fictional keys; addNotes ${lines.includes(6) ? 'checked' : 'untyped (not checked)'}`,
   );
 }
 check(manifest);

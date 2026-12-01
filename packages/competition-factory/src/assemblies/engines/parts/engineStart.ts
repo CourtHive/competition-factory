@@ -4,7 +4,7 @@ import { setClock, setCompetitionClock, type CompetitionTimeProvider } from '@To
 import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFootprint';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
-import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved';
+import { methodRemoved, REMOVED_METHOD_MIGRATIONS } from '@Global/state/methodRemoved';
 import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
 import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
@@ -74,31 +74,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   engine.schemaWriteMode = () => removedWriteMode('schemaWriteMode');
   engine.getSchemaWriteMode = () => removedWriteMode('getSchemaWriteMode');
   // removed in 8.0.0: the names stay, so a remaining call is told so (METHOD_REMOVED) rather than broken
-  const removed = (method: string, migration?: string) => {
-    const result = methodRemoved(method, undefined, migration);
-    processResult(engine, result);
-    return result;
-  };
-  engine.outcomePipeline = () => {
-    return removed('outcomePipeline');
-  };
-  engine.getOutcomePipeline = () => {
-    return removed('getOutcomePipeline');
-  };
-  engine.addFinishingRounds = () => removed('addFinishingRounds', ENGINE_ROUTE_REMOVED);
-  engine.applyDerivedRankings = () => removed('applyDerivedRankings', ENGINE_ROUTE_REMOVED);
-  engine.getAwardPoints = () => removed('getAwardPoints', ENGINE_ROUTE_REMOVED);
-  engine.isTournamentPublished = () => removed('isTournamentPublished', ENGINE_ROUTE_REMOVED);
-  engine.isTournamentVisible = () => removed('isTournamentVisible', ENGINE_ROUTE_REMOVED);
-  engine.isVisiblyPublished = () => removed('isVisiblyPublished', ENGINE_ROUTE_REMOVED);
-  engine.getParticipantPoints = () => removed('getParticipantPoints', ENGINE_ROUTE_REMOVED);
-  engine.getQualityWinPoints = () => removed('getQualityWinPoints', ENGINE_ROUTE_REMOVED);
-  engine.validateTieFormat = () => removed('validateTieFormat', ENGINE_ROUTE_REMOVED);
-  engine.remapDrawDefinitionMatchUpIds = () => removed('remapDrawDefinitionMatchUpIds', ENGINE_ROUTE_REMOVED);
-  engine.validateCollectionDefinition = () => removed('validateCollectionDefinition', ENGINE_ROUTE_REMOVED);
-  engine.setMatchUpState = () => {
-    return removed('setMatchUpState', ENGINE_ROUTE_REMOVED);
-  };
+  for (const [method, migration] of REMOVED_METHOD_MIGRATIONS) {
+    engine[method] = () => {
+      const result = methodRemoved(method, undefined, migration);
+      processResult(engine, result);
+      return result;
+    };
+  }
   engine.stampScope = (scope?: StampScope) => {
     const result = setStampScope(scope);
     return processResult(engine, result);

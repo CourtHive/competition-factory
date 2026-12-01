@@ -2,7 +2,8 @@
  * v4.0 Tests - addPoint
  */
 
-import { createMatchUp, addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, test, expect } from 'vitest';
 
 // constants

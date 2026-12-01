@@ -232,10 +232,10 @@ function createStandardTournament() {
 
 test('can get draw positions', () => {
   const { drawId } = createStandardTournament();
-  const { structures } = tournamentEngine.getDrawStructures({ drawId });
+  const { drawDefinition } = tournamentEngine.findDrawDefinition({ drawId });
   const { positionAssignments } = tournamentEngine.getPositionAssignments({
     drawId,
-    structureId: structures[0].structureId,
+    structureId: drawDefinition.structures[0].structureId,
   });
   expect(positionAssignments.length).toBe(32);
 });

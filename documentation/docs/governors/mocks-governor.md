@@ -179,13 +179,13 @@ const { event, participants, drawDefinition } = mocksGovernor.generateEventWithD
 
 ## generateOutcome
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#generateoutcome); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#generateoutcome); the engine method name is unchanged.
 
 ---
 
 ## generateOutcomeFromScoreString
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#generateoutcomefromscorestring); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#generateoutcomefromscorestring); the engine method name is unchanged.
 
 ---
 
@@ -517,7 +517,7 @@ mocksGovernor.modifyTournamentRecord({
 
 ## completeDrawMatchUps
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#completedrawmatchups); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#completedrawmatchups); the engine method name is unchanged.
 
 ---
 

@@ -86,6 +86,8 @@ verifyDepsBeforeRun: false
 #   ^10, so Dependabot cannot raise it. Scoped `@10` (the only line in the tree) and
 #   caret-bounded to 11.x. Dev-only tooling: the package ships files:[dist].
 overrides:
+  # GHSA-ghv9-86vm-4v8m, pulled in by ESLint.
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
   typescript: 6.0.3 # block native TS7 (no classic JS API — crashes tsc/nest/sonarjs); pairs with renovate TS-major block
   qs: '^6.15.2'
   form-data: '>=4.0.6'
