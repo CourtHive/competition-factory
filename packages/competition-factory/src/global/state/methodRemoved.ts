@@ -9,7 +9,7 @@ export const ENGINE_ROUTE_REMOVED =
   'https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes';
 
 // the engine's own methods removed with the selector: they stay on the engine as stubs returning METHOD_REMOVED
-export const REMOVED_ENGINE_METHODS: ReadonlySet<string> = new Set(['outcomePipeline', 'getOutcomePipeline']);
+const REMOVED_ENGINE_METHODS = ['outcomePipeline', 'getOutcomePipeline'] as const;
 
 // Former score governor routes also mounted on the standalone matchUp engine.
 export const REMOVED_SCORE_METHODS = [
@@ -33,40 +33,44 @@ export const REMOVED_SCORE_METHODS = [
   'validateMatchUp',
 ] as const;
 
+const REMOVED_GOVERNOR_METHODS = [
+  'addFinishingRounds',
+  ...REMOVED_SCORE_METHODS,
+  'isAggregateFormat',
+  'isValid',
+  'validateMatchUpFormat',
+  'addGoesTo',
+  'generateDrawStructuresAndLinks',
+  'getDrawCompleteness',
+  'getDrawDefinitionTimeItem',
+  'getDrawStructures',
+  'getDrawTypeCoercion',
+  'getPositionsPlayedOff',
+  'hasLuckyRounds',
+  'predictDrawCompetitiveBands',
+  'updateTeamLineUp',
+  'validatePlayoffGroups',
+  'applyDerivedRankings',
+  'getAwardPoints',
+  'isTournamentPublished',
+  'isTournamentVisible',
+  'isVisiblyPublished',
+  'getParticipantPoints',
+  'getQualityWinPoints',
+  'validateTieFormat',
+  'remapDrawDefinitionMatchUpIds',
+  'validateCollectionDefinition',
+  'setMatchUpState',
+] as const;
+
 /**
  * Every removed name a call by name (a queue directive, `invoke`, `ask`) is told about, with the guide section that
  * replaces it, rather than given a bare METHOD_NOT_FOUND: the selector's engine methods, and the governor routes
  * removed because they wrote before refusing (`setMatchUpState`: use `setMatchUpStatus`).
  */
-export const REMOVED_METHOD_MIGRATIONS: ReadonlyMap<string, string> = new Map([
-  ...[...REMOVED_ENGINE_METHODS].map((method): [string, string] => [method, OUTCOME_PIPELINE_REMOVED]),
-  ...REMOVED_SCORE_METHODS.map((method): [string, string] => [method, ENGINE_ROUTE_REMOVED]),
-  ['addFinishingRounds', ENGINE_ROUTE_REMOVED],
-  ['isAggregateFormat', ENGINE_ROUTE_REMOVED],
-  ['isValid', ENGINE_ROUTE_REMOVED],
-  ['validateMatchUpFormat', ENGINE_ROUTE_REMOVED],
-  ['addGoesTo', ENGINE_ROUTE_REMOVED],
-  ['generateDrawStructuresAndLinks', ENGINE_ROUTE_REMOVED],
-  ['getDrawCompleteness', ENGINE_ROUTE_REMOVED],
-  ['getDrawDefinitionTimeItem', ENGINE_ROUTE_REMOVED],
-  ['getDrawStructures', ENGINE_ROUTE_REMOVED],
-  ['getDrawTypeCoercion', ENGINE_ROUTE_REMOVED],
-  ['getPositionsPlayedOff', ENGINE_ROUTE_REMOVED],
-  ['hasLuckyRounds', ENGINE_ROUTE_REMOVED],
-  ['predictDrawCompetitiveBands', ENGINE_ROUTE_REMOVED],
-  ['updateTeamLineUp', ENGINE_ROUTE_REMOVED],
-  ['validatePlayoffGroups', ENGINE_ROUTE_REMOVED],
-  ['applyDerivedRankings', ENGINE_ROUTE_REMOVED],
-  ['getAwardPoints', ENGINE_ROUTE_REMOVED],
-  ['isTournamentPublished', ENGINE_ROUTE_REMOVED],
-  ['isTournamentVisible', ENGINE_ROUTE_REMOVED],
-  ['isVisiblyPublished', ENGINE_ROUTE_REMOVED],
-  ['getParticipantPoints', ENGINE_ROUTE_REMOVED],
-  ['getQualityWinPoints', ENGINE_ROUTE_REMOVED],
-  ['validateTieFormat', ENGINE_ROUTE_REMOVED],
-  ['remapDrawDefinitionMatchUpIds', ENGINE_ROUTE_REMOVED],
-  ['setMatchUpState', ENGINE_ROUTE_REMOVED],
-  ['validateCollectionDefinition', ENGINE_ROUTE_REMOVED],
+export const REMOVED_METHOD_MIGRATIONS = new Map([
+  ...REMOVED_ENGINE_METHODS.map((method) => [method, OUTCOME_PIPELINE_REMOVED] as const),
+  ...REMOVED_GOVERNOR_METHODS.map((method) => [method, ENGINE_ROUTE_REMOVED] as const),
 ]);
 
 export type MethodRemovedResult = {
