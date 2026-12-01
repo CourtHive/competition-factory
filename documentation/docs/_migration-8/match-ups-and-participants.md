@@ -1,17 +1,5 @@
 <!-- part: matchUpGovernor -->
 
-#### matchUpGovernor
-
-| Old call                                         | Replacement                                   | Notes                                                                             |
-| ------------------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `matchUpGovernor.calculateMatchUpMargin`         | `tools.matchUps.calculateMatchUpMargin`       | The same params object.                                                           |
-| `matchUpGovernor.getMatchUpRatingDelta`          | None                                          | See [its reference](/docs/implementation/records/getMatchUpRatingDelta).          |
-| `matchUpGovernor.getMatchUpType`                 | `tools.matchUps.getMatchUpType`               | The same params object.                                                           |
-| `matchUpGovernor.participantScheduledMatchUps`   | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                           |
-| `matchUpGovernor.predictMatchUpCompetitiveBands` | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands). |
-| `matchUpGovernor.validMatchUp`                   | `tools.matchUps.validMatchUp`                 | Positional arguments: call it directly, not through an engine.                    |
-| `matchUpGovernor.validMatchUps`                  | `tools.matchUps.validMatchUps`                | Positional arguments: call it directly, not through an engine.                    |
-
 <!-- end generated governor table -->
 
 #### Match-up routes retired in 8.0.0
@@ -25,17 +13,6 @@
 - Use `tools.matchUps.validMatchUps(matchUps)` for `matchUpGovernor.validMatchUps` and `queryGovernor.validMatchUps`. Pass the array directly.
 
 <!-- part: participantGovernor -->
-
-#### participantGovernor
-
-| Old call                                          | Replacement                     | Notes                                                                          |
-| ------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
-| `participantGovernor.getParticipantTimeItem`      | None                            | See [its reference](/docs/implementation/scheduling/getParticipantTimeItem).   |
-| `participantGovernor.getPresenceExpectation`      | None                            | See [its reference](/docs/implementation/records/getPresenceExpectation).      |
-| `participantGovernor.getPresenceRules`            | None                            | See [its reference](/docs/implementation/records/getPresenceRules).            |
-| `participantGovernor.getScaleValues`              | `tools.rankings.getScaleValues` | The same params object.                                                        |
-| `participantGovernor.validateLineUp`              | None                            | See [its reference](/docs/implementation/validation/validateLineUp).           |
-| `participantGovernor.validatePresenceAttribution` | None                            | See [its reference](/docs/implementation/records/validatePresenceAttribution). |
 
 <!-- end generated governor table -->
 
