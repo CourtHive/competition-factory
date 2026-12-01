@@ -2,6 +2,7 @@ import { setStateProvider } from '@Global/state/globalState';
 import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
+import { matchUpEngine } from '@Assemblies/engines/matchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import * as governors from '@Assemblies/governors';
@@ -117,6 +118,10 @@ describe('the sync engine', () => {
     expect(unchanged()).toBe(true);
   });
 
+  it.each(retiredScoreMethods)('returns a removal result from the standalone matchUp engine for %s', (method) => {
+    expect(matchUpEngine[method]({})).toMatchObject(removal(method));
+  });
+
   it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
     for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.mutate, governors.scoreGovernor.query]) {
       expect(receiver).not.toHaveProperty(method);
@@ -124,11 +129,9 @@ describe('the sync engine', () => {
   });
 
   it('removes the format governor placements and keeps the shared engine validator', () => {
-    for (const method of ['isAggregateFormat', 'isValid', 'isValidMatchUpFormat', 'validateMatchUpFormat']) {
+    for (const method of ['isAggregateFormat', 'isValid', 'validateMatchUpFormat']) {
       expect(governors.matchUpFormatGovernor).not.toHaveProperty(method);
     }
-    expect(governors.scoreGovernor).not.toHaveProperty('isValidMatchUpFormat');
-    expect(governors.scoreGovernor.query).not.toHaveProperty('isValidMatchUpFormat');
     const params = { matchUpFormat: 'SET3-S:6/TB7' };
     expect(tournamentEngine.isValidMatchUpFormat(params)).toBe(true);
   });

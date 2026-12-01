@@ -11,6 +11,28 @@ export const ENGINE_ROUTE_REMOVED =
 // the engine's own methods removed with the selector: they stay on the engine as stubs returning METHOD_REMOVED
 export const REMOVED_ENGINE_METHODS: ReadonlySet<string> = new Set(['outcomePipeline', 'getOutcomePipeline']);
 
+// Former score governor routes also mounted on the standalone matchUp engine.
+export const REMOVED_SCORE_METHODS = [
+  'analyzeSequence',
+  'createMatchUp',
+  'deduceMatchUpFormat',
+  'enrichPointHistory',
+  'exportMatchUpJSON',
+  'getQuickStats',
+  'getSetScoreString',
+  'groupByMatch',
+  'inferServeSide',
+  'mcpValidator',
+  'parseCSV',
+  'parseMCPPoint',
+  'pbpValidator',
+  'resolvePointValue',
+  'shotParser',
+  'shotSplitter',
+  'validateMCPMatch',
+  'validateMatchUp',
+] as const;
+
 /**
  * Every removed name a call by name (a queue directive, `invoke`, `ask`) is told about, with the guide section that
  * replaces it, rather than given a bare METHOD_NOT_FOUND: the selector's engine methods, and the governor routes
@@ -18,25 +40,8 @@ export const REMOVED_ENGINE_METHODS: ReadonlySet<string> = new Set(['outcomePipe
  */
 export const REMOVED_METHOD_MIGRATIONS: ReadonlyMap<string, string> = new Map([
   ...[...REMOVED_ENGINE_METHODS].map((method): [string, string] => [method, OUTCOME_PIPELINE_REMOVED]),
+  ...REMOVED_SCORE_METHODS.map((method): [string, string] => [method, ENGINE_ROUTE_REMOVED]),
   ['addFinishingRounds', ENGINE_ROUTE_REMOVED],
-  ['analyzeSequence', ENGINE_ROUTE_REMOVED],
-  ['createMatchUp', ENGINE_ROUTE_REMOVED],
-  ['deduceMatchUpFormat', ENGINE_ROUTE_REMOVED],
-  ['enrichPointHistory', ENGINE_ROUTE_REMOVED],
-  ['exportMatchUpJSON', ENGINE_ROUTE_REMOVED],
-  ['getQuickStats', ENGINE_ROUTE_REMOVED],
-  ['getSetScoreString', ENGINE_ROUTE_REMOVED],
-  ['groupByMatch', ENGINE_ROUTE_REMOVED],
-  ['inferServeSide', ENGINE_ROUTE_REMOVED],
-  ['mcpValidator', ENGINE_ROUTE_REMOVED],
-  ['parseCSV', ENGINE_ROUTE_REMOVED],
-  ['parseMCPPoint', ENGINE_ROUTE_REMOVED],
-  ['pbpValidator', ENGINE_ROUTE_REMOVED],
-  ['resolvePointValue', ENGINE_ROUTE_REMOVED],
-  ['shotParser', ENGINE_ROUTE_REMOVED],
-  ['shotSplitter', ENGINE_ROUTE_REMOVED],
-  ['validateMCPMatch', ENGINE_ROUTE_REMOVED],
-  ['validateMatchUp', ENGINE_ROUTE_REMOVED],
   ['isAggregateFormat', ENGINE_ROUTE_REMOVED],
   ['isValid', ENGINE_ROUTE_REMOVED],
   ['validateMatchUpFormat', ENGINE_ROUTE_REMOVED],

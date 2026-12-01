@@ -15,7 +15,7 @@ Use [the supported storage, ingest, draw-addition and read-projection routes](/d
 
 <!-- end generated governor table -->
 
-The following former governor placements return `ERR_METHOD_REMOVED` when called through an engine.
+The following former governor placements (#6768) return `ERR_METHOD_REMOVED` when called through an engine.
 
 | Retired placements                                                                                  | Supported replacement                                                                                                   |
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |

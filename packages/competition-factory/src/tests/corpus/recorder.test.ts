@@ -58,7 +58,9 @@ it('derives a core set from the governors, mutations and generation only', () =>
   expect(CORE_METHODS.has('allTournamentMatchUps')).toEqual(false);
   expect(Object.keys(CORE_METHOD_SOURCES)).toContain('scoreGovernor/mutate');
   // a renamed export is harvested under the engine's name, not the module's
-  expect(CORE_METHODS.has('isValid')).toEqual(true);
+  expect(CORE_METHODS.has('findMatchUp')).toEqual(true);
+  expect(CORE_METHODS.has('publicFindMatchUp')).toEqual(false);
+  expect(CORE_METHODS.has('isValid')).toEqual(false);
 });
 
 it.skipIf(process.env.CORPUS_RECORD === '1')(
