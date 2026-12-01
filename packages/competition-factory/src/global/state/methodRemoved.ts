@@ -1,3 +1,5 @@
+import { availabilityMethodRemoved } from './availabilityMethodRemoved';
+import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
 import { ErrorType, METHOD_REMOVED } from '@Constants/errorConditionConstants';
 
 // the 8.0.0 migration guide's section on the outcome pipeline selector
@@ -68,7 +70,16 @@ const REMOVED_GOVERNOR_METHODS = [
  * replaces it, rather than given a bare METHOD_NOT_FOUND: the selector's engine methods, and the governor routes
  * removed because they wrote before refusing (`setMatchUpState`: use `setMatchUpStatus`).
  */
-export const REMOVED_METHOD_MIGRATIONS = new Map([
+export const BASE_REMOVED_METHODS = [
+  'todsAvailabilityToBlocks',
+  'dateAvailabilityToBlocks',
+  'schemaWriteMode',
+  'getSchemaWriteMode',
+  ...REMOVED_ENGINE_METHODS,
+  ...REMOVED_GOVERNOR_METHODS,
+] as const;
+
+export const REMOVED_METHOD_MIGRATIONS = new Map<string, string>([
   ...REMOVED_ENGINE_METHODS.map((method) => [method, OUTCOME_PIPELINE_REMOVED] as const),
   ...REMOVED_GOVERNOR_METHODS.map((method) => [method, ENGINE_ROUTE_REMOVED] as const),
 ]);
@@ -90,4 +101,13 @@ export function methodRemoved(
   migration = OUTCOME_PIPELINE_REMOVED,
 ): MethodRemovedResult {
   return { error: METHOD_REMOVED, context: { method, ...(option ? { option } : {}), migration } };
+}
+
+// The four older routes retain their original error details. Direct and by-name calls use one lookup.
+export function removedMethodResult(method: string): MethodRemovedResult | undefined {
+  if (method === 'todsAvailabilityToBlocks' || method === 'dateAvailabilityToBlocks')
+    return availabilityMethodRemoved(method);
+  if (method === 'schemaWriteMode' || method === 'getSchemaWriteMode') return schemaWriteModeRemoved(method);
+  const migration = REMOVED_METHOD_MIGRATIONS.get(method);
+  return migration ? methodRemoved(method, undefined, migration) : undefined;
 }
