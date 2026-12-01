@@ -44,13 +44,6 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- part: ladderGovernor -->
 
-#### ladderGovernor
-
-| Old call                              | Replacement | Notes                                                                   |
-| ------------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `ladderGovernor.getLadderMovement`    | None        | See [its reference](/docs/implementation/records/getLadderMovement).    |
-| `ladderGovernor.refreshLadderRatings` | None        | See [its reference](/docs/implementation/records/refreshLadderRatings). |
-
 <!-- end generated governor table -->
 
 #### ladderGovernor
@@ -61,12 +54,6 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- part: scheduleGovernor -->
 
-#### scheduleGovernor
-
-| Old call                                    | Replacement | Notes                                                                          |
-| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `scheduleGovernor.validateScheduleScenario` | None        | See [its reference](/docs/implementation/validation/validateScheduleScenario). |
-
 <!-- end generated governor table -->
 
 #### scheduleGovernor
@@ -75,12 +62,6 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- part: tieFormatGovernor -->
 
-#### tieFormatGovernor
-
-| Old call                                     | Replacement | Notes                                                                          |
-| -------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `tieFormatGovernor.removeOrphanedTieFormats` | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats). |
-
 <!-- end generated governor table -->
 
 #### tieFormatGovernor
@@ -88,16 +69,6 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 - `tieFormatGovernor.removeOrphanedTieFormats` has no public replacement. Remove calls to this cleanup route. Its engine stub returns `ERR_METHOD_REMOVED` without editing the record.
 
 <!-- part: tournamentGovernor -->
-
-#### tournamentGovernor
-
-| Old call                                             | Replacement                                           | Notes                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `tournamentGovernor.addNotes`                        | None                                                  | See [its reference](/docs/implementation/records/addNotes).                                                |
-| `tournamentGovernor.getAllowedDrawTypes`             | None                                                  | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                     |
-| `tournamentGovernor.getTournamentTimeItem`           | None                                                  | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                |
-| `tournamentGovernor.query.cleanExpiredMutationLocks` | `tournamentGovernor.mutate.cleanExpiredMutationLocks` | The same params object. The engine method stays: `queryGovernor` keeps the name. Only this placement goes. |
-| `tournamentGovernor.removeNotes`                     | None                                                  | See [its reference](/docs/implementation/records/removeNotes).                                             |
 
 <!-- end generated governor table -->
 
@@ -114,12 +85,6 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 - `tournamentGovernor.removeNotes` has no public replacement. The former engine call returns `ERR_METHOD_REMOVED` and preserves the notes on the supplied element.
 
 <!-- part: venueGovernor -->
-
-#### venueGovernor
-
-| Old call                        | Replacement | Notes                                                                 |
-| ------------------------------- | ----------- | --------------------------------------------------------------------- |
-| `venueGovernor.publicFindVenue` | None        | See [its reference](/docs/implementation/scheduling/publicFindVenue). |
 
 <!-- end generated governor table -->
 

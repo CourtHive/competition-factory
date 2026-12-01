@@ -62,9 +62,6 @@
       "param:index": 4,
       "ret:keys": 2
     },
-    "addNotes": {
-      "param:index": 1
-    },
     "addParticipant": {
       "param:index": 1
     },
@@ -964,9 +961,6 @@
     "publicFindCourt": {
       "param:index": 1
     },
-    "publicFindVenue": {
-      "param:index": 1
-    },
     "publishEvent": {
       "param:index": 1,
       "ret:keys": 1
@@ -984,18 +978,12 @@
     "publishTournamentInfo": {
       "param:index": 1
     },
-    "queryOfficialRecord": {
-      "ret:keys": 1
-    },
     "rebaseScheduleScenario": {
       "param:index": 1,
       "ret:keys": 1
     },
     "refreshEventDrawOrder": {
       "param:keys": 2
-    },
-    "refreshLadderRatings": {
-      "param:index": 1
     },
     "regenerateParticipantNames": {
       "param:index": 1
@@ -1036,9 +1024,6 @@
       "param:index": 1
     },
     "removeMatchUpTimekeeper": {
-      "param:index": 1
-    },
-    "removeNotes": {
       "param:index": 1
     },
     "removeParticipantExtension": {
@@ -1210,11 +1195,6 @@
     },
     "validateMatchUpScore": {
       "param:keys": 1
-    },
-    "validateScheduleScenario": {
-      "param:index": 1,
-      "param:keys": 1,
-      "ret:keys": 1
     },
     "validateSchedulingProfile": {
       "param:index": 1
