@@ -53,6 +53,12 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- end generated governor table -->
 
+#### ladderGovernor
+
+- `ladderGovernor.getLadderMovement` has no public replacement. A tournament engine call to this ladder-policy query returns `ERR_METHOD_REMOVED` (#6774).
+
+- `ladderGovernor.refreshLadderRatings` has no public replacement. An engine call to this bulk rating refresh returns `ERR_METHOD_REMOVED` and leaves the ratings untouched.
+
 <!-- part: scheduleGovernor -->
 
 #### scheduleGovernor
@@ -63,6 +69,10 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- end generated governor table -->
 
+#### scheduleGovernor
+
+- `scheduleGovernor.validateScheduleScenario` has no public replacement. The former standalone engine validation returns `ERR_METHOD_REMOVED`.
+
 <!-- part: tieFormatGovernor -->
 
 #### tieFormatGovernor
@@ -72,6 +82,10 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 | `tieFormatGovernor.removeOrphanedTieFormats` | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats). |
 
 <!-- end generated governor table -->
+
+#### tieFormatGovernor
+
+- `tieFormatGovernor.removeOrphanedTieFormats` has no public replacement. Remove calls to this cleanup route. Its engine stub returns `ERR_METHOD_REMOVED` without editing the record.
 
 <!-- part: tournamentGovernor -->
 
@@ -87,6 +101,18 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- end generated governor table -->
 
+#### tournamentGovernor
+
+- `tournamentGovernor.addNotes` has no public replacement. Its engine stub returns `ERR_METHOD_REMOVED` and leaves the supplied element untouched.
+
+- Replace `tournamentGovernor.query.cleanExpiredMutationLocks` with `tournamentGovernor.mutate.cleanExpiredMutationLocks`. The flat tournament governor, query governor and assembled engine retain the original cleanup operation. A fresh engine that imports only `tournamentGovernor.query` omits this method.
+
+- `tournamentGovernor.getAllowedDrawTypes` and its `queryGovernor.getAllowedDrawTypes` alias have no public replacement. The former engine query returns `ERR_METHOD_REMOVED`.
+
+- `tournamentGovernor.getTournamentTimeItem` and its `queryGovernor.getTournamentTimeItem` alias have no public replacement. The tournament engine returns `ERR_METHOD_REMOVED` for this query.
+
+- `tournamentGovernor.removeNotes` has no public replacement. The former engine call returns `ERR_METHOD_REMOVED` and preserves the notes on the supplied element.
+
 <!-- part: venueGovernor -->
 
 #### venueGovernor
@@ -96,3 +122,7 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 | `venueGovernor.publicFindVenue` | None        | See [its reference](/docs/implementation/scheduling/publicFindVenue). |
 
 <!-- end generated governor table -->
+
+#### venueGovernor
+
+- `venueGovernor.publicFindVenue` and its `queryGovernor.publicFindVenue` alias have no public replacement. The former engine query returns `ERR_METHOD_REMOVED`.

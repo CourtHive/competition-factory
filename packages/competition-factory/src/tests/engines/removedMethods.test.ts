@@ -171,6 +171,15 @@ const scopedGovernorMethods = [
 ] as const;
 
 const retiredGovernorMethods = [
+  'getLadderMovement',
+  'refreshLadderRatings',
+  'validateScheduleScenario',
+  'removeOrphanedTieFormats',
+  'addNotes',
+  'getAllowedDrawTypes',
+  'getTournamentTimeItem',
+  'removeNotes',
+  'publicFindVenue',
   'queryOfficialRecord',
   'validateOfficiatingStatusTransition',
   'querySanctioningRecord',
@@ -284,6 +293,21 @@ describe('the sync engine', () => {
       expect(governors.sanctioningGovernor).not.toHaveProperty(method);
       expect(sanctioningEngine).not.toHaveProperty(method);
     }
+  });
+
+  it('omits the retired administration placements', () => {
+    expect(governors.ladderGovernor).not.toHaveProperty('getLadderMovement');
+    expect(governors.ladderGovernor).not.toHaveProperty('refreshLadderRatings');
+    expect(governors.scheduleGovernor).not.toHaveProperty('validateScheduleScenario');
+    expect(governors.tieFormatGovernor).not.toHaveProperty('removeOrphanedTieFormats');
+    expect(governors.tournamentGovernor).not.toHaveProperty('addNotes');
+    expect(governors.tournamentGovernor).not.toHaveProperty('getAllowedDrawTypes');
+    expect(governors.tournamentGovernor).not.toHaveProperty('getTournamentTimeItem');
+    expect(governors.tournamentGovernor).not.toHaveProperty('removeNotes');
+    expect(governors.queryGovernor).not.toHaveProperty('getAllowedDrawTypes');
+    expect(governors.queryGovernor).not.toHaveProperty('getTournamentTimeItem');
+    expect(governors.queryGovernor).not.toHaveProperty('publicFindVenue');
+    expect(governors.venueGovernor).not.toHaveProperty('publicFindVenue');
   });
 
   it('omits the retired governor exports', () => {

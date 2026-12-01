@@ -7,7 +7,7 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 78,
+  "candidates": 77,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
@@ -128,10 +128,6 @@
     "getEventData": {
       "reason": "needs-state",
       "detail": "eventId resolves to an event in state; refuses without it (EVENT_NOT_FOUND)"
-    },
-    "getLadderMovement": {
-      "reason": "needs-state",
-      "detail": "resolves the ladder policy attached to the record (structure, draw, event, tournament); defaults without it"
     },
     "getLadderOrdering": {
       "reason": "needs-state",

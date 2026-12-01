@@ -1,4 +1,4 @@
-import { tournamentGovernor } from '@Assemblies/governors';
+import { queryGovernor, tournamentGovernor } from '@Assemblies/governors';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { tournamentEngine } from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
@@ -507,13 +507,26 @@ describe('Mutation Locks', () => {
     expect(mutationLocks[0].scope).toEqual('SCORING');
   });
 
-  // it removes locks, so it is a mutation and lives in `mutate`; the `query` export is a deprecated alias of the same
-  // function, kept so existing imports resolve until 8.0.0
-  it('cleanExpiredMutationLocks is a tournamentGovernor mutation; the query export is the same function', () => {
-    const { mutate, query } = tournamentGovernor as any;
-    expect(typeof mutate.cleanExpiredMutationLocks).toEqual('function');
-    expect(query.cleanExpiredMutationLocks).toBe(mutate.cleanExpiredMutationLocks);
-    expect((tournamentGovernor as any).cleanExpiredMutationLocks).toBe(mutate.cleanExpiredMutationLocks);
+  it.each([
+    ['query', 'mutate'],
+    ['mutate', 'query'],
+  ] as const)('keeps lock cleanup operational after importing %s then %s', (first, second) => {
+    mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    tournamentEngine.importMethods(tournamentGovernor[first]);
+    tournamentEngine.importMethods(tournamentGovernor[second]);
+
+    expect(tournamentEngine.cleanExpiredMutationLocks()).toMatchObject({ success: true, removedCount: 0 });
+    expect(tournamentEngine.execute({ method: 'cleanExpiredMutationLocks' })).toMatchObject({
+      success: true,
+      removedCount: 0,
+    });
+  });
+
+  it('keeps lock cleanup on its mutation, flat and query-governor routes', () => {
+    expect(tournamentGovernor.query).not.toHaveProperty('cleanExpiredMutationLocks');
+    expect(typeof tournamentGovernor.mutate.cleanExpiredMutationLocks).toBe('function');
+    expect(tournamentGovernor.cleanExpiredMutationLocks).toBe(tournamentGovernor.mutate.cleanExpiredMutationLocks);
+    expect(queryGovernor.cleanExpiredMutationLocks).toBe(tournamentGovernor.mutate.cleanExpiredMutationLocks);
   });
 
   // ─── Lock management methods are never blocked ────────

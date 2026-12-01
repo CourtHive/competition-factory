@@ -4,7 +4,7 @@ title: Ladder Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getLadderMovement`](/docs/implementation/records/getLadderMovement), [`refreshLadderRatings`](/docs/implementation/records/refreshLadderRatings). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) for each route’s status and replacement. The individual references cover [`getLadderMovement`](/docs/implementation/records/getLadderMovement), [`refreshLadderRatings`](/docs/implementation/records/refreshLadderRatings).
 
 :::
 
@@ -214,20 +214,7 @@ unattested or disputed result is refused.
 
 ### refreshLadderRatings
 
-Writes externally sourced ratings for the participants on a ladder. **The factory does not fetch ratings**: the caller
-supplies the values. Participants absent from `ratings` are left as they were, since a partial refresh is normal.
-
-```ts
-{
-  drawId: string;
-  ratings: Record<string, number>; // { participantId: ratingValue }
-  refreshedAt: string; // becomes the values' scaleDate
-}
-```
-
-**Returns:** `{ success, updated, skipped }`
-
-→ [Ratings on a rating-ordered ladder](../concepts/draw-types/ladder.md#ratings-on-a-rating-ordered-ladder)
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`refreshLadderRatings` reference](/docs/implementation/records/refreshLadderRatings).
 
 ---
 
@@ -335,15 +322,7 @@ The ordering in force: `RANK` (the default) or `RATING`. Ask this rather than re
 
 ### getLadderMovement
 
-The movement rule under `RANK` ordering: `SWAP` (the default) or `INSERTION`.
-
-```ts
-{
-  drawId: string;
-}
-```
-
-→ [`SWAP` and `INSERTION` are different competitions](../concepts/draw-types/ladder.md#swap-and-insertion-are-different-competitions)
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`getLadderMovement` reference](/docs/implementation/records/getLadderMovement).
 
 ---
 

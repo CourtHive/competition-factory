@@ -4,7 +4,7 @@ title: Tournament Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`addNotes`](/docs/implementation/records/addNotes), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getTournamentTimeItem`](/docs/implementation/scheduling/getTournamentTimeItem). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) for each route’s status and replacement. The individual references cover [`addNotes`](/docs/implementation/records/addNotes), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getTournamentTimeItem`](/docs/implementation/scheduling/getTournamentTimeItem).
 
 :::
 
@@ -81,7 +81,7 @@ record, are root extensions: their change is announced as `modifyTournamentDetai
 
 ## addNotes
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`addNotes`](/docs/implementation/records/addNotes). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`addNotes` reference](/docs/implementation/records/addNotes).
 
 ## addOnlineResource
 
@@ -260,7 +260,7 @@ const { teamResults, individualResults } = engine.getAggregateTeamResults({
 
 ## getAllowedDrawTypes
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`getAllowedDrawTypes` reference](/docs/implementation/records/getAllowedDrawTypes).
 
 ## getAllowedMatchUpFormats
 
@@ -474,7 +474,7 @@ const { structures } = engine.getTournamentStructures();
 
 ## getTournamentTimeItem
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getTournamentTimeItem`](/docs/implementation/scheduling/getTournamentTimeItem). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`getTournamentTimeItem` reference](/docs/implementation/scheduling/getTournamentTimeItem).
 
 ## hydrateTournamentRecord
 

@@ -1549,7 +1549,7 @@ const result = engine.applyScheduleScenario({
 
 ### validateScheduleScenario
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`validateScheduleScenario` reference](/docs/implementation/validation/validateScheduleScenario).
 
 ### getScenarioScheduleProjection
 

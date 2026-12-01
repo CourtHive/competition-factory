@@ -40,6 +40,24 @@ export interface AsyncEngineSetup
   querySanctioningRecord(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.sanctioning.validateStatusTransition`. Returns `METHOD_REMOVED`. */
   validateStatusTransition(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  getLadderMovement(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  refreshLadderRatings(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  validateScheduleScenario(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  removeOrphanedTieFormats(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  addNotes(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  getAllowedDrawTypes(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  getTournamentTimeItem(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  removeNotes(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  publicFindVenue(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
   addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.scoring.analyzeSequence`. Returns `METHOD_REMOVED`. */

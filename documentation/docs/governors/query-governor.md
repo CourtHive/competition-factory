@@ -263,7 +263,7 @@ const { matchUps } = engine.getAllStructureMatchUps({ drawId, structureId });
 
 ## getAllowedDrawTypes
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`getAllowedDrawTypes` reference](/docs/implementation/records/getAllowedDrawTypes).
 
 ## getAllowedMatchUpFormats
 

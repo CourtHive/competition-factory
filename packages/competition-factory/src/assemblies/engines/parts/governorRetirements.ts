@@ -3,6 +3,7 @@ import { registerGovernorInstaller } from '@Global/state/registerStateMethods';
 import { registerRemovedMethod } from '@Tools/ownMethod';
 import { processResult } from './processResult';
 
+import type { RetiredAdministrationMethod } from '@Assemblies/governors/retiredAdministrationRoutes';
 import type { RetiredSpecialistMethod } from '@Assemblies/governors/retiredSpecialistRoutes';
 import type { retiredAvailabilityMethods } from '@Assemblies/governors/availabilityGovernor/retiredMethods';
 import type { retiredEntryQueries } from '@Assemblies/governors/entriesGovernor/retiredMethods';
@@ -11,6 +12,7 @@ import type { retiredMatchUpQueries } from '@Assemblies/governors/matchUpGoverno
 import type { retiredParticipantQueries } from '@Assemblies/governors/participantGovernor/retiredMethods';
 
 type RetiredGovernorMethod =
+  | RetiredAdministrationMethod
   | RetiredSpecialistMethod
   | (typeof retiredAvailabilityMethods)[number]
   | (typeof retiredEntryQueries)[number]

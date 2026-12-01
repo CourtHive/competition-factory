@@ -275,19 +275,9 @@ participant's published rating as a starting position. A validated result update
 `<ratingType>.DYNAMIC` scale via the same `generateDynamicRatings` machinery DrawMatic uses, and the
 standing re-derives.
 
-**External.** Ratings belong to a provider. An operator refreshes them in bulk:
-
-```js
-tournamentEngine.refreshLadderRatings({ ratings: { [participantId]: 12.4 }, refreshedAt, drawId });
-```
-
-Between refreshes the standing **holds still**, and that is not a block on play: a participant
-awaiting new values may challenge and be challenged exactly as normal — only their _position_ is
-unaffected until the refresh lands, at which point the whole standing re-derives at once.
-
-A partial refresh is the normal case, because a provider will not have a value for everyone;
-participants absent from the map are left as they were rather than cleared. A rating for someone not
-seated on the ladder is reported back in `skipped` rather than written quietly.
+**External.** A provider supplies the ratings. Between updates, the standing keeps its previous
+order and participants can still challenge one another. Factory 8.0 removes the engine's bulk
+refresh route without a public replacement. See the [refreshLadderRatings migration reference](/docs/implementation/records/refreshLadderRatings).
 
 ## Not yet built
 

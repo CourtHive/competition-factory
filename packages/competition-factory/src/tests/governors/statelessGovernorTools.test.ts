@@ -320,7 +320,6 @@ const NEEDS_STATE: Record<string, () => Params> = {
   getCompetitionMatchUps: () => ({}),
   getDrawData: () => ({ drawId: eliminationDrawId }),
   getEventData: () => ({ eventId: eliminationEventId }),
-  getLadderMovement: () => ({}),
   getLadderOrdering: () => ({}),
   getLadderPolicy: () => ({}),
   getScenarioScheduleProjection: () => ({ scenarioId: 'draft' }),
