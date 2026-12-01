@@ -286,8 +286,6 @@ const CONFIRMED: Record<string, Case[]> = {
     tiedAtCut: clone(seasonMovement.tiedAtCut),
     overrides: clone(settled),
   })),
-  queryOfficialRecord: one(() => ({ officialRecord: { officialRecordId: 'o1', certifications: [] } })),
-  querySanctioningRecord: one(() => ({ sanctioningRecord: { sanctioningId: 's1', status: 'DRAFT' } })),
   repairScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT })),
   retainScoreForFormat: one(() => ({
     sets: clone(SETS),
@@ -295,14 +293,8 @@ const CONFIRMED: Record<string, Case[]> = {
     matchUpFormat: 'SET3-S:6/TB7-F:TB10',
   })),
   tieFormatGenderValidityCheck: one(() => ({ referenceGender: 'MIXED', gender: 'MALE', matchUpType: SINGLES })),
-  validateOfficiatingStatusTransition: one(() => ({
-    entityType: 'certification',
-    fromStatus: 'ACTIVE',
-    toStatus: 'SUSPENDED',
-  })),
   validateScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   validateSeason: one(() => ({ season: SEASON() })),
-  validateStatusTransition: one(() => ({ fromStatus: 'DRAFT', toStatus: 'SUBMITTED' })),
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

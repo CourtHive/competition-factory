@@ -1003,11 +1003,6 @@ const NOT_ON_ENGINE: Record<string, string> = {
   // tournamentEngine, which resolves both from engine state given a drawId, so this is a placement
   // decision rather than an absence. Verified empirically, not assumed.
   getMatchUpOfficialConflicts: 'lives on tournamentEngine — needs tournament state, not OfficialRecord state',
-  // Pure status-transition validator, consumed directly rather than as an engine operation.
-  // (`validateCertification` IS on the engine — this guard caught that on its first run.)
-  validateOfficiatingStatusTransition: 'pure validator, consumed directly',
-  // Engine exposes this as `queryOfficialRecord`'s underlying getter via getState/resolveRecord.
-  queryOfficialRecord: 'engine exposes record access via getState / resolveRecord',
 };
 
 describe('Officiating governor ↔ engine exposure', () => {
@@ -1027,9 +1022,8 @@ describe('Officiating governor ↔ engine exposure', () => {
   });
 
   it('the exclusion list has no stale entries', () => {
-    // An excluded name that IS on the engine means the list is lying about the surface.
     const contradictory = Object.keys(NOT_ON_ENGINE).filter(
-      (name) => typeof (officiatingEngine as any)[name] === 'function',
+      (name) => !governorMethods.includes(name) || typeof (officiatingEngine as any)[name] === 'function',
     );
     expect(contradictory).toEqual([]);
   });

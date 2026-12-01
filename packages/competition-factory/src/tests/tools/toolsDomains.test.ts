@@ -1,6 +1,7 @@
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import * as governors from '@Assemblies/governors';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import * as tools from '@Assemblies/tools';
 
@@ -79,8 +80,6 @@ const QUERIES = {
     ],
     tournamentGovernor: ['getTierMovement'],
   },
-  sanctioning: { sanctioningGovernor: ['querySanctioningRecord', 'validateStatusTransition'] },
-  officiating: { officiatingGovernor: ['queryOfficialRecord', 'validateOfficiatingStatusTransition'] },
 };
 const queriesOf = (domain: string): string[] => Object.values(QUERIES[domain] ?? {}).flat() as string[];
 
@@ -333,8 +332,60 @@ describe.each(Object.entries(QUERIES))('tools.%s: the confirmed stateless querie
 });
 
 describe('the new domains hold only the confirmed stateless queries', () => {
-  it.each(['seasons', 'sanctioning', 'officiating'])('tools.%s', (domain) => {
-    expect(Object.keys(tools[domain]).sort()).toEqual(queriesOf(domain).sort());
+  it('tools.seasons retains its stateless queries', () => {
+    expect(Object.keys(tools.seasons).sort()).toEqual(queriesOf('seasons').sort());
+  });
+  it('tools.sanctioning retains its two standalone helpers', () => {
+    expect(Object.keys(tools.sanctioning).sort()).toEqual(['querySanctioningRecord', 'validateStatusTransition']);
+  });
+  it('tools.officiating retains its two standalone helpers', () => {
+    expect(Object.keys(tools.officiating).sort()).toEqual([
+      'queryOfficialRecord',
+      'validateOfficiatingStatusTransition',
+    ]);
+  });
+
+  it('keeps officiating queries and transitions available through tools', () => {
+    const officialRecord = defined(
+      governors.officiatingGovernor.createOfficialRecord({ officialRecordId: 'o1', personId: 'p1' }).officialRecord,
+    );
+    expect(tools.officiating.queryOfficialRecord({ officialRecord })).toEqual({ success: true, officialRecord });
+    expect(
+      tools.officiating.validateOfficiatingStatusTransition({
+        entityType: 'certification',
+        fromStatus: 'ACTIVE',
+        toStatus: 'SUSPENDED',
+      }),
+    ).toEqual({ success: true, valid: true });
+  });
+
+  it('keeps sanctioning queries and transitions available through tools', () => {
+    const sanctioningRecord = defined(
+      governors.sanctioningGovernor.createSanctioningRecord({
+        sanctioningId: 's1',
+        governingBodyId: 'governing-body',
+        applicant: {
+          organisationId: 'club',
+          organisationName: 'Club',
+          contactName: 'Registrar',
+          contactEmail: 'registrar@example.test',
+        },
+        proposal: {
+          tournamentName: 'Open',
+          proposedStartDate: '2028-06-01',
+          proposedEndDate: '2028-06-07',
+          events: [{ eventName: 'Singles', eventType: 'SINGLES', drawSize: 16, drawType: 'SINGLE_ELIMINATION' }],
+        },
+      }).sanctioningRecord,
+    );
+    expect(tools.sanctioning.querySanctioningRecord({ sanctioningRecord })).toEqual({
+      success: true,
+      sanctioningRecord,
+    });
+    expect(tools.sanctioning.validateStatusTransition({ fromStatus: 'DRAFT', toStatus: 'SUBMITTED' })).toEqual({
+      success: true,
+      valid: true,
+    });
   });
 });
 

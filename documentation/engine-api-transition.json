@@ -2211,8 +2211,8 @@
         "line": 12
       },
       "governors": ["officiatingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.officiating.queryOfficialRecord",
       "destination": "implementation/records/queryOfficialRecord",
@@ -2227,9 +2227,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal before and after loading a tournament record."
       }
     },
     {
@@ -2240,8 +2240,8 @@
         "line": 14
       },
       "governors": ["sanctioningGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.sanctioning.querySanctioningRecord",
       "destination": "implementation/records/querySanctioningRecord",
@@ -2256,9 +2256,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal before and after loading a tournament record."
       }
     },
     {
@@ -3075,8 +3075,8 @@
         "line": 19
       },
       "governors": ["officiatingGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.officiating.validateOfficiatingStatusTransition",
       "destination": "implementation/validation/validateOfficiatingStatusTransition",
@@ -3086,9 +3086,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal before and after loading a tournament record."
       }
     },
     {
@@ -3227,8 +3227,8 @@
         "line": 13
       },
       "governors": ["sanctioningGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.sanctioning.validateStatusTransition",
       "destination": "implementation/validation/validateStatusTransition",
@@ -3247,9 +3247,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal before and after loading a tournament record."
       }
     },
     {

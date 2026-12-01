@@ -1,3 +1,4 @@
+import { retiredOfficiatingRoutes, retiredSanctioningRoutes } from './retiredSpecialistRoutes.ts';
 import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
 import { participantRetirements } from './participantGovernor/retiredMethods.ts';
 import { matchUpRetirements } from './matchUpGovernor/retiredMethods.ts';
@@ -36,7 +37,10 @@ export const queryGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
 );
 export const rankingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.rankingGovernor);
 export const reportGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.reportGovernor);
-export const sanctioningGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.sanctioningGovernor);
+export const sanctioningGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.sanctioningGovernor,
+  retiredSanctioningRoutes,
+);
 export const scheduleGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.scheduleGovernor);
 export const seasonGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.seasonGovernor);
 export const scoreGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.scoreGovernor);
@@ -47,6 +51,9 @@ export const availabilityGovernor = /* @__PURE__ */ registerBuiltinPreviewMethod
   namespaces.availabilityGovernor,
   retiredAvailabilityMethods,
 );
-export const officiatingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.officiatingGovernor);
+export const officiatingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.officiatingGovernor,
+  retiredOfficiatingRoutes,
+);
 export const practiceGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.practiceGovernor);
 export const venueGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.venueGovernor);
