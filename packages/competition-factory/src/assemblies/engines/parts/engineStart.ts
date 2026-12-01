@@ -4,9 +4,7 @@ import { setClock, setCompetitionClock, type CompetitionTimeProvider } from '@To
 import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFootprint';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
-import { methodRemoved, REMOVED_METHOD_MIGRATIONS } from '@Global/state/methodRemoved';
-import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
-import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
+import { BASE_REMOVED_METHODS, removedMethodResult } from '@Global/state/methodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
 import {
@@ -49,13 +47,6 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
     });
-  const refuseAvailabilityMethod = (method: string) => {
-    const result = availabilityMethodRemoved(method);
-    processResult(engine, result);
-    return result;
-  };
-  engine.todsAvailabilityToBlocks = () => refuseAvailabilityMethod('todsAvailabilityToBlocks');
-  engine.dateAvailabilityToBlocks = () => refuseAvailabilityMethod('dateAvailabilityToBlocks');
   engine.version = () => factoryVersion();
   engine.reset = () => {
     setTournamentRecords({});
@@ -66,17 +57,9 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine);
   };
   engine.getDevContext = (contextCriteria) => getDevContext(contextCriteria);
-  const removedWriteMode = (method: 'schemaWriteMode' | 'getSchemaWriteMode') => {
-    const result = schemaWriteModeRemoved(method);
-    processResult(engine, result);
-    return result;
-  };
-  engine.schemaWriteMode = () => removedWriteMode('schemaWriteMode');
-  engine.getSchemaWriteMode = () => removedWriteMode('getSchemaWriteMode');
-  // removed in 8.0.0: the names stay, so a remaining call is told so (METHOD_REMOVED) rather than broken
-  for (const [method, migration] of REMOVED_METHOD_MIGRATIONS) {
+  for (const method of BASE_REMOVED_METHODS) {
     engine[method] = () => {
-      const result = methodRemoved(method, undefined, migration);
+      const result = removedMethodResult(method);
       processResult(engine, result);
       return result;
     };

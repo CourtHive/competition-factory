@@ -51,7 +51,7 @@ while ((match = re.exec(source)) !== null) {
 const bindings = fs.readFileSync(path.join(GOVERNORS, 'registered.mjs'), 'utf8');
 const registered = new Set();
 const registration =
-  /export const (\w+) =\s*(?:\/\*[^*]*\*\/\s*)?registerBuiltinPreviewMethods\(\s*namespaces\.(\w+),?\s*\)/g;
+  /export const (\w+) =\s*(?:\/\*[^*]*\*\/\s*)?registerBuiltinPreviewMethods\(\s*namespaces\.(\w+)(?:,\s*\w+)?\s*,?\s*\)/g;
 for (const [, name, namespace] of bindings.matchAll(registration)) {
   if (name !== namespace) throw new Error(`[governors] ${name} registers ${namespace}`);
   registered.add(name);

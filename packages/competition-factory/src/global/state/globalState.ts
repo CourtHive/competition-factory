@@ -1,3 +1,4 @@
+import { registerStateMethods } from './registerStateMethods';
 import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
 import { xa } from '@Tools/extractAttributes';
 import { isFunction, isObject } from '@Tools/objects';
@@ -805,26 +806,5 @@ export function globalLog(log: any, engine?: string) {
 }
 
 export function setStateMethods(submittedMethods, traverse, maxDepth, global) {
-  if (!isObject(submittedMethods)) return { error: INVALID_VALUES };
-
-  const collectionFilter = Array.isArray(traverse) ? traverse : [];
-  const methods = {};
-  const attrWalker = (obj, depth = 0) => {
-    Object.keys(obj).forEach((key) => {
-      if (isFunction(obj[key])) {
-        methods[key] = obj[key];
-      } else if (
-        isObject(obj[key]) &&
-        (traverse === true || collectionFilter?.includes(key)) &&
-        (maxDepth === undefined || depth < maxDepth)
-      ) {
-        attrWalker(obj[key], depth + 1);
-      }
-    });
-  };
-  attrWalker(submittedMethods);
-
-  global ? setGlobalMethods(methods) : setMethods(methods);
-
-  return { methods };
+  return registerStateMethods(submittedMethods, traverse, maxDepth, global ? setGlobalMethods : setMethods);
 }

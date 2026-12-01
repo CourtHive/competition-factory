@@ -7,7 +7,7 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 89,
+  "candidates": 88,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
@@ -54,7 +54,6 @@
     "querySanctioningRecord",
     "repairScore",
     "retainScoreForFormat",
-    "runValidationPipeline",
     "tieFormatGenderValidityCheck",
     "validateOfficiatingStatusTransition",
     "validateScore",
@@ -261,7 +260,6 @@
     "querySanctioningRecord": "tools.sanctioning.querySanctioningRecord",
     "repairScore": "tools.scoring.repairScore",
     "retainScoreForFormat": "tools.scoring.retainScoreForFormat",
-    "runValidationPipeline": "availability.runValidationPipeline",
     "tieFormatGenderValidityCheck": "tools.formats.tieFormatGenderValidityCheck",
     "validateOfficiatingStatusTransition": "tools.officiating.validateOfficiatingStatusTransition",
     "validateScore": "tools.scoring.validateScore",

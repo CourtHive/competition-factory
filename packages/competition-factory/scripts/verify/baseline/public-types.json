@@ -143,9 +143,6 @@
     "analyzeTournament": {
       "ret:keys": 1
     },
-    "applyAvailabilityToTournamentRecord": {
-      "fallback": 1
-    },
     "applyScheduleScenario": {
       "param:index": 1,
       "ret:keys": 1
@@ -192,18 +189,9 @@
     "autoSeeding": {
       "ret:keys": 2
     },
-    "buildDayRange": {
-      "fallback": 1
-    },
-    "buildEdges": {
-      "fallback": 1
-    },
     "buildReportContext": {
       "ret:index": 1,
       "ret:keys": 3
-    },
-    "buildSchedulingProfileFromUISelections": {
-      "fallback": 1
     },
     "bulkMatchUpStatusUpdate": {
       "param:index": 1
@@ -226,9 +214,6 @@
     "calculateCapacityStats": {
       "fallback": 1
     },
-    "calculateCourtHours": {
-      "fallback": 1
-    },
     "calculateMatchStatistics": {
       "ret:index": 1
     },
@@ -248,17 +233,8 @@
     "checkValidEntries": {
       "param:index": 1
     },
-    "clampDragToCollisions": {
-      "fallback": 1
-    },
-    "clampToDayRange": {
-      "fallback": 1
-    },
     "clearScheduledMatchUps": {
       "param:index": 1
-    },
-    "compareCapacityCurves": {
-      "fallback": 1
     },
     "compareTieFormats": {
       "param:keys": 1,
@@ -271,23 +247,14 @@
     "completeDrawMatchUps": {
       "param:index": 1
     },
-    "computePlanItemId": {
-      "fallback": 1
-    },
     "copyTournamentRecord": {
       "ret:keys": 3
-    },
-    "courtDayKey": {
-      "fallback": 1
     },
     "courtGridRows": {
       "param:keys": 3,
       "ret:keys": 1
     },
     "courtKey": {
-      "fallback": 1
-    },
-    "createFollowByEvaluator": {
       "fallback": 1
     },
     "createGroupParticipant": {
@@ -315,17 +282,11 @@
     "deleteVenue": {
       "param:index": 1
     },
-    "deriveRailSegments": {
-      "fallback": 1
-    },
     "destroyPairEntries": {
       "param:index": 1
     },
     "devContext": {
       "param:index": 1
-    },
-    "diffMinutes": {
-      "fallback": 1
     },
     "disableCourts": {
       "param:index": 1
@@ -353,9 +314,6 @@
     "enableVenues": {
       "param:index": 1
     },
-    "EvaluatorRegistry": {
-      "fallback": 1
-    },
     "eventMatchUps": {
       "param:index": 4,
       "ret:index": 10
@@ -369,12 +327,6 @@
     "explain": {
       "ret:keys": 2
     },
-    "extractDay": {
-      "fallback": 1
-    },
-    "filterCapacityCurve": {
-      "fallback": 1
-    },
     "filterMatchUps": {
       "param:index": 1,
       "ret:index": 9
@@ -382,9 +334,6 @@
     "filterParticipants": {
       "param:index": 1,
       "ret:index": 3
-    },
-    "findBlocksContainingTime": {
-      "fallback": 1
     },
     "findDrawDefinition": {
       "param:index": 1,
@@ -429,9 +378,6 @@
     "generateBookings": {
       "param:index": 3,
       "ret:index": 6
-    },
-    "generateCapacityCurve": {
-      "fallback": 1
     },
     "generateDrawDefinition": {
       "param:index": 3,
@@ -906,12 +852,6 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "groupConflictsBySeverity": {
-      "fallback": 1
-    },
-    "hhmmToMinutes": {
-      "fallback": 1
-    },
     "hydrateTournamentRecord": {
       "param:index": 1,
       "ret:keys": 1
@@ -929,14 +869,8 @@
     "inspect": {
       "ret:keys": 1
     },
-    "intervalsOverlap": {
-      "fallback": 1
-    },
     "isEmbargoed": {
       "param:index": 1
-    },
-    "iterateDayTicks": {
-      "fallback": 1
     },
     "linkTournaments": {
       "param:index": 1
@@ -951,21 +885,12 @@
     "matchUpScheduleChange": {
       "param:index": 1
     },
-    "mergeAdjacentSegments": {
-      "fallback": 1
-    },
     "mergeFacilitySchedule": {
       "ret:index": 1
     },
     "mergeIndividualParticipants": {
       "param:index": 1,
       "ret:index": 1
-    },
-    "mergeOverlappingAvailability": {
-      "fallback": 1
-    },
-    "minutesToHhmm": {
-      "fallback": 1
     },
     "modifyCertification": {
       "ret:keys": 1
@@ -1013,9 +938,6 @@
     "orderCollectionDefinitions": {
       "param:index": 1,
       "ret:index": 6
-    },
-    "overlappingRange": {
-      "fallback": 1
     },
     "parse": {
       "ret:index": 1
@@ -1076,12 +998,6 @@
     },
     "queryOfficialRecord": {
       "ret:keys": 1
-    },
-    "railsToDateAvailability": {
-      "fallback": 1
-    },
-    "rangesOverlap": {
-      "fallback": 1
     },
     "rebaseScheduleScenario": {
       "param:index": 1,
@@ -1173,9 +1089,6 @@
     "resetVoluntaryConsolationStructure": {
       "param:keys": 4
     },
-    "resolveCourtId": {
-      "fallback": 1
-    },
     "resolveDraftPositions": {
       "ret:index": 1
     },
@@ -1185,18 +1098,9 @@
     "resolveStatus": {
       "fallback": 1
     },
-    "resolveVenueId": {
-      "fallback": 1
-    },
     "reverseScore": {
       "param:index": 1,
       "ret:keys": 1
-    },
-    "runValidationPipeline": {
-      "fallback": 1
-    },
-    "sampleCapacityCurve": {
-      "fallback": 1
     },
     "scaledTeamAssignment": {
       "ret:keys": 1
@@ -1261,18 +1165,6 @@
     "setVenueTransits": {
       "param:index": 1
     },
-    "snapIsoToGranularity": {
-      "fallback": 1
-    },
-    "snapToGranularity": {
-      "fallback": 1
-    },
-    "sortBlocksByStart": {
-      "fallback": 1
-    },
-    "sortEdges": {
-      "fallback": 1
-    },
     "substituteParticipant": {
       "param:index": 1
     },
@@ -1282,9 +1174,6 @@
     "tallyParticipantResults": {
       "param:index": 4,
       "ret:keys": 2
-    },
-    "timeInsideBlock": {
-      "fallback": 1
     },
     "toggleParticipantCheckInState": {
       "param:index": 1
@@ -1331,9 +1220,6 @@
     "validateCertification": {
       "ret:keys": 1
     },
-    "validateDateAvailability": {
-      "fallback": 1
-    },
     "validateMatchUpScore": {
       "param:keys": 1
     },
@@ -1345,20 +1231,8 @@
     "validateSchedulingProfile": {
       "param:index": 1
     },
-    "validateSchedulingProfileFormat": {
-      "fallback": 1
-    },
-    "validateSegments": {
-      "fallback": 1
-    },
     "validateSet": {
       "ret:keys": 1
-    },
-    "venueDayKey": {
-      "fallback": 1
-    },
-    "venueKey": {
-      "fallback": 1
     },
     "withdrawParticipantAtDrawPosition": {
       "param:index": 1

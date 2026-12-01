@@ -6,7 +6,7 @@ title: runValidationPipeline
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the availability governor and engine routes in 8.0.0**. Use `availability.runValidationPipeline` from the package root.
 
 :::
 
@@ -28,7 +28,7 @@ export function runValidationPipeline(params: ValidationPipelineParams): Validat
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired call returns `ERR_METHOD_REMOVED` before any record write or notice.
 
 ## Consumer evidence
 
@@ -37,7 +37,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `availabilityGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** supported through `availability.runValidationPipeline`.
 - **Implementation:** [`src/assemblies/governors/availabilityGovernor/validationPipeline.ts` — `runValidationPipeline`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/assemblies/governors/availabilityGovernor/validationPipeline.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `availability.runValidationPipeline`, the same function on the standalone `availability` export.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

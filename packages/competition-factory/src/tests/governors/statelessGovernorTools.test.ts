@@ -302,7 +302,6 @@ const CONFIRMED: Record<string, Case[]> = {
     previousMatchUpFormat: FORMAT,
     matchUpFormat: 'SET3-S:6/TB7-F:TB10',
   })),
-  runValidationPipeline: one(() => ({ engine: availability() })),
   tieFormatGenderValidityCheck: one(() => ({ referenceGender: 'MIXED', gender: 'MALE', matchUpType: SINGLES })),
   validateOfficiatingStatusTransition: one(() => ({
     entityType: 'certification',
@@ -483,7 +482,6 @@ describe('an empty input', () => {
 const REFUSALS: Record<string, { param: string; invalid: Params }> = {
   generateRankingList: { param: 'pointAwards', invalid: { pointAwards: {} } },
   getAwardProfile: { param: 'awardProfiles', invalid: { awardProfiles: 'not a list' } },
-  runValidationPipeline: { param: 'engine', invalid: { engine: {} } },
 };
 
 describe('a former thrower refuses a missing or invalid required input', () => {
@@ -500,6 +498,24 @@ describe('a former thrower refuses a missing or invalid required input', () => {
     }
     // no params object at all
     expect(governorFunction(name)()).toMatchObject({ error: MISSING_VALUE, info: { param } });
+  });
+
+  it('keeps the standalone availability pipeline on valid and invalid inputs', () => {
+    const { runValidationPipeline } = availabilityExport;
+    const params = { engine: availability() };
+    engine.reset();
+    const unloaded = runValidationPipeline(params);
+    expect(unloaded.results.length).toBeGreaterThan(0);
+    engine.setState(tournamentRecord);
+    expect(runValidationPipeline(params)).toEqual(unloaded);
+    engine.reset();
+    for (const missing of [undefined, {}]) {
+      expect(runValidationPipeline(missing as any)).toMatchObject({ error: MISSING_VALUE, info: { param: 'engine' } });
+    }
+    expect(runValidationPipeline({ engine: {} } as any)).toMatchObject({
+      error: INVALID_VALUES,
+      info: { param: 'engine' },
+    });
   });
 
   it('refuses a missing filter, not only missing entries', () => {

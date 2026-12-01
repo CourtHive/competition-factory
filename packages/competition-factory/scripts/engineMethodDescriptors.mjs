@@ -43,8 +43,9 @@ export function readDescriptors(root, outputDir) {
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
   const namespaces = join(root, 'src/assemblies/governors/namespaces.ts');
   const engineStart = join(root, 'src/assemblies/engines/parts/engineStart.ts');
+  const governorRetirements = join(root, 'src/assemblies/engines/parts/governorRetirements.ts');
   const inventory = join(root, 'src/types/factoryEngineMethods.ts');
-  const program = ts.createProgram([namespaces, engineStart, inventory], options);
+  const program = ts.createProgram([namespaces, engineStart, governorRetirements, inventory], options);
   const checker = program.getTypeChecker();
   const source = (path) => program.getSourceFile(path);
   const inventoryType = source(inventory).statements.find(
@@ -147,6 +148,7 @@ export function readDescriptors(root, outputDir) {
     ts.forEachChild(node, visitMount);
   }
   visitMount(source(engineStart));
+  visitMount(source(governorRetirements));
   for (const name of ['executionQueue', 'execute']) assignKind(name, 'engine');
   const missing = [...descriptors.values()].filter((entry) => !entry.kind);
   if (!direct.size || !names.length || missing.length)

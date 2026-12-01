@@ -1,5 +1,5 @@
 import { logMethodNotFound } from '@Assemblies/engines/parts/logMethodNotFound';
-import { ownMethod } from '@Tools/ownMethod';
+import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
 import { executeFunction } from '@Assemblies/engines/parts/executeMethod';
 import { isFunction, isObject, isString } from '@Tools/objects';
 import { getMethods } from '@Global/state/syncGlobalState';
@@ -26,7 +26,8 @@ export function askInvoke(engine: { [key: string]: any }, args: any) {
   const params = args?.params ? { ...args.params } : { ...remainingArgs };
 
   // a destructured passedMethod also reads inherited names (args.constructor is Object), so only an own one counts
-  const method = ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownMethod(getMethods(), methodName);
+  const method =
+    ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownRegisteredMethod(getMethods(), methodName);
   if (!method) return logMethodNotFound({ methodName, params });
 
   // a query reads "now" (durations, windows) at one instant too; see tools/clock.ts

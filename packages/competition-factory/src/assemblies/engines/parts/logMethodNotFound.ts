@@ -1,6 +1,4 @@
-import { methodRemoved, REMOVED_METHOD_MIGRATIONS } from '@Global/state/methodRemoved';
-import { schemaWriteModeRemoved } from '@Global/state/schemaWriteModeRemoved';
-import { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
+import { removedMethodResult } from '@Global/state/methodRemoved';
 import { engineLogging } from '@Global/state/engineLogging';
 
 // constants and types
@@ -14,18 +12,7 @@ type LogMethodNotFoundArgs = {
 };
 
 export function logMethodNotFound({ methodName, params, start }: LogMethodNotFoundArgs): ResultType {
-  let result: ResultType & { methodName: string };
-  if (methodName === 'todsAvailabilityToBlocks' || methodName === 'dateAvailabilityToBlocks') {
-    result = { ...availabilityMethodRemoved(methodName), methodName };
-  } else if (methodName === 'schemaWriteMode' || methodName === 'getSchemaWriteMode') {
-    result = { ...schemaWriteModeRemoved(methodName), methodName };
-  } else {
-    const migrations: ReadonlyMap<string, string> = REMOVED_METHOD_MIGRATIONS;
-    const migration = migrations.get(methodName);
-    result = migration
-      ? { ...methodRemoved(methodName, undefined, migration), methodName }
-      : { error: METHOD_NOT_FOUND, methodName };
-  }
+  const result = { ...(removedMethodResult(methodName) ?? { error: METHOD_NOT_FOUND }), methodName };
   const elapsed = start ? Date.now() - start : 0;
   engineLogging({
     result,

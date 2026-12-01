@@ -90,7 +90,6 @@ describe.each(Object.entries(fixtures))('%s record: every query and generator, t
  * its method is renamed, reclassified or removed. Each disposition is still to be decided.
  */
 const MISNAMED: Record<string, string> = {
-  createFollowByEvaluator: 'builds a new evaluator object: construction, not mutation (an availability tool)',
   createTournamentRecord: 'builds a new record, stored nowhere: generation, not mutation',
 };
 
