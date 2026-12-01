@@ -4,6 +4,7 @@ import { AvailabilityEngine } from '@Assemblies/engines/availability/Availabilit
 import * as availabilityExport from '@Assemblies/engines/availability';
 import { officiatingEngine } from '@Assemblies/engines/officiating';
 import { sanctioningEngine } from '@Assemblies/engines/sanctioning';
+import { getPresenceExpectation, getPresenceRules } from '@Query/participant/presencePolicy';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import ratchet from './statelessGovernorTools.json';
 import * as governors from '@Assemblies/governors';
@@ -210,7 +211,6 @@ const CONFIRMED: Record<string, Case[]> = {
   analyzeMatchUp: one(() => ({ matchUp: clone(final) }), 'a completed final from the loaded record'),
   analyzeScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   analyzeSet: one(() => ({ setObject: clone(SETS[1]), matchUpScoringFormat: parse(FORMAT) })),
-  calculateMatchUpMargin: one(() => ({ matchUp: clone(final) })),
   calculateWinCriteria: one(() => clone(tieFormat)),
   categoryCanContain: one(() => ({
     category: { ageCategoryCode: 'U18' },
@@ -249,14 +249,12 @@ const CONFIRMED: Record<string, Case[]> = {
     return { matchUp };
   }),
   getMatchUpCheckInState: one(() => ({ matchUp: clone(final) })),
-  getMatchUpType: one(() => ({ matchUp: clone(final) })),
   getMatchUpUpset: one(() => ({ matchUp: clone(final) })),
   getMaxEntryPosition: one(() => ({
     entries: clone(eliminationEvent.entries).map((entry: any, i: number) => ({ ...entry, entryPosition: i + 1 })),
   })),
   getMaxSetScore: one(() => ({ setTo: 6, tiebreakAt: 6, opponentScore: 5 })),
   getRoundMatchUps: one(() => ({ matchUps: clone(singles) })),
-  getScaleValues: one(() => ({ participant: rated() })),
   getSeasonAdvancement: one(() => ({ season: championship(), matchUps: seasonMatchUps })),
   getSeasonMovement: one(() => ({ season: SEASON(), periodId: firstPeriodId, matchUps: seasonMatchUps })),
   getSeasonStandings: one(() => ({ season: SEASON(), matchUps: seasonMatchUps })),
@@ -280,12 +278,6 @@ const CONFIRMED: Record<string, Case[]> = {
   participantScaleItem: one(() => ({
     participant: rated(),
     scaleAttributes: { scaleType: 'RATING', eventType: SINGLES, scaleName: 'WTN' },
-  })),
-  participantScheduledMatchUps: one(() => ({
-    matchUps: clone(firstRound).map((matchUp: any, i: number) => ({
-      ...matchUp,
-      schedule: { scheduledDate: '2026-06-15', scheduledTime: `${10 + i}:00` },
-    })),
   })),
   planNextPeriod: one(() => ({
     season: SEASON(),
@@ -339,8 +331,6 @@ const NEEDS_STATE: Record<string, () => Params> = {
   getLadderMovement: () => ({}),
   getLadderOrdering: () => ({}),
   getLadderPolicy: () => ({}),
-  getPresenceExpectation: () => ({ participant: clone(participant), fact: 'signIn' }),
-  getPresenceRules: () => ({}),
   getScenarioScheduleProjection: () => ({ scenarioId: 'draft' }),
   getScheduleScenario: () => ({ scenarioId: 'draft' }),
   getScheduleScenarios: () => ({}),
@@ -397,6 +387,61 @@ const excludedFor = (reason: string) =>
   Object.keys(excluded)
     .filter((name) => excluded[name].reason === reason)
     .sort();
+
+describe('standalone tools after governor retirement', () => {
+  it('reads the completed final and the scheduled first round through match-up tools', () => {
+    expect(tools.matchUps.calculateMatchUpMargin({ matchUp: clone(final) })).toMatchObject({
+      success: true,
+      margin: expect.any(Number),
+    });
+    expect(tools.matchUps.getMatchUpType({ matchUp: clone(final) })).toEqual({ matchUpType: SINGLES });
+    const matchUps = clone(firstRound).map((matchUp: any, i: number) => ({
+      ...matchUp,
+      schedule: { scheduledDate: '2026-06-15', scheduledTime: `${10 + i}:00` },
+    }));
+    expect(tools.matchUps.participantScheduledMatchUps({ matchUps })).toMatchObject({
+      success: true,
+      scheduledMatchUps: { '2026-06-15': matchUps },
+    });
+  });
+
+  it('reads participant scale values through rankings tools', () => {
+    const result = tools.rankings.getScaleValues({ participant: rated() });
+    expect(result).toMatchObject({
+      success: true,
+      ratings: { SINGLES: [{ scaleName: 'WTN', scaleValue: { wtnRating: 12.5 } }] },
+      rankings: {},
+      seedings: {},
+    });
+  });
+
+  it('resolves the attached presence policy for internal callers', () => {
+    expect(getPresenceRules({})).toBeUndefined();
+    expect(getPresenceRules({ tournamentRecord })).toEqual(PRESENCE);
+    expect(getPresenceExpectation({ participant, fact: 'signIn' })).toEqual({ role: 'COMPETITOR', declared: false });
+    expect(getPresenceExpectation({ tournamentRecord, participant, fact: 'signIn' })).toEqual({
+      role: 'COMPETITOR',
+      expectation: 'required',
+      declared: true,
+    });
+  });
+
+  it('refuses the former presence queries with or without an attached tournament', () => {
+    for (const record of [undefined, tournamentRecord]) {
+      engine.reset();
+      if (record) engine.setState(record);
+      expect(engine.getPresenceExpectation({ participant: clone(participant), fact: 'signIn' })).toMatchObject({
+        error: { code: 'ERR_METHOD_REMOVED' },
+        context: { method: 'getPresenceExpectation' },
+      });
+      expect(engine.getPresenceRules({})).toMatchObject({
+        error: { code: 'ERR_METHOD_REMOVED' },
+        context: { method: 'getPresenceRules' },
+      });
+    }
+    engine.reset();
+  });
+});
 
 describe('the ratchet list', () => {
   it('accounts for every candidate once, by name', () => {

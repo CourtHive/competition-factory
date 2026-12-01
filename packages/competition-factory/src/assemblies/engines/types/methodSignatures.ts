@@ -75,12 +75,10 @@ import type { swapAdHocRounds } from '@Mutate/drawDefinitions/structureGovernor/
 import type { cleanExpiredMutationLocks } from '@Mutate/tournaments/mutationLocks/cleanExpiredMutationLocks';
 import type { getCompetitionLeaderboard } from '@Query/drawDefinition/competition/getCompetitionLeaderboard';
 import type { getRotatingPartnerScoringPolicy } from '@Query/drawDefinition/getRotatingPartnerScoringPolicy';
-import type { getEligibleEvents, getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { getParticipantRest, getParticipantsRest } from '@Query/matchUps/scheduling/getParticipantRest';
 import type { addQualifyingStructure } from '@Generators/drawDefinitions/structures/addQualifyingStructure';
 import type { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
 import type { modifyParticipantsPaymentStatus } from '@Mutate/participants/modifyParticipantsPaymentStatus';
-import type { getEntryFeeRange, isIndeterminateFee, resolveEntryFee } from '@Query/entries/resolveEntryFee';
 import type { generateAdHocRounds } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocRounds';
 import type { processCompetitionRound } from '@Mutate/drawDefinitions/competition/processCompetitionRound';
 import type { setDrawPositionPreferences } from '@Mutate/drawDefinitions/draft/setDrawPositionPreferences';
@@ -137,7 +135,6 @@ import type { validateMatchUpScore, validateSetScore } from '@Scoring/analysis/v
 import type { scheduleMatchUps } from '@Mutate/matchUps/schedule/scheduleMatchUps/scheduleMatchUps';
 import type { addIndividualParticipantIds } from '@Mutate/participants/addIndividualParticipantIds';
 import type { mergeIndividualParticipants } from '@Mutate/participants/mergeIndividualParticipants';
-import type { predictMatchUpCompetitiveBands } from '@Query/matchUp/predictMatchUpCompetitiveBands';
 import type { getEventStructures, getTournamentStructures } from '@Query/structure/structureGetter';
 import type { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import type { getCompetitionVenues, getVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
@@ -155,6 +152,7 @@ import type { generateEventsFromTieFormat } from '@Generators/events/generateEve
 import type { modifyParticipantOtherName } from '@Mutate/participants/modifyParticipantOtherName';
 import type { regenerateParticipantNames } from '@Mutate/participants/regenerateParticipantNames';
 import type { publishEventSeeding, unPublishEventSeeding } from '@Mutate/publishing/eventSeeding';
+import type { getEventTimeItem, getTimeItem, getTournamentTimeItem } from '@Query/base/timeItems';
 import type { getMatchUpOfficialConflicts } from '@Query/officiating/getMatchUpOfficialConflicts';
 import type { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
 import type { getFeedInQualifyingPositions } from '@Generators/drawDefinitions/feedInQualifying';
@@ -169,7 +167,6 @@ import type { transitionEvaluationStatus } from '@Mutate/officiating/transitionE
 import type { getCompetitionState } from '@Query/drawDefinition/competition/getCompetitionState';
 import type { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import type { getMatchUpDailyLimitsUpdate } from '@Query/extensions/getMatchUpDailyLimitsUpdate';
-import type { participantScheduledMatchUps } from '@Query/matchUps/participantScheduledMatchUps';
 import type { getCompetitionParticipants } from '@Query/participants/getCompetitionParticipants';
 import type { getParticipantEventDetails } from '@Query/participants/getParticipantEventDetails';
 import type { validateStatusTransition } from '@Validators/sanctioning/validateStatusTransition';
@@ -247,6 +244,7 @@ import type { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatc
 import type { createGroupParticipant } from '@Mutate/participants/createGroupParticipant';
 import type { checkOutParticipant } from '@Mutate/timeItems/matchUps/checkOutParticipant';
 import type { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
+import type { getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import type { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDetails';
 import type { getMatchUpReadiness } from '@Query/matchUps/scheduling/getMatchUpReadiness';
@@ -335,7 +333,6 @@ import type { hydrateTournamentRecord } from '@Mutate/base/hydrateTournamentReco
 import type { removeCourtGridBooking } from '@Mutate/venues/removeCourtGridBooking';
 import type { getEntryStatusOrdinals } from '@Query/entries/getEntryStatusOrdinals';
 import type { getEventInconsistencies } from '@Query/event/getEventInconsistencies';
-import type { calculateMatchUpMargin } from '@Query/matchUp/calculateMatchUpMargin';
 import type { checkMatchUpIsComplete } from '@Query/matchUp/checkMatchUpIsComplete';
 import type { getMatchUpCheckInState } from '@Query/matchUp/getMatchUpCheckInState';
 import type { getProfileRounds } from '@Query/matchUps/scheduling/getProfileRounds';
@@ -371,7 +368,6 @@ import type { removePenalty } from '@Mutate/participants/penalties/removePenalty
 import type { deleteAdHocMatchUps } from '@Mutate/structures/deleteAdHocMatchUps';
 import type { removeRoundMatchUps } from '@Mutate/structures/removeRoundMatchUps';
 import type { setSchedulingProfile } from '@Mutate/tournaments/schedulingProfile';
-import type { getMatchUpRatingDelta } from '@Query/matchUp/getMatchUpRatingDelta';
 import type { getParticipantStats } from '@Query/participant/getParticipantStats';
 import type { getParticipantSignInStatus } from '@Query/participant/signInStatus';
 import type { categoryCanContain } from '@Helpers/categories/categoryCanContain';
@@ -424,7 +420,6 @@ import type { addPersonOtherId } from '@Mutate/participants/addPersonOtherId';
 import type { addCourtGridBooking } from '@Mutate/venues/addCourtGridBooking';
 import type { getEntryStatusReports } from '@Query/entries/entryStatusReport';
 import type { getMaxEntryPosition } from '@Query/entries/getMaxEntryPosition';
-import type { getEventCompleteness } from '@Query/event/getEventCompleteness';
 import type { getAvailableReports } from '@Query/reports/getAvailableReports';
 import type { analyzeTournament } from '@Query/tournaments/analyzeTournament';
 import type { getTournamentInfo } from '@Query/tournaments/getTournamentInfo';
@@ -464,9 +459,7 @@ import type { getStructureReports } from '@Query/structure/structureReport';
 import type { getDefaultsDrift } from '@Query/tournaments/getDefaultsDrift';
 import type { getMutationLocks } from '@Query/tournaments/getMutationLocks';
 import type { getTournamentIds } from '@Query/tournaments/getTournamentIds';
-import type { validMatchUp, validMatchUps } from '@Validators/validMatchUp';
 import type { autoSeeding } from '@Generators/drawDefinitions/autoSeeding';
-import type { removeScaleValues } from '@Mutate/entries/removeScaleValues';
 import type { getEventPlayingDates } from '@Query/events/eventPlaysOnDate';
 import type { getParticipants } from '@Query/participants/getParticipants';
 import type { generateBookings } from '@Query/scheduling/generateBookings';
@@ -496,7 +489,6 @@ import type { generateCourts } from '@Generators/venues/generateCourts';
 import type { addOnlineResource } from '@Mutate/base/addOnlineResource';
 import type { unPublishEvent } from '@Mutate/publishing/unPublishEvent';
 import type { getEvaluations } from '@Query/officiating/getEvaluations';
-import type { getScaleValues } from '@Query/participant/getScaleValues';
 import type { parseScoreString } from '@Scoring/parse/parseScoreString';
 import type { calculatePointsTo } from '@Scoring/v1/pointsToCalculator';
 import type { factoryVersion } from '@Functions/global/factoryVersion';
@@ -529,13 +521,10 @@ import type { getTieFormat } from '@Query/hierarchical/getTieFormat';
 import type { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import type { getAwardProfile } from '@Query/scales/getAwardProfile';
 import type { validateScore } from '@Scoring/analysis/validateScore';
-import type { validateCategory } from '@Validators/validateCategory';
-import type { validateLineUp } from '@Validators/validateTeamLineUp';
 import type { issueChallenge } from '@Mutate/ladder/issueChallenge';
 import type { publishEvent } from '@Mutate/publishing/publishEvent';
 import type { getAllEventData } from '@Query/event/getAllEventData';
 import type { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
-import type { getMatchUpType } from '@Query/matchUp/getMatchUpType';
 import type { drawMatchUps } from '@Query/matchUps/getDrawMatchUps';
 import type { generateReport } from '@Query/reports/generateReport';
 import type { analyzeDraws } from '@Query/tournaments/analyzeDraws';
@@ -679,11 +668,6 @@ import type {
   isChallengeInRange,
 } from '@Query/ladder/getLadderPolicy';
 import type {
-  getPresenceExpectation,
-  getPresenceRules,
-  validatePresenceAttribution,
-} from '@Query/participant/presencePolicy';
-import type {
   assignMatchUpScorekeeper,
   removeMatchUpScorekeeper,
 } from '@Mutate/matchUps/schedule/assignMatchUpScorekeeper';
@@ -691,16 +675,6 @@ import type {
   assignMatchUpTimekeeper,
   removeMatchUpTimekeeper,
 } from '@Mutate/matchUps/schedule/assignMatchUpTimekeeper';
-import type {
-  getEventTimeItem,
-  getParticipantTimeItem,
-  getTimeItem,
-  getTournamentTimeItem,
-} from '@Query/base/timeItems';
-import type {
-  getEffectiveRegistrationProfile,
-  getEventEntryFees,
-} from '@Query/entries/getEffectiveRegistrationProfile';
 
 export interface MethodSignatures {
   abandonTournamentMatchUps: EngineMethod<typeof abandonTournamentMatchUps>;
@@ -824,8 +798,6 @@ export interface MethodSignatures {
   bulkUpdatePublishedEventIds: EngineMethod<typeof bulkUpdatePublishedEventIds>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.calculateMatchStatistics` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   calculateMatchStatistics: EngineMethod<typeof calculateMatchStatistics>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.matchUps.calculateMatchUpMargin` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  calculateMatchUpMargin: EngineMethod<typeof calculateMatchUpMargin>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.calculatePointsTo` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   calculatePointsTo: EngineMethod<typeof calculatePointsTo>;
   calculateScheduleTimes: EngineMethod<typeof calculateScheduleTimes>;
@@ -969,15 +941,9 @@ export interface MethodSignatures {
   getDrawInconsistencies: EngineMethod<typeof getDrawInconsistencies>;
   getDrawParticipantRepresentativeIds: EngineMethod<typeof getDrawParticipantRepresentativeIds>;
   getDualIssues: EngineMethod<typeof getDualIssues>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getEffectiveRegistrationProfile: EngineMethod<typeof getEffectiveRegistrationProfile>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getEligibleEvents: EngineMethod<typeof getEligibleEvents>;
   getEligibleTiers: EngineMethod<typeof getEligibleTiers>;
   getEligibleVoluntaryConsolationParticipants: EngineMethod<typeof getEligibleVoluntaryConsolationParticipants>;
   getEntriesAndSeedsCount: EngineMethod<typeof getEntriesAndSeedsCount>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.entries.getEntryFeeRange` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  getEntryFeeRange: EngineMethod<typeof getEntryFeeRange>;
   getEntryStatusOrdinals: EngineMethod<typeof getEntryStatusOrdinals>;
   getEntryStatusReports: EngineMethod<typeof getEntryStatusReports>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.getEpisodes` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
@@ -986,12 +952,8 @@ export interface MethodSignatures {
   getEvaluationSummary: EngineMethod<typeof getEvaluationSummary>;
   getEvaluationTemplate: EngineMethod<typeof getEvaluationTemplate>;
   getEvent: EngineMethod<typeof getEvent>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getEventCompleteness: EngineMethod<typeof getEventCompleteness>;
   getEventData: EngineMethod<typeof getEventData>;
   getEventDateIssues: EngineMethod<typeof getEventDateIssues>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getEventEntryFees: EngineMethod<typeof getEventEntryFees>;
   getEventEntrySpace: EngineMethod<typeof getEventEntrySpace>;
   getEventInconsistencies: EngineMethod<typeof getEventInconsistencies>;
   getEventMatchUpFormatTiming: EngineMethod<typeof getEventMatchUpFormatTiming>;
@@ -1028,16 +990,12 @@ export interface MethodSignatures {
   getMatchUpFormatVariance: EngineMethod<typeof getMatchUpFormatVariance>;
   getMatchUpOfficialConflicts: EngineMethod<typeof getMatchUpOfficialConflicts>;
   getMatchUpParticipantIds: EngineMethod<typeof getMatchUpParticipantIds>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getMatchUpRatingDelta: EngineMethod<typeof getMatchUpRatingDelta>;
   getMatchUpReadiness: EngineMethod<typeof getMatchUpReadiness>;
   getMatchUpScheduleBounds: EngineMethod<typeof getMatchUpScheduleBounds>;
   getMatchUpScheduleDetails: EngineMethod<typeof getMatchUpScheduleDetails>;
   getMatchUpsMap: EngineMethod<typeof getMatchUpsMap>;
   getMatchUpsStats: EngineMethod<typeof getMatchUpsStats>;
   getMatchUpsToSchedule: EngineMethod<typeof getMatchUpsToSchedule>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.matchUps.getMatchUpType` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  getMatchUpType: EngineMethod<typeof getMatchUpType>;
   getMatchUpUpset: EngineMethod<typeof getMatchUpUpset>;
   getMaxEntryPosition: EngineMethod<typeof getMaxEntryPosition>;
   getMaxSetScore: EngineMethod<typeof getMaxSetScore>;
@@ -1064,18 +1022,12 @@ export interface MethodSignatures {
   getParticipantsRest: EngineMethod<typeof getParticipantsRest>;
   getParticipantsStillSignedInOnDate: EngineMethod<typeof getParticipantsStillSignedInOnDate>;
   getParticipantStats: EngineMethod<typeof getParticipantStats>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getParticipantTimeItem: EngineMethod<typeof getParticipantTimeItem>;
   getParticipation: EngineMethod<typeof getParticipation>;
   getPersonRequests: EngineMethod<typeof getPersonRequests>;
   getPolicyDefinitions: EngineMethod<typeof getPolicyDefinitions>;
   getPositionAssignments: EngineMethod<typeof getPositionAssignments>;
   getPracticeRegistrations: EngineMethod<typeof getPracticeRegistrations>;
   getPredictiveAccuracy: EngineMethod<typeof getPredictiveAccuracy>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getPresenceExpectation: EngineMethod<typeof getPresenceExpectation>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  getPresenceRules: EngineMethod<typeof getPresenceRules>;
   getProfileRounds: EngineMethod<typeof getProfileRounds>;
   getPublishState: EngineMethod<typeof getPublishState>;
   getRandomQualifierList: EngineMethod<typeof getRandomQualifierList>;
@@ -1091,8 +1043,6 @@ export interface MethodSignatures {
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.publishing.getRoundVisibilityState` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   getRoundVisibilityState: EngineMethod<typeof getRoundVisibilityState>;
   getScaledEntries: EngineMethod<typeof getScaledEntries>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.rankings.getScaleValues` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  getScaleValues: EngineMethod<typeof getScaleValues>;
   getScenarioScheduleProjection: EngineMethod<typeof getScenarioScheduleProjection>;
   getScenarioScheduleView: EngineMethod<typeof getScenarioScheduleView>;
   getScheduledRoundsDetails: EngineMethod<typeof getScheduledRoundsDetails>;
@@ -1161,8 +1111,6 @@ export interface MethodSignatures {
   isCompletedStructure: EngineMethod<typeof isCompletedStructure>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.publishing.isEmbargoed` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   isEmbargoed: EngineMethod<typeof isEmbargoed>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.entries.isIndeterminateFee` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  isIndeterminateFee: EngineMethod<typeof isIndeterminateFee>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.draws.isLadder` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   isLadder: EngineMethod<typeof isLadder>;
   isScheduleLocked: EngineMethod<typeof isScheduleLocked>;
@@ -1216,14 +1164,10 @@ export interface MethodSignatures {
   parseMatchUpFormat: EngineMethod<typeof parse>;
   parseScoreString: EngineMethod<typeof parseScoreString>;
   participantScaleItem: EngineMethod<typeof participantScaleItem>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.matchUps.participantScheduledMatchUps` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  participantScheduledMatchUps: EngineMethod<typeof participantScheduledMatchUps>;
   planNextPeriod: EngineMethod<typeof planNextPeriod>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.pointParser` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   pointParser: EngineMethod<typeof pointParser>;
   positionActions: EngineMethod<typeof positionActions>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  predictMatchUpCompetitiveBands: EngineMethod<typeof predictMatchUpCompetitiveBands>;
   proAutoSchedule: EngineMethod<typeof proAutoSchedule>;
   processCompetitionMatchUp: EngineMethod<typeof processCompetitionMatchUp>;
   processCompetitionRound: EngineMethod<typeof processCompetitionRound>;
@@ -1291,8 +1235,6 @@ export interface MethodSignatures {
   removePracticeRegistration: EngineMethod<typeof removePracticeRegistration>;
   removeRatings: EngineMethod<typeof removeRatings>;
   removeRoundMatchUps: EngineMethod<typeof removeRoundMatchUps>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  removeScaleValues: EngineMethod<typeof removeScaleValues>;
   removeScheduleScenario: EngineMethod<typeof removeScheduleScenario>;
   removeSeededParticipant: EngineMethod<typeof removeSeededParticipant>;
   removeSeeding: EngineMethod<typeof removeSeeding>;
@@ -1320,8 +1262,6 @@ export interface MethodSignatures {
   resetTieFormat: EngineMethod<typeof resetTieFormat>;
   resetVoluntaryConsolationStructure: EngineMethod<typeof resetVoluntaryConsolationStructure>;
   resolveDraftPositions: EngineMethod<typeof resolveDraftPositions>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.entries.resolveEntryFee` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  resolveEntryFee: EngineMethod<typeof resolveEntryFee>;
   resolveHomeParticipantId: EngineMethod<typeof resolveHomeParticipantId>;
   resolveMergedParticipantId: EngineMethod<typeof resolveMergedParticipantId>;
   retainScoreForFormat: EngineMethod<typeof retainScoreForFormat>;
@@ -1413,17 +1353,11 @@ export interface MethodSignatures {
   updateProposal: EngineMethod<typeof updateProposal>;
   updateScheduleScenario: EngineMethod<typeof updateScheduleScenario>;
   updateTieMatchUpScore: EngineMethod<typeof updateTieMatchUpScore>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  validateCategory: EngineMethod<typeof validateCategory>;
   validateCertification: EngineMethod<typeof validateCertification>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  validateLineUp: EngineMethod<typeof validateLineUp>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.validateMatchUpScore` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   validateMatchUpScore: EngineMethod<typeof validateMatchUpScore>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.officiating.validateOfficiatingStatusTransition` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
   validateOfficiatingStatusTransition: EngineMethod<typeof validateOfficiatingStatusTransition>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
-  validatePresenceAttribution: EngineMethod<typeof validatePresenceAttribution>;
   validateProposal: EngineMethod<typeof validateProposal>;
   /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
   validateScheduleScenario: EngineMethod<typeof validateScheduleScenario>;
@@ -1435,10 +1369,6 @@ export interface MethodSignatures {
   validateSetScore: EngineMethod<typeof validateSetScore>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.sanctioning.validateStatusTransition` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
   validateStatusTransition: EngineMethod<typeof validateStatusTransition>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.matchUps.validMatchUp` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  validMatchUp: EngineMethod<typeof validMatchUp>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.matchUps.validMatchUps` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  validMatchUps: EngineMethod<typeof validMatchUps>;
   verifyComplianceItem: EngineMethod<typeof verifyComplianceItem>;
   version: EngineMethod<typeof factoryVersion>;
   waiveComplianceItem: EngineMethod<typeof waiveComplianceItem>;

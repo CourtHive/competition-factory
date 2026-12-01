@@ -316,6 +316,28 @@ type RemovedEngineMethodNames =
   | 'predictDrawCompetitiveBands'
   | 'updateTeamLineUp'
   | 'validatePlayoffGroups'
+  | 'calculateMatchUpMargin'
+  | 'getMatchUpRatingDelta'
+  | 'getMatchUpType'
+  | 'participantScheduledMatchUps'
+  | 'predictMatchUpCompetitiveBands'
+  | 'validMatchUp'
+  | 'validMatchUps'
+  | 'getParticipantTimeItem'
+  | 'getPresenceExpectation'
+  | 'getPresenceRules'
+  | 'getScaleValues'
+  | 'validateLineUp'
+  | 'validatePresenceAttribution'
+  | 'getEffectiveRegistrationProfile'
+  | 'getEntryFeeRange'
+  | 'getEventEntryFees'
+  | 'isIndeterminateFee'
+  | 'resolveEntryFee'
+  | 'getEligibleEvents'
+  | 'getEventCompleteness'
+  | 'removeScaleValues'
+  | 'validateCategory'
   | 'applyDerivedRankings'
   | 'getAwardPoints'
   | 'isTournamentPublished'
@@ -409,6 +431,50 @@ export type FactoryEngineTyped = MethodSignatures &
     updateTeamLineUp(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.draws.validatePlayoffGroups`. Returns `METHOD_REMOVED`. */
     validatePlayoffGroups(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.matchUps.calculateMatchUpMargin`. Returns `METHOD_REMOVED`. */
+    calculateMatchUpMargin(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getMatchUpRatingDelta(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.matchUps.getMatchUpType`. Returns `METHOD_REMOVED`. */
+    getMatchUpType(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.matchUps.participantScheduledMatchUps`. Returns `METHOD_REMOVED`. */
+    participantScheduledMatchUps(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    predictMatchUpCompetitiveBands(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.matchUps.validMatchUp`. Returns `METHOD_REMOVED`. */
+    validMatchUp(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.matchUps.validMatchUps`. Returns `METHOD_REMOVED`. */
+    validMatchUps(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getParticipantTimeItem(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getPresenceExpectation(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getPresenceRules(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.rankings.getScaleValues`. Returns `METHOD_REMOVED`. */
+    getScaleValues(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    validateLineUp(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    validatePresenceAttribution(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getEffectiveRegistrationProfile(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.entries.getEntryFeeRange`. Returns `METHOD_REMOVED`. */
+    getEntryFeeRange(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getEventEntryFees(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.entries.isIndeterminateFee`. Returns `METHOD_REMOVED`. */
+    isIndeterminateFee(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.entries.resolveEntryFee`. Returns `METHOD_REMOVED`. */
+    resolveEntryFee(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getEligibleEvents(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getEventCompleteness(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    removeScaleValues(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    validateCategory(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.deriveRankingList`. Returns `METHOD_REMOVED`. */
     applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */

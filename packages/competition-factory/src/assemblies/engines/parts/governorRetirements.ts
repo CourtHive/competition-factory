@@ -3,6 +3,10 @@ import { governorScope } from '@Global/state/registerStateMethods';
 import { processResult } from './processResult';
 
 import type { retiredAvailabilityMethods } from '@Assemblies/governors/availabilityGovernor/retiredMethods';
+import type { retiredEntryQueries } from '@Assemblies/governors/entriesGovernor/retiredMethods';
+import type { retiredEventMutations, retiredEventQueries } from '@Assemblies/governors/eventGovernor/retiredMethods';
+import type { retiredMatchUpQueries } from '@Assemblies/governors/matchUpGovernor/retiredMethods';
+import type { retiredParticipantQueries } from '@Assemblies/governors/participantGovernor/retiredMethods';
 import type { FactoryEngine } from '@Types/factoryTypes';
 import type { RegisteredMethod } from '@Tools/ownMethod';
 
@@ -25,8 +29,34 @@ function visitGovernor(
   }
 }
 
-type RetiredGovernorMethod = (typeof retiredAvailabilityMethods)[number];
-export function withGovernorRetirements<T extends object>(namespace: T, names: readonly RetiredGovernorMethod[]): T {
+type RetiredGovernorMethod =
+  | (typeof retiredAvailabilityMethods)[number]
+  | (typeof retiredEntryQueries)[number]
+  | (typeof retiredEventQueries)[number]
+  | (typeof retiredEventMutations)[number]
+  | (typeof retiredMatchUpQueries)[number]
+  | (typeof retiredParticipantQueries)[number];
+type RetiredMethods = readonly RetiredGovernorMethod[];
+type RetiredSections = { methods: RetiredMethods; query?: RetiredMethods; mutate?: RetiredMethods };
+
+export function withGovernorRetirements<T extends object>(namespace: T, retired: RetiredMethods | RetiredSections): T {
+  if (!('methods' in retired)) return registerRetirements(namespace, retired);
+  const sections: Record<string, object> = {};
+  for (const section of ['query', 'mutate'] as const) {
+    const names = retired[section];
+    if (!names) continue;
+    const nested: unknown = Reflect.get(namespace, section);
+    if (!nested || typeof nested !== 'object') throw new TypeError(`Missing governor section: ${section}`);
+    sections[section] = registerRetirements(nested, names);
+  }
+  return registerRetirements(namespace, retired.methods, sections);
+}
+
+function registerRetirements<T extends object>(
+  namespace: T,
+  names: RetiredMethods,
+  sections?: Record<string, object>,
+): T {
   const registrations = names.map((method) => {
     const refuse = () => methodRemoved(method, undefined, ENGINE_ROUTE_REMOVED);
     return [method, refuse] as const;
@@ -58,21 +88,34 @@ export function withGovernorRetirements<T extends object>(namespace: T, names: r
     }
     direct.set(engine, stubs);
   };
-  return markGovernorNamespace(namespace, install);
+  return markGovernorNamespace(namespace, install, sections);
 }
 
 // Rollup's CJS namespace is extensible. A native ESM namespace is sealed, has a null prototype and
 // rejects assignments even though its export descriptors report writable. Preserve those contracts.
-function markGovernorNamespace<T extends object>(namespace: T, install: Install): T {
+function markGovernorNamespace<T extends object>(namespace: T, install: Install, sections?: Record<string, object>): T {
   const extensible = Object.isExtensible(namespace);
-  const view = extensible
-    ? namespace
-    : Object.create(Object.getPrototypeOf(namespace), Object.getOwnPropertyDescriptors(namespace));
+  const replacements = Object.entries(sections ?? {}).filter(([key, value]) => Reflect.get(namespace, key) !== value);
+  let view = namespace;
+  if (!extensible || replacements.length) {
+    const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(namespace);
+    for (const [key, value] of replacements) {
+      const original = descriptors[key];
+      descriptors[key] = 'value' in original ? { ...original, value } : { ...original, get: () => value };
+    }
+    view = Object.create(Object.getPrototypeOf(namespace), descriptors);
+  }
   Object.defineProperty(view, governorScope, { enumerable: true, writable: true, value: visitGovernor });
   Object.defineProperty(view, Symbol(ownerTag), { enumerable: true, value: { marker: governorScope, install } });
   if (extensible) return view;
   return new Proxy(Object.preventExtensions(view), {
     set: () => false,
-    defineProperty: (_target, key, descriptor) => Reflect.defineProperty(namespace, key, descriptor),
+    defineProperty: (_target, key, descriptor) => {
+      if (typeof key === 'string' && sections && Object.hasOwn(sections, key) && 'value' in descriptor) {
+        if (descriptor.value !== sections[key]) return false;
+        return Reflect.defineProperty(namespace, key, { ...descriptor, value: Reflect.get(namespace, key) });
+      }
+      return Reflect.defineProperty(namespace, key, descriptor);
+    },
   });
 }

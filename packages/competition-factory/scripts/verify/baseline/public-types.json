@@ -552,9 +552,6 @@
     "getEvent": {
       "param:index": 1
     },
-    "getEventCompleteness": {
-      "ret:keys": 1
-    },
     "getEventData": {
       "ret:index": 3
     },
@@ -620,9 +617,6 @@
       "ret:keys": 1
     },
     "getMatchUpParticipantIds": {
-      "param:index": 1
-    },
-    "getMatchUpRatingDelta": {
       "param:index": 1
     },
     "getMatchUpReadiness": {
@@ -741,9 +735,6 @@
     },
     "getScaledEntries": {
       "ret:keys": 1
-    },
-    "getScaleValues": {
-      "param:index": 1
     },
     "getScenarioScheduleProjection": {
       "param:index": 1,
@@ -944,9 +935,6 @@
     },
     "parseMatchUpFormat": {
       "ret:index": 1
-    },
-    "participantScheduledMatchUps": {
-      "param:index": 1
     },
     "positionActions": {
       "param:index": 1,

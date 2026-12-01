@@ -70,33 +70,21 @@ An event with no `category` restricts nobody on age or rating, and returns `elig
 silent pass, but the absence of any such rule. An `entryRestriction` may still make the answer
 undecidable, so restrictions are collected before that path is taken.
 
-## getEligibleEvents
+## Checking several events
 
-The same question across many events — "which of these can I enter". The bulk form exists because
-asking per event means re-resolving the participant and the tournament for each one.
-
-```ts
-function getEligibleEvents(params: {
-  participant: Participant;
-  events: Event[];
-  tournamentRecord?: Tournament;
-}): ResultType & { eventEligibility?: EventEligibility[] };
-
-interface EventEligibility extends ParticipantEligibility {
-  eventId: string;
-}
-```
+In 8.0.0, call `getParticipantEligibility` for each event on the loaded tournament. Keep its event ID with the result so an organiser can review cases with missing information.
 
 ```js
-const { eventEligibility } = engine.getEligibleEvents({ participant, events: tournamentRecord.events });
+const eventEligibility = (tournamentRecord.events ?? []).map((event) => ({
+  eventId: event.eventId,
+  result: engine.getParticipantEligibility({ participant, event }),
+}));
 
-const canEnter = eventEligibility.filter(({ eligible }) => eligible);
-const askOrganiser = eventEligibility.filter(({ indeterminate }) => indeterminate);
+const canEnter = eventEligibility.filter(({ result }) => result.eligible);
+const askOrganiser = eventEligibility.filter(({ result }) => result.indeterminate || result.error);
 ```
 
-Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as
-`indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where
-those events were checked and found ineligible.
+An event with no category or entry restrictions appears in `canEnter`. An event with an unresolved residency restriction appears in `askOrganiser`. Both retain their IDs in `eventEligibility`.
 
 ## entryRestrictions
 

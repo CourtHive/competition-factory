@@ -7,12 +7,11 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 88,
+  "candidates": 82,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
     "analyzeSet",
-    "calculateMatchUpMargin",
     "calculateWinCriteria",
     "categoryCanContain",
     "checkScoreHasValue",
@@ -28,12 +27,10 @@
     "getFeedInQualifyingPositions",
     "getHomeParticipantId",
     "getMatchUpCheckInState",
-    "getMatchUpType",
     "getMatchUpUpset",
     "getMaxEntryPosition",
     "getMaxSetScore",
     "getRoundMatchUps",
-    "getScaleValues",
     "getSeasonAdvancement",
     "getSeasonMovement",
     "getSeasonStandings",
@@ -48,7 +45,6 @@
     "matchUpScheduleLocked",
     "parseScoreString",
     "participantScaleItem",
-    "participantScheduledMatchUps",
     "planNextPeriod",
     "queryOfficialRecord",
     "querySanctioningRecord",
@@ -161,14 +157,6 @@
       "reason": "own-engine",
       "detail": "mounted on officiatingEngine, which supplies the official record from its own state"
     },
-    "getPresenceExpectation": {
-      "reason": "needs-state",
-      "detail": "resolves the sanctioning presence policy attached to the record; undeclared without it"
-    },
-    "getPresenceRules": {
-      "reason": "needs-state",
-      "detail": "resolves the sanctioning presence policy attached to the record; undefined without it"
-    },
     "getScenarioScheduleProjection": {
       "reason": "needs-state",
       "detail": "reads the record's scheduling scenarios; not found without it"
@@ -219,7 +207,6 @@
     "analyzeMatchUp": "tools.matchUps.analyzeMatchUp",
     "analyzeScore": "tools.scoring.analyzeScore",
     "analyzeSet": "tools.scoring.analyzeSet",
-    "calculateMatchUpMargin": "tools.matchUps.calculateMatchUpMargin",
     "calculateWinCriteria": "tools.formats.calculateWinCriteria",
     "categoryCanContain": "tools.entries.categoryCanContain",
     "checkScoreHasValue": "tools.scoring.checkScoreHasValue",
@@ -235,12 +222,10 @@
     "getFeedInQualifyingPositions": "tools.draws.getFeedInQualifyingPositions",
     "getHomeParticipantId": "tools.matchUps.getHomeParticipantId",
     "getMatchUpCheckInState": "tools.matchUps.getMatchUpCheckInState",
-    "getMatchUpType": "tools.matchUps.getMatchUpType",
     "getMatchUpUpset": "tools.matchUps.getMatchUpUpset",
     "getMaxEntryPosition": "tools.entries.getMaxEntryPosition",
     "getMaxSetScore": "tools.scoring.getMaxSetScore",
     "getRoundMatchUps": "tools.matchUps.getRoundMatchUps",
-    "getScaleValues": "tools.rankings.getScaleValues",
     "getSeasonAdvancement": "tools.seasons.getSeasonAdvancement",
     "getSeasonMovement": "tools.seasons.getSeasonMovement",
     "getSeasonStandings": "tools.seasons.getSeasonStandings",
@@ -254,7 +239,6 @@
     "keyValueScore": "tools.scoring.keyValueScore",
     "matchUpScheduleLocked": "tools.matchUps.matchUpScheduleLocked",
     "participantScaleItem": "tools.rankings.participantScaleItem",
-    "participantScheduledMatchUps": "tools.matchUps.participantScheduledMatchUps",
     "planNextPeriod": "tools.seasons.planNextPeriod",
     "queryOfficialRecord": "tools.officiating.queryOfficialRecord",
     "querySanctioningRecord": "tools.sanctioning.querySanctioningRecord",

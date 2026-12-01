@@ -39,10 +39,6 @@ export const POSITIONAL_GOVERNOR_FUNCTIONS = {
   ],
   /** `tools.publishing`: predicates over a publish detail the caller holds, each taking `asOf` */
   publishing: ['getRoundVisibilityState', 'isEmbargoed'],
-  /** `tools.entries`: fee helpers over fee values */
-  entries: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'],
   /** `tools.draws`: draw-type predicates */
   draws: ['isAdHocType', 'isLadder'],
-  /** `tools.matchUps`: matchUp shape validators (the `contracts` package at 8.0.0) */
-  matchUps: ['validMatchUp', 'validMatchUps'],
 } as const satisfies Record<string, readonly string[]>;

@@ -1,33 +1,33 @@
 <!-- part: matchUpGovernor -->
 
-#### matchUpGovernor
-
-| Old call                                         | Replacement                                   | Notes                                                                             |
-| ------------------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `matchUpGovernor.calculateMatchUpMargin`         | `tools.matchUps.calculateMatchUpMargin`       | The same params object.                                                           |
-| `matchUpGovernor.getMatchUpRatingDelta`          | None                                          | See [its reference](/docs/implementation/records/getMatchUpRatingDelta).          |
-| `matchUpGovernor.getMatchUpType`                 | `tools.matchUps.getMatchUpType`               | The same params object.                                                           |
-| `matchUpGovernor.participantScheduledMatchUps`   | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                           |
-| `matchUpGovernor.predictMatchUpCompetitiveBands` | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands). |
-| `matchUpGovernor.validMatchUp`                   | `tools.matchUps.validMatchUp`                 | Positional arguments: call it directly, not through an engine.                    |
-| `matchUpGovernor.validMatchUps`                  | `tools.matchUps.validMatchUps`                | Positional arguments: call it directly, not through an engine.                    |
-
 <!-- end generated governor table -->
+
+#### Match-up routes retired in 8.0.0
+
+The seven match-up retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/e6e951ee129070bded989f69f6bfea48295c91f2).
+
+- `matchUpGovernor.calculateMatchUpMargin` and `queryGovernor.calculateMatchUpMargin` moved to `tools.matchUps.calculateMatchUpMargin({ matchUp })`. Pass the scored matchUp object.
+- `matchUpGovernor.getMatchUpRatingDelta` and `queryGovernor.getMatchUpRatingDelta` retired without a public replacement.
+- Replace `matchUpGovernor.getMatchUpType` or `queryGovernor.getMatchUpType` with `tools.matchUps.getMatchUpType({ matchUp })`.
+- Replace `matchUpGovernor.participantScheduledMatchUps` or `queryGovernor.participantScheduledMatchUps` with `tools.matchUps.participantScheduledMatchUps({ matchUps })`. Supply the participant's matchUps to group them by scheduled date.
+- `matchUpGovernor.predictMatchUpCompetitiveBands` and `queryGovernor.predictMatchUpCompetitiveBands` retired. The prediction model remains internal to Factory.
+- Use `tools.matchUps.validMatchUp(matchUp)` for the former `matchUpGovernor.validMatchUp` and `queryGovernor.validMatchUp` calls. It takes the matchUp itself and returns a boolean.
+- Use `tools.matchUps.validMatchUps(matchUps)` for `matchUpGovernor.validMatchUps` and `queryGovernor.validMatchUps`. Pass the array directly.
 
 <!-- part: participantGovernor -->
 
-#### participantGovernor
-
-| Old call                                          | Replacement                     | Notes                                                                          |
-| ------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
-| `participantGovernor.getParticipantTimeItem`      | None                            | See [its reference](/docs/implementation/scheduling/getParticipantTimeItem).   |
-| `participantGovernor.getPresenceExpectation`      | None                            | See [its reference](/docs/implementation/records/getPresenceExpectation).      |
-| `participantGovernor.getPresenceRules`            | None                            | See [its reference](/docs/implementation/records/getPresenceRules).            |
-| `participantGovernor.getScaleValues`              | `tools.rankings.getScaleValues` | The same params object.                                                        |
-| `participantGovernor.validateLineUp`              | None                            | See [its reference](/docs/implementation/validation/validateLineUp).           |
-| `participantGovernor.validatePresenceAttribution` | None                            | See [its reference](/docs/implementation/records/validatePresenceAttribution). |
-
 <!-- end generated governor table -->
+
+#### Participant routes retired in 8.0.0
+
+The six participant retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/22e81143701bccff46bebe7813295078fc549098).
+
+- `participantGovernor.getParticipantTimeItem` and `queryGovernor.getParticipantTimeItem` retired without a public replacement.
+- `participantGovernor.getPresenceExpectation` and `queryGovernor.getPresenceExpectation` retired. Factory still resolves presence expectations internally.
+- `participantGovernor.getPresenceRules` and `queryGovernor.getPresenceRules` retired without a public replacement.
+- Replace `participantGovernor.getScaleValues` or `queryGovernor.getScaleValues` with `tools.rankings.getScaleValues({ participant })` to read that participant's ratings, rankings and seedings.
+- `participantGovernor.validateLineUp` and `queryGovernor.validateLineUp` retired without a public replacement.
+- `participantGovernor.validatePresenceAttribution` and `queryGovernor.validatePresenceAttribution` retired without a public replacement.
 
 <!-- part: status -->
 

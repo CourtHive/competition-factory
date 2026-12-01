@@ -41,7 +41,7 @@ They are orthogonal. `deltaBands` is **not** a widening of the three realized ba
       max?: number;                // Upper bound in rating units, XOR maxPct
       maxPct?: number;             // Upper bound as a percent of the scale's range
     }>;                            // Ordered; the FINAL entry omits its bound
-    predictionModel?: {            // Optional — used by predictMatchUpCompetitiveBands
+    predictionModel?: {            // Optional model for projected matchUps
       competitiveAnchors: Array<{ delta: number; probability: number }>;
       decisiveAnchors: Array<{ delta: number; probability: number }>;
     };
@@ -370,15 +370,9 @@ A two-anchor logistic curve is fit through `competitiveAnchors` for the COMPETIT
 }
 ```
 
-### Example — predict a single matchUp
+### Example prediction for one matchUp
 
-```js
-const result = tournamentEngine.predictMatchUpCompetitiveBands({
-  side1Rating: 4.5,
-  side2Rating: 5.0,
-});
-// → { competitive: 0.55, decisive: 0.18, routine: 0.27, delta: 0.5 }
-```
+For one projected matchUp with ratings of 4.5 and 5.0, `POLICY_COMPETITIVE_BANDS_DEFAULT` calculates probabilities directly from the absolute rating difference of 0.5. Rounded to the nearest percent, the probabilities are 55% COMPETITIVE, 20% DECISIVE and 25% ROUTINE. Factory computes this prediction internally in 8.0.0.
 
 ### Draw-level prediction
 
@@ -521,17 +515,7 @@ const result = tournamentEngine.getMatchUpCompetitiveProfile({
 //   }
 ```
 
-`predictMatchUpCompetitiveBands` gains the same two fields additively. Its `delta` remains the **absolute** delta it has always returned:
-
-```js
-tournamentEngine.predictMatchUpCompetitiveBands({
-  policyDefinitions: POLICY_COMPETITIVE_BANDS_DEFAULT,
-  side1Rating: 4.5,
-  side2Rating: 5,
-  scaleName: 'UTR',
-});
-// → { competitive: …, decisive: …, routine: …, delta: 0.5, signedDelta: 0.5, deltaBand: 'UP' }
-```
+Factory's internal matchUp prediction uses the same signed delta and delta band alongside the absolute delta. With the default policy, a player rated 4.5 UTR facing a player rated 5.0 UTR has an absolute delta of 0.5, a signed delta of +0.5 and a delta band of `UP`.
 
 ### Reading it per participant — `getCompetitiveProfile`
 

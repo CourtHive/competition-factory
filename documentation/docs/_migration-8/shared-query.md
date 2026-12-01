@@ -2,34 +2,14 @@
 
 #### queryGovernor
 
-| Old call                                        | Replacement                                   | Notes                                                                                                           |
-| ----------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `queryGovernor.calculateMatchUpMargin`          | `tools.matchUps.calculateMatchUpMargin`       | The same params object.                                                                                         |
-| `queryGovernor.getAllowedDrawTypes`             | None                                          | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                          |
-| `queryGovernor.getEffectiveRegistrationProfile` | None                                          | See [its reference](/docs/implementation/records/getEffectiveRegistrationProfile).                              |
-| `queryGovernor.getEligibleEvents`               | None                                          | See [its reference](/docs/implementation/records/getEligibleEvents).                                            |
-| `queryGovernor.getEntryFeeRange`                | `tools.entries.getEntryFeeRange`              | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.getEventCompleteness`            | None                                          | See [its reference](/docs/implementation/records/getEventCompleteness).                                         |
-| `queryGovernor.getEventEntryFees`               | None                                          | See [its reference](/docs/implementation/records/getEventEntryFees).                                            |
-| `queryGovernor.getMatchUpRatingDelta`           | None                                          | See [its reference](/docs/implementation/records/getMatchUpRatingDelta).                                        |
-| `queryGovernor.getMatchUpType`                  | `tools.matchUps.getMatchUpType`               | The same params object.                                                                                         |
-| `queryGovernor.getParticipantTimeItem`          | None                                          | See [its reference](/docs/implementation/scheduling/getParticipantTimeItem).                                    |
-| `queryGovernor.getPresenceExpectation`          | None                                          | See [its reference](/docs/implementation/records/getPresenceExpectation).                                       |
-| `queryGovernor.getPresenceRules`                | None                                          | See [its reference](/docs/implementation/records/getPresenceRules).                                             |
-| `queryGovernor.getRoundVisibilityState`         | `tools.publishing.getRoundVisibilityState`    | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `queryGovernor.getScaleValues`                  | `tools.rankings.getScaleValues`               | The same params object.                                                                                         |
-| `queryGovernor.getTournamentTimeItem`           | None                                          | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                     |
-| `queryGovernor.isAdHocType`                     | `tools.draws.isAdHocType`                     | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isEmbargoed`                     | `tools.publishing.isEmbargoed`                | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `queryGovernor.isIndeterminateFee`              | `tools.entries.isIndeterminateFee`            | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isLadder`                        | `tools.draws.isLadder`                        | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.participantScheduledMatchUps`    | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                                                         |
-| `queryGovernor.predictMatchUpCompetitiveBands`  | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands).                               |
-| `queryGovernor.publicFindVenue`                 | None                                          | See [its reference](/docs/implementation/scheduling/publicFindVenue).                                           |
-| `queryGovernor.resolveEntryFee`                 | `tools.entries.resolveEntryFee`               | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.validateLineUp`                  | None                                          | See [its reference](/docs/implementation/validation/validateLineUp).                                            |
-| `queryGovernor.validatePresenceAttribution`     | None                                          | See [its reference](/docs/implementation/records/validatePresenceAttribution).                                  |
-| `queryGovernor.validMatchUp`                    | `tools.matchUps.validMatchUp`                 | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.validMatchUps`                   | `tools.matchUps.validMatchUps`                | Positional arguments: call it directly, not through an engine.                                                  |
+| Old call                                | Replacement                                | Notes                                                                                                           |
+| --------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `queryGovernor.getAllowedDrawTypes`     | None                                       | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                          |
+| `queryGovernor.getRoundVisibilityState` | `tools.publishing.getRoundVisibilityState` | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
+| `queryGovernor.getTournamentTimeItem`   | None                                       | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                     |
+| `queryGovernor.isAdHocType`             | `tools.draws.isAdHocType`                  | Positional arguments: call it directly, not through an engine.                                                  |
+| `queryGovernor.isEmbargoed`             | `tools.publishing.isEmbargoed`             | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
+| `queryGovernor.isLadder`                | `tools.draws.isLadder`                     | Positional arguments: call it directly, not through an engine.                                                  |
+| `queryGovernor.publicFindVenue`         | None                                       | See [its reference](/docs/implementation/scheduling/publicFindVenue).                                           |
 
 <!-- end generated governor table -->

@@ -150,11 +150,8 @@ if (found?.person?.contacts?.[0]?.mobileTelephone !== '+1-555-0123') throw new E
   },
   {
     page: 'implementation/records/participantScheduledMatchUps.md',
-    contains: 'const scheduledResult = engine.participantScheduledMatchUps',
-    setup:
-      factorySetup +
-      `
-const engine = tournamentEngine; const matchUps: any[] = [{ matchUpId: 'late', schedule: { scheduledDate: '2026-10-18', scheduledTime: '12:00' } }, { matchUpId: 'early', schedule: { scheduledDate: '2026-10-18', scheduledTime: '09:00' } }];`,
+    contains: 'const scheduledResult = tools.matchUps.participantScheduledMatchUps',
+    setup: `const matchUps = [{ matchUpId: 'late', schedule: { scheduledDate: '2026-10-18', scheduledTime: '12:00' } }, { matchUpId: 'early', schedule: { scheduledDate: '2026-10-18', scheduledTime: '09:00' } }];`,
     check: `const grouped = 'scheduledMatchUps' in scheduledResult ? scheduledResult.scheduledMatchUps : undefined;
 const rows = grouped && Object.values(grouped)[0];
 if (!Array.isArray(rows) || rows.map((m) => m.matchUpId).join(',') !== 'early,late') throw new Error('grouping/sort result');`,
@@ -178,13 +175,13 @@ const engine = tournamentEngine; const matchUpId = 'context'; const matchUps = [
 
   {
     page: 'implementation/validation/validMatchUp.md',
-    contains: 'const valid = matchUpGovernor.validMatchUp(matchUp)',
+    contains: 'const valid = tools.matchUps.validMatchUp(matchUp)',
     setup: `const matchUp = { matchUpId: 'shape' };`,
     check: `if (valid !== true) throw new Error('raw matchUp boolean validation');`,
   },
   {
     page: 'implementation/validation/validMatchUps.md',
-    contains: 'const valid = matchUpGovernor.validMatchUps(matchUps)',
+    contains: 'const valid = tools.matchUps.validMatchUps(matchUps)',
     setup: `const matchUps = [{ matchUpId: 'shape' }];`,
     check: `if (valid !== true) throw new Error('raw array boolean validation');`,
   },
