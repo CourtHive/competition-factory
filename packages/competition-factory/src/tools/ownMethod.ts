@@ -12,6 +12,10 @@ export type RegisteredMethod = (...args: unknown[]) => unknown;
 // in preflight, before an earlier directive can write. User functions with the same name remain callable.
 export const removedMethodRegistrations = new WeakSet<object>();
 
+export function registerRemovedMethod(method: RegisteredMethod): void {
+  removedMethodRegistrations.add(method);
+}
+
 /** `T` names the registry's function type where the caller knows it (a generator table); engines take the default. */
 export function ownMethod<T = RegisteredMethod>(source: unknown, name: unknown): T | undefined {
   if (!source || typeof name !== 'string' || !Object.hasOwn(source as object, name)) return undefined;
