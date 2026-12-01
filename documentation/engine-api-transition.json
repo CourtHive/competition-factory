@@ -288,8 +288,8 @@
         "line": 44
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.matchUps.calculateMatchUpMargin",
       "destination": "implementation/records/calculateMatchUpMargin",
@@ -299,9 +299,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -1212,8 +1212,8 @@
         "line": 125
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getMatchUpRatingDelta",
@@ -1223,9 +1223,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -1236,8 +1236,8 @@
         "line": 10
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.matchUps.getMatchUpType",
       "destination": "implementation/records/getMatchUpType",
@@ -1252,9 +1252,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -2086,8 +2086,8 @@
         "line": 27
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.matchUps.participantScheduledMatchUps",
       "destination": "implementation/records/participantScheduledMatchUps",
@@ -2102,9 +2102,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -2163,8 +2163,8 @@
         "line": 56
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/predictMatchUpCompetitiveBands",
@@ -2174,9 +2174,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -2858,8 +2858,8 @@
         "line": 4
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.matchUps.validMatchUp",
       "destination": "implementation/validation/validMatchUp",
@@ -2874,9 +2874,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {
@@ -2887,8 +2887,8 @@
         "line": 17
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.matchUps.validMatchUps",
       "destination": "implementation/validation/validMatchUps",
@@ -2903,9 +2903,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
       }
     },
     {

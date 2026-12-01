@@ -14,6 +14,16 @@
 
 <!-- end generated governor table -->
 
+#### Match-up routes retired in 8.0.0
+
+- `matchUpGovernor.calculateMatchUpMargin` and `queryGovernor.calculateMatchUpMargin` moved to `tools.matchUps.calculateMatchUpMargin({ matchUp })`. Pass the scored matchUp object.
+- `matchUpGovernor.getMatchUpRatingDelta` and `queryGovernor.getMatchUpRatingDelta` retired without a public replacement.
+- Replace `matchUpGovernor.getMatchUpType` or `queryGovernor.getMatchUpType` with `tools.matchUps.getMatchUpType({ matchUp })`.
+- Replace `matchUpGovernor.participantScheduledMatchUps` or `queryGovernor.participantScheduledMatchUps` with `tools.matchUps.participantScheduledMatchUps({ matchUps })`. Supply the participant's matchUps to group them by scheduled date.
+- `matchUpGovernor.predictMatchUpCompetitiveBands` and `queryGovernor.predictMatchUpCompetitiveBands` retired. The prediction model remains internal to Factory.
+- Use `tools.matchUps.validMatchUp(matchUp)` for the former `matchUpGovernor.validMatchUp` and `queryGovernor.validMatchUp` calls. It takes the matchUp itself and returns a boolean.
+- Use `tools.matchUps.validMatchUps(matchUps)` for `matchUpGovernor.validMatchUps` and `queryGovernor.validMatchUps`. Pass the array directly.
+
 <!-- part: participantGovernor -->
 
 #### participantGovernor
