@@ -4,6 +4,8 @@
 
 #### Match-up routes retired in 8.0.0
 
+The seven match-up retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/e6e951ee129070bded989f69f6bfea48295c91f2).
+
 - `matchUpGovernor.calculateMatchUpMargin` and `queryGovernor.calculateMatchUpMargin` moved to `tools.matchUps.calculateMatchUpMargin({ matchUp })`. Pass the scored matchUp object.
 - `matchUpGovernor.getMatchUpRatingDelta` and `queryGovernor.getMatchUpRatingDelta` retired without a public replacement.
 - Replace `matchUpGovernor.getMatchUpType` or `queryGovernor.getMatchUpType` with `tools.matchUps.getMatchUpType({ matchUp })`.
@@ -17,6 +19,8 @@
 <!-- end generated governor table -->
 
 #### Participant routes retired in 8.0.0
+
+The six participant retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/22e81143701bccff46bebe7813295078fc549098).
 
 - `participantGovernor.getParticipantTimeItem` and `queryGovernor.getParticipantTimeItem` retired without a public replacement.
 - `participantGovernor.getPresenceExpectation` and `queryGovernor.getPresenceExpectation` retired. Factory still resolves presence expectations internally.

@@ -12,7 +12,7 @@
 
 <!-- end generated governor table -->
 
-The following governor routes were retired in 8.0.0 (#6773). Import the standalone namespace from the package root.
+The following governor routes were retired in 8.0.0 ([#6773](https://github.com/CourtHive/competition-factory/pull/6773/commits/14f8f7f98fa99140010ca6376a84ccc17ca98d0b)). Import the standalone namespace from the package root.
 
 ```js
 import { availability } from 'tods-competition-factory';
