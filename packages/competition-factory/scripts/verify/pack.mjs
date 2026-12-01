@@ -96,6 +96,22 @@ try {
 }
 
 log('finishing-rounds subpath smoke (require + import)…');
+// A consumer can bundle only its engine while loading governor namespaces directly from the package.
+for (const [format, extension] of [
+  ['cjs', 'cjs'],
+  ['esm', 'mjs'],
+]) {
+  await build({
+    stdin: { contents: "export { asyncEngine } from 'tods-competition-factory'", resolveDir: fixture },
+    outfile: join(fixture, `bareAsyncEngine.${extension}`),
+    logLevel: 'error',
+    platform: 'node',
+    bundle: true,
+    format,
+  });
+}
+run('node governorRetirements.runtime.mjs', { cwd: fixture, env: { ...process.env, NODE_ENV: 'production' } });
+
 run('node finishingRounds.runtime.mjs', { cwd: fixture });
 run('node finishingRounds.runtime.mjs', { cwd: fixture, env: { ...process.env, NODE_ENV: 'production' } });
 
