@@ -12,6 +12,14 @@
 
 <!-- end generated governor table -->
 
+#### Entry routes retired in 8.0.0
+
+- `entriesGovernor.getEffectiveRegistrationProfile` and `queryGovernor.getEffectiveRegistrationProfile` retired. Factory still resolves event and tournament registration fields internally.
+- Replace `entriesGovernor.getEntryFeeRange` or `queryGovernor.getEntryFeeRange` with `tools.entries.getEntryFeeRange(fees)`. Pass the fee array directly.
+- `entriesGovernor.getEventEntryFees` and `queryGovernor.getEventEntryFees` retired without a public replacement.
+- Use `tools.entries.isIndeterminateFee(resolvedFee)` in place of `entriesGovernor.isIndeterminateFee` or `queryGovernor.isIndeterminateFee`.
+- Use `tools.entries.resolveEntryFee(fee)` in place of `entriesGovernor.resolveEntryFee` or `queryGovernor.resolveEntryFee`. Supply the stored fee object.
+
 <!-- part: eventGovernor -->
 
 #### eventGovernor

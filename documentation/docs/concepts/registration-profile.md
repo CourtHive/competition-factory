@@ -184,30 +184,17 @@ interface EventRegistration {
 
 Those six fields are the only overridable ones — the tournament's logistics, sponsors and dress code are not event-scoped concepts.
 
-**Resolve them with `getEffectiveRegistrationProfile`, never by reaching for the fallback directly.** The cascade is **field by field**, and that distinction is the whole reason the function exists:
-
-```javascript
-// WRONG — an event overriding only entriesClose silently loses the tournament's
-// entryUrl, entryFees and every other field
-const profile = event.registrationProfile ?? tournamentRecord.registrationProfile;
-
-// RIGHT
-const profile = engine.getEffectiveRegistrationProfile({ event, tournamentRecord });
-```
-
-The wrong form fails invisibly at the call site and shows up as a missing registration link on one division.
-
-An `undefined` value on the event does **not** override — absent means "not stated here", never "explicitly nothing". A `null` **is** preserved, so a producer can still say "this event has no entry URL" when it means it.
+Factory resolves these fields individually. An event that sets only `entriesClose` inherits the tournament's `entryUrl`, `entryFees` and the remaining fields. An event value of `undefined` inherits the tournament value. An explicit `null` overrides it, so a producer can indicate that one event has no entry URL.
 
 ## Entry fees
 
 `RegistrationEntryFee` extends `MonetaryAmount`, so **`unit` is required by construction**. An optional unit would reintroduce exactly the ambiguity the type exists to remove, since the omitted case is indistinguishable from the unconsidered one: `{ amount: 4000, currencyCode: 'USD' }` is readable as either $40.00 or $4,000 with nothing to choose between them.
 
-Reads are tolerant where writes are strict — records written before `unit` existed still arrive over the wire without one. [`resolveEntryFee`](../governors/entries-governor.md#resolveentryfee) returns an explicit `{ indeterminate: true, reason }` rather than guessing, because the unit **cannot** be inferred from magnitude: "6000 is obviously minor units" is wrong on a real ¥6000 entry and on a genuine $6,000 pro-am, and both exist.
+Records written before `unit` existed may omit it. Pass the fee object to `tools.entries.resolveEntryFee(fee)`. A missing unit produces `{ indeterminate: true, reason }`, since an amount of 6000 could represent ¥6000 or a $6,000 pro-am entry.
 
 ### Selectors
 
-A tournament-grain fee list can carry entries for several events, so "the fees on this record" is not the question "the fees for this event". [`getEventEntryFees`](../governors/entries-governor.md#getevententryfees) matches selectors **most-specific first**:
+A tournament fee list can carry entries for several events. When Factory resolves fees for one event, it checks these selectors in order of specificity.
 
 | selector    | scope                                                      |
 | ----------- | ---------------------------------------------------------- |
