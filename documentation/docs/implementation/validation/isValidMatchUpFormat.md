@@ -6,7 +6,7 @@ title: isValidMatchUpFormat
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from `matchUpFormatGovernor`, `scoreGovernor` at 8.0.0**. Its 7.x route still works. The name stays on `matchUpGovernor`, `queryGovernor`, so the engine method stays too. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from `matchUpFormatGovernor` and `scoreGovernor` in 8.0.0**. Use `tools.formats.isValidMatchUpFormat`. The validator remains available through the matchUp and query governors and through the tournament and standalone matchUp engines.
 
 :::
 
@@ -24,8 +24,8 @@ export function isValidMatchUpFormat({ matchUpFormat }: { matchUpFormat: string 
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpFormatGovernor`, `scoreGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `matchUpFormatGovernor`, `scoreGovernor`.
+- **Standalone package API after 8.0.0:** supported through `tools.formats.isValidMatchUpFormat`.
 - **Implementation:** [`src/validators/isValidMatchUpFormat.ts` — `isValidMatchUpFormat`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/validators/isValidMatchUpFormat.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.formats.isValidMatchUpFormat`, the same function (available from 7.49).
 

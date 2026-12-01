@@ -372,7 +372,8 @@ describe('matchUpEngine', () => {
       // Verify several scoreGovernor methods are available on the engine
       expect(typeof matchUpEngineSync.checkScoreHasValue).toBe('function');
       expect(typeof matchUpEngineSync.generateScoreString).toBe('function');
-      expect(typeof matchUpEngineSync.isValidMatchUpFormat).toBe('function');
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toBe(true);
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toBe(false);
       expect(typeof matchUpEngineSync.reverseScore).toBe('function');
     });
 
