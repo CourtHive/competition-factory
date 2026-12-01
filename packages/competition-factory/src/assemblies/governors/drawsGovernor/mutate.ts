@@ -44,7 +44,6 @@ export { assignDrawPosition } from '@Mutate/drawDefinitions/assignDrawPosition';
 export { initializeDraft } from '@Mutate/drawDefinitions/draft/initializeDraft';
 export { deleteAdHocMatchUps } from '@Mutate/structures/deleteAdHocMatchUps';
 export { removeRoundMatchUps } from '@Mutate/structures/removeRoundMatchUps';
-export { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 export { addAdHocMatchUps } from '@Mutate/structures/addAdHocMatchUps';
 export { modifyDrawName } from '@Mutate/drawDefinitions/modifyDrawName';
 export { setSubOrder } from '@Mutate/structures/setSubOrder';

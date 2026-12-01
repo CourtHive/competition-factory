@@ -221,6 +221,17 @@ type RemovedEngineMethodNames =
   | 'isAggregateFormat'
   | 'isValid'
   | 'validateMatchUpFormat'
+  | 'addGoesTo'
+  | 'generateDrawStructuresAndLinks'
+  | 'getDrawCompleteness'
+  | 'getDrawDefinitionTimeItem'
+  | 'getDrawStructures'
+  | 'getDrawTypeCoercion'
+  | 'getPositionsPlayedOff'
+  | 'hasLuckyRounds'
+  | 'predictDrawCompetitiveBands'
+  | 'updateTeamLineUp'
+  | 'validatePlayoffGroups'
   | 'applyDerivedRankings'
   | 'getAwardPoints'
   | 'isTournamentPublished'
@@ -292,6 +303,28 @@ export type FactoryEngineTyped = MethodSignatures &
     isValid(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.formats.validateMatchUpFormat`. Returns `METHOD_REMOVED`. */
     validateMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated See the progression-edge migration guide. Returns `METHOD_REMOVED`. */
+    addGoesTo(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    generateDrawStructuresAndLinks(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getDrawCompleteness(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getDrawDefinitionTimeItem(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getDrawStructures(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.draws.getDrawTypeCoercion`. Returns `METHOD_REMOVED`. */
+    getDrawTypeCoercion(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getPositionsPlayedOff(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    hasLuckyRounds(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    predictDrawCompetitiveBands(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    updateTeamLineUp(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.draws.validatePlayoffGroups`. Returns `METHOD_REMOVED`. */
+    validatePlayoffGroups(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.deriveRankingList`. Returns `METHOD_REMOVED`. */
     applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */

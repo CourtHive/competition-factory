@@ -11,7 +11,6 @@ export { getValidGroupSizes } from '@Helpers/drawTopology/roundRobin/validGroupS
 export { getFeedInQualifyingPositions } from '@Generators/drawDefinitions/feedInQualifying';
 export { allPlayoffPositionsFilled, isCompletedStructure } from '@Query/drawDefinition/structureActions';
 export { getStructureInconsistencies } from '@Query/drawDefinition/getStructureInconsistencies';
-export { predictDrawCompetitiveBands } from '@Query/drawDefinition/predictDrawCompetitiveBands';
 export { getAvailableQualifyingTargets } from '@Query/drawDefinition/getAvailableQualifyingTargets';
 export { getAvailablePlayoffProfiles } from '@Query/drawDefinition/getAvailablePlayoffProfiles';
 export { getParticipantIdFinishingPositions } from '@Query/drawDefinition/finishingPositions';
@@ -23,31 +22,23 @@ export { publicFindDrawDefinition as findDrawDefinition } from '@Acquire/findDra
 export { positionActions } from '@Query/drawDefinition/positionActions/positionActions';
 export { getLuckyDrawRoundStatus } from '@Query/drawDefinition/getLuckyDrawRoundStatus';
 export { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
-export { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
 export { getRandomQualifierList } from '@Query/drawDefinition/getRandomQualifierList';
-export { getPositionsPlayedOff } from '@Query/drawDefinition/getPositionsPlayedOff';
 export { getCompetitionProfile } from '@Query/drawDefinition/getCompetitionProfile';
 export { getSwissStandings } from '@Query/drawDefinitions/swiss/getSwissStandings';
 export { isValidForQualifying } from '@Query/drawDefinition/isValidForQualifying';
 export { getPositionAssignments } from '@Query/structure/getPositionAssignments';
-export { getDrawCompleteness } from '@Query/drawDefinition/getDrawCompleteness';
 export { getSeedingThresholds } from '@Query/drawDefinition/getSeedBlocks';
 // Answers 'may this seed be placed at this drawPosition'. Exported because a client doing manual
 // seed placement needs the same answer the engine uses, rather than re-deriving seed blocks.
 export { isValidSeedPosition } from '@Query/drawDefinition/seedGetter';
 export { getSwissChart } from '@Query/drawDefinitions/swiss/getSwissChart';
-export { validatePlayoffGroups } from '@Validators/validatePlayoffGroups';
 export { getDraftState } from '@Query/drawDefinition/draft/getDraftState';
 export { getAdditionalSeedsAllowance } from '@Query/drawDefinition/getAdditionalSeedsAllowance';
 export { getSeedsCount } from '@Query/drawDefinition/getSeedsCount';
 export { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
 export { checkValidEntries } from '@Query/entries/checkValidEntries';
-export { getDrawDefinitionTimeItem } from '@Query/base/timeItems';
 export { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 export { isAdHocType } from '@Query/drawDefinition/isAdHocType';
-export { hasLuckyRounds } from '@Query/drawDefinition/isLucky';
-export { getDrawStructures } from '@Acquire/findStructure';
 export { isLadder } from '@Query/drawDefinition/isLadder';
 export { isAdHoc } from '@Query/drawDefinition/isAdHoc';
-export { addGoesTo } from '@Query/matchUps/addGoesTo';
 export { getTally } from '@Query/structure/getTally';

@@ -1,3 +1,4 @@
+import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { CANNOT_MODIFY_TIEFORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
@@ -172,11 +173,13 @@ it.each(['assign', 'replace', 'lineups', 'drawLineup', 'score', 'start', 'mixedS
     if (method === 'lineups')
       result = tournamentEngine.applyLineUps({ drawId: f.drawId, matchUpId: f.parent.matchUpId, lineUps: [lineUp] });
     if (method === 'drawLineup')
-      result = tournamentEngine.updateTeamLineUp({
-        drawId: f.drawId,
+      result = updateTeamLineUp({
+        tournamentRecord: f.record,
+        drawDefinition: f.draw,
+        event: f.event,
         participantId: f.team.participantId,
         lineUp,
-        tieFormat: f.event.tieFormat,
+        tieFormat: f.event.tieFormat!,
       });
     if (method === 'score')
       result = tournamentEngine.setMatchUpStatus({

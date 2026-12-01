@@ -41,7 +41,7 @@ Scoring validation is enabled by default. If a provider supplies scored sets but
 
 ## Verify an in-flight draw
 
-Run the draw integrity query on the source and on the candidate with the same draw ID and context. The queries are available on the public `drawsGovernor`. Each finding carries a severity, issue type, fingerprint and applicable IDs. Compare findings by fingerprint and inspect their details. An existing error may remain actionable even when the rebuild introduced none.
+Run the draw integrity query on the source and on the candidate with the same draw ID and context. The integrity query is available on the public `drawsGovernor`. Each finding carries a severity, issue type, fingerprint and applicable IDs. Compare findings by fingerprint and inspect their details. An existing error may remain actionable even when the rebuild introduced none.
 
 ```ts
 const before = drawsGovernor.getDrawInconsistencies({ drawDefinition: storedDraw });
@@ -50,12 +50,11 @@ const result = rebuildDrawDefinition(storedDraw);
 if (result.status === 'candidate' && !before.error) {
   const drawDefinition = result.drawDefinition;
   const after = drawsGovernor.getDrawInconsistencies({ drawDefinition });
-  const progress = drawsGovernor.getDrawCompleteness({ drawDefinition });
 
-  if (!after.error && !progress.error) {
+  if (!after.error) {
     const existing = new Set(before.inconsistencies?.map((issue) => issue.fingerprint));
     const introduced = after.inconsistencies?.filter((issue) => !existing.has(issue.fingerprint)) ?? [];
-    console.log(after.valid, introduced, progress.completeness?.unplayedMatchUpCount);
+    console.log(after.valid, introduced);
   }
 }
 ```

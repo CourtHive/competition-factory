@@ -55,10 +55,6 @@
     "addExtension": {
       "param:index": 1
     },
-    "addGoesTo": {
-      "param:index": 1,
-      "ret:index": 8
-    },
     "addMatchUpOfficial": {
       "ret:keys": 1
     },
@@ -447,10 +443,6 @@
       "ret:index": 4,
       "ret:keys": 1
     },
-    "generateDrawStructuresAndLinks": {
-      "param:index": 2,
-      "param:keys": 1
-    },
     "generateDrawTypeAndModifyDrawDefinition": {
       "param:index": 1,
       "ret:index": 8
@@ -585,9 +577,6 @@
     "getDraftState": {
       "ret:keys": 7
     },
-    "getDrawCompleteness": {
-      "ret:keys": 1
-    },
     "getDrawData": {
       "param:index": 2,
       "ret:index": 2
@@ -600,9 +589,6 @@
       "param:index": 3
     },
     "getDrawInconsistencies": {
-      "ret:index": 1
-    },
-    "getDrawStructures": {
       "ret:index": 1
     },
     "getDualIssues": {
@@ -1350,9 +1336,6 @@
     },
     "validateMatchUpScore": {
       "param:keys": 1
-    },
-    "validatePlayoffGroups": {
-      "ret:index": 1
     },
     "validateScheduleScenario": {
       "param:index": 1,

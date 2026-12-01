@@ -62,14 +62,7 @@ const QUERIES = {
     scheduleGovernor: ['courtGridRows', 'matchUpScheduleLocked'],
   },
   draws: {
-    drawsGovernor: [
-      'getDrawTypeCoercion',
-      'getFeedInQualifyingPositions',
-      'getSeedingThresholds',
-      'getTally',
-      'getValidGroupSizes',
-      'validatePlayoffGroups',
-    ],
+    drawsGovernor: ['getFeedInQualifyingPositions', 'getSeedingThresholds', 'getTally', 'getValidGroupSizes'],
   },
   entries: {
     entriesGovernor: ['getEntryStatusOrdinals', 'getMaxEntryPosition'],
@@ -203,16 +196,37 @@ const DOMAINS = {
   matchUps: { governor: 'matchUpGovernor', names: ['validMatchUp', 'validMatchUps'] },
 };
 
+const extraTools: Record<string, string[]> = {
+  publishing: ['isVisiblyPublished'],
+  draws: ['getDrawTypeCoercion', 'validatePlayoffGroups'],
+};
+
 describe.each(Object.entries(DOMAINS))('tools.%s', (domain, { governor, names }) => {
   it('holds exactly its functions', () => {
     expect(Object.keys(tools[domain]).sort()).toEqual(
-      [...names, ...(domain === 'publishing' ? ['isVisiblyPublished'] : []), ...queriesOf(domain)].sort(),
+      [...names, ...(extraTools[domain] ?? []), ...queriesOf(domain)].sort(),
     );
   });
 
   it.each(names)(`%s is the ${governor} function`, (name) => {
     expect(tools[domain][name]).toBe(governors[governor][name]);
   });
+});
+
+it('keeps draw coercion and playoff validation available through tools.draws', () => {
+  expect(
+    tools.draws.getDrawTypeCoercion({
+      drawType: 'ROUND_ROBIN',
+      policyDefinitions: { draws: { drawTypeCoercion: { ROUND_ROBIN: false } } },
+    }),
+  ).toBe(false);
+  expect(
+    tools.draws.validatePlayoffGroups({
+      playoffGroups: [{ finishingPositions: [1] }, { finishingPositions: [2] }],
+      groupCount: 2,
+      groupSize: 4,
+    }),
+  ).toMatchObject({ valid: true });
 });
 
 describe('tools.publishing takes the instant as an input', () => {

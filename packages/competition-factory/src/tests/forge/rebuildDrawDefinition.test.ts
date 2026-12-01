@@ -1,3 +1,4 @@
+import { getDrawCompleteness } from '@Query/drawDefinition/getDrawCompleteness';
 import {
   sideOnlyRebuildInput,
   stripDrawRebuildEvidence,
@@ -251,7 +252,7 @@ it('infers an in-flight knockout from sides and verifies the result with the pub
   expect(drawsGovernor.getDrawInconsistencies({ drawDefinition: result.drawDefinition })).toMatchObject({
     valid: true,
   });
-  expect(drawsGovernor.getDrawCompleteness({ drawDefinition: result.drawDefinition })).toMatchObject({
+  expect(getDrawCompleteness({ drawDefinition: result.drawDefinition })).toMatchObject({
     complete: false,
   });
   const repeated = rebuildDrawDefinition(result.drawDefinition);

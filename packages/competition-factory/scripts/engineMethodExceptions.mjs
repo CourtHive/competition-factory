@@ -20,7 +20,6 @@ export const UNNAMESPACED = {
     'generateConsolationStructure',
     'generateDrawDefinition',
     'generateDrawMaticRound',
-    'generateDrawStructuresAndLinks',
     'generateDrawTypeAndModifyDrawDefinition',
     'generateQualifyingStructure',
     'generateSwissRound',

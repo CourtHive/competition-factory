@@ -41,8 +41,8 @@
         "line": 30
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": {
         "recordStorage": "migrateTournamentRecord (stores the edges; promoted.goesTo)",
@@ -731,8 +731,8 @@
         "line": 57
       },
       "governors": ["drawsGovernor", "generationGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/generateDrawStructuresAndLinks",
@@ -751,9 +751,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -855,8 +855,8 @@
         "line": 29
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/getDrawCompleteness",
@@ -871,9 +871,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -884,8 +884,8 @@
         "line": 69
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/scheduling/getDrawDefinitionTimeItem",
@@ -900,9 +900,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -913,8 +913,8 @@
         "line": 64
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getDrawStructures",
@@ -934,9 +934,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -947,8 +947,8 @@
         "line": 9
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.draws.getDrawTypeCoercion",
       "destination": "implementation/draws/getDrawTypeCoercion",
@@ -963,9 +963,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -1357,8 +1357,8 @@
         "line": 18
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/getPositionsPlayedOff",
@@ -1377,9 +1377,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -1663,8 +1663,8 @@
         "line": 22
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/hasLuckyRounds",
@@ -1679,9 +1679,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -2139,8 +2139,8 @@
         "line": 179
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/predictDrawCompetitiveBands",
@@ -2150,9 +2150,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -2829,8 +2829,8 @@
         "line": 25
       },
       "governors": ["drawsGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/draws/updateTeamLineUp",
@@ -2845,9 +2845,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {
@@ -3099,8 +3099,8 @@
         "line": 48
       },
       "governors": ["drawsGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.draws.validatePlayoffGroups",
       "destination": "implementation/draws/validatePlayoffGroups",
@@ -3110,9 +3110,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts checks the sync and async refusal with the record unchanged."
       }
     },
     {

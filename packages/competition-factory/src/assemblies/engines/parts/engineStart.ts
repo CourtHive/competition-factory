@@ -107,6 +107,17 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   engine.isAggregateFormat = () => removed('isAggregateFormat', ENGINE_ROUTE_REMOVED);
   engine.isValid = () => removed('isValid', ENGINE_ROUTE_REMOVED);
   engine.validateMatchUpFormat = () => removed('validateMatchUpFormat', ENGINE_ROUTE_REMOVED);
+  engine.addGoesTo = () => removed('addGoesTo', ENGINE_ROUTE_REMOVED);
+  engine.generateDrawStructuresAndLinks = () => removed('generateDrawStructuresAndLinks', ENGINE_ROUTE_REMOVED);
+  engine.getDrawCompleteness = () => removed('getDrawCompleteness', ENGINE_ROUTE_REMOVED);
+  engine.getDrawDefinitionTimeItem = () => removed('getDrawDefinitionTimeItem', ENGINE_ROUTE_REMOVED);
+  engine.getDrawStructures = () => removed('getDrawStructures', ENGINE_ROUTE_REMOVED);
+  engine.getDrawTypeCoercion = () => removed('getDrawTypeCoercion', ENGINE_ROUTE_REMOVED);
+  engine.getPositionsPlayedOff = () => removed('getPositionsPlayedOff', ENGINE_ROUTE_REMOVED);
+  engine.hasLuckyRounds = () => removed('hasLuckyRounds', ENGINE_ROUTE_REMOVED);
+  engine.predictDrawCompetitiveBands = () => removed('predictDrawCompetitiveBands', ENGINE_ROUTE_REMOVED);
+  engine.updateTeamLineUp = () => removed('updateTeamLineUp', ENGINE_ROUTE_REMOVED);
+  engine.validatePlayoffGroups = () => removed('validatePlayoffGroups', ENGINE_ROUTE_REMOVED);
   engine.applyDerivedRankings = () => removed('applyDerivedRankings', ENGINE_ROUTE_REMOVED);
   engine.getAwardPoints = () => removed('getAwardPoints', ENGINE_ROUTE_REMOVED);
   engine.isTournamentPublished = () => removed('isTournamentPublished', ENGINE_ROUTE_REMOVED);

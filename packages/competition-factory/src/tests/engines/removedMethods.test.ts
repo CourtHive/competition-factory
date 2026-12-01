@@ -42,6 +42,20 @@ function loaded() {
   };
 }
 
+const retiredDrawMethods = [
+  'addGoesTo',
+  'generateDrawStructuresAndLinks',
+  'getDrawCompleteness',
+  'getDrawDefinitionTimeItem',
+  'getDrawStructures',
+  'getDrawTypeCoercion',
+  'getPositionsPlayedOff',
+  'hasLuckyRounds',
+  'predictDrawCompetitiveBands',
+  'updateTeamLineUp',
+  'validatePlayoffGroups',
+] as const;
+
 const retiredScoreMethods = [
   'analyzeSequence',
   'createMatchUp',
@@ -67,6 +81,7 @@ const retiredGovernorMethods = [
   'isAggregateFormat',
   'isValid',
   'validateMatchUpFormat',
+  ...retiredDrawMethods,
   ...retiredScoreMethods,
   'addFinishingRounds',
   'applyDerivedRankings',
@@ -116,6 +131,18 @@ describe('the sync engine', () => {
     expect(governors.scoreGovernor.query).not.toHaveProperty('isValidMatchUpFormat');
     const params = { matchUpFormat: 'SET3-S:6/TB7' };
     expect(tournamentEngine.isValidMatchUpFormat(params)).toBe(true);
+  });
+
+  it.each(retiredDrawMethods)('omits %s from the retired draw governor placements', (method) => {
+    for (const receiver of [
+      governors.drawsGovernor,
+      governors.drawsGovernor.query,
+      governors.drawsGovernor.mutate,
+      governors.queryGovernor,
+      governors.generationGovernor,
+    ]) {
+      expect(receiver).not.toHaveProperty(method);
+    }
   });
 
   it('omits the retired governor exports', () => {

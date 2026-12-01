@@ -240,10 +240,6 @@ const CONFIRMED: Record<string, Case[]> = {
     level: 1,
   })),
   getCheckedInParticipantIds: one(() => ({ matchUp: clone(final) })),
-  getDrawTypeCoercion: one(() => ({
-    policyDefinitions: { draws: { drawTypeCoercion: { [ROUND_ROBIN]: false } } },
-    drawType: ROUND_ROBIN,
-  })),
   getDualIssues: one(() => ({ matchUp: clone(dual) }), 'a hydrated dual from the loaded record'),
   getEntryStatusOrdinals: one(() => ({ entries: clone(eliminationEvent.entries) })),
   getFeedInQualifyingPositions: one(() => ({ drawSize: 32 })),
@@ -312,11 +308,6 @@ const CONFIRMED: Record<string, Case[]> = {
     entityType: 'certification',
     fromStatus: 'ACTIVE',
     toStatus: 'SUSPENDED',
-  })),
-  validatePlayoffGroups: one(() => ({
-    playoffGroups: [{ finishingPositions: [1] }, { finishingPositions: [2] }],
-    groupCount: 2,
-    groupSize: 4,
   })),
   validateScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   validateSeason: one(() => ({ season: SEASON() })),

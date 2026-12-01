@@ -7,7 +7,7 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 91,
+  "candidates": 89,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
@@ -23,7 +23,6 @@
     "generateRankingList",
     "getAwardProfile",
     "getCheckedInParticipantIds",
-    "getDrawTypeCoercion",
     "getDualIssues",
     "getEntryStatusOrdinals",
     "getFeedInQualifyingPositions",
@@ -58,7 +57,6 @@
     "runValidationPipeline",
     "tieFormatGenderValidityCheck",
     "validateOfficiatingStatusTransition",
-    "validatePlayoffGroups",
     "validateScore",
     "validateSeason",
     "validateStatusTransition"
@@ -233,7 +231,6 @@
     "generateRankingList": "tools.rankings.generateRankingList",
     "getAwardProfile": "tools.rankings.getAwardProfile",
     "getCheckedInParticipantIds": "tools.matchUps.getCheckedInParticipantIds",
-    "getDrawTypeCoercion": "tools.draws.getDrawTypeCoercion",
     "getDualIssues": "tools.matchUps.getDualIssues",
     "getEntryStatusOrdinals": "tools.entries.getEntryStatusOrdinals",
     "getFeedInQualifyingPositions": "tools.draws.getFeedInQualifyingPositions",
@@ -267,7 +264,6 @@
     "runValidationPipeline": "availability.runValidationPipeline",
     "tieFormatGenderValidityCheck": "tools.formats.tieFormatGenderValidityCheck",
     "validateOfficiatingStatusTransition": "tools.officiating.validateOfficiatingStatusTransition",
-    "validatePlayoffGroups": "tools.draws.validatePlayoffGroups",
     "validateScore": "tools.scoring.validateScore",
     "validateSeason": "tools.seasons.validateSeason",
     "validateStatusTransition": "tools.sanctioning.validateStatusTransition"

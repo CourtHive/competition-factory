@@ -8,33 +8,36 @@ Use [the supported storage, ingest, draw-addition and read-projection routes](/d
 
 #### drawsGovernor
 
-| Old call                                       | Replacement                         | Notes                                                                                          |
-| ---------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `drawsGovernor.addGoesTo`                      | Several routes                      | See [the supported routes](/docs/implementation/records/addGoesTo#supported-migration-routes). |
-| `drawsGovernor.generateDrawStructuresAndLinks` | None                                | See [its reference](/docs/implementation/draws/generateDrawStructuresAndLinks).                |
-| `drawsGovernor.getDrawCompleteness`            | None                                | See [its reference](/docs/implementation/draws/getDrawCompleteness).                           |
-| `drawsGovernor.getDrawDefinitionTimeItem`      | None                                | See [its reference](/docs/implementation/scheduling/getDrawDefinitionTimeItem).                |
-| `drawsGovernor.getDrawStructures`              | None                                | See [its reference](/docs/implementation/records/getDrawStructures).                           |
-| `drawsGovernor.getDrawTypeCoercion`            | `tools.draws.getDrawTypeCoercion`   | The same params object.                                                                        |
-| `drawsGovernor.getPositionsPlayedOff`          | None                                | See [its reference](/docs/implementation/draws/getPositionsPlayedOff).                         |
-| `drawsGovernor.hasLuckyRounds`                 | None                                | See [its reference](/docs/implementation/draws/hasLuckyRounds).                                |
-| `drawsGovernor.isAdHocType`                    | `tools.draws.isAdHocType`           | Positional arguments: call it directly, not through an engine.                                 |
-| `drawsGovernor.isLadder`                       | `tools.draws.isLadder`              | Positional arguments: call it directly, not through an engine.                                 |
-| `drawsGovernor.predictDrawCompetitiveBands`    | None                                | See [its reference](/docs/implementation/draws/predictDrawCompetitiveBands).                   |
-| `drawsGovernor.updateTeamLineUp`               | None                                | See [its reference](/docs/implementation/draws/updateTeamLineUp).                              |
-| `drawsGovernor.validatePlayoffGroups`          | `tools.draws.validatePlayoffGroups` | The same params object.                                                                        |
+| Old call                    | Replacement               | Notes                                                          |
+| --------------------------- | ------------------------- | -------------------------------------------------------------- |
+| `drawsGovernor.isAdHocType` | `tools.draws.isAdHocType` | Positional arguments: call it directly, not through an engine. |
+| `drawsGovernor.isLadder`    | `tools.draws.isLadder`    | Positional arguments: call it directly, not through an engine. |
 
 <!-- end generated governor table -->
+
+The following former governor placements return `ERR_METHOD_REMOVED` when called through an engine.
+
+| Retired placements                                                                                  | Supported replacement                                                                                                   |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `drawsGovernor.addGoesTo`, `queryGovernor.addGoesTo`                                                | [Storage, ingest, draw creation and read projection](/docs/implementation/records/addGoesTo#supported-migration-routes) |
+| `drawsGovernor.generateDrawStructuresAndLinks`, `generationGovernor.generateDrawStructuresAndLinks` | None                                                                                                                    |
+| `drawsGovernor.getDrawCompleteness`, `queryGovernor.getDrawCompleteness`                            | None                                                                                                                    |
+| `drawsGovernor.getDrawDefinitionTimeItem`, `queryGovernor.getDrawDefinitionTimeItem`                | None                                                                                                                    |
+| `drawsGovernor.getDrawStructures`, `queryGovernor.getDrawStructures`                                | None                                                                                                                    |
+| `drawsGovernor.getDrawTypeCoercion`, `queryGovernor.getDrawTypeCoercion`                            | `tools.draws.getDrawTypeCoercion`                                                                                       |
+| `drawsGovernor.getPositionsPlayedOff`, `queryGovernor.getPositionsPlayedOff`                        | None                                                                                                                    |
+| `drawsGovernor.hasLuckyRounds`, `queryGovernor.hasLuckyRounds`                                      | None                                                                                                                    |
+| `drawsGovernor.predictDrawCompetitiveBands`, `queryGovernor.predictDrawCompetitiveBands`            | None                                                                                                                    |
+| `drawsGovernor.updateTeamLineUp`                                                                    | None                                                                                                                    |
+| `drawsGovernor.validatePlayoffGroups`, `queryGovernor.validatePlayoffGroups`                        | `tools.draws.validatePlayoffGroups`                                                                                     |
 
 <!-- part: generationGovernor -->
 
+<!-- end generated governor table -->
+
 #### generationGovernor
 
-| Old call                                            | Replacement | Notes                                                                           |
-| --------------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `generationGovernor.generateDrawStructuresAndLinks` | None        | See [its reference](/docs/implementation/draws/generateDrawStructuresAndLinks). |
-
-<!-- end generated governor table -->
+The `generationGovernor.generateDrawStructuresAndLinks` route retired in 8.0.0 without a public replacement.
 
 <!-- part: swaps -->
 
