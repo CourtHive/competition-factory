@@ -1608,8 +1608,6 @@ getDrawInconsistencies
 getDrawParticipantRepresentativeIds
 getDrawTypeCoercion
 getDualIssues
-getEffectiveRegistrationProfile
-getEligibleEvents
 getEligibleTiers
 getEligibleVoluntaryConsolationParticipants
 getEntriesAndSeedsCount
@@ -1621,10 +1619,8 @@ getEvaluationSummary
 getEvaluationTemplate
 getEvaluations
 getEvent
-getEventCompleteness
 getEventData
 getEventDateIssues
-getEventEntryFees
 getEventEntrySpace
 getEventInconsistencies
 getEventMatchUpFormatTiming
@@ -1663,7 +1659,6 @@ getMatchUpFormatTimingUpdate
 getMatchUpFormatVariance
 getMatchUpOfficialConflicts
 getMatchUpParticipantIds
-getMatchUpRatingDelta
 getMatchUpReadiness
 getMatchUpScheduleBounds
 getMatchUpScheduleDetails
@@ -1701,7 +1696,6 @@ getParticipantSchedules
 getParticipantSignInStatus
 getParticipantSignedInOnDate
 getParticipantStats
-getParticipantTimeItem
 getParticipants
 getParticipantsRest
 getParticipantsStillSignedInOnDate
@@ -1712,8 +1706,6 @@ getPolicyDefinitions
 getPositionAssignments
 getPracticeRegistrations
 getPredictiveAccuracy
-getPresenceExpectation
-getPresenceRules
 getProfileRounds
 getProvider
 getPublishState
@@ -1983,7 +1975,6 @@ positionActionConstants
 positionActions
 positionTargets
 practiceGovernor
-predictMatchUpCompetitiveBands
 preserveNoticeIdentity
 proAutoSchedule
 proColumnResolve
@@ -2068,7 +2059,6 @@ removePolicy
 removePracticeRegistration
 removeRatings
 removeRoundMatchUps
-removeScaleValues
 removeScheduleScenario
 removeSeededParticipant
 removeSeeding
@@ -2295,16 +2285,13 @@ utilities
 validMatchUp
 validMatchUpStatuses
 validMatchUps
-validateCategory
 validateCertification
 validateDateAvailability
-validateLineUp
 validateMCPMatch
 validateMatchUpFormat
 validateMatchUpScore
 validateOfficiatingStatusTransition
 validatePlayoffGroups
-validatePresenceAttribution
 validateProposal
 validateScheduleScenario
 validateSchedulingProfile
