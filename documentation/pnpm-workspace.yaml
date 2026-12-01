@@ -38,6 +38,8 @@ minimumReleaseAgeExclude:
 #   reason as the root workspace: an unbounded range floats to nanoid v6,
 #   which postcss cannot consume.
 overrides:
+  # GHSA-ghv9-86vm-4v8m, pulled in by ESLint.
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
   image-size: '^2.0.4'
   nanoid: '^3.3.17'
   serialize-javascript: '^7.0.5'
