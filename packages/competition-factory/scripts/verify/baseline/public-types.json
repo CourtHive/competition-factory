@@ -348,7 +348,7 @@
       "ret:keys": 1
     },
     "dryRun": {
-      "param:index": 5,
+      "param:index": 4,
       "ret:keys": 2
     },
     "enableCourts": {
@@ -356,10 +356,6 @@
     },
     "enableVenues": {
       "param:index": 1
-    },
-    "enrichPointHistory": {
-      "param:keys": 1,
-      "ret:index": 1
     },
     "EvaluatorRegistry": {
       "fallback": 1
@@ -372,7 +368,7 @@
       "param:index": 1
     },
     "executionQueue": {
-      "param:index": 5
+      "param:index": 4
     },
     "explain": {
       "ret:keys": 2
@@ -795,9 +791,6 @@
     "getPublishState": {
       "ret:keys": 1
     },
-    "getQuickStats": {
-      "param:index": 1
-    },
     "getRegistrationProfile": {
       "ret:keys": 1
     },
@@ -927,10 +920,6 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "groupByMatch": {
-      "param:index": 1,
-      "ret:index": 1
-    },
     "groupConflictsBySeverity": {
       "fallback": 1
     },
@@ -1045,14 +1034,8 @@
     "parse": {
       "ret:index": 1
     },
-    "parseCSV": {
-      "ret:index": 1
-    },
     "parseMatchUpFormat": {
       "ret:index": 1
-    },
-    "parseMCPPoint": {
-      "param:index": 1
     },
     "participantScheduledMatchUps": {
       "param:index": 1
@@ -1365,14 +1348,8 @@
     "validateDateAvailability": {
       "fallback": 1
     },
-    "validateMatchUp": {
-      "ret:keys": 1
-    },
     "validateMatchUpScore": {
       "param:keys": 1
-    },
-    "validateMCPMatch": {
-      "param:index": 1
     },
     "validatePlayoffGroups": {
       "ret:index": 1

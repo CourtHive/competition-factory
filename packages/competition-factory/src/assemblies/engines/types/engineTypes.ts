@@ -200,6 +200,24 @@ type RemovedEngineMethodNames =
   | 'outcomePipeline'
   | 'getOutcomePipeline'
   | 'addFinishingRounds'
+  | 'analyzeSequence'
+  | 'createMatchUp'
+  | 'deduceMatchUpFormat'
+  | 'enrichPointHistory'
+  | 'exportMatchUpJSON'
+  | 'getQuickStats'
+  | 'getSetScoreString'
+  | 'groupByMatch'
+  | 'inferServeSide'
+  | 'mcpValidator'
+  | 'parseCSV'
+  | 'parseMCPPoint'
+  | 'pbpValidator'
+  | 'resolvePointValue'
+  | 'shotParser'
+  | 'shotSplitter'
+  | 'validateMCPMatch'
+  | 'validateMatchUp'
   | 'applyDerivedRankings'
   | 'getAwardPoints'
   | 'isTournamentPublished'
@@ -229,6 +247,42 @@ export type FactoryEngineTyped = MethodSignatures &
     setMatchUpState(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
     addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.analyzeSequence`. Returns `METHOD_REMOVED`. */
+    analyzeSequence(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    createMatchUp(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.deduceMatchUpFormat`. Returns `METHOD_REMOVED`. */
+    deduceMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.enrichPointHistory`. Returns `METHOD_REMOVED`. */
+    enrichPointHistory(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.exportMatchUpJSON`. Returns `METHOD_REMOVED`. */
+    exportMatchUpJSON(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getQuickStats`. Returns `METHOD_REMOVED`. */
+    getQuickStats(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getSetScoreString`. Returns `METHOD_REMOVED`. */
+    getSetScoreString(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.groupByMatch`. Returns `METHOD_REMOVED`. */
+    groupByMatch(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.inferServeSide`. Returns `METHOD_REMOVED`. */
+    inferServeSide(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.mcpValidator`. Returns `METHOD_REMOVED`. */
+    mcpValidator(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.parseCSV`. Returns `METHOD_REMOVED`. */
+    parseCSV(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.parseMCPPoint`. Returns `METHOD_REMOVED`. */
+    parseMCPPoint(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.pbpValidator`. Returns `METHOD_REMOVED`. */
+    pbpValidator(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.resolvePointValue`. Returns `METHOD_REMOVED`. */
+    resolvePointValue(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.shotParser`. Returns `METHOD_REMOVED`. */
+    shotParser(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.shotSplitter`. Returns `METHOD_REMOVED`. */
+    shotSplitter(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.validateMCPMatch`. Returns `METHOD_REMOVED`. */
+    validateMCPMatch(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    validateMatchUp(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.deriveRankingList`. Returns `METHOD_REMOVED`. */
     applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */

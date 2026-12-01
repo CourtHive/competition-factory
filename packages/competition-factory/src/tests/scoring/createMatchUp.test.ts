@@ -2,7 +2,7 @@
  * v4.0 Tests - createMatchUp
  */
 
-import { createMatchUp } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import type { MatchUp } from '@Types/scoring/types';
 import { describe, test, expect } from 'vitest';
 

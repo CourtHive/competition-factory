@@ -1,6 +1,7 @@
 import { validateCollectionDefinition } from '@Validators/validateCollectionDefinition';
 import { defined } from '@Tests/helpers/defined';
-import { addPoint, createMatchUp, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import * as matchUpFormatCode from '@Assemblies/governors/matchUpFormatGovernor';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

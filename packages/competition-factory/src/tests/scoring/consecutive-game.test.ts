@@ -5,7 +5,8 @@
  * When the opponent scores, the winning streak resets.
  */
 
-import { createMatchUp, addPoint, getScore, getScoreboard } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore, getScoreboard } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, test, expect } from 'vitest';
 
 // constants

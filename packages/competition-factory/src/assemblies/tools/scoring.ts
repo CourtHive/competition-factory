@@ -1,14 +1,7 @@
 /**
- * Scoring functions: stateless, positional, no engine. Score validators, readers of a scoring-engine
- * matchUp state, and point and statistics parsers. Their home is `tools.scoring`, the planned `scoring` package. They are
- * also exported by `scoreGovernor`, which mounts them on engines that cannot call them correctly; that placement goes
- * at 8.0.0.
- *
- * Below them, the score governor's stateless queries that take one params object (confirmed stateless by the
- * statelessGovernorTools test): set and score readers, score repair and entry, and the point-by-point
- * and MCP validators. `scoreGovernor` keeps them in 7.x and their engine routes are unchanged. The governor's
- * `parseScoreString` is not among them: `tools.scoring.parseScoreString` is the positional, strict-capable reader whose
- * default answers as the governor's does.
+ * Stateless scoring functions. Call the validators, match state readers, and point and statistics parsers here.
+ * The parsers retain their positional arguments. MCP and point-by-point validators take a single params object.
+ * The tools parseScoreString is the strict-capable positional reader.
  */
 export { calculateMatchStatistics, enrichPointHistory, getQuickStats } from '@Scoring/statistics/standalone';
 export { validateSetScore, validateMatchUpScore } from '@Scoring/analysis/validateMatchUpScore';
@@ -36,7 +29,7 @@ export {
   shotParser,
 } from '@Scoring/replay/mcpParser';
 
-// params-object queries, also scoreGovernor
+// Queries that accept a params object
 export {
   getMaxSetScore,
   getSetComplement,

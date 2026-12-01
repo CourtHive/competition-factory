@@ -141,8 +141,8 @@
         "line": 254
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.analyzeSequence",
       "destination": "implementation/scoring/analyzeSequence",
@@ -152,9 +152,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -491,8 +491,8 @@
         "line": 22
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/scoring/createMatchUp",
@@ -502,9 +502,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -515,8 +515,8 @@
         "line": 18
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.deduceMatchUpFormat",
       "destination": "implementation/scoring/deduceMatchUpFormat",
@@ -526,9 +526,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -587,8 +587,8 @@
         "line": 84
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.enrichPointHistory",
       "destination": "implementation/scoring/enrichPointHistory",
@@ -598,9 +598,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -611,8 +611,8 @@
         "line": 722
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.exportMatchUpJSON",
       "destination": "implementation/scoring/exportMatchUpJSON",
@@ -622,9 +622,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1472,8 +1472,8 @@
         "line": 125
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.getQuickStats",
       "destination": "implementation/scoring/getQuickStats",
@@ -1483,9 +1483,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1562,8 +1562,8 @@
         "line": 188
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.getSetScoreString",
       "destination": "implementation/scoring/getSetScoreString",
@@ -1573,9 +1573,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1615,8 +1615,8 @@
         "line": 702
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.groupByMatch",
       "destination": "implementation/scoring/groupByMatch",
@@ -1626,9 +1626,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -1716,8 +1716,8 @@
         "line": 26
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.inferServeSide",
       "destination": "implementation/scoring/inferServeSide",
@@ -1918,8 +1918,8 @@
         "line": 621
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.mcpValidator",
       "destination": "implementation/scoring/mcpValidator",
@@ -1929,9 +1929,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2038,8 +2038,8 @@
         "line": 671
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.parseCSV",
       "destination": "implementation/scoring/parseCSV",
@@ -2049,9 +2049,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2062,8 +2062,8 @@
         "line": 544
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.parseMCPPoint",
       "destination": "implementation/scoring/parseMCPPoint",
@@ -2073,9 +2073,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2115,8 +2115,8 @@
         "line": 64
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.pbpValidator",
       "destination": "implementation/scoring/pbpValidator",
@@ -2126,9 +2126,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2509,8 +2509,8 @@
         "line": 15
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.resolvePointValue",
       "destination": "implementation/scoring/resolvePointValue",
@@ -2520,9 +2520,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2605,8 +2605,8 @@
         "line": 338
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.shotParser",
       "destination": "implementation/scoring/shotParser",
@@ -2616,9 +2616,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -2629,8 +2629,8 @@
         "line": 173
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.shotSplitter",
       "destination": "implementation/scoring/shotSplitter",
@@ -2640,9 +2640,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -3027,8 +3027,8 @@
         "line": 369
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.scoring.validateMCPMatch",
       "destination": "implementation/scoring/validateMCPMatch",
@@ -3038,9 +3038,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {
@@ -3051,8 +3051,8 @@
         "line": 56
       },
       "governors": ["scoreGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/scoring/validateMatchUp",
@@ -3062,9 +3062,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers direct and queued refusals on sync and async engines."
       }
     },
     {

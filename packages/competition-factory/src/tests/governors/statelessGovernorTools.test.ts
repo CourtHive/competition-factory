@@ -30,8 +30,7 @@ import { ADVANCE_TOP_N } from '@Constants/seasonConstants';
  * with a realistic record loaded (the input taken from that record where it has one, so a function that started reading
  * the record would see something), and directly as the governor function. Each confirmed tool has at least one input
  * that is answered, not refused. The inputs name no state (no ids, no record objects): what the engine resolves from an
- * id is state by definition. One normalisation: mcpValidator's `createdAt` and `timestamp`, which its replay takes from
- * the wall clock; every other tool answers identically, field for field.
+ * id is state by definition.
  *
  * NEEDS-STATE is shown, not asserted: its input is answered differently, or refused, without the record. That includes
  * a tool which answers from its input when an optional input is passed and otherwise reads the record the engine
@@ -48,8 +47,7 @@ import { ADVANCE_TOP_N } from '@Constants/seasonConstants';
  */
 
 type Params = Record<string, any>;
-/** `normalise` names fields whose values are replaced before comparing: only fields a call cannot reproduce */
-type Case = { label: string; params: () => Params; normalise?: string[] };
+type Case = { label: string; params: () => Params };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // the loaded record: elimination with seeds, round robin, a TEAM event, venues, all completed; ladder and presence policy
@@ -202,14 +200,6 @@ const availability = () => {
   return engine;
 };
 
-// MCP charting data: one point, enough for the replay to run
-const MCP_HEADERS = 'match_id,Pt,Set1,Set2,Gm1,Gm2,Pts,Svr,Ret,1st,2nd,PtWinner,isAce,isDouble,isUnforced,isForced';
-const MCP_CSV = [
-  `${MCP_HEADERS},isRallyWinner,rallyCount`,
-  '20200101-M-Test-F-One-Two,1,,,0,0,0-0,1,2,4f1*,,1,FALSE,FALSE,FALSE,FALSE,TRUE,2',
-].join('\n');
-
-const WALL_CLOCK = ['createdAt', 'timestamp'];
 const one = (params: () => Params, label = 'representative input'): Case[] => [{ label, params }];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -291,7 +281,6 @@ const CONFIRMED: Record<string, Case[]> = {
     matchUp: { matchUpId: 'locked', schedule: { scheduledDate: '2026-06-15', lock: { lockedBy: 'referee' } } },
   })),
   // the replay stamps each point and the matchUp with the wall clock
-  mcpValidator: [{ label: 'one charted point', params: () => ({ csvData: MCP_CSV }), normalise: WALL_CLOCK }],
   parseScoreString: one(() => ({ scoreString: '6-3 7-6(4)' })),
   participantScaleItem: one(() => ({
     participant: rated(),
@@ -303,7 +292,6 @@ const CONFIRMED: Record<string, Case[]> = {
       schedule: { scheduledDate: '2026-06-15', scheduledTime: `${10 + i}:00` },
     })),
   })),
-  pbpValidator: one(() => ({ points: '0'.repeat(24) })),
   planNextPeriod: one(() => ({
     season: SEASON(),
     periodId: firstPeriodId,
@@ -405,26 +393,14 @@ const engine = tournamentEngine as any;
 const governorFunction = (name: string) =>
   Object.values(governors as Record<string, any>).find((governor) => typeof governor?.[name] === 'function')[name];
 
-function threeWays(name: string, params: () => Params, normalise: string[] = []) {
+function threeWays(name: string, params: () => Params) {
   engine.reset();
   const unloaded = settle(() => engine[name](params()));
   engine.setState(tournamentRecord);
   const loaded = settle(() => engine[name](params()));
   engine.reset();
   const direct = settle(() => governorFunction(name)(params()));
-  const normalised = (outcome: Outcome) => (normalise.length ? replaceFields(outcome, normalise) : outcome);
-  return { unloaded: normalised(unloaded), loaded: normalised(loaded), direct: normalised(direct) };
-}
-
-function replaceFields(value: any, fields: string[]): any {
-  if (Array.isArray(value)) return value.map((item) => replaceFields(item, fields));
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      fields.includes(key) ? '<normalised>' : replaceFields(item, fields),
-    ]),
-  );
+  return { unloaded, loaded, direct };
 }
 
 const confirmed: string[] = ratchet.confirmed;
@@ -463,8 +439,8 @@ describe('the ratchet list', () => {
 describe('a confirmed tool answers from its input alone', () => {
   it.each(confirmed)('%s', (name) => {
     let answered = 0;
-    for (const { label, params, normalise } of CONFIRMED[name]) {
-      const { unloaded, loaded, direct } = threeWays(name, params, normalise);
+    for (const { label, params } of CONFIRMED[name]) {
+      const { unloaded, loaded, direct } = threeWays(name, params);
       expect(unloaded, `${label}: engine without a record vs direct`).toEqual(direct);
       expect(loaded, `${label}: engine with a record vs direct`).toEqual(direct);
       if (!isRefusal(direct)) answered += 1;

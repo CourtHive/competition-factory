@@ -21,11 +21,10 @@ export type { GetScoreOptions } from '@Scoring/v1/getScore';
 export { getScoreboard } from '@Scoring/v1/getScoreboard';
 export { getWinner } from '@Scoring/v1/getWinner';
 export { isComplete } from '@Scoring/v1/isComplete';
-export { deduceMatchUpFormat } from '@Helpers/matchUpFormatCode/deduceMatchUpFormat';
 export { getEpisodes } from '@Scoring/v1/getEpisodes';
 
 // Statistics
-export { calculateMatchStatistics, enrichPointHistory, getQuickStats } from '@Scoring/statistics/standalone';
+export { calculateMatchStatistics } from '@Scoring/statistics/standalone';
 export { toStatObjects } from '@Scoring/statistics/toStatObjects';
 export type {
   CalculatedStat,

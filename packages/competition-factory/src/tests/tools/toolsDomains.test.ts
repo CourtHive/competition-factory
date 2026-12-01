@@ -40,8 +40,6 @@ const QUERIES = {
       'getSetComplement',
       'getTiebreakComplement',
       'keyValueScore',
-      'mcpValidator',
-      'pbpValidator',
       'repairScore',
       'retainScoreForFormat',
       'validateScore',
@@ -98,31 +96,36 @@ const queriesOf = (domain: string): string[] => Object.values(QUERIES[domain] ??
 
 const GOVERNOR_SCORING = [
   'addPoint',
-  'analyzeSequence',
   'calculateMatchStatistics',
   'calculatePointsTo',
+  'getEpisodes',
+  'getScore',
+  'getScoreboard',
+  'getWinner',
+  'isComplete',
+  'pointParser',
+  'toStatObjects',
+  'validateMatchUpScore',
+  'validateSetScore',
+];
+
+const RETIRED_SCORING_TOOLS = [
+  'analyzeSequence',
   'deduceMatchUpFormat',
   'enrichPointHistory',
   'exportMatchUpJSON',
-  'getEpisodes',
   'getQuickStats',
-  'getScore',
-  'getScoreboard',
   'getSetScoreString',
-  'getWinner',
   'groupByMatch',
   'inferServeSide',
-  'isComplete',
+  'mcpValidator',
   'parseCSV',
   'parseMCPPoint',
-  'pointParser',
+  'pbpValidator',
   'resolvePointValue',
   'shotParser',
   'shotSplitter',
-  'toStatObjects',
   'validateMCPMatch',
-  'validateMatchUpScore',
-  'validateSetScore',
 ];
 
 describe('tools.formats', () => {
@@ -169,8 +172,12 @@ describe('tools.formats', () => {
 describe('tools.scoring', () => {
   it('holds exactly the scoring functions', () => {
     expect(Object.keys(tools.scoring).sort()).toEqual(
-      [...GOVERNOR_SCORING, ...queriesOf('scoring'), 'parseScoreString'].sort(),
+      [...GOVERNOR_SCORING, ...RETIRED_SCORING_TOOLS, ...queriesOf('scoring'), 'parseScoreString'].sort(),
     );
+  });
+
+  it.each(RETIRED_SCORING_TOOLS)('%s stays callable on tools.scoring', (name) => {
+    expect(typeof tools.scoring[name]).toBe('function');
   });
 
   it.each(GOVERNOR_SCORING)('%s is the score governor function', (name) => {

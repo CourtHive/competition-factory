@@ -42,7 +42,29 @@ function loaded() {
   };
 }
 
+const retiredScoreMethods = [
+  'analyzeSequence',
+  'createMatchUp',
+  'deduceMatchUpFormat',
+  'enrichPointHistory',
+  'exportMatchUpJSON',
+  'getQuickStats',
+  'getSetScoreString',
+  'groupByMatch',
+  'inferServeSide',
+  'mcpValidator',
+  'parseCSV',
+  'parseMCPPoint',
+  'pbpValidator',
+  'resolvePointValue',
+  'shotParser',
+  'shotSplitter',
+  'validateMCPMatch',
+  'validateMatchUp',
+] as const;
+
 const retiredGovernorMethods = [
+  ...retiredScoreMethods,
   'addFinishingRounds',
   'applyDerivedRankings',
   'getAwardPoints',
@@ -75,6 +97,12 @@ describe('the sync engine', () => {
     expect(result).toMatchObject(removal(method));
     expect(result.context.migration).toContain('#engine-and-governor-routes');
     expect(unchanged()).toBe(true);
+  });
+
+  it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
+    for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.mutate, governors.scoreGovernor.query]) {
+      expect(receiver).not.toHaveProperty(method);
+    }
   });
 
   it('omits the retired governor exports', () => {
