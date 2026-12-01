@@ -79,10 +79,7 @@ export const BASE_REMOVED_METHODS = [
   ...REMOVED_GOVERNOR_METHODS,
 ] as const;
 
-export const REMOVED_METHOD_MIGRATIONS = new Map<string, string>([
-  ...REMOVED_ENGINE_METHODS.map((method) => [method, OUTCOME_PIPELINE_REMOVED] as const),
-  ...REMOVED_GOVERNOR_METHODS.map((method) => [method, ENGINE_ROUTE_REMOVED] as const),
-]);
+export const removedGovernorMethods = new Set<string>(REMOVED_GOVERNOR_METHODS);
 
 export type MethodRemovedResult = {
   error: ErrorType;
@@ -108,6 +105,6 @@ export function removedMethodResult(method: string): MethodRemovedResult | undef
   if (method === 'todsAvailabilityToBlocks' || method === 'dateAvailabilityToBlocks')
     return availabilityMethodRemoved(method);
   if (method === 'schemaWriteMode' || method === 'getSchemaWriteMode') return schemaWriteModeRemoved(method);
-  const migration = REMOVED_METHOD_MIGRATIONS.get(method);
-  return migration ? methodRemoved(method, undefined, migration) : undefined;
+  if ((REMOVED_ENGINE_METHODS as readonly string[]).includes(method)) return methodRemoved(method);
+  return removedGovernorMethods.has(method) ? methodRemoved(method, undefined, ENGINE_ROUTE_REMOVED) : undefined;
 }
