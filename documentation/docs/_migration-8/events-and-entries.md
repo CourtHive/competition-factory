@@ -32,3 +32,10 @@
 | `eventGovernor.validateCategory`     | None        | See [its reference](/docs/implementation/validation/validateCategory).  |
 
 <!-- end generated governor table -->
+
+#### Event routes retired in 8.0.0
+
+- `eventGovernor.getEligibleEvents` and `queryGovernor.getEligibleEvents` retired. The [entry eligibility guide](/docs/concepts/events/entry-eligibility) shows how to check each event with the supported `getParticipantEligibility` query.
+- `eventGovernor.getEventCompleteness` and `queryGovernor.getEventCompleteness` retired without a public replacement.
+- `eventGovernor.removeScaleValues` retired without a public replacement.
+- `eventGovernor.validateCategory` retired without a public replacement. Factory continues to validate categories internally.

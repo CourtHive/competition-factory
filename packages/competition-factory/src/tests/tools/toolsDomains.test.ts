@@ -48,16 +48,13 @@ const QUERIES = {
   matchUps: {
     matchUpGovernor: [
       'analyzeMatchUp',
-      'calculateMatchUpMargin',
       'filterMatchUps',
       'getCheckedInParticipantIds',
       'getDualIssues',
       'getHomeParticipantId',
       'getMatchUpCheckInState',
-      'getMatchUpType',
       'getMatchUpUpset',
       'getRoundMatchUps',
-      'participantScheduledMatchUps',
     ],
     scheduleGovernor: ['courtGridRows', 'matchUpScheduleLocked'],
   },
@@ -70,7 +67,7 @@ const QUERIES = {
   },
   rankings: {
     rankingGovernor: ['generateRankingList', 'getAwardProfile'],
-    participantGovernor: ['getScaleValues', 'participantScaleItem'],
+    participantGovernor: ['participantScaleItem'],
   },
   seasons: {
     seasonGovernor: [
@@ -191,12 +188,20 @@ const DOMAINS = {
     governor: 'publishingGovernor',
     names: ['getRoundVisibilityState', 'isEmbargoed'],
   },
-  entries: { governor: 'entriesGovernor', names: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'] },
+  entries: { governor: 'entriesGovernor', names: [] },
   draws: { governor: 'drawsGovernor', names: ['isAdHocType', 'isLadder'] },
-  matchUps: { governor: 'matchUpGovernor', names: ['validMatchUp', 'validMatchUps'] },
+  matchUps: { governor: 'matchUpGovernor', names: [] },
 };
 
 const extraTools: Record<string, string[]> = {
+  entries: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'],
+  matchUps: [
+    'calculateMatchUpMargin',
+    'getMatchUpType',
+    'participantScheduledMatchUps',
+    'validMatchUp',
+    'validMatchUps',
+  ],
   publishing: ['isVisiblyPublished'],
   draws: ['getDrawTypeCoercion', 'validatePlayoffGroups'],
 };
@@ -267,6 +272,7 @@ describe('tools.rankings', () => {
         'getQualityWinPoints',
         'isAwardInWindow',
         'rollingPeriodDaysFrom',
+        'getScaleValues',
         ...queriesOf('rankings'),
       ].sort(),
     );

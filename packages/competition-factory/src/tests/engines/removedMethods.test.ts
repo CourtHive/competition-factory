@@ -1,4 +1,5 @@
-import { setStateProvider } from '@Global/state/globalState';
+import { getMethods, setStateMethods, setStateProvider } from '@Global/state/globalState';
+import { asyncEngine as createAsyncEngine } from '@Assemblies/engines/async';
 import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
@@ -124,7 +125,51 @@ const retiredScoreMethods = [
   'validateMatchUp',
 ] as const;
 
+const retiredMatchUpMethods = [
+  'calculateMatchUpMargin',
+  'getMatchUpRatingDelta',
+  'getMatchUpType',
+  'participantScheduledMatchUps',
+  'predictMatchUpCompetitiveBands',
+  'validMatchUp',
+  'validMatchUps',
+] as const;
+
+const retiredParticipantMethods = [
+  'getParticipantTimeItem',
+  'getPresenceExpectation',
+  'getPresenceRules',
+  'getScaleValues',
+  'validateLineUp',
+  'validatePresenceAttribution',
+] as const;
+
+const retiredEntryMethods = [
+  'getEffectiveRegistrationProfile',
+  'getEntryFeeRange',
+  'getEventEntryFees',
+  'isIndeterminateFee',
+  'resolveEntryFee',
+] as const;
+
+const retiredEventMethods = [
+  'getEligibleEvents',
+  'getEventCompleteness',
+  'removeScaleValues',
+  'validateCategory',
+] as const;
+
+const retiredEventQueries = ['getEligibleEvents', 'getEventCompleteness'] as const;
+const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const;
+const scopedGovernorMethods = [
+  ...retiredMatchUpMethods,
+  ...retiredParticipantMethods,
+  ...retiredEntryMethods,
+  ...retiredEventMethods,
+] as const;
+
 const retiredGovernorMethods = [
+  ...scopedGovernorMethods,
   'isAggregateFormat',
   'isValid',
   'validateMatchUpFormat',
@@ -158,6 +203,8 @@ describe('the sync engine', () => {
   });
 
   it.each(retiredGovernorMethods)('%s returns a removal result and preserves the record', (method) => {
+    tournamentEngine.reset();
+    expect(tournamentEngine[method]({})).toMatchObject(removal(method));
     const { drawId, unchanged } = loaded();
     const result = tournamentEngine[method]({ drawId });
     expect(result).toMatchObject(removal(method));
@@ -172,6 +219,20 @@ describe('the sync engine', () => {
   it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
     for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.mutate, governors.scoreGovernor.query]) {
       expect(receiver).not.toHaveProperty(method);
+    }
+  });
+
+  it.each([
+    { area: 'matchUpGovernor', methods: retiredMatchUpMethods },
+    { area: 'participantGovernor', methods: retiredParticipantMethods },
+    { area: 'entriesGovernor', methods: retiredEntryMethods },
+    { area: 'eventGovernor', methods: retiredEventMethods },
+  ] as const)('omits retired methods from $area and its aliases', ({ area, methods }) => {
+    const owner = governors[area];
+    for (const method of methods) {
+      for (const receiver of [owner, owner.query, owner.mutate, governors.queryGovernor]) {
+        expect(receiver).not.toHaveProperty(method);
+      }
     }
   });
 
@@ -251,6 +312,45 @@ describe('the sync engine', () => {
       const invoked: any = tournamentEngine.execute({ method, params: { drawId, matchUpId } });
       expect(invoked).toMatchObject(removal(method));
       expect(unchanged()).toBe(true);
+    },
+  );
+});
+
+describe('a manually assembled engine', () => {
+  it('returns the named refusal from both public views of a registered method', () => {
+    const result = setStateMethods(governors.matchUpGovernor, false, 0, false);
+    const registered: Record<string, (params: unknown) => unknown> = result.methods ?? {};
+    expect(registered.getMatchUpType({ matchUp: { matchUpType: 'SINGLES' } })).toMatchObject(removal('getMatchUpType'));
+    expect(getMethods().getMatchUpType({ matchUp: { matchUpType: 'SINGLES' } })).toMatchObject(
+      removal('getMatchUpType'),
+    );
+  });
+
+  it.each([
+    { label: 'bare', namespace: {}, methods: [] },
+    { label: 'match-up', namespace: governors.matchUpGovernor, methods: retiredMatchUpMethods },
+    { label: 'participant query', namespace: governors.participantGovernor.query, methods: retiredParticipantMethods },
+    { label: 'entry query', namespace: governors.entriesGovernor.query, methods: retiredEntryMethods },
+    { label: 'entry mutate', namespace: governors.entriesGovernor.mutate, methods: [] },
+    { label: 'event', namespace: governors.eventGovernor, methods: retiredEventMethods },
+    { label: 'event query', namespace: governors.eventGovernor.query, methods: retiredEventQueries },
+    { label: 'event mutate', namespace: governors.eventGovernor.mutate, methods: retiredEventMutations },
+    {
+      label: 'query governor',
+      namespace: governors.queryGovernor,
+      methods: [...retiredMatchUpMethods, ...retiredParticipantMethods, ...retiredEntryMethods, ...retiredEventQueries],
+    },
+  ])(
+    'keeps the retired names of the selected $label namespace, including object-spread imports',
+    ({ namespace, methods }) => {
+      for (const selected of [namespace, { ...namespace }]) {
+        const engine = createAsyncEngine(true);
+        engine.importMethods(selected);
+        expect(scopedGovernorMethods.filter((method) => Object.hasOwn(engine, method)).sort()).toEqual(
+          [...methods].sort(),
+        );
+        for (const method of methods) expect(engine[method]({})).toMatchObject(removal(method));
+      }
     },
   );
 });

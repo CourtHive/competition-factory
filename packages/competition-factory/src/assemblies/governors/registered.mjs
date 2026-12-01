@@ -1,4 +1,9 @@
 import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
+import { participantRetirements } from './participantGovernor/retiredMethods.ts';
+import { matchUpRetirements } from './matchUpGovernor/retiredMethods.ts';
+import { retiredQueryMethods } from './queryGovernor/retiredMethods.ts';
+import { entryRetirements } from './entriesGovernor/retiredMethods.ts';
+import { eventRetirements } from './eventGovernor/retiredMethods.ts';
 import { registerBuiltinPreviewMethods } from '../../forge/previewMethods.ts';
 import * as namespaces from './namespaces.ts';
 
@@ -6,17 +11,29 @@ import * as namespaces from './namespaces.ts';
 // An unused governor needs no registration. A used governor must register its raw functions.
 export const competitionGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.competitionGovernor);
 export const drawsGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.drawsGovernor);
-export const entriesGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.entriesGovernor);
-export const eventGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.eventGovernor);
+export const entriesGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.entriesGovernor,
+  entryRetirements,
+);
+export const eventGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.eventGovernor, eventRetirements);
 export const generationGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.generationGovernor);
 export const ladderGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.ladderGovernor);
 export const matchUpFormatGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.matchUpFormatGovernor);
-export const matchUpGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.matchUpGovernor);
+export const matchUpGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.matchUpGovernor,
+  matchUpRetirements,
+);
 export const mocksGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.mocksGovernor);
-export const participantGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.participantGovernor);
+export const participantGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.participantGovernor,
+  participantRetirements,
+);
 export const policyGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.policyGovernor);
 export const publishingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.publishingGovernor);
-export const queryGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.queryGovernor);
+export const queryGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.queryGovernor,
+  retiredQueryMethods,
+);
 export const rankingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.rankingGovernor);
 export const reportGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.reportGovernor);
 export const sanctioningGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.sanctioningGovernor);
