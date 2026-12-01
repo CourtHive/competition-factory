@@ -1,5 +1,5 @@
 import { removedGovernorMethods } from './methodRemoved';
-import { removedMethodRegistrations } from '@Tools/ownMethod';
+import { registerRemovedMethod } from '@Tools/ownMethod';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { isFunction, isObject } from '@Tools/objects';
 
@@ -12,7 +12,7 @@ export const governorScope = Symbol.for('tods/g1');
 
 function rememberRetirement(name: string, refuse: RegisteredMethod): void {
   removedGovernorMethods.add(name);
-  removedMethodRegistrations.add(refuse);
+  registerRemovedMethod(refuse);
 }
 
 export function registerStateMethods(
