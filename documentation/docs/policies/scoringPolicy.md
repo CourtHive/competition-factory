@@ -611,7 +611,7 @@ tournamentEngine.attachPolicies({
 
 A USTA tournament also attaches `TEMPLATE_PROGRESSION_USTA`, so that a double walkover produces a
 walkover rather than a BYE in the connected structure. See
-[Progression Policy](./progressionPolicy.md#usta-policy_progression_usta).
+[Progression Policy](./progressionPolicy.md#usta-template_progression_usta).
 
 ### ITF Junior Event
 
