@@ -48,7 +48,7 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 #### ladderGovernor
 
-- `ladderGovernor.getLadderMovement` has no public replacement. A tournament engine call to this ladder-policy query returns `ERR_METHOD_REMOVED` (#6774).
+- `ladderGovernor.getLadderMovement` has no public replacement. A tournament engine call to this ladder-policy query returns `ERR_METHOD_REMOVED`. [#6774](https://github.com/CourtHive/competition-factory/pull/6774) · [Tournament administration changes](https://github.com/CourtHive/competition-factory/commit/acac033dd684ee1fd2504d520007443450dee524).
 
 - `ladderGovernor.refreshLadderRatings` has no public replacement. An engine call to this bulk rating refresh returns `ERR_METHOD_REMOVED` and leaves the ratings untouched.
 
