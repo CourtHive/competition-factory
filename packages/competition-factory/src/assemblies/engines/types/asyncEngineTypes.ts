@@ -38,6 +38,12 @@ export interface AsyncEngineSetup
   applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */
   getAwardPoints(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `getPublishState`. Returns `METHOD_REMOVED`. */
+  isTournamentPublished(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Returns `METHOD_REMOVED`. */
+  isTournamentVisible(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.publishing.isVisiblyPublished`. Returns `METHOD_REMOVED`. */
+  isVisiblyPublished(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.rankings.getParticipantPoints`. Returns `METHOD_REMOVED`. */
   getParticipantPoints(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.rankings.getQualityWinPoints`. Returns `METHOD_REMOVED`. */

@@ -960,12 +960,6 @@
     "isEmbargoed": {
       "param:index": 1
     },
-    "isTournamentPublished": {
-      "param:index": 1
-    },
-    "isVisiblyPublished": {
-      "param:index": 1
-    },
     "iterateDayTicks": {
       "fallback": 1
     },

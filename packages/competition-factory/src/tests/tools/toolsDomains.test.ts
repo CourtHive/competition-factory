@@ -186,7 +186,7 @@ describe('tools.scoring', () => {
 const DOMAINS = {
   publishing: {
     governor: 'publishingGovernor',
-    names: ['getRoundVisibilityState', 'isEmbargoed', 'isVisiblyPublished'],
+    names: ['getRoundVisibilityState', 'isEmbargoed'],
   },
   entries: { governor: 'entriesGovernor', names: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'] },
   draws: { governor: 'drawsGovernor', names: ['isAdHocType', 'isLadder'] },
@@ -195,7 +195,9 @@ const DOMAINS = {
 
 describe.each(Object.entries(DOMAINS))('tools.%s', (domain, { governor, names }) => {
   it('holds exactly its functions', () => {
-    expect(Object.keys(tools[domain]).sort()).toEqual([...names, ...queriesOf(domain)].sort());
+    expect(Object.keys(tools[domain]).sort()).toEqual(
+      [...names, ...(domain === 'publishing' ? ['isVisiblyPublished'] : []), ...queriesOf(domain)].sort(),
+    );
   });
 
   it.each(names)(`%s is the ${governor} function`, (name) => {

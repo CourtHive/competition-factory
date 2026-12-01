@@ -4,6 +4,7 @@ const { join } = require('node:path');
 const guidePath = join(__dirname, 'docs', 'migration-8.0.0.md');
 const fragmentDir = join(__dirname, 'docs', '_migration-8');
 const tableEnd = '<!-- end generated governor table -->';
+const tableBoundary = new RegExp(tableEnd + '(?:\\n{1,2})?');
 const includes = /^<!-- include: ([\w-]+)\/([\w-]+) -->$/gm;
 
 function mapParts(text, transform) {
@@ -26,7 +27,7 @@ function assembleGuide(outline = readFileSync(guidePath, 'utf8'), addDependency 
       const parts = new Map();
       mapParts(readFileSync(path, 'utf8'), (key, body) => {
         if (parts.has(key)) throw new Error('Duplicate migration part: ' + area + '/' + key);
-        parts.set(key, body.replace(tableEnd, '').replace(/^\n+|\n+$/g, ''));
+        parts.set(key, body.replace(tableBoundary, '').replace(/^\n+|\n+$/g, ''));
         return body;
       });
       areas.set(area, parts);
