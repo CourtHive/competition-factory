@@ -6,7 +6,7 @@ title: addGoesTo
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from the production governors in 8.0.0**. Its former engine call returns `ERR_METHOD_REMOVED`. See the supported migration routes below.
 
 :::
 
@@ -20,7 +20,7 @@ export function addGoesTo({ inContextDrawMatchUps, drawDefinition, matchUpsMap }
 
 ## Engine effects
 
-**State writes:** yes, including stored matchUp progression edges and finishing ranges. **Notices:** none. Observed 2026-10-18 on a sync engine: `engine.addGoesTo({ drawId })` on a draw of 8 with its winner edges stripped restored six of them and raised no `modifyMatchUp` or `modifyDrawDefinition` notice. This query-governor route is not read-only. The write-without-notice behavior is an independent reason to remove this route at 8.0.0; use the supported migration routes below.
+On the 7.x route, **state writes:** yes, including stored matchUp progression edges and finishing ranges. **Notices:** none. Observed 2026-10-18 on a sync engine: `engine.addGoesTo({ drawId })` on a draw of 8 with its winner edges stripped restored six of them and raised no `modifyMatchUp` or `modifyDrawDefinition` notice. This query-governor route is not read-only. The write-without-notice behavior is an independent reason to remove this route at 8.0.0; use the supported migration routes below.
 
 ## Consumer evidence
 
@@ -28,8 +28,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `drawsGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `drawsGovernor`, `queryGovernor`.
+- **Standalone package API after 8.0.0:** internal to Factory.
 - **Implementation:** [`src/query/matchUps/addGoesTo.ts` — `addGoesTo`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/matchUps/addGoesTo.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use the supported storage, ingest, draw-addition or read-projection route below.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

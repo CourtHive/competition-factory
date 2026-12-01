@@ -1244,7 +1244,6 @@ addEventProposal
 addEventTimeItem
 addExtension
 addFlight
-addGoesTo
 addIndividualParticipantIds
 addLadderParticipant
 addLinkedConsolationStructure
@@ -1412,7 +1411,6 @@ createFollowByEvaluator
 createGroupParticipant
 createInstanceState
 createMap
-createMatchUp
 createOfficialRecord
 createSanctioningRecord
 createSeededRandom
@@ -1531,7 +1529,6 @@ generateCourts
 generateDateRange
 generateDrawDefinition
 generateDrawMaticRound
-generateDrawStructuresAndLinks
 generateDrawTypeAndModifyDrawDefinition
 generateEventWithDraw
 generateEventsFromTieFormat
@@ -1603,15 +1600,12 @@ getCourts
 getDefaultsDrift
 getDevContext
 getDraftState
-getDrawCompleteness
 getDrawCompositionConstraints
 getDrawData
-getDrawDefinitionTimeItem
 getDrawFit
 getDrawFitProposals
 getDrawInconsistencies
 getDrawParticipantRepresentativeIds
-getDrawStructures
 getDrawTypeCoercion
 getDualIssues
 getEffectiveRegistrationProfile
@@ -1716,7 +1710,6 @@ getPayloads
 getPersonRequests
 getPolicyDefinitions
 getPositionAssignments
-getPositionsPlayedOff
 getPracticeRegistrations
 getPredictiveAccuracy
 getPresenceExpectation
@@ -1835,7 +1828,6 @@ groupConflictsBySeverity
 groupValues
 handleCaughtError
 hasAttributeValues
-hasLuckyRounds
 hasScaleValueNumber
 hasTopic
 helpers
@@ -1867,7 +1859,6 @@ isOdd
 isPowerOf2
 isRoundWinnerLink
 isScheduleLocked
-isValid
 isValidEmbargoDate
 isValidForQualifying
 isValidMatchUpFormat
@@ -1992,7 +1983,6 @@ positionActionConstants
 positionActions
 positionTargets
 practiceGovernor
-predictDrawCompetitiveBands
 predictMatchUpCompetitiveBands
 preserveNoticeIdentity
 proAutoSchedule
@@ -2300,7 +2290,6 @@ updateParticipantResults
 updatePracticeRegistration
 updateProposal
 updateScheduleScenario
-updateTeamLineUp
 updateTieMatchUpScore
 utilities
 validMatchUp
@@ -2311,7 +2300,6 @@ validateCertification
 validateDateAvailability
 validateLineUp
 validateMCPMatch
-validateMatchUp
 validateMatchUpFormat
 validateMatchUpScore
 validateOfficiatingStatusTransition

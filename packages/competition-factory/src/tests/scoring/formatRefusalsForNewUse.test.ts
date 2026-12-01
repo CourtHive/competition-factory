@@ -1,7 +1,8 @@
 import { validateCollectionDefinition } from '@Validators/validateCollectionDefinition';
 import { defined } from '@Tests/helpers/defined';
-import { addPoint, createMatchUp, getScore } from '@Assemblies/governors/scoreGovernor';
-import * as matchUpFormatCode from '@Assemblies/governors/matchUpFormatGovernor';
+import { addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
+import { isValidMatchUpFormat, parse } from '@Assemblies/tools/formats';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -20,18 +21,16 @@ import { SINGLES } from '@Constants/matchUpTypes';
  * - § 3.5: in a timed set whose points build games, the games are of the declared game format, a
  *   consecutive-points one included.
  *
- * "Valid for new use" is `isValidMatchUpFormat` (the governor's `isValid`); "readable" is `parse`.
+ * "Valid for new use" is `isValidMatchUpFormat`; "readable" is `parse`.
  * On `dev` before this change the two agreed and accepted both refused kinds, and a timed set built
  * traditional games whatever `-G:` said.
  */
-
-const { isValid, parse } = matchUpFormatCode;
 
 describe('§ 4.2: a tiebreak below S − 1 is refused for new use', () => {
   it.each(['SET3-S:6/TB7@4', 'SET3-S:6/TB7@3', 'SET3-S:8/TB7@6', 'SET3-S:6/TB7-F:6/TB10@4', 'SET5-S:6NOAD/TB7@1'])(
     '%s is refused, and still parses for replay',
     (code) => {
-      expect(isValid({ matchUpFormat: code })).toEqual(false);
+      expect(isValidMatchUpFormat({ matchUpFormat: code })).toEqual(false);
       expect(parse(code)).toBeDefined();
     },
   );
@@ -45,7 +44,7 @@ describe('§ 4.2: a tiebreak below S − 1 is refused for new use', () => {
     'SET3-S:6/TB7-F:6/TB7@12',
     'SET3-S:1/TB7',
   ])('%s stays valid', (code) => {
-    expect(isValid({ matchUpFormat: code })).toEqual(true);
+    expect(isValidMatchUpFormat({ matchUpFormat: code })).toEqual(true);
   });
 });
 
@@ -53,7 +52,7 @@ describe('§ 9.3 rule 5: an aggregate of standard sets is refused for new use', 
   it.each(['SET3A-S:6/TB7', 'QTR4A-S:6/TB7', 'INN5A-S:6', 'INN3XA-S:6/TB7', 'SET3A-S:T10-F:6/TB7'])(
     '%s is refused, and still parses for replay',
     (code) => {
-      expect(isValid({ matchUpFormat: code })).toEqual(false);
+      expect(isValidMatchUpFormat({ matchUpFormat: code })).toEqual(false);
       expect(parse(code)?.aggregate).toEqual(true);
     },
   );
@@ -63,7 +62,7 @@ describe('§ 9.3 rule 5: an aggregate of standard sets is refused for new use', 
   it.each(['SET3XA-S:T10', 'SET3A-S:TB11', 'HAL2A-S:T45', 'QTR4A-S:T12', 'SET3XA-S:T10-F:TB1'])(
     '%s stays valid',
     (code) => {
-      expect(isValid({ matchUpFormat: code })).toEqual(true);
+      expect(isValidMatchUpFormat({ matchUpFormat: code })).toEqual(true);
     },
   );
 });

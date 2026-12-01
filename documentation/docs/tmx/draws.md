@@ -328,17 +328,9 @@ flightProfile.flights.forEach((flight) => {
 const { event } = tournamentEngine.getEvent({ eventId });
 const drawDefinitions = event.drawDefinitions ?? [];
 
-// Get specific draw details
-const { drawDefinition } = tournamentEngine.getEvent({
-  eventId,
-  drawId,
-});
-
-// Get draw structure
-const { structures } = tournamentEngine.getDrawStructures({
-  eventId,
-  drawId,
-});
+// Read the structures from the selected draw
+const drawDefinition = drawDefinitions.find((draw) => draw.drawId === drawId);
+const structures = drawDefinition?.structures ?? [];
 
 // Get position assignments
 const { positionAssignments } = tournamentEngine.getPositionAssignments({

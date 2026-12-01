@@ -4,7 +4,7 @@
  * Test the main pbpValidator() API
  */
 
-import { pbpValidator } from '@Assemblies/governors/scoreGovernor';
+import { pbpValidator } from '@Assemblies/tools/scoring';
 import { describe, test, expect } from 'vitest';
 
 describe('pbpValidator', () => {

@@ -1,6 +1,6 @@
 import { setDeepCopy, setDevContext, getDevContext, deleteNotices, handleCaughtError } from '@Global/state/globalState';
 import { getMatchUps, getMatchUp, setState, getState, reset } from './stateMethods';
-import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved';
+import { ENGINE_ROUTE_REMOVED, methodRemoved, REMOVED_SCORE_METHODS } from '@Global/state/methodRemoved';
 import * as scoreGovernor from '@Assemblies/governors/scoreGovernor';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { factoryVersion } from '@Functions/global/factoryVersion';
@@ -46,6 +46,9 @@ export const matchUpEngine = (() => {
   }
 
   importGovernors(engine, [scoreGovernor]);
+  for (const method of REMOVED_SCORE_METHODS) {
+    engine[method] = () => methodRemoved(method, undefined, ENGINE_ROUTE_REMOVED);
+  }
 
   return engine;
 })();

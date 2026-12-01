@@ -20,7 +20,8 @@ export function logMethodNotFound({ methodName, params, start }: LogMethodNotFou
   } else if (methodName === 'schemaWriteMode' || methodName === 'getSchemaWriteMode') {
     result = { ...schemaWriteModeRemoved(methodName), methodName };
   } else {
-    const migration = REMOVED_METHOD_MIGRATIONS.get(methodName);
+    const migrations: ReadonlyMap<string, string> = REMOVED_METHOD_MIGRATIONS;
+    const migration = migrations.get(methodName);
     result = migration
       ? { ...methodRemoved(methodName, undefined, migration), methodName }
       : { error: METHOD_NOT_FOUND, methodName };

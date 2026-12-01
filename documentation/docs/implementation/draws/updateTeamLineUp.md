@@ -6,7 +6,7 @@ title: updateTeamLineUp
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from the production governors in 8.0.0**. Its former engine call returns `ERR_METHOD_REMOVED`. There is no public replacement.
 
 :::
 
@@ -23,7 +23,7 @@ export function updateTeamLineUp({ drawDefinition, participantId, tieFormat, lin
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error before writing tournament state or emitting notices.
 
 ## Consumer evidence
 
@@ -31,8 +31,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `drawsGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `drawsGovernor`.
+- **Standalone package API after 8.0.0:** internal to Factory.
 - **Implementation:** [`src/mutate/drawDefinitions/updateTeamLineUp.ts` — `updateTeamLineUp`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/drawDefinitions/updateTeamLineUp.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
@@ -45,14 +45,7 @@ The passages below preserve the existing governor documentation. **Engine exampl
 
 See [validateLineUp](/docs/governors/participant-governor#validatelineup)
 
-```js
-engine.updateTeamLineUp({
-  participantId, // id of the team for which lineUp is being updated
-  tieFormat, // valid tieFormat - used to validate collectionIds
-  lineUp, // valid lineUp array
-  drawId, // required as latest lineUp modification is stored in an extension on drawDefinition
-});
-```
+The [7.x reference](https://github.com/CourtHive/competition-factory/blob/91f34039a7a0bb53bda69b7a22f25f14bf6e79ba/documentation/docs/implementation/draws/updateTeamLineUp.md) contains the historical example.
 
 ---
 

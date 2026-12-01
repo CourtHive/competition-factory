@@ -3,10 +3,10 @@ title: matchUpFormat Governor
 ---
 
 ```js
-import { matchUpFormatGovernor } from 'tods-competition-factory';
+import { matchUpFormatGovernor, tools } from 'tods-competition-factory';
 ```
 
-The **matchUpFormatGovernor** provides utilities for parsing, validating, and generating matchUp format codes. These format codes define scoring rules for matches (sets, games, tiebreaks, timed sets, etc.) across any sport.
+The **matchUpFormatGovernor** provides utilities for parsing and generating matchUp format codes. Use `tools.formats` for validation. These format codes define scoring rules for matches (sets, games, tiebreaks, timed sets, etc.) across any sport.
 
 **See also:** [matchUpFormat Codes](/docs/codes/matchup-format) for the complete format specification, grammar reference, and cross-sport format examples.
 
@@ -395,7 +395,7 @@ The same new-use verdict as `isValidMatchUpFormat`, with an explanation when a c
 implicit best-of count.
 
 ```ts
-matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB10' });
+tools.formats.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB10' });
 // {
 //   valid: false,
 //   error: UNRECOGNIZED_MATCHUP_FORMAT,
@@ -404,16 +404,14 @@ matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB1
 //          segment, use SET3-S:6/TB7-F:TB10.'
 // }
 
-matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' }); // { valid: true }
+tools.formats.validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' }); // { valid: true }
 ```
 
 Mutations that set a format carry the same explanation with their refusal: in `info` from `applyMatchUpFormat`,
 in `info.message` where the format fails parameter validation, and in `errors` from collection definition
 validation.
 
-`validateMatchUpFormat` and `isValidMatchUpFormat` are also `tools.formats.validateMatchUpFormat` and
-`tools.formats.isValidMatchUpFormat`, the same functions; `tools.formats` is their home in 8.0.0, when this governor is
-retired. The `isValid` alias is not carried over: use `isValidMatchUpFormat`.
+The validators moved to `tools.formats` in 8.0.0. Replace the former governor alias `isValid` with `tools.formats.isValidMatchUpFormat`.
 
 ---
 
@@ -476,73 +474,73 @@ form. The full rules are the [grammar specification](/docs/codes/matchup-format-
 
 ```js
 // Valid standard formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7',
 }); // true
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET5-S:6/TB7-F:6/TB10',
 }); // true
 
 // Valid timed formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'T20',
 }); // true
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'T20G',
 }); // true (games-based, G is optional)
 
 // Valid multi-root formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'HAL2A-S:T45',
 }); // true (soccer)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'QTR4A-S:T12',
 }); // true (basketball)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'RND12A-S:T3',
 }); // true (boxing)
 
 // Valid game format sections
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET5-S:5-G:3C',
 }); // true (TYPTI)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7-G:TN3D',
 }); // true (Padel Star Point)
 
 // Valid outs-based and match constraint formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'INN4XA-S:O3-M:T50',
 }); // true (BLW Wiffle Ball)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7-M:T120',
 }); // true (tennis with match time cap)
 
 // Valid pickleball formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:TB11@RALLY',
 }); // true
 
 // Invalid formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'INVALID',
 }); // false
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:5-G:INVALID',
 }); // false (unknown game format)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:5-G:3C-G:4C',
 }); // false (duplicate -G: section)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: '',
 }); // false (empty string)
 ```
@@ -555,7 +553,6 @@ matchUpFormatGovernor.isValidMatchUpFormat({
 - The 'G' suffix on timed sets is stripped during validation (games-based is default), but only the timed-basis `G` (e.g., `T10G`), not the `-G:` section key
 - NoAD (no-advantage) is supported for both games and tiebreaks
 - Format must follow the grammar exactly
-- Both `isValid` and `isValidMatchUpFormat` are available (same function, different export names)
 - All [match root types](/docs/codes/matchup-format#match-root-types) are validated
 - See [matchUpFormat Codes](/docs/codes/matchup-format) for the complete format specification
 

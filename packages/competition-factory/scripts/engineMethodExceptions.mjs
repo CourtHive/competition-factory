@@ -20,7 +20,6 @@ export const UNNAMESPACED = {
     'generateConsolationStructure',
     'generateDrawDefinition',
     'generateDrawMaticRound',
-    'generateDrawStructuresAndLinks',
     'generateDrawTypeAndModifyDrawDefinition',
     'generateQualifyingStructure',
     'generateSwissRound',
@@ -30,26 +29,7 @@ export const UNNAMESPACED = {
     'getDrawFitProposals',
   ],
   // scoreGovernor's `helpers` namespace and its parsers: functions of their arguments
-  query: [
-    'analyzeSequence',
-    'exportMatchUpJSON',
-    'getSetScoreString',
-    'groupByMatch',
-    'keyValueScore',
-    'mcpValidator',
-    'parseCSV',
-    'parseMCPPoint',
-    'parseMatchUpFormat',
-    'pbpValidator',
-    'pointParser',
-    'repairScore',
-    'shotParser',
-    'shotSplitter',
-    'stringifyMatchUpFormat',
-    'validateMCPMatch',
-    'validateMatchUp',
-    'validateSet',
-  ],
+  query: ['keyValueScore', 'parseMatchUpFormat', 'pointParser', 'repairScore', 'stringifyMatchUpFormat', 'validateSet'],
 };
 
 // Availability methods shipped with the open engine signature in 7.48.0.

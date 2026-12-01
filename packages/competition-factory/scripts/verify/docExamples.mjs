@@ -121,8 +121,8 @@ engine.addPoint({ winner: 0, rallyLength: 9 });`,
     contains: 'tournamentEngine.addLinkedConsolationStructure',
     setup: factorySetup,
     check: `if (!result.success) throw new Error('linked consolation');
-const { structures } = tournamentEngine.getDrawStructures({ drawId });
-if (!structures || structures.length !== 2) throw new Error('attached structures');`,
+const { drawDefinition: linkedDraw } = tournamentEngine.getEvent({ drawId });
+if (linkedDraw?.structures?.length !== 2) throw new Error('attached structures');`,
   },
   {
     page: 'tmx/draws.md',
@@ -144,11 +144,8 @@ if (found?.person?.contacts?.[0]?.mobileTelephone !== '+1-555-0123') throw new E
 
   {
     page: 'implementation/draws/getDrawTypeCoercion.md',
-    contains: 'const drawTypeCoercion = engine.getDrawTypeCoercion',
-    setup:
-      factorySetup +
-      `
-const engine = tournamentEngine; const policyDefinitions = { draws: { drawTypeCoercion: false } }; const appliedPolicies = {}; const drawType = 'SINGLE_ELIMINATION';`,
+    contains: 'const drawTypeCoercion = tools.draws.getDrawTypeCoercion',
+    setup: `const policyDefinitions = { draws: { drawTypeCoercion: false } }; const appliedPolicies = {}; const drawType = 'SINGLE_ELIMINATION';`,
     check: `if (drawTypeCoercion !== false) throw new Error('coercion policy must return boolean false');`,
   },
   {
@@ -237,7 +234,7 @@ try {
       .replaceAll("from 'tods-competition-factory'", `from ${JSON.stringify(packageTypes)}`)
       .replaceAll(`from '${CATALOGUE}'`, `from ${JSON.stringify(join(catalogueRoot, 'index.mjs'))}`);
     const file = join(workdir, `example-${index}.ts`);
-    const imports = `import { scoreGovernor, tournamentEngine, mocksEngine, tournamentGovernor, matchUpGovernor, scaleEngine, fixtures } from ${JSON.stringify(packageTypes)};\n`;
+    const imports = `import { scoreGovernor, tournamentEngine, mocksEngine, tournamentGovernor, matchUpGovernor, scaleEngine, fixtures, tools } from ${JSON.stringify(packageTypes)};\n`;
     // The overview already imports scoreGovernor; avoid a duplicate import.
     writeFileSync(file, (body.includes('import { scoreGovernor }') ? '' : imports) + body + '\nexport {};\n');
     return file;
@@ -276,6 +273,7 @@ try {
       'matchUpGovernor',
       'scaleEngine',
       'fixtures',
+      'tools',
       ...fromCatalogue,
       code,
     )(
@@ -286,6 +284,7 @@ try {
       factory.matchUpGovernor,
       factory.scaleEngine,
       factory.fixtures,
+      factory.tools,
       ...fromCatalogue.map((name) => catalogue[name]),
     );
     console.log(`[docs-examples] PASS ${example.page}: ${example.contains}`);

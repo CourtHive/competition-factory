@@ -128,6 +128,22 @@ export function readDescriptors(root, outputDir) {
           entry.source = signatureSource(checker, symbol, outputDir);
       }
     }
+    // A mount over a fixed list of names is as discoverable as a named property assignment.
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isElementAccessExpression(node.left) &&
+      ts.isIdentifier(node.left.expression) &&
+      node.left.expression.text === 'engine'
+    ) {
+      const keyType = checker.getTypeAtLocation(node.left.argumentExpression);
+      const members = keyType.isUnion() ? keyType.types : [keyType];
+      for (const member of members) {
+        if (!member.isStringLiteral()) throw new Error('Engine mount keys must be literal method names');
+        direct.add(member.value);
+        assignKind(member.value, 'engine');
+      }
+    }
     ts.forEachChild(node, visitMount);
   }
   visitMount(source(engineStart));

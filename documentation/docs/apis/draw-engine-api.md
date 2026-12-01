@@ -76,19 +76,9 @@ drawEngine.generateQualifyingLink({
 
 ---
 
-// NOTEXPORTED: should it be?
-
 ## getDrawStructures
 
-```js
-const { structures, stageStructures } = drawEngine.getDrawStructures({
-  withStageGrouping, // optinal, return structures collated by stage
-  stageSequences, // optional - specify stageSequences to include
-  stageSequence, // optional - filter by stageSequence
-  stages, // optional - specify stageSequences to include
-  stage, // optional - filter by stage
-});
-```
+The engine route retired in 8.0.0. See the [migration guide](/docs/migration-8.0.0#by-governor).
 
 ---
 

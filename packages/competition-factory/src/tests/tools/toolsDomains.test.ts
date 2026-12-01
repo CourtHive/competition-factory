@@ -40,8 +40,6 @@ const QUERIES = {
       'getSetComplement',
       'getTiebreakComplement',
       'keyValueScore',
-      'mcpValidator',
-      'pbpValidator',
       'repairScore',
       'retainScoreForFormat',
       'validateScore',
@@ -64,14 +62,7 @@ const QUERIES = {
     scheduleGovernor: ['courtGridRows', 'matchUpScheduleLocked'],
   },
   draws: {
-    drawsGovernor: [
-      'getDrawTypeCoercion',
-      'getFeedInQualifyingPositions',
-      'getSeedingThresholds',
-      'getTally',
-      'getValidGroupSizes',
-      'validatePlayoffGroups',
-    ],
+    drawsGovernor: ['getFeedInQualifyingPositions', 'getSeedingThresholds', 'getTally', 'getValidGroupSizes'],
   },
   entries: {
     entriesGovernor: ['getEntryStatusOrdinals', 'getMaxEntryPosition'],
@@ -98,31 +89,36 @@ const queriesOf = (domain: string): string[] => Object.values(QUERIES[domain] ??
 
 const GOVERNOR_SCORING = [
   'addPoint',
-  'analyzeSequence',
   'calculateMatchStatistics',
   'calculatePointsTo',
+  'getEpisodes',
+  'getScore',
+  'getScoreboard',
+  'getWinner',
+  'isComplete',
+  'pointParser',
+  'toStatObjects',
+  'validateMatchUpScore',
+  'validateSetScore',
+];
+
+const RETIRED_SCORING_TOOLS = [
+  'analyzeSequence',
   'deduceMatchUpFormat',
   'enrichPointHistory',
   'exportMatchUpJSON',
-  'getEpisodes',
   'getQuickStats',
-  'getScore',
-  'getScoreboard',
   'getSetScoreString',
-  'getWinner',
   'groupByMatch',
   'inferServeSide',
-  'isComplete',
+  'mcpValidator',
   'parseCSV',
   'parseMCPPoint',
-  'pointParser',
+  'pbpValidator',
   'resolvePointValue',
   'shotParser',
   'shotSplitter',
-  'toStatObjects',
   'validateMCPMatch',
-  'validateMatchUpScore',
-  'validateSetScore',
 ];
 
 describe('tools.formats', () => {
@@ -140,9 +136,12 @@ describe('tools.formats', () => {
     });
   });
 
-  it.each(FORMATS)('%s is the matchUpFormat governor function', (name) => {
-    expect(tools.formats[name]).toBe(governors.matchUpFormatGovernor[name]);
-  });
+  it.each(['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const)(
+    '%s is the matchUpFormat governor function',
+    (name) => {
+      expect(tools.formats[name]).toBe(governors.matchUpFormatGovernor[name]);
+    },
+  );
 
   it('parses and stringifies a format code', () => {
     const code = 'SET3-S:6/TB7-F:TB10';
@@ -154,8 +153,8 @@ describe('tools.formats', () => {
 
   it('validates a format code, without the governor isValid alias', () => {
     const { isValidMatchUpFormat, validateMatchUpFormat } = tools.formats;
-    expect(isValidMatchUpFormat).toBe(governors.matchUpFormatGovernor.isValidMatchUpFormat);
-    expect(validateMatchUpFormat).toBe(governors.matchUpFormatGovernor.validateMatchUpFormat);
+    expect(isValidMatchUpFormat).toBe(governors.matchUpGovernor.isValidMatchUpFormat);
+    expect(isValidMatchUpFormat).toBe(governors.queryGovernor.isValidMatchUpFormat);
     expect(isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toEqual(true);
     expect(isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toEqual(false);
     expect(validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toEqual({ valid: true });
@@ -169,8 +168,12 @@ describe('tools.formats', () => {
 describe('tools.scoring', () => {
   it('holds exactly the scoring functions', () => {
     expect(Object.keys(tools.scoring).sort()).toEqual(
-      [...GOVERNOR_SCORING, ...queriesOf('scoring'), 'parseScoreString'].sort(),
+      [...GOVERNOR_SCORING, ...RETIRED_SCORING_TOOLS, ...queriesOf('scoring'), 'parseScoreString'].sort(),
     );
+  });
+
+  it.each(RETIRED_SCORING_TOOLS)('%s stays callable on tools.scoring', (name) => {
+    expect(typeof tools.scoring[name]).toBe('function');
   });
 
   it.each(GOVERNOR_SCORING)('%s is the score governor function', (name) => {
@@ -193,16 +196,37 @@ const DOMAINS = {
   matchUps: { governor: 'matchUpGovernor', names: ['validMatchUp', 'validMatchUps'] },
 };
 
+const extraTools: Record<string, string[]> = {
+  publishing: ['isVisiblyPublished'],
+  draws: ['getDrawTypeCoercion', 'validatePlayoffGroups'],
+};
+
 describe.each(Object.entries(DOMAINS))('tools.%s', (domain, { governor, names }) => {
   it('holds exactly its functions', () => {
     expect(Object.keys(tools[domain]).sort()).toEqual(
-      [...names, ...(domain === 'publishing' ? ['isVisiblyPublished'] : []), ...queriesOf(domain)].sort(),
+      [...names, ...(extraTools[domain] ?? []), ...queriesOf(domain)].sort(),
     );
   });
 
   it.each(names)(`%s is the ${governor} function`, (name) => {
     expect(tools[domain][name]).toBe(governors[governor][name]);
   });
+});
+
+it('keeps draw coercion and playoff validation available through tools.draws', () => {
+  expect(
+    tools.draws.getDrawTypeCoercion({
+      drawType: 'ROUND_ROBIN',
+      policyDefinitions: { draws: { drawTypeCoercion: { ROUND_ROBIN: false } } },
+    }),
+  ).toBe(false);
+  expect(
+    tools.draws.validatePlayoffGroups({
+      playoffGroups: [{ finishingPositions: [1] }, { finishingPositions: [2] }],
+      groupCount: 2,
+      groupSize: 4,
+    }),
+  ).toMatchObject({ valid: true });
 });
 
 describe('tools.publishing takes the instant as an input', () => {

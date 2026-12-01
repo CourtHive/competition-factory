@@ -36,7 +36,6 @@
     "courtGridRows.courtsData": "callerShape",
     "courtGridRows.minRowsCount": "callerShape",
     "courtGridRows.scheduledDate": "callerShape",
-    "generateDrawStructuresAndLinks.qualifyingProfiles": "model",
     "generateScoreString.sets": "inPlaceSort",
     "getParticipantResults.tallyPolicy": "undeclaredField",
     "getProfileRounds.schedulingProfile": "unguarded",
