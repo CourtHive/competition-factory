@@ -6,14 +6,15 @@ import * as bareEsm from './bareAsyncEngine.mjs';
 
 const require = createRequire(import.meta.url);
 const cjs = require('tods-competition-factory');
-const owners = [esmGovernors.availabilityGovernor, require('tods-competition-factory/governors').availabilityGovernor];
+const cjsGovernors = require('tods-competition-factory/governors');
+const owners = [esmGovernors.availabilityGovernor, cjsGovernors.availabilityGovernor];
 const engines = [esm, cjs, bareEsm, require('./bareAsyncEngine.cjs')];
 const name = 'hhmmToMinutes';
 const directive = { method: name, params: {} };
 
-function assertRefusal(result) {
+function assertRefusal(result, retiredName = name) {
   assert.equal(result.error?.code, 'ERR_METHOD_REMOVED');
-  assert.equal(result.context.method, name);
+  assert.equal(result.context.method, retiredName);
 }
 
 for (const api of engines) {
@@ -53,3 +54,69 @@ for (const api of engines) {
 }
 assert.equal(esm.availability.hhmmToMinutes('09:30'), 570);
 assert.equal(cjs.availability.hhmmToMinutes('09:30'), 570);
+
+const sections = {
+  matchUpGovernor: {
+    query: [
+      'calculateMatchUpMargin',
+      'getMatchUpRatingDelta',
+      'getMatchUpType',
+      'participantScheduledMatchUps',
+      'predictMatchUpCompetitiveBands',
+      'validMatchUp',
+      'validMatchUps',
+    ],
+    mutate: [],
+  },
+  participantGovernor: {
+    query: [
+      'getParticipantTimeItem',
+      'getPresenceExpectation',
+      'getPresenceRules',
+      'getScaleValues',
+      'validateLineUp',
+      'validatePresenceAttribution',
+    ],
+    mutate: [],
+  },
+  entriesGovernor: {
+    query: [
+      'getEffectiveRegistrationProfile',
+      'getEntryFeeRange',
+      'getEventEntryFees',
+      'isIndeterminateFee',
+      'resolveEntryFee',
+    ],
+    mutate: [],
+  },
+  eventGovernor: {
+    query: ['getEligibleEvents', 'getEventCompleteness'],
+    mutate: ['removeScaleValues', 'validateCategory'],
+  },
+};
+
+async function checkSection(api, namespace, expected, absent) {
+  const engine = api.asyncEngine(true);
+  engine.importMethods({ ...namespace, supportedControl: () => ({ success: true }) });
+  assert.equal((await engine.supportedControl({})).success, true);
+  for (const method of absent) assert.equal(Object.hasOwn(engine, method), false, method);
+  for (const method of expected) {
+    const directive = { method, params: {} };
+    assertRefusal(await engine[method]({}), method);
+    assertRefusal(await engine.execute(directive), method);
+    assertRefusal(await engine.executionQueue([directive]), method);
+  }
+}
+
+for (const api of engines) {
+  for (const governors of [esmGovernors, cjsGovernors]) {
+    for (const [owner, { query, mutate }] of Object.entries(sections)) {
+      const namespace = governors[owner];
+      await checkSection(api, namespace, [...query, ...mutate], []);
+      await checkSection(api, namespace.query, query, mutate);
+      await checkSection(api, namespace.mutate, mutate, query);
+    }
+    const queries = Object.values(sections).flatMap(({ query }) => query);
+    await checkSection(api, governors.queryGovernor, queries, sections.eventGovernor.mutate);
+  }
+}
