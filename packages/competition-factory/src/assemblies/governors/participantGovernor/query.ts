@@ -1,9 +1,6 @@
 export { getIndividualParticipantMergePreview } from '@Query/participants/getIndividualParticipantMergePreview';
 export { resolveMergedParticipantId } from '@Query/participants/individualMerge/aliases';
 export { getMatchUpCheckInHistory } from '@Query/matchUp/getMatchUpCheckInHistory';
-export { validatePresenceAttribution } from '@Query/participant/presencePolicy';
-export { getPresenceExpectation } from '@Query/participant/presencePolicy';
-export { getPresenceRules } from '@Query/participant/presencePolicy';
 export { getParticipantsStillSignedInOnDate } from '@Query/participant/presence';
 export { getParticipantPresenceHistory } from '@Query/participant/presence';
 export { getParticipantSignedInOnDate } from '@Query/participant/presence';
@@ -19,6 +16,3 @@ export { getParticipantSignInStatus } from '@Query/participant/signInStatus';
 export { filterParticipants } from '@Query/participants/filterParticipants';
 export { getParticipation } from '@Query/participants/getParticipation';
 export { getParticipants } from '@Query/participants/getParticipants';
-export { getScaleValues } from '@Query/participant/getScaleValues';
-export { validateLineUp } from '@Validators/validateTeamLineUp';
-export { getParticipantTimeItem } from '@Query/base/timeItems';

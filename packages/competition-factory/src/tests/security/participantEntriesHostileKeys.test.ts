@@ -1,4 +1,5 @@
 import { mocksEngine } from '@Assemblies/engines/mock';
+import * as tools from '@Assemblies/tools';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -85,12 +86,12 @@ describe('a scale format that reads as present on a plain object', () => {
           { itemType: `SCALE.SEEDING.${reserved}.draw`, itemValue: 1, createdAt: '2026-01-01T00:00:00Z' },
         ],
       };
-      const result: any = tournamentEngine.getScaleValues({ participant });
+      const result = tools.rankings.getScaleValues({ participant });
       expect(pollution()).toEqual([]);
       expect(result.success).toBe(true);
       for (const map of [result.rankings, result.ratings, result.seedings])
         expect(Object.getPrototypeOf(map)).toBe(Object.prototype);
-      expect(Object.keys(result.rankings)).toEqual([reserved, 'SINGLES']);
+      expect(Object.keys(defined(result.rankings, 'rankings'))).toEqual([reserved, 'SINGLES']);
       expect(own(result.rankings, reserved)).toEqual([{ scaleValue: 12, scaleDate: undefined, scaleName: 'WTN' }]);
       expect(own(result.ratings, reserved)?.[0].scaleValue).toEqual(20);
       expect(own(result.seedings, reserved)?.[0].scaleValue).toEqual(1);

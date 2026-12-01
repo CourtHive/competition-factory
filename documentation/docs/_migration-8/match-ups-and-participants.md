@@ -39,6 +39,15 @@
 
 <!-- end generated governor table -->
 
+#### Participant routes retired in 8.0.0
+
+- `participantGovernor.getParticipantTimeItem` and `queryGovernor.getParticipantTimeItem` retired without a public replacement.
+- `participantGovernor.getPresenceExpectation` and `queryGovernor.getPresenceExpectation` retired. Factory still resolves presence expectations internally.
+- `participantGovernor.getPresenceRules` and `queryGovernor.getPresenceRules` retired without a public replacement.
+- Replace `participantGovernor.getScaleValues` or `queryGovernor.getScaleValues` with `tools.rankings.getScaleValues({ participant })` to read that participant's ratings, rankings and seedings.
+- `participantGovernor.validateLineUp` and `queryGovernor.validateLineUp` retired without a public replacement.
+- `participantGovernor.validatePresenceAttribution` and `queryGovernor.validatePresenceAttribution` retired without a public replacement.
+
 <!-- part: status -->
 
 ### Status reason codes: keyed input, no positional array
