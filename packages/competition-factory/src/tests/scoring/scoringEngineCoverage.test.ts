@@ -7,7 +7,8 @@
  */
 
 import { calculatePointsTo, calcPointsToGameInTiebreak } from '@Scoring/v1/pointsToCalculator';
-import { createMatchUp, addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { resolveSetType } from '@Helpers/matchUpFormatCode/formatUtilities';
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import type { SetFormatStructure } from '@Types/scoring/types';

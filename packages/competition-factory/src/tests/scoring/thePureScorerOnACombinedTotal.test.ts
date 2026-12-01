@@ -1,4 +1,5 @@
-import { addPoint, createMatchUp, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, expect, it } from 'vitest';
 
 /*

@@ -13,8 +13,7 @@ scenarios, as to tests. Every method is also on `tournamentEngine` and `competit
 
 Synthesising tournaments, participants and persons stays in the [Mocks Governor](./mocks-governor.md).
 
-`completeDrawMatchUps`, `generateOutcome` and `generateOutcomeFromScoreString` were mocks-governor methods; the
-mocks governor keeps those names, deprecated, until 8.0.0.
+`completeDrawMatchUps`, `generateOutcome` and `generateOutcomeFromScoreString` moved from the mocks governor in 8.0.0. Seeded calls stay on `mocksEngine`.
 
 ---
 

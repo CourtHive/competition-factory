@@ -380,22 +380,9 @@ const result = tournamentEngine.predictMatchUpCompetitiveBands({
 // → { competitive: 0.55, decisive: 0.18, routine: 0.27, delta: 0.5 }
 ```
 
-### Example — predict an entire draw
+### Draw-level prediction
 
-```js
-const result = tournamentEngine.predictDrawCompetitiveBands({
-  ratings: [5.5, 5.4, 5.3, 5.2, 5.1, 5.0, 4.9, 4.8],
-  drawType: 'SINGLE_ELIMINATION',
-});
-// → {
-//     competitive: 0.62,
-//     decisive: 0.13,
-//     routine: 0.25,
-//     projectionMode: 'BALANCED_BRACKET',
-//     projectedPairs: [[5.5, 4.8], [5.4, 4.9], [5.3, 5.0], [5.2, 5.1]],
-//     expectedMatchCount: 4,
-//   }
-```
+Draw-level prediction is internal to Factory in 8.0.0. The `predictDrawCompetitiveBands` engine route has retired.
 
 ### Projection modes
 

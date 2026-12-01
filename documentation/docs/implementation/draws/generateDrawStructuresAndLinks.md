@@ -6,7 +6,7 @@ title: generateDrawStructuresAndLinks
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from the production governors in 8.0.0**. Its former engine call returns `ERR_METHOD_REMOVED`. There is no public replacement.
 
 :::
 
@@ -20,7 +20,7 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error before writing tournament state or emitting notices.
 
 ## Consumer evidence
 
@@ -28,8 +28,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `drawsGovernor`, `generationGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `drawsGovernor`, `generationGovernor`.
+- **Standalone package API after 8.0.0:** internal to Factory.
 - **Implementation:** [`src/assemblies/generators/drawDefinitions/generateDrawStructuresAndLinks.ts` — `generateDrawStructuresAndLinks`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/assemblies/generators/drawDefinitions/generateDrawStructuresAndLinks.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
@@ -42,13 +42,7 @@ The passages below preserve the existing governor documentation. **Engine exampl
 
 Generates multiple structures with linking for complex draw formats.
 
-```js
-const { structures, links } = engine.generateDrawStructuresAndLinks({
-  drawDefinition, // required
-  drawType, // required
-  drawSize, // required
-});
-```
+The [7.x reference](https://github.com/CourtHive/competition-factory/blob/91f34039a7a0bb53bda69b7a22f25f14bf6e79ba/documentation/docs/implementation/draws/generateDrawStructuresAndLinks.md) contains the historical example.
 
 **Purpose:** Create multi-structure draws with automatic linking.
 
@@ -58,24 +52,7 @@ const { structures, links } = engine.generateDrawStructuresAndLinks({
 
 Low-level method that generates structures and links for various draw types. Typically called internally by `generateDrawDefinition`.
 
-```js
-const { structures, links } = engine.generateDrawStructuresAndLinks({
-  drawDefinition, // required - target drawDefinition to modify
-  drawType, // required - SINGLE_ELIMINATION, ROUND_ROBIN, etc.
-  drawSize, // required - number of draw positions
-  structureName, // optional - custom name for main structure
-  matchUpType, // optional - SINGLES, DOUBLES, TEAM
-  tieFormat, // optional - for TEAM matchUps
-  qualifyingProfiles, // optional - array of qualifying structure configs
-  staggeredEntry, // optional - allows non-power-of-2 drawSizes
-  playoffAttributes, // optional - playoff structure naming
-  appliedPolicies, // optional - seeding/avoidance policies
-  enforceMinimumDrawSize, // optional boolean - defaults to true
-  drawTypeCoercion, // optional boolean - coerce to SINGLE_ELIMINATION for drawSize: 2
-  overwriteExisting, // optional boolean - replace existing structures
-  uuids, // optional - array of UUIDs for structures/matchUps
-});
-```
+The [7.x reference](https://github.com/CourtHive/competition-factory/blob/91f34039a7a0bb53bda69b7a22f25f14bf6e79ba/documentation/docs/implementation/draws/generateDrawStructuresAndLinks.md) contains the historical example.
 
 **Returns:**
 
