@@ -25,5 +25,12 @@ export function isRemovedMethodRegistration(method: object): boolean {
 export function ownMethod<T = RegisteredMethod>(source: unknown, name: unknown): T | undefined {
   if (!source || typeof name !== 'string' || !Object.hasOwn(source as object, name)) return undefined;
   const candidate = (source as Record<string, unknown>)[name];
-  return typeof candidate === 'function' && !isRemovedMethodRegistration(candidate) ? (candidate as T) : undefined;
+  return typeof candidate === 'function' ? (candidate as T) : undefined;
+}
+
+// The state provider publishes the raw named refusals too. Only a lookup in that registry or a queue's
+// preflight needs to distinguish one from an ordinary function. Direct engine calls already know their method.
+export function ownRegisteredMethod(source: unknown, name: unknown): RegisteredMethod | undefined {
+  const method = ownMethod(source, name);
+  return method && !isRemovedMethodRegistration(method) ? method : undefined;
 }
