@@ -14,7 +14,7 @@
 
 <!-- end generated governor table -->
 
-Replace `matchUpFormatGovernor.isValidMatchUpFormat`, `scoreGovernor.isValidMatchUpFormat` and `matchUpFormatCode.isValidMatchUpFormat` with `tools.formats.isValidMatchUpFormat`. The matchUp and query governors, tournament engine and standalone `matchUpEngine` retain their validator.
+In [#6770](https://github.com/CourtHive/competition-factory/pull/6770), replace `matchUpFormatGovernor.isValidMatchUpFormat`, `scoreGovernor.isValidMatchUpFormat` and `matchUpFormatCode.isValidMatchUpFormat` with `tools.formats.isValidMatchUpFormat`. The matchUp and query governors, tournament engine and standalone `matchUpEngine` retain their validator.
 
 <!-- part: scoreGovernor -->
 
