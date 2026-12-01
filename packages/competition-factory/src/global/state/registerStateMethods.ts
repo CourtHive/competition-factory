@@ -1,20 +1,18 @@
+import { removedGovernorMethods } from './methodRemoved';
+import { removedMethodRegistrations } from '@Tools/ownMethod';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { isFunction, isObject } from '@Tools/objects';
 
 import type { RegisteredMethod } from '@Tools/ownMethod';
 import type { FactoryEngine } from '@Types/factoryTypes';
 
-type GovernorInstaller = (
-  engine: FactoryEngine | undefined,
-  namespace: Record<symbol, unknown>,
-  methods: Record<string, RegisteredMethod>,
-) => void;
+// The public CJS and ESM entry points use separate module graphs. Keep each importing graph's
+// registry private, but let it recognize a governor supplied by either format or a separate bundle.
+export const governorScope = Symbol.for('tods/g1');
 
-// Each import visits the same namespaces as the ordinary method walker. Only a selected governor installs stubs.
-// A unique enumerable symbol survives object spread and never appears in the public string-keyed method list.
-let visitGovernor: GovernorInstaller | undefined;
-export function registerGovernorInstaller(install: GovernorInstaller): void {
-  visitGovernor = install;
+function rememberRetirement(name: string, refuse: RegisteredMethod): void {
+  removedGovernorMethods.add(name);
+  removedMethodRegistrations.add(refuse);
 }
 
 export function registerStateMethods(
@@ -26,21 +24,21 @@ export function registerStateMethods(
 ) {
   if (!isObject(submittedMethods)) return { error: INVALID_VALUES };
 
-  const collectionFilter = Array.isArray(traverse) ? traverse : [];
   const methods = {};
   const attrWalker = (obj, depth = 0) => {
-    visitGovernor?.(engine, obj, methods);
-    Object.keys(obj).forEach((key) => {
+    const visit = Object.getOwnPropertyDescriptor(obj, governorScope)?.value;
+    if (isFunction(visit)) visit(obj, engine, methods, rememberRetirement);
+    for (const key of Object.keys(obj)) {
       if (isFunction(obj[key])) {
         methods[key] = obj[key];
       } else if (
         isObject(obj[key]) &&
-        (traverse === true || collectionFilter?.includes(key)) &&
+        (traverse === true || (Array.isArray(traverse) && traverse.includes(key))) &&
         (maxDepth === undefined || depth < maxDepth)
       ) {
         attrWalker(obj[key], depth + 1);
       }
-    });
+    }
   };
   attrWalker(submittedMethods);
 

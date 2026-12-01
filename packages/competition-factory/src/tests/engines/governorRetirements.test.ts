@@ -72,6 +72,20 @@ describe('retired governor routes on composed engines', () => {
     expect(engine).not.toHaveProperty(retired);
   });
 
+  it('ignores caller-owned symbol metadata while visiting a marked namespace', async () => {
+    const methods = {
+      ...availabilityGovernor,
+      get [Symbol('tods/g1/scope')]() {
+        throw new Error('private symbol getter must stay unread');
+      },
+    };
+    const engine = createEngine(true);
+    engine.importMethods(methods);
+    expect(engine[retired]({})).toEqual(refusal);
+    engine.importMethods({ [Symbol.for('tods/g1')]: true, retained: () => ({ success: true }) });
+    expect(await engine.retained({})).toMatchObject({ success: true });
+  });
+
   it('reinstalls a refusal after a custom override without updating a different engine', async () => {
     const first = createEngine(true);
     const second = createEngine(true);
