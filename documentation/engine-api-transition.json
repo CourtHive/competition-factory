@@ -1769,8 +1769,8 @@
         "line": 7
       },
       "governors": ["matchUpFormatGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.formats.isAggregateFormat",
       "destination": "implementation/records/isAggregateFormat",
@@ -1780,9 +1780,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers sync and async refusals."
       }
     },
     {
@@ -3342,8 +3342,8 @@
         "line": 32
       },
       "governors": ["matchUpFormatGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.formats.isValidMatchUpFormat",
       "destination": "implementation/validation/isValid",
@@ -3353,9 +3353,9 @@
       "consumerMentions": [],
       "consumerReview": "removal or rename recorded in the 8.0.0 migration guide; added to the manifest 2026-11-26",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers sync and async refusals."
       }
     },
     {
@@ -3367,8 +3367,8 @@
       },
       "governors": ["matchUpFormatGovernor", "scoreGovernor"],
       "retainedOn": ["matchUpGovernor", "queryGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.formats.isValidMatchUpFormat",
       "destination": "implementation/validation/isValidMatchUpFormat",
@@ -3396,8 +3396,8 @@
         "line": 44
       },
       "governors": ["matchUpFormatGovernor"],
-      "engineDisposition": "scheduled-for-removal",
-      "standaloneDisposition": "review-required",
+      "engineDisposition": "removed",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": "tools.formats.validateMatchUpFormat",
       "destination": "implementation/validation/validateMatchUpFormat",
@@ -3407,9 +3407,9 @@
       "consumerMentions": [],
       "consumerReview": "removal or rename recorded in the 8.0.0 migration guide; added to the manifest 2026-11-26",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none on retired call",
+        "notices": "none on retired call",
+        "evidence": "removedMethods.test.ts covers sync and async refusals."
       }
     },
     {

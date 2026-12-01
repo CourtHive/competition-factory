@@ -143,9 +143,12 @@ describe('tools.formats', () => {
     });
   });
 
-  it.each(FORMATS)('%s is the matchUpFormat governor function', (name) => {
-    expect(tools.formats[name]).toBe(governors.matchUpFormatGovernor[name]);
-  });
+  it.each(['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const)(
+    '%s is the matchUpFormat governor function',
+    (name) => {
+      expect(tools.formats[name]).toBe(governors.matchUpFormatGovernor[name]);
+    },
+  );
 
   it('parses and stringifies a format code', () => {
     const code = 'SET3-S:6/TB7-F:TB10';
@@ -157,8 +160,8 @@ describe('tools.formats', () => {
 
   it('validates a format code, without the governor isValid alias', () => {
     const { isValidMatchUpFormat, validateMatchUpFormat } = tools.formats;
-    expect(isValidMatchUpFormat).toBe(governors.matchUpFormatGovernor.isValidMatchUpFormat);
-    expect(validateMatchUpFormat).toBe(governors.matchUpFormatGovernor.validateMatchUpFormat);
+    expect(isValidMatchUpFormat).toBe(governors.matchUpGovernor.isValidMatchUpFormat);
+    expect(isValidMatchUpFormat).toBe(governors.queryGovernor.isValidMatchUpFormat);
     expect(isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toEqual(true);
     expect(isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toEqual(false);
     expect(validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toEqual({ valid: true });

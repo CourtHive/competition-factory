@@ -6,7 +6,7 @@ title: isAggregateFormat
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from `matchUpFormatGovernor` in 8.0.0**. Use `tools.formats.isAggregateFormat`. The former engine call returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -26,7 +26,7 @@ export function isAggregateFormat(parsed: any): boolean;
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error before writing state or emitting notices.
 
 ## Consumer evidence
 
@@ -34,8 +34,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `matchUpFormatGovernor`.
+- **Standalone package API after 8.0.0:** supported through `tools.formats.isAggregateFormat`.
 - **Implementation:** [`src/helpers/matchUpFormatCode/isAggregateFormat.ts` — `isAggregateFormat`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/helpers/matchUpFormatCode/isAggregateFormat.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.formats.isAggregateFormat` (available since 7.33).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

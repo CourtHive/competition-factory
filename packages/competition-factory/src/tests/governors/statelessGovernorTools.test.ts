@@ -274,7 +274,6 @@ const CONFIRMED: Record<string, Case[]> = {
     policyDefinitions: { [POLICY_TYPE_RANKING_POINTS]: { tierToLevel: { ALTA: { AA: 2, A1: 3 } } } },
   })),
   getValidGroupSizes: one(() => ({ drawSize: 20 })),
-  isValid: one(() => ({ matchUpFormat: FORMAT })),
   isValidMatchUpFormat: one(() => ({ matchUpFormat: FORMAT })),
   keyValueScore: one(() => ({ scoreString: '', sets: [], matchUpFormat: FORMAT, value: '6' })),
   matchUpScheduleLocked: one(() => ({
@@ -309,7 +308,6 @@ const CONFIRMED: Record<string, Case[]> = {
   })),
   runValidationPipeline: one(() => ({ engine: availability() })),
   tieFormatGenderValidityCheck: one(() => ({ referenceGender: 'MIXED', gender: 'MALE', matchUpType: SINGLES })),
-  validateMatchUpFormat: one(() => ({ matchUpFormat: FORMAT })),
   validateOfficiatingStatusTransition: one(() => ({
     entityType: 'certification',
     fromStatus: 'ACTIVE',

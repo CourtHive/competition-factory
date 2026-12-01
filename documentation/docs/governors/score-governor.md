@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor, tools } from 'tods-competition-factory';
 ```
 
 :::info Also on tools
@@ -318,7 +318,7 @@ const { scoreStringSide1, scoreStringSide2, set, winningSide } = scoreGovernor.g
 Returns boolean indicating whether matchUpFormat code is valid.
 
 ```js
-const valid = scoreGovernor.isValidMatchUpFormat({ matchUpFormat });
+const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });
 ```
 
 ---

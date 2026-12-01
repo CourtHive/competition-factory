@@ -64,6 +64,9 @@ const retiredScoreMethods = [
 ] as const;
 
 const retiredGovernorMethods = [
+  'isAggregateFormat',
+  'isValid',
+  'validateMatchUpFormat',
   ...retiredScoreMethods,
   'addFinishingRounds',
   'applyDerivedRankings',
@@ -103,6 +106,16 @@ describe('the sync engine', () => {
     for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.mutate, governors.scoreGovernor.query]) {
       expect(receiver).not.toHaveProperty(method);
     }
+  });
+
+  it('removes the format governor placements and keeps the shared engine validator', () => {
+    for (const method of ['isAggregateFormat', 'isValid', 'isValidMatchUpFormat', 'validateMatchUpFormat']) {
+      expect(governors.matchUpFormatGovernor).not.toHaveProperty(method);
+    }
+    expect(governors.scoreGovernor).not.toHaveProperty('isValidMatchUpFormat');
+    expect(governors.scoreGovernor.query).not.toHaveProperty('isValidMatchUpFormat');
+    const params = { matchUpFormat: 'SET3-S:6/TB7' };
+    expect(tournamentEngine.isValidMatchUpFormat(params)).toBe(true);
   });
 
   it('omits the retired governor exports', () => {

@@ -62,7 +62,6 @@ export const POSITIONAL_GOVERNOR_FUNCTIONS = {
   formats: [
     'aggregateDeciderSetNumber',
     'finalSetGoverns',
-    'isAggregateFormat',
     'parse',
     'parseMatchUpFormat',
     'stringify',

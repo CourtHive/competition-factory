@@ -104,6 +104,9 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   engine.shotSplitter = () => removed('shotSplitter', ENGINE_ROUTE_REMOVED);
   engine.validateMCPMatch = () => removed('validateMCPMatch', ENGINE_ROUTE_REMOVED);
   engine.validateMatchUp = () => removed('validateMatchUp', ENGINE_ROUTE_REMOVED);
+  engine.isAggregateFormat = () => removed('isAggregateFormat', ENGINE_ROUTE_REMOVED);
+  engine.isValid = () => removed('isValid', ENGINE_ROUTE_REMOVED);
+  engine.validateMatchUpFormat = () => removed('validateMatchUpFormat', ENGINE_ROUTE_REMOVED);
   engine.applyDerivedRankings = () => removed('applyDerivedRankings', ENGINE_ROUTE_REMOVED);
   engine.getAwardPoints = () => removed('getAwardPoints', ENGINE_ROUTE_REMOVED);
   engine.isTournamentPublished = () => removed('isTournamentPublished', ENGINE_ROUTE_REMOVED);

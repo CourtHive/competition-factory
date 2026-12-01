@@ -164,12 +164,12 @@ scores as it always did; setting one as a matchUp, structure, draw or collection
 (`UNRECOGNIZED_MATCHUP_FORMAT`).
 
 ```js
-import { matchUpFormatCode } from 'tods-competition-factory';
+import { matchUpFormatCode, tools } from 'tods-competition-factory';
 
 const matchUpFormat = 'SET3-S:6/TB7';
 
 // validate matchUpFormat codes
-const valid = matchUpFormatCode.isValidMatchUpFormat({ matchUpFormat });
+const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });
 
 // parse matchUpFormat codes into an object representation
 // tiebreakFormat and tiebreakSet are mutually exclusive

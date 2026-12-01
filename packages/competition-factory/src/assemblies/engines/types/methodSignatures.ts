@@ -143,7 +143,6 @@ import type { predictMatchUpCompetitiveBands } from '@Query/matchUp/predictMatch
 import type { getEventStructures, getTournamentStructures } from '@Query/structure/structureGetter';
 import type { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import type { getCompetitionVenues, getVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
-import type { isValidMatchUpFormat, validateMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import type { createTournamentRecord } from '@Generators/tournamentRecords/createTournamentRecord';
 import type { addDrawDefinitionTimeItem } from '@Mutate/drawDefinitions/addDrawDefinitionTimeItem';
 import type { attachQualifyingStructure } from '@Mutate/drawDefinitions/attachQualifyingStructure';
@@ -309,7 +308,6 @@ import type { isValidForQualifying } from '@Query/drawDefinition/isValidForQuali
 import type { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import type { getTournamentVisibleFrom } from '@Query/publishing/tournamentVisibility';
 import type { getTournamentPointAwards } from '@Query/scales/getTournamentPointAwards';
-import type { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import type { bulkMatchUpStatusUpdate } from '@Mutate/events/bulkMatchUpStatusUpdate';
 import type { removeLadderParticipant } from '@Mutate/ladder/removeLadderParticipant';
 import type { scaledTeamAssignment } from '@Mutate/participants/scaledTeamAssignment';
@@ -454,6 +452,7 @@ import type { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import type { getParticipation } from '@Query/participants/getParticipation';
 import type { generateRankingList } from '@Query/scales/generateRankingList';
 import type { getTournamentPoints } from '@Query/scales/getTournamentPoints';
+import type { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import type { publicFindDrawDefinition } from '@Acquire/findDrawDefinition';
 import type { publicFindParticipant } from '@Acquire/publicFindParticipant';
 import type { updateDrawIdsOrder } from '@Mutate/events/updateDrawIdsOrder';
@@ -1183,8 +1182,6 @@ export interface MethodSignatures {
   isAdHoc: EngineMethod<typeof isAdHoc>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.draws.isAdHocType` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   isAdHocType: EngineMethod<typeof isAdHocType>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.isAggregateFormat` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  isAggregateFormat: EngineMethod<typeof isAggregateFormat>;
   isChallengeInRange: EngineMethod<typeof isChallengeInRange>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.isComplete` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   isComplete: EngineMethod<typeof isComplete>;
@@ -1197,8 +1194,6 @@ export interface MethodSignatures {
   isLadder: EngineMethod<typeof isLadder>;
   isScheduleLocked: EngineMethod<typeof isScheduleLocked>;
   issueChallenge: EngineMethod<typeof issueChallenge>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.isValidMatchUpFormat` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  isValid: EngineMethod<typeof isValidMatchUpFormat>;
   isValidForQualifying: EngineMethod<typeof isValidForQualifying>;
   isValidMatchUpFormat: EngineMethod<typeof isValidMatchUpFormat>;
   isValidSeedPosition: EngineMethod<typeof isValidSeedPosition>;
@@ -1454,8 +1449,6 @@ export interface MethodSignatures {
   validateCertification: EngineMethod<typeof validateCertification>;
   /** @deprecated Removed from the governors and engines in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals */
   validateLineUp: EngineMethod<typeof validateLineUp>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.validateMatchUpFormat` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */
-  validateMatchUpFormat: EngineMethod<typeof validateMatchUpFormat>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.scoring.validateMatchUpScore` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   validateMatchUpScore: EngineMethod<typeof validateMatchUpScore>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.officiating.validateOfficiatingStatusTransition` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#governor-and-engine-route-removals) */

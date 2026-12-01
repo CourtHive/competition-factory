@@ -32,8 +32,10 @@ export type AsyncEngineDirectMethod =
   | 'importMethods'
   | 'inferServeSide'
   | 'inspect'
+  | 'isAggregateFormat'
   | 'isTournamentPublished'
   | 'isTournamentVisible'
+  | 'isValid'
   | 'isVisiblyPublished'
   | 'loadedFootprint'
   | 'mcpValidator'
@@ -67,6 +69,7 @@ export type AsyncEngineDirectMethod =
   | 'validateCollectionDefinition'
   | 'validateMCPMatch'
   | 'validateMatchUp'
+  | 'validateMatchUpFormat'
   | 'validateTieFormat'
   | 'version'
   | 'waitFor';

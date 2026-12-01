@@ -70,6 +70,12 @@ export interface AsyncEngineSetup
   validateMCPMatch(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Returns `METHOD_REMOVED`. */
   validateMatchUp(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.formats.isAggregateFormat`. Returns `METHOD_REMOVED`. */
+  isAggregateFormat(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.formats.isValidMatchUpFormat`. Returns `METHOD_REMOVED`. */
+  isValid(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.formats.validateMatchUpFormat`. Returns `METHOD_REMOVED`. */
+  validateMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.rankings.deriveRankingList`. Returns `METHOD_REMOVED`. */
   applyDerivedRankings(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.rankings.getAwardPoints`. Returns `METHOD_REMOVED`. */
