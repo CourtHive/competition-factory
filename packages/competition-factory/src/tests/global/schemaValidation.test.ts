@@ -1,3 +1,5 @@
+import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
@@ -39,7 +41,8 @@ const schema = JSON.parse(
     encoding: 'utf8',
   }),
 );
-const validate = ajv.compile(schema);
+ajv.addSchema(schema, 'tournament');
+const validate = ajv.compile({ $ref: 'tournament' });
 
 const sourcePath = './src/tests/testHarness';
 // `.includes`, not `indexOf(...) === undefined`. `indexOf` returns a NUMBER, so the old
@@ -62,6 +65,19 @@ it.each(filenames)('can validate all CODES files in testHarness directory', (fil
       encoding: 'utf8',
     }),
   );
+  const legacyFixtures = new Set([
+    'polar',
+    'teamMadness',
+    'crossDateSchedulingTournament',
+    'tournamentOne',
+    'publishState',
+    'lineUps',
+    'goesToTournament',
+    'tallyPolicy',
+  ]);
+  expect(validate(data)).toBe(!legacyFixtures.has(filename.replace('.codes.json', '')));
+  expect(migrateTournamentRecord({ tournamentRecord: data, scope: 'drawShape' }).success).toBe(true);
+  expect(migrateTournamentRecord({ tournamentRecord: data, scope: 'drawShape' }).totalPromoted).toBe(0);
   const result = validate(data);
 
   // to document pattern of use
@@ -76,6 +92,20 @@ it.each(filenames)('can validate all CODES files in testHarness directory', (fil
 });
 
 const mockProfiles = [
+  {
+    drawProfiles: [
+      {
+        drawSize: 16,
+        qualifyingProfiles: [
+          { structureProfiles: [{ qualifyingPositions: 4, drawSize: 8, drawType: ROUND_ROBIN, stageSequence: 1 }] },
+        ],
+      },
+    ],
+  },
+  {
+    participantsProfile: { participantsCount: 44 },
+    drawProfiles: [{ qualifyingPlaceholder: true, participantsCount: 28, qualifiersCount: 4, drawSize: 32 }],
+  },
   { drawProfiles: [{ drawSize: 32, drawType: MODIFIED_FEED_IN_CHAMPIONSHIP }] },
   { drawProfiles: [{ drawSize: 32, drawType: FIRST_ROUND_LOSER_CONSOLATION }] },
   { drawProfiles: [{ drawSize: 32, drawType: FIRST_MATCH_LOSER_CONSOLATION }] },
@@ -291,4 +321,79 @@ describe('first-class schedule attributes validate against the schema', () => {
     if (validate.errors) console.log(ajv.errorsText(validate.errors, { dataVar: 'record', separator: ';\n' }));
     expect(result).toEqual(true);
   });
+});
+
+const validateStructure = ajv.compile({ $ref: 'tournament#/definitions/Structure' });
+const validateLink = ajv.compile({ $ref: 'tournament#/definitions/DrawLink' });
+
+it('validates stored item and container fields by presence', () => {
+  expect(validateStructure({ structureId: 's' })).toBe(true);
+  expect(validateStructure({ structureId: 's', structures: [] })).toBe(false);
+  const container = { structureId: 'c', structureType: 'CONTAINER', structures: [] };
+  expect(validateStructure(container)).toBe(true);
+  expect(validateStructure({ ...container, matchUps: [] })).toBe(false);
+  expect(validateStructure({ ...container, positionAssignments: [] })).toBe(false);
+  expect(validateStructure({ structureId: 'c', structureType: 'CONTAINER' })).toBe(false);
+});
+
+it('distinguishes completed feeds from counted qualifying reservations', () => {
+  const target = { structureId: 'main', roundNumber: 1, feedProfile: 'DRAW' };
+  const source = { structureId: 'qualifying', roundNumber: 0, qualifyingPositions: 3 };
+  expect(validateLink({ linkType: 'POSITION', source, target })).toBe(true);
+  expect(validateLink({ linkType: 'POSITION', source: { ...source, qualifyingPositions: -1 }, target })).toBe(false);
+  expect(validateLink({ linkType: 'POSITION', source: { structureId: 'q', roundNumber: 0 }, target })).toBe(false);
+  expect(validateLink({ linkType: 'POSITION', source, target: { ...target, feedProfile: 'TOP_DOWN' } })).toBe(false);
+  const resolved = { structureId: 'groups', roundNumber: 3, finishingPositions: [1] };
+  expect(validateLink({ linkType: 'WINNER', source: resolved, target })).toBe(true);
+  expect(validateLink({ linkType: 'LOSER', source: resolved, target })).toBe(false);
+  expect(
+    validateLink({ linkType: 'LOSER', source: { structureId: 's', roundNumber: 1, finishingPositions: [] }, target }),
+  ).toBe(false);
+});
+
+it('round-trips an incomplete import with both structures and its omitted-link report', () => {
+  const result = buildFromSources([
+    {
+      tournamentPublicEventData: {
+        eventData: {
+          tournamentInfo: { tournamentId: 'tournament' },
+          eventInfo: { eventId: 'event', eventType: 'SINGLES' },
+          drawsData: [
+            {
+              drawId: 'draw',
+              structures: [
+                {
+                  structureId: 'qualifiers',
+                  structureType: 'CONTAINER',
+                  stage: 'QUALIFYING',
+                  positionAssignments: [{ participantId: 'entrant', drawPosition: 2 }],
+                  matchUps: [],
+                },
+                { structureId: 'main', stage: 'MAIN', matchUps: [] },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ]);
+  const json = JSON.stringify(result);
+  const { record: stored, inferredLinks, unbuiltStructures } = JSON.parse(json);
+  expect(inferredLinks).toEqual(result.inferredLinks);
+  expect(unbuiltStructures).toEqual(result.unbuiltStructures);
+  expect(stored.events[0].drawDefinitions[0].structures).toHaveLength(2);
+  expect(stored.events[0].drawDefinitions[0].links ?? []).toEqual([]);
+  expect(stored.events[0].drawDefinitions[0].entries).toContainEqual(
+    expect.objectContaining({ participantId: 'entrant' }),
+  );
+  expect(result.unbuiltStructures).toContainEqual(
+    expect.objectContaining({
+      structureId: 'qualifiers',
+      unplacedPositionAssignments: [{ participantId: 'entrant', drawPosition: 2 }],
+    }),
+  );
+  expect(result.inferredLinks).toEqual([
+    { drawId: 'draw', inferred: [], incomplete: true, issues: [expect.stringContaining('qualifiers -> main')] },
+  ]);
+  expect(validate(stored), ajv.errorsText(validate.errors)).toBe(true);
 });
