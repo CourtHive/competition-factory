@@ -164,7 +164,7 @@ describe.each(SHAPES.filter(({ drawProfile }) => drawProfile.eventType === TEAM_
   (shape) => {
     const record = generate(shape);
     tournamentEngine.setState(structuredClone(record));
-    const eventData = tournamentEngine.getEventData({ eventId: record.events[0].eventId });
+    const eventData = tournamentEngine.getEventData({ eventId: defined(record.events)[0].eventId });
     const participants = tournamentEngine.getParticipants();
     const rebuilt = buildFromSources([eventData, participants]).record;
 
@@ -203,7 +203,7 @@ describe.each(SHAPES.filter(({ drawProfile }) => drawProfile.eventType === TEAM_
 
     // The sources carry the tieFormat only on each tie; the record keeps it once, where the factory keeps it.
     it('stores the shared tieFormat once, on the event, and no tie keeps a copy of it', () => {
-      const event = rebuilt.events[0];
+      const event = defined(rebuilt.events)[0];
       expect(canonical(event.tieFormat)).toEqual(canonical(record.events[0].tieFormat));
       const ties = storedMatchUpsOf(rebuilt).filter((m) => Array.isArray(m.tieMatchUps));
       expect(ties.length).toBeGreaterThan(0);
@@ -260,7 +260,9 @@ describe('dehydration keeps a BYE that only a hydrated side records', () => {
   });
 
   it('never touches a drawPosition that already has an assignment', () => {
-    const before = structuredClone(record.events[0].drawDefinitions[0].structures[0].positionAssignments);
+    const before = structuredClone(
+      defined(defined(record.events)[0].drawDefinitions)[0].structures[0].positionAssignments,
+    );
     const result = dehydrated(hydrateRecord(record));
     expect(canonical(result.events[0].drawDefinitions[0].structures[0].positionAssignments)).toEqual(canonical(before));
   });

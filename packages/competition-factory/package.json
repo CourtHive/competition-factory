@@ -1,5 +1,5 @@
 {
-  "name": "tods-competition-factory",
+  "name": "competition-factory",
   "packageManager": "pnpm@12.23.0",
   "author": "Charles Allen <charles@CourtHive.com> (CourtHive.com)",
   "description": "Competition engine for creating and running tournaments across sports: draws, entries and seeding, scheduling, scoring, publishing, rankings and ratings",

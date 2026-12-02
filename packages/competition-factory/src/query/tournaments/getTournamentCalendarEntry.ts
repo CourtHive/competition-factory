@@ -2,13 +2,20 @@ import { TOURNAMENT_IMAGE_RESOURCE_NAME } from '@Constants/tournamentConstants';
 import { getTournamentInfo } from '@Query/tournaments/getTournamentInfo';
 
 // types
+import type { TournamentInfo } from '@Types/viewTypes';
 import { Tournament } from '@Types/tournamentTypes';
 
 export type TournamentCalendarEntry = {
   searchText: string;
   tournamentId: string;
   providerId?: string;
-  tournament: any;
+  /** getTournamentInfo's projection, with date-only start and end dates and the tournament image URL */
+  tournament: Partial<TournamentInfo> & {
+    startDate?: string;
+    endDate?: string;
+    tournamentImageURL?: string;
+    tournamentName?: string;
+  };
 };
 
 /**

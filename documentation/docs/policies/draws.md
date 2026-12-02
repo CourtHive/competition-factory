@@ -42,7 +42,7 @@ The **Draws Policy** (`POLICY_TYPE_DRAWS`) controls draw type coercion rules, in
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_DRAWS_DEFAULT } = fixtures.policies;
 
 // Default: Empty policy (coercion enabled with system defaults)
@@ -60,7 +60,7 @@ const { POLICY_DRAWS_DEFAULT } = fixtures.policies;
 ### Disable All Coercion
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_DRAWS } = policyConstants;
 
 // Prevent any automatic draw type changes
@@ -371,7 +371,7 @@ tournamentEngine.attachPolicies({
 ## Draw Type Constants
 
 ```js
-import { DrawTypeEnum, drawDefinitionConstants } from 'tods-competition-factory';
+import { DrawTypeEnum, drawDefinitionConstants } from 'competition-factory';
 const {
   COMPASS,
   DOUBLE_ELIMINATION,

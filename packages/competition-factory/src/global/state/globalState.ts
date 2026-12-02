@@ -64,7 +64,8 @@ export type DevContextType =
       result?: boolean | string[]; // log result for all methods or specified methods
       exclude?: string[]; // exclude logging for specified methods
       perf?: boolean | number; // log elapsed ms: true for every call, a number for calls taking at least that long
-      [key: string]: any;
+      /** a developer's own flags, matched by `getDevContext(criteria)` (`{ tally: true }`, `{ finishingRound: true }`) */
+      [key: string]: unknown;
     }
   | boolean;
 
@@ -181,7 +182,7 @@ export function createInstanceState() {
 /**
  * if contextCriteria, check whether all contextCriteria keys values are equivalent with globalState.devContext object
  */
-export function getDevContext(contextCriteria?: { [key: string]: any }): DevContextType {
+export function getDevContext(contextCriteria?: { [key: string]: unknown }): DevContextType {
   if (!contextCriteria || typeof contextCriteria !== 'object') {
     return globalState.devContext ?? false;
   } else {

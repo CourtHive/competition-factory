@@ -3,7 +3,7 @@ title: buildFromSources
 ---
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 Assemble a `tournamentRecord` from partial, heterogeneous or third-party sources — a set of API

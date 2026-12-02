@@ -9,6 +9,7 @@ import type {
   MatchUpStatusUnion,
   Organisation,
   Participant,
+  ParticipantRoleUnion,
   ParticipantTypeUnion,
   SexUnion,
   StageTypeUnion,
@@ -49,6 +50,7 @@ export type MatchUpStatusProfile = Partial<Record<MatchUpStatusUnion, number>>;
 /** A completion option: `true` for generated scores, or a score string every matchUp receives. */
 export type CompleteAllMatchUps = boolean | string;
 
+export type MockCompletionOptions = CompletionOptions;
 type CompletionOptions = {
   matchUpStatusProfile?: MatchUpStatusProfile;
   completeAllMatchUps?: CompleteAllMatchUps;
@@ -313,7 +315,7 @@ export type MockParticipantsProfile = Pick<
   individualParticipants?: boolean;
   nationalityCodes?: string[];
   ratingsValues?: unknown[];
-  participantRole?: string;
+  participantRole?: Loose<ParticipantRoleUnion>;
   categories?: MockCategory[];
   matchUpType?: Loose<EventTypeUnion>;
   teamSize?: number;
@@ -435,6 +437,8 @@ export type CompleteDrawMatchUpsArgs = MockEngineCall &
 export type GenerateParticipantsArgs = MockEngineCall &
   MockParticipantsProfile & {
     gendersCount?: { [gender: string]: number };
+    /** the end of the window persons' birth dates are drawn for, with `consideredDate` its start */
+    consideredEndDate?: string;
     random?: () => number;
   };
 

@@ -7,6 +7,7 @@ import { mustBeAnArray } from '@Tools/mustBeAnArray';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
+import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -18,7 +19,6 @@ import {
   STRUCTURE_NOT_FOUND,
   EXISTING_MATCHUP_ID,
 } from '@Constants/errorConditionConstants';
-import type { Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 
 type AddAdHocMatchUpsParams = {
   suppressNotifications?: boolean; // internal - avoid duplicate notifications from mocksEngine
@@ -29,6 +29,11 @@ type AddAdHocMatchUpsParams = {
   event: Event;
 };
 
+// the declared request; the body reads the draw's structures unguarded, so its own parameter keeps the loose draw
+export function addAdHocMatchUps(
+  params: Omit<AddAdHocMatchUpsParams, 'drawDefinition'> & { drawDefinition: DrawDefinition },
+): ResultType;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   const { suppressNotifications, tournamentRecord, drawDefinition, matchUps, event } = params;
   if (typeof drawDefinition !== 'object') return { error: MISSING_DRAW_DEFINITION };

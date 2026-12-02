@@ -66,7 +66,7 @@ implementation of each helper — but new code should reach for the module that 
 The `dateTime` object on `tools` provides functions for working with dates and times:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ### Core Functions
@@ -93,7 +93,7 @@ import { tools } from 'tods-competition-factory';
 ### Date Range Generation
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const dates = tools.generateDateRange('2024-06-10', '2024-06-15');
 // ['2024-06-10', '2024-06-11', '2024-06-12', '2024-06-13', '2024-06-14', '2024-06-15']
@@ -118,7 +118,7 @@ See [Embargo and Scheduled Rounds](/docs/concepts/publishing/publishing-embargo)
 The `timeZone` object on `tools` provides timezone-aware operations using `Intl.DateTimeFormat`. These functions handle DST transitions correctly and work in all modern JavaScript runtimes.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ### Validating Timezones

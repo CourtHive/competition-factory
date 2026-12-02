@@ -3,9 +3,9 @@ title: matchUpFormat Tools
 ---
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 // or the domain alone
-import { parse, stringify, isValidMatchUpFormat } from 'tods-competition-factory/tools/formats';
+import { parse, stringify, isValidMatchUpFormat } from 'competition-factory/tools/formats';
 ```
 
 :::info 8.0.0

@@ -13,7 +13,7 @@ This guide covers common testing patterns, best practices, and advanced techniqu
 Create reusable tournament setups:
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 import { describe, beforeEach, it, expect } from 'vitest';
 
 describe('Tournament Scheduling', () => {
@@ -919,7 +919,7 @@ Use the same seed to compare output before and after a code change:
 
 ```js
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 test('new seeding algorithm preserves draw fairness', () => {

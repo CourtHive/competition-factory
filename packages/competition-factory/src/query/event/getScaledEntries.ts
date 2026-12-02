@@ -3,9 +3,9 @@ import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleI
 
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { ScaleAttributes, ScaledEntry, ScaleSortMethod } from '@Types/factoryTypes';
 import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
 import { Entry, Event, Tournament } from '@Types/tournamentTypes';
-import { ScaleAttributes, ScaleSortMethod } from '@Types/factoryTypes';
 
 type GetScaledEntriesArgs = {
   scaleAttributes: ScaleAttributes;
@@ -26,7 +26,7 @@ export function getScaledEntries({
   entries,
   event,
   stage,
-}: GetScaledEntriesArgs): { error?: ErrorType; scaledEntries?: any[] } {
+}: GetScaledEntriesArgs): { error?: ErrorType; scaledEntries?: ScaledEntry[] } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   entries = entries ?? event?.entries ?? [];
 

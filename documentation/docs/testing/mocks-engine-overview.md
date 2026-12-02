@@ -84,8 +84,8 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 The mocksEngine works seamlessly with other factory engines:
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
-import { tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Generate tournament
 const { tournamentRecord } = mocksEngine.generateTournamentRecord();
@@ -156,8 +156,8 @@ The mocksEngine is extensively used across the factory's test suite, covering:
 Here's a complete test scenario demonstrating mocksEngine power:
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
-import { tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
+import { tournamentEngine } from 'competition-factory';
 import { expect, test } from 'vitest';
 
 test('generate and manipulate tournament', () => {

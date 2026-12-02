@@ -58,7 +58,7 @@ see [Bundle Size](#bundle-size) for why `governors.queryGovernor` costs far more
 
 ```js
 // queryEngine.ts
-import { syncEngine, queryGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor } from 'competition-factory';
 
 // Import only query methods
 syncEngine.importMethods(queryGovernor);
@@ -89,7 +89,7 @@ Create an engine for specific operations. Import the method from its named gover
 
 ```js
 // scoringEngine.ts
-import { syncEngine, matchUpGovernor } from 'tods-competition-factory';
+import { syncEngine, matchUpGovernor } from 'competition-factory';
 
 // Import only scoring-related mutation methods
 syncEngine.importMethods({
@@ -125,7 +125,7 @@ notify subscribers and honour `rollbackOnError`.
 The `importMethods` function can traverse nested objects to import all methods:
 
 ```js
-import { governors, syncEngine } from 'tods-competition-factory';
+import { governors, syncEngine } from 'competition-factory';
 
 // Import all methods from all governors (full engine — every governor is bundled)
 syncEngine.importMethods(governors, true, 1);
@@ -151,7 +151,7 @@ methods — every engine has them without importing anything:
 
 ```js
 // src/engines/clientEngine.ts
-import { syncEngine, queryGovernor, matchUpGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor, matchUpGovernor } from 'competition-factory';
 
 // Only import what's needed for live scoring UI
 syncEngine.importMethods({
@@ -167,7 +167,7 @@ export { syncEngine as clientEngine };
 ```
 
 Score validation needs no engine: `validateSetScore` and `validateMatchUpScore` take positional arguments, so call them
-directly from `tods-competition-factory/tools/scoring` (`validateMatchUpScore(sets, matchUpFormat)`). They are not
+directly from `competition-factory/tools/scoring` (`validateMatchUpScore(sets, matchUpFormat)`). They are not
 engine methods in 8.0.0.
 
 ---
@@ -178,7 +178,7 @@ Full-featured engine for administrative operations:
 
 ```js
 // src/engines/adminEngine.ts
-import { governors, syncEngine } from 'tods-competition-factory';
+import { governors, syncEngine } from 'competition-factory';
 
 // Import all governors for full admin capabilities
 syncEngine.importMethods(governors, true, 1);
@@ -206,7 +206,7 @@ Create engines tailored to specific microservices:
 
 ```js
 // scheduling-service/engine.ts - Only scheduling methods
-import { syncEngine, queryGovernor, scheduleGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor, scheduleGovernor } from 'competition-factory';
 
 syncEngine.importMethods({
   // Queries
@@ -225,7 +225,7 @@ export { syncEngine as schedulingEngine };
 ```js
 // draw-generation-service/engine.ts - Only draw generation
 // Use syncEngine singleton configured once at startup
-import { syncEngine, eventGovernor, generationGovernor, drawsGovernor } from 'tods-competition-factory';
+import { syncEngine, eventGovernor, generationGovernor, drawsGovernor } from 'competition-factory';
 
 syncEngine.importMethods({
   addEvent: eventGovernor.addEvent,
@@ -245,7 +245,7 @@ export { syncEngine as drawEngine };
 Explicitly list needed methods for maximum control:
 
 ```js
-import { syncEngine, queryGovernor, eventGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor, eventGovernor } from 'competition-factory';
 
 syncEngine.importMethods({
   getParticipants: queryGovernor.getParticipants,
@@ -269,7 +269,7 @@ syncEngine.importMethods({
 Import entire governor for related functionality:
 
 ```js
-import { syncEngine, queryGovernor, eventGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor, eventGovernor } from 'competition-factory';
 
 // Import all query methods
 syncEngine.importMethods(queryGovernor);
@@ -317,8 +317,8 @@ that type describes the **full** engine surface, every method `tournamentEngine`
 not reflect a selective import either.
 
 ```ts
-import { syncEngine, queryGovernor } from 'tods-competition-factory';
-import type { FactoryEngineTyped } from 'tods-competition-factory';
+import { syncEngine, queryGovernor } from 'competition-factory';
+import type { FactoryEngineTyped } from 'competition-factory';
 
 syncEngine.importMethods(queryGovernor);
 
@@ -351,12 +351,12 @@ measurement, not the size of an entire application. See [7.x performance](../con
 The third row is the trap. `governors` is a namespace holding every governor, and whether a
 bundler can drop the governors you do not read depends on the bundler and on how you read it:
 
-| How the application reads a governor                                                             | esbuild   | rolldown (Vite) | rollup |
-| ------------------------------------------------------------------------------------------------ | --------- | --------------- | ------ |
-| `import { queryGovernor } from 'tods-competition-factory'`                                       | shakes    | shakes          | shakes |
-| `import { governors } …` then `governors.queryGovernor`                                          | keeps all | shakes          | shakes |
-| `import { governors } …` then `const { queryGovernor } = governors`                              | keeps all | keeps all       | shakes |
-| `import * as governors from 'tods-competition-factory/governors'` then `governors.queryGovernor` | shakes    | shakes          | shakes |
+| How the application reads a governor                                                        | esbuild   | rolldown (Vite) | rollup |
+| ------------------------------------------------------------------------------------------- | --------- | --------------- | ------ |
+| `import { queryGovernor } from 'competition-factory'`                                       | shakes    | shakes          | shakes |
+| `import { governors } …` then `governors.queryGovernor`                                     | keeps all | shakes          | shakes |
+| `import { governors } …` then `const { queryGovernor } = governors`                         | keeps all | keeps all       | shakes |
+| `import * as governors from 'competition-factory/governors'` then `governors.queryGovernor` | shakes    | shakes          | shakes |
 
 Measured with esbuild 0.28, rolldown 1.2 and rollup 4.65. esbuild turns a namespace that is imported
 by name into an object with a getter for every member, so any use of `governors` keeps all of them;
@@ -364,7 +364,7 @@ nothing in the package can change that. rolldown keeps a destructured namespace 
 governor by name from the package root, which shakes in all three:
 
 ```js
-import { syncEngine, queryGovernor } from 'tods-competition-factory'; // retains queryGovernor only
+import { syncEngine, queryGovernor } from 'competition-factory'; // retains queryGovernor only
 ```
 
 If you prefer to reach governors through a namespace, import the `governors` subpath with
@@ -372,8 +372,8 @@ If you prefer to reach governors through a namespace, import the `governors` sub
 see through, so only the governors you read are kept. Read members off it; do not destructure it:
 
 ```js
-import { syncEngine } from 'tods-competition-factory';
-import * as governors from 'tods-competition-factory/governors';
+import { syncEngine } from 'competition-factory';
+import * as governors from 'competition-factory/governors';
 
 syncEngine.importMethods(governors.queryGovernor); // retains queryGovernor only
 ```
@@ -391,10 +391,10 @@ If migrating from Competition Factory v1.x:
 
 ```js
 // v1.x - Pre-built engine
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // v2.x - Custom engine (same functionality)
-import { governors, syncEngine } from 'tods-competition-factory';
+import { governors, syncEngine } from 'competition-factory';
 syncEngine.importMethods(governors, true, 1);
 export const tournamentEngine = syncEngine;
 ```
@@ -403,7 +403,7 @@ Or continue using the pre-built exports:
 
 ```js
 // Still works in v2.x for backward compatibility
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 ```
 
 ---

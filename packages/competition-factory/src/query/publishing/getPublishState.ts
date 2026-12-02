@@ -8,11 +8,19 @@ import { getDrawId } from '@Functions/global/extractors';
 // constants and types
 import { DRAW_DEFINITION_NOT_FOUND, EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
-import { SUCCESS } from '@Constants/resultConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
+import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import { findEvent } from '@Acquire/findEvent';
 import { isString } from '@Tools/objects';
+import type {
+  CompetitionPublishState,
+  DrawPublishState,
+  EventPublishStateEntry,
+  PublishState,
+  PublishStateEmbargo,
+  TournamentPublishState,
+} from '@Types/viewTypes';
 
 type GetPublishStateArgs = {
   tournamentRecord?: Tournament;
@@ -25,7 +33,31 @@ type GetPublishStateArgs = {
   event?: Event;
 };
 
-export function getPublishState(params: GetPublishStateArgs): ResultType & { publishState?: any } {
+type PublishStateResult<S extends PublishState> = ResultType & { publishState?: S };
+
+/** `eventIds` (at least one): each event's state by eventId */
+export function getPublishState(
+  params: GetPublishStateArgs & { eventIds: [string, ...string[]] },
+): PublishStateResult<{ [eventId: string]: EventPublishStateEntry }>;
+/** an `event` and one of its draws: that draw's state */
+// eslint-disable-next-line no-redeclare -- the state reported depends on what is asked
+export function getPublishState(
+  params: GetPublishStateArgs & { event: Event; drawId: string; eventIds?: undefined },
+): PublishStateResult<DrawPublishState>;
+/** an `event` alone: its state */
+// eslint-disable-next-line no-redeclare -- the state reported depends on what is asked
+export function getPublishState(
+  params: GetPublishStateArgs & { event: Event; drawId?: undefined; drawIds?: undefined; eventIds?: undefined },
+): PublishStateResult<EventPublishStateEntry>;
+/** neither an event nor eventIds: the tournament's state, each event's and published draw's, and the embargoes */
+// eslint-disable-next-line no-redeclare -- the state reported depends on what is asked
+export function getPublishState(
+  params?: GetPublishStateArgs & { event?: undefined; eventId?: undefined; eventIds?: undefined },
+): PublishStateResult<CompetitionPublishState>;
+// eslint-disable-next-line no-redeclare -- the state reported depends on what is asked
+export function getPublishState(params?: GetPublishStateArgs): PublishStateResult<PublishState>;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function getPublishState(params?: GetPublishStateArgs): PublishStateResult<PublishState> {
   // `status` is the publish STATUS key every read below is taken from (PUBLIC unless the caller names another)
   const { tournamentRecord, drawDefinition, eventIds, eventId, drawIds, drawId, event, status = PUBLIC } = params ?? {};
   if (tournamentRecord && !isValidTournamentRecord(tournamentRecord)) return { error: INVALID_VALUES };
@@ -33,12 +65,12 @@ export function getPublishState(params: GetPublishStateArgs): ResultType & { pub
   if (eventId && !event) return { error: EVENT_NOT_FOUND };
 
   if (Array.isArray(eventIds) && eventIds?.length) {
-    const publishState: any = {};
+    const publishState: { [eventId: string]: EventPublishStateEntry } = {};
     for (const eventId of eventIds) {
       if (!isString(eventId)) return { error: INVALID_VALUES };
       const event: Event | undefined = findEvent({ tournamentRecord, eventId })?.event;
       if (!event) return { error: EVENT_NOT_FOUND };
-      const pubStatus: any = getPubStatus({ event, status });
+      const pubStatus = getPubStatus({ event, status });
       publishState[eventId] = pubStatus;
     }
     return { ...SUCCESS, publishState };
@@ -48,7 +80,8 @@ export function getPublishState(params: GetPublishStateArgs): ResultType & { pub
     return getEventPublishState({ event, drawId, drawIds, drawDefinition, status });
   }
 
-  const publishState: any = {};
+  // built key by key: the tournament's state, the embargoes, and each event's and draw's by id
+  const publishState = {} as CompetitionPublishState;
   const { publishedEventIds, tournamentPublished: eventsPublished } = buildEventPublishState({
     publishState,
     tournamentRecord,
@@ -76,7 +109,7 @@ export function getPublishState(params: GetPublishStateArgs): ResultType & { pub
 }
 
 // one row of publishState.embargoes
-type EmbargoEntry = { type: string; id?: string; embargo: string; embargoActive: boolean };
+type EmbargoEntry = PublishStateEmbargo;
 
 type EventPublishStateArgs = {
   drawDefinition?: DrawDefinition;
@@ -85,9 +118,11 @@ type EventPublishStateArgs = {
   status: string;
   event: Event;
 };
-function getEventPublishState({ event, drawId, drawIds, drawDefinition, status }: EventPublishStateArgs) {
-  const pubStatus: any = getPubStatus({ event, status });
-  let publishState: any = {};
+function getEventPublishState({ event, drawId, drawIds, drawDefinition, status }: EventPublishStateArgs): ResultType & {
+  publishState?: PublishState;
+} {
+  const pubStatus = getPubStatus({ event, status });
+  let publishState: { [drawId: string]: DrawPublishState } | EventPublishStateEntry = {};
 
   if (drawId) {
     if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
@@ -107,9 +142,9 @@ function getEventPublishState({ event, drawId, drawIds, drawDefinition, status }
     for (const id of drawIds) {
       if (!isString(id)) return { error: INVALID_VALUES };
       if (!eventDrawIds.includes(id)) return { error: DRAW_DEFINITION_NOT_FOUND };
-      publishState[id] = {
+      (publishState as { [drawId: string]: DrawPublishState })[id] = {
         status: {
-          published: !!pubStatus.status.publishedDrawIds.includes(id),
+          published: !!pubStatus.status.publishedDrawIds!.includes(id),
           drawDetail: pubStatus.status.drawDetails?.[id],
         },
       };
@@ -127,14 +162,14 @@ function buildEventPublishState({
   status,
 }: {
   tournamentRecord?: Tournament;
-  publishState: Record<string, any>;
+  publishState: CompetitionPublishState;
   status: string;
 }) {
   const publishedEventIds: string[] = [];
   let tournamentPublished = false;
 
   for (const event of tournamentRecord?.events ?? []) {
-    const pubStatus: any = getPubStatus({ event, status });
+    const pubStatus = getPubStatus({ event, status });
     publishState[event.eventId] = pubStatus;
     if (pubStatus.status.published) {
       publishedEventIds.push(event.eventId);
@@ -161,17 +196,18 @@ function buildTournamentPublishState({
   tournamentRecord: Tournament;
   publishedEventIds: string[];
   embargoes: EmbargoEntry[];
-  publishState: Record<string, any>;
+  publishState: CompetitionPublishState;
   status: string;
 }) {
-  const pubStatus: any = getTournamentPublishStatus({ tournamentRecord, status });
+  // the tournament record is given, so no refusal
+  const pubStatus = getTournamentPublishStatus({ tournamentRecord, status }) as TournamentPublishState;
   publishState.tournament = pubStatus ?? {};
   // information, order of play and participants are each a tournament-level component; any one of them,
   // or any event with a published draw, makes the tournament published
   if (pubStatus?.info?.published || pubStatus?.orderOfPlay?.published || pubStatus?.participants?.published) {
     tournamentPublished = true;
   }
-  publishState.tournament.status = { published: tournamentPublished, publishedEventIds };
+  publishState.tournament!.status = { published: tournamentPublished, publishedEventIds };
 
   // Information is listed alongside the other embargoes for reporting, but it is the one embargo that
   // actually WITHHOLDS the tournament from a listing — see `getTournamentVisibleFrom`. The others are
@@ -275,7 +311,7 @@ function collectScheduledRoundEmbargoes({ structureId, structureDetail, embargoe
   }
 }
 
-function getPubStatus({ event, status }: { event: Event; status: string }): any {
+function getPubStatus({ event, status }: { event: Event; status: string }): EventPublishStateEntry {
   const eventPubStatus = getEventPublishStatus({ event, status });
   if (!eventPubStatus) return { status: { published: false } };
 
@@ -298,10 +334,11 @@ function getPubStatus({ event, status }: { event: Event; status: string }): any 
     }
   }
 
-  const drawDetailPublishedIds =
-    drawDetails &&
+  // `0` when drawDetails has no keys, which reads like undefined below
+  const drawDetailPublishedIds = (drawDetails &&
     Object.keys(drawDetails).length &&
-    Object.keys(drawDetails).filter((drawId) => getDrawPublishStatus({ drawDetails, drawId, ignoreEmbargo: true }));
+    Object.keys(drawDetails).filter((drawId) => getDrawPublishStatus({ drawDetails, drawId, ignoreEmbargo: true }))) as
+    string[] | undefined;
 
   const publishedDrawIds = drawDetailPublishedIds?.length ? drawDetailPublishedIds : (eventPubStatus.drawIds ?? []);
 

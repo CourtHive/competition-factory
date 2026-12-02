@@ -10,10 +10,23 @@ import { UUID } from '@Tools/UUID';
 
 import { isValidIANATimeZone } from '@Tools/timeZone';
 
-// constants
-import { INVALID_DATE, INVALID_TIME_ZONE } from '@Constants/errorConditionConstants';
+// constants and types
+import { type ErrorType, INVALID_DATE, INVALID_TIME_ZONE } from '@Constants/errorConditionConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
-export function createTournamentRecord(params): any {
+/** the new record's attributes; the engine's own state keys are ignored */
+type CreateTournamentRecordArgs = Partial<Tournament> & {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  activeTournamentId?: string;
+};
+
+/** the new record, or the refusal of an invalid date, active date or time zone */
+export type CreateTournamentRecordResult =
+  (Tournament & { error?: undefined }) | ({ error: ErrorType } & { [K in keyof Tournament]?: undefined });
+
+export function createTournamentRecord(params?: CreateTournamentRecordArgs): CreateTournamentRecordResult {
   const { tournamentRecord, tournamentRecords, activeTournamentId, ...attributes } = params ?? {};
   attributes.tournamentId ??= UUID();
   if (attributes.startDate && !canonicalDate(attributes.startDate)) {
@@ -25,7 +38,8 @@ export function createTournamentRecord(params): any {
   }
 
   if (attributes.activeDates) {
-    const activeDates = attributes.activeDates.filter(Boolean);
+    // a string each, once canonicalDate (strings only) has passed every one below
+    const activeDates = attributes.activeDates.filter(Boolean) as string[];
     if (!activeDates.every((d) => !!canonicalDate(d))) {
       return { error: INVALID_DATE };
     }
@@ -35,8 +49,8 @@ export function createTournamentRecord(params): any {
       attributes.startDate ??= sorted[0];
       attributes.endDate ??= sorted[sorted.length - 1];
 
-      const validStart = activeDates.every((d) => new Date(d) >= new Date(attributes.startDate));
-      const validEnd = activeDates.every((d) => new Date(d) <= new Date(attributes.endDate));
+      const validStart = activeDates.every((d) => new Date(d) >= new Date(attributes.startDate!));
+      const validEnd = activeDates.every((d) => new Date(d) <= new Date(attributes.endDate!));
       if (!validStart || !validEnd) return { error: INVALID_DATE };
     }
     attributes.activeDates = activeDates;
@@ -66,5 +80,5 @@ export function createTournamentRecord(params): any {
     });
   }
 
-  return { ...attributes };
+  return { ...attributes } as Tournament; // tournamentId is minted above
 }

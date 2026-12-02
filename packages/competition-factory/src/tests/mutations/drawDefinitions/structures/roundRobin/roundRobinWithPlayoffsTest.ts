@@ -136,10 +136,10 @@ export function roundRobinWithPlayoffsTest(params) {
       matchUpFormat,
     });
 
-    const structureParticipantIds = Object.keys(participantResults);
+    const structureParticipantIds = Object.keys(participantResults ?? {});
 
     structureParticipantIds.forEach((key) => {
-      const { groupOrder } = participantResults[key];
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect(orderValues.includes(groupOrder)).toEqual(true);

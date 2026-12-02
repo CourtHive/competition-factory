@@ -155,7 +155,7 @@ Standings and the chart read the draw's `swissPolicy` for `allowDraws`, `byePoin
 Tiebreaker constants are exported from `swissConstants`:
 
 ```js
-import { factoryConstants } from 'tods-competition-factory';
+import { factoryConstants } from 'competition-factory';
 const { BUCHHOLZ, MEDIAN_BUCHHOLZ, PROGRESSIVE_SCORE, SONNEBORN_BERGER } = factoryConstants.swissConstants;
 ```
 

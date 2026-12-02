@@ -40,8 +40,8 @@ Each method accepts the same arguments as the underlying engine call (e.g. `engi
 The facade is exposed as `q: QueryFacade` on `FactoryEngineTyped`. Consumers opting into the typed engine surface get IDE autocomplete on the facade methods:
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { FactoryEngineTyped } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { FactoryEngineTyped } from 'competition-factory';
 
 const engine = tournamentEngine as FactoryEngineTyped;
 const events = engine.q.events(); // Event[]
@@ -51,7 +51,7 @@ const event = engine.q.event({ eventId }); // Event | undefined
 `QueryFacade` is also exported directly for consumers that want to type a slot or parameter:
 
 ```ts
-import type { QueryFacade } from 'tods-competition-factory';
+import type { QueryFacade } from 'competition-factory';
 
 function renderEventsList(q: QueryFacade) {
   return q.events().map((e) => renderEvent(e));

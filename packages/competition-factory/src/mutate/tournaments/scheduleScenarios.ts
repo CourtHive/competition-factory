@@ -11,6 +11,7 @@ import {
   MISSING_TOURNAMENT_RECORD,
   SCHEDULE_SCENARIO_NOT_FOUND,
   SCHEDULE_SCENARIO_EXISTS,
+  type ErrorType,
 } from '@Constants/errorConditionConstants';
 
 type RecordResolution = {
@@ -52,7 +53,7 @@ function recordsFor(record: Tournament, tournamentRecords?: TournamentRecords): 
  * Read the alternate ("contingency") scheduling plans stored first-class on
  * `tournamentRecord.scheduling.scenarios`. Never touches / emits an extension.
  */
-export function getScheduleScenarios(params: RecordResolution): { scenarios?: ScheduleScenario[]; error?: any } {
+export function getScheduleScenarios(params: RecordResolution): { scenarios?: ScheduleScenario[]; error?: ErrorType } {
   const record = resolveRecord(params);
   if (!record) return { error: MISSING_TOURNAMENT_RECORD };
   return { scenarios: record.scheduling?.scenarios ?? [] };
@@ -60,7 +61,7 @@ export function getScheduleScenarios(params: RecordResolution): { scenarios?: Sc
 
 export function getScheduleScenario(params: RecordResolution & { scenarioId: string }): {
   scenario?: ScheduleScenario;
-  error?: any;
+  error?: ErrorType;
 } {
   const record = resolveRecord(params);
   if (!record) return { error: MISSING_TOURNAMENT_RECORD };
@@ -76,7 +77,7 @@ export function addScheduleScenario(params: AddScheduleScenarioArgs): {
   scenario?: ScheduleScenario;
   scenarioId?: string;
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
   info?: string;
 } {
   const record = resolveRecord(params);
@@ -115,7 +116,7 @@ type UpdateScheduleScenarioArgs = RecordResolution & {
 export function updateScheduleScenario(params: UpdateScheduleScenarioArgs): {
   scenario?: ScheduleScenario;
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
   info?: string;
 } {
   const record = resolveRecord(params);
@@ -153,7 +154,7 @@ export function updateScheduleScenario(params: UpdateScheduleScenarioArgs): {
 export function rebaseScheduleScenario(params: RecordResolution & { scenarioId: string }): {
   scenario?: ScheduleScenario;
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
 } {
   const record = resolveRecord(params);
   if (!record) return { error: MISSING_TOURNAMENT_RECORD };
@@ -175,7 +176,7 @@ export function rebaseScheduleScenario(params: RecordResolution & { scenarioId: 
 
 export function removeScheduleScenario(params: RecordResolution & { scenarioId: string }): {
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
 } {
   const record = resolveRecord(params);
   if (!record) return { error: MISSING_TOURNAMENT_RECORD };

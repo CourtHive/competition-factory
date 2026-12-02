@@ -5,16 +5,18 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { ErrorType, INVALID_VALUES, MISSING_VALUE, NOT_FOUND } from '@Constants/errorConditionConstants';
 import { ELEMENT_REQUIRED, MISSING_NAME } from '@Constants/infoConstants';
 import { TournamentRecords } from '@Types/factoryTypes';
+import type { Extension } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type RemoveExtensionResult = {
   success?: boolean;
   error?: ErrorType;
-  info?: any;
+  /** `MISSING_NAME` or `ELEMENT_REQUIRED` on a refusal; `NOT_FOUND` when the element holds no extensions */
+  info?: string | ErrorType;
 };
 export function removeExtension(params?: {
   tournamentRecords?: TournamentRecords;
-  element?: { extensions?: any[] };
+  element?: { extensions?: Extension[] };
   discover?: boolean;
   name?: string;
 }): RemoveExtensionResult {
@@ -30,7 +32,8 @@ export function removeExtension(params?: {
           element: tournamentRecord,
           name: params.name,
         });
-        if (result.error) return decorateResult({ result, stack: 'removeExtension' });
+        // decorating adds only the stack to this function's own result
+        if (result.error) return decorateResult({ result, stack: 'removeExtension' }) as RemoveExtensionResult;
         // the root extensions, announced as addExtension's discover path announces them
         rootExtensionsNotice({ tournamentRecord, before });
       }

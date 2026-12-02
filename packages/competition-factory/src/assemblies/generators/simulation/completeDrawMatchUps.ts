@@ -8,6 +8,7 @@ import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers
 import { generateLineUps } from '@Generators/participants/generateLineUps';
 import { generateOutcome } from '@Generators/simulation/generateOutcome';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import type { CompleteDrawMatchUpsArgs } from '@Types/mocksTypes';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
 import { getMatchUpId } from '@Functions/global/extractors';
@@ -172,14 +173,19 @@ function completeStructureMatchUps({
   return undefined;
 }
 
-export function completeDrawMatchUps(params): {
+type CompleteDrawMatchUpsResult = {
   awaitingLuckySelection?: LuckySelection[];
   completeRoundRobinPlayoffs?: boolean;
   completedCount?: number;
   remainingCount?: number;
   success?: boolean;
   error?: ErrorType;
-} {
+};
+
+// the declared request; the body reads the draw's structures unguarded, so it keeps its own untyped parameter
+export function completeDrawMatchUps(params: CompleteDrawMatchUpsArgs): CompleteDrawMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
   const {
     matchUpStatusProfile,
     completeAllMatchUps,

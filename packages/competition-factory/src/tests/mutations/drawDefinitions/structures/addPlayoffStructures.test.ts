@@ -1,6 +1,7 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants and types
@@ -100,7 +101,7 @@ function drawEngineAddStructuresTest(params) {
 
   const mainStructure = drawDefinition.structures?.find((structure) => structure.stage === MAIN);
   result = addPlayoffStructures({
-    structureId: mainStructure?.structureId,
+    structureId: defined(mainStructure?.structureId),
     playoffPositions,
     drawDefinition,
     roundNumbers,

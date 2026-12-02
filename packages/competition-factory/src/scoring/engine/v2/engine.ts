@@ -697,7 +697,11 @@ export class ScoringEngine {
 
   getStatistics(options?: StatisticsOptions): MatchStatistics {
     const points = this.record.history?.points ?? [];
-    return calculateMatchStatistics(this.record, points as Parameters<typeof calculateMatchStatistics>[1], options);
+    return calculateMatchStatistics(
+      this.record,
+      points as unknown as Parameters<typeof calculateMatchStatistics>[1],
+      options,
+    );
   }
 
   getStatObjects(options?: StatisticsOptions): StatObject[] {

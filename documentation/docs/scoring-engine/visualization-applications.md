@@ -43,7 +43,7 @@ redeclaring the shape locally — a redeclared copy cannot be told when the fact
 and `pointsToMatch` is the one most often missing from hand-written copies:
 
 ```ts
-import type { Episode, EpisodeNeeded } from 'tods-competition-factory';
+import type { Episode, EpisodeNeeded } from 'competition-factory';
 ```
 
 → [calculatePointsTo](../governors/score-governor.md#calculatepointsto), which computes it.

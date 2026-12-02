@@ -436,9 +436,12 @@ export interface Amendment {
 }
 
 export interface ProposalChange {
+  /** the dotted path of the changed field in the sanctioning record */
   field: string;
-  previousValue: any;
-  proposedValue: any;
+  /** the field's value before the proposal, whatever its type at that path */
+  previousValue: unknown;
+  /** the value the proposal assigns at that path */
+  proposedValue: unknown;
   changeType: 'MODIFIED' | 'ADDED' | 'REMOVED';
 }
 
@@ -477,7 +480,8 @@ export interface ComplianceItem {
   deadline?: string;
   submittedAt?: string;
   verifiedAt?: string;
-  value?: any;
+  /** what `submitComplianceItem` was given: its shape is the sanctioning body's own */
+  value?: unknown;
   extensions?: Extension[];
 }
 

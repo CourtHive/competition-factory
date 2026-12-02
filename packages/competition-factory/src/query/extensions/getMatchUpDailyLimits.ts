@@ -17,7 +17,7 @@ type GetMatchUpDailyLimitsArgs = {
 };
 export function getMatchUpDailyLimits({ tournamentRecords, tournamentId }: GetMatchUpDailyLimitsArgs): ResultType & {
   dailyLimitOverrides?: DailyLimitOverrides;
-  matchUpDailyLimits?: any;
+  matchUpDailyLimits?: DailyLimits;
 } {
   if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
     return { error: MISSING_TOURNAMENT_RECORDS };
@@ -28,7 +28,7 @@ export function getMatchUpDailyLimits({ tournamentRecords, tournamentId }: GetMa
 
   // `matchUpDailyLimits` is the last tournament's, as it always was; each tournament's own defaults and every
   // participant override (the policy's `matchUpDailyLimits` array) are returned beside it
-  let dailyLimits;
+  let dailyLimits: DailyLimits | undefined;
   const tournaments: NonNullable<DailyLimitOverrides['tournaments']> = {};
   const participants: NonNullable<DailyLimitOverrides['participants']> = {};
   tournamentIds.forEach((tournamentId) => {

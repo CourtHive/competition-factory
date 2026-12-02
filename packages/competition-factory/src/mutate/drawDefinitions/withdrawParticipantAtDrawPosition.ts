@@ -1,4 +1,4 @@
-import { removeDrawPositionAssignment } from './removeDrawPositionAssignment';
+import { removeDrawPositionAssignment, type RemoveDrawPositionAssignmentArgs } from './removeDrawPositionAssignment';
 
 // constants
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
@@ -13,7 +13,7 @@ import { WITHDRAWN } from '@Constants/entryStatusConstants';
  *
  */
 
-export function withdrawParticipantAtDrawPosition(params) {
+export function withdrawParticipantAtDrawPosition(params: Omit<RemoveDrawPositionAssignmentArgs, 'entryStatus'>) {
   Object.assign(params, { entryStatus: WITHDRAWN });
   return removeDrawPositionAssignment(params);
 }

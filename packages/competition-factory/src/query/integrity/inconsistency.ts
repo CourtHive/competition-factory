@@ -20,7 +20,10 @@ export type Inconsistency = {
   drawId?: string;
   structureId?: string;
   matchUpId?: string;
-  [key: string]: any;
+  participantId?: string;
+  personId?: string;
+  /** the check's own detail (`phantomPositions`, `participantIds`, ...): narrow it by `issueType` before reading */
+  [detail: string]: unknown;
 };
 
 // Identity fields the fingerprint is derived from — the granularity at which the alerting

@@ -106,8 +106,10 @@ function addDefinition({
   event,
 }: AddCollectionDefinitionArgs): ResultType & {
   tieFormat?: TieFormat;
-  targetMatchUps?: any;
-  addedMatchUps?: any;
+  /** the TEAM matchUps given the new collection */
+  targetMatchUps?: MatchUp[];
+  /** the collection's new tieMatchUps */
+  addedMatchUps?: MatchUp[];
 } {
   const stack = 'addCollectionDefinition';
   const appliedPolicies =
@@ -202,8 +204,8 @@ function addDefinition({
   }
 
   const modifiedStructureIds: string[] = [];
-  const addedMatchUps: any[] = [];
-  let targetMatchUps: any[] = [];
+  const addedMatchUps: MatchUp[] = [];
+  let targetMatchUps: MatchUp[] = [];
 
   const prunedTieFormat = definedAttributes(tieFormat);
   result = validateTieFormat({

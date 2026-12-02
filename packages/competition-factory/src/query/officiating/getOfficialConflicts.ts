@@ -1,5 +1,6 @@
 // Constants
 import { POLICY_TYPE_OFFICIATING_CONFLICT } from '@Constants/policyConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   CONFLICT_DECLARED_RELATIONSHIP,
@@ -13,6 +14,7 @@ import {
 } from '@Constants/officiatingConstants';
 
 // types
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import type { Participant } from '@Types/tournamentTypes';
 import type {
   OfficialConflictDeclaration,
@@ -37,11 +39,11 @@ type GetOfficialConflictsArgs = {
   nationalityCode?: string;
   /** Organisations the official is affiliated with, beyond any declared ones. */
   organisationIds?: string[];
-  policyDefinitions?: { [key: string]: any };
+  policyDefinitions?: PolicyDefinitions;
 };
 
 type GetOfficialConflictsResult = {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   conflicts?: OfficialConflict[];
   /** True when at least one conflict carries BLOCK severity. */

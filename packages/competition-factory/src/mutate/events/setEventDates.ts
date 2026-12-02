@@ -64,7 +64,7 @@ export function setEventStartDate({ tournamentRecord, event, startDate }: SetEve
   return { ...SUCCESS };
 }
 
-export function setEventEndDate(params) {
+export function setEventEndDate(params: { tournamentRecord?: Tournament; event?: Event; endDate: string }) {
   const { tournamentRecord, event, endDate } = params;
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT]);
   if (paramsCheck.error) return paramsCheck;
@@ -84,13 +84,13 @@ export function setEventEndDate(params) {
     return { error: INVALID_DATE };
 
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
-  const eventStartDate = event.startDate && new Date(extractDate(event.startDate)).getTime();
+  const eventStartDate = event!.startDate && new Date(extractDate(event!.startDate)).getTime();
   if (eventStartDate && newEventEndDate < eventStartDate) {
     // if the new endDate is before an existing startDate set the startDate to the endDate
-    event.startDate = endDate;
+    event!.startDate = endDate;
   }
 
-  event.endDate = endDate;
+  event!.endDate = endDate;
 
   // see setEventStartDate: dispatch MODIFY_EVENT from the standalone setter (deduped by eventId).
   modifyEventNotice({ event, tournamentId: tournamentRecord?.tournamentId });

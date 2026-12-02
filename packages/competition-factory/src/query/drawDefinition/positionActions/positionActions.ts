@@ -490,7 +490,7 @@ export function positionActions(params: PositionActionsArgs): ResultType & {
   hasPositionAssigned?: boolean;
   isDrawPosition?: boolean;
   isByePosition?: boolean;
-  validActions?: any[];
+  validActions?: (PositionAction | MatchUpAction)[];
 } {
   return positionActionsInternal(params);
 }

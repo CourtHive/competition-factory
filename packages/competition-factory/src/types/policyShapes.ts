@@ -1,5 +1,5 @@
 import type { RotatingPartnerScoringPolicies } from './rotatingPartnerScoring';
-import type { DrawTypeUnion } from './tournamentTypes';
+import type { DrawTypeUnion, StageTypeUnion } from './tournamentTypes';
 import type { IdCollections } from './factoryTypes';
 
 /**
@@ -106,10 +106,13 @@ export type DeltaBand = {
   key: string;
 };
 
+/** Spread thresholds, in percent: a spread at or below `DECISIVE` is decisive, else at or below `ROUTINE` routine. */
+export type ProfileBands = { DECISIVE?: number; ROUTINE?: number };
+
 /** The competitive bands policy (`POLICY_TYPE_COMPETITIVE_BANDS`). */
 export type CompetitiveBandsPolicy = {
   /** Spread thresholds, in percent, keyed by band (`DECISIVE`, `ROUTINE`); a spread above them all is COMPETITIVE. */
-  profileBands?: { [band: string]: number };
+  profileBands?: ProfileBands;
   /** The signed exposure axis: an ordered boundary list whose final entry omits its bound. */
   deltaBands?: DeltaBand[];
   predictionModel?: PredictionModel;
@@ -162,7 +165,7 @@ export type AllowedDrawTypeDefinition = {
 /** The draws policy (`POLICY_TYPE_DRAWS`). */
 export type DrawsPolicy = {
   /** `true` or `false` for every draw type, or per draw type `true`, `false` or the participants count it applies up to. */
-  drawTypeCoercion?: boolean | { [drawType: string]: boolean | number };
+  drawTypeCoercion?: boolean | Partial<Record<DrawTypeUnion, boolean | number>>;
   allowedDrawTypes?: AllowedDrawTypeDefinition[];
   policyName?: string;
 };
@@ -187,9 +190,9 @@ export type MatchUpStatusCodeDefinition = {
 export type ScoringSequencePolicy = { requireAllPositionsAssigned?: boolean };
 
 /** Scoring requirements per stage, then per stage sequence. */
-export type ScoringStagePolicies = {
-  [stage: string]: ScoringSequencePolicy & { stageSequence?: { [stageSequence: string]: ScoringSequencePolicy } };
-};
+export type ScoringStagePolicies = Partial<
+  Record<StageTypeUnion, ScoringSequencePolicy & { stageSequence?: { [stageSequence: string]: ScoringSequencePolicy } }>
+>;
 
 /**
  * The scoring policy (`POLICY_TYPE_SCORING`). A propagation flag set here, `true` or `false`, overrides the call's;
@@ -221,7 +224,12 @@ export type ScoringPolicy = {
  * only on request.
  */
 export type AuditPolicy = {
-  [auditExtension: string]: boolean | string | undefined;
+  /** `DRAW_DELETIONS`: `false` suppresses the draw deletions audit */
+  drawDeletions?: boolean;
+  /** `POSITION_ACTIONS`: `false` suppresses the position actions audit */
+  positionActions?: boolean;
+  /** `TIE_FORMAT_MODIFICATIONS`: `true` keeps the tieFormat modifications audit */
+  tieFormatModification?: boolean;
   policyName?: string;
 };
 

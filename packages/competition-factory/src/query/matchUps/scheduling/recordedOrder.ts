@@ -1,5 +1,5 @@
+import { getMatchUpDependencies, type ResolvedMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { dateStringDaysChange, extractDate, extractTime } from '@Tools/dateTime';
-import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -134,7 +134,7 @@ export function recordedOrderRefusal({
     });
 
   const { matchUpDependencies } = getMatchUpDependencies({ drawDefinition });
-  const dependencies = matchUpDependencies?.[matchUpId] ?? {};
+  const dependencies = (matchUpDependencies?.[matchUpId] ?? {}) as Partial<ResolvedMatchUpDependencies[string]>;
   const blockingMatchUps = [
     ...neighbours('source', dependencies.matchUpIds),
     ...neighbours('dependent', dependencies.dependentMatchUpIds),

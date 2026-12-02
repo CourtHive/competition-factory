@@ -37,7 +37,21 @@ import type { TournamentPublishState } from '@Types/viewTypes';
  * called — and the clock is applied at READ time by `getTournamentVisibleFrom`, so nothing has to run at
  * midnight to make the tournament appear. An embargo already in the past is simply not an embargo.
  */
-export function publishTournamentInfo(params) {
+import type { TournamentRecords } from '@Types/factoryTypes';
+
+type PublishTournamentInfoArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+  eventIds?: string[];
+  /** an ISO instant before which the information is withheld */
+  embargo?: string;
+};
+
+export function publishTournamentInfo(params: PublishTournamentInfoArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };

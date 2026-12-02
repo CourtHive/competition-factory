@@ -12,13 +12,13 @@ Governor functions that read no tournament state and take positional arguments l
 8.0.0 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/58fe7dfad7c1b3e16acb6fca8a9533eabbfa2e2c), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/333a3c147fa21f8e476fb04fa445e5be2942274c), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/4d8148e85460f61c4f7f3052f5f5372a72f90f1f), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/4824eff5ae83e66f9099b3e0c807478424ff860a)). An engine calls every method with one params object,
 so it could never call them correctly; an engine call to one of these names now returns `ERR_METHOD_REMOVED`. Import
 them from their domain in `tools`, available from 7.33. From 7.49, import the domain from its own subpath
-(`tods-competition-factory/tools/<domain>`), which loads that domain alone; the aggregate `tools` export, which loads
+(`competition-factory/tools/<domain>`), which loads that domain alone; the aggregate `tools` export, which loads
 every domain, stays in 7.x:
 
 ```js
-import { validateMatchUpScore } from 'tods-competition-factory/tools/scoring';
-import { parse } from 'tods-competition-factory/tools/formats';
-import { tools } from 'tods-competition-factory';
+import { validateMatchUpScore } from 'competition-factory/tools/scoring';
+import { parse } from 'competition-factory/tools/formats';
+import { tools } from 'competition-factory';
 
 // 7.49 and later: the domain's subpath, recommended
 validateMatchUpScore(sets, 'SET3-S:6/TB7');
@@ -85,7 +85,7 @@ instead. Methods that stay are not listed.
 - **`matchUpFormatCode` and `matchUpFormatGovernor` are retired.** `tools.formats` is the single format surface, including the format validators.
 - **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
 - **`rankingGovernor.getParticipantPoints`, `rankingGovernor.getQualityWinPoints` and `scoreGovernor.validateTieFormat`** are removed (#6755). Use `tools.rankings.getParticipantPoints`, `tools.rankings.getQualityWinPoints` and `tools.formats.validateTieFormat`, respectively. Each takes the same params object. Calling a retired name through an engine returns `ERR_METHOD_REMOVED`. [Route retirement](https://github.com/CourtHive/competition-factory/commit/c55108419f9b68135a525ee855fb6daad68dfa1e).
-- **`addFinishingRounds`** leaves `drawsGovernor` (#6752). Use `import { addFinishingRounds } from 'tods-competition-factory/finishing-rounds'` and call `addFinishingRounds({ matchUps, finishingPositionOffset })` to stamp the supplied array in place. Engine calls to the retired route return `ERR_METHOD_REMOVED`. [Finishing-rounds implementation](https://github.com/CourtHive/competition-factory/commit/8aa5b4d7bbd096c7d2676545a4b1520714ec5678).
+- **`addFinishingRounds`** leaves `drawsGovernor` (#6752). Use `import { addFinishingRounds } from 'competition-factory/finishing-rounds'` and call `addFinishingRounds({ matchUps, finishingPositionOffset })` to stamp the supplied array in place. Engine calls to the retired route return `ERR_METHOD_REMOVED`. [Finishing-rounds implementation](https://github.com/CourtHive/competition-factory/commit/8aa5b4d7bbd096c7d2676545a4b1520714ec5678).
 - **`remapDrawDefinitionMatchUpIds` and `validateCollectionDefinition`** are removed from their governors (#6741). Calling either name on an engine returns `ERR_METHOD_REMOVED`. To preserve external matchUp IDs, pass `targetMatchUpIds` to `generateDrawDefinition`. Collection creation and tie-format validation continue to validate collection definitions.
 - **`setMatchUpState`** is removed from `matchUpGovernor` and the engine surface: a call through an engine returns `METHOD_REMOVED`. It could refuse a result after writing part of it. Use `setMatchUpStatus`.
 - **`tournamentGovernor.query.cleanExpiredMutationLocks`** is removed; the function stays on `tournamentGovernor.mutate`, because it writes.

@@ -1,4 +1,4 @@
-import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_VALUE, type ErrorType } from '@Constants/errorConditionConstants';
 import { nowIso } from '@Tools/clock';
 
 /**
@@ -19,7 +19,7 @@ import { nowIso } from '@Tools/clock';
 /** The id attributes belonging to the OTHER organisation, keyed by attribute name. */
 type OriginValues = Record<string, string | undefined>;
 
-type CheckResult = { error?: any; info?: string } | undefined;
+type CheckResult = { error?: ErrorType; info?: string } | undefined;
 
 /**
  * Rejects an array carrying more than one `isOrigin` entry.
@@ -87,7 +87,7 @@ export function upsertUnifiedId({
   isOrigin?: boolean;
   entries: any[];
   values: OriginValues;
-}): { error?: any; info?: string; changed?: boolean } {
+}): { error?: ErrorType; info?: string; changed?: boolean } {
   const conflicting = entries.find((entry: any) => entry?.isOrigin && entry.organisationId !== organisationId);
   if (isOrigin && conflicting) {
     return {

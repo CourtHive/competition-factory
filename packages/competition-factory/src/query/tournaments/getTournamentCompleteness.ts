@@ -13,7 +13,12 @@ export type TournamentCompleteness = {
   tournamentId?: string;
   unassignedPositionCount: number;
   unplayedMatchUpCount: number;
-  byEvent: any[];
+  /** each event's own roll-up, as getEventCompleteness returns it */
+  byEvent: {
+    eventId: string;
+    complete?: boolean;
+    completeness?: NonNullable<ReturnType<typeof getEventCompleteness>['completeness']>;
+  }[];
 };
 
 type GetTournamentCompletenessArgs = {

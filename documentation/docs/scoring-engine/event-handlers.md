@@ -86,7 +86,7 @@ to refresh the UI. A single accepted point can dispatch multiple callbacks in th
 ### Accepted points and no-ops
 
 ```ts
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 
 const notifications: string[] = [];
 const scorer = new scoreGovernor.ScoringEngine({

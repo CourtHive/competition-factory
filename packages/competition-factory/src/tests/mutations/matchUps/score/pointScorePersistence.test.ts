@@ -35,7 +35,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     // First set: no point scores, just game scores swapped
     expect(reversedScore.sets[0].side1Score).toBe(4);
@@ -62,7 +62,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     expect(reversedScore.sets[0].side1Score).toBe(5);
     expect(reversedScore.sets[0].side2Score).toBe(5);
@@ -85,7 +85,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     expect(reversedScore.sets[0].side1TiebreakScore).toBe(3);
     expect(reversedScore.sets[0].side2TiebreakScore).toBe(5);
@@ -105,7 +105,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     // definedAttributes strips undefined values, so keys should not exist
     expect(reversedScore.sets[0]).not.toHaveProperty('side1PointScore');

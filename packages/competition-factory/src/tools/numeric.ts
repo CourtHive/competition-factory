@@ -5,7 +5,7 @@ import { isString } from './objects';
  *
  * Their own module, and not only members of `math.ts` and `arrays.ts`, because both of those read the engine's random
  * source (`prng.ts` reads it from global engine state). A format parser or score view that needs only these would
- * otherwise reach global state; `tods-competition-factory/score-entry-state` holds that graph clean. `math.ts` and
+ * otherwise reach global state; `competition-factory/score-entry-state` holds that graph clean. `math.ts` and
  * `arrays.ts` re-export them, so every existing import is unchanged.
  */
 

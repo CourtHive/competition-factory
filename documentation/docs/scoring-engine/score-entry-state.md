@@ -2,13 +2,13 @@
 title: Score Entry State
 ---
 
-`tods-competition-factory/score-entry-state` is a headless score-entry **state engine**. Its value is a **score
+`competition-factory/score-entry-state` is a headless score-entry **state engine**. Its value is a **score
 state**: what an operator has typed and chosen for one matchUp, before anything is submitted. It is the engine behind
 courthive-components' score-entry dialog, published on its own entry point so a host with no DOM and no tournament
 engine (a mobile app, a worker, a server) can hold the same score state under the same rules.
 
 ```js
-import * as scoreEntry from 'tods-competition-factory/score-entry-state';
+import * as scoreEntry from 'competition-factory/score-entry-state';
 ```
 
 The entry point loads the state engine and the factory scoring rules it reads, and nothing else. It does not load the
@@ -29,7 +29,7 @@ as a `setMatchUpStatus` call.
 ## A score state, start to finish
 
 ```js
-import * as scoreEntry from 'tods-competition-factory/score-entry-state';
+import * as scoreEntry from 'competition-factory/score-entry-state';
 
 // open a score state, empty or from a recorded matchUp
 let model = scoreEntry.createScoreEntryModel({

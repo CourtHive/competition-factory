@@ -115,7 +115,7 @@ const subscriptions = {
 Subscriptions are defined once for all engines.
 
 ```js
-import { globalState } from 'tods-competition-factory';
+import { globalState } from 'competition-factory';
 const { setSubscriptions } = globalState;
 
 setSubscriptions({ subscriptions });

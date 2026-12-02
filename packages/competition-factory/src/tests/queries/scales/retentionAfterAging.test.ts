@@ -69,7 +69,7 @@ describe('applyRetentionAfterAging', () => {
       targetCode: '14U',
       asOfDate: '2026-03-01',
     });
-    expect(inside.map((a) => a.category.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
+    expect(inside.map((a) => a.category?.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
 
     const after = applyRetentionAfterAging({
       awards,
@@ -78,7 +78,7 @@ describe('applyRetentionAfterAging', () => {
       targetCode: '14U',
       asOfDate: '2026-03-02',
     });
-    expect(after.map((a) => a.category.ageCategoryCode)).toEqual(['14U', '16U']);
+    expect(after.map((a) => a.category?.ageCategoryCode)).toEqual(['14U', '16U']);
   });
 
   it('keeps everything and warns when there is no birth-date context', () => {

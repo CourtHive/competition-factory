@@ -3,8 +3,8 @@ import { idRecord } from '@Tools/plainRecord';
 
 // constants and types
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
+import { GroupInfo, PolicyDefinitions } from '@Types/factoryTypes';
 import type { PresenceAttestation } from '@Types/presenceTypes';
-import { PolicyDefinitions } from '@Types/factoryTypes';
 
 /**
  * The `participant` attribute template of a supplied participant privacy policy, or `undefined` when
@@ -30,7 +30,8 @@ export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefiniti
 export function applyParticipantPrivacy<T = any>(params: { participants?: T[]; template?: any }): T[] | undefined {
   const { participants, template } = params;
   if (!template || !participants?.length) return participants;
-  return participants.map((source) => attributeFilter({ source, template }));
+  // a template may remove attributes; the emission boundary keeps the caller's element type
+  return participants.map((source) => attributeFilter({ source, template }) as T);
 }
 
 /**
@@ -39,7 +40,10 @@ export function applyParticipantPrivacy<T = any>(params: { participants?: T[]; t
  * `participantName` must deny it here too — the entry survives (an entity is never removed), stripped
  * to what the policy permits.
  */
-export function applyParticipantPrivacyToGroupInfo(params: { groupInfo?: any; template?: any }): any {
+export function applyParticipantPrivacyToGroupInfo(params: {
+  groupInfo?: GroupInfo;
+  template?: any;
+}): GroupInfo | undefined {
   const { groupInfo, template } = params;
   if (!template || !groupInfo) return groupInfo;
 
@@ -47,7 +51,8 @@ export function applyParticipantPrivacyToGroupInfo(params: { groupInfo?: any; te
   for (const [participantId, group] of Object.entries<any>(groupInfo)) {
     filtered[participantId] = attributeFilter({ source: group, template });
   }
-  return filtered;
+  // each group keeps the attributes the privacy template allows
+  return filtered as GroupInfo;
 }
 
 /**

@@ -2,7 +2,7 @@
   "name": "competition-factory-workspace",
   "private": true,
   "packageManager": "pnpm@12.23.0",
-  "description": "Workspace root for tods-competition-factory; the package lives in packages/competition-factory",
+  "description": "Workspace root for competition-factory; the package lives in packages/competition-factory",
   "license": "MIT",
   "scripts": {
     "prepare": "husky",

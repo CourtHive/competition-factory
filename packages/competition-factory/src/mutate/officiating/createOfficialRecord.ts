@@ -2,7 +2,7 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -22,7 +22,7 @@ export function createOfficialRecord({
   organisationId,
   extensions,
 }: CreateOfficialRecordArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   officialRecord?: OfficialRecord;
   success?: boolean;

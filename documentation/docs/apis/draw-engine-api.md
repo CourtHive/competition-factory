@@ -4,7 +4,7 @@ title: drawEngine API
 
 ## addFinishingRounds
 
-See [`addFinishingRounds` from `tods-competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) for the supported 8.0 draw tool.
+See [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) for the supported 8.0 draw tool.
 
 ---
 

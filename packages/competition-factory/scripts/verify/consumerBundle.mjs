@@ -114,7 +114,7 @@ const TMX_IMPORTS = [
 
 const keepLive = (imports) => `console.log(${imports.map((name) => `typeof ${name}`).join(', ')});`;
 
-// Where `tods-competition-factory/governors` resolves for a bundler (the `import` condition),
+// Where `competition-factory/governors` resolves for a bundler (the `import` condition),
 // read from a checkout's package.json so the fixture exercises the published mapping.
 function governorsSubpath(root) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -122,7 +122,7 @@ function governorsSubpath(root) {
   return target ? join(root, target) : undefined;
 }
 
-// Where a `tods-competition-factory/tools/<domain>` subpath resolves for a bundler, read the same way. A release
+// Where a `competition-factory/tools/<domain>` subpath resolves for a bundler, read the same way. A release
 // without the subpath has no target, so its fixture is anchored from the current build.
 const packageSubpath = (subpath) => (root) => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));

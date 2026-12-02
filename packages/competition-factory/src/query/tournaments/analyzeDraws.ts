@@ -8,23 +8,62 @@ import { stageOrder } from '@Constants/drawDefinitionConstants';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants
+import { DrawDefinition, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-type DrawsAnalysis = {
+type RoundMatchUpsResult = ReturnType<typeof getRoundMatchUps>;
+
+/** one structure of an analyzed draw */
+export type StructureAnalysis = {
+  positionsAssignedCount: number;
+  maxWinningSideFirstRoundPosition: number;
+  unassignedPositionsCount: number;
+  inactiveStructure?: boolean;
+  maxMatchUpsCount?: number;
+  inactiveRounds?: number[];
+  roundMatchUps?: RoundMatchUpsResult['roundMatchUps'];
+  activeRounds?: number[];
+  roundNumbers?: number[];
+  roundProfile?: RoundMatchUpsResult['roundProfile'];
+  structureId: string;
+  stageSequence?: number;
+  /** the stage's place in the draw's order: QUALIFYING 1, MAIN 2, ... */
+  orderNumber?: number;
+  stage?: StageTypeUnion;
+};
+
+/** one analyzed draw */
+export type DrawAnalysis = {
+  matchUpsWithWinningSideCount: number;
+  matchUpsNoOutcomeCount: number;
+  positionsAssignedCount: number;
+  allStructuresLinked?: boolean;
+  structuresData: StructureAnalysis[];
+  inactiveDraw: boolean;
+  isMatchPlay: boolean;
+  drawId: string;
+};
+
+/** the drawIds in each condition, and each draw's analysis keyed by drawId */
+export type DrawsAnalysis = {
   positionsNoOutcomes: string[];
   canBePruned: string[];
   matchPlay: string[];
   inactive: string[];
-  drawAnalysis: Record<string, unknown>;
+  drawAnalysis: { [drawId: string]: DrawAnalysis };
 };
 
-export function analyzeDraws({ tournamentRecord }): {
+type AnalyzeDrawsResult = {
   error?: ErrorType;
-  drawsAnalysis?: any;
+  drawsAnalysis?: DrawsAnalysis;
   success?: boolean;
-} {
+};
+
+// the declared request; the body reads each draw's MAIN structure unguarded, so it keeps its own untyped parameter
+export function analyzeDraws(params: { tournamentRecord: Tournament }): AnalyzeDrawsResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const drawsAnalysis: DrawsAnalysis = {
     positionsNoOutcomes: [], // all positions assigned and no outcomes
@@ -161,7 +200,7 @@ export function analyzeDraws({ tournamentRecord }): {
     if (isMatchPlay) drawsAnalysis.matchPlay.push(drawId);
     if (canBePruned) drawsAnalysis.canBePruned.push(drawId);
 
-    const drawAnalysis = {
+    const drawAnalysis: DrawAnalysis = {
       matchUpsWithWinningSideCount,
       matchUpsNoOutcomeCount,
       positionsAssignedCount,

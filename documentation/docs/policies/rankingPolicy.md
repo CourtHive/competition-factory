@@ -5,7 +5,7 @@ title: Ranking Policy
 A **Ranking Policy** defines how points are awarded to participants for their tournament performance. It is attached to a tournament or event using the standard [policy system](/docs/concepts/policies) under the key `POLICY_TYPE_RANKING_POINTS`.
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_RANKING_POINTS } = policyConstants;
 
 const policyDefinitions = {
@@ -50,8 +50,8 @@ The known authorities are exported as constants. The vocabulary is open: `Points
 provider can stamp its own label, and `KnownPointsAuthority` is the closed union of the constants below:
 
 ```ts
-import type { KnownPointsAuthority, PointsAuthority } from 'tods-competition-factory';
-import { pointsAuthorityConstants, ratingConstants } from 'tods-competition-factory';
+import type { KnownPointsAuthority, PointsAuthority } from 'competition-factory';
+import { pointsAuthorityConstants, ratingConstants } from 'competition-factory';
 const {
   ATP,
   DTB,
@@ -691,7 +691,7 @@ import {
   TEMPLATE_RANKING_POINTS_ITF_WTT,
   TEMPLATE_RANKING_POINTS_WTA,
 } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_RANKING_POINTS_BASIC } = fixtures.policies;
 
@@ -724,7 +724,7 @@ These fixtures can be used as-is for preview/backoffice ranking point calculatio
 As of factory 4.0.0, federation-specific ranking policies (USTA Junior 2025/2026, Tennis Europe, LTA, Tennis Canada, Tennis Australia, ČTS) are no longer bundled. They live in CFS-served storage and reach the embedded factory engine via the [`policyRegistry`](/docs/concepts/policies#registry-served-query-time) at runtime:
 
 ```js
-import { policyRegistry, scaleEngine } from 'tods-competition-factory';
+import { policyRegistry, scaleEngine } from 'competition-factory';
 
 // Consumer (CFS, courthive-rankings, etc.) registers at boot, usually
 // from a GET /policies/catalog response:

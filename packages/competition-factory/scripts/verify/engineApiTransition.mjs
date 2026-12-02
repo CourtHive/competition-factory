@@ -67,7 +67,7 @@ function check(data, readPage = read) {
     assert(page.includes(method.source.path), `missing source ownership ${method.name}`);
     assert(page.includes('## Source-local contract'), `missing contract ${method.name}`);
     assert(
-      !/from\s+['"](?:@(?:Mutate|Query|Helpers)\/|tods-competition-factory\/src\/)/.test(page),
+      !/from\s+['"](?:@(?:Mutate|Query|Helpers)\/|(?:tods-)?competition-factory\/src\/)/.test(page),
       'unsupported deep import',
     );
     for (const previous of method.previous) {

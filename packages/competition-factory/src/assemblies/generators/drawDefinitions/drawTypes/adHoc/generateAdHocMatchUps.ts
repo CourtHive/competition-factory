@@ -44,7 +44,7 @@ type GeneratedAdHocMatchUps = {
   roundNumber?: number;
   matchUps?: MatchUp[];
   error?: ErrorType;
-  info?: any;
+  info?: unknown;
 };
 
 export function generateAdHocMatchUps(params: GenerateAdHocMatchUpsArgs): GeneratedAdHocMatchUps {

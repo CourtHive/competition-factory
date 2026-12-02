@@ -7,7 +7,7 @@
  * `packages/competition-factory`.
  *
  *   REPO_ROOT     the nearest ancestor holding `.release-please-manifest.json`
- *   PACKAGE_ROOT  the nearest ancestor holding a `package.json` named `tods-competition-factory`
+ *   PACKAGE_ROOT  the nearest ancestor holding a `package.json` named `competition-factory`
  *
  * Both walk up from this file, never from the current directory. A root that cannot be found throws.
  */
@@ -15,7 +15,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const PACKAGE_NAME = 'tods-competition-factory';
+export const PACKAGE_NAME = 'competition-factory';
 export const RELEASE_MANIFEST = '.release-please-manifest.json';
 
 function findUp(start: string, test: (dir: string) => boolean): string | undefined {

@@ -425,7 +425,7 @@ eventProfiles: [
 ### Example: Add Qualifying Draw
 
 ```js
-import { mocksEngine, mocksGovernor } from 'tods-competition-factory';
+import { mocksEngine, mocksGovernor } from 'competition-factory';
 
 // Generate main tournament
 const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({

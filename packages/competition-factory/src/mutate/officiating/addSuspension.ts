@@ -1,3 +1,4 @@
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -29,7 +30,12 @@ export function addSuspension({
   suspendedFrom,
   suspendedUntil,
   extensions,
-}: AddSuspensionArgs): { error?: any; suspension?: OfficialSuspension; suspensionId?: string; success?: boolean } {
+}: AddSuspensionArgs): {
+  error?: ErrorType;
+  suspension?: OfficialSuspension;
+  suspensionId?: string;
+  success?: boolean;
+} {
   if (!officialRecord) return { error: MISSING_OFFICIAL_RECORD };
 
   const suspension: OfficialSuspension = {

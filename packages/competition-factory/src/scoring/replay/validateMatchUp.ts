@@ -38,7 +38,7 @@ export interface ValidationDetails {
     scoreString: string;
   };
   expected: {
-    sets?: any[];
+    sets?: NonNullable<ValidateMatchUpOptions['expectedScore']>['sets'];
     scoreString?: string;
   };
   pointsProcessed: number;

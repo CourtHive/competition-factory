@@ -8,9 +8,21 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 // constants
 import { MISSING_DRAW_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 
-export function removeMatchUpCourtAssignment(params) {
+type RemoveMatchUpCourtAssignmentArgs = {
+  tournamentRecords: TournamentRecords;
+  tournamentId: string;
+  drawId: string;
+  matchUpId: string;
+  /** a TEAM matchUp: the court to take out of its allocation (absent: all of them) */
+  courtId?: string;
+  courtDayDate?: string;
+  removePriorValues?: boolean;
+};
+
+export function removeMatchUpCourtAssignment(params: RemoveMatchUpCourtAssignmentArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [TOURNAMENT_RECORDS]: true }]);
   if (paramsCheck.error) return paramsCheck;
   const { removePriorValues, tournamentRecords, tournamentId, courtDayDate, matchUpId, courtId, drawId } = params;

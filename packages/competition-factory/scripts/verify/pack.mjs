@@ -8,7 +8,7 @@
  * Catches `.d.ts` referencing internal paths that don't survive publish.
  * Runs in ~30s on a warm cache.
  */
-import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,7 @@ import { build } from 'esbuild';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FACTORY_ROOT = resolve(__dirname, '../..');
 const FIXTURE_SRC = join(FACTORY_ROOT, 'scripts/verify/fixtures/pack-test');
+const PACKAGE_NAME = 'competition-factory';
 
 function run(cmd, opts = {}) {
   // a deadline on every child: a pack or install that hangs fails the check instead of stalling it
@@ -53,6 +54,10 @@ try {
   const tarballs = readdirSync(stage).filter((f) => f.endsWith('.tgz'));
   if (tarballs.length !== 1) fail(`expected exactly one tarball, got ${tarballs.length} (${out.trim()})`);
   tarballPath = join(stage, tarballs[0]);
+  // The published name: consumers install `competition-factory` (8.0.0 renamed it from `tods-competition-factory`).
+  const { name, version } = JSON.parse(readFileSync(join(FACTORY_ROOT, 'package.json'), 'utf8'));
+  if (name !== PACKAGE_NAME || tarballs[0] !== `${PACKAGE_NAME}-${version}.tgz`)
+    fail(`expected ${PACKAGE_NAME}-${version}.tgz from a package named ${PACKAGE_NAME}, got ${tarballs[0]} (${name})`);
   log(`packed → ${tarballPath}`);
 } catch (err) {
   fail('pnpm pack failed', err);
@@ -86,7 +91,7 @@ if (tscOutput.trim()) {
 log('runtime require() smoke…');
 try {
   run(
-    "node -e \"const f = require('tods-competition-factory'); if (!f.tournamentEngine || !f.syncEngine || !f.mocksEngine) { console.error('missing exports'); process.exit(1); } const schema = require('tods-competition-factory/schema/tournament.schema.json'); if (!schema?.definitions?.MatchUpSchedule) { console.error('schema subpath did not publish, or lacks MatchUpSchedule'); process.exit(1); } const manifest = require('tods-competition-factory/package.json'); if (!manifest?.version) { console.error('package.json subpath is not exported'); process.exit(1); }\"",
+    "node -e \"const f = require('competition-factory'); if (!f.tournamentEngine || !f.syncEngine || !f.mocksEngine) { console.error('missing exports'); process.exit(1); } const schema = require('competition-factory/schema/tournament.schema.json'); if (!schema?.definitions?.MatchUpSchedule) { console.error('schema subpath did not publish, or lacks MatchUpSchedule'); process.exit(1); } const manifest = require('competition-factory/package.json'); if (!manifest?.version) { console.error('package.json subpath is not exported'); process.exit(1); }\"",
     {
       cwd: fixture,
     },
@@ -102,7 +107,7 @@ for (const [format, extension] of [
   ['esm', 'mjs'],
 ]) {
   await build({
-    stdin: { contents: "export { asyncEngine } from 'tods-competition-factory'", resolveDir: fixture },
+    stdin: { contents: "export { asyncEngine } from 'competition-factory'", resolveDir: fixture },
     outfile: join(fixture, `bareAsyncEngine.${extension}`),
     logLevel: 'error',
     platform: 'node',
@@ -122,11 +127,11 @@ const subpathCheck = (sub, root) =>
   `if (typeof ${sub}.queryGovernor?.getParticipants !== 'function' || Object.keys(${sub}).length !== Object.keys(${root}.governors).length) { console.error('governors subpath does not match the root governors'); process.exit(1); }`;
 try {
   run(
-    `node -e "const sub = require('tods-competition-factory/governors'); const root = require('tods-competition-factory'); ${subpathCheck('sub', 'root')}"`,
+    `node -e "const sub = require('competition-factory/governors'); const root = require('competition-factory'); ${subpathCheck('sub', 'root')}"`,
     { cwd: fixture },
   );
   run(
-    `node --input-type=module -e "import * as sub from 'tods-competition-factory/governors'; import * as root from 'tods-competition-factory'; ${subpathCheck('sub', 'root')}"`,
+    `node --input-type=module -e "import * as sub from 'competition-factory/governors'; import * as root from 'competition-factory'; ${subpathCheck('sub', 'root')}"`,
     { cwd: fixture },
   );
 } catch (err) {
@@ -175,7 +180,7 @@ try {
     absWorkingDir: fixture,
     stdin: {
       contents:
-        "import { matchUpStatusConstants } from 'tods-competition-factory/constants'; console.log(matchUpStatusConstants.COMPLETED);",
+        "import { matchUpStatusConstants } from 'competition-factory/constants'; console.log(matchUpStatusConstants.COMPLETED);",
       resolveDir: fixture,
     },
     bundle: true,

@@ -117,7 +117,7 @@ describe('getTimeItem', () => {
 
     expect(result.timeItem?.itemValue).toEqual('v3');
     expect(result.previousItems).toHaveLength(2);
-    expect(result.previousItems[0].itemValue).toEqual('v1');
+    expect(defined(result.previousItems)[0].itemValue).toEqual('v1');
   });
 
   it('does not return previousItems when returnPreviousValues is false', () => {

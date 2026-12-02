@@ -1,3 +1,4 @@
+import type { Event, Tournament } from '@Types/tournamentTypes';
 /**
  * Bulk branch-coverage tests (batch 2) for 25 files below 70% branch coverage.
  * Each describe block targets specific uncovered conditional paths.
@@ -594,7 +595,7 @@ describe('getScheduledVenueMatchUps branch coverage', () => {
 // ----------------------------------------------------------------
 describe('removeMatchUpCourtAssignment branch coverage', () => {
   it('returns error when tournamentRecords is missing', () => {
-    const result = removeMatchUpCourtAssignment({});
+    const result = removeMatchUpCourtAssignment({} as Parameters<typeof removeMatchUpCourtAssignment>[0]);
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 
@@ -747,12 +748,18 @@ describe('getCompetitionParticipants branch coverage', () => {
 // ----------------------------------------------------------------
 describe('refreshEventDrawOrder branch coverage', () => {
   it('returns error when tournamentRecord is missing', () => {
-    const result = refreshEventDrawOrder({ tournamentRecord: undefined, event: { eventId: 'e1' } });
+    const result = refreshEventDrawOrder({
+      tournamentRecord: undefined as unknown as Tournament,
+      event: { eventId: 'e1' } as Event,
+    });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
   });
 
   it('returns error when event is missing', () => {
-    const result = refreshEventDrawOrder({ tournamentRecord: { tournamentId: 't1' }, event: undefined });
+    const result = refreshEventDrawOrder({
+      tournamentRecord: { tournamentId: 't1' } as Tournament,
+      event: undefined as unknown as Event,
+    });
     expect(result.error).toEqual(MISSING_EVENT);
   });
 

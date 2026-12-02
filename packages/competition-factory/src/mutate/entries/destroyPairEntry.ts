@@ -46,7 +46,8 @@ export function destroyPairEntry({
   });
 }
 
-export function destroyPairEntries(params) {
+type DestroyPairEntriesArgs = Omit<Partial<DestroyPairEntryArgs>, 'participantId'> & { participantIds?: string[] };
+export function destroyPairEntries(params: DestroyPairEntriesArgs) {
   if (!params.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const { participantIds, ...rest } = params;
@@ -56,7 +57,7 @@ export function destroyPairEntries(params) {
   const errors: ErrorType[] = [];
 
   for (const participantId of participantIds) {
-    const result = destroyGroupEntry({ participantId, ...rest });
+    const result = destroyGroupEntry({ participantId, ...rest } as DestroyPairEntryArgs); // the record was checked above
     if (result.success) destroyedCount += 1;
     if (result.error) errors.push(result.error);
   }

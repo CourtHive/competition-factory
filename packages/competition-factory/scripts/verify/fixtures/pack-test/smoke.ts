@@ -7,10 +7,10 @@
  * published artifact — caught here, before users hit it.
  */
 
-import type { addFinishingRounds as cjsFinishingRounds } from 'tods-competition-factory/finishing-rounds' with {
+import type { addFinishingRounds as cjsFinishingRounds } from 'competition-factory/finishing-rounds' with {
   'resolution-mode': 'require',
 };
-import { addFinishingRounds } from 'tods-competition-factory/finishing-rounds';
+import { addFinishingRounds } from 'competition-factory/finishing-rounds';
 import type {
   Episode,
   EpisodeGame,
@@ -18,7 +18,7 @@ import type {
   EpisodePoint,
   EpisodeSet,
   PointsToDecoration,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 
 import {
   tournamentEngine,
@@ -32,7 +32,7 @@ import {
   // Exported as `version` (the source name `factoryVersion` is aliased at the
   // package boundary). Aliased to `factoryVersion` here to avoid shadowing.
   version as factoryVersion,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 
 import type {
   FactoryEngineTyped,
@@ -46,7 +46,7 @@ import type {
   Venue,
   HydratedMatchUp,
   HydratedParticipant,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 
 // --- Cast to the typed engine surface ---
 

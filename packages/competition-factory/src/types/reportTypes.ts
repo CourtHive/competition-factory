@@ -1,3 +1,7 @@
+import type { ParticipantMap, PolicyDefinitions } from './factoryTypes';
+import type { Tournament, Venue } from './tournamentTypes';
+import type { HydratedMatchUp } from './hydrated';
+
 export type ReportColumn = {
   key: string;
   title: string;
@@ -17,13 +21,28 @@ export type ReportDefinition = {
   source?: 'factory' | 'server';
 };
 
+/** what `generateReport` passes to a report: each reads the keys it uses and ignores the rest */
+export type ReportParameters = {
+  /** the venue's offset from UTC, for the timing reports' local times */
+  utcOffsetMinutes?: number;
+  timeZone?: string;
+  policyDefinitions?: PolicyDefinitions;
+  /** the participant experience report's "now" */
+  asOfMs?: number;
+};
+
+/** one cell of a report row: what its column's `type` names, or empty */
+export type ReportCell = string | number | boolean | null | undefined;
+
 export type ReportResult = {
   reportId: string;
   generatedAt: string;
-  parameters?: Record<string, any>;
+  parameters?: ReportParameters;
   columns: ReportColumn[];
-  rows: Record<string, any>[];
-  summary?: Record<string, any>;
+  /** one cell per column, keyed by the column's `key` */
+  rows: Record<string, ReportCell>[];
+  /** totals and detail beside the rows: each report its own (counts, id lists, nested reports) */
+  summary?: Record<string, unknown>;
 };
 
 export type ReportAvailability = ReportDefinition & {
@@ -31,8 +50,8 @@ export type ReportAvailability = ReportDefinition & {
 };
 
 export type ReportContext = {
-  tournamentRecord: any;
-  participantMap?: Record<string, any>;
-  matchUps?: any[];
-  venues?: any[];
+  tournamentRecord: Tournament;
+  participantMap?: ParticipantMap;
+  matchUps?: HydratedMatchUp[];
+  venues?: Venue[];
 };

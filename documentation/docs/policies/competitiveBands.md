@@ -62,7 +62,7 @@ They are orthogonal. `deltaBands` is **not** a widening of the three realized ba
 The factory provides `POLICY_COMPETITIVE_BANDS_DEFAULT` on the `fixtures.policies` catalog:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
@@ -119,7 +119,7 @@ const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 ### Attach Default Policy
 
 ```js
-import { tournamentEngine, fixtures } from 'tods-competition-factory';
+import { tournamentEngine, fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
@@ -134,7 +134,7 @@ const result = tournamentEngine.attachPolicies({
 ### Custom Competitive Bands
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
 // Stricter definition of "decisive"
@@ -431,7 +431,7 @@ Adding `deltaBands` to a policy changes nothing about the three realized bands. 
 `deltaBands` is a list, not a fixed shape. **N entries produce N bands**, and the final entry omits its bound to catch the remainder:
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
 const policy = {
@@ -486,7 +486,7 @@ signedDelta = ascending ? (ownRating - oppRating) : (oppRating - ownRating)
 `ascending: true` means a **lower** value is stronger (WTN, BWF ranking). The result is always oriented so that **positive means the tougher opponent**:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.signedRatingDelta({ ownRating: 10, oppRating: 12, scaleName: 'WTN' }); // → { signedDelta: -2 }  playing down
 tools.signedRatingDelta({ ownRating: 10, oppRating: 12, scaleName: 'UTR' }); // → { signedDelta: 2 }   playing up
@@ -577,7 +577,7 @@ The default is **symmetric as a convenience, not as a claim.** Playing up two le
 For code that already holds a signed delta (an ingest pipeline, a projection job), the resolver is exported on `tools`:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.resolveDeltaBand(-5, deltaBands, 'WTN'); // → { band: 'ANCHOR' }
 tools.resolveDeltaBoundaries(deltaBands, 'WTN'); // → { boundaries: [{ key: 'ANCHOR', max: -4.017 }, …] }

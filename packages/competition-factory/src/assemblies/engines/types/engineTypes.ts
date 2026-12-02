@@ -286,7 +286,7 @@ type SyncEngineSetupName = keyof EngineSetup<unknown> | 'executionQueue' | 'exec
  *
  * Opt in at the consumer boundary:
  *
- *   import { tournamentEngine, FactoryEngineTyped } from 'tods-competition-factory';
+ *   import { tournamentEngine, FactoryEngineTyped } from 'competition-factory';
  *   const engine = tournamentEngine as FactoryEngineTyped;
  */
 /** engine methods removed in 8.0.0 that stay on the engine to say so: each returns METHOD_REMOVED */
@@ -436,7 +436,7 @@ export type FactoryEngineTyped = MethodSignatures &
     removeNotes(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
     publicFindVenue(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
+    /** @deprecated Import `addFinishingRounds` from `competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
     addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.scoring.analyzeSequence`. Returns `METHOD_REMOVED`. */
     analyzeSequence(...removed: unknown[]): MethodRemovedResult;
@@ -695,5 +695,5 @@ export type FactoryEngineTyped = MethodSignatures &
      *
      *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinition', { drawId });
      */
-    explain(method: string, params?: Record<string, any>): Forge.ExplainResult;
+    explain(method: string, params?: Record<string, unknown>): Forge.ExplainResult;
   };

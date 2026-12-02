@@ -8,7 +8,8 @@ import type { ResultType } from '@Types/factoryTypes';
 import { TOURNAMENT_RECORD, EVENT } from '@Constants/attributeConstants';
 
 type GetEventArgs = {
-  context: { [key: string]: any };
+  /** keys of the caller's own, copied onto the returned event */
+  context?: Record<string, unknown>;
   tournamentRecord: Tournament;
   drawDefinition: DrawDefinition;
   event: Event;

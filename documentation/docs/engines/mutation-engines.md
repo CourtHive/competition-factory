@@ -21,7 +21,7 @@ Mutation engines provide state-modifying operations with built-in change trackin
 Use `syncEngine` for single-threaded, single-client applications:
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 tournamentEngine.addEvent({ event: { eventName: 'Singles', eventType: 'SINGLES' } });
@@ -43,7 +43,7 @@ provider installed each request gets its own state. The full pattern is in
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
 ```js
-import { globalState, governors, tournamentEngineAsync } from 'tods-competition-factory';
+import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
 
 // Once, at startup
@@ -91,7 +91,7 @@ Mutation engines emit notifications for state changes, enabling reactive updates
 ### Subscribing to Notifications
 
 ```js
-import { globalState, tournamentEngine } from 'tods-competition-factory';
+import { globalState, tournamentEngine } from 'competition-factory';
 
 const { setSubscriptions } = globalState;
 
@@ -131,7 +131,7 @@ event bus — `engine.on / once / off / waitFor`. See [Subscriptions](./subscrip
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
 ```js
-import { globalState, tournamentEngine } from 'tods-competition-factory';
+import { globalState, tournamentEngine } from 'competition-factory';
 import { broadcastToWebSocketClients } from './websocket';
 
 const { setSubscriptions } = globalState;
@@ -280,7 +280,7 @@ Without a snapshot, nothing undoes a method that **throws** partway through a wr
 refusal. Its writes stay, and the result carries `rolledBack: false`, never a restore that did not happen.
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -385,7 +385,7 @@ Synchronous engines maintain state in memory without special configuration:
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // No setup required for sync engines
 tournamentEngine.setState(tournamentRecord);
@@ -410,7 +410,7 @@ it at startup, which is exactly what competition-factory-server does:
 
 ```js
 // server.js
-import { globalState, governors, tournamentEngineAsync } from 'tods-competition-factory';
+import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
 
 // Configure once at app startup
@@ -476,7 +476,7 @@ single implementation used by competition-factory-server.
 Enable detailed logging for debugging and monitoring:
 
 ```js
-import { tournamentEngine, globalState } from 'tods-competition-factory';
+import { tournamentEngine, globalState } from 'competition-factory';
 
 // Enable detailed logging
 globalState.setDevContext({

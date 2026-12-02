@@ -1,5 +1,6 @@
 // Constants
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -21,7 +22,7 @@ export interface EvaluationSummary {
 }
 
 export function getEvaluationSummary({ officialRecord, policyName, approvedOnly = true }: GetEvaluationSummaryArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   summary?: EvaluationSummary;
 } {

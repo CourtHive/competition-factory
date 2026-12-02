@@ -22,6 +22,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
+import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SWAP_PARTICIPANT_METHOD } from '@Constants/positionActionConstants';
 import { CONTAINER, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -52,11 +53,26 @@ function isQualifierPlaceholder({ qualifier, participantId }: { qualifier?: bool
  * can refuse after the earlier ones wrote. So it is composed on a working copy first and written only if it
  * composed (`composeDrawMutation`): every refusal leaves the stored record as it was.
  */
-export function swapDrawPositionAssignments(params): ResultType {
+type SwapDrawPositionAssignmentsArgs = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  /** the two drawPositions to swap */
+  drawPositions: number[];
+  structureId: string;
+  event: Event;
+};
+
+export function swapDrawPositionAssignments(params: SwapDrawPositionAssignmentsArgs): ResultType {
   return composeDrawMutation(params, swapAssignments);
 }
 
-function swapAssignments({ tournamentRecord, drawDefinition, drawPositions, structureId, event }) {
+function swapAssignments({
+  tournamentRecord,
+  drawDefinition,
+  drawPositions,
+  structureId,
+  event,
+}: SwapDrawPositionAssignmentsArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!structureId) return { error: MISSING_STRUCTURE_ID };
   if (drawPositions?.length !== 2) return { error: INVALID_VALUES, drawPositions };

@@ -11,16 +11,23 @@ import { addNotice, hasTopic } from '@Global/state/globalState';
 import { AUDIT, DELETE_PARTICIPANTS, UNPUBLISH_TOURNAMENT } from '@Constants/topicConstants';
 import { ARRAY, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { UNGROUPED } from '@Constants/entryStatusConstants';
+import { Event, Tournament } from '@Types/tournamentTypes';
 import { DELETE_EVENTS } from '@Constants/auditConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { DOUBLES } from '@Constants/eventConstants';
-import { Event } from '@Types/tournamentTypes';
 
 type DeletedEventDetail = Pick<Event, 'eventName' | 'eventType' | 'category' | 'eventId' | 'gender'> & {
   tournamentId: string;
 };
 
-export function deleteEvents(params) {
+type DeleteEventsArgs = {
+  tournamentRecord: Tournament;
+  eventIds: string[];
+  /** also delete the PAIR participants of a deleted DOUBLES event that no other event enters */
+  removePairParticipants?: boolean;
+};
+
+export function deleteEvents(params: DeleteEventsArgs) {
   const paramCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true },
     { eventIds: true, [OF_TYPE]: ARRAY },
@@ -58,11 +65,11 @@ export function deleteEvents(params) {
       });
     }
 
-    const enteredPairParticipantIds =
+    const enteredPairParticipantIds: string[] =
       event.eventType === DOUBLES
-        ? (event.entries ?? [])
+        ? ((event.entries ?? [])
             .map(({ entryStatus, participantId }) => entryStatus !== UNGROUPED && participantId)
-            .filter(Boolean)
+            .filter(Boolean) as string[])
         : [];
 
     const deleteEvent = eventIds.includes(event.eventId);
@@ -84,7 +91,8 @@ export function deleteEvents(params) {
       pairParticipantIds.filter((participantId) => !activePairParticipantIds.includes(participantId)),
     );
     removedParticipantIds.push(...particiapntIdsToRemove);
-    tournamentRecord.participants = tournamentRecord.participants.filter(
+    // a record without participants throws here (recorded; runtime unchanged)
+    tournamentRecord.participants = tournamentRecord.participants!.filter(
       ({ participantId }) => !particiapntIdsToRemove.has(participantId),
     );
   }

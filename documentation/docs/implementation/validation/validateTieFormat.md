@@ -39,7 +39,7 @@ The TMX migration test uses tools.formats. An external integrator named the vali
 Provides validation for `tieFormat` objects. See [tieFormats](/docs/concepts/tieFormat).
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { valid, error } = tools.formats.validateTieFormat({
   checkCollectionIds, // ensure collectionId is present on all collections

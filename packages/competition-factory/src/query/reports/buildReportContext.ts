@@ -2,7 +2,7 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getParticipants } from '@Query/participants/getParticipants';
 
 // constants and types
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORD, type ErrorType } from '@Constants/errorConditionConstants';
 import { Tournament } from '@Types/tournamentTypes';
 import { ReportContext } from '@Types/reportTypes';
 
@@ -10,7 +10,7 @@ type BuildReportContextArgs = {
   tournamentRecord: Tournament;
 };
 
-export function buildReportContext({ tournamentRecord }: BuildReportContextArgs): ReportContext | { error: any } {
+export function buildReportContext({ tournamentRecord }: BuildReportContextArgs): ReportContext | { error: ErrorType } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const { participantMap } = getParticipants({

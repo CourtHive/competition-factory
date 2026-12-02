@@ -109,7 +109,7 @@ The **NICKNAME** action sets `participantOtherName` on the participant. When pre
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
@@ -154,7 +154,7 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 ### 1. Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Standard behavior - actions enabled for main structures, limited for consolations
@@ -166,7 +166,7 @@ tournamentEngine.attachPolicies({
 ### 2. No Movement Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
 
 // Only allow seeding and metadata changes - no participant movement
@@ -187,7 +187,7 @@ const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
 ### 3. Disabled Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 
 // Completely disable all position actions
@@ -203,7 +203,7 @@ const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 ### 4. Unrestricted Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 
 // Allow all actions everywhere, even when positions are active
@@ -229,7 +229,7 @@ const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 ### Disable All Position Actions
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 // Completely lock down draw - no position changes allowed
@@ -668,7 +668,7 @@ positionActions({ drawPosition: 2, structureId, drawId });
 
 ```js
 import { expect, it } from 'vitest';
-import { mocksEngine, tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 it('default policy allows all actions in main draw stage 1', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -747,7 +747,7 @@ it('restricts actions for active draw positions', () => {
 ### Test 3: Verify Custom Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 it('respects custom policy definitions', () => {
@@ -792,7 +792,7 @@ it('respects custom policy definitions', () => {
 ### Test 4: Verify Disabled Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 
 it('disabled policy returns no actions', () => {

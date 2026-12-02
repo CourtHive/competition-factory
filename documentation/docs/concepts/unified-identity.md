@@ -149,7 +149,7 @@ strictness differs.
 ## Reading
 
 ```js
-import { readModel } from 'tods-competition-factory';
+import { readModel } from 'competition-factory';
 
 readModel.tournamentOrigin(tournamentRecord); // the isOrigin entry, or undefined
 readModel.eventOrigin(event);

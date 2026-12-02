@@ -2,7 +2,7 @@ import type { GameFormatStructure } from '@Types/scoring/types';
 import type { OvertimeFormat } from '@Helpers/matchUpFormatCode/overtimeFormat';
 
 /**
- * The value contracts of `tods-competition-factory/score-entry-state`.
+ * The value contracts of `competition-factory/score-entry-state`.
  *
  * Score entry holds a SCORE STATE: what an operator has typed and chosen for one matchUp, before anything is submitted.
  * It holds no tournament, no matchUp record and no engine. A host supplies the format, any saved score or ending, and

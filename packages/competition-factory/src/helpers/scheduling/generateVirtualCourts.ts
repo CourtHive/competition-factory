@@ -6,8 +6,63 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
 import { INVALID_BOOKINGS, INVALID_DATE, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { Availability, Booking } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
-export function generateVirtualCourts(params) {
+/** A booking to place: on its court when it names one, otherwise on the court with free time around it. */
+export type VirtualCourtBooking = {
+  courtId?: string;
+  venueId?: string;
+  startTime?: string;
+  endTime?: string;
+  periodLength?: number;
+  averageMinutes?: number;
+  recoveryMinutes?: number;
+  matchUpId?: string;
+};
+
+/** A court as `generateVirtualCourts` reads it: its id, name and stored availability. */
+export type VirtualCourtInput = {
+  courtId: string;
+  courtName?: string;
+  dateAvailability?: Availability[];
+};
+
+/** One day of a virtual court: the court's availability on the date with the placed bookings added. */
+export type VirtualCourtAvailability = {
+  bookings: (Booking | VirtualCourtBooking)[];
+  startTime?: string;
+  endTime?: string;
+  date?: string;
+};
+
+export type VirtualCourt = {
+  courtId: string;
+  courtName?: string;
+  dateAvailability: VirtualCourtAvailability[];
+};
+
+type GenerateVirtualCourtsArgs = {
+  courts: VirtualCourtInput[];
+  /** the date the virtual courts stand for */
+  scheduleDate: string;
+  bookings?: VirtualCourtBooking[];
+  /** per court, by index: the end time of time already allocated from the court's start */
+  remainingScheduleTimes?: string[];
+  /** `true` drops every booking; a list of dates drops them when it holds `scheduleDate` */
+  clearScheduleDates?: boolean | string[];
+  periodLength?: number;
+};
+
+export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): ResultType & {
+  /** the courts given, on a refusal for an empty list */
+  courts?: VirtualCourtInput[];
+  virtualCourts?: VirtualCourt[];
+  /** the court-less bookings placed on a court */
+  assignedBookings?: VirtualCourtBooking[];
+  /** court-less bookings no court had time for */
+  unbookedMatchUpIds?: string[];
+} {
   const { remainingScheduleTimes = [], clearScheduleDates, periodLength = 30, scheduleDate, courts = [] } = params;
   let { bookings = [] } = params;
 
@@ -83,7 +138,7 @@ export function generateVirtualCourts(params) {
       };
     });
 
-  const assignedBookings: any[] = [];
+  const assignedBookings: VirtualCourtBooking[] = [];
 
   for (const unassignedBooking of unassignedBookings) {
     const { startTime, endTime, averageMinutes, recoveryMinutes, matchUpId } = unassignedBooking;
@@ -125,7 +180,7 @@ export function generateVirtualCourts(params) {
     }
   }
 
-  const virtualCourts: any[] = inProcessCourts.map(({ courtId, courtName, dateAvailability }) => ({
+  const virtualCourts: VirtualCourt[] = inProcessCourts.map(({ courtId, courtName, dateAvailability }) => ({
     dateAvailability: [dateAvailability],
     courtName,
     courtId,

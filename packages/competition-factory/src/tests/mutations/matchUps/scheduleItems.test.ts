@@ -88,8 +88,8 @@ it('can add schedule items', () => {
   ({ matchUp } = publicFindDrawMatchUp({ drawDefinition, matchUpId }));
   // @ts-expect-error potentially undefined
   let { schedule } = getMatchUpScheduleDetails({ drawDefinition, matchUp });
-  expect(schedule.scheduledDate).toEqual('2020-01-01');
-  expect(schedule.scheduledTime).toEqual(scheduledTime);
+  expect(schedule?.scheduledDate).toEqual('2020-01-01');
+  expect(schedule?.scheduledTime).toEqual(scheduledTime);
 
   ({ milliseconds, time, relevantTimeItems } = matchUpDuration({
     matchUp,
@@ -128,9 +128,9 @@ it('can add schedule items', () => {
 
   // @ts-expect-error potentially undefined
   ({ schedule } = getMatchUpScheduleDetails({ drawDefinition, matchUp }));
-  expect(schedule.time).toEqual('01:10:00');
-  expect(schedule.milliseconds).toEqual(4200000);
-  expect(schedule.startTime).toEqual(startTime);
+  expect(schedule?.time).toEqual('01:10:00');
+  expect(schedule?.milliseconds).toEqual(4200000);
+  expect(schedule?.startTime).toEqual(startTime);
 
   // now test expected behaviors
   result = resetMatchUpTimeItems({ drawDefinition, matchUpId });

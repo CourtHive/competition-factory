@@ -318,7 +318,17 @@ function dispatchEntriesStatusNotices({
   }
 }
 
-function validateModifyParams({ participantIds, drawDefinition, entryStatus, entryStage, extension, event }) {
+function validateModifyParams({
+  participantIds,
+  drawDefinition,
+  entryStatus,
+  entryStage,
+  extension,
+  event,
+}: Pick<ModifyEntriesStatusArgs, 'drawDefinition' | 'entryStatus' | 'entryStage' | 'extension' | 'event'> & {
+  /** checked here: the invalid value given is echoed on the refusal */
+  participantIds: unknown;
+}) {
   if (!participantIds || !Array.isArray(participantIds))
     return { error: INVALID_PARTICIPANT_ID, method: 'modifyEntriesStatus', participantIds };
   if (!drawDefinition && !event) return { error: MISSING_EVENT };

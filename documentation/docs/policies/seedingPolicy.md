@@ -13,7 +13,7 @@ The factory's own policies are reached through the `fixtures` namespace. There a
 catalogue package, `@courthive/competition-catalogue`:
 
 ```javascript
-import { drawDefinitionConstants, fixtures, policyConstants, tournamentEngine } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures, policyConstants, tournamentEngine } from 'competition-factory';
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 
 const { POLICY_SEEDING_DEFAULT, POLICY_SEEDING_BYES } = fixtures.policies;
@@ -25,10 +25,10 @@ const { CLUSTER, SEPARATE, WATERFALL } = drawDefinitionConstants;
 
 ```javascript
 // These do NOT work — each resolves to `undefined`:
-import { POLICY_SEEDING_DEFAULT } from 'tods-competition-factory'; // ✗ no root-level POLICY_* export
-import { fixtures } from 'tods-competition-factory';
+import { POLICY_SEEDING_DEFAULT } from 'competition-factory'; // ✗ no root-level POLICY_* export
+import { fixtures } from 'competition-factory';
 const { TEMPLATE_SEEDING_ITF } = fixtures.policies; // ✗ an organisation policy: import it from the catalogue package
-import tournamentEngine from 'tods-competition-factory'; // ✗ no default export
+import tournamentEngine from 'competition-factory'; // ✗ no default export
 ```
 
 An `undefined` policy fails **silently**: `policyDefinitions: undefined` reads as "no policy
@@ -227,7 +227,7 @@ drawTypes: {
 
 ```javascript
 // USTA style: SEPARATE for elimination, WATERFALL for Round Robin
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
 
 const seedingPolicy = {
@@ -361,7 +361,7 @@ confines a seed to its own block.
 
 ```javascript
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 // Both carry validSeedPositions: { ignore: true } — hand placement anywhere.
@@ -582,7 +582,7 @@ Controls whether BYEs in container structures (Round Robin with Playoff) respect
 
 ```javascript
 // Round Robin with Playoff - BYEs ignore seeds
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 
 const policy = {
@@ -803,7 +803,7 @@ composed variant are for.
 **Full Policy:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 // Policy structure:
@@ -851,7 +851,7 @@ const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 ```javascript
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // Policy structure:
 {
@@ -896,7 +896,7 @@ import { fixtures } from 'tods-competition-factory';
 **Full Policy:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
 // Policy structure:
@@ -929,7 +929,7 @@ const { POLICY_SEEDING_BYES } = fixtures.policies;
 **Use Case:**
 
 ```javascript
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
@@ -956,7 +956,7 @@ is a root export:
 
 ```javascript
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures, policyComposer, policyConstants } from 'tods-competition-factory';
+import { fixtures, policyComposer, policyConstants } from 'competition-factory';
 
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1010,10 +1010,10 @@ result in `policyRegistry` in one step.
 ### Basic Usage
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Using built-in USTA policy
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 tournamentEngine.generateDrawDefinition({
@@ -1027,7 +1027,7 @@ tournamentEngine.generateDrawDefinition({
 ### Custom Seeding Policy
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1059,7 +1059,7 @@ tournamentEngine.generateDrawDefinition({
 ### Mixed Draw Type Seeding
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1100,7 +1100,7 @@ tournamentEngine.generateDrawDefinition({
 ### Using ADJACENT (Synonym for CLUSTER)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ADJACENT } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1147,7 +1147,7 @@ tournamentEngine.generateDrawDefinition({
 ### Qualification Draw Seeding
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { CLUSTER } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1212,8 +1212,8 @@ const conservativePolicy = {
 ### Scenario 1: USTA Junior Tournament
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
-import { fixtures } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 // Setup
@@ -1267,7 +1267,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 
 ```javascript
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { SINGLE_ELIMINATION } = drawDefinitionConstants;
 
 // 98 players for main draw
@@ -1317,7 +1317,7 @@ const { drawId: mainDrawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 3: Club Round Robin with Playoff
 
 ```javascript
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
@@ -1361,7 +1361,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 4: Professional Tournament with Custom Thresholds
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1560,7 +1560,7 @@ Example:
 
 ```javascript
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures, policyConstants } from 'tods-competition-factory';
+import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_AVOIDANCE } = policyConstants;
 
 const combinedPolicies = {
@@ -1597,7 +1597,7 @@ offering `SEED_VALUE` / `REMOVE_SEED`. A client doing manual seed placement shou
 than re-deriving seed blocks, so that its rules and the engine's cannot drift apart.
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const valid = tournamentEngine.isValidSeedPosition({
   appliedPolicies, // optional — read from the drawDefinition when omitted

@@ -13,9 +13,12 @@ import { DrawMaticArgs, ResultType } from '@Types/factoryTypes';
 import { Structure, MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
+/** each round generated, with its iteration and how many matchUps it added */
+type DrawMaticRoundResults = (Omit<DrawMaticRoundResult, 'matchUps'> & { iteration: number; matchUpsCount?: number })[];
+
 export function drawMatic(
   params: DrawMaticArgs,
-): ResultType & { matchUps?: MatchUp[]; roundResults?: DrawMaticRoundResult[] } {
+): ResultType & { matchUps?: MatchUp[]; roundResults?: DrawMaticRoundResults } {
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return storedRefusal;
@@ -33,7 +36,7 @@ export function drawMatic(
   const isMock = params.tournamentRecord?.isMock ?? params.isMock;
   const eventType = params.eventType ?? params.event?.eventType;
   const matchUps: MatchUp[] = [];
-  const roundResults: any = [];
+  const roundResults: DrawMaticRoundResults = [];
   let roundNumber;
 
   for (const iteration of generateRange(1, (params.roundsCount ?? 1) + 1)) {

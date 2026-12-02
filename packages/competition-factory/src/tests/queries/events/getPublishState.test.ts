@@ -35,7 +35,7 @@ it('should return the publish state of all events', () => {
     setState: true,
   });
 
-  let publishState = tournamentEngine.getPublishState().publishState;
+  let publishState: any = tournamentEngine.getPublishState().publishState;
   expect(publishState).toEqual({
     e1: { status: { published: false } },
     e2: { status: { published: false } },
@@ -55,7 +55,7 @@ it('should return the publish state of all events', () => {
   expect(publishState.e1.status.published).toEqual(true);
   expect(publishState.e2.status.published).toEqual(false);
 
-  let stateResult = tournamentEngine.getPublishState({ eventIds: ['bogus'] });
+  let stateResult: any = tournamentEngine.getPublishState({ eventIds: ['bogus'] });
   expect(stateResult.error).toEqual(EVENT_NOT_FOUND);
 
   // @ts-expect-error -- deliberately not a string: this asserts the INVALID_VALUES refusal
@@ -156,8 +156,7 @@ it('should return the publish state of all events', () => {
 });
 
 test('calling getPublishState directly', () => {
-  // @ts-expect-error no params
-  let result = getPublishState();
+  let result: any = getPublishState();
   expect(result.success).toEqual(true);
 
   // @ts-expect-error missing params

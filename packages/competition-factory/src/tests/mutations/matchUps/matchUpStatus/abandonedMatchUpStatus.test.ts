@@ -4,6 +4,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
+import type { GenerateOutcomeFromScoreStringArgs } from '@Scoring/parse/outcomeFromScoreString';
 import { ABANDONED, COMPLETED } from '@Constants/matchUpStatusConstants';
 
 it('can set matchUp score and advance winningSide when changing from ABANDONED matchUpStatus', () => {
@@ -31,7 +32,7 @@ it('can set matchUp score and advance winningSide when changing from ABANDONED m
   const { matchUp } = tournamentEngine.findMatchUp({ drawId, matchUpId });
   expect(matchUp.matchUpStatus).toEqual(ABANDONED);
 
-  const values = {
+  const values: GenerateOutcomeFromScoreStringArgs = {
     scoreString: '6-1 6-1',
     winningSide: 1,
     matchUpStatus: COMPLETED,

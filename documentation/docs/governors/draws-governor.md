@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -50,7 +50,7 @@ engine.addDrawDefinitionTimeItem({
 
 ## addFinishingRounds
 
-Use [`addFinishingRounds` from `tods-competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
+Use [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
 
 ---
 
@@ -957,7 +957,7 @@ On `tools.draws` in 8.0.0: the draws governor and the engines no longer carry it
 `ERR_METHOD_REMOVED`.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 tools.draws.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> true
 tools.draws.isAdHocType(drawType); // a bare string is accepted too
 ```

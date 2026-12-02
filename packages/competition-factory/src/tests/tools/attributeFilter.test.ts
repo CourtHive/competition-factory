@@ -11,15 +11,17 @@ const birthDate = '2026-09-04';
 const Ivan = 'Ivan Illich';
 
 it('handles bad data', () => {
-  let result = attributeFilter();
+  // the shapes a caller may not pass, exercised for the refusal
+  const badParams = (value: unknown) => value as Parameters<typeof attributeFilter>[0];
+  let result: unknown = attributeFilter();
   expect(result).toBeUndefined();
-  result = attributeFilter('');
+  result = attributeFilter(badParams(''));
   expect(result).toBeUndefined();
   result = attributeFilter(null);
   expect(result).toEqual({});
   result = attributeFilter(undefined);
   expect(result).toBeUndefined();
-  result = attributeFilter(1);
+  result = attributeFilter(badParams(1));
   expect(result).toBeUndefined();
 });
 
@@ -32,8 +34,8 @@ it('can filter attributes from arrays of object', () => {
     participantType: true,
     person: {
       addresses: {
-        city: 'Cuernavaca',
-        state: 'Morelos',
+        city: true,
+        state: true,
         countryCode: false,
         addressLine1: false,
         addressLine2: false,
@@ -102,8 +104,8 @@ it('supports templates which contain objects not present in source', () => {
     participantType: true,
     person: {
       addresses: {
-        city: 'Cuernavaca',
-        state: 'Morelos',
+        city: true,
+        state: true,
         countryCode: false,
         addressLine1: false,
         addressLine2: false,
@@ -276,9 +278,9 @@ it('can apply the same filter template to multiple attributes', () => {
     source,
   });
 
-  expect(filteredObject.ratings.SINGLES).not.toBeUndefined();
-  expect(filteredObject.ratings.SINGLES.length).toEqual(1);
-  expect(filteredObject.ratings.DOUBLES).not.toBeUndefined();
+  expect(filteredObject.ratings?.SINGLES).not.toBeUndefined();
+  expect(filteredObject.ratings?.SINGLES?.length).toEqual(1);
+  expect(filteredObject.ratings?.DOUBLES).not.toBeUndefined();
 
   template = {
     ratings: {
@@ -294,9 +296,9 @@ it('can apply the same filter template to multiple attributes', () => {
     source,
   });
 
-  expect(filteredObject.ratings.SINGLES).not.toBeUndefined();
-  expect(filteredObject.ratings.SINGLES.length).toEqual(2);
-  expect(filteredObject.ratings.DOUBLES).not.toBeUndefined();
+  expect(filteredObject.ratings?.SINGLES).not.toBeUndefined();
+  expect(filteredObject.ratings?.SINGLES?.length).toEqual(2);
+  expect(filteredObject.ratings?.DOUBLES).not.toBeUndefined();
 
   template = {
     ratings: {
@@ -316,13 +318,13 @@ it('can apply the same filter template to multiple attributes', () => {
     source,
   });
 
-  expect(filteredObject.ratings.SINGLES.length).toEqual(1);
+  expect(filteredObject.ratings?.SINGLES?.length).toEqual(1);
 
-  const rating = filteredObject.ratings.SINGLES[0];
-  expect(rating.scaleName).toEqual(NTRP);
-  expect(rating.scaleValue.ntrpRatingHundredths).toBeUndefined();
-  expect(rating.scaleValue.dntrpRatingHundredths).toBeUndefined();
-  expect(rating.scaleValue.eventType).toEqual('ADULT');
+  const rating = filteredObject.ratings?.SINGLES?.[0];
+  expect(rating?.scaleName).toEqual(NTRP);
+  expect(rating?.scaleValue?.ntrpRatingHundredths).toBeUndefined();
+  expect(rating?.scaleValue?.dntrpRatingHundredths).toBeUndefined();
+  expect(rating?.scaleValue?.eventType).toEqual('ADULT');
 });
 
 // ============================================================================
@@ -380,7 +382,7 @@ it('handles deeply nested object paths', () => {
   };
 
   const result = attributeFilter({ source, template });
-  expect(result.a.b.c.d.value).toBe('deep');
+  expect(result.a?.b?.c?.d?.value).toBe('deep');
 });
 
 it('handles empty arrays', () => {
@@ -417,6 +419,6 @@ it('handles complex nested arrays', () => {
 
   const result = attributeFilter({ source, template });
   expect(result.items).toHaveLength(2);
-  expect(result.items[0].secret).toBeUndefined();
-  expect(result.items[1].name).toBe('Item 2');
+  expect(result.items?.[0]?.secret).toBeUndefined();
+  expect(result.items?.[1]?.name).toBe('Item 2');
 });

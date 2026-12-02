@@ -3,7 +3,7 @@ import { withCapturedClock } from '@Tools/clock';
 import { isObject } from '@Tools/objects';
 
 // constants and types
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import type { OfficiatingDirective } from '@Types/officiatingTypes';
 import type { SanctioningDirective } from '@Types/sanctioningTypes';
 
@@ -20,7 +20,7 @@ type ExecuteDeclarationQueueArgs<R> = {
 };
 
 type QueueResult = {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   results?: any[];
   rolledBack?: boolean;

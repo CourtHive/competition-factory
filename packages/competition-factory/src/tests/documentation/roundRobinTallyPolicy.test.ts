@@ -2,6 +2,7 @@ import { TEMPLATE_ROUND_ROBIN_TALLY_JTT, TEMPLATE_ROUND_ROBIN_TALLY_TOC } from '
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it, test } from 'vitest';
 
 // constants
@@ -128,7 +129,7 @@ it('maxParticipants: 2 applies head-to-head when exactly 2 teams tied', () => {
   });
 
   // When bracket is complete, all participants should have groupOrder assigned
-  const orders = Object.values(participantResults).map((r: any) => r.groupOrder);
+  const orders = Object.values(participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(orders.filter(Boolean)).toHaveLength(4);
 });
 
@@ -178,8 +179,8 @@ it('maxParticipants: 2 skips head-to-head in circular ties (3+ teams)', () => {
   });
 
   // Should complete ordering using idsFilter for all 3 tied teams
-  expect(Object.keys(resultsNoMax.participantResults).length).toBe(4);
-  const noMaxOrders = Object.values(resultsNoMax.participantResults).map((r: any) => r.groupOrder);
+  expect(Object.keys(resultsNoMax.participantResults ?? {}).length).toBe(4);
+  const noMaxOrders = Object.values(resultsNoMax.participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(noMaxOrders.filter(Boolean)).toHaveLength(4);
 
   // With maxParticipants: 2 - skips head-to-head for 3 teams
@@ -200,11 +201,11 @@ it('maxParticipants: 2 skips head-to-head in circular ties (3+ teams)', () => {
   });
 
   // All 4 participants should have groupOrder
-  expect(Object.keys(resultsWithMax.participantResults).length).toBe(4);
+  expect(Object.keys(resultsWithMax.participantResults ?? {}).length).toBe(4);
 
   // Team 4 (0-3) should be 4th
   // Teams 1, 2, 3 (all 2-1) should be ordered by gamesPct (maxParticipants skipped head-to-head)
-  const orders = Object.values(resultsWithMax.participantResults).map((r: any) => r.groupOrder);
+  const orders = Object.values(resultsWithMax.participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(orders.filter(Boolean)).toHaveLength(4);
 });
 
@@ -252,15 +253,15 @@ it('maxParticipants behavior: 2 teams use head-to-head, 3+ teams skip to next ru
 
   // With 2 teams tied (Teams 2 and 3), head-to-head should apply
   // Team 2 beat Team 3, so Team 2 should place higher
-  const participantIds = Object.keys(results2Tied.participantResults);
+  const participantIds = Object.keys(results2Tied.participantResults ?? {});
   const team1 = participantIds[0]; // 3-0 winner
   const team4 = participantIds[3]; // 0-3 loser
 
-  expect(results2Tied.participantResults[team1].groupOrder).toBe(1);
-  expect(results2Tied.participantResults[team4].groupOrder).toBe(4);
+  expect(results2Tied.participantResults?.[team1].groupOrder).toBe(1);
+  expect(results2Tied.participantResults?.[team4].groupOrder).toBe(4);
 
   // Teams 2 and 3 should be separated (not tied) due to head-to-head
-  const orders = Object.values(results2Tied.participantResults).map((r: any) => r.groupOrder);
+  const orders = Object.values(results2Tied.participantResults ?? {}).map((r: any) => r.groupOrder);
   const uniqueOrders = new Set(orders);
   expect(uniqueOrders.size).toBeGreaterThanOrEqual(3); // At least 3 different positions
 });
@@ -296,8 +297,8 @@ it('maxParticipants with different thresholds (2 vs 3 vs 4)', () => {
 
     // Should produce valid results with complete bracket
     expect(result.participantResults).toBeDefined();
-    expect(Object.keys(result.participantResults).length).toBe(4);
-    const orders = Object.values(result.participantResults).map((r: any) => r.groupOrder);
+    expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
+    const orders = Object.values(result.participantResults ?? {}).map((r: any) => r.groupOrder);
     expect(orders.filter(Boolean)).toHaveLength(4);
   });
 });
@@ -325,7 +326,7 @@ it('reversed attribute reverses sort order from greatest-to-least to least-to-gr
   });
 
   // Verify reversed attribute is supported (doesn't error)
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.groupOrder).toBeDefined();
     expect(result.gamesLost).toBeGreaterThanOrEqual(0);
   });
@@ -366,16 +367,16 @@ it('disqualifyDefaults and disqualifyWalkovers push participants to bottom of gr
   });
 
   // Find participants who had defaults or walkovers
-  const participantsWithDefaults = Object.keys(participantResults).filter(
-    (id) => participantResults[id].defaults > 0 || participantResults[id].walkovers > 0,
+  const participantsWithDefaults = Object.keys(participantResults ?? {}).filter(
+    (id) => (participantResults?.[id].defaults ?? 0) > 0 || (participantResults?.[id].walkovers ?? 0) > 0,
   );
 
   // These participants should have the lowest group orders
-  const allOrders = Object.values(participantResults).map((r: any) => r.groupOrder);
+  const allOrders = Object.values(participantResults ?? {}).map((r: any) => r.groupOrder);
   const maxOrder = Math.max(...allOrders);
 
   participantsWithDefaults.forEach((id) => {
-    expect(participantResults[id].groupOrder).toBe(maxOrder);
+    expect(participantResults?.[id].groupOrder).toBe(maxOrder);
   });
 });
 
@@ -402,7 +403,7 @@ it('excludeMatchUpStatuses excludes specific statuses from tally calculations', 
 
   // Without exclusions
   let { participantResults } = tallyParticipantResults({ matchUps });
-  const matchUpsWithoutExclude = Object.values(participantResults).reduce(
+  const matchUpsWithoutExclude = Object.values(participantResults ?? {}).reduce(
     (sum: number, r: any) => sum + r.matchUpsWon + r.matchUpsLost + r.matchUpsCancelled,
     0,
   );
@@ -419,7 +420,7 @@ it('excludeMatchUpStatuses excludes specific statuses from tally calculations', 
     matchUps,
   }));
 
-  const matchUpsWithExclude = Object.values(participantResults).reduce(
+  const matchUpsWithExclude = Object.values(participantResults ?? {}).reduce(
     (sum: number, r: any) => sum + r.matchUpsWon + r.matchUpsLost + r.matchUpsCancelled,
     0,
   );
@@ -452,8 +453,8 @@ it('setsCreditForWalkovers and setsCreditForDefaults awards sets for incomplete 
 
   // Without sets credit
   let { participantResults } = tallyParticipantResults({ matchUps });
-  const participant1 = Object.keys(participantResults)[0];
-  const setsWonWithoutCredit = participantResults[participant1].setsWon;
+  const participant1 = Object.keys(participantResults ?? {})[0];
+  const setsWonWithoutCredit = defined(participantResults?.[participant1].setsWon);
 
   // With sets credit for walkovers and defaults
   const setsCreditPolicy = {
@@ -468,7 +469,7 @@ it('setsCreditForWalkovers and setsCreditForDefaults awards sets for incomplete 
     matchUps,
   }));
 
-  const setsWonWithCredit = participantResults[participant1].setsWon;
+  const setsWonWithCredit = defined(participantResults?.[participant1].setsWon);
 
   // Should have more sets when credit is given
   expect(setsWonWithCredit).toBeGreaterThanOrEqual(setsWonWithoutCredit);
@@ -498,8 +499,8 @@ it('setsCreditForRetirements awards sets when opponent retires', () => {
 
   // Without retirement credit - should only have 1 set from the retirement
   let { participantResults } = tallyParticipantResults({ matchUps });
-  const participant1 = Object.keys(participantResults)[0];
-  const setsWonWithoutCredit = participantResults[participant1].setsWon;
+  const participant1 = Object.keys(participantResults ?? {})[0];
+  const setsWonWithoutCredit = defined(participantResults?.[participant1].setsWon);
 
   // With retirement credit - should get full 2 sets (assuming best of 3)
   const retirementCreditPolicy = {
@@ -514,7 +515,7 @@ it('setsCreditForRetirements awards sets when opponent retires', () => {
     matchUps,
   }));
 
-  const setsWonWithCredit = participantResults[participant1].setsWon;
+  const setsWonWithCredit = defined(participantResults?.[participant1].setsWon);
 
   // Should have more sets with retirement credit
   expect(setsWonWithCredit).toBeGreaterThanOrEqual(setsWonWithoutCredit);
@@ -557,7 +558,7 @@ it('gamesCreditForWalkovers and gamesCreditForDefaults can be configured', () =>
   });
 
   // Verify games are calculated (credit policy doesn't error)
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.gamesWon).toBeGreaterThanOrEqual(0);
     expect(result.gamesLost).toBeGreaterThanOrEqual(0);
   });
@@ -586,8 +587,8 @@ it('gamesCreditForRetirements awards games when opponent retires', () => {
 
   // Without retirement games credit
   let { participantResults } = tallyParticipantResults({ matchUps });
-  const participant1 = Object.keys(participantResults)[0];
-  const gamesWonWithoutCredit = participantResults[participant1].gamesWon;
+  const participant1 = Object.keys(participantResults ?? {})[0];
+  const gamesWonWithoutCredit = defined(participantResults?.[participant1].gamesWon);
 
   // With retirement games credit
   const retirementGamesCreditPolicy = {
@@ -602,7 +603,7 @@ it('gamesCreditForRetirements awards games when opponent retires', () => {
     matchUps,
   }));
 
-  const gamesWonWithCredit = participantResults[participant1].gamesWon;
+  const gamesWonWithCredit = defined(participantResults?.[participant1].gamesWon);
 
   // Should have more games with retirement credit
   expect(gamesWonWithCredit).toBeGreaterThanOrEqual(gamesWonWithoutCredit);
@@ -636,7 +637,7 @@ it('gamesCreditForTiebreakSets controls whether tiebreak set counts as game', ()
   });
 
   // Verify games are calculated (policy doesn't error)
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.gamesWon).toBeDefined();
     expect(result.gamesWon).toBeGreaterThanOrEqual(0);
   });
@@ -676,7 +677,7 @@ it('groupOrderKey determines initial grouping attribute', () => {
     });
 
     // All participants should have groupOrder assigned
-    Object.values(participantResults).forEach((result: any) => {
+    Object.values(participantResults ?? {}).forEach((result: any) => {
       expect(result.groupOrder).toBeDefined();
       expect(typeof result.groupOrder).toBe('number');
     });
@@ -718,7 +719,7 @@ it('idsFilter scopes calculations to only tied participants', () => {
   });
 
   // All participants should have groupOrder
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.groupOrder).toBeDefined();
   });
 });
@@ -745,10 +746,10 @@ it('groupTotals scopes percentage calculations to total group games/sets', () =>
   });
 
   // When groupTotals is true at top level, sum of all gamesPct should equal ~1
-  const totalGamesPct = Object.values(participantResults).reduce((sum: number, r: any) => sum + r.gamesPct, 0);
+  const totalGamesPct = Object.values(participantResults ?? {}).reduce((sum: number, r: any) => sum + r.gamesPct, 0);
   expect(Math.round(totalGamesPct)).toEqual(1);
 
-  const totalSetsPct = Object.values(participantResults).reduce((sum: number, r: any) => sum + r.setsPct, 0);
+  const totalSetsPct = Object.values(participantResults ?? {}).reduce((sum: number, r: any) => sum + r.setsPct, 0);
   expect(Math.round(totalSetsPct)).toEqual(1);
 });
 
@@ -775,7 +776,7 @@ it('headToHead can be disabled to skip head-to-head tiebreaking', () => {
   });
 
   // Verify policy doesn't error
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.groupOrder).toBeDefined();
   });
 });
@@ -804,7 +805,7 @@ it('tracks allDefaults, defaults, walkovers, and retirements separately', () => 
   const { participantResults } = tallyParticipantResults({ matchUps });
 
   // Verify all result objects have these attributes defined
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.walkovers).toBeDefined();
     expect(result.defaults).toBeDefined();
     expect(result.retirements).toBeDefined();
@@ -812,15 +813,15 @@ it('tracks allDefaults, defaults, walkovers, and retirements separately', () => 
   });
 
   // Find participant with incomplete matches (if any)
-  const participantWithIncompletes = Object.keys(participantResults).find((id) => {
-    const p = participantResults[id];
-    return p.walkovers > 0 || p.defaults > 0 || p.retirements > 0;
+  const participantWithIncompletes = Object.keys(participantResults ?? {}).find((id) => {
+    const p = defined(participantResults?.[id]);
+    return (p.walkovers ?? 0) > 0 || (p.defaults ?? 0) > 0 || (p.retirements ?? 0) > 0;
   });
 
   // If there is a participant with incompletes, verify counts
   if (participantWithIncompletes) {
-    const results = participantResults[participantWithIncompletes];
-    const total = results.walkovers + results.defaults + results.retirements;
+    const results = defined(participantResults?.[participantWithIncompletes]);
+    const total = (results.walkovers ?? 0) + (results.defaults ?? 0) + (results.retirements ?? 0);
     expect(total).toBeGreaterThan(0);
     // allDefaults should be >= sum of individual types
     expect(results.allDefaults).toBeGreaterThanOrEqual(0);
@@ -848,7 +849,7 @@ it('GEMscore creates composite score from specified attributes', () => {
   });
 
   // All participants should have GEMscore
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.GEMscore).toBeDefined();
     expect(typeof result.GEMscore).toBe('number');
     expect(result.GEMscore).toBeGreaterThan(0);
@@ -867,7 +868,7 @@ it('GEMscore creates composite score from specified attributes', () => {
   }));
 
   // GEMscore should still be calculated
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.GEMscore).toBeDefined();
   });
 });
@@ -896,7 +897,7 @@ test('TEAM event type tracks tieMatchUpsWon, tieSinglesWon, and tieDoublesWon', 
   const { participantResults } = tallyParticipantResults({ matchUps });
 
   // Verify tie match statistics are tracked and defined
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.tieMatchUpsWon).toBeDefined();
     expect(result.tieMatchUpsLost).toBeDefined();
     expect(result.tieSinglesWon).toBeDefined();
@@ -914,7 +915,7 @@ test('TEAM event type tracks tieMatchUpsWon, tieSinglesWon, and tieDoublesWon', 
   });
 
   // At least one participant should have tie match statistics
-  const totals = Object.values(participantResults).map((result: any) => {
+  const totals = Object.values(participantResults ?? {}).map((result: any) => {
     return (
       result.tieMatchUpsWon +
       result.tieMatchUpsLost +
@@ -938,7 +939,7 @@ it('all percentage attributes are calculated correctly', () => {
 
   const { participantResults } = tallyParticipantResults({ matchUps });
 
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     // All percentage attributes should be between 0 and 1
     if (result.matchUpsPct !== undefined) {
       expect(result.matchUpsPct).toBeGreaterThanOrEqual(0);
@@ -1016,7 +1017,7 @@ it('tallyDirectives are applied in sequence with proper filtering', () => {
   expect(Array.isArray(result.report)).toBe(true);
 
   // All participants should have groupOrder
-  Object.values(result.participantResults).forEach((pr: any) => {
+  Object.values(result.participantResults ?? {}).forEach((pr: any) => {
     expect(pr.groupOrder).toBeDefined();
   });
 });
@@ -1035,7 +1036,7 @@ it('built-in policies produce deterministic group orders', () => {
     matchUps,
   });
 
-  const defaultOrders = Object.values(participantResults).map((r: any) => r.groupOrder);
+  const defaultOrders = Object.values(participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(defaultOrders.filter(Boolean)).toHaveLength(4);
   expect(Math.max(...defaultOrders)).toBeLessThanOrEqual(4);
   expect(Math.min(...defaultOrders)).toBeGreaterThanOrEqual(1);
@@ -1046,7 +1047,7 @@ it('built-in policies produce deterministic group orders', () => {
     matchUps,
   }));
 
-  const jttOrders = Object.values(participantResults).map((r: any) => r.groupOrder);
+  const jttOrders = Object.values(participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(jttOrders.filter(Boolean)).toHaveLength(4);
 
   // Test TOC policy
@@ -1055,7 +1056,7 @@ it('built-in policies produce deterministic group orders', () => {
     matchUps,
   }));
 
-  const tocOrders = Object.values(participantResults).map((r: any) => r.groupOrder);
+  const tocOrders = Object.values(participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(tocOrders.filter(Boolean)).toHaveLength(4);
 });
 
@@ -1080,13 +1081,13 @@ it('handles incomplete round robin where not all matchUps are complete', () => {
   const { participantResults } = tallyParticipantResults({ matchUps });
 
   // Should still calculate results for completed matchUps
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     expect(result.matchUpsWon).toBeGreaterThanOrEqual(0);
     expect(result.matchUpsLost).toBeGreaterThanOrEqual(0);
   });
 
   // Some participants should have no groupOrder if requireCompletion is true (default)
-  const ordersAssigned = Object.values(participantResults).filter((r: any) => r.groupOrder).length;
+  const ordersAssigned = Object.values(participantResults ?? {}).filter((r: any) => r.groupOrder).length;
   expect(ordersAssigned).toBeGreaterThanOrEqual(0);
 });
 
@@ -1131,7 +1132,7 @@ it('complex tally scenario with multiple tied participants at different levels',
   expect(result.error).toBeUndefined();
 
   // every participant in the group has a result and a group order from 1 to 4 (a tie may share one)
-  expect(Object.keys(result.participantResults).length).toBe(4);
-  const orders = Object.values(result.participantResults).map((r: any) => r.groupOrder);
+  expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
+  const orders = Object.values(result.participantResults ?? {}).map((r: any) => r.groupOrder);
   expect(orders.every((order) => Number.isInteger(order) && order >= 1 && order <= 4)).toBe(true);
 });

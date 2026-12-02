@@ -14,7 +14,7 @@ import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-type SetOrderOfFinishArgs = {
+export type SetOrderOfFinishArgs = {
   /** Supplied so notices can carry the sanctioning origin; resolved by paramsMiddleware. */
   event?: Event;
   finishingOrder: { matchUpId: string; orderOfFinish: number }[];

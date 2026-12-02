@@ -2,8 +2,8 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -41,7 +41,7 @@ export function addConflictDeclaration({
   notes,
   extensions,
 }: AddConflictDeclarationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   declaration?: OfficialConflictDeclaration;
   declarationId?: string;

@@ -29,6 +29,7 @@ import {
 import { ALTERNATE, DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { SINGLES_MATCHUP, TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { MAIN, AD_HOC } from '@Constants/drawDefinitionConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   MISSING_TOURNAMENT_RECORDS,
@@ -167,7 +168,7 @@ describe('getCompetitionParticipants branches', () => {
   });
 
   it('returns error when tournamentRecords is not an object', () => {
-    const result = getCompetitionParticipants({ tournamentRecords: 'not-object' });
+    const result = getCompetitionParticipants({ tournamentRecords: 'not-object' as unknown as TournamentRecords });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 

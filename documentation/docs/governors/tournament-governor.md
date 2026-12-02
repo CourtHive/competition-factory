@@ -9,7 +9,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 :::
 
 ```js
-import { tournamentGovernor } from 'tods-competition-factory';
+import { tournamentGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools

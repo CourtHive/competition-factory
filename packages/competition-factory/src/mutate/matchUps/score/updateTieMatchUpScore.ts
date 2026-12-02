@@ -19,19 +19,20 @@ import { PolicyDefinitions, TournamentRecords, MatchUpsMap } from '@Types/factor
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
-  DrawDefinition,
-  Event,
-  MatchUp,
-  MatchUpStatusUnion,
-  TieScoreSourceEnum,
-  Tournament,
-} from '@Types/tournamentTypes';
-import {
   ErrorType,
   INVALID_MATCHUP,
   MATCHUP_NOT_FOUND,
   MISSING_TOURNAMENT_RECORD,
 } from '@Constants/errorConditionConstants';
+import {
+  DrawDefinition,
+  Event,
+  MatchUp,
+  MatchUpStatusUnion,
+  Score,
+  TieScoreSourceEnum,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 type UpdateTieMatchUpScoreArgs = {
   tournamentRecords?: TournamentRecords;
@@ -54,7 +55,7 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
   winningSide?: number;
   error?: ErrorType;
   success?: boolean;
-  score?: any;
+  score?: Score;
 } {
   const { exitWhenNoValues, drawDefinition, matchUpStatus, removeScore, matchUpsMap, matchUpId, event } = params;
 

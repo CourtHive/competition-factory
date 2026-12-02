@@ -58,7 +58,7 @@ export interface AsyncEngineSetup
   removeNotes(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Returns `METHOD_REMOVED`. */
   publicFindVenue(...removed: unknown[]): MethodRemovedResult;
-  /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
+  /** @deprecated Import `addFinishingRounds` from `competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
   addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.scoring.analyzeSequence`. Returns `METHOD_REMOVED`. */
   analyzeSequence(...removed: unknown[]): MethodRemovedResult;

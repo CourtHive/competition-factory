@@ -14,20 +14,31 @@ import { filterMatchUps } from '@Query/filterMatchUps';
 import { getMatchUpsMap } from './getMatchUpsMap';
 
 // constants and types
+import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
+import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
+import { Participant } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 /*
   return ALL matchUps within a drawDefinition, regardless of state
 */
-export function getAllDrawMatchUps(params) {
+/** the matchUp getters' request, with what a caller that already holds them may pass in */
+export type GetAllDrawMatchUpsArgs = GetMatchUpsArgs & {
+  tournamentParticipants?: (Participant | HydratedParticipant)[];
+  scheduleTiming?: ReturnType<typeof getScheduleTiming>['scheduleTiming'];
+  /** internal: the getters that need no participants set this */
+  requireParticipants?: boolean;
+  matchUpsMap?: MatchUpsMap;
+};
+
+export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs) {
   return withContextExclusion(params, getAllDrawMatchUpsUnredacted);
 }
 
-function getAllDrawMatchUpsUnredacted(params): ResultType & {
+function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultType & {
   matchUps?: HydratedMatchUp[];
   matchUpsMap?: MatchUpsMap;
 } {

@@ -1,7 +1,7 @@
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { isValidDateString } from '@Tools/dateTime';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 
 type ValidateScheduleScenarioArgs = {
   tournamentRecords?: { [key: string]: any };
@@ -17,7 +17,7 @@ type ValidateScheduleScenarioArgs = {
  */
 export function validateScheduleScenario({ tournamentRecords, scenario }: ValidateScheduleScenarioArgs): {
   valid: boolean;
-  error?: any;
+  error?: ErrorType;
   info?: string;
 } {
   const invalid = (info: string) => ({ valid: false, error: INVALID_VALUES, info });

@@ -3,7 +3,7 @@ title: Report Governor
 ---
 
 ```js
-import { reportGovernor } from 'tods-competition-factory';
+import { reportGovernor } from 'competition-factory';
 ```
 
 The **reportGovernor** provides analytics and reporting functions that generate statistical summaries of tournaments, participants, structures, and venues. These methods are useful for dashboards, analytics pages, and tournament management reports.
@@ -544,7 +544,7 @@ type StatCounters = {
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -695,7 +695,7 @@ Generates detailed reports about participant entry statuses across all events an
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -896,7 +896,7 @@ Generates comprehensive reports about draw structures including size, format, pa
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -1057,7 +1057,7 @@ Generates utilization reports for venues showing court availability, scheduled m
 **Examples:**
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 competitionEngine.setState(tournamentRecords);
 

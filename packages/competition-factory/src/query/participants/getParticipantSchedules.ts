@@ -4,9 +4,16 @@ import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 // constants and types
 import { INVALID_OBJECT, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions, ParticipantFilters } from '@Types/factoryTypes';
-import { HydratedParticipant } from '@Types/hydrated';
+import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
+
+/** a participant's matchUps: those they are in, and those they may yet reach from a scheduled source matchUp */
+export type ParticipantSchedule = {
+  participant: HydratedParticipant;
+  matchUps: HydratedMatchUp[];
+  potentialMatchUps: HydratedMatchUp[];
+};
 
 type GetParticipantSchedulesArgs = {
   policyDefinitions?: PolicyDefinitions;
@@ -43,7 +50,7 @@ export function getParticipantSchedules({
       matchUps,
     }).sourceMatchUpIds ?? [];
 
-  const participantAggregator = {};
+  const participantAggregator: { [participantId: string]: ParticipantSchedule } = {};
   for (const matchUp of scheduledMatchUps) {
     const { sides } = matchUp;
     let relevantSourceMatchUps;
@@ -98,12 +105,12 @@ export function getParticipantSchedules({
     }
   }
 
-  const aggregators: any[] = Object.values(participantAggregator);
+  const aggregators: ParticipantSchedule[] = Object.values(participantAggregator);
   const participantSchedules = aggregators.filter(({ participant }) => {
     return !(
       (participantFilters.participantIds && !participantFilters.participantIds.includes(participant.participantId)) ||
       (participantFilters.participantTypes &&
-        !participantFilters.participantTypes.includes(participant.participantType))
+        !participantFilters.participantTypes.includes(participant.participantType!))
     );
   });
 

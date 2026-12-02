@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { globalState, syncEngine } from 'tods-competition-factory';
+import { globalState, syncEngine } from 'competition-factory';
 
 const record = { tournamentId: 'bare', tournamentName: 'original' };
 syncEngine.setState(record, false);

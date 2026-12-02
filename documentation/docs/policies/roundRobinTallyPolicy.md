@@ -279,7 +279,7 @@ type RoundRobinTallyPolicy = {
 **Standard tiebreaking procedure:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
 
 const policy = POLICY_ROUND_ROBIN_TALLY_DEFAULT[POLICY_TYPE_ROUND_ROBIN_TALLY];
@@ -326,7 +326,7 @@ const policy = POLICY_ROUND_ROBIN_TALLY_DEFAULT[POLICY_TYPE_ROUND_ROBIN_TALLY];
 
 ```javascript
 import { TEMPLATE_ROUND_ROBIN_TALLY_JTT } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // {
 //   policyName: 'JTT Round Robin Tally',
@@ -355,7 +355,7 @@ import { fixtures } from 'tods-competition-factory';
 
 ```javascript
 import { TEMPLATE_ROUND_ROBIN_TALLY_TOC } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // {
 //   policyName: 'TOC Round Robin Tally',
@@ -1206,7 +1206,7 @@ are computed only when ordering and are never stored.
 ### Example 1: Standard Tournament
 
 ```javascript
-import { fixtures, policyConstants } from 'tods-competition-factory';
+import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_ROUND_ROBIN_TALLY } = policyConstants;
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
 
@@ -1501,7 +1501,7 @@ const tournamentPolicy = {
 Calculate participant results and group order based on the round robin tally policy.
 
 ```javascript
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 const { tallyParticipantResults } = competitionEngine;
 
 const { participantResults, order, report, readableReport } = tallyParticipantResults({

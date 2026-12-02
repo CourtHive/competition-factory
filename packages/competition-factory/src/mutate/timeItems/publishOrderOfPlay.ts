@@ -7,6 +7,9 @@ import { addTimeItem } from './addTimeItem';
 // constants
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { PUBLISH_ORDER_OF_PLAY } from '@Constants/topicConstants';
+import type { TournamentPublishState } from '@Types/viewTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_EMBARGO,
@@ -14,9 +17,26 @@ import {
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
-import type { TournamentPublishState } from '@Types/viewTypes';
 
-export function publishOrderOfPlay(params) {
+type PublishOrderOfPlayArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+  /** the dates published; absent: all */
+  scheduledDates?: string[];
+  /** the events published; absent: all */
+  eventIds?: string[];
+  /** an ISO instant before which the whole schedule is withheld */
+  embargo?: string;
+  /** `{ 'YYYY-MM-DD': ISO instant }`, each date's own release; absent keeps the prior map, `null` or `{}` clears it */
+  dateEmbargoes?: { [scheduledDate: string]: string } | null;
+  language?: string;
+};
+
+export function publishOrderOfPlay(params: PublishOrderOfPlayArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
@@ -38,7 +58,7 @@ export function publishOrderOfPlay(params) {
  * call that only adds or removes a date must not release another date's pending embargo as a side effect, because
  * releasing early is the one mistake an embargo cannot take back. Pass `null` or `{}` to clear every date's embargo.
  */
-function validDateEmbargoes(dateEmbargoes) {
+function validDateEmbargoes(dateEmbargoes: unknown) {
   if (dateEmbargoes === undefined || dateEmbargoes === null) return undefined;
   if (typeof dateEmbargoes !== 'object' || Array.isArray(dateEmbargoes)) {
     return { error: INVALID_VALUES, context: { dateEmbargoes } };
@@ -60,7 +80,7 @@ function publishOOP({
   eventIds,
   embargo,
   language,
-}) {
+}: Omit<PublishOrderOfPlayArgs, 'tournamentRecords'>) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const itemType = `${PUBLISH}.${STATUS}`;
