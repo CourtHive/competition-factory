@@ -6,7 +6,8 @@
  */
 
 import { describe, test, expect } from 'vitest';
-import { validateSet, addPoint } from '@Assemblies/governors/scoreGovernor';
+import { validateSet } from '@Assemblies/governors/scoreGovernor';
+import { addPoint } from '@Assemblies/tools/scoring';
 import { getSetScoreString } from '@Assemblies/tools/scoring';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { validateMatchUp } from '@Scoring/replay/validateMatchUp';

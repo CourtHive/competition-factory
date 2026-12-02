@@ -9,9 +9,8 @@
  * - Snapshot preservation
  */
 
-import { venueKey, venueDayKey } from '@Assemblies/governors/availabilityGovernor/railDerivation';
+import { venueKey, venueDayKey, BLOCK_TYPES } from '@Assemblies/engines/availability';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
-import { BLOCK_TYPES } from '@Assemblies/governors/availabilityGovernor/types';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 // types

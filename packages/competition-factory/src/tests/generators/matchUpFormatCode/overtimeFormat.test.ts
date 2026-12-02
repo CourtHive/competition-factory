@@ -1,4 +1,4 @@
-import { addPoint } from '@Assemblies/governors/scoreGovernor';
+import { addPoint } from '@Assemblies/tools/scoring';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';

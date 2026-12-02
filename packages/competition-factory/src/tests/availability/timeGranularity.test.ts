@@ -13,7 +13,7 @@ import {
   snapToGranularity,
   snapIsoToGranularity,
   iterateDayTicks,
-} from '@Assemblies/governors/availabilityGovernor/timeGranularity';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // hhmmToMinutes / minutesToHhmm

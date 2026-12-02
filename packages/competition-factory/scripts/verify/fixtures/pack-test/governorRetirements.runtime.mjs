@@ -7,9 +7,9 @@ import * as bareEsm from './bareAsyncEngine.mjs';
 const require = createRequire(import.meta.url);
 const cjs = require('competition-factory');
 const cjsGovernors = require('competition-factory/governors');
-const owners = [esmGovernors.availabilityGovernor, cjsGovernors.availabilityGovernor];
+const owners = [esmGovernors.venueGovernor, cjsGovernors.venueGovernor];
 const engines = [esm, cjs, bareEsm, require('./bareAsyncEngine.cjs')];
-const name = 'hhmmToMinutes';
+const name = 'publicFindVenue';
 const directive = { method: name, params: {} };
 
 function assertRefusal(result, retiredName = name) {
@@ -36,7 +36,6 @@ for (const api of engines) {
     assertRefusal(await first.execute(directive));
     assertRefusal(await first.executionQueue([{ method: 'countWrite', params: {} }, directive]));
     assert.equal(writes, 0);
-    assert.equal(typeof first.calculateCapacityStats, 'function');
     assert.equal(Object.hasOwn(second, name), false);
     assert.equal((await first.execute({ method: 'unknownGovernorName' })).error.code, 'ERR_NOT_FOUND_METHOD');
 
@@ -52,8 +51,26 @@ for (const api of engines) {
     assert.equal((await second[name]({})).fromCustom, true);
   }
 }
+
+// availabilityGovernor is retired at 8.0.0: its former routes stay on the availability export, and every engine,
+// with or without governors imported, refuses them by name
+for (const governors of [esm, cjs, esmGovernors, cjsGovernors])
+  assert.equal('availabilityGovernor' in governors, false);
+for (const api of engines) {
+  for (const imported of [undefined, esmGovernors, cjsGovernors]) {
+    const engine = api.asyncEngine(true);
+    if (imported) engine.importMethods(imported, true, 1);
+    for (const retired of ['hhmmToMinutes', 'calculateCapacityStats', 'EvaluatorRegistry']) {
+      assertRefusal(await engine[retired]({}), retired);
+      assertRefusal(await engine.execute({ method: retired, params: {} }), retired);
+      assertRefusal(await engine.executionQueue([{ method: retired, params: {} }]), retired);
+    }
+  }
+}
 assert.equal(esm.availability.hhmmToMinutes('09:30'), 570);
 assert.equal(cjs.availability.hhmmToMinutes('09:30'), 570);
+assert.equal(esm.availability.defaultEvaluators.length, 7);
+assert.equal(cjs.availability.defaultEvaluators.length, 7);
 
 const sections = {
   matchUpGovernor: {

@@ -9,8 +9,9 @@ Engine-route removal, standalone package-export retention and internal implement
 ### Stateless functions move to tools
 
 Governor functions that read no tournament state and take positional arguments leave the governors and the engines in
-8.0.0. An engine calls every method with one params object, so it could never call them correctly. Import them from
-their domain in `tools`, available from 7.33. From 7.49, import the domain from its own subpath
+8.0.0 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/58fe7dfad7c1b3e16acb6fca8a9533eabbfa2e2c), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/333a3c147fa21f8e476fb04fa445e5be2942274c), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/4d8148e85460f61c4f7f3052f5f5372a72f90f1f), [#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/4824eff5ae83e66f9099b3e0c807478424ff860a)). An engine calls every method with one params object,
+so it could never call them correctly; an engine call to one of these names now returns `ERR_METHOD_REMOVED`. Import
+them from their domain in `tools`, available from 7.33. From 7.49, import the domain from its own subpath
 (`competition-factory/tools/<domain>`), which loads that domain alone; the aggregate `tools` export, which loads
 every domain, stays in 7.x:
 
@@ -24,9 +25,9 @@ validateMatchUpScore(sets, 'SET3-S:6/TB7');
 parse('SET3-S:6/TB7');
 // 7.33 and later: the aggregate, which loads every domain
 tools.scoring.validateMatchUpScore(sets, 'SET3-S:6/TB7');
-// 7.x only
-scoreGovernor.validateMatchUpScore(sets, 'SET3-S:6/TB7');
 ```
+
+In 7.x the same call was `scoreGovernor.validateMatchUpScore(sets, 'SET3-S:6/TB7')`; 8.0.0 removes that placement.
 
 - `tools.formats` replaces the matchUpFormat governor's `parse`, `stringify`, `isAggregateFormat`, `finalSetGoverns` and
   `aggregateDeciderSetNumber`, and the score governor's aliases `parseMatchUpFormat` / `stringifyMatchUpFormat`. It
@@ -63,7 +64,7 @@ scoreGovernor.validateMatchUpScore(sets, 'SET3-S:6/TB7');
 ### `utilities` is removed
 
 `utilities` is a deprecated alias of `tools` (`export * as utilities` beside `export * as tools`). It is removed in
-8.0.0, so replace `utilities.` with `tools.`. Nothing else changes.
+8.0.0 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/28bbc9cf9fd18795ab4df75b439768a0cf5d1da1)), so replace `utilities.` with `tools.`. Nothing else changes.
 
 <!-- part: by-governor -->
 

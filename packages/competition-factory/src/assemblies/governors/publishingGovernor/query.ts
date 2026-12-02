@@ -1,8 +1,6 @@
 export { getTournamentPublishStatus } from '@Query/tournaments/getTournamentPublishStatus';
 export { bulkUpdatePublishedEventIds } from '@Query/event/bulkUpdatePublishedEventIds';
 export { getTournamentVisibleFrom } from '@Query/publishing/tournamentVisibility';
-export { getRoundVisibilityState } from '@Query/publishing/getRoundVisibilityState';
-export { isEmbargoed } from '@Query/publishing/isEmbargoed';
 export { getEventPublishStatus } from '@Query/event/getEventPublishStatus';
 export { getPublishState } from '@Query/publishing/getPublishState';
 export { getAllEventData } from '@Query/event/getAllEventData';
