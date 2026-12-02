@@ -151,7 +151,7 @@ methods — every engine has them without importing anything:
 
 ```js
 // src/engines/clientEngine.ts
-import { syncEngine, queryGovernor, matchUpGovernor, scoreGovernor } from 'tods-competition-factory';
+import { syncEngine, queryGovernor, matchUpGovernor } from 'tods-competition-factory';
 
 // Only import what's needed for live scoring UI
 syncEngine.importMethods({
@@ -161,14 +161,14 @@ syncEngine.importMethods({
 
   // Score entry
   setMatchUpStatus: matchUpGovernor.setMatchUpStatus,
-
-  // Score validation
-  validateSetScore: scoreGovernor.validateSetScore,
-  validateMatchUpScore: scoreGovernor.validateMatchUpScore,
 });
 
 export { syncEngine as clientEngine };
 ```
+
+Score validation needs no engine: `validateSetScore` and `validateMatchUpScore` take positional arguments, so call them
+directly from `tods-competition-factory/tools/scoring` (`validateMatchUpScore(sets, matchUpFormat)`). They are not
+engine methods in 8.0.0.
 
 ---
 

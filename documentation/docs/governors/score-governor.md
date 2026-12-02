@@ -12,6 +12,17 @@ Some methods on this page are candidates for removal from production engine expo
 import { scoreGovernor, tools } from 'tods-competition-factory';
 ```
 
+:::warning Positional functions moved to tools in 8.0.0
+
+`addPoint`, `calculateMatchStatistics`, `calculatePointsTo`, `getEpisodes`, `getScore`, `getScoreboard`, `getWinner`,
+`isComplete`, `pointParser`, `toStatObjects`, `validateMatchUpScore` and `validateSetScore` take positional arguments,
+so they left the score governor and the engines in 8.0.0: call them on `tools.scoring` with the same arguments. The
+governor's `parseMatchUpFormat` and `stringifyMatchUpFormat` aliases are `tools.formats.parse` and
+`tools.formats.stringify`. An engine call to any of these names returns `ERR_METHOD_REMOVED`. See
+[stateless functions move to tools](/docs/migration-8.0.0#stateless-functions-move-to-tools).
+
+:::
+
 :::info Also on tools
 
 These scoreGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.scoring.analyzeScore`, `tools.scoring.analyzeSet`, `tools.scoring.checkScoreHasValue`, `tools.scoring.checkSetIsComplete`, `tools.scoring.getMaxSetScore`, `tools.scoring.getSetComplement`, `tools.scoring.getTiebreakComplement`, `tools.scoring.keyValueScore`, `tools.scoring.repairScore`, `tools.scoring.retainScoreForFormat`, `tools.scoring.validateScore`, `tools.formats.validateTieFormat`. In 8.0.0, call the MCP and point-by-point validators through `tools.scoring.mcpValidator` and `tools.scoring.pbpValidator`. For other migrations, see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject). The governor's `parseScoreString` is not among them: `tools.scoring.parseScoreString` is a positional reader whose default answers as the governor's does.
@@ -22,16 +33,17 @@ The **scoreGovernor** is a collection of scoring related tools that provide anal
 
 Lightweight independent/reusable components such as scoring dialogs can make use of the **scoreGovernor** without having to import any Competition Factory engines.
 
-The scoreGovernor also re-exports the `ScoringEngine` class and `addPoint` for point-by-point scoring — see [ScoringEngine Methods](#scoringengine-methods) at the end of this page.
+The scoreGovernor also re-exports the `ScoringEngine` class for point-by-point scoring — see [ScoringEngine Methods](#scoringengine-methods) at the end of this page. The standalone point-by-point functions (`addPoint`, `getScore`, …) are on `tools.scoring`.
 
 ---
 
 ## addPoint
 
-Adds a single point to a scoring matchUp. Part of the live scoring history tracking system.
+Adds a single point to a scoring matchUp. Part of the live scoring history tracking system. On `tools.scoring` in
+8.0.0 (positional arguments; the score governor and the engines no longer carry it).
 
 ```js
-const matchUp = scoreGovernor.addPoint(
+const matchUp = tools.scoring.addPoint(
   matchUp, // scoring matchUp; mutated in place and returned
   { winningSide: 1 }, // AddPointOptions: `winner` (0 | 1) or `winningSide` (1 | 2), plus optional server and metadata
   config, // optional - { pointMultipliers }
@@ -98,16 +110,16 @@ console.log(analysis.isComplete); // boolean
 
 How many points each side still needs, at the current score.
 
-**Takes positional arguments**, not a params object — it predates the destructured convention and
-`scoreGovernor` re-exports it unchanged. Calling it through an engine (`engine.calculatePointsTo({…})`)
-passes the params object as `matchUp` and yields nothing useful; import the governor instead.
+**Takes positional arguments**, not a params object — it predates the destructured convention. In 8.0.0 it is on
+`tools.scoring` alone: the score governor no longer exports it, and an engine call (`engine.calculatePointsTo({…})`)
+returns `ERR_METHOD_REMOVED`.
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { tools } from 'tods-competition-factory';
 
-const formatStructure = scoreGovernor.parseMatchUpFormat('SET3-S:6/TB7');
+const formatStructure = tools.formats.parse('SET3-S:6/TB7');
 
-const needed = scoreGovernor.calculatePointsTo(
+const needed = tools.scoring.calculatePointsTo(
   matchUp, // ScoringEngine.getState() — reads `matchUp.score.sets`
   formatStructure,
   'standard', // 'standard' | 'tiebreakOnly' | 'matchTiebreak' | 'timed'
@@ -366,14 +378,12 @@ console.log(sets)
 
 ## parseMatchUpFormat
 
-Parses a matchUpFormat code string into a structured format object. Takes the code as a positional argument and
-returns `undefined` for an invalid code.
+Removed from the score governor in 8.0.0. Use `tools.formats.parse`, the same function: it takes the code as a
+positional argument and returns `undefined` for an invalid code.
 
 ```js
-const format = scoreGovernor.parseMatchUpFormat('SET3-S:6/TB7'); // required - format code string
+const format = tools.formats.parse('SET3-S:6/TB7'); // required - format code string
 ```
-
-**Purpose:** Convert format code strings to structured format objects.
 
 ---
 
@@ -472,14 +482,12 @@ const reversedScore = scoreGovernor.reverseScore({
 
 ## stringifyMatchUpFormat
 
-Converts a structured matchUpFormat object to a format code string. Takes the object as a positional argument and
-returns `undefined` when it is not an object.
+Removed from the score governor in 8.0.0. Use `tools.formats.stringify`, the same function: it takes the object as a
+positional argument and returns `undefined` when it is not an object.
 
 ```js
-const code = scoreGovernor.stringifyMatchUpFormat(format); // required - parsed format object
+const code = tools.formats.stringify(format); // required - parsed format object
 ```
-
-**Purpose:** Convert format objects to compact code strings.
 
 ---
 
@@ -519,7 +527,8 @@ tiebreak-point fields is points, and is refused unless the tiebreak is played to
 
 ## validateSetScore
 
-Validates a single set score against matchUpFormat rules. Returns `{ isValid: boolean, error?: string }`.
+Validates a single set score against matchUpFormat rules. Returns `{ isValid: boolean, error?: string }`. On
+`tools.scoring` in 8.0.0 (positional arguments; the score governor and the engines no longer carry it).
 
 Supports all matchUpFormat variations including:
 
@@ -537,7 +546,7 @@ const set = {
   side2TiebreakScore: 5,
 };
 
-const { isValid, error } = scoreGovernor.validateSetScore(
+const { isValid, error } = tools.scoring.validateSetScore(
   set,
   'SET3-S:6/TB7', // matchUpFormat
   false, // isDecidingSet, optional - whether this is the final set
@@ -549,7 +558,7 @@ const { isValid, error } = scoreGovernor.validateSetScore(
 
 ```js
 const set = { side1Score: 11, side2Score: 13 };
-const { isValid } = scoreGovernor.validateSetScore(set, 'SET1-S:TB10');
+const { isValid } = tools.scoring.validateSetScore(set, 'SET1-S:TB10');
 // isValid: true - TB10 set with valid win-by-2 score
 ```
 
@@ -562,7 +571,8 @@ is refused.
 
 ## validateMatchUpScore
 
-Validates all sets in a matchUp score against matchUpFormat rules. Returns `{ isValid: boolean, error?: string }`.
+Validates all sets in a matchUp score against matchUpFormat rules. Returns `{ isValid: boolean, error?: string }`. On
+`tools.scoring` in 8.0.0 (positional arguments; the score governor and the engines no longer carry it).
 
 Automatically handles:
 
@@ -577,7 +587,7 @@ const sets = [
   { side1Score: 7, side2Score: 5 },
 ];
 
-const { isValid, error } = scoreGovernor.validateMatchUpScore(
+const { isValid, error } = tools.scoring.validateMatchUpScore(
   sets,
   'SET3-S:6/TB7', // matchUpFormat
   'COMPLETED', // matchUpStatus, optional - allows incomplete scores for RETIRED/DEFAULTED
@@ -594,7 +604,7 @@ const sets = [
   { side1Score: 12, side2Score: 10 },
 ];
 
-const { isValid } = scoreGovernor.validateMatchUpScore(sets, 'SET3-S:TB10');
+const { isValid } = tools.scoring.validateMatchUpScore(sets, 'SET3-S:TB10');
 // isValid: true - both TB10 sets have valid win-by-2 scores
 ```
 

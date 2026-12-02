@@ -953,15 +953,13 @@ Whether a `drawType` has the **AD_HOC structure shape**: matchUps carrying neith
 nor `drawPosition`, so nothing is derived from bracket geometry. `AD_HOC`, `SWISS` and — since
 7.0.0 — `LADDER`.
 
-```js
-const isAdHoc = engine.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> true
-```
-
-Also callable directly, which is how the factory's own generators use it:
+On `tools.draws` in 8.0.0: the draws governor and the engines no longer carry it, and an engine call returns
+`ERR_METHOD_REMOVED`.
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
-drawsGovernor.isAdHocType(drawType); // a bare string is accepted too
+import { tools } from 'tods-competition-factory';
+tools.draws.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> true
+tools.draws.isAdHocType(drawType); // a bare string is accepted too
 ```
 
 **Returns:** `boolean`.
@@ -975,8 +973,10 @@ special-cased.
 
 Whether a `drawType` is specifically `LADDER`.
 
+On `tools.draws` in 8.0.0, like `isAdHocType`.
+
 ```js
-const isLadder = engine.isLadder({ drawType });
+const isLadder = tools.draws.isLadder({ drawType }); // or tools.draws.isLadder(drawType)
 ```
 
 **Returns:** `boolean`.

@@ -8,6 +8,18 @@ Use [the supported storage, ingest, draw-addition and read-projection routes](/d
 
 <!-- end generated governor table -->
 
+#### drawsGovernor
+
+`drawsGovernor.isAdHocType` and `drawsGovernor.isLadder` left the draws governor, its `query` namespace and
+`queryGovernor` in 8.0.0 ([`4d8148e85`](https://github.com/CourtHive/competition-factory/commit/4d8148e85460f61c4f7f3052f5f5372a72f90f1f)). Call `tools.draws.isAdHocType` and `tools.draws.isLadder`; each takes a
+`drawType` string or `{ drawType }`, so a 7.x engine call moves with its argument unchanged. An engine call to either
+name returns `ERR_METHOD_REMOVED`.
+
+| Former call                 | Replacement               |
+| --------------------------- | ------------------------- |
+| `drawsGovernor.isAdHocType` | `tools.draws.isAdHocType` |
+| `drawsGovernor.isLadder`    | `tools.draws.isLadder`    |
+
 The following former governor placements ([#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/7ea857e5d4d2bd08f087769759074ead41ec72f1)) return `ERR_METHOD_REMOVED` when called through an engine.
 
 | Retired placements                                                                                  | Supported replacement                                                                                                   |

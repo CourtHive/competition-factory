@@ -20,6 +20,31 @@ In [#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/94
 
 <!-- end generated governor table -->
 
+#### scoreGovernor
+
+The score governor's positional functions left the governor, and so every engine, in 8.0.0 ([`58fe7dfad`](https://github.com/CourtHive/competition-factory/commit/58fe7dfad7c1b3e16acb6fca8a9533eabbfa2e2c)). Call each on
+its `tools` home with the same positional arguments; `parseMatchUpFormat` and `stringifyMatchUpFormat` are the
+renamed `tools.formats.parse` and `tools.formats.stringify`. An engine call to any of these names (direct,
+`executionQueue`, `execute`, or on the standalone `matchUpEngine`) returns `ERR_METHOD_REMOVED` instead of answering,
+so an engine can no longer report a score valid from a params object it cannot read.
+
+| Former call                              | Replacement                              |
+| ---------------------------------------- | ---------------------------------------- |
+| `scoreGovernor.addPoint`                 | `tools.scoring.addPoint`                 |
+| `scoreGovernor.calculateMatchStatistics` | `tools.scoring.calculateMatchStatistics` |
+| `scoreGovernor.calculatePointsTo`        | `tools.scoring.calculatePointsTo`        |
+| `scoreGovernor.getEpisodes`              | `tools.scoring.getEpisodes`              |
+| `scoreGovernor.getScore`                 | `tools.scoring.getScore`                 |
+| `scoreGovernor.getScoreboard`            | `tools.scoring.getScoreboard`            |
+| `scoreGovernor.getWinner`                | `tools.scoring.getWinner`                |
+| `scoreGovernor.isComplete`               | `tools.scoring.isComplete`               |
+| `scoreGovernor.parseMatchUpFormat`       | `tools.formats.parse`                    |
+| `scoreGovernor.pointParser`              | `tools.scoring.pointParser`              |
+| `scoreGovernor.stringifyMatchUpFormat`   | `tools.formats.stringify`                |
+| `scoreGovernor.toStatObjects`            | `tools.scoring.toStatObjects`            |
+| `scoreGovernor.validateMatchUpScore`     | `tools.scoring.validateMatchUpScore`     |
+| `scoreGovernor.validateSetScore`         | `tools.scoring.validateSetScore`         |
+
 `scoreGovernor.isValidMatchUpFormat` is retired in 8.0.0. Use `tools.formats.isValidMatchUpFormat` with the same params object. The engine method stays: `matchUpGovernor` and `queryGovernor` keep the name, and the standalone `matchUpEngine` keeps it too.
 
 The following score-governor routes ([#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/fcf9bbab3d28fb45ec05a646242b673da63470e0)) are retired in 8.0.0. Their former engine calls return `ERR_METHOD_REMOVED`.

@@ -2,6 +2,22 @@
 
 <!-- end generated governor table -->
 
+#### availabilityGovernor
+
+The last five positional helpers followed the retired routes below off `availabilityGovernor` in 8.0.0
+([`4824eff5a`](https://github.com/CourtHive/competition-factory/commit/4824eff5ae83e66f9099b3e0c807478424ff860a)): `calculateCapacityStats`, `courtKey`, `formatConflicts`, `getHighestSeverity` and `resolveStatus`.
+Call them on the standalone `availability` namespace with the same positional arguments, for example
+`availability.calculateCapacityStats(curve)`. An engine call to any of these names returns `ERR_METHOD_REMOVED`.
+`availabilityGovernor` now carries only the evaluator definitions and the types, so it mounts no engine method.
+
+| Former call                                   | Replacement                           |
+| --------------------------------------------- | ------------------------------------- |
+| `availabilityGovernor.calculateCapacityStats` | `availability.calculateCapacityStats` |
+| `availabilityGovernor.courtKey`               | `availability.courtKey`               |
+| `availabilityGovernor.formatConflicts`        | `availability.formatConflicts`        |
+| `availabilityGovernor.getHighestSeverity`     | `availability.getHighestSeverity`     |
+| `availabilityGovernor.resolveStatus`          | `availability.resolveStatus`          |
+
 The following governor routes were retired in 8.0.0 ([#6773](https://github.com/CourtHive/competition-factory/pull/6773/commits/14f8f7f98fa99140010ca6376a84ccc17ca98d0b)). Import the standalone namespace from the package root.
 
 ```js

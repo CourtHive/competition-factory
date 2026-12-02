@@ -7,7 +7,8 @@ import { availability } from 'tods-competition-factory';
 ```
 
 The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations
-listed below. In 8.0.0, call these helpers directly with their existing arguments. See the
+listed below. In 8.0.0, call these helpers directly with their existing arguments: `availabilityGovernor` holds only
+the evaluator definitions and the types, and an engine call to a helper's name returns `ERR_METHOD_REMOVED`. See the
 [availability governor migration table](/docs/migration-8.0.0#availabilitygovernor).
 
 Court availability works in the **inverted paradigm**: a court is available unless a block says otherwise, and
