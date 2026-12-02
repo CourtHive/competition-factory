@@ -40,7 +40,7 @@ export type PublicTypesDraws = [
   Assert<Equal<Key<'modifyCollectionDefinition', 'modifications'>, TieFormatModification[]>>,
   Assert<Equal<Key<'getDraftState', 'draftState'>, DraftState>>,
   Assert<Equal<Key<'tallyParticipantResults', 'participantResults'>, { [participantId: string]: TallyResult }>>,
-  Assert<Equal<Key<'getStructureReports', 'structureReports'>, (StructureReport | undefined)[]>>,
+  Assert<Equal<Key<'getStructureReports', 'structureReports'>, StructureReport[]>>,
   ExpectFalse<IsAny<Key<'compareTieFormats', 'descendantDifferences'>>>,
   ExpectFalse<IsAny<Key<'matchUpActions', 'validActions'>[number]>>,
   ExpectFalse<IsAny<Key<'reverseScore', 'reversedScore'>>>,

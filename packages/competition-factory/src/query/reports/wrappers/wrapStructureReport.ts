@@ -1,5 +1,5 @@
-import { getStructureReports, type StructureReport } from '@Query/structure/structureReport';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { getStructureReports } from '@Query/structure/structureReport';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
@@ -59,8 +59,7 @@ export function wrapStructureReport({
     { key: 'seedingBasis', title: 'Seeding Basis', type: 'string' as const },
   ];
 
-  // an `undefined` entry (a draw with no structures) throws here (recorded; runtime unchanged)
-  const rows = ((result.structureReports ?? []) as StructureReport[]).map((report) => {
+  const rows = (result.structureReports ?? []).map((report) => {
     // Resolve winner name from personId or teamId
     const winnerName =
       participantNameMap[report.winningPersonId as string] || participantNameMap[report.winningTeamId as string] || '';
