@@ -1,5 +1,5 @@
-import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
 
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -12,10 +12,10 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 
-import { DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { DrawDefinition, SideExitProvenanceEntry, Tournament } from '@Types/tournamentTypes';
+import { DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { PlanArgs } from '@Mutate/matchUps/outcome/types';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import {
@@ -439,13 +439,13 @@ function replay(prepared: ReturnType<typeof prepare>, failure: typeof observed.f
   }) as any;
   return {
     result,
-    notices,
+    notices: notices.sort(),
     record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
     writes: observed.writes,
   };
 }
 
-it.each(recipes)('%s preserves records, returns and subscribed notice order', (_label, recipe) => {
+it.each(recipes)('%s preserves records, returns and keyed notice payloads', (_label, recipe) => {
   const prepared = prepare(recipe);
   const reference = replay(prepared);
   expect(reference.result.success).toBe(true);

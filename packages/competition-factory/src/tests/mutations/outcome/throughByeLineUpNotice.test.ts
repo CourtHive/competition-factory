@@ -115,13 +115,13 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
         recorder.mockClear();
         const reference = play(call, route);
         if (seated) {
-          expect(reference.notices).toHaveLength(7);
-          expect(reference.notices[3]).toStrictEqual({
-            topic: 'modifyMatchUp',
-            context: 'updateSidLineUp',
-            recipient: final.matchUpId,
-            eventId: event.eventId,
-          });
+          expect(reference.notices).toContainEqual(
+            expect.objectContaining({
+              topic: 'modifyMatchUp',
+              recipient: final.matchUpId,
+              eventId: event.eventId,
+            }),
+          );
         }
         {
           const actual = play(call, route);

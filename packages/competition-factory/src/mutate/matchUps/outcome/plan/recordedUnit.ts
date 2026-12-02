@@ -1,5 +1,16 @@
+import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import { refusedOnStored, returnedOnStored } from './recordedCall';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { changedProvenanceRefusal } from '../provenanceWrite';
+import { withOutcomeWriterNotices } from '../resultNotices';
+import { replayedInstants } from '@Tools/replayedInstants';
+import { replayedDraws } from '@Tools/replayedDraws';
+import { cloneState } from '@Tools/cloneState';
+import { stampedInThisCall } from '../ops';
+import { applyOwnedPlan } from '../apply';
+import { Recording } from '../recording';
 import {
   drawMatchUps,
   drawStructures,
@@ -9,16 +20,6 @@ import {
   stampCopies,
   withNoticeMarks,
 } from './recordedDiff';
-import { refusedOnStored, returnedOnStored } from './recordedCall';
-import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { replayedInstants } from '@Tools/replayedInstants';
-import { replayedDraws } from '@Tools/replayedDraws';
-import { cloneState } from '@Tools/cloneState';
-import { stampedInThisCall } from '../ops';
-import { applyOwnedPlan } from '../apply';
-import { Recording } from '../recording';
 
 // constants and types
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
@@ -108,7 +109,10 @@ export function planUnit<T extends PlacementRecords>({
     tally.rehearsed += 1;
     return {
       rehearsed: true,
-      run: () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records)))),
+      run: () =>
+        withOutcomeWriterNotices(records, matchUpId, () =>
+          draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records)))),
+        ),
     };
   };
   stampCopies(drawDefinition, stampedBefore);

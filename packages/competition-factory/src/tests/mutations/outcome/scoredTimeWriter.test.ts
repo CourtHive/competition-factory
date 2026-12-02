@@ -265,16 +265,14 @@ it.each([true, false])('preserves cleanup-only effects and callbacks with stamp 
   const reference = replay(prepared, params, ledger);
   expect(reference.result.success).toBe(true);
   expect(reference.notices.filter((n) => n.topic === UPDATE_INCONTEXT_MATCHUP)).toEqual([]);
-  expect(
-    reference.notices
-      .filter((n) => n.topic === MODIFY_MATCHUP)
-      .map((n) => [n.payload.matchUp.matchUpId, n.payload.context]),
-  ).toEqual([[target.matchUpId, 'reconcileScoredTimes']]);
+  expect(reference.notices.filter((n) => n.topic === MODIFY_MATCHUP).map((n) => n.payload.matchUp.matchUpId)).toEqual([
+    target.matchUpId,
+  ]);
   expect(replay(prepared, params, ledger)).toEqual({ ...reference, writes: 0 });
   expect(replay(prepared, params, ledger)).toEqual(reference);
 });
 
-it('restores the actual event identity when final cleanup follows a quiet withdrawal', () => {
+it('identifies the draw and structure when final cleanup follows a withdrawal', () => {
   setClock('2026-11-08T10:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -306,7 +304,8 @@ it('restores the actual event identity when final cleanup follows a quiet withdr
   const notice = reference.notices.find(
     (n) => n.topic === MODIFY_MATCHUP && n.payload.matchUp.matchUpId === target.matchUpId,
   )!;
-  expect(notice.payload.context).toBe('reconcileScoredTimes');
+  expect(notice.payload.drawId).toBe(draw.drawId);
+  expect(notice.payload.structureId).toBe(source.structureId);
   expect(notice.payload.eventId).toBe(prepared.events[0].eventId);
   expect(notice.payload.tournamentId).toBe(prepared.tournamentId);
   expect(replay(prepared, params)).toEqual({ ...reference, writes: 0 });

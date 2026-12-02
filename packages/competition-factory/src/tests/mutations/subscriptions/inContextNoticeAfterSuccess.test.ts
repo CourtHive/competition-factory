@@ -84,7 +84,7 @@ describe(UPDATE_INCONTEXT_MATCHUP, () => {
     expect(own.tournamentId).toBeDefined();
     expect(own.inContextMatchUp.winningSide).toEqual(1);
     // the deferred builder is not what a subscriber receives
-    expect(Object.keys(own).sort()).toEqual(['inContextMatchUp', 'tournamentId']);
+    expect(Object.keys(own).sort()).toEqual(['drawId', 'eventId', 'inContextMatchUp', 'structureId', 'tournamentId']);
   });
 
   it('is never built when no one subscribes', () => {
