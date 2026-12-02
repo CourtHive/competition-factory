@@ -86,7 +86,7 @@ it('is quiet on a mutation making the same write, and on a query that only reads
 
 it('allows a known writer only inside its gate', () => {
   // opt-in: only when the caller asked to attach
-  expect(isKnownWrite('generateLineUps', { attach: true })).toEqual(true);
+  expect(isKnownWrite('generateLineUps', { attach: true })).toEqual(false);
   expect(isKnownWrite('generateLineUps', {})).toEqual(false);
   // opt-out: attaches by default, so only `addEvents: false` makes a write an offense
   expect(isKnownWrite('generateEventsFromTieFormat', {})).toEqual(true);

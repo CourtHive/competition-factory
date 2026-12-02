@@ -94,6 +94,9 @@
     "assignMatchUpVenue": {
       "param:index": 1
     },
+    "attachGeneratedLineUps": {
+      "param:index": 1
+    },
     "attachPolicies": {
       "param:index": 1
     },

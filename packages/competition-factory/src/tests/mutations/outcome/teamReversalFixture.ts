@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
@@ -59,7 +60,7 @@ function fixture(played: boolean) {
       nonRandom: 145,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     expect(
       engine.setMatchUpStatus({
         drawId,

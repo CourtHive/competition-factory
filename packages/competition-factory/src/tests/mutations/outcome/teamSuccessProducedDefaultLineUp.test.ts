@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -34,7 +35,7 @@ function fixture(setup: Setup) {
       setState: true,
     });
     if (setup !== 'no draw line-ups') {
-      expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     }
     const structures = () => getRecord().events![0].drawDefinitions![0].structures!;
     const previous = structures()[0].matchUps!.find((m) => m.roundNumber === 1 && m.roundPosition === 3)!;

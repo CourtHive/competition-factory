@@ -238,6 +238,7 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'applyLineUps',
     'assignMatchUpSideParticipant',
     'assignTieMatchUpParticipantId',
+    'attachGeneratedLineUps',
     'bulkMatchUpStatusUpdate',
     'calculateWinCriteria',
     'checkInParticipant',

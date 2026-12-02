@@ -127,6 +127,7 @@ export const methodScopeMap: Record<string, MutationLockScope> = {
   resetScorecard: 'SCORING',
   setOrderOfFinish: 'SCORING',
   resetAdHocMatchUps: 'SCORING',
+  attachGeneratedLineUps: 'DRAWS',
   applyLineUps: 'SCORING',
   resetTieFormat: 'SCORING',
   enableTieAutoCalc: 'SCORING',

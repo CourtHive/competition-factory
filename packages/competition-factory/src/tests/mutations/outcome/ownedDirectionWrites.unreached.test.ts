@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -176,9 +177,9 @@ describe('C22 a bare TEAM winner with both teams present stays owned', () => {
       nonRandom: 1,
       setState: true,
     });
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
     const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     const scenario: Scenario = { drawProfile, steps: [{ target: R1(1, 'Main'), outcome: { winningSide: side } }] };
     expect(compareUndirectedWinner(scenario, true, prepared).v1.results[0].success).toEqual(true);

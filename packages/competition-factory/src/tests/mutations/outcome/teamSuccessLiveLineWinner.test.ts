@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { drawTypes, setupTimedPlayoff } from './timedTeamPlayoff';
 
@@ -66,7 +67,7 @@ function setup() {
     nonRandom: 2027,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
 }
 
 describe('timed TEAM line correction', () => {

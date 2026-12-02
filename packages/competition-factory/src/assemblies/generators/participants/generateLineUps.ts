@@ -1,14 +1,14 @@
-import { announceDrawChange, attributesSnapshot } from '@Mutate/drawDefinitions/announceDrawChange';
-import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { getTeamMemberships } from '@Mutate/matchUps/lineUps/teamMembership';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getParticipants } from '@Query/participants/getParticipants';
-import { addParticipant } from '@Mutate/participants/addParticipant';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { getParticipantId } from '@Functions/global/extractors';
+import { pairKey } from '@Mutate/participants/participantsIndex';
+import { UUID } from '@Tools/UUID';
+import type { GeneratedPair } from '@Types/factoryTypes';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
@@ -19,7 +19,6 @@ import { FEMALE, MALE } from '@Constants/genderConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { DESCENDING } from '@Constants/sortingConstants';
 import { ResultType, LineUp } from '@Types/factoryTypes';
-import { LINEUPS } from '@Constants/extensionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { coercedGender } from '@Helpers/coercedGender';
@@ -35,13 +34,6 @@ import {
   MISSING_TOURNAMENT_RECORD,
 } from '@Constants/errorConditionConstants';
 
-/** a PAIR participant generateLineUps would add, as `addParticipants` takes it */
-type PairToAdd = {
-  individualParticipantIds: string[];
-  participantRole: typeof COMPETITOR;
-  participantType: typeof PAIR;
-};
-
 type GenerateLineUpsArgs = {
   useDefaultEventRanking?: boolean;
   /** a player fills at most one SINGLES position: two singles collections get two different players. Doubles
@@ -49,20 +41,20 @@ type GenerateLineUpsArgs = {
   exclusiveSingles?: boolean;
   tournamentRecord: Tournament;
   drawDefinition?: DrawDefinition;
-  scaleAccessor: { scaleType?: string; scaleName?: string; accessor?: string; sortOrder?: string };
+  scaleAccessor?: { scaleType?: string; scaleName?: string; accessor?: string; sortOrder?: string };
   singlesOnly?: boolean;
   tieFormat?: TieFormat;
-  /** @deprecated in 8.0.0 the generator only returns line-ups; store them with `applyLineUps` (see the 8.0.0 migration guide) */
-  attach?: boolean;
   event: Event;
 };
 
 // by default if there are no scaleValues matching the scaleAccessor then participants will be assigned in the array order of [team].individidualParticipantIds
 export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
   lineUps?: { [key: string]: LineUp };
-  /** the PAIR participants the line-ups need that the record lacks (no participantId yet) */
-  participantsToAdd?: PairToAdd[];
+  /** the PAIR participants the line-ups need that the record lacks */
+  participantsToAdd?: GeneratedPair[];
 } {
+  if (Object.hasOwn(params, 'attach'))
+    return { error: INVALID_VALUES, info: 'attach was retired. Store draw defaults with attachGeneratedLineUps' };
   let { tieFormat } = params;
   const {
     useDefaultEventRanking,
@@ -71,7 +63,6 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
     drawDefinition,
     scaleAccessor, // e.g. { scaleType: 'RANKINGS', scaleName: 'U18', accessor: 'wtnRating', sortOrder: 'ASC' }
     singlesOnly, // use singles scale for doubles events
-    attach, // boolean - when true attach LINEUPS extension to drawDefinition and add new PAIR participants (where necessary)
     event,
   } = params;
 
@@ -195,35 +186,21 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
     lineUps[teamParticipant.participantId] = lineUp;
   }
 
-  const participantsToAdd: PairToAdd[] = [];
-  for (const pairParticipantIds of participantIdPairs) {
-    const { participant: existingPairParticipant } = getPairedParticipant({
-      tournamentParticipants: participants,
-      participantIds: pairParticipantIds,
+  const participantsToAdd: GeneratedPair[] = [];
+  const proposed = new Set<string>();
+  // The former attach step consumed the pair list from the end. Keep that record order and assign
+  // each proposed pair an id so replay can store exactly the payload returned by generation.
+  for (const ids of participantIdPairs.reverse()) {
+    const key = pairKey(ids);
+    if (!key || proposed.has(key)) continue;
+    proposed.add(key);
+    if (getPairedParticipant({ tournamentParticipants: participants, participantIds: ids }).participant) continue;
+    participantsToAdd.push({
+      participantId: UUID(),
+      individualParticipantIds: ids,
+      participantRole: COMPETITOR,
+      participantType: PAIR,
     });
-    if (!existingPairParticipant) {
-      const newPairParticipant: PairToAdd = {
-        individualParticipantIds: pairParticipantIds,
-        participantRole: COMPETITOR,
-        participantType: PAIR,
-      };
-      participantsToAdd.push(newPairParticipant);
-    }
-  }
-
-  if (attach) {
-    while (participantsToAdd.length) {
-      addParticipant({
-        participant: participantsToAdd.pop()!, // the loop runs while the list holds one
-        tournamentRecord,
-      });
-    }
-    if (drawDefinition) {
-      const attributes = ['lineUps'];
-      const before = attributesSnapshot(drawDefinition, attributes);
-      setFirstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS, value: lineUps });
-      announceDrawChange({ tournamentRecord, drawDefinition, attributes, before, event });
-    }
   }
 
   return { ...SUCCESS, lineUps, participantsToAdd };

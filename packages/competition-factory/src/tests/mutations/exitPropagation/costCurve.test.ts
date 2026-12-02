@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
@@ -137,9 +138,7 @@ function complete(config: Config): Run {
   expect(generated.error, `${config.label}: generated`).toBeUndefined();
   expect(generated.drawIds).toContain(drawId);
   if (config.eventType === TEAM)
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId }).success).toEqual(
-      true,
-    );
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId }).success).toEqual(true);
 
   const run: Run = { calls: 0, ms: [], hydrations: [], refused: 0, kinds: [] };
   const dualDecided = (tieId?: string) =>

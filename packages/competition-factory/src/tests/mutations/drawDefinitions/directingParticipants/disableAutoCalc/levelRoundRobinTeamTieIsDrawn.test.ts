@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -27,7 +28,7 @@ function setup(drawType: string) {
     setState: true,
   });
   const { drawId } = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
-  expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const tie = matchUps.find(
     (matchUp) =>

@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { predictSettleWork } from '@Mutate/matchUps/outcome/settleWork';
@@ -55,9 +56,7 @@ function prepare(destination: string, deciding: boolean, side = 1) {
     nonRandom: 1,
     setState: true,
   });
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
-    true,
-  );
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(true);
   const duals = tournamentEngine
     .allDrawMatchUps({ drawId: 'd', inContext: true })
     .matchUps.filter((m: any) => m.tieMatchUps && m.structureName === 'East' && m.roundNumber === 1);

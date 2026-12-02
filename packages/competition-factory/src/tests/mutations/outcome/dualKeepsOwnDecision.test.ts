@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 
 import { describe, expect, it } from 'vitest';
@@ -54,7 +55,7 @@ function setup() {
     setState: true,
   });
   expect(
-    tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd', eventId }).success,
+    generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd', eventId }).success,
   ).toEqual(true);
   const duals = matchUps().filter((m) => m.matchUpType === TEAM_MATCHUP);
   const [A, B] = duals.filter((m) => m.roundNumber === 1);
@@ -220,7 +221,7 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
       setState: true,
     });
     expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd', eventId }).success,
+      generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd', eventId }).success,
     ).toEqual(true);
     const dual = matchUps().find(
       (m) => m.matchUpType === TEAM_MATCHUP && m.roundNumber === 1 && m.stage !== CONSOLATION,

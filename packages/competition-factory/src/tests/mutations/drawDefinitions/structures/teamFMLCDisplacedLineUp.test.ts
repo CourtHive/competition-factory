@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -35,10 +36,9 @@ it('a TEAM withheld from the consolation leaves no lineUp on the BYE that replac
     ],
     setState: true,
   });
-  let result: any = tournamentEngine.generateLineUps({
+  let result: any = generateAndAttachLineUps(tournamentEngine, {
     scaleAccessor: { scaleType: RANKING, scaleName: 'U18' },
     useDefaultEventRanking: true,
-    attach: true,
     eventId,
     drawId,
   });

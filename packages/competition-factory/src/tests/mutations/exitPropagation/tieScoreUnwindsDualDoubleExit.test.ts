@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
@@ -71,7 +72,7 @@ function generate(drawId: string) {
     nonRandom: 300001,
     setState: true,
   });
-  const lineUps: any = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true });
+  const lineUps: any = generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true });
   expect(lineUps.success).toEqual(true);
 }
 

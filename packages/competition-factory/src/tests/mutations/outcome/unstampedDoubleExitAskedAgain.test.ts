@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -55,7 +56,7 @@ it.each([
       nonRandom: 1,
     });
     if ('eventType' in profile)
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+      generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
     const first = tournamentEngine
       .allDrawMatchUps({ drawId: DRAW_ID, inContext: true })
       .matchUps.find((matchUp: any) => !matchUp.collectionId && matchUp.matchUpStatus === TO_BE_PLAYED);

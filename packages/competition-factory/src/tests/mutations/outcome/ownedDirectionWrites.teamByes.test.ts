@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { findTarget, play, PLAIN_BYE_ARRIVALS } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -42,9 +43,9 @@ describe('C20 deciding TEAM lines send their loser through BYEs', () => {
       setState: true,
     });
     if (scenario.policyDefinitions) tournamentEngine.attachPolicies({ policyDefinitions: scenario.policyDefinitions });
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
     const step = scenario.steps[0];
     for (const singlesLine of [0, 1, 2]) {
       expect(

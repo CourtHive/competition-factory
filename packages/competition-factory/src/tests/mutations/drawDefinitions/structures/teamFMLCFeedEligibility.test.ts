@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -31,10 +32,9 @@ function setup() {
     ],
     setState: true,
   });
-  const result = tournamentEngine.generateLineUps({
+  const result = generateAndAttachLineUps(tournamentEngine, {
     scaleAccessor: { scaleType: RANKING, scaleName: 'U18' },
     useDefaultEventRanking: true,
-    attach: true,
     eventId,
     drawId,
   });

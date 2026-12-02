@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants, tieFormats } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -29,9 +30,7 @@ function playTie(drawType: string, { level }: { level: boolean }) {
     setState: true,
   });
   // a line with a winner needs its players: lineups attached for both teams
-  expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toEqual(
-    true,
-  );
+  expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toEqual(true);
   const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const tie = matchUps.find(
     (matchUp) =>
@@ -240,9 +239,7 @@ describe('a level total its tally directives decide', () => {
       drawProfiles: [{ drawSize: 4, drawType: SINGLE_ELIMINATION, eventType: TEAM_EVENT, tieFormat }],
       setState: true,
     });
-    expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toEqual(
-      true,
-    );
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toEqual(true);
     const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
     const tie = matchUps.find(
       (matchUp) =>

@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -24,7 +25,7 @@ beforeAll(() => {
     nonRandom: 21,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const duals = matches(record());
   const at = (round: number, position: number) =>
     duals.find((match) => match.roundNumber === round && match.roundPosition === position)!;

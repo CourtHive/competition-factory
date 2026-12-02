@@ -1,3 +1,4 @@
+export { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 export { assignMatchUpSideParticipant } from '@Mutate/matchUps/drawPositions/assignMatchUpSideParticipant';
 export { toggleParticipantCheckInState } from '@Mutate/timeItems/matchUps/toggleParticipantCheckInState';
 export { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';

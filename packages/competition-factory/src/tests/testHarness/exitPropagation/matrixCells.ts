@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { checkIntegrity, type PropertyFailure } from './transitions';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -301,7 +302,7 @@ function generateCell(cell: MatrixCell, drawId: string, policyDefinitions?: any)
   });
   if (!drawIds?.includes(drawId)) return false;
   if (cell.lineUps) {
-    const result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId });
+    const result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId });
     if (!result?.success) return false;
   }
   return true;

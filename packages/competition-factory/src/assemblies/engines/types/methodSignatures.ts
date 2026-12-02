@@ -188,6 +188,7 @@ import type { getStructureCompleteness } from '@Query/drawDefinition/getStructur
 import type { isScheduleLocked, matchUpScheduleLocked } from '@Query/matchUp/isScheduleLocked';
 import type { competitionScheduleMatchUps } from '@Query/matchUps/competitionScheduleMatchUps';
 import type { confirmResult, disputeResult, submitResult } from '@Mutate/ladder/reportResult';
+import type { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 import type { removePracticeRegistration } from '@Mutate/practice/removePracticeRegistration';
 import type { setPracticeDefaultCapacity } from '@Mutate/practice/setPracticeDefaultCapacity';
 import type { updatePracticeRegistration } from '@Mutate/practice/updatePracticeRegistration';
@@ -745,6 +746,7 @@ export interface MethodSignatures {
   assignTieMatchUpParticipantId: EngineMethod<typeof assignTieMatchUpParticipantId>;
   attachConsolationStructures: EngineMethod<typeof attachConsolationStructures>;
   attachFlightProfile: EngineMethod<typeof attachFlightProfile>;
+  attachGeneratedLineUps: EngineMethod<typeof attachGeneratedLineUps>;
   attachPlayoffStructures: EngineMethod<typeof attachPlayoffStructures>;
   attachPolicies: EngineMethod<typeof attachPolicies>;
   attachQualifyingStructure: EngineMethod<typeof attachQualifyingStructure>;

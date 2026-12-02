@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { tieFormats } from '@courthive/competition-catalogue';
 import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
@@ -27,7 +28,7 @@ it.each([
     nonRandom: 2027,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const [semi] = matches();
   const line = semi.tieMatchUps!.find((m) => m.matchUpType === 'SINGLES')!;
   if (award) {

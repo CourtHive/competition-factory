@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { plannerIndexCounts, selectPlannerIndex, tracePlannerDecisions } from '@Tests/testHarness/outcomePlannerIndex';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstPlayable, nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
@@ -302,9 +303,9 @@ it.skipIf(!process.env.PLANNER_PAIRED_OUTPUT)(
           });
           expect(created.drawIds).toEqual([drawId]);
           if (field === TEAM)
-            expect(
-              tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success,
-            ).toBe(true);
+            expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toBe(
+              true,
+            );
           const initial = structuredClone(tournamentEngine.getTournament().tournamentRecord);
           const arms = (cell + i) % 2 ? [true, false] : [false, true];
           for (const audit of i === 0 ? [true, false] : [false]) {

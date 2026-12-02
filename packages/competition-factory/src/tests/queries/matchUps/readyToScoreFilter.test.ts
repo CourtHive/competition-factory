@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
@@ -12,13 +13,12 @@ it.each([SINGLES, DOUBLES, TEAM])('filters %s by the readiness computed on hydra
   const drawId = drawIds[0];
   if (eventType === TEAM) {
     expect(
-      tournamentEngine.generateLineUps({
+      generateAndAttachLineUps(tournamentEngine, {
         drawId,
         eventId: eventIds[0],
         scaleAccessor: {},
         exclusiveSingles: true,
         singlesOnly: true,
-        attach: true,
       }).success,
     ).toBe(true);
   }

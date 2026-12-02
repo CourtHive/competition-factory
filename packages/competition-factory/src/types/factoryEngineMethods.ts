@@ -112,6 +112,7 @@ export type FactoryEngineMethod =
   | 'assignTieMatchUpParticipantId'
   | 'attachConsolationStructures'
   | 'attachFlightProfile'
+  | 'attachGeneratedLineUps'
   | 'attachPlayoffStructures'
   | 'attachPolicies'
   | 'attachQualifyingStructure'
@@ -928,6 +929,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'assignTieMatchUpParticipantId',
   'attachConsolationStructures',
   'attachFlightProfile',
+  'attachGeneratedLineUps',
   'attachPlayoffStructures',
   'attachPolicies',
   'attachQualifyingStructure',
