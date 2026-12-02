@@ -1,12 +1,12 @@
 /** Compiler assertions for the 8.0.0 draw, matchUp, scoring and tie-format surface that was `any`; imported by nothing. */
 import type { PositioningReportEntry } from '@Mutate/drawDefinitions/automatedPositioning';
-import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
 import type { TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
+import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
 import type { PredictiveAccuracy } from '@Query/matchUps/getPredictiveAccuracy';
 import type { GeneratedOutcome } from '@Generators/simulation/generateOutcome';
+import type { DraftState, MatchUp, TallyResult } from '@Types/tournamentTypes';
 import type { CompetitiveBands } from '@Query/matchUps/getMatchUpsStats';
 import type { StructureReport } from '@Query/structure/structureReport';
-import type { DraftState, MatchUp, TallyResult } from '@Types/tournamentTypes';
 import type { DrawsAnalysis } from '@Query/tournaments/analyzeDraws';
 import type { Inconsistency } from '@Query/integrity/inconsistency';
 import type { GroupInfo } from '@Types/factoryTypes';

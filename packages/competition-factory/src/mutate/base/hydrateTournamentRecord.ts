@@ -27,6 +27,7 @@ export function hydrateTournamentRecord(params: HydrateTournamentRecordArgs) {
     if (eventProfile?.directives?.hydrateRoundNames || directives?.hydrateRoundNames) {
       event.drawDefinitions?.forEach((drawDefinition) => {
         const roundNamingPolicy =
+          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
           eventProfile?.policyDefinitions?.[POLICY_TYPE_ROUND_NAMING] || policyDefinitions?.[POLICY_TYPE_ROUND_NAMING];
         if (roundNamingPolicy) hydrateRoundNames({ drawDefinition, appliedPolicies: policyDefinitions });
       });

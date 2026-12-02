@@ -914,6 +914,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   // `gender: ANY` is "no gender constraint" — see getParticipantsCount.ts.
   // `teamGenders` / `teamNames` are read only by buildTeamParticipants, so a TEAM draw that asks for either builds its
   // own teams: the tournament pool's teams are dealt in order, gender-blind and named `Team N`.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
   const shapesTeams = eventType === TEAM && Boolean(drawProfile.teamGenders || drawProfile.teamNames?.length);
   const needsUniqueParticipants =
     !useExistingParticipants &&

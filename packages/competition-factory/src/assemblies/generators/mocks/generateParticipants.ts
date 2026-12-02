@@ -190,21 +190,27 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
     Object.keys(profile).flatMap((key) => generateRange(0, profile[key]).map(() => key));
 
   const cities =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (citiesProfile && valuesFromProfile(citiesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.cities ||
     cityMocks({
       count: citiesCount || individualParticipantsCount,
       participantsCount: individualParticipantsCount,
     }).cities;
   const states =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (statesProfile && valuesFromProfile(statesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.states ||
     stateMocks({
       count: statesCount || individualParticipantsCount,
       participantsCount: individualParticipantsCount,
     }).states;
   const postalCodes =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (postalCodesProfile && valuesFromProfile(postalCodesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.postalCodes ||
     postalCodeMocks({
       count: postalCodesCount || individualParticipantsCount,
@@ -216,7 +222,8 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   const isoMin = getMin(nationalityCodesCount);
   const isoList = isoMin
     ? shuffleArray(countryCodes, random).slice(0, nationalityCodesCount)
-    : (nationalityCodes && countryCodes.filter((isoCountry) => nationalityCodes.includes(isoCountry.iso))) ||
+    : // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
+      (nationalityCodes && countryCodes.filter((isoCountry) => nationalityCodes.includes(isoCountry.iso))) ||
       countryCodes;
 
   // the shuffled pool repeats the list once per value instance; only an entry per individual is read

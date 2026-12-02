@@ -10,8 +10,8 @@ import { POLICY_TYPE_COMPETITIVE_BANDS } from '@Constants/policyConstants';
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { CompetitiveBandsPolicy } from '@Types/policyShapes';
 import type { Tournament } from '@Types/tournamentTypes';
-import type { ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type GetMatchUpsStatsArgs = {
@@ -37,6 +37,7 @@ export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: G
   const bandProfiles =
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- falsy profileBands fall back to the next source too
     profileBands ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (policy as CompetitiveBandsPolicy | undefined)?.profileBands || // false reads as no policy
     POLICY_COMPETITIVE_BANDS_DEFAULT[POLICY_TYPE_COMPETITIVE_BANDS].profileBands;
 
