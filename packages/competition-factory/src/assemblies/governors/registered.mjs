@@ -29,7 +29,6 @@ export const ladderGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.ladderGovernor,
   retiredLadderRoutes,
 );
-export const matchUpFormatGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.matchUpFormatGovernor);
 export const matchUpGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.matchUpGovernor,
   matchUpRetirements,

@@ -12,7 +12,7 @@ While originally designed for tennis, the format code grammar supports **any spo
 
 A matchUpFormat is the scoring structure only; see [Formats: what, how and scoring](/docs/concepts/formats) for how it relates to `tieFormat` and `competitionFormat`.
 
-**See also:** [matchUpFormat Governor](/docs/governors/matchup-format-governor) for the `parse()`, `stringify()`, and `isValidMatchUpFormat()` API reference. The [grammar specification](/docs/codes/matchup-format-grammar) states the rules exactly: what is a code, what `parse` returns and what `stringify` writes.
+**See also:** [matchUpFormat Tools](/docs/governors/matchup-format-governor) for the `tools.formats` `parse()`, `stringify()`, and `isValidMatchUpFormat()` API reference. The [grammar specification](/docs/codes/matchup-format-grammar) states the rules exactly: what is a code, what `parse` returns and what `stringify` writes.
 
 ## Interactive Format Editor
 
@@ -164,7 +164,7 @@ scores as it always did; setting one as a matchUp, structure, draw or collection
 (`UNRECOGNIZED_MATCHUP_FORMAT`).
 
 ```js
-import { matchUpFormatCode, tools } from 'tods-competition-factory';
+import { tools } from 'tods-competition-factory';
 
 const matchUpFormat = 'SET3-S:6/TB7';
 
@@ -192,16 +192,16 @@ const {
     tiebreakFormat: { tiebreakTo },
     tiebreakSet: { tiebreakTo },
   },
-} = matchUpFormatCode.parse(matchUpFormat);
+} = tools.formats.parse(matchUpFormat);
 
 // stringify object representation
-const result = matchUpFormatCode.stringify({
+const result = tools.formats.stringify({
   bestOf: 1,
   setFormat: { timed: true, minutes: 20 },
 });
 ```
 
-**See also:** [matchUpFormat Governor](/docs/governors/matchup-format-governor) for detailed API documentation including return types, parameters, and edge cases.
+**See also:** [matchUpFormat Tools](/docs/governors/matchup-format-governor) for detailed API documentation including return types, parameters, and edge cases.
 
 ## matchUpFormat discovery
 

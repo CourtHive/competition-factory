@@ -160,7 +160,8 @@ The Competition Factory's governors are organized into functional areas:
 - Check set completion
 - Score analysis and statistics
 
-**[MatchUp Format Governor](./matchup-format-governor.md)** - Format handling
+**[matchUpFormat Tools](./matchup-format-governor.md)** - Format handling on `tools.formats` (the matchUpFormat
+governor is retired in 8.0.0)
 
 - Parse matchUp format codes
 - Stringify matchUp format objects
@@ -483,7 +484,6 @@ const {
   entriesGovernor,
   eventGovernor,
   generationGovernor,
-  matchUpFormatGovernor,
   matchUpGovernor,
   mocksGovernor,
   participantGovernor,
@@ -550,12 +550,11 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 ### MatchUp Operations
 
-| Governor                                                | Purpose                | Key Methods                                                         |
-| ------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
-| [MatchUp Governor](./matchup-governor.md)               | MatchUp management     | `setMatchUpStatus`, `setMatchUpScore`, `advanceParticipants`        |
-| [Score Governor](./score-governor.md)                   | Score handling         | `parseScoreString`, `generateScoreString`, `checkSetIsComplete`     |
-| [MatchUp Format Governor](./matchup-format-governor.md) | Format handling        | `parseMatchUpFormat`, `stringifyMatchUpFormat`                      |
-| [tieFormat Governor](./tie-format-governor.md)          | Team format management | `modifyTieFormat`, `aggregateTieFormats`, `addCollectionDefinition` |
+| Governor                                       | Purpose                | Key Methods                                                         |
+| ---------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
+| [MatchUp Governor](./matchup-governor.md)      | MatchUp management     | `setMatchUpStatus`, `setMatchUpScore`, `advanceParticipants`        |
+| [Score Governor](./score-governor.md)          | Score handling         | `parseScoreString`, `generateScoreString`, `checkSetIsComplete`     |
+| [tieFormat Governor](./tie-format-governor.md) | Team format management | `modifyTieFormat`, `aggregateTieFormats`, `addCollectionDefinition` |
 
 ### Scheduling & Venues
 

@@ -1792,7 +1792,6 @@ governors/entriesGovernor
 governors/eventGovernor
 governors/generationGovernor
 governors/ladderGovernor
-governors/matchUpFormatGovernor
 governors/matchUpGovernor
 governors/mocksGovernor
 governors/officiatingGovernor
@@ -1869,8 +1868,6 @@ matchUpActionConstants
 matchUpActions
 matchUpChronologicalSort
 matchUpEngine
-matchUpFormatCode
-matchUpFormatGovernor
 matchUpGovernor
 matchUpResultRow
 matchUpRowSet

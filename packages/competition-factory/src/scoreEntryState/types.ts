@@ -28,7 +28,7 @@ export type ScoreEntrySet = {
 };
 
 /**
- * A set format as `matchUpFormatCode.parse` emits it (`setFormat`, `finalSetFormat`, an overtime segment).
+ * A set format as `tools.formats.parse` emits it (`setFormat`, `finalSetFormat`, an overtime segment).
  *
  * `NoAD` is spelled as the parser spells it. A mirror that called it `noAd` once made every read of the flag answer
  * `undefined`, so no-advantage scoring was silently ignored.

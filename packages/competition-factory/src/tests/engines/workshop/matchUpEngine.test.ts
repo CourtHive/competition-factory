@@ -372,8 +372,15 @@ describe('matchUpEngine', () => {
       // Verify several scoreGovernor methods are available on the engine
       expect(typeof matchUpEngineSync.checkScoreHasValue).toBe('function');
       expect(typeof matchUpEngineSync.generateScoreString).toBe('function');
-      expect(typeof matchUpEngineSync.isValidMatchUpFormat).toBe('function');
       expect(typeof matchUpEngineSync.reverseScore).toBe('function');
+    });
+
+    it('keeps isValidMatchUpFormat, which scoreGovernor no longer carries', () => {
+      expect(scoreGovernor).not.toHaveProperty('isValidMatchUpFormat');
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toBe(true);
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'SET5-S:6/TB7-F:6/TB10' })).toBe(true);
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toBe(false);
+      expect(matchUpEngineSync.isValidMatchUpFormat({ matchUpFormat: 'INVALID' })).toBe(false);
     });
 
     it('governor methods receive merged params with matchUpId', () => {

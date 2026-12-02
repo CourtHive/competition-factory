@@ -41,6 +41,11 @@ const REMOVED_GOVERNOR_METHODS = [
   'isAggregateFormat',
   'isValid',
   'validateMatchUpFormat',
+  // the rest of the retired matchUpFormat governor: positional functions, now only on tools.formats
+  'aggregateDeciderSetNumber',
+  'finalSetGoverns',
+  'parse',
+  'stringify',
   'addGoesTo',
   'generateDrawStructuresAndLinks',
   'getDrawCompleteness',

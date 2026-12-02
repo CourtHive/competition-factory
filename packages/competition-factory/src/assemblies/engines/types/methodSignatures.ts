@@ -64,7 +64,6 @@ import type { removeEventMatchUpFormatTiming } from '@Mutate/extensions/events/r
 import type { bulkScheduleTournamentMatchUps } from '@Mutate/matchUps/schedule/bulkScheduleTournamentMatchUps';
 import type { addMatchUpScheduledDate } from '@Mutate/matchUps/schedule/scheduleItems/addMatchUpScheduledDate';
 import type { getScenarioScheduleView } from '@Assemblies/governors/scheduleGovernor/getScenarioScheduleView';
-import type { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import type { setPositionAssignments } from '@Mutate/drawDefinitions/positionGovernor/setPositionAssignments';
 import type { getMatchUpsToSchedule } from '@Mutate/matchUps/schedule/scheduleMatchUps/getMatchUpsToSchedule';
 import type { toggleParticipantCheckInState } from '@Mutate/timeItems/matchUps/toggleParticipantCheckInState';
@@ -733,8 +732,6 @@ export interface MethodSignatures {
   addVenueOtherId: EngineMethod<typeof addVenueOtherId>;
   addVoluntaryConsolationStructure: EngineMethod<typeof addVoluntaryConsolationStructure>;
   adHocPositionSwap: EngineMethod<typeof adHocPositionSwap>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.aggregateDeciderSetNumber` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  aggregateDeciderSetNumber: EngineMethod<typeof aggregateDeciderSetNumber>;
   aggregateTieFormats: EngineMethod<typeof aggregateTieFormats>;
   allCompetitionMatchUps: EngineMethod<typeof allCompetitionMatchUps>;
   allDrawMatchUps: EngineMethod<typeof allDrawMatchUps>;
@@ -840,8 +837,6 @@ export interface MethodSignatures {
   eventMatchUps: EngineMethod<typeof eventMatchUps>;
   filterMatchUps: EngineMethod<typeof filterMatchUps>;
   filterParticipants: EngineMethod<typeof filterParticipants>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.finalSetGoverns` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  finalSetGoverns: EngineMethod<typeof finalSetGoverns>;
   findDrawDefinition: EngineMethod<typeof publicFindDrawDefinition>;
   findExtension: EngineMethod<typeof findExtension>;
   findMatchUp: EngineMethod<typeof publicFindMatchUp>;
@@ -1138,8 +1133,6 @@ export interface MethodSignatures {
   openProposalRegistration: EngineMethod<typeof openProposalRegistration>;
   orderCollectionDefinitions: EngineMethod<typeof orderCollectionDefinitions>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.parse` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  parse: EngineMethod<typeof parse>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.parse` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   parseMatchUpFormat: EngineMethod<typeof parse>;
   parseScoreString: EngineMethod<typeof parseScoreString>;
   participantScaleItem: EngineMethod<typeof participantScaleItem>;
@@ -1285,8 +1278,6 @@ export interface MethodSignatures {
   setVenueTransit: EngineMethod<typeof setVenueTransit>;
   setVenueTransits: EngineMethod<typeof setVenueTransits>;
   shiftAdHocRounds: EngineMethod<typeof shiftAdHocRounds>;
-  /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.stringify` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
-  stringify: EngineMethod<typeof stringify>;
   /** @deprecated Removed from the governors and engines in 8.0.0; use `tools.formats.stringify` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#stateless-functions-move-to-tools) */
   stringifyMatchUpFormat: EngineMethod<typeof stringify>;
   submitApplication: EngineMethod<typeof submitApplication>;

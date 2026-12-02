@@ -318,6 +318,10 @@ type RemovedEngineMethodNames =
   | 'isAggregateFormat'
   | 'isValid'
   | 'validateMatchUpFormat'
+  | 'aggregateDeciderSetNumber'
+  | 'finalSetGoverns'
+  | 'parse'
+  | 'stringify'
   | 'addGoesTo'
   | 'generateDrawStructuresAndLinks'
   | 'getDrawCompleteness'
@@ -448,6 +452,14 @@ export type FactoryEngineTyped = MethodSignatures &
     isValid(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.formats.validateMatchUpFormat`. Returns `METHOD_REMOVED`. */
     validateMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.aggregateDeciderSetNumber`. Returns `METHOD_REMOVED`. */
+    aggregateDeciderSetNumber(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.finalSetGoverns`. Returns `METHOD_REMOVED`. */
+    finalSetGoverns(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.parse`. Returns `METHOD_REMOVED`. */
+    parse(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.stringify`. Returns `METHOD_REMOVED`. */
+    stringify(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated See the progression-edge migration guide. Returns `METHOD_REMOVED`. */
     addGoesTo(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
