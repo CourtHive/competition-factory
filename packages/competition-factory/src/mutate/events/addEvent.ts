@@ -12,10 +12,19 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { UUID } from '@Tools/UUID';
 
 // Constants and types
-import { EVENT_EXISTS, ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import {
+  EVENT_EXISTS,
+  ErrorType,
+  INVALID_VALUES,
+  INVALID_PARTICIPANT_IDS,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD, EVENT as EVENT_ATTR } from '@Constants/attributeConstants';
-import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import { VALID_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { INDIVIDUAL } from '@Constants/participantConstants';
+import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { Event, Tournament } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 const TIE_FORMAT_REQUIRED = 'tieFormatName names no tie format: pass a tieFormat';
@@ -35,7 +44,7 @@ type AddEventArgs = {
   /** eventId need not be present: one is minted. A `tieFormatName` without a `tieFormat` is refused. */
   event: Partial<Event> & { tieFormatName?: string };
 };
-export function addEvent({ suppressNotifications, tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
+function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
   context?: Record<string, unknown>;
   error?: ErrorType;
   event?: Event;
@@ -118,7 +127,14 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     return { error: EVENT_EXISTS };
   }
 
-  const newEvent = eventRecord as Event;
+  return { ...SUCCESS, event: eventRecord as Event };
+}
+
+export function addEvent(params: AddEventArgs): ReturnType<typeof prepareEvent> {
+  const result = prepareEvent(params);
+  if (!result.event) return result;
+  const { tournamentRecord, suppressNotifications } = params;
+  const newEvent = result.event;
   // created only when an event is stored: a refused call wrote an empty array
   tournamentRecord.events ??= [];
   tournamentRecord.events.push(newEvent);
@@ -149,5 +165,50 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     stampUnannounced({ tournamentId, matchUps: allEventMatchUps({ event: newEvent }).matchUps ?? [] });
   }
 
-  return { ...SUCCESS, event: eventRecord as Event };
+  return result;
+}
+
+/** Install collection events, including their prepared entries. Each notice describes a committed event. */
+export function addGeneratedEvents({
+  tournamentRecord,
+  events,
+}: {
+  tournamentRecord: Tournament;
+  events: Event[];
+}): ResultType {
+  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
+  if (!Array.isArray(events)) return { error: INVALID_VALUES };
+  const ids = new Set<string>();
+  const individuals = new Set(
+    tournamentRecord.participants?.filter((p) => p.participantType === INDIVIDUAL).map((p) => p.participantId),
+  );
+  const prepared: Event[] = [];
+  for (const event of events) {
+    if (
+      !event?.eventId ||
+      (event.eventType !== SINGLES_EVENT && event.eventType !== DOUBLES_EVENT) ||
+      event.drawDefinitions?.length ||
+      (event.entries !== undefined && !Array.isArray(event.entries))
+    )
+      return { error: INVALID_VALUES };
+    if (ids.has(event.eventId)) return { error: EVENT_EXISTS };
+    ids.add(event.eventId);
+    const participants = new Set<string>();
+    for (const entry of event.entries ?? []) {
+      if (!entry?.entryStatus || !VALID_ENTRY_STATUSES.includes(entry.entryStatus)) return { error: INVALID_VALUES };
+      if (!individuals.has(entry.participantId) || participants.has(entry.participantId))
+        return { error: INVALID_PARTICIPANT_IDS };
+      participants.add(entry.participantId);
+    }
+    const result = prepareEvent({ tournamentRecord, event: makeDeepCopy(event, false, true), internalUse: true });
+    if (!result.event) return result;
+    prepared.push(result.event);
+  }
+  if (prepared.length) {
+    tournamentRecord.events ??= [];
+    for (const event of prepared) tournamentRecord.events.push(event);
+    for (const { drawDefinitions: _draws, ...event } of prepared)
+      addEventNotice({ tournamentId: tournamentRecord.tournamentId, event });
+  }
+  return { ...SUCCESS };
 }

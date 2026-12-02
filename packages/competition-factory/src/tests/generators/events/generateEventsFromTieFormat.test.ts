@@ -54,7 +54,6 @@ it('can generate singles/doubles events from tieFormats', () => {
   const entryStatus = ALTERNATE;
   result = tournamentEngine.generateEventsFromTieFormat({
     addEntriesFromTeams: true,
-    addEvents: false,
     entryStatus,
     tieFormat,
   });
@@ -80,8 +79,16 @@ it('can generate singles/doubles events from tieFormats', () => {
   events = tournamentEngine.getEvents().events;
   expect(events.length).toBe(0);
 
-  result = tournamentEngine.generateEventsFromTieFormat({ tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE) });
-  expect(result.success).toBe(true);
+  for (const addEvents of [true, false]) {
+    expect(tournamentEngine.generateEventsFromTieFormat({ tieFormat, addEvents }).error).toEqual(INVALID_VALUES);
+  }
+  const generated = result.events;
+  expect(new Set(generated.map(({ eventId }) => eventId)).size).toBe(5);
+  const duplicate = [...generated, generated[0]];
+  expect(tournamentEngine.addGeneratedEvents({ events: duplicate }).error).toBeDefined();
+  expect(tournamentEngine.getEvents().events).toHaveLength(0);
+  expect(tournamentEngine.addGeneratedEvents({ events: generated }).success).toBe(true);
+  expect(tournamentEngine.getEvents().events[0].entries).toEqual(generated[0].entries);
 
   events = tournamentEngine.getEvents().events;
   expect(events.length).toBe(5);

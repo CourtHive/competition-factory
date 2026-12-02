@@ -7,6 +7,7 @@ import { generateScheduledRounds } from './generateScheduledRounds';
 import { generateEventWithDraw } from './generateEventWithDraw';
 import { processLeagueProfiles } from './processLeagueProfiles';
 import { clearMutationStatus } from '@Global/state/globalState';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { attachProfilePolicies } from './attachProfilePolicies';
 import { formatDate, isValidDateString } from '@Tools/dateTime';
 import { isValidExtension } from '@Validators/isValidExtension';
@@ -76,6 +77,22 @@ export type GenerateTournamentRecordResult = ResultType & {
 };
 
 export function generateTournamentRecord(params: GenerateTournamentRecordArgs): GenerateTournamentRecordResult {
+  // Dispatch supplies the loaded record and its siblings. Only the generated draft belongs to this call.
+  return withDraftWrites(() => generateTournamentFixture(params));
+}
+
+/** The mocks fixture facade delivers generation notices and optionally installs the finished record. */
+export function generateTournamentFixture(params: GenerateTournamentRecordArgs): GenerateTournamentRecordResult {
+  const draftOptions = { ...params };
+  for (const key of GENERATE_ENGINE_SUPPLIED_KEYS) Reflect.deleteProperty(draftOptions, key);
+  try {
+    return generateDraft(draftOptions);
+  } finally {
+    clearMutationStatus();
+  }
+}
+
+function generateDraft(params: GenerateTournamentRecordArgs): GenerateTournamentRecordResult {
   // the generators write to the tieFormats they work from; the caller's stay as given
   const owned = withOwnTieFormats(params);
   if (!owned?.recordMethods) return buildTournamentRecord(owned);
@@ -201,9 +218,6 @@ function buildTournamentRecord(params: GenerateTournamentRecordArgs) {
   const scheduled = scheduleThenPlay({ params, tournamentRecord, schedulingProfile, deferredOutcomes });
   if (scheduled.error) return scheduled;
   const { scheduledRounds = undefined, schedulerResult = {}, scenarioResult = undefined } = scheduled;
-
-  // clear globalState modified flag;
-  clearMutationStatus();
 
   return definedAttributes({
     ...SUCCESS,

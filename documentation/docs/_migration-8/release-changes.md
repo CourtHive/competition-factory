@@ -7,6 +7,8 @@ Each change below is planned for 8.0.0 and announced in 7.x. The 8.0.0 release n
 From 7.49.0, the published type declarations carry a `@deprecated` tag, which an editor
 shows as a strike-through with its message, on:
 
+- **Collection events and generated tournaments.** (#PR_NUMBER) Call `generateEventsFromTieFormat({ tieFormat, addEntriesFromTeams: true })`, check the result, then pass its `events` to `addGeneratedEvents({ events })` to store the whole batch. Remove `addEvents` from previews. `tournamentEngine.generateTournamentRecord` now returns a fresh tournament even when a tournament is loaded. Use `modifyTournamentRecord` to extend the current tournament. Fixture setup can still use `mocksEngine.generateTournamentRecord({ setState: true })`.
+
 - each method leaving the engines and governors, and each positional governor function moving to `tools` or
   `availability`: on the governor member (`drawsGovernor.addGoesTo`, `drawsGovernor.query.addGoesTo`,
   `governors.drawsGovernor.addGoesTo` and the `competition-factory/governors` subpath) and on the

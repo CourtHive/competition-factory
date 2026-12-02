@@ -3,9 +3,9 @@ import { addEventEntries } from '@Mutate/entries/addEventEntries';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
-import { addEvent } from '@Mutate/events/addEvent';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isMixed } from '@Validators/isMixed';
-import { UUID, UUIDS } from '@Tools/UUID';
+import { takeUUID } from '@Tools/UUID';
 
 // Constants
 import { EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
@@ -13,6 +13,7 @@ import { ONE_OF, TIE_FORMAT, TOURNAMENT_RECORD } from '@Constants/attributeConst
 import { DIRECT_ACCEPTANCE, UNGROUPED } from '@Constants/entryStatusConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { ResultType } from '@Types/factoryTypes';
@@ -22,14 +23,15 @@ type GenerateEventsFromTieFormatArgs = {
   addEntriesFromTeams?: boolean; // add team participants as entryStage entries to appropriate gender events
   tournamentRecord: Tournament;
   tieFormat: TieFormat;
-  /** @deprecated in 8.0.0 the generator never adds events; store them with `addEvent` (see the 8.0.0 migration guide) */
-  addEvents?: boolean;
   uuids?: string[];
 };
 
 export function generateEventsFromTieFormat(
   params: GenerateEventsFromTieFormatArgs,
 ): ResultType & { events?: Event[] } {
+  if (params && Object.hasOwn(params, 'addEvents')) {
+    return { error: INVALID_VALUES, info: 'addEvents was retired; store the generated events with addGeneratedEvents' };
+  }
   const paramsCheck = checkRequiredParameters(params, [
     // a missing tieFormat is refused with INVALID_VALUES, as it was when a tieFormatName could stand in for one
     { [ONE_OF]: { [TIE_FORMAT]: true } },
@@ -38,7 +40,7 @@ export function generateEventsFromTieFormat(
   if (paramsCheck.error) return paramsCheck;
 
   const tieFormat = params.tieFormat;
-  const uuids = params.uuids ?? [UUIDS(tieFormat.collectionDefinitions.length)];
+  const uuids = params.uuids?.slice();
 
   const genderedParticipants = params.addEntriesFromTeams
     ? buildGenderedParticipants(params.tournamentRecord)
@@ -46,14 +48,15 @@ export function generateEventsFromTieFormat(
 
   const events: Event[] = [];
   for (const collectionDefinition of tieFormat.collectionDefinitions ?? []) {
-    const eventId: string = uuids?.pop()?.toString() || UUID();
+    const id = takeUUID({ uuids });
+    if (id.error) return { error: id.error };
     const event: Event = {
       matchUpFormat: collectionDefinition.matchUpFormat,
       eventName: collectionDefinition.collectionName,
-      category: collectionDefinition.category,
+      category: makeDeepCopy(collectionDefinition.category, false, true),
       gender: collectionDefinition.gender,
       eventType: collectionDefinition.matchUpType,
-      eventId,
+      eventId: id.uuid!,
     };
 
     if (params.addEntriesFromTeams) {
@@ -71,11 +74,6 @@ export function generateEventsFromTieFormat(
     }
 
     events.push(event);
-
-    if (params.addEvents !== false) {
-      const result = addEvent({ internalUse: true, tournamentRecord: params.tournamentRecord, event });
-      if (result.error) return result;
-    }
   }
 
   return { ...SUCCESS, events };
