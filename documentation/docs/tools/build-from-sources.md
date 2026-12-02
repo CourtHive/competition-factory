@@ -112,6 +112,8 @@ const { unbuiltStructures } = tools.buildFromSources(sources);
 // [{ drawId, structureId, structureName, reason }]
 ```
 
+A container's published positions are used to build draw entries. Stored positions belong to its groups. When a projected position cannot be attributed to a group, `buildFromSources` returns the original assignment in `unbuiltStructures[].unplacedPositionAssignments` alongside its draw and structure ids. The participant remains entered in the draw.
+
 ### Links from the drawType
 
 The projection carries no links, and links cannot be recovered from structure shape alone (see

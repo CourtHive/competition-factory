@@ -2,6 +2,8 @@
 
 ### Types and schema
 
+- **Stored draws must satisfy the structure and link schema.** (#6808) A container requires `structures`; its children hold the matches and position assignments. A round link requires a positive source round. A finishing-position feed requires at least one place. A pending qualifying feed requires a count. Run `migrateTournamentRecord({ tournamentRecord, scope: 'drawShape' })` to normalize only the redundant draw fields before validating historical records and resolve any reported conflicts before saving.
+
 - **Pending qualifying links reserve a known number of places.** (#6800) A pending `POSITION` link carries `source.roundNumber: 0`, a non-negative integer `source.qualifyingPositions`, and `target.feedProfile: 'DRAW'`. Before validating older draws, run `migrateTournamentRecord` to clear redundant empty fields. Inspect `DRAW_SHAPE_CONFLICT` warnings for data requiring review. When import cannot recover a position link, `buildFromSources` returns the draw with an `inferredLinks` entry marked `incomplete: true`; its issues identify the omitted link.
 - **Parsed set formats use `SetFormat`.** (#6731) TypeScript callers that assign to `setFormat` or `finalSetFormat` must use the declared field types. For example, pass a number for `tiebreakAt`.
 - **`Structure` and `DrawLink` become hard unions.** (#6803) Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. Check for `finishingPositions` on the link source before reading it. A WINNER from a round robin can carry finishing places and a round number.

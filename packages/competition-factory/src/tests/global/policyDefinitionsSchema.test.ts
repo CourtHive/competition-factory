@@ -1,6 +1,7 @@
 import { TEMPLATE_SEEDING_ITF, policies as cataloguePolicies, ratingsPresets } from '@courthive/competition-catalogue';
 import POLICY_SCHEDULING_NO_DAILY_LIMITS from '@Tests/fixtures/policies/POLICY_SCHEDULING_NO_DAILY_LIMITS';
 import { POLICY_COMPETITION_STANDARD } from '@Fixtures/policies/POLICY_COMPETITION_STANDARD';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import tournamentEngine from '@Engines/syncEngine';
@@ -326,7 +327,7 @@ describe('the policy definitions match their TypeScript types', () => {
  */
 describe('stored policies', () => {
   const harness = './src/tests/testHarness';
-  const recordFiles = fs.readdirSync(harness).filter((file: string) => file.endsWith('.json'));
+  const recordFiles: string[] = fs.readdirSync(harness).filter((file: string) => file.endsWith('.codes.json'));
 
   /**
    * Members real records carry that no reader uses. `seedBlocks` predates `seedsCountThresholds` and
@@ -364,16 +365,10 @@ describe('stored policies', () => {
     expect(legacyFound).toEqual(LEGACY);
   });
 
-  it('the harness records still validate as records', () => {
-    const failures = recordFiles
-      .map((file: string) => {
-        const tournamentRecord = JSON.parse(fs.readFileSync(`${harness}/${file}`, { encoding: 'utf8' }));
-        return record(tournamentRecord) ? undefined : `${file}: ${ajv.errorsText(record.errors)}`;
-      })
-      .filter(Boolean);
-    // the harness's own schema suite decides which records are expected to validate; this test
-    // only proves the policy definitions changed nothing: no failure may mention a policy
-    expect(failures.filter((failure) => /olic/.test(failure ?? ''))).toEqual([]);
+  it.each(recordFiles)('validates stored policies in the normalized record %s', (file) => {
+    const tournamentRecord = JSON.parse(fs.readFileSync(`${harness}/${file}`, { encoding: 'utf8' }));
+    expect(migrateTournamentRecord({ tournamentRecord, scope: 'drawShape' }).success).toBe(true);
+    expect(record(tournamentRecord), ajv.errorsText(record.errors)).toBe(true);
   });
 
   it('policies attached through the engine validate, and so does the record holding them', () => {
