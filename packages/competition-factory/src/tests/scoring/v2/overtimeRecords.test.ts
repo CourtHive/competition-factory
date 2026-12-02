@@ -1,4 +1,5 @@
-import { ScoringEngine, getScore, getScoreboard } from '@Assemblies/governors/scoreGovernor';
+import { ScoringEngine } from '@Assemblies/governors/scoreGovernor';
+import { getScore, getScoreboard } from '@Assemblies/tools/scoring';
 import collection from '../../fixtures/overtime/officialResults.json';
 import { describe, expect, it } from 'vitest';
 

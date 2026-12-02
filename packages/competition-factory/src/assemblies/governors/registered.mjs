@@ -8,6 +8,7 @@ import {
 import { retiredOfficiatingRoutes, retiredSanctioningRoutes } from './retiredSpecialistRoutes.ts';
 import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
 import { participantRetirements } from './participantGovernor/retiredMethods.ts';
+import { scoreRetirements } from './scoreGovernor/retiredMethods.ts';
 import { matchUpRetirements } from './matchUpGovernor/retiredMethods.ts';
 import { retiredQueryMethods } from './queryGovernor/retiredMethods.ts';
 import { entryRetirements } from './entriesGovernor/retiredMethods.ts';
@@ -55,7 +56,7 @@ export const scheduleGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   retiredScheduleRoutes,
 );
 export const seasonGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.seasonGovernor);
-export const scoreGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.scoreGovernor);
+export const scoreGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.scoreGovernor, scoreRetirements);
 export const simulationGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.simulationGovernor);
 export const tieFormatGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.tieFormatGovernor,

@@ -365,7 +365,21 @@ type RemovedEngineMethodNames =
   | 'validateTieFormat'
   | 'remapDrawDefinitionMatchUpIds'
   | 'setMatchUpState'
-  | 'validateCollectionDefinition';
+  | 'validateCollectionDefinition'
+  | 'addPoint'
+  | 'calculateMatchStatistics'
+  | 'calculatePointsTo'
+  | 'getEpisodes'
+  | 'getScore'
+  | 'getScoreboard'
+  | 'getWinner'
+  | 'isComplete'
+  | 'parseMatchUpFormat'
+  | 'pointParser'
+  | 'stringifyMatchUpFormat'
+  | 'toStatObjects'
+  | 'validateMatchUpScore'
+  | 'validateSetScore';
 
 export type FactoryEngineTyped = MethodSignatures &
   SyncEngineSetup &
@@ -546,6 +560,34 @@ export type FactoryEngineTyped = MethodSignatures &
     remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
     validateCollectionDefinition(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.addPoint`. Returns `METHOD_REMOVED`. */
+    addPoint(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.calculateMatchStatistics`. Returns `METHOD_REMOVED`. */
+    calculateMatchStatistics(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.calculatePointsTo`. Returns `METHOD_REMOVED`. */
+    calculatePointsTo(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getEpisodes`. Returns `METHOD_REMOVED`. */
+    getEpisodes(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getScore`. Returns `METHOD_REMOVED`. */
+    getScore(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getScoreboard`. Returns `METHOD_REMOVED`. */
+    getScoreboard(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.getWinner`. Returns `METHOD_REMOVED`. */
+    getWinner(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.isComplete`. Returns `METHOD_REMOVED`. */
+    isComplete(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.parse`. Returns `METHOD_REMOVED`. */
+    parseMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.pointParser`. Returns `METHOD_REMOVED`. */
+    pointParser(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.formats.stringify`. Returns `METHOD_REMOVED`. */
+    stringifyMatchUpFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.toStatObjects`. Returns `METHOD_REMOVED`. */
+    toStatObjects(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.validateMatchUpScore`. Returns `METHOD_REMOVED`. */
+    validateMatchUpScore(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.scoring.validateSetScore`. Returns `METHOD_REMOVED`. */
+    validateSetScore(...removed: unknown[]): MethodRemovedResult;
 
     /**
      * Developer-JOY unwrap query facade — see `src/forge/q.ts`.

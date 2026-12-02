@@ -1,6 +1,9 @@
 import tournamentEngine from '@Engines/syncEngine';
-import * as governors from '@Assemblies/governors';
 import { describe, expect, it } from 'vitest';
+import * as tools from '@Assemblies/tools';
+
+// constants
+import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
 
 /**
  * The score validators refuse input they cannot read instead of reporting it valid. `validateMatchUpScore` is written
@@ -9,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * 7-2 set however it was called (published 7.32.0). A refusal names the positional form.
  */
 
-const { validateMatchUpScore, validateSetScore } = governors.scoreGovernor;
+const { validateMatchUpScore, validateSetScore } = tools.scoring;
 const fmt = 'SET3-S:6/TB7';
 const impossible = [{ setNumber: 1, side1Score: 7, side2Score: 2 }];
 const valid = [
@@ -50,7 +53,7 @@ describe('the validators refuse input they cannot read', () => {
 });
 
 describe('through an engine, an impossible score is no longer reported valid', () => {
-  // the engine hands the validator one params object; it is refused, not passed
+  // 8.0.0: the validator left the score governor, so the engine names the removal instead of validating
   it.each([
     ['positionally', () => (tournamentEngine.validateMatchUpScore as any)(impossible, fmt)],
     [
@@ -58,6 +61,8 @@ describe('through an engine, an impossible score is no longer reported valid', (
       () => tournamentEngine.validateMatchUpScore({ sets: impossible, matchUpFormat: fmt } as any),
     ],
   ])('%s', (_label, call) => {
-    expect(call().isValid).toEqual(false);
+    const result: any = call();
+    expect(result.isValid).not.toEqual(true);
+    expect(result).toMatchObject({ error: METHOD_REMOVED, context: { method: 'validateMatchUpScore' } });
   });
 });

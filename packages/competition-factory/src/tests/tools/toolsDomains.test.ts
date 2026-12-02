@@ -83,7 +83,8 @@ const QUERIES = {
 };
 const queriesOf = (domain: string): string[] => Object.values(QUERIES[domain] ?? {}).flat() as string[];
 
-const GOVERNOR_SCORING = [
+// the positional scoring functions that left the score governor at 8.0.0
+const POSITIONAL_SCORING = [
   'addPoint',
   'calculateMatchStatistics',
   'calculatePointsTo',
@@ -150,9 +151,11 @@ describe('tools.formats', () => {
   it('parses and stringifies a format code', () => {
     const code = 'SET3-S:6/TB7-F:TB10';
     expect(tools.formats.stringify(tools.formats.parse(code))).toEqual(code);
-    // the score governor's aliases are the same functions
-    expect(governors.scoreGovernor.parseMatchUpFormat).toBe(tools.formats.parse);
-    expect(governors.scoreGovernor.stringifyMatchUpFormat).toBe(tools.formats.stringify);
+    // the score governor's parseMatchUpFormat / stringifyMatchUpFormat aliases left it at 8.0.0
+    for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.helpers]) {
+      expect(receiver).not.toHaveProperty('parseMatchUpFormat');
+      expect(receiver).not.toHaveProperty('stringifyMatchUpFormat');
+    }
   });
 
   it('validates a format code, without the governor isValid alias', () => {
@@ -174,7 +177,7 @@ describe('tools.formats', () => {
 describe('tools.scoring', () => {
   it('holds exactly the scoring functions', () => {
     expect(Object.keys(tools.scoring).sort()).toEqual(
-      [...GOVERNOR_SCORING, ...RETIRED_SCORING_TOOLS, ...queriesOf('scoring'), 'parseScoreString'].sort(),
+      [...POSITIONAL_SCORING, ...RETIRED_SCORING_TOOLS, ...queriesOf('scoring'), 'parseScoreString'].sort(),
     );
   });
 
@@ -182,8 +185,11 @@ describe('tools.scoring', () => {
     expect(typeof tools.scoring[name]).toBe('function');
   });
 
-  it.each(GOVERNOR_SCORING)('%s is the score governor function', (name) => {
-    expect(tools.scoring[name]).toBe(governors.scoreGovernor[name]);
+  it.each(POSITIONAL_SCORING)('%s is on tools.scoring and no longer on the score governor', (name) => {
+    expect(typeof tools.scoring[name]).toBe('function');
+    for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.query, governors.scoreGovernor.mutate]) {
+      expect(receiver).not.toHaveProperty(name);
+    }
   });
 
   it('validates a score positionally', () => {

@@ -61,5 +61,4 @@ export { validateSet } from '@Scoring/replay/validateMatchUp';
 export type { ValidateMatchUpOptions, ValidationDetails } from '@Scoring/replay/validateMatchUp';
 export type { PBPValidationOptions, PBPValidationResult } from '@Scoring/replay/pbpValidator';
 export type { MCPValidationOptions, MCPValidationResult, MCPMatchResult } from '@Scoring/replay/mcpValidator';
-export { pointParser } from '@Scoring/replay/mcpParser';
 export type { MCPPoint, MCPMatch, ParsedMCPPoint } from '@Scoring/replay/mcpParser';

@@ -28,7 +28,7 @@ export const UNNAMESPACED = {
     'getDrawFitProposals',
   ],
   // scoreGovernor's `helpers` namespace and its parsers: functions of their arguments
-  query: ['keyValueScore', 'parseMatchUpFormat', 'pointParser', 'repairScore', 'stringifyMatchUpFormat', 'validateSet'],
+  query: ['keyValueScore', 'repairScore', 'validateSet'],
 };
 
 // Availability methods shipped with the open engine signature in 7.48.0.

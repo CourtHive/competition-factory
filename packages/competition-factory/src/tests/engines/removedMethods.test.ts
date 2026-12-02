@@ -12,6 +12,7 @@ import * as governors from '@Assemblies/governors';
 import asyncEngine from '@Engines/asyncEngine';
 import * as tools from '@Assemblies/tools';
 import * as availability from '@Assemblies/engines/availability';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -127,6 +128,30 @@ const retiredScoreMethods = [
   'validateMatchUp',
 ] as const;
 
+// positional functions that left the score governor at 8.0.0: tools.scoring, and tools.formats for the two aliases
+const positionalScoreQueries = [
+  'calculateMatchStatistics',
+  'getEpisodes',
+  'getScore',
+  'getScoreboard',
+  'getWinner',
+  'isComplete',
+  'toStatObjects',
+  'validateMatchUpScore',
+  'validateSetScore',
+] as const;
+const positionalScoreMutations = ['addPoint', 'calculatePointsTo'] as const;
+const positionalScoreHelpers = ['parseMatchUpFormat', 'stringifyMatchUpFormat'] as const;
+const positionalScoreMethods = [
+  ...positionalScoreQueries,
+  ...positionalScoreMutations,
+  ...positionalScoreHelpers,
+  'pointParser',
+] as const;
+const toolsHomeOf = (method: string) =>
+  ({ parseMatchUpFormat: tools.formats.parse, stringifyMatchUpFormat: tools.formats.stringify })[method] ??
+  tools.scoring[method];
+
 // the rest of the retired matchUpFormat governor: positional functions, on tools.formats alone
 const retiredFormatMethods = ['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const;
 
@@ -167,6 +192,7 @@ const retiredEventMethods = [
 const retiredEventQueries = ['getEligibleEvents', 'getEventCompleteness'] as const;
 const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const;
 const scopedGovernorMethods = [
+  ...positionalScoreMethods,
   ...retiredMatchUpMethods,
   ...retiredParticipantMethods,
   ...retiredEntryMethods,
@@ -233,6 +259,39 @@ describe('the sync engine', () => {
 
   it.each(retiredScoreMethods)('returns a removal result from the standalone matchUp engine for %s', (method) => {
     expect(matchUpEngine[method]({})).toMatchObject(removal(method));
+  });
+
+  it.each(positionalScoreMethods)('refuses the positional %s on both engines; it works from tools', (method) => {
+    const { unchanged } = loaded();
+    expect(tournamentEngine[method]([], 'SET3-S:6/TB7')).toMatchObject(removal(method));
+    expect(matchUpEngine[method]({})).toMatchObject(removal(method));
+    expect(unchanged()).toBe(true);
+    expect(typeof toolsHomeOf(method)).toBe('function');
+    for (const receiver of [
+      governors.scoreGovernor,
+      governors.scoreGovernor.query,
+      governors.scoreGovernor.mutate,
+      governors.scoreGovernor.helpers,
+    ]) {
+      expect(receiver).not.toHaveProperty(method);
+    }
+  });
+
+  it('answers the moved score functions from tools with their positional arguments', () => {
+    const { scoring, formats } = tools;
+    const format = 'SET3-S:6/TB7';
+    expect(scoring.validateMatchUpScore([{ setNumber: 1, side1Score: 7, side2Score: 2 }], format).isValid).toBe(false);
+    expect(scoring.validateSetScore({ setNumber: 1, side1Score: 6, side2Score: 3 }, format).isValid).toBe(true);
+    expect(formats.stringify(formats.parse(format))).toBe(format);
+    let matchUp: any = createMatchUp({ matchUpFormat: format });
+    for (let point = 0; point < 4; point += 1) matchUp = scoring.addPoint(matchUp, { winner: 0 });
+    expect(scoring.getScore(matchUp).games).toEqual([1, 0]);
+    expect(scoring.isComplete(matchUp)).toBe(false);
+    expect(scoring.getWinner(matchUp)).toBeUndefined();
+    expect(typeof scoring.getScoreboard(matchUp)).toBe('string');
+    expect(Array.isArray(scoring.getEpisodes(matchUp))).toBe(true);
+    const statistics = scoring.calculateMatchStatistics(matchUp, matchUp.history.points);
+    expect(Array.isArray(scoring.toStatObjects(statistics))).toBe(true);
   });
 
   it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
@@ -393,6 +452,10 @@ describe('a manually assembled engine', () => {
 
   it.each([
     { label: 'bare', namespace: {}, methods: [] },
+    { label: 'score', namespace: governors.scoreGovernor, methods: positionalScoreMethods },
+    { label: 'score query', namespace: governors.scoreGovernor.query, methods: positionalScoreQueries },
+    { label: 'score mutate', namespace: governors.scoreGovernor.mutate, methods: positionalScoreMutations },
+    { label: 'score helpers', namespace: governors.scoreGovernor.helpers, methods: positionalScoreHelpers },
     { label: 'match-up', namespace: governors.matchUpGovernor, methods: retiredMatchUpMethods },
     { label: 'participant query', namespace: governors.participantGovernor.query, methods: retiredParticipantMethods },
     { label: 'entry query', namespace: governors.entriesGovernor.query, methods: retiredEntryMethods },

@@ -1,6 +1,8 @@
 import { POSITIONAL_GOVERNOR_FUNCTIONS } from './positionalGovernorFunctions';
+import * as availability from '@Assemblies/engines/availability';
 import * as governors from '@Assemblies/governors';
 import { describe, expect, it } from 'vitest';
+import * as tools from '@Assemblies/tools';
 
 /**
  * NO NEW POSITIONAL FUNCTION IN A GOVERNOR. A governor export is mounted on the engines, which call it
@@ -76,9 +78,10 @@ describe('the detector', () => {
     expect([...positionalInGovernors(planted).keys()].sort()).toEqual(['defaulted', 'positional']);
   });
 
-  it('sees the known positional functions in the real governors', () => {
-    const found = positionalInGovernors(governors as Record<string, unknown>);
-    expect(found.get('validateMatchUpScore')).toContain('scoreGovernor');
-    expect(found.get('calculateCapacityStats')).toContain('availabilityGovernor');
+  it('sees the known positional functions in their tools homes', () => {
+    // the real governors hold none at 8.0.0, so the detector is proven on the homes they moved to
+    const found = positionalInGovernors({ scoring: tools.scoring, availability });
+    expect(found.get('validateMatchUpScore')).toContain('scoring');
+    expect(found.get('calculateCapacityStats')).toContain('availability');
   });
 });
