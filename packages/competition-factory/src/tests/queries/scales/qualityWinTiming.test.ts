@@ -2,6 +2,7 @@ import { getQualityWinPoints, getRankingCutoffDate } from '@Query/scales/getQual
 import { describe, expect, it } from 'vitest';
 
 // constants
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { RANKING, SCALE } from '@Constants/scaleConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -37,7 +38,7 @@ function points(profile: Record<string, any>, matchUpDates: Record<string, any> 
   const matchUp = {
     matchUpId: 'm1',
     winningSide: 1,
-    matchUpStatus: COMPLETED,
+    matchUpStatus: COMPLETED as MatchUpStatusUnion,
     sides: [
       { sideNumber: 1, participantId: 'p1' },
       { sideNumber: 2, participantId: 'p2' },

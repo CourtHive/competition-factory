@@ -2,9 +2,9 @@ import { getTargetElement } from '@Query/scales/getTargetElement';
 
 // constants
 import { LATEST_AVAILABLE, MATCH_DATE, TOURNAMENT_START, USE_DEFAULT_RANK } from '@Constants/rankingConstants';
+import type { MatchUpStatusUnion, Participant } from '@Types/tournamentTypes';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
 import { SCALE, RANKING } from '@Constants/scaleConstants';
-import type { Participant } from '@Types/tournamentTypes';
 
 type QualityWin = {
   opponentParticipantId: string;
@@ -15,7 +15,7 @@ type QualityWin = {
 
 /** what a quality win reads of a won matchUp: an in-context matchUp has all of it */
 export type QualityWinMatchUp = {
-  matchUpStatus?: string;
+  matchUpStatus?: MatchUpStatusUnion;
   winningSide?: number;
   sides?: { sideNumber?: number; participantId?: string }[];
   endDate?: string;
