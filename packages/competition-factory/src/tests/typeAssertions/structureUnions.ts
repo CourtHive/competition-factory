@@ -8,6 +8,8 @@
 import type {
   ContainerStructure,
   DrawLinkTarget,
+  PendingQualifyingDrawLink,
+  RoundDrawLink,
   ItemStructure,
   Structure,
   DrawLink,
@@ -29,17 +31,11 @@ export type StructureUnionAssertions = [
 
   // a CONTAINER names its structures and holds no matchUps; an ITEM holds no structures
   ExpectNot<Assignable<{ structureId: string; structureType: 'CONTAINER' }, Structure>>,
-  ExpectNot<
-    Assignable<
-      { structureId: string; structureType: 'CONTAINER'; structures: Structure[]; matchUps: MatchUp[] },
-      Structure
-    >
-  >,
-  ExpectNot<Assignable<{ structureId: string; matchUps: MatchUp[]; structures: Structure[] }, Structure>>,
-
-  // the soft form: reading either side's fields on an un-narrowed Structure still compiles
-  Expect<Equals<Structure['matchUps'], MatchUp[] | undefined>>,
-  Expect<Equals<Structure['structures'], Structure[] | undefined>>,
+  ExpectNot<Assignable<'structures', keyof ItemStructure>>,
+  ExpectNot<Assignable<'matchUps', keyof ContainerStructure>>,
+  ExpectNot<Assignable<'positionAssignments', keyof ContainerStructure>>,
+  ExpectNot<Assignable<'matchUps', keyof Structure>>,
+  ExpectNot<Assignable<'finishingPositions', keyof RoundDrawLink['source']>>,
 
   // narrowing on structureType reaches each variant
   Expect<Equals<Extract<Structure, { structureType: 'CONTAINER' }>, ContainerStructure>>,
@@ -47,6 +43,18 @@ export type StructureUnionAssertions = [
 ];
 
 export type DrawLinkUnionAssertions = [
+  Expect<
+    Assignable<
+      {
+        linkType: 'POSITION';
+        source: { structureId: string; roundNumber: 0; qualifyingPositions: number };
+        target: Target & { feedProfile: 'DRAW' };
+      },
+      DrawLink
+    >
+  >,
+  ExpectNot<Assignable<'finishingPositions', keyof PendingQualifyingDrawLink['source']>>,
+  ExpectNot<Assignable<'finishingPositions', keyof DrawLink['source']>>,
   Expect<
     Assignable<{ linkType: 'LOSER'; source: { structureId: string; roundNumber: number }; target: Target }, DrawLink>
   >,

@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getParticipantPoints } from '@Query/scales/getParticipantPoints';
 import { validateRankingPolicy } from './policyEncoding/validatePolicy';
 import { generateRankingList } from '@Query/scales/generateRankingList';
@@ -585,7 +586,7 @@ function placeQualifiers(drawId: string): string[] {
     );
   const main = structure(MAIN);
   const qualifying = structure(QUALIFYING);
-  const seats = defined(main.positionAssignments, 'positionAssignments')
+  const seats = defined(positionAssignmentsOf(main), 'positionAssignments')
     .filter((a: any) => a.qualifier)
     .map((a: any) => a.drawPosition);
   const qualifierIds = drawMatchUps(drawId)

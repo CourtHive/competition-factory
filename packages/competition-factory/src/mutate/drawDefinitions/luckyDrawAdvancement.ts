@@ -14,13 +14,14 @@ import {
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
-import { LOSER, WIN_RATIO } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, LOSER, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
   DrawDefinition,
   DrawLink,
+  ItemStructure,
   Event,
   MatchUp,
   PositionAssignment,
@@ -70,7 +71,7 @@ export function luckyDrawAdvancement({
   if (!structureId) return { error: INVALID_VALUES };
 
   const { structure } = findStructure({ drawDefinition, structureId });
-  if (!structure) return { error: INVALID_VALUES };
+  if (!structure || structure.structureType === CONTAINER) return { error: INVALID_VALUES };
 
   if (!isLuckyBasedDraw(drawDefinition.drawType) && !isLucky({ drawDefinition, structure })) {
     return decorateResult({ result: { error: INVALID_VALUES }, info: 'Not a lucky draw' });
@@ -232,7 +233,7 @@ function placeDiscardedLosers({
   tournamentRecord?: Tournament;
   targetStructureId: string;
   targetRoundNumber: number;
-  targetStructure: Structure;
+  targetStructure: ItemStructure;
   feedProfile?: string;
   participantIds: string[];
   event?: Event;
@@ -320,7 +321,7 @@ function placeDiscardedLosers({
 }
 
 type DiscardedLoserTargets = {
-  targets: { link: DrawLink; targetStructure: Structure }[];
+  targets: { link: DrawLink; targetStructure: ItemStructure }[];
   participantIds: string[];
   error?: ResultType;
 };
@@ -360,10 +361,10 @@ function resolveDiscardedLoserTargets({
   for (const link of loserLinks) {
     const targetStructureId = link.target.structureId;
     const { structure: targetStructure } = findStructure({ drawDefinition, structureId: targetStructureId });
-    if (!targetStructure) {
+    if (!targetStructure || targetStructure.structureType === CONTAINER) {
       const error = decorateResult({
         result: { error: INVALID_VALUES },
-        info: 'LOSER link targets a structure that does not exist',
+        info: targetStructure ? 'LOSER link targets a container' : 'LOSER link targets a structure that does not exist',
         context: { targetStructureId },
         stack,
       });

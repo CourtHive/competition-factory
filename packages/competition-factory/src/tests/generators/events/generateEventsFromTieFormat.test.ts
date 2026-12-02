@@ -1,7 +1,12 @@
+import { generateEventsFromTieFormat } from '@Generators/events/generateEventsFromTieFormat';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { deepCopyEnabled, setDeepCopy } from '@Global/state/globalState';
 import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
+import { addGeneratedEvents } from '@Mutate/events/addEvent';
+import type { Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // Constants
@@ -54,7 +59,6 @@ it('can generate singles/doubles events from tieFormats', () => {
   const entryStatus = ALTERNATE;
   result = tournamentEngine.generateEventsFromTieFormat({
     addEntriesFromTeams: true,
-    addEvents: false,
     entryStatus,
     tieFormat,
   });
@@ -80,8 +84,16 @@ it('can generate singles/doubles events from tieFormats', () => {
   events = tournamentEngine.getEvents().events;
   expect(events.length).toBe(0);
 
-  result = tournamentEngine.generateEventsFromTieFormat({ tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE) });
-  expect(result.success).toBe(true);
+  for (const addEvents of [true, false]) {
+    expect(tournamentEngine.generateEventsFromTieFormat({ tieFormat, addEvents }).error).toEqual(INVALID_VALUES);
+  }
+  const generated = result.events;
+  expect(new Set(generated.map(({ eventId }) => eventId)).size).toBe(5);
+  const duplicate = [...generated, generated[0]];
+  expect(tournamentEngine.addGeneratedEvents({ events: duplicate }).error).toBeDefined();
+  expect(tournamentEngine.getEvents().events).toHaveLength(0);
+  expect(tournamentEngine.addGeneratedEvents({ events: generated }).success).toBe(true);
+  expect(tournamentEngine.getEvents().events[0].entries).toEqual(generated[0].entries);
 
   events = tournamentEngine.getEvents().events;
   expect(events.length).toBe(5);
@@ -96,4 +108,25 @@ it('refuses a tieFormatName without a tieFormat: the factory resolves no names',
     expect(result.error).toEqual(INVALID_VALUES);
   }
   expect(tournamentEngine.getEvents().events.length).toEqual(eventsBefore);
+});
+
+it('keeps a preview and its stored copy independent under shallow projection settings', () => {
+  const tournamentRecord: Tournament = { tournamentId: 'event-ownership' };
+  const tieFormat = namedTieFormat(USTA_GOLD_TEAM_CHALLENGE);
+  const collection = defined(tieFormat.collectionDefinitions?.[0]);
+  const extensions = [{ name: 'eligibility', value: 'original' }];
+  collection.category = { extensions };
+  const before = deepCopyEnabled();
+  try {
+    setDeepCopy(true, { threshold: 1 });
+    const generated = defined(generateEventsFromTieFormat({ tournamentRecord, tieFormat }).events);
+    const preview = defined(generated[0].category?.extensions?.[0]);
+    expect(preview).not.toBe(extensions[0]);
+    expect(addGeneratedEvents({ tournamentRecord, events: generated }).success).toBe(true);
+    preview.value = 'edited preview';
+    expect(extensions[0].value).toBe('original');
+    expect(tournamentRecord.events?.[0].category?.extensions?.[0].value).toBe('original');
+  } finally {
+    setDeepCopy(before.enabled, { threshold: before.threshold });
+  }
 });

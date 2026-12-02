@@ -217,6 +217,7 @@ export const methodScopeMap: Record<string, MutationLockScope> = {
   deleteDrawDefinitions: 'EVENTS',
   assignSeedPositions: 'EVENTS',
   attachFlightProfile: 'EVENTS',
+  appendGeneratedFlights: 'EVENTS',
   removeScaleValues: 'EVENTS',
   setEventDisplay: 'EVENTS',
   validateCategory: 'EVENTS',
@@ -225,6 +226,7 @@ export const methodScopeMap: Record<string, MutationLockScope> = {
   modifyEvent: 'EVENTS',
   addFlight: 'EVENTS',
   addEvent: 'EVENTS',
+  addGeneratedEvents: 'EVENTS',
   // eventGovernor/generate
   generateEventsFromTieFormat: 'EVENTS',
 

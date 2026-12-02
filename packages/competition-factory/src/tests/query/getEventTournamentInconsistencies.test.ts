@@ -1,8 +1,9 @@
 import { getEventInconsistencies, EVENT_PARTICIPANT_TYPE_MISMATCH } from '@Query/event/getEventInconsistencies';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, test } from 'vitest';
 import {
   getTournamentInconsistencies,
@@ -59,7 +60,7 @@ test('fans out draw + structure inconsistencies with eventId stamped', () => {
   });
   const event = defined(tournamentRecord.events, 'events')[0];
   const structure = defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0];
-  const r1 = defined(structure.matchUps, 'matchUps').find(
+  const r1 = defined(matchUpsOf(structure), 'matchUps').find(
     (m) => m.roundNumber === 1 && m.roundPosition === 1 && m.winningSide,
   );
   defined(r1, 'r1').winningSide = defined(r1, 'r1').winningSide === 1 ? 2 : 1;

@@ -2,6 +2,7 @@ import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { describe, expect, it, test } from 'vitest';
@@ -113,7 +114,7 @@ describe('ADAPTIVE draw structure generation', () => {
 
     // All structures should have at least 2 draw positions
     structures.forEach((s) => {
-      const positionCount = s.positionAssignments?.length ?? 0;
+      const positionCount = positionAssignmentsOf(s)?.length ?? 0;
       expect(positionCount).toBeGreaterThanOrEqual(2);
     });
   });
@@ -200,7 +201,7 @@ describe('ADAPTIVE draw positioning', () => {
     expect(result?.error).toBeUndefined();
 
     // All participants should be positioned
-    const assignments = structure.positionAssignments?.filter((a) => a.participantId);
+    const assignments = positionAssignmentsOf(structure)?.filter((a) => a.participantId);
     expect(assignments?.length).toEqual(11);
   });
 

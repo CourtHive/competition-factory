@@ -1,6 +1,6 @@
 import { generateDrawTopologyDraft } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
+import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
 import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
@@ -20,7 +20,7 @@ import { ensureInt } from '@Tools/ensureInt';
 // constants and types
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { INSUFFICIENT_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
-import { MAIN, POSITION, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { EntryNotPlaced, ResultType } from '@Types/factoryTypes';
 import { DrawDefinition } from '@Types/tournamentTypes';
 
@@ -95,17 +95,12 @@ export function generateNewDrawDefinition(params): ResultType & {
       qualifyingOnly,
       tieFormat: params.tieFormat,
     });
-    const { link } = generateQualifyingLink({
-      sourceStructureId: qualifyingStructure.structureId,
-      targetStructureId: mainStructureId,
-      qualifyingPositions: qualifiersCount,
-      sourceRoundNumber: 0,
-      linkType: POSITION,
-    });
+    const pending = pendingQualifyingLink(qualifyingStructure.structureId, mainStructureId, qualifiersCount);
+    if (pending.error) return pending;
     drawDefinition.structures ??= [];
     drawDefinition.structures.push(qualifyingStructure);
     drawDefinition.links ??= [];
-    drawDefinition.links.push(link);
+    drawDefinition.links.push(pending.link);
   }
 
   // direct entries and qualifiers must fit the MAIN draw; an overfull draw cannot be positioned

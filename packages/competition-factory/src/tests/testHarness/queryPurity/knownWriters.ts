@@ -23,20 +23,7 @@ const OPT_IN = 'generates, and also attaches when the caller asks: that call is 
 
 export const KNOWN_WRITERS: Record<string, KnownWriter | KnownWriter[]> = {
   generateLineUps: { when: { attach: true }, disposition: OPT_IN },
-  generateFlightProfile: { when: { attachFlightProfile: true }, disposition: OPT_IN },
   drawMatic: { when: { updateParticipantRatings: true }, disposition: OPT_IN },
-  generateEventsFromTieFormat: {
-    when: { addEvents: undefined },
-    disposition: `${OPT_IN}. Attaches by DEFAULT: only \`addEvents: false\` asks for no write`,
-  },
-  // Found by the purity sweep (queryPuritySweep.test.ts, 2026-11-08): on a record without stored edges it writes
-  // `winnerMatchUpId` / `loserMatchUpId` and finishing ranges onto stored matchUps, with no notice. A query in name only
-  // ("add" says it modifies); retired at 8.0.0 in favour of the migration and read-projection routes.
-  generateTournamentRecord: {
-    disposition:
-      'routed through an engine, the mocks generator adds its events to the loaded record (7.15.0 behaviour, pinned ' +
-      'by mocksUnknownOptions.test.ts): a mutation call, as an attach is (CA 2026-11-05)',
-  },
 };
 
 /** Whether a write by `methodName`, on a call with these boolean `options`, is one this table allows. */

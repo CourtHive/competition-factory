@@ -1,3 +1,5 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { getTournamentRecord } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -63,10 +65,9 @@ test('withdrawing a PAIR with destroyPair is refused before the seat is cleared 
   const [firstEvent, secondEvent] = defined(tournamentRecord.events, 'events');
   const drawDefinition = defined(firstEvent.drawDefinitions, 'drawDefinitions').find((d) => d.drawId === drawId);
   const otherDraw = defined(secondEvent.drawDefinitions, 'drawDefinitions').find((d) => d.drawId === otherDrawId);
-  const { structureId, positionAssignments } = defined(
-    defined(drawDefinition, 'drawDefinition').structures,
-    'structures',
-  )[0];
+  const { structureId, positionAssignments } = requireItemStructure(
+    defined(defined(drawDefinition, 'drawDefinition').structures, 'structures')[0],
+  );
   const { participantId } = defined(
     defined(positionAssignments, 'positionAssignments').find((assignment) => assignment.drawPosition === 1),
     'assignment',
@@ -76,7 +77,7 @@ test('withdrawing a PAIR with destroyPair is refused before the seat is cleared 
   secondEvent.drawDefinitions = [];
   defined(
     defined(
-      defined(defined(otherDraw, 'otherDraw').structures, 'structures')[0].positionAssignments,
+      positionAssignmentsOf(defined(defined(otherDraw, 'otherDraw').structures, 'structures')[0]),
       'positionAssignments',
     ).find((assignment) => assignment.drawPosition === 1),
     'value',

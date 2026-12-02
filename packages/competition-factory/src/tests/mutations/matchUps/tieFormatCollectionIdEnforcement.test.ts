@@ -67,7 +67,7 @@ it('rejects an id-less tieFormat at the API boundary', () => {
   // and accepts it once minted — the two lines a consumer writes after upgrading
   const tieFormat = idLessTieFormat();
   tournamentEngine.mintCollectionIds({ tieFormat });
-  const accepted: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat, addEvents: false });
+  const accepted: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat });
   expect(accepted.error).toBeUndefined();
 });
 

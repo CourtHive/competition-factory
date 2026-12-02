@@ -1,6 +1,7 @@
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
@@ -96,7 +97,7 @@ describe('a loser replaced with a BYE in the slot they feed', () => {
     );
     return {
       record,
-      assignment: defined(defined(rebuilt).positionAssignments?.find((a) => a.drawPosition === drawPosition)),
+      assignment: defined(positionAssignmentsOf(defined(rebuilt))?.find((a) => a.drawPosition === drawPosition)),
     };
   };
 

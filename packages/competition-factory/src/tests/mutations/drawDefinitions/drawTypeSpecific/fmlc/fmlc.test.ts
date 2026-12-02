@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
@@ -161,27 +162,27 @@ it('can direct winners and losers', () => {
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
 
   // find second round matchUp for first seeded player with BYE
-  let sourceMatchUp = mainStructure?.matchUps?.find(
+  let sourceMatchUp = matchUpsOf(mainStructure)?.find(
     (matchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 1,
   );
 
-  let sourceDrawPositionParticipantId = mainStructure.positionAssignments?.find(
+  let sourceDrawPositionParticipantId = positionAssignmentsOf(mainStructure)?.find(
     (assignment) => assignment.drawPosition === 1,
   )?.participantId;
   expect(sourceMatchUp?.drawPositions?.includes(1)).toEqual(true);
 
-  let targetDrawPositionParticipantId = consolationStructure?.positionAssignments?.find(
+  let targetDrawPositionParticipantId = positionAssignmentsOf(consolationStructure)?.find(
     (assignment) => assignment.drawPosition === 1,
   )?.participantId;
 
-  let targetMatchUp = consolationStructure?.matchUps?.find(
+  let targetMatchUp = matchUpsOf(consolationStructure)?.find(
     (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
   );
   expect(targetMatchUp?.drawPositions).toEqual([9, 10]);
   expect(targetMatchUp?.matchUpStatus).toEqual(BYE);
 
   expect(sourceDrawPositionParticipantId).toEqual(targetDrawPositionParticipantId);
-  expect(consolationStructure?.positionAssignments?.[0].bye).toEqual(undefined);
+  expect(positionAssignmentsOf(consolationStructure)?.[0].bye).toEqual(undefined);
 
   completeMatchUp({
     structureId: mainStructureId,
@@ -244,18 +245,20 @@ it('can direct winners and losers', () => {
     stageSequence: 1,
   }));
 
-  sourceMatchUp = mainStructure?.matchUps?.find((matchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 8);
+  sourceMatchUp = matchUpsOf(mainStructure)?.find(
+    (matchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 8,
+  );
 
-  sourceDrawPositionParticipantId = mainStructure?.positionAssignments?.find(
+  sourceDrawPositionParticipantId = positionAssignmentsOf(mainStructure)?.find(
     (assignment) => assignment.drawPosition === 32,
   )?.participantId;
   expect(sourceMatchUp?.drawPositions?.includes(32)).toEqual(true);
 
-  targetMatchUp = consolationStructure.matchUps?.find(
+  targetMatchUp = matchUpsOf(consolationStructure)?.find(
     (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 8,
   );
 
-  targetDrawPositionParticipantId = consolationStructure.positionAssignments?.find(
+  targetDrawPositionParticipantId = positionAssignmentsOf(consolationStructure)?.find(
     (assignment) => assignment.drawPosition === 16,
   )?.participantId;
 
@@ -264,7 +267,7 @@ it('can direct winners and losers', () => {
 
   expect(sourceDrawPositionParticipantId).not.toEqual(targetDrawPositionParticipantId);
   // fed position should be a bye
-  expect(consolationStructure.positionAssignments?.[8].bye).toEqual(true);
+  expect(positionAssignmentsOf(consolationStructure)?.[8].bye).toEqual(true);
 
   const { completedMatchUps } = getDrawMatchUps({
     requireParticipants: false,
@@ -380,25 +383,25 @@ it('can direct winners and losers drawSize: 4 with NO BYEs', () => {
   expect(mainStructureId).toEqual(verifyMainStructureId);
 
   // find second round matchUp for first seeded player with BYE
-  const sourceMatchUp = mainStructure.matchUps?.find(
+  const sourceMatchUp = matchUpsOf(mainStructure)?.find(
     (matchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 1,
   );
 
-  const sourceDrawPositionParticipantId = mainStructure.positionAssignments?.find(
+  const sourceDrawPositionParticipantId = positionAssignmentsOf(mainStructure)?.find(
     (assignment) => assignment.drawPosition === 1,
   )?.participantId;
   expect(sourceMatchUp?.drawPositions?.includes(1)).toEqual(true);
 
-  const targetDrawPositionParticipantId = consolationStructure.positionAssignments?.find(
+  const targetDrawPositionParticipantId = positionAssignmentsOf(consolationStructure)?.find(
     (assignment) => assignment.drawPosition === 2,
   )?.participantId;
 
-  const targetMatchUp = consolationStructure.matchUps?.find(
+  const targetMatchUp = matchUpsOf(consolationStructure)?.find(
     (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
   );
   expect(targetMatchUp?.drawPositions).toEqual([2, 3]);
   expect(targetMatchUp?.matchUpStatus).toEqual(TO_BE_PLAYED);
 
   expect(sourceDrawPositionParticipantId).not.toEqual(targetDrawPositionParticipantId);
-  expect(consolationStructure.positionAssignments?.[0].bye).toEqual(true);
+  expect(positionAssignmentsOf(consolationStructure)?.[0].bye).toEqual(true);
 });

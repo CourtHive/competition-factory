@@ -1367,7 +1367,16 @@ Refused with `CANNOT_RESET_STRUCTURE`:
 - for the first `MAIN` structure while a link connects it to another structure, since its results position the
   structures it feeds: reset the draw instead;
 - for any structure that has already delivered a participant through one of its links, such as a qualifying structure
-  whose qualifiers are placed in the main draw. `context.delivered` lists them.
+  whose qualifiers are placed in the main draw. `context.delivered` lists them;
+- for any structure whose results placed a BYE in a structure that holds a participant. `context.occupied` lists those
+  structures.
+
+A BYE the structure's results placed (marked `byeFromPropagation`) goes with them: the BYE a double exit sent into the
+seat its loser feeds in another structure, and on from each BYE matchUp there that the removal returns to be played.
+Those structures' matchUps are reset too, so the positions the BYEs advanced go as well. A BYE placed by a result of
+another structure stays, such as a `FIRST_MATCH_LOSER_CONSOLATION` reservation when only the consolation is reset, as
+does a BYE placed by hand or by the draw's positioning. A position a played match delivered into a fed round's BYE
+matchUp, and the BYE advanced, is removed with that result.
 
 ---
 

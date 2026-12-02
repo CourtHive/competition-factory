@@ -1132,7 +1132,73 @@
         }
       },
       "required": ["linkType", "source", "target"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["WINNER", "LOSER"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "roundNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "finishingPositions": false
+              },
+              "required": ["roundNumber"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["POSITION", "WINNER"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "finishingPositions": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              },
+              "required": ["finishingPositions"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["POSITION"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "roundNumber": {
+                  "const": 0
+                },
+                "qualifyingPositions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "finishingPositions": false
+              },
+              "required": ["roundNumber", "qualifyingPositions"]
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "feedProfile": {
+                  "const": "DRAW"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "LinkConditionEnum": {
       "type": "string",
@@ -2515,7 +2581,27 @@
         }
       },
       "required": ["structureId"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "structureType": {
+            "const": "CONTAINER"
+          }
+        },
+        "required": ["structureType"]
+      },
+      "then": {
+        "required": ["structures"],
+        "properties": {
+          "matchUps": false,
+          "positionAssignments": false
+        }
+      },
+      "else": {
+        "properties": {
+          "structures": false
+        }
+      }
     },
     "FinishingPositionEnum": {
       "type": "string",
