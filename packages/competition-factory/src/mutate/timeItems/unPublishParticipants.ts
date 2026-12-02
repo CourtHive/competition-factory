@@ -28,7 +28,7 @@ export function unPublishParticipants(params: UnPublishParticipantsArgs) {
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = unpublish({ tournamentRecord, ...params });
+    const result = unpublish({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 

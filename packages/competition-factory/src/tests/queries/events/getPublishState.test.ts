@@ -192,3 +192,20 @@ test('calling getPublishState directly', () => {
   result = getPublishState({ tournamentRecord });
   expect(result.publishState.e6.status.published).toEqual(true);
 });
+
+it('getPublishState reports success at the top level for a drawId, and nothing for empty eventIds', () => {
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ eventId: 'e1', drawId: 'e1-d1', drawSize: 4 }],
+    setState: true,
+  });
+  expect(tournamentEngine.publishEvent({ eventId: 'e1' }).success).toEqual(true);
+
+  let result: any = tournamentEngine.getPublishState({ drawId: 'e1-d1' });
+  expect(result.success).toEqual(true);
+  expect(Object.keys(result.publishState)).toEqual(['status']);
+  expect(result.publishState.status.published).toEqual(true);
+
+  result = tournamentEngine.getPublishState({ eventIds: [] });
+  expect(result.success).toEqual(true);
+  expect(result.publishState).toEqual({});
+});

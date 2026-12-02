@@ -45,6 +45,10 @@ export function validateSchedulingProfile({ tournamentRecords, schedulingProfile
     if (!isValidDateString(scheduleDate)) {
       return false;
     }
+    if (!Array.isArray(venues)) {
+      info = 'venues should be an array';
+      return false;
+    }
     return venues.every((venueProfile) => {
       const { venueId, rounds } = venueProfile;
       if (typeof venueId !== 'string') {
