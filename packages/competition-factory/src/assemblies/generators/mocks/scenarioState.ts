@@ -206,7 +206,7 @@ type PlaceConflictArgs = {
 };
 
 type PlacedConflict =
-  { conflict: { type: string; matchUpIds: string[] }; error?: undefined } | { error: ErrorType; info?: string };
+  { conflict: { type: string; matchUpIds: string[] }; error?: undefined } | { error: ErrorType; info?: unknown };
 
 function placeConflict({ type, tournamentRecord, drawMap, used }: PlaceConflictArgs): PlacedConflict {
   // a matchUp the grid already gave an issue is passed over: proConflicts keeps only a matchUp's most severe

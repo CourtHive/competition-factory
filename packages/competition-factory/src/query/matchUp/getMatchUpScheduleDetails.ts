@@ -13,9 +13,9 @@ import { addDaysToDate } from '@Tools/civilDateTime';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
-import { Event, Tournament, EventTypeUnion, DrawDefinition } from '@Types/tournamentTypes';
+import { Event, Tournament, EventTypeUnion, DrawDefinition, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
 import { ScheduleTiming, ScheduleVisibilityFilters, EventPublishStatus } from '@Types/factoryTypes';
-import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import { ErrorType, MISSING_MATCHUP } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -73,7 +73,12 @@ function startIsSettled(matchUp: HydratedMatchUp): boolean {
   return !!matchUp?.score?.sets?.length;
 }
 
-export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs) {
+export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs): {
+  schedule?: HydratedMatchUpSchedule;
+  /** a completed matchUp's end date: its stored endDate, else the date it ended or was scheduled */
+  endDate?: string;
+  error?: ErrorType;
+} {
   let event = params.event;
   let matchUpType: any = params.matchUpType;
   const {

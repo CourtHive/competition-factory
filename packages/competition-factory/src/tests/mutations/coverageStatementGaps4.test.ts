@@ -33,6 +33,7 @@ import {
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import type { DrawDefinition, Participant } from '@Types/tournamentTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { GEM_SCORE } from '@Constants/tallyConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -286,7 +287,7 @@ describe('scheduledTime guard paths', () => {
 // ----------------------------------------------------------------
 describe('matchUpScheduleChange guard paths', () => {
   it('returns MISSING_TOURNAMENT_RECORDS without valid tournamentRecords', () => {
-    const result: any = matchUpScheduleChange({ tournamentRecords: 'not-an-object' });
+    const result: any = matchUpScheduleChange({ tournamentRecords: 'not-an-object' as unknown as TournamentRecords });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 
@@ -297,7 +298,7 @@ describe('matchUpScheduleChange guard paths', () => {
 
   it('returns MISSING_VALUE without source or target matchUpId', () => {
     const result: any = matchUpScheduleChange({
-      tournamentRecords: { tid: {} },
+      tournamentRecords: { tid: {} } as unknown as TournamentRecords,
       sourceMatchUpContextIds: {},
       targetMatchUpContextIds: {},
     });
@@ -388,7 +389,7 @@ describe('getMatchUpScheduleDetails guard paths', () => {
     } as any);
     // Should fall through to the else branch (empty schedule)
     expect(result.schedule).toBeDefined();
-    expect(result.schedule.scheduledTime).toBeUndefined();
+    expect(result.schedule?.scheduledTime).toBeUndefined();
   });
 });
 

@@ -7,11 +7,20 @@ import { savePersonRequests } from './savePersonRequests';
 // constants
 import { ARRAY, INVALID, OF_TYPE, TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
+
+type ModifyPersonRequestsArgs = {
+  tournamentRecords: TournamentRecords;
+  /** with a requestId: modified (removed without a requestType); without one: added for `personId` */
+  requests: ClockRequest[];
+  /** only this person's requests are modified; new requests are added for this person */
+  personId?: string;
+};
 
 // can be used to both add and remove requests
 // requests which don't have existing requestId will be added
 // requests which don't have requestType will be removed
-export function modifyPersonRequests(params) {
+export function modifyPersonRequests(params: ModifyPersonRequestsArgs) {
   const { tournamentRecords, requests, personId } = params;
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORDS]: true },

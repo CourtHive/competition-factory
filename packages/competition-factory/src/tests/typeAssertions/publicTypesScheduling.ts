@@ -1,18 +1,25 @@
 /** Compiler assertions for the 8.0.0 scheduling, venue and publishing types that were `any`; imported by nothing. */
 import type { EventMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getEventMatchUpFormatTiming';
+import type { SchedulingCategoryTimes, SchedulingRecoveryTimes, ScheduleTimesResult } from '@Types/factoryTypes';
 import type { SchedulingProfileIssue } from '@Query/matchUps/scheduling/getSchedulingProfileIssues';
 import type { VirtualCourt, VirtualCourtBooking } from '@Helpers/scheduling/generateVirtualCourts';
-import type { SchedulingCategoryTimes, SchedulingRecoveryTimes } from '@Types/factoryTypes';
+import type { ScheduleItemsWarning } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import type { ProfileRoundReference } from '@Query/matchUps/scheduling/getProfileRounds';
-import type { ScheduleProfileDate, ScheduleProfileRound } from '@Types/tournamentTypes';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
-import type { Availability, Booking, Court } from '@Types/tournamentTypes';
 import type { ScheduleRound } from '@Query/matchUps/scheduling/getRounds';
 import type { CourtGridRow } from '@Helpers/scheduling/courtGridRows';
 import type { VenueReport } from '@Query/venues/venuesReport';
 import type { DailyLimits } from '@Types/dailyLimitTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ScheduleRow } from '@Types/viewTypes';
+import type {
+  Availability,
+  Booking,
+  Court,
+  HydratedMatchUpSchedule,
+  ScheduleProfileDate,
+  ScheduleProfileRound,
+} from '@Types/tournamentTypes';
 import type {
   ScheduledMatchUpMinutes,
   ScheduledRoundsDetail,
@@ -63,4 +70,20 @@ export type TimingAndProfileTypes = [
   Assert<Equal<Payload<'getScheduledRoundsDetails', 'scheduledRoundsDetails'>, (ScheduledRoundsDetail | undefined)[]>>,
   Assert<Equal<Payload<'getScheduledRoundsDetails', 'minutesMap'>, { [matchUpId: string]: ScheduledMatchUpMinutes }>>,
   Assert<Equal<Payload<'getSchedulingProfileIssues', 'issues'>, SchedulingProfileIssue[]>>,
+];
+
+// 8.0.0: the scheduling mutations
+export type SchedulingMutationTypes = [
+  Assert<Equal<Payload<'addMatchUpScheduleItems', 'warnings'>, ScheduleItemsWarning[]>>,
+  Assert<Equal<Payload<'calculateScheduleTimes', 'scheduleTimes'>, ScheduleTimesResult[]>>,
+  Assert<Equal<Param<'scheduleMatchUps', 'matchUpIds'>, string[] | undefined>>,
+  Assert<Equal<Payload<'scheduleMatchUps', 'remainingScheduleTimes'>, string[]>>,
+  Assert<Equal<Payload<'scheduleMatchUps', 'noTimeMatchUpIds'>, string[]>>,
+  Assert<Equal<Payload<'getMatchUpsToSchedule', 'matchUpsToSchedule'>, HydratedMatchUp[]>>,
+  Assert<Equal<Param<'reorderUpcomingMatchUps', 'firstToLast'>, boolean | undefined>>,
+  Assert<Equal<Param<'removeMatchUpCourtAssignment', 'courtId'>, string | undefined>>,
+  Assert<Equal<Param<'matchUpScheduleChange', 'targetCourtId'>, string | undefined>>,
+  Assert<Equal<Param<'modifyPersonRequests', 'personId'>, string | undefined>>,
+  Assert<Equal<Payload<'getMatchUpScheduleDetails', 'schedule'>, HydratedMatchUpSchedule>>,
+  Assert<Equal<Payload<'getMatchUpDependencies', 'sourceMatchUpIds'>, { [matchUpId: string]: string[] }>>,
 ];

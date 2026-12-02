@@ -37,9 +37,11 @@ type GetMatchUpDependenciesArgs = {
 };
 
 export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
-  sourceMatchUpIds?: { [key: string]: any[] };
+  /** by matchUpId, the matchUps whose participants arrive in it */
+  sourceMatchUpIds?: { [matchUpId: string]: string[] };
   matchUps?: HydratedMatchUp[];
-  positionDependencies?: any;
+  /** by structureId, the matchUps a position-linked structure waits for */
+  positionDependencies?: { [structureId: string]: string[] };
   matchUpDependencies?: any;
   error?: ErrorType;
   success?: boolean;

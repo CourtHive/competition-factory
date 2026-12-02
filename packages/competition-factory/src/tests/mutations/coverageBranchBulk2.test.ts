@@ -594,7 +594,7 @@ describe('getScheduledVenueMatchUps branch coverage', () => {
 // ----------------------------------------------------------------
 describe('removeMatchUpCourtAssignment branch coverage', () => {
   it('returns error when tournamentRecords is missing', () => {
-    const result = removeMatchUpCourtAssignment({});
+    const result = removeMatchUpCourtAssignment({} as Parameters<typeof removeMatchUpCourtAssignment>[0]);
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 

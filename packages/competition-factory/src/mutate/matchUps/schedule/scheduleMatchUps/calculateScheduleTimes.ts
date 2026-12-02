@@ -12,6 +12,7 @@ import { getMatchUpId } from '@Functions/global/extractors';
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { EventTypeUnion, Tournament } from '@Types/tournamentTypes';
+import type { ScheduleTimesResult } from '@Types/factoryTypes';
 import { HydratedCourt } from '@Types/hydrated';
 
 // a court's own `startTime` / `endTime`: not stored attributes, but read where a record still carries them
@@ -46,8 +47,7 @@ export function calculateScheduleTimes({
   dateScheduledMatchUpIds?: string[];
   dateTimedMatchUpIds?: string[];
   totalMatchUps?: number;
-  scheduleTimes?: any[];
-  timingProfile?: any;
+  scheduleTimes?: ScheduleTimesResult[];
   error?: ErrorType;
   venueId?: string;
 } {
