@@ -5,9 +5,9 @@ import { findCourt } from '@Query/venues/findCourt';
 
 // constants and types
 import { INVALID_VALUES, COURT_NOT_FOUND, BOOKING_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { Booking, Tournament } from '@Types/tournamentTypes';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
 type RemoveCourtGridBookingArgs = {
@@ -23,7 +23,7 @@ type RemoveCourtGridBookingArgs = {
  *
  * @param courtOrder - The grid row number where the booking starts (1-based)
  */
-export function removeCourtGridBooking(params: RemoveCourtGridBookingArgs): ResultType & { booking?: any } {
+export function removeCourtGridBooking(params: RemoveCourtGridBookingArgs): ResultType & { booking?: Booking } {
   const { tournamentRecord, disableNotice, scheduledDate, courtOrder, courtId } = params;
 
   // Validate required parameters
@@ -64,7 +64,7 @@ export function removeCourtGridBooking(params: RemoveCourtGridBookingArgs): Resu
   }
 
   // Find and remove the booking with the specified courtOrder
-  const bookingIndex = courtDate.bookings.findIndex((b: any) => b.courtOrder === courtOrder);
+  const bookingIndex = courtDate.bookings.findIndex((b: Booking) => b.courtOrder === courtOrder);
 
   if (bookingIndex === -1) {
     return decorateResult({

@@ -6,10 +6,23 @@ import { modifiedVenueNotices, venueSnapshot } from './venueNotices';
 
 // constants
 import { COURT_IDS, TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { DISABLED } from '@Constants/extensionConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function enableCourts(params) {
+type EnableCourtsArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  /** enable every court; `courtIds` is then not required */
+  enableAll?: boolean;
+  courtIds?: string[];
+  /** enable only these dates of a court disabled by date */
+  dates?: string[];
+};
+
+export function enableCourts(params: EnableCourtsArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
   const paramsToCheck: { [key: string]: boolean }[] = [{ [TOURNAMENT_RECORDS]: true }];
   !params.enableAll && paramsToCheck.push({ [COURT_IDS]: true });

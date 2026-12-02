@@ -11,30 +11,21 @@
     "CallListenerArgs.payloads": "Subscription payloads are topic-shaped and provider-defined; the factory does not constrain what a subscriber receives.",
     "CallListenerArgs.notices": "Deprecated back-compat alias for payloads, slated for removal in a future major. Typing a field on its way out is wasted motion.",
     "HandleCaughtErrorArgs.params": "The arbitrary argument object of whichever engine method threw.",
-    "HandleCaughtErrorArgs.err": "A caught value. TypeScript types `catch` bindings as `unknown` or `any` by design and this is that value.",
-    "AddCourtsArgs.courtTimings": "Per-court timing overrides, indexed by court ordinal (addCourt.ts:166) and spread into a per-date availability object, so the shape is whatever the caller supplies. `addCourts` is a PUBLIC engine method (factoryEngineMethods.ts, venueGovernor/mutate.ts), so typing it would both invent a contract that was never authored and be a consumer-build break. An earlier reason here claimed the mocks surface was the only producer \u2014 that was wrong, and being public is the stronger argument for authoring the shape deliberately rather than inferring it."
+    "HandleCaughtErrorArgs.err": "A caught value. TypeScript types `catch` bindings as `unknown` or `any` by design and this is that value."
   },
   "methodParamReasons": {
     "validator": "A validator's input is by contract potentially invalid: the honest type is unknown, and the body reads it as a record without narrowing, so typing it means rewriting the body around runtime checks.",
     "catalogue": "Callers pass the catalogue's tie formats, which are untyped JSON; typing the key waits on the catalogue exporting typed tie formats.",
     "model": "The model type this key would take is narrower than the values the body reads (or the body reads a union without narrowing), so typing it means changing the model type or the body, not the parameter.",
-    "callerShape": "Two internal callers assemble this argument with different shapes and no declared type; typing it means declaring that row shape first.",
-    "openShape": "Caller-defined per-court overrides spread into the court availability; the same open shape as AddCourtsArgs.courtTimings.",
-    "dynamicRead": "The body copies the value attribute by attribute under names it reads at runtime; typed as a Partial of the record, each of those reads is an implicit any, so typing it means typing that attribute walk.",
     "unguarded": "Typed, the body would need a non-null assertion that no guard in the function supports: it reads an optional field of the record (or of a found element) as present on a path where nothing rules out its absence. Typing it honestly needs a runtime guard, which this types-only pass does not add.",
     "inPlaceSort": "The body sorts the array it is given in place, and scoreLine hands it a readonly array; typing the key means changing scoreLine or the body.",
     "undeclaredField": "The body reads excludeMatchUpStatuses, which RoundRobinTallyPolicy does not declare; typing the key means adding the field to the policy type."
   },
   "methodParams": {
     "addAdHocMatchUps.drawDefinition": "unguarded",
-    "addCourt.court": "dynamicRead",
-    "addCourts.courtTimings": "openShape",
     "analyzeDraws.tournamentRecord": "unguarded",
     "checkSetIsComplete.matchUpScoringFormat": "model",
     "checkSetIsComplete.set": "model",
-    "courtGridRows.courtsData": "callerShape",
-    "courtGridRows.minRowsCount": "callerShape",
-    "courtGridRows.scheduledDate": "callerShape",
     "generateScoreString.sets": "inPlaceSort",
     "getParticipantResults.tallyPolicy": "undeclaredField",
     "getProfileRounds.schedulingProfile": "unguarded",

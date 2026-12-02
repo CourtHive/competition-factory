@@ -13,14 +13,25 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { ErrorType, MISSING_VALUE, VENUE_EXISTS, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { Tournament, Venue } from '@Types/tournamentTypes';
 import { CONTEXT } from '@Constants/extensionConstants';
 import { ADD_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { ResultType } from '@Types/factoryTypes';
 
-export function addVenue(params): ResultType & { venue?: Venue } {
+type AddVenueParams = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  /** the venue to add; a `venueId` is minted when it has none */
+  venue: Omit<Venue, 'venueId'> & { venueId?: string };
+  /** stored on the venue as its CONTEXT extension */
+  context?: Record<string, unknown>;
+  disableNotice?: boolean;
+};
+
+export function addVenue(params: AddVenueParams): ResultType & { venue?: Venue } {
   const { disableNotice, venue, context } = params;
   if (typeof venue !== 'object') return { error: INVALID_VALUES };
   const tournamentRecords = resolveTournamentRecords(params);
@@ -54,7 +65,7 @@ export function addVenue(params): ResultType & { venue?: Venue } {
 }
 
 type AddVenueArgs = {
-  context?: { [key: string]: any };
+  context?: Record<string, unknown>;
   disableNotice?: boolean;
   tournamentRecord: Tournament;
   venue: Venue;
