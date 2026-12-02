@@ -93,19 +93,8 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
       ancestor.collectionDefinitions.map(({ collectionOrder }) => collectionOrder).join('|')
   );
 
-  const descendantCollectionDefinitions = Object.assign(
-    {},
-    ...(descendant?.collectionDefinitions ?? []).map((collectionDefinition) => ({
-      // a definition with no collectionId is keyed 'undefined' (recorded; runtime unchanged)
-      [collectionDefinition.collectionId as string]: collectionDefinition,
-    })),
-  );
-  const ancestorCollectionDefinitions = Object.assign(
-    {},
-    ...(ancestor?.collectionDefinitions ?? []).map((collectionDefinition) => ({
-      [collectionDefinition.collectionId]: collectionDefinition,
-    })),
-  );
+  const descendantCollectionDefinitions = keyCollectionDefinitions(descendant?.collectionDefinitions);
+  const ancestorCollectionDefinitions = keyCollectionDefinitions(ancestor?.collectionDefinitions);
 
   descendantDifferences.collectionIds = difference(
     Object.keys(descendantCollectionDefinitions),
@@ -174,6 +163,19 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
     different,
     invalid,
   };
+}
+
+/**
+ * Keys each collectionDefinition by its collectionId. A definition without one is keyed by its position,
+ * `collectionDefinitions[index]`, so distinct id-less collections are compared individually rather than merged.
+ */
+function keyCollectionDefinitions(collectionDefinitions?: ComparableTieFormat['collectionDefinitions']) {
+  return Object.fromEntries(
+    (collectionDefinitions ?? []).map((collectionDefinition, index) => [
+      collectionDefinition.collectionId ?? `collectionDefinitions[${index}]`,
+      collectionDefinition,
+    ]),
+  );
 }
 
 function getCollectionsValue(definitions): CollectionsValue {
