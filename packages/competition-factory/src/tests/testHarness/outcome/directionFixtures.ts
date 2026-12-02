@@ -13,7 +13,7 @@ import { setClock } from '@Tools/clock';
 import { expect } from 'vitest';
 
 // constants and types
-import type { DrawDefinition, Tournament, Structure, Event, Side } from '@Types/tournamentTypes';
+import type { DrawDefinition, Tournament, Structure, Event, Side, MatchUpStatusUnion } from '@Types/tournamentTypes';
 
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { LINEUPS } from '@Constants/extensionConstants';
@@ -66,7 +66,7 @@ export const walkover = (winningSide: 1 | 2) =>
   generateOutcomeFromScoreString({ matchUpStatus: WALKOVER, winningSide }).outcome;
 
 export const exited = (matchUpStatus: string, winningSide: 1 | 2) =>
-  generateOutcomeFromScoreString({ matchUpStatus, winningSide }).outcome;
+  generateOutcomeFromScoreString({ matchUpStatus: matchUpStatus as MatchUpStatusUnion, winningSide }).outcome;
 
 export const retired = (winningSide: 1 | 2) =>
   generateOutcomeFromScoreString({ scoreString: '6-1 2-0', matchUpStatus: RETIRED, winningSide }).outcome;

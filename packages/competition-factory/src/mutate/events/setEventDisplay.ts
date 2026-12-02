@@ -5,6 +5,7 @@ import { isObject, objShallowEqual } from '@Tools/objects';
 
 // constants and types
 import { MISSING_EVENT, MISSING_TOURNAMENT_RECORD, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
 import { Event, Tournament } from '@Types/tournamentTypes';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -15,7 +16,7 @@ type ScheduleDetails = {
   dates: string[]; // empty array should be fallback for date not found?
 };
 type DisplayAttributes = {
-  participantAttributes?: { [key: string]: any }; // attributeFilter template: true indicates display; false indicates excise from data
+  participantAttributes?: AttributeFilterTemplate; // attributeFilter template: true indicates display; false indicates excise from data
   scheduleDetails?: ScheduleDetails[];
   [key: string]: unknown; // for extensibility and 3rd party use
   theme?: string;
@@ -26,7 +27,7 @@ type DisplaySettings = {
     [key: string]: DisplayAttributes; // drawIds as keys
     default: DisplayAttributes;
   };
-  [key: string]: any; // for extensibility and 3rd party use
+  [key: string]: unknown; // for extensibility and 3rd party use
 };
 
 type SetEventDisplaySettings = {

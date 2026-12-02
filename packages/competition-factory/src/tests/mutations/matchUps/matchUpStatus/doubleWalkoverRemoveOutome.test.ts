@@ -195,7 +195,6 @@ test('Removing a scored outcome will remove a WALKOVER advanced participant from
   targetMatchUp = getTarget({ matchUps, roundNumber: 1, roundPosition: 2 });
   ({ outcome } = mocksEngine.generateOutcomeFromScoreString({
     winningSide: undefined,
-    score: undefined,
     matchUpStatus: TO_BE_PLAYED,
   }));
   tournamentEngine.setMatchUpStatus({
