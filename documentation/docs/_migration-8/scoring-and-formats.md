@@ -4,7 +4,7 @@
 
 #### matchUpFormatGovernor
 
-`matchUpFormatGovernor` and its root alias `matchUpFormatCode` are retired in 8.0.0: replace `matchUpFormatGovernor.` and `matchUpFormatCode.` with `tools.formats.`. Engine calls to the positional functions `aggregateDeciderSetNumber`, `finalSetGoverns`, `parse` and `stringify` return `ERR_METHOD_REMOVED`. `isValidMatchUpFormat` stays an engine method. [Format governor retirement](https://github.com/CourtHive/competition-factory/commit/07c067159c087493e2b9f9fc88894fc6fec89267).
+`matchUpFormatGovernor` and its root alias `matchUpFormatCode` are retired in 8.0.0: replace `matchUpFormatGovernor.` and `matchUpFormatCode.` with `tools.formats.`. Engine calls to the positional functions `aggregateDeciderSetNumber`, `finalSetGoverns`, `parse` and `stringify` return `ERR_METHOD_REMOVED`. `isValidMatchUpFormat` stays an engine method. [#6778](https://github.com/CourtHive/competition-factory/pull/6778/commits/07c067159c087493e2b9f9fc88894fc6fec89267).
 
 | Old call                                          | Replacement                               | Notes                                                                                                                          |
 | ------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
