@@ -5,7 +5,7 @@
 #### publishingGovernor
 
 `publishingGovernor.isEmbargoed` and `publishingGovernor.getRoundVisibilityState` left the publishing governor, its
-`query` namespace and `queryGovernor` in 8.0.0 ([`333a3c147`](https://github.com/CourtHive/competition-factory/commit/333a3c147fa21f8e476fb04fa445e5be2942274c)). Call `tools.publishing.isEmbargoed(detail, asOf)` and
+`query` namespace and `queryGovernor` in 8.0.0 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/333a3c147fa21f8e476fb04fa445e5be2942274c)). Call `tools.publishing.isEmbargoed(detail, asOf)` and
 `tools.publishing.getRoundVisibilityState(structureDetail, matchUps, asOf)` with the same positional arguments, and pass
 the read instant as `asOf`. An engine call to either name returns `ERR_METHOD_REMOVED`.
 

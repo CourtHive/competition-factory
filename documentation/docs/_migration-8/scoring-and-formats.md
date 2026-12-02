@@ -22,7 +22,7 @@ In [#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/94
 
 #### scoreGovernor
 
-The score governor's positional functions left the governor, and so every engine, in 8.0.0 ([`58fe7dfad`](https://github.com/CourtHive/competition-factory/commit/58fe7dfad7c1b3e16acb6fca8a9533eabbfa2e2c)). Call each on
+The score governor's positional functions left the governor, and so every engine, in 8.0.0 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/58fe7dfad7c1b3e16acb6fca8a9533eabbfa2e2c)). Call each on
 its `tools` home with the same positional arguments; `parseMatchUpFormat` and `stringifyMatchUpFormat` are the
 renamed `tools.formats.parse` and `tools.formats.stringify`. An engine call to any of these names (direct,
 `executionQueue`, `execute`, or on the standalone `matchUpEngine`) returns `ERR_METHOD_REMOVED` instead of answering,
