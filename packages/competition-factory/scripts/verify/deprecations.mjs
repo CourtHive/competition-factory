@@ -36,7 +36,6 @@ import {
   readStructure,
   resolvesPublicPath,
   UNTYPED,
-  UTILITIES_MESSAGE,
 } from '../lib/deprecations.mjs';
 import { PACKAGE_ROOT, REPO_ROOT } from '../lib/repoRoot.mjs';
 import { probe } from './deprecationsProbe.mjs';
@@ -270,7 +269,7 @@ declare const tournamentEngine: FactoryEngineTyped;
 declare const competitionEngine: FactoryEngineTyped;
 declare const tournamentEngineUntyped: FactoryEngine;
 declare const competitionEngineUntyped: FactoryEngine;
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, index$2 as utilities, globalState, matchUpActionConstants, getTournamentInfo, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, globalState, matchUpActionConstants, getTournamentInfo, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
 export type { EntryFee, CallListenerArgs, PositionActionsArgs, MatchUpActionsArgs, FactoryEngine, FactoryEngineTyped };
 `;
 
@@ -318,7 +317,7 @@ function selfTest() {
     'plan: engine targets',
     ['a', 'b', 'c'].every((n) => byAddress[`engine:${n}`]),
   );
-  expect('plan: utilities', byAddress['export:utilities']?.message === UTILITIES_MESSAGE);
+  expect('plan: no utilities target (removed in 8.0.0)', !byAddress['export:utilities']);
   expect(
     'plan: the untyped engines and FactoryEngine',
     UNTYPED.every((u) => byAddress[`${u.declaration ? 'declaration' : 'export'}:${u.name}`]?.message === u.message),

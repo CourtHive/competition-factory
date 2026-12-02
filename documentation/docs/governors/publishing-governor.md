@@ -2,6 +2,15 @@
 title: Publishing Governor
 ---
 
+:::warning Publishing predicates moved to tools in 8.0.0
+
+`isEmbargoed` and `getRoundVisibilityState` take positional arguments, so they left the publishing governor (and
+`queryGovernor`) in 8.0.0. Call `tools.publishing.isEmbargoed(detail, asOf)` and
+`tools.publishing.getRoundVisibilityState(structureDetail, matchUps, asOf)`; an engine call to either returns
+`ERR_METHOD_REMOVED`. See [publishingGovernor](/docs/migration-8.0.0#publishinggovernor).
+
+:::
+
 :::warning Governor API transition at 8.0.0
 
 Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
@@ -373,15 +382,17 @@ console.log(drawDetail?.structureDetails); // per-structure details, if any
 
 ## getRoundVisibilityState
 
+On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor and the engines no longer carry it).
 Computes per-round visibility state (hidden / embargoed) for a draw structure. Used by clients to determine which rounds should be visually hidden (beyond `roundLimit`) or marked as embargoed when rendering a draw.
 
 ```js
 const { publishState } = engine.getPublishState({ event });
 const structureDetail = publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId];
 
-const roundVisibility = publishingGovernor.getRoundVisibilityState(
+const roundVisibility = tools.publishing.getRoundVisibilityState(
   structureDetail,
   matchUps, // array of matchUp objects — only roundNumber is read
+  asOf, // the instant to judge embargoes against: a Date or ISO string
 );
 
 // roundVisibility is Record<number, { hidden?: boolean; embargoed?: boolean }> | undefined
@@ -399,6 +410,7 @@ if (roundVisibility) {
 | ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `structureDetail` | `PublishingDetail`           | Structure-level publishing detail from `getPublishState()`. Contains optional `roundLimit` and `scheduledRounds`. |
 | `matchUps`        | `{ roundNumber?: number }[]` | Array of matchUp objects for the structure. Only `roundNumber` is read to determine the maximum round.            |
+| `asOf`            | `Date \| string`             | The instant to judge a round's schedule embargo against.                                                          |
 
 **Returns:**
 
@@ -468,15 +480,17 @@ console.log(publishStatus.orderOfPlay?.published); // boolean
 
 ## isEmbargoed
 
-Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string in the future.
+On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor and the engines no longer carry it).
+Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string
+after `asOf`.
 
 ```js
-import { publishingGovernor } from 'competition-factory';
+import { tools } from 'competition-factory';
 
 const { publishState } = engine.getPublishState({ event });
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 
-if (publishingGovernor.isEmbargoed(drawDetail)) {
+if (tools.publishing.isEmbargoed(drawDetail, asOf)) {
   console.log('Draw is under embargo until', drawDetail.embargo);
 }
 
@@ -484,7 +498,7 @@ if (publishingGovernor.isEmbargoed(drawDetail)) {
 const roundDetail =
   publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId]?.scheduledRounds?.[roundNumber];
 
-if (publishingGovernor.isEmbargoed(roundDetail)) {
+if (tools.publishing.isEmbargoed(roundDetail, asOf)) {
   console.log('Round schedule is embargoed');
 }
 ```
@@ -494,8 +508,9 @@ if (publishingGovernor.isEmbargoed(roundDetail)) {
 | Parameter | Type                            | Description                                                       |
 | --------- | ------------------------------- | ----------------------------------------------------------------- |
 | `detail`  | `PublishingDetail \| undefined` | Any publishing detail object that may contain an `embargo` field. |
+| `asOf`    | `Date \| string`                | The instant to judge the embargo against.                         |
 
-**Returns:** `boolean` — `true` when `detail.embargo` is a valid ISO date string in the future.
+**Returns:** `boolean` — `true` when `detail.embargo` is a valid ISO date string after `asOf`.
 
 :::note
 Returns `false` for `undefined`, missing `embargo` field, or expired/invalid embargo dates. Validates ISO format before comparing.

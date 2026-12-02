@@ -4,8 +4,7 @@ export { factoryVersion as version } from './functions/global/factoryVersion';
 export * as governors from './assemblies/governors';
 export * from './assemblies/governors';
 
-// UTILITIES ------------------------------------------------------------
-export * as utilities from './assemblies/tools'; // deprecate
+// TOOLS ----------------------------------------------------------------
 export * as tools from './assemblies/tools';
 
 // GLOBAL STATE ---------------------------------------------------------

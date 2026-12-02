@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest';
 
 import * as governors from '@Assemblies/governors';
 import tournamentEngine from '@Engines/syncEngine';
+import { tools } from '../../index';
 
 // constants
+import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
 import { AD_HOC, LADDER, ROUND_ROBIN, SWISS } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -27,31 +29,46 @@ import { AD_HOC, LADDER, ROUND_ROBIN, SWISS } from '@Constants/drawDefinitionCon
  * because the guide names the functions in prose rather than in an import statement. So this suite
  * goes exclusively through the governors index and the engine, and fails exactly where a module-path
  * test stays green.
+ *
+ * 8.0.0: both are tools, reached as `tools.draws.isAdHocType` / `tools.draws.isLadder` from the package root. They left
+ * the draws governor, so an engine call names the removal instead of answering.
  */
 describe('drawType predicates are reachable through the package surface', () => {
-  test('isAdHocType and isLadder are exported from the governors index', () => {
-    expect(typeof governors.drawsGovernor.isAdHocType).toEqual('function');
-    expect(typeof governors.drawsGovernor.isLadder).toEqual('function');
+  const { isAdHocType, isLadder } = tools.draws;
+
+  test('isAdHocType and isLadder are exported from tools.draws, and from no governor', () => {
+    expect(typeof isAdHocType).toEqual('function');
+    expect(typeof isLadder).toEqual('function');
+    for (const receiver of [governors.drawsGovernor, governors.drawsGovernor.query, governors.queryGovernor]) {
+      expect(receiver).not.toHaveProperty('isAdHocType');
+      expect(receiver).not.toHaveProperty('isLadder');
+    }
   });
 
-  test('isAdHocType is reachable on the engine and includes LADDER', () => {
-    // The 7.0.0 claim, asserted against the engine rather than the module.
-    expect(tournamentEngine.isAdHocType({ drawType: LADDER })).toEqual(true);
-    expect(tournamentEngine.isAdHocType({ drawType: AD_HOC })).toEqual(true);
-    expect(tournamentEngine.isAdHocType({ drawType: SWISS })).toEqual(true);
-    expect(tournamentEngine.isAdHocType({ drawType: ROUND_ROBIN })).toEqual(false);
-    expect(tournamentEngine.isAdHocType({})).toEqual(false);
+  test('isAdHocType includes LADDER, given a drawType or { drawType }', () => {
+    // The 7.0.0 claim, asserted against the published tool rather than the module.
+    expect(isAdHocType({ drawType: LADDER })).toEqual(true);
+    expect(isAdHocType(AD_HOC)).toEqual(true);
+    expect(isAdHocType({ drawType: SWISS })).toEqual(true);
+    expect(isAdHocType({ drawType: ROUND_ROBIN })).toEqual(false);
+    expect(isAdHocType({})).toEqual(false);
   });
 
-  test('isLadder is reachable on the engine and narrower than isAdHocType', () => {
-    expect(tournamentEngine.isLadder({ drawType: LADDER })).toEqual(true);
+  test('isLadder is narrower than isAdHocType', () => {
+    expect(isLadder({ drawType: LADDER })).toEqual(true);
 
     // The distinction the migration guide tells consumers to make: a ladder's
     // positionAssignments are an ordered standing, an AD_HOC draw's are a roster.
     // A caller needing that difference must be able to ask for it.
-    expect(tournamentEngine.isLadder({ drawType: AD_HOC })).toEqual(false);
-    expect(tournamentEngine.isLadder({ drawType: SWISS })).toEqual(false);
-    expect(tournamentEngine.isLadder({})).toEqual(false);
+    expect(isLadder({ drawType: AD_HOC })).toEqual(false);
+    expect(isLadder(SWISS)).toEqual(false);
+    expect(isLadder({})).toEqual(false);
+  });
+
+  test('the engine names the removal', () => {
+    for (const method of ['isAdHocType', 'isLadder'] as const) {
+      expect(tournamentEngine[method]({ drawType: LADDER })).toMatchObject({ error: METHOD_REMOVED });
+    }
   });
 
   test('isAdHoc is a different question and is not a substitute', () => {

@@ -5,7 +5,7 @@
 import { generateAndPopulatePlayoffStructures } from '@Generators/drawDefinitions/generateAndPopulatePlayoffStructures';
 import { defined } from '@Tests/helpers/defined';
 import { generateVoluntaryConsolation } from '@Generators/drawDefinitions/drawTypes/generateVoluntaryConsolation';
-import { BLOCK_TYPES, type CourtRef } from '@Assemblies/governors/availabilityGovernor/types';
+import { BLOCK_TYPES, type CourtRef } from '@Assemblies/engines/availability';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
 import { getParticipantStats } from '@Query/participant/getParticipantStats';
 import mocksEngine from '@Assemblies/engines/mock';

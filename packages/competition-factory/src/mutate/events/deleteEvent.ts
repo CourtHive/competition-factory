@@ -91,10 +91,11 @@ export function deleteEvents(params: DeleteEventsArgs) {
       pairParticipantIds.filter((participantId) => !activePairParticipantIds.includes(participantId)),
     );
     removedParticipantIds.push(...particiapntIdsToRemove);
-    // a record without participants throws here (recorded; runtime unchanged)
-    tournamentRecord.participants = tournamentRecord.participants!.filter(
-      ({ participantId }) => !particiapntIdsToRemove.has(participantId),
-    );
+    if (tournamentRecord.participants) {
+      tournamentRecord.participants = tournamentRecord.participants.filter(
+        ({ participantId }) => !particiapntIdsToRemove.has(participantId),
+      );
+    }
   }
 
   // cleanup references to eventId in schedulingProfile extension

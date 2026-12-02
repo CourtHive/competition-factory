@@ -18,14 +18,12 @@ import {
   lightingEvaluator,
   maintenanceWindowEvaluator,
   matchWindowEvaluator,
-} from '@Assemblies/governors/availabilityGovernor/conflictEvaluators';
-import {
   BLOCK_TYPES,
   type Block,
   type BlockMutation,
   type EngineConfig,
   type EngineContext,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // Test Fixtures

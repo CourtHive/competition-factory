@@ -1,14 +1,23 @@
 ---
-title: Availability Governor
+title: Availability Tools
 ---
 
 ```js
 import { availability } from 'competition-factory';
 ```
 
-The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations
-listed below. In 8.0.0, call these helpers directly with their existing arguments. See the
+:::info 8.0.0
+
+`availabilityGovernor` is retired in 8.0.0. The standalone `availability` export is the single availability surface:
+the scheduling functions, the built-in conflict evaluators (`defaultEvaluators` and each evaluator), the evaluator
+registry, the bridge operations and the types. Replace `availabilityGovernor.` with `availability.`. An engine call to
+one of the former governor routes returns `ERR_METHOD_REMOVED`. See the
 [availability governor migration table](/docs/migration-8.0.0#availabilitygovernor).
+
+:::
+
+The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations
+listed below. Call them directly with their positional arguments, not through an engine.
 
 Court availability works in the **inverted paradigm**: a court is available unless a block says otherwise, and
 overlapping blocks resolve to non-overlapping segments by type precedence. See

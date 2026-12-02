@@ -282,8 +282,9 @@ export function scaledTeamAssignment({
       relevantTeam.individualParticipantIds = [];
     }
   } else {
-    // holds the team participants themselves, not their individuals' ids, so nothing is filtered (recorded)
-    const preAssignedParticipantIds = new Set<unknown>(relevantTeams.flat());
+    const preAssignedParticipantIds = new Set<string>(
+      relevantTeams.flatMap((relevantTeam) => relevantTeam.individualParticipantIds ?? []),
+    );
 
     if (individualParticipantIds?.length) {
       participantIdsToAssign = participantIdsToAssign.filter(

@@ -1333,7 +1333,6 @@ autoSeeding
 automatedPlayoffPositioning
 automatedPositioning
 availability
-availabilityGovernor
 bandFromBoundaries
 blockDurationEvaluator
 bookingTypeConstants
@@ -1784,7 +1783,6 @@ getWinner
 globalLog
 globalState
 governors
-governors/availabilityGovernor
 governors/competitionGovernor
 governors/drawsGovernor
 governors/entriesGovernor
@@ -1941,7 +1939,6 @@ overlappingRange
 parse
 parseCSV
 parseMCPPoint
-parseMatchUpFormat
 parseScoreString
 participantConstants
 participantGovernor
@@ -2208,7 +2205,6 @@ sortBlocksByStart
 sortEdges
 sortingConstants
 stringify
-stringifyMatchUpFormat
 structureRow
 structureSort
 subSort
@@ -2269,7 +2265,6 @@ updatePracticeRegistration
 updateProposal
 updateScheduleScenario
 updateTieMatchUpScore
-utilities
 validMatchUp
 validMatchUpStatuses
 validMatchUps
