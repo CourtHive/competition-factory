@@ -84,8 +84,10 @@ export type TournamentPublishState = {
     eventIds?: string[];
   };
   info?: PublishingDetail & { eventIds?: string[] };
-  participants?: PublishingDetail;
-  [key: string]: unknown;
+  /** `columns`: the caller's own participant-list display settings, stored as given */
+  participants?: PublishingDetail & { columns?: unknown };
+  /** the language the published views are in (`publishOrderOfPlay`, `publishParticipants`) */
+  language?: string;
 };
 
 /** One structure as listed by `getTournamentInfo({ withStructureDetails: true })`; undefined values are removed. */

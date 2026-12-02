@@ -298,10 +298,11 @@ function getPubStatus({ event, status }: { event: Event; status: string }): any 
     }
   }
 
-  const drawDetailPublishedIds =
-    drawDetails &&
+  // `0` when drawDetails has no keys, which reads like undefined below
+  const drawDetailPublishedIds = (drawDetails &&
     Object.keys(drawDetails).length &&
-    Object.keys(drawDetails).filter((drawId) => getDrawPublishStatus({ drawDetails, drawId, ignoreEmbargo: true }));
+    Object.keys(drawDetails).filter((drawId) => getDrawPublishStatus({ drawDetails, drawId, ignoreEmbargo: true }))) as
+    string[] | undefined;
 
   const publishedDrawIds = drawDetailPublishedIds?.length ? drawDetailPublishedIds : (eventPubStatus.drawIds ?? []);
 

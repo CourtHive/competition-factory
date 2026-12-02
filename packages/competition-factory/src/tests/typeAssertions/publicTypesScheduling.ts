@@ -1,17 +1,22 @@
 /** Compiler assertions for the 8.0.0 scheduling, venue and publishing types that were `any`; imported by nothing. */
 import type { EventMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getEventMatchUpFormatTiming';
-import type { SchedulingCategoryTimes, SchedulingRecoveryTimes, ScheduleTimesResult } from '@Types/factoryTypes';
 import type { SchedulingProfileIssue } from '@Query/matchUps/scheduling/getSchedulingProfileIssues';
 import type { VirtualCourt, VirtualCourtBooking } from '@Helpers/scheduling/generateVirtualCourts';
 import type { ScheduleItemsWarning } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import type { ProfileRoundReference } from '@Query/matchUps/scheduling/getProfileRounds';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
+import type { ScheduleRow, TournamentPublishState } from '@Types/viewTypes';
 import type { ScheduleRound } from '@Query/matchUps/scheduling/getRounds';
 import type { CourtGridRow } from '@Helpers/scheduling/courtGridRows';
 import type { VenueReport } from '@Query/venues/venuesReport';
 import type { DailyLimits } from '@Types/dailyLimitTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { ScheduleRow } from '@Types/viewTypes';
+import type {
+  EventPublishStatus,
+  SchedulingCategoryTimes,
+  SchedulingRecoveryTimes,
+  ScheduleTimesResult,
+} from '@Types/factoryTypes';
 import type {
   Availability,
   Booking,
@@ -86,4 +91,15 @@ export type SchedulingMutationTypes = [
   Assert<Equal<Param<'modifyPersonRequests', 'personId'>, string | undefined>>,
   Assert<Equal<Payload<'getMatchUpScheduleDetails', 'schedule'>, HydratedMatchUpSchedule>>,
   Assert<Equal<Payload<'getMatchUpDependencies', 'sourceMatchUpIds'>, { [matchUpId: string]: string[] }>>,
+];
+
+// 8.0.0: publishing the order of play, participants and tournament information
+export type PublishingTypes = [
+  Assert<Equal<Param<'publishOrderOfPlay', 'dateEmbargoes'>, { [scheduledDate: string]: string } | null | undefined>>,
+  Assert<Equal<Param<'publishParticipants', 'columns'>, unknown>>,
+  Assert<Equal<Param<'publishTournamentInfo', 'eventIds'>, string[] | undefined>>,
+  Assert<Equal<Param<'unPublishOrderOfPlay', 'status'>, string | undefined>>,
+  Assert<Equal<Param<'getTournamentPublishStatus', 'status'>, string | undefined>>,
+  Assert<Equal<ReturnType<FactoryEngineTyped['getEventPublishStatus']>, EventPublishStatus | undefined>>,
+  Assert<Equal<TournamentPublishState['language'], string | undefined>>,
 ];

@@ -6,8 +6,15 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import type { TournamentPublishState } from '@Types/viewTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
-export function getTournamentPublishStatus(params) {
+type GetTournamentPublishStatusArgs = {
+  tournamentRecord: Tournament;
+  /** the publish status read (default PUBLIC) */
+  status?: string;
+};
+
+export function getTournamentPublishStatus(params: GetTournamentPublishStatusArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [TOURNAMENT_RECORD]: true }]);
   if (paramsCheck.error) return paramsCheck;
 

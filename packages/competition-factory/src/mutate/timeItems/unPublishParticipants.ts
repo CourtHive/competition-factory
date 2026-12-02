@@ -8,10 +8,21 @@ import { addTimeItem } from './addTimeItem';
 import { MISSING_TOURNAMENT_RECORD, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { UNPUBLISH_PARTICIPANTS } from '@Constants/topicConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { TournamentPublishState } from '@Types/viewTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
+import { SUCCESS } from '@Constants/resultConstants';
 
-export function unPublishParticipants(params) {
+type UnPublishParticipantsArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+};
+
+export function unPublishParticipants(params: UnPublishParticipantsArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };

@@ -610,7 +610,20 @@ export type EventPublishStatus = {
     draws?: { [drawId: string]: { scheduleDetails?: PublishedScheduleDetail[]; [key: string]: unknown } };
     [key: string]: unknown;
   };
+  /** the published seeding (`publishEventSeeding`) */
+  seeding?: EventPublishedSeeding;
   [key: string]: unknown;
+};
+
+/**
+ * `EventPublishStatus.seeding`. publishEventSeeding stores `seedingScaleNames` keyed like `stageSeedingScaleNames`;
+ * unPublishEventSeeding reads it as a list of scale names, so either may be found.
+ */
+export type EventPublishedSeeding = {
+  published?: boolean;
+  drawIds?: string[];
+  seedingScaleNames?: { [key: string]: string } | string[];
+  stageSeedingScaleNames?: { [stage: string]: string };
 };
 
 /** Which schedule attributes a published view shows (`true`) or excises (`false`), on the dates given (all dates when none). */
