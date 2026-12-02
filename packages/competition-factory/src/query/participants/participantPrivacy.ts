@@ -30,7 +30,8 @@ export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefiniti
 export function applyParticipantPrivacy<T = any>(params: { participants?: T[]; template?: any }): T[] | undefined {
   const { participants, template } = params;
   if (!template || !participants?.length) return participants;
-  return participants.map((source) => attributeFilter({ source, template }));
+  // a template may remove attributes; the emission boundary keeps the caller's element type
+  return participants.map((source) => attributeFilter({ source, template }) as T);
 }
 
 /**

@@ -1,11 +1,11 @@
 import { canPreFilter, getMissingParticipantIds, getPreFilteredParticipants } from './getPreFilteredParticipants';
+import { attributeFilter, type AttributeFilterArgs } from '@Tools/attributeFilter';
 import { plainParticipantMap } from './getParticipantMap';
 import { getParticipantEntries } from '@Query/participants/getParticipantEntries';
 import { filterParticipants } from '@Query/participants/filterParticipants';
 import { getParticipantMap } from '@Query/participants/getParticipantMap';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { attributeFilter } from '@Tools/attributeFilter';
 import { isObject } from '@Tools/objects';
 import {
   applyParticipantPrivacyToMap,
@@ -29,6 +29,9 @@ import {
   MatchUpFilters,
   MappedParticipant,
 } from '@Types/factoryTypes';
+
+/** the privacy-filter arguments; a short name keeps the filtering line, and so the emitted JavaScript, as it was */
+type F = AttributeFilterArgs<HydratedParticipant>;
 
 type GetParticipantsArgs = {
   withIndividualParticipants?: boolean | { [key: string]: any };
@@ -213,14 +216,15 @@ export function getParticipants(params: GetParticipantsArgs): {
       for (const individualParticipantId of participant.individualParticipantIds ?? []) {
         participant.individualParticipants ??= [];
         const source = ppMap.get(String(individualParticipantId));
-        const individualParticipant = template ? attributeFilter({ template, source }) : source;
-        participant.individualParticipants.push(individualParticipant);
+        const individualParticipant = template ? attributeFilter({ template, source } as F) : source;
+        // a privacy template may remove attributes; the participant queries still emit a HydratedParticipant
+        participant.individualParticipants.push(individualParticipant as HydratedParticipant);
       }
     }
   }
 
   const policyFiltered: HydratedParticipant[] = template
-    ? filteredParticipants.map((source) => attributeFilter({ source, template }))
+    ? filteredParticipants.map((source) => attributeFilter({ source, template }) as HydratedParticipant)
     : filteredParticipants;
 
   // UNCONDITIONAL, and deliberately outside the policy branch above (D-PRIV). A presence attester can
