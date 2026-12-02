@@ -2,8 +2,8 @@ import { definedAttributes } from '@Tools/definedAttributes';
 
 // constants and types
 import { INVALID_VALUES, MISSING_STRUCTURE_ID } from '@Constants/errorConditionConstants';
-import { DRAW, POSITION, WINNER } from '@Constants/drawDefinitionConstants';
 import { LinkTypeUnion, PendingQualifyingDrawLink } from '@Types/tournamentTypes';
+import { DRAW, POSITION, WINNER } from '@Constants/drawDefinitionConstants';
 
 type GenerateQualifyingLinkArgs = {
   qualifyingPositions?: number;
