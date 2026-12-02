@@ -22,7 +22,7 @@ import {
   type ConflictEvaluator,
   type CourtRef,
   type EngineEvent,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // constants
 import { PRACTICE, MAINTENANCE, BLOCKED, DRYING, CLOSED } from '@Constants/bookingTypeConstants';

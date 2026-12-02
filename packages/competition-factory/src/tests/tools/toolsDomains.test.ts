@@ -148,6 +148,10 @@ describe('tools.formats', () => {
     expect(governors).not.toHaveProperty('matchUpFormatGovernor');
   });
 
+  it('leaves availability on its own export: the availability governor is retired', () => {
+    expect(governors).not.toHaveProperty('availabilityGovernor');
+  });
+
   it('parses and stringifies a format code', () => {
     const code = 'SET3-S:6/TB7-F:TB10';
     expect(tools.formats.stringify(tools.formats.parse(code))).toEqual(code);

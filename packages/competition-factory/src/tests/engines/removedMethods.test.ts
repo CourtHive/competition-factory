@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
+import { REMOVED_AVAILABILITY_METHODS } from '@Global/state/methodRemoved';
 
 /**
  * A NAME REMOVED IN 8.0.0 IS TOLD SO. The outcome pipeline selector (one pipeline in 8.0.0) and `setMatchUpState` (a
@@ -388,12 +389,32 @@ describe('the sync engine', () => {
   it.each(retiredAvailabilityMethods)(
     'keeps %s on standalone availability and refuses it on an unloaded engine',
     (method) => {
-      expect(governors.availabilityGovernor).not.toHaveProperty(method);
       expect(typeof availability[method]).toBe('function');
       tournamentEngine.reset();
       expect(tournamentEngine[method]({})).toMatchObject(removal(method));
     },
   );
+
+  it('retires the availability governor: no governor carries its names, and every engine still refuses them', async () => {
+    expect(governors).not.toHaveProperty('availabilityGovernor');
+    expect([...REMOVED_AVAILABILITY_METHODS].sort()).toEqual([...retiredAvailabilityMethods].sort());
+    const holders = Object.entries(governors)
+      .filter(([, governor]) => !!governor && typeof governor === 'object')
+      .filter(([, governor]) => retiredAvailabilityMethods.some((method) => method in governor))
+      .map(([governorName]) => governorName);
+    expect(holders).toEqual([]);
+    // a bare engine, which imports no governor, refuses each name directly, by name and in a queue
+    const bare = createAsyncEngine(true);
+    const governed = createAsyncEngine(true);
+    governed.importMethods(governors, true, 1);
+    for (const engine of [bare, governed]) {
+      for (const method of retiredAvailabilityMethods) {
+        expect(await engine[method]({})).toMatchObject(removal(method));
+        expect(await engine.execute({ method, params: {} })).toMatchObject(removal(method));
+        expect(await engine.executionQueue([{ method, params: {} }])).toMatchObject(removal(method));
+      }
+    }
+  });
 
   it.each(retiredDrawMethods)('omits %s from the retired draw governor placements', (method) => {
     for (const receiver of [

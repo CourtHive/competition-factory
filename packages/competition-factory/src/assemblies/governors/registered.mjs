@@ -6,7 +6,6 @@ import {
   retiredVenueRoutes,
 } from './retiredAdministrationRoutes.ts';
 import { retiredOfficiatingRoutes, retiredSanctioningRoutes } from './retiredSpecialistRoutes.ts';
-import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
 import { participantRetirements } from './participantGovernor/retiredMethods.ts';
 import { scoreRetirements } from './scoreGovernor/retiredMethods.ts';
 import { publishingRetirements } from './publishingGovernor/retiredMethods.ts';
@@ -70,10 +69,6 @@ export const tieFormatGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
 export const tournamentGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.tournamentGovernor,
   retiredTournamentRoutes,
-);
-export const availabilityGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
-  namespaces.availabilityGovernor,
-  retiredAvailabilityMethods,
 );
 export const officiatingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.officiatingGovernor,

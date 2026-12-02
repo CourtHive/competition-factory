@@ -1,4 +1,4 @@
-import { BLOCK_TYPES, type CourtRef } from '@Assemblies/governors/availabilityGovernor/types';
+import { BLOCK_TYPES, type CourtRef } from '@Assemblies/engines/availability';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 

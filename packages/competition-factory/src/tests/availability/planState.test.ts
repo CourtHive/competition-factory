@@ -11,9 +11,8 @@
  * - Snapshot: plans survive simulateBlocks()
  */
 
-import { computePlanItemId, type PlanItem } from '@Assemblies/governors/availabilityGovernor/planState';
+import { computePlanItemId, type PlanItem, type EngineEvent } from '@Assemblies/engines/availability';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
-import type { EngineEvent } from '@Assemblies/governors/availabilityGovernor/types';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 // constants

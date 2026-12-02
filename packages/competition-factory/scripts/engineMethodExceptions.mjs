@@ -1,7 +1,5 @@
 // Build-time classifications for methods without an explicit governor namespace.
 export const UNSPLIT = {
-  // availability arithmetic over the blocks and rails it is handed; one method writes a record
-  availabilityGovernor: { mutation: ['applyAvailabilityToTournamentRecord'], query: '*' },
   generationGovernor: { generate: '*' },
   queryGovernor: { query: '*' },
   reportGovernor: { query: '*' },
