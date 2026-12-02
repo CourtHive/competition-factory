@@ -3,7 +3,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, test } from 'vitest';
 
 // constants
-import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 import { WTN } from '@Constants/ratingConstants';
 
@@ -290,8 +290,10 @@ test('getPredictiveAccuracy with bad exclusionRule logs error', () => {
     scaleName: WTN,
   });
   expect(result.success).toBe(true);
-  // Should have error in accuracy
-  expect(result.accuracy.error).toBeDefined();
+  // the accuracy's error is the factory's ErrorType, carrying the reason as its info: until 8.0.0 it was a nested
+  // `{ info, error: MISSING_VALUE }`
+  expect(result.accuracy.error).toEqual({ ...MISSING_VALUE, info: 'exclusionRule requires valueAccessor and range' });
+  expect(result.accuracy.error.code).toEqual(MISSING_VALUE.code);
 });
 
 test('getPredictiveAccuracy with empty matchUps array', () => {
