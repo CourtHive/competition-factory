@@ -185,7 +185,9 @@ a write leaves and not only where a test happens to read it. After each call the
 observable: what the call returned, the score, the timeline's shape, the servers, the undo and redo depths and the
 players on court, or the refusal's message. A call that replaces the instance's state (`setState`,
 `loadSupplementaryState`, `reset`) reopens its session at the next routed call. Only the outermost call on an instance
-is routed. A scoring request carries `protocolVersion` and its answer is checked as any other.
+is routed. A scoring request carries `protocolVersion`, and its answer is checked as a tournament call's is: before the
+instance runs the call. An answer refused for its version, or a `failure`, throws and leaves the instance's state as it
+was.
 
 ```json title="scoring request"
 {

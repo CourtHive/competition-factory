@@ -261,4 +261,36 @@ describe('a scoring-session call', () => {
     // restored: the class runs on its own again
     expect(() => new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' }).addPoint({ winner: 0 })).not.toThrow();
   });
+
+  it.each([
+    ['states no version', {}, PROTOCOL_VERSION_MISSING],
+    ['states another', { protocolVersion: BACKEND_PROTOCOL_VERSION + 1 }, PROTOCOL_VERSION_MISMATCH],
+    [
+      'is a refusal',
+      { protocolVersion: BACKEND_PROTOCOL_VERSION, failure: 'refused', code: PROTOCOL_VERSION_MISMATCH },
+      PROTOCOL_VERSION_MISMATCH,
+    ],
+  ])('refuses an answer that %s before the instance runs the call, leaving its state untouched', (_, answer, code) => {
+    // points scored before routing: the state a refused call must leave exactly as it was
+    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
+    for (const winner of [0, 1, 0] as const) engine.addPoint({ winner });
+    const before = structuredClone(engine.getState());
+    const asked: string[] = [];
+    const restore = routeScoringEngine({
+      bridge: { call: (request: any) => (asked.push(request.method), answer) },
+      methods: ['addPoint', 'undo'],
+      counted: () => undefined,
+    });
+    try {
+      // each checked on its own: an undo run after a point would put the state back and hide both
+      expect(codeOf(() => engine.addPoint({ winner: 1 }))).toEqual(code);
+      expect(engine.getState()).toEqual(before);
+      expect(codeOf(() => engine.undo())).toEqual(code);
+      expect(engine.getState()).toEqual(before);
+    } finally {
+      restore();
+    }
+    expect(asked).toEqual(['addPoint', 'undo']);
+    expect(engine.getState()).toEqual(before);
+  });
 });

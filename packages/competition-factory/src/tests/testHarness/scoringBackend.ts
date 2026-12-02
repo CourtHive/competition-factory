@@ -19,7 +19,8 @@ import fs from 'node:fs';
  * session at the next routed call.
  *
  * Only the outermost call on an instance is routed: a method another method calls is part of that call. Every request
- * carries the protocol's version and every answer is checked against it (backendProtocol.ts); a refused answer throws.
+ * carries the protocol's version and every answer is checked against it (backendProtocol.ts) before the instance runs
+ * the call; a refused answer throws and leaves the instance as it was.
  * Returns a function that puts the class's methods back.
  */
 type Bridge = { call: (request: unknown) => any };
@@ -139,6 +140,18 @@ export function routeScoringEngine({
         };
       }
 
+      // asked and checked first, as a tournament call is: an answer refused for its version throws before this
+      // instance runs the call, so its state is untouched, and a session that never opened is opened again next time
+      const request = versioned({ session, create, method: name, params, clock: new Date().toISOString() });
+      let answer: any;
+      try {
+        answer = checkAnswer(bridge.call(request), `scoring ${name}`);
+      } catch (error) {
+        if (create) sessions.delete(this);
+        throw error;
+      }
+      counted(name);
+
       depth += 1;
       let returned: unknown;
       let refused: unknown;
@@ -150,9 +163,6 @@ export function routeScoringEngine({
         depth -= 1;
       }
 
-      const request = versioned({ session, create, method: name, params, clock: new Date().toISOString() });
-      counted(name);
-      const answer = checkAnswer(bridge.call(request), `scoring ${name}`);
       const ours = comparable(
         name,
         refused
