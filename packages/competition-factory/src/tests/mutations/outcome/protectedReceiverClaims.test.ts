@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -93,7 +94,7 @@ const oneFailures: [string, (ctx: Input) => void][] = [
     'a qualifier on the free linked assignment',
     ({ args }) => {
       const structure = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
-      structure.positionAssignments!.find((a) => a.drawPosition === 6)!.qualifier = true;
+      positionAssignmentsOf(structure)!.find((a) => a.drawPosition === 6)!.qualifier = true;
     },
   ],
   [
@@ -148,7 +149,7 @@ it('leaves a protected placement untouched when the participant assignment no lo
     const source = at('Main', 1, 4);
     const winner = source.sides!.find((side) => side.sideNumber === args.request.winningSide)!;
     const structure = args.drawDefinition.structures!.find((s) => s.structureId === source.structureId)!;
-    const assigned = structure.positionAssignments!.find((a) => a.drawPosition === winner.drawPosition)!;
+    const assigned = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === winner.drawPosition)!;
     expect(assigned.participantId).toBe(winner.participantId);
     assigned.participantId = 'someone-else';
   }));

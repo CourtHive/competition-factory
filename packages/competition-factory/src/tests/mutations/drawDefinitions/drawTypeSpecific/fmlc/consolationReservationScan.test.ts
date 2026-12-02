@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { CONSOLATION_RESERVATION_MISMATCH, getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { checkMergeConsistency } from '@Query/participants/individualMerge/integrity';
 import { getEventInconsistencies } from '@Query/event/getEventInconsistencies';
@@ -68,7 +69,7 @@ function reservedDraw() {
   score(drawId, 'Main|1|2', played);
   const drawDefinition = stored(drawId);
   const consolation = drawDefinition.structures?.find((structure) => structure.structureName === 'Consolation');
-  const reservation = consolation?.positionAssignments?.find((assignment) => assignment.byeFromPropagation);
+  const reservation = positionAssignmentsOf(consolation)?.find((assignment) => assignment.byeFromPropagation);
   expect(reservation?.bye).toEqual(true);
   return { drawId, drawDefinition, consolation, reservation, feeding: at(drawId, 'Main|2|1') };
 }
@@ -78,7 +79,7 @@ function withStaleReservation(drawDefinition: DrawDefinition, drawId: string) {
   const edited = makeDeepCopy(drawDefinition);
   const main = edited.structures?.find((structure) => structure.structureName === 'Main');
   const matchUpId = at(drawId, 'Main|1|1').matchUpId;
-  const matchUp = main?.matchUps?.find((candidate) => candidate.matchUpId === matchUpId);
+  const matchUp = matchUpsOf(main)?.find((candidate) => candidate.matchUpId === matchUpId);
   if (!matchUp) throw new Error('Main|1|1 not found');
   matchUp.matchUpStatus = WALKOVER;
   matchUp.score = {};
@@ -89,7 +90,7 @@ function withStaleReservation(drawDefinition: DrawDefinition, drawId: string) {
 function withMissingReservation(drawDefinition: DrawDefinition) {
   const edited = makeDeepCopy(drawDefinition);
   const consolation = edited.structures?.find((structure) => structure.structureName === 'Consolation');
-  const reservation = consolation?.positionAssignments?.find((assignment) => assignment.byeFromPropagation);
+  const reservation = positionAssignmentsOf(consolation)?.find((assignment) => assignment.byeFromPropagation);
   if (!reservation) throw new Error('reservation not found');
   delete reservation.bye;
   delete reservation.byeFromPropagation;
@@ -175,7 +176,7 @@ describe('not reported', () => {
       expect(findingsOf(drawDefinition)).toEqual([]);
       reservationCounts.push(
         (drawDefinition.structures ?? [])
-          .flatMap((structure) => structure.positionAssignments ?? [])
+          .flatMap((structure) => positionAssignmentsOf(structure) ?? [])
           .filter((assignment) => assignment.byeFromPropagation).length,
       );
     }

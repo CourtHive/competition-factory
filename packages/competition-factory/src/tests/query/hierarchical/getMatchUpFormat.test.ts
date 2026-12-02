@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -246,10 +247,12 @@ describe('getMatchUpFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 

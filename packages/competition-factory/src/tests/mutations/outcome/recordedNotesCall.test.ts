@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
@@ -105,7 +106,7 @@ describe('notes that are not data', () => {
     testing: true,
   });
   const noted = (record = storedRecord()) =>
-    (record.events?.[0].drawDefinitions?.[0].structures?.[0].matchUps ?? []).find((matchUp) => matchUp.notes);
+    (matchUpsOf(record.events?.[0].drawDefinitions?.[0].structures?.[0]) ?? []).find((matchUp) => matchUp.notes);
 
   it('a notes object holding functions is recorded whole, and the stored matchUp holds the very object v1 stores', () => {
     const notes = handed();

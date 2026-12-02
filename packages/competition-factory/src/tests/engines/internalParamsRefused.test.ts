@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { INTERNAL_PARAMS } from '@Constants/internalParamsConstants';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { defined } from '@Tests/helpers/defined';
@@ -87,7 +88,7 @@ describe('a BYE placement through the public call writes nothing when refused', 
       structure,
       matchUpsMap: getMatchUpsMap({ drawDefinition: draw }),
       inContextDrawMatchUps: tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps,
-      loserMatchUp: defined(structure.matchUps, 'matchUps')[0],
+      loserMatchUp: defined(matchUpsOf(structure), 'matchUps')[0],
       byeFromPropagation: true,
       drawPositionsInactive: true,
       activityAsked: true,

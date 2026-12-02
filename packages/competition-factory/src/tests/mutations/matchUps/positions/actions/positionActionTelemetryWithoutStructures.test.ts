@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
@@ -21,7 +22,7 @@ it('records position action telemetry on a draw definition that has no structure
   const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
   const { drawPosition } = defined(
-    defined(structure.positionAssignments, 'positionAssignments').find(
+    defined(positionAssignmentsOf(structure), 'positionAssignments').find(
       ({ participantId, bye }) => !participantId && !bye,
     ),
     'open position',

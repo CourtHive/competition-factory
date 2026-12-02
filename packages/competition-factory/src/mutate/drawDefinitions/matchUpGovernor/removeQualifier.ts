@@ -8,7 +8,7 @@ import { findStructure } from '@Acquire/findStructure';
 // constants and types
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DRAW } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -60,7 +60,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
           positionAssignment.participantId = undefined;
 
           // update positionAssignments on structure
-          if (structure?.positionAssignments) {
+          if (structure && structure.structureType !== CONTAINER && structure.positionAssignments) {
             structure.positionAssignments = positionAssignments;
           } else if (structuresOf(structure)) {
             const assignmentMap = Object.assign(

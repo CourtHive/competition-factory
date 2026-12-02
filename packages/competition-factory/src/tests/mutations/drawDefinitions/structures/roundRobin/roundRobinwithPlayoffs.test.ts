@@ -1,3 +1,5 @@
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
+import { structuresOf, matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { defined } from '@Tests/helpers/defined';
 import { allPlayoffPositionsFilled, isCompletedStructure } from '@Query/drawDefinition/structureActions';
@@ -50,7 +52,7 @@ it('can generate Round Robins 32 with playoffs', () => {
   const { structures: playoffStructures, links } = result;
   const mainStructure = playoffStructures?.shift();
   expect(mainStructure?.stage).toEqual(MAIN);
-  expect(mainStructure?.structures?.length).toEqual(8);
+  expect(structuresOf(mainStructure)?.length).toEqual(8);
 
   expect(playoffStructures?.length).toEqual(2);
   expect(playoffStructures?.[0].structureName).toEqual(goldFlight);
@@ -58,17 +60,17 @@ it('can generate Round Robins 32 with playoffs', () => {
 
   expect(playoffStructures?.[0].stage).toEqual(PLAY_OFF);
   expect(playoffStructures?.[0].finishingPosition).toEqual(ROUND_OUTCOME);
-  expect(playoffStructures?.[0].matchUps?.length).toEqual(7);
-  expect(playoffStructures?.[0].matchUps?.[0].finishingRound).toEqual(3);
+  expect(matchUpsOf(playoffStructures?.[0])?.length).toEqual(7);
+  expect(matchUpsOf(playoffStructures?.[0])?.[0].finishingRound).toEqual(3);
 
   expect(links?.length).toEqual(2);
   expect(links?.[0].linkType).toEqual(POSITION);
-  expect(links?.[0].source.finishingPositions).toMatchObject([1]);
+  expect(finishingPositionsOf(links?.[0].source)).toMatchObject([1]);
   expect(links?.[0].target.roundNumber).toEqual(1);
   expect(links?.[0].target.feedProfile).toEqual(DRAW);
 
   expect(links?.[1].linkType).toEqual(POSITION);
-  expect(links?.[1].source.finishingPositions).toMatchObject([2]);
+  expect(finishingPositionsOf(links?.[1].source)).toMatchObject([2]);
   expect(links?.[1].target.roundNumber).toEqual(1);
   expect(links?.[1].target.feedProfile).toEqual(DRAW);
 });
@@ -92,7 +94,7 @@ it('can generate Round Robins 16 with playoffs', () => {
   const { structures: playoffStructures, links } = result;
   const mainStructure = playoffStructures?.shift();
   expect(mainStructure?.stage).toEqual(MAIN);
-  expect(mainStructure?.structures?.length).toEqual(4);
+  expect(structuresOf(mainStructure)?.length).toEqual(4);
 
   expect(playoffStructures?.length).toEqual(2);
   expect(playoffStructures?.[0].structureName).toEqual(goldFlight);
@@ -100,17 +102,17 @@ it('can generate Round Robins 16 with playoffs', () => {
 
   expect(playoffStructures?.[0].stage).toEqual(PLAY_OFF);
   expect(playoffStructures?.[0].finishingPosition).toEqual(ROUND_OUTCOME);
-  expect(playoffStructures?.[0].matchUps?.length).toEqual(3);
-  expect(playoffStructures?.[0].matchUps?.[0].finishingRound).toEqual(2);
+  expect(matchUpsOf(playoffStructures?.[0])?.length).toEqual(3);
+  expect(matchUpsOf(playoffStructures?.[0])?.[0].finishingRound).toEqual(2);
 
   expect(links?.length).toEqual(2);
   expect(links?.[0].linkType).toEqual(POSITION);
-  expect(links?.[0].source.finishingPositions).toMatchObject([1]);
+  expect(finishingPositionsOf(links?.[0].source)).toMatchObject([1]);
   expect(links?.[0].target.roundNumber).toEqual(1);
   expect(links?.[0].target.feedProfile).toEqual(DRAW);
 
   expect(links?.[1].linkType).toEqual(POSITION);
-  expect(links?.[1].source.finishingPositions).toMatchObject([2]);
+  expect(finishingPositionsOf(links?.[1].source)).toMatchObject([2]);
   expect(links?.[1].target.roundNumber).toEqual(1);
   expect(links?.[1].target.feedProfile).toEqual(DRAW);
 });
@@ -303,7 +305,7 @@ it('can advance players in Round Robin with Playoffs', () => {
     const finishingPositionGroup = structureFinishingPositions
       .map((finishingPosition) => finishingPositionGroups[finishingPosition])
       .flat();
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
@@ -503,13 +505,13 @@ it('can advance players in Round Robin with Playoffs with 5 per playoff structur
     const finishingPositionGroup = structureFinishingPositions
       .map((finishingPosition) => finishingPositionGroups[finishingPosition])
       .flat();
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
     expect(expectedParticipantIds.length).toEqual(groupsCount);
 
-    const positionAssignments = updatedStructure?.positionAssignments ?? [];
+    const positionAssignments = positionAssignmentsOf(updatedStructure) ?? [];
     const pairedPositions = chunkArray(positionAssignments, 2);
     const pairedParticipantIds = pairedPositions
       .map((positions) => positions.map((position) => position.participantId))

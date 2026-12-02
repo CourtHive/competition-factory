@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -77,7 +78,7 @@ describe('a score with no format is refused (ruling X1)', () => {
         delete drawDefinition.matchUpFormat;
         for (const structure of drawDefinition.structures ?? []) {
           delete structure.matchUpFormat;
-          for (const matchUp of structure.matchUps ?? []) delete matchUp.matchUpFormat;
+          for (const matchUp of matchUpsOf(structure) ?? []) delete matchUp.matchUpFormat;
         }
       }
     }

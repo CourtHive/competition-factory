@@ -1,3 +1,4 @@
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 // Query
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 
@@ -50,7 +51,7 @@ export function getLinkQualifiersCount({
   const groups = structuresOf(structure);
   if (groups) {
     const groupCount = groups.length;
-    const finishingPositionsCount = link.source.finishingPositions?.length ?? 0;
+    const finishingPositionsCount = finishingPositionsOf(link.source)?.length ?? 0;
     return groupCount * finishingPositionsCount;
   }
   const matchUps = getAllStructureMatchUps({

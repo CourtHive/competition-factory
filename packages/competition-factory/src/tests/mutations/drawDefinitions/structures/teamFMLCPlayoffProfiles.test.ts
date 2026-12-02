@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -57,7 +58,7 @@ it('offers 5-8 from round 2 of a completed TEAM FIRST_MATCH_LOSER_CONSOLATION dr
 
   // a completed draw with no byes feeds nobody into consolation round 2: 4 TEAM matchUps, 12 tieMatchUps
   const consolation = defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === CONSOLATION);
-  const consolationR2 = defined(defined(consolation, 'consolation').matchUps, 'matchUps').filter(
+  const consolationR2 = defined(matchUpsOf(defined(consolation, 'consolation')), 'matchUps').filter(
     ({ roundNumber }) => roundNumber === 2,
   );
   expect(consolationR2.length).toEqual(4);
@@ -72,10 +73,12 @@ it('offers 5-8 from round 2 of a completed TEAM FIRST_MATCH_LOSER_CONSOLATION dr
   const { lineUp } = defined(
     defined(
       defined(
-        defined(
-          defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === MAIN),
-          'value',
-        ).matchUps,
+        matchUpsOf(
+          defined(
+            defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === MAIN),
+            'value',
+          ),
+        ),
         'matchUps',
       ).find(({ roundNumber }) => roundNumber === 1),
       'value',

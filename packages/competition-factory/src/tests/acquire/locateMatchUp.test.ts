@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
@@ -184,8 +185,8 @@ describe('locateMatchUp: a bare matchUpId resolves without hydrating the tournam
     const before = getMatchUpLocationIndex({ tournamentRecord }).locations.size;
     const event = defined(tournamentRecord.events, 'events')[0];
     const structure = defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0];
-    defined(structure.matchUps, 'matchUps').push({
-      ...makeDeepCopy(defined(structure.matchUps, 'matchUps')[0]),
+    defined(matchUpsOf(structure), 'matchUps').push({
+      ...makeDeepCopy(defined(matchUpsOf(structure), 'matchUps')[0]),
       matchUpId: 'added-later',
     });
     expect(getMatchUpLocationIndex({ tournamentRecord }).locations.size).toEqual(before + 1);
@@ -201,10 +202,10 @@ describe('locateMatchUp: a bare matchUpId resolves without hydrating the tournam
         .slice(0, 2)
         .map((e) => defined(defined(e.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0]);
       const duplicate = {
-        ...makeDeepCopy(defined(second.matchUps, 'matchUps')[0]),
-        matchUpId: defined(first.matchUps, 'matchUps')[0].matchUpId,
+        ...makeDeepCopy(defined(matchUpsOf(second), 'matchUps')[0]),
+        matchUpId: defined(matchUpsOf(first), 'matchUps')[0].matchUpId,
       };
-      defined(second.matchUps, 'matchUps').unshift(duplicate);
+      defined(matchUpsOf(second), 'matchUps').unshift(duplicate);
 
       const { matchUpId } = duplicate;
       expect(locateMatchUp({ tournamentRecord, matchUpId }).exact).toEqual(false);
@@ -218,7 +219,7 @@ describe('locateMatchUp: a bare matchUpId resolves without hydrating the tournam
       const tournamentRecord = generate(62);
       const [first, second] = defined(tournamentRecord.events, 'events').slice(0, 2);
       const matchUp: any = defined(
-        defined(defined(first.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0].matchUps,
+        matchUpsOf(defined(defined(first.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0]),
         'matchUps',
       )[0];
       matchUp.drawId = defined(second.drawDefinitions, 'drawDefinitions')[0].drawId;
@@ -233,10 +234,12 @@ describe('locateMatchUp: a bare matchUpId resolves without hydrating the tournam
       const index = getMatchUpLocationIndex({ tournamentRecord });
       const teamEvent = defined(tournamentRecord.events, 'events').find((e) => e.eventType === TEAM);
       const dual: any = defined(
-        defined(
-          defined(defined(teamEvent, 'teamEvent').drawDefinitions, 'drawDefinitions')[0].structures,
-          'structures',
-        )[0].matchUps,
+        matchUpsOf(
+          defined(
+            defined(defined(teamEvent, 'teamEvent').drawDefinitions, 'drawDefinitions')[0].structures,
+            'structures',
+          )[0],
+        ),
         'matchUps',
       )[0];
       dual.eventId = defined(teamEvent, 'teamEvent').eventId;

@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
 import { defined } from '@Tests/helpers/defined';
 import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
@@ -34,7 +35,7 @@ function generate(drawType: string, drawId: string, strip: boolean) {
       defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
       'structures',
     )) {
-      for (const matchUp of structure.matchUps ?? []) {
+      for (const matchUp of matchUpsOf(structure) ?? []) {
         if (matchUp.winnerMatchUpId || matchUp.loserMatchUpId) stripped += 1;
         delete matchUp.winnerMatchUpId;
         delete matchUp.loserMatchUpId;

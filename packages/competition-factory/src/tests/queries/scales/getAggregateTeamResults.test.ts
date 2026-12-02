@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { tieFormatConstants } from '@courthive/competition-catalogue';
 import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import { tournamentEngine } from '@Engines/syncEngine';
@@ -89,7 +90,7 @@ it.each([
     delete drawDefinition.matchUpFormat;
     for (const structure of defined(drawDefinition.structures, 'structures')) {
       delete structure.matchUpFormat;
-      for (const matchUp of defined(structure.matchUps, 'matchUps')) {
+      for (const matchUp of defined(matchUpsOf(structure), 'matchUps')) {
         if (matchUpFormat) matchUp.matchUpFormat = matchUpFormat;
         else delete matchUp.matchUpFormat;
       }

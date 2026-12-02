@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getCollectionPositionAssignments } from '@Query/hierarchical/tieFormats/getCollectionPositionAssignments';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -125,12 +126,12 @@ function setUpTeamDualWithStoredLineUp(buildLineUp: (memberIds: string[], collec
     drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT }],
   });
   const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-  const dualMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+  const dualMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
   const singles = defined(dualMatchUp.tieMatchUps, 'tieMatchUps').find(
     ({ matchUpType }) => matchUpType === SINGLES_MATCHUP,
   );
   const teamParticipantId = defined(
-    defined(defined(drawDefinition.structures, 'structures')[0].positionAssignments, 'positionAssignments')[0]
+    defined(positionAssignmentsOf(defined(drawDefinition.structures, 'structures')[0]), 'positionAssignments')[0]
       .participantId,
     'teamParticipantId',
   );

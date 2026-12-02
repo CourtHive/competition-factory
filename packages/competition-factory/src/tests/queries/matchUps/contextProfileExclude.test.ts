@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { defined } from '@Tests/helpers/defined';
 import { getDrawData } from '@Query/drawDefinition/getDrawData';
@@ -121,10 +122,12 @@ test('the lines of a TEAM dual are redacted with the dual, and the record is unt
   const direct = allTournamentMatchUps({ tournamentRecord, contextProfile: { exclude } }).matchUps ?? [];
   expect(direct.length).toEqual(matchUps.length);
   defined(
-    defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps,
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'matchUps',
   ).forEach((matchUp) => expect(matchUp.matchUpStatus).toBeDefined());
 });

@@ -1,3 +1,5 @@
+import { requireItemStructure } from '@Tests/helpers/structureKind';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawCompleteness } from '@Query/drawDefinition/getDrawCompleteness';
 import {
   sideOnlyRebuildInput,
@@ -81,7 +83,7 @@ it('preserves annotations and live scores with reversed, tied and missing timest
   if (result.status === 'candidate') {
     expect(result.drawDefinition).toEqual(input);
     expect(result.directives.at(-1)?.params.matchUpId).toBe(semi.matchUpId);
-    expect(result.drawDefinition.structures?.[0].matchUps?.[0].extensions).not.toBe(
+    expect(matchUpsOf(result.drawDefinition.structures?.[0])?.[0].extensions).not.toBe(
       draw.structures[0].matchUps[0].extensions,
     );
   }
@@ -91,7 +93,7 @@ it('preserves annotations and live scores with reversed, tied and missing timest
 
 it('reports duplicate identities and impossible feeder positions without returning a partial draw', () => {
   const draw = snapshot(4, 33);
-  const ms = draw.structures![0].matchUps!;
+  const ms = matchUpsOf(draw.structures![0])!;
   const final = ms.find((m) => m.roundNumber === 2)!;
   final.drawPositions = [99, 100];
   expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved' });
@@ -140,7 +142,7 @@ it('reconstructs a masked consolation walkover and unwinds it on correction', ()
   expect(tournamentEngine.executionQueue(result.directives, true).success).toBe(true);
   const replayed = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
   const receipts = (draw: DrawDefinition) =>
-    draw.structures!.flatMap((s) => (s.matchUps ?? []).map((m) => [m.matchUpId, m.sideExitProvenance]));
+    draw.structures!.flatMap((s) => (matchUpsOf(s) ?? []).map((m) => [m.matchUpId, m.sideExitProvenance]));
   expect(receipts(replayed)).toEqual(receipts(known));
 
   const afterCorrection = (draw: DrawDefinition) => {
@@ -185,9 +187,9 @@ it('re-earns the three propagated compass BYEs by replaying a single double walk
   expect(rebuildDrawDefinition(blinded)).toMatchObject({ status: 'unresolved', reason: 'unattributed-downstream-bye' });
   const stored: DrawDefinition = structuredClone(draw);
   expect(
-    stored.structures!.flatMap((s) => s.positionAssignments ?? []).filter((a) => a.byeFromPropagation),
+    stored.structures!.flatMap((s) => positionAssignmentsOf(s) ?? []).filter((a) => a.byeFromPropagation),
   ).toHaveLength(3);
-  for (const s of stored.structures!) for (const m of s.matchUps ?? []) delete m.sideExitProvenance;
+  for (const s of stored.structures!) for (const m of matchUpsOf(s) ?? []) delete m.sideExitProvenance;
   const result = rebuildDrawDefinition(stored);
   expect(result.status).toBe('candidate');
   if (result.status === 'candidate') {
@@ -239,13 +241,13 @@ it('infers an in-flight knockout from sides and verifies the result with the pub
   expect(result).toMatchObject({ status: 'candidate', normalizedStructureId: 'main' });
   if (result.status !== 'candidate') return;
   const structure = result.drawDefinition.structures![0];
-  expect(structure.positionAssignments?.map((a) => a.participantId)).toEqual(['a', 'b', 'c', 'd']);
-  const [right, final, left] = structure.matchUps!;
+  expect(positionAssignmentsOf(structure)?.map((a) => a.participantId)).toEqual(['a', 'b', 'c', 'd']);
+  const [right, final, left] = matchUpsOf(structure)!;
   expect(right).toMatchObject({ roundPosition: 2, winnerMatchUpId: 'final', drawPositions: [3, 4] });
   expect(left).toMatchObject({ roundPosition: 1, winnerMatchUpId: 'final', notes: 'court change' });
   expect(final).toMatchObject({
     drawPositions: [1, 4],
-    sides: input.structures![0].matchUps![1].sides,
+    sides: matchUpsOf(input.structures![0])![1].sides,
     schedule: { official: 'ref' },
   });
   expect(input).toEqual(before);
@@ -261,7 +263,7 @@ it('infers an in-flight knockout from sides and verifies the result with the pub
 
 it('compares recorded positions with the inferred sequence in its original order', () => {
   const draw = sideOnlyDraw();
-  const final = draw.structures![0].matchUps![1];
+  const final = matchUpsOf(draw.structures![0])![1];
   final.drawPositions = [1, 4];
   expect(rebuildDrawDefinition(draw).status).toBe('candidate');
   for (const positions of [[4, 1], [1], [1, 3]]) {
@@ -295,7 +297,7 @@ it.each([
   { reason: 'unsupported-team-match', id: 'right', fields: { matchUpType: 'TEAM' } },
 ])('identifies the offending match for $reason and preserves the imported snapshot', ({ reason, id, fields }) => {
   const draw = sideOnlyDraw();
-  const match = draw.structures![0].matchUps!.find((m) => m.matchUpId === id)!;
+  const match = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === id)!;
   Object.assign(match, fields);
   const before = structuredClone(draw);
   expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason, matchUpId: id });
@@ -305,11 +307,11 @@ it.each([
 it('refuses an incomplete bracket and duplicate assigned seats without filling in the import', () => {
   const draw = sideOnlyDraw();
   const structure = draw.structures![0];
-  structure.matchUps = structure.matchUps!.filter((m) => m.matchUpId !== 'final');
+  requireItemStructure(structure).matchUps = matchUpsOf(structure)!.filter((m) => m.matchUpId !== 'final');
   const incomplete = structuredClone(draw);
   expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'incomplete-import-bracket' });
   expect(draw).toEqual(incomplete);
-  structure.positionAssignments = [
+  requireItemStructure(structure).positionAssignments = [
     { drawPosition: 1, participantId: 'a' },
     { drawPosition: 1, participantId: 'b' },
   ];
@@ -324,7 +326,7 @@ it('refuses an incomplete bracket and duplicate assigned seats without filling i
 
 it('returns unresolved for a contradicted slot, missing feeder evidence, or repeated opening entrant', () => {
   const draw = sideOnlyDraw();
-  const [right, final, left] = draw.structures![0].matchUps!;
+  const [right, final, left] = matchUpsOf(draw.structures![0])!;
   right.roundPosition = 1;
   expect(rebuildDrawDefinition(draw)).toMatchObject({ status: 'unresolved', reason: 'conflicting-feeder-slot' });
   delete right.roundPosition;
@@ -338,7 +340,7 @@ it('returns unresolved for a contradicted slot, missing feeder evidence, or repe
 
 it('reconstructs a numbered pending feeder and a structural first-round BYE', () => {
   const draw = sideOnlyDraw();
-  const [right, final, left] = draw.structures![0].matchUps!;
+  const [right, final, left] = matchUpsOf(draw.structures![0])!;
   right.roundPosition = 2;
   right.matchUpStatus = 'TO_BE_PLAYED';
   delete right.winningSide;
@@ -350,14 +352,14 @@ it('reconstructs a numbered pending feeder and a structural first-round BYE', ()
   const result = rebuildDrawDefinition(draw);
   expect(result).toMatchObject({ status: 'candidate' });
   if (result.status === 'candidate') {
-    expect(result.drawDefinition.structures?.[0].positionAssignments?.[1]).toEqual({ drawPosition: 2, bye: true });
+    expect(positionAssignmentsOf(result.drawDefinition.structures?.[0])?.[1]).toEqual({ drawPosition: 2, bye: true });
     expect(result.directives).toEqual([]);
   }
 });
 
 it('recovers a pending feeder from its side position and rejects the opposite seat in the same match', () => {
   const draw = sideOnlyDraw();
-  const [right, final] = draw.structures![0].matchUps!;
+  const [right, final] = matchUpsOf(draw.structures![0])!;
   right.matchUpStatus = 'TO_BE_PLAYED';
   delete right.winningSide;
   final.matchUpStatus = 'TO_BE_PLAYED';
@@ -368,7 +370,7 @@ it('recovers a pending feeder from its side position and rejects the opposite se
   const rebuilt = rebuildDrawDefinition(draw);
   expect(rebuilt.status).toBe('candidate');
   if (rebuilt.status === 'candidate') {
-    expect(rebuilt.drawDefinition.structures![0].matchUps![0]).toMatchObject({
+    expect(matchUpsOf(rebuilt.drawDefinition.structures![0])![0]).toMatchObject({
       matchUpId: right.matchUpId,
       roundPosition: 2,
       drawPositions: [3, 4],
@@ -386,7 +388,7 @@ it('recovers a pending feeder from its side position and rejects the opposite se
 
 it('exposes an unverified scoring format only when the caller requests import replay', () => {
   const draw = sideOnlyDraw();
-  const left = draw.structures![0].matchUps![2];
+  const left = matchUpsOf(draw.structures![0])![2];
   left.score = {
     sets: [{ setNumber: 1, side1Score: 6, side2Score: 2, winningSide: 1 }],
     scoreStringSide1: '6',
@@ -399,7 +401,7 @@ it('exposes an unverified scoring format only when the caller requests import re
     expect(result.directives.filter((d) => d.params.disableScoreValidation).map((d) => d.params.matchUpId)).toEqual([
       'left',
     ]);
-    expect(result.drawDefinition.structures![0].matchUps![2].score).toEqual(left.score);
+    expect(matchUpsOf(result.drawDefinition.structures![0])![2].score).toEqual(left.score);
   }
 });
 
@@ -463,8 +465,8 @@ it.each(linkedFormats)('recovers every winner and loser target in positioned and
     if (masked.status === 'candidate')
       expect(masked.drawDefinition).toEqual(stripDrawRebuildEvidence(reference, { provenance: false }));
     input.structures!.reverse();
-    for (const s of input.structures!) s.matchUps!.reverse();
-    const annotated = input.structures![0].matchUps![0];
+    for (const s of input.structures!) matchUpsOf(s)!.reverse();
+    const annotated = matchUpsOf(input.structures![0])![0];
     annotated.notes = 'Confirm official at desk';
     annotated.schedule = { official: 'chair-id' };
     const before = structuredClone(input);
@@ -475,9 +477,9 @@ it.each(linkedFormats)('recovers every winner and loser target in positioned and
     expect(input).toEqual(before);
     for (const s of result.drawDefinition.structures!) {
       const original = reference.structures!.find((other) => s.structureId === other.structureId)!;
-      expect(s.positionAssignments).toEqual(original.positionAssignments);
-      for (const m of s.matchUps!) {
-        const ref = original.matchUps!.find((other) => other.matchUpId === m.matchUpId)!;
+      expect(positionAssignmentsOf(s)).toEqual(positionAssignmentsOf(original));
+      for (const m of matchUpsOf(s)!) {
+        const ref = matchUpsOf(original)!.find((other) => other.matchUpId === m.matchUpId)!;
         expect([m.drawPositions, m.winnerMatchUpId, m.loserMatchUpId, m.sideExitProvenance]).toEqual([
           ref.drawPositions,
           ref.winnerMatchUpId,
@@ -496,11 +498,11 @@ it('refuses incomplete links, a contradictory loser target and an incorrect rece
   truncated.links!.pop();
   expect(rebuildDrawDefinition(truncated)).toMatchObject({ status: 'unresolved', reason: 'incomplete-import-links' });
 
-  const source = input.structures![0].matchUps![0];
+  const source = matchUpsOf(input.structures![0])![0];
   source.loserMatchUpId = source.matchUpId;
   expect(rebuildDrawDefinition(input)).toMatchObject({ status: 'unresolved', reason: 'conflicting-feeder-slot' });
   delete source.loserMatchUpId;
-  const receiver = input.structures![1].matchUps!.find((m) => m.sides?.some((s) => s.participantId))!;
+  const receiver = matchUpsOf(input.structures![1])!.find((m) => m.sides?.some((s) => s.participantId))!;
   receiver.sides!.find((s) => s.participantId)!.participantId = 'another-entrant';
   expect(rebuildDrawDefinition(input)).toMatchObject({ status: 'unresolved' });
 });
@@ -508,7 +510,7 @@ it('refuses incomplete links, a contradictory loser target and an incorrect rece
 it('uses positioned main-draw evidence when only the receiving structure needs reconstruction', () => {
   const { reference, input } = linkedControl('FIRST_MATCH_LOSER_CONSOLATION', false);
   const source = stripDrawRebuildEvidence(reference).structures![0];
-  source.positionAssignments![0].notes = 'Desk check-in';
+  positionAssignmentsOf(source)![0].notes = 'Desk check-in';
   const wrongCondition = structuredClone(input);
   delete wrongCondition.links!.find((link) => link.source.roundNumber === 2)!.linkCondition;
   expect(rebuildDrawDefinition(wrongCondition)).toMatchObject({
@@ -521,8 +523,8 @@ it('uses positioned main-draw evidence when only the receiving structure needs r
   expect(result).toMatchObject({ status: 'candidate', normalizedStructureIds: [input.structures![1].structureId] });
   if (result.status === 'candidate') {
     expect(result.drawDefinition.structures![0]).toMatchObject(source);
-    expect(result.drawDefinition.structures![1].positionAssignments).toEqual(
-      reference.structures![1].positionAssignments,
+    expect(positionAssignmentsOf(result.drawDefinition.structures![1])).toEqual(
+      positionAssignmentsOf(reference.structures![1]),
     );
   }
 });

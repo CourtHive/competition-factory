@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
 
 import { defined } from '@Tests/helpers/defined';
@@ -190,7 +191,7 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   const prepared: Tournament = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   if (edgeless)
     for (const structure of prepared.events?.[0].drawDefinitions?.[0].structures ?? [])
-      for (const matchUp of structure.matchUps ?? []) {
+      for (const matchUp of matchUpsOf(structure) ?? []) {
         delete matchUp.winnerMatchUpId;
         delete matchUp.loserMatchUpId;
       }

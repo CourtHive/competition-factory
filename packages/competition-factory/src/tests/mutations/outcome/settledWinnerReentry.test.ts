@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -99,7 +100,7 @@ it.each([DOUBLE_ELIMINATION, SINGLE_ELIMINATION] as const)(
 
 it('records the re-entry when a stored arrival label needs refreshing', () => {
   const call = repeatedWinner(SINGLE_ELIMINATION);
-  const matches = call.prepared.events![0].drawDefinitions![0].structures![0].matchUps!;
+  const matches = matchUpsOf(call.prepared.events![0].drawDefinitions![0].structures![0])!;
   const entry = matches
     .flatMap((m) => Object.values(m.sideExitProvenance ?? {}))
     .find((e) => e.sourceMatchUpId === call.params.matchUpId && e.previousMatchUpStatus === COMPLETED);
@@ -143,13 +144,13 @@ it.each(['place', 'withdraw'] as const)(
       return params;
     });
     const structures = call.prepared.events![0].drawDefinitions![0].structures!;
-    const seat = structures
-      .find((s) => s.structureId === structureId)!
-      .positionAssignments!.find((a) => a.drawPosition === position)!;
+    const seat = positionAssignmentsOf(structures.find((s) => s.structureId === structureId)!)!.find(
+      (a) => a.drawPosition === position,
+    )!;
     expect(seat.bye).toBeFalsy();
     if (action === 'place') {
       // A stored scored feeder beside the source now earns the reservation, but its seat is still empty.
-      structures.flatMap((s) => s.matchUps ?? []).find((m) => m.matchUpId === pairedId)!.matchUpStatus = COMPLETED;
+      structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === pairedId)!.matchUpStatus = COMPLETED;
     } else {
       seat.bye = true;
       seat.byeFromPropagation = true;

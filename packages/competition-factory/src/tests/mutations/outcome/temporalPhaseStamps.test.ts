@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { compileTemporalPhases } from '@Mutate/matchUps/outcome/apply';
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
@@ -11,7 +12,7 @@ it('certifies the result and each stamp in order before an uncaptured write', ()
   const event = defined(tournamentRecord.events, 'events')[0];
   const drawDefinition = defined(event.drawDefinitions, 'draws')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const { matchUpId } = defined(structure.matchUps, 'matchUps')[0];
+  const { matchUpId } = defined(matchUpsOf(structure), 'matchUps')[0];
   const request = {
     matchUpId,
     winningSide: 1,

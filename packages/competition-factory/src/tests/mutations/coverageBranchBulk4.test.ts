@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getEventAlternateParticipantIds } from '@Query/drawDefinition/matchUpActions/getEventAlternateParticipantids';
 import { defined } from '@Tests/helpers/defined';
 import { policyAttachment } from '@Generators/drawDefinitions/generateDrawDefinition/drawDefinitionPolicyAttachment';
@@ -579,7 +580,7 @@ describe('allocateTeamMatchUpCourts branches', () => {
     });
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const matchUpId = defined(
-      defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+      defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
         (m) => m.matchUpType === TEAM_MATCHUP,
       ),
       'value',

@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { deferInContextMatchUp, deferredQuery } from '@Mutate/notifications/drawNotifications';
 import { defined } from '@Tests/helpers/defined';
 import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
@@ -28,7 +29,7 @@ function fixture() {
   setClock('2026-11-23T00:00:00Z');
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ nonRandom: 17, drawProfiles: [{ drawSize: 8 }] });
   const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-  const first = defined(defined(draw.structures, 'structures')[0].matchUps, 'matchUps')
+  const first = defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')
     .filter((m) => m.roundNumber === 1)
     .slice(0, 2);
   const directives = first.map((m, i) => ({
@@ -101,7 +102,7 @@ function play(entry: ReturnType<typeof fixture>, explain: boolean, commit = fals
   expect(objectGraph(getPayloads({ topic: UPDATE_INCONTEXT_MATCHUP }))).toStrictEqual(pendingBefore);
   const calls = explain ? entry.directives.slice(0, 1) : entry.directives;
   for (const { params } of calls) {
-    const match = privateDraw!.structures![0].matchUps!.find((m) => m.matchUpId === params.matchUpId);
+    const match = matchUpsOf(privateDraw!.structures![0])!.find((m) => m.matchUpId === params.matchUpId);
     expect(match?.winningSide).toBe(params.outcome.winningSide);
   }
   const observed = {

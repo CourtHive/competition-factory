@@ -1,3 +1,4 @@
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { requireParams } from '@Helpers/parameters/requireParams';
@@ -54,10 +55,8 @@ export function getTargetLink({
 }: GetTargetLinkArgs): DrawLink | TargetLinkError | undefined {
   const result = source.find((link) => {
     if (!isLinkObject(link)) return false; // reported by getDrawInconsistencies (INVALID_LINK), never dereferenced
-    const positionCondition =
-      !link.source?.finishingPositions ||
-      !finishingPositions ||
-      overlap(finishingPositions, link.source?.finishingPositions);
+    const places = finishingPositionsOf(link.source);
+    const positionCondition = !places || !finishingPositions || overlap(finishingPositions, places);
     const condition = linkCondition === link.linkCondition;
     return condition && positionCondition && link.linkType === linkType;
   });

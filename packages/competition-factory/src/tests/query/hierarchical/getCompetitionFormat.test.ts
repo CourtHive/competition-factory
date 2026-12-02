@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getCompetitionFormat } from '@Query/hierarchical/getCompetitionFormat';
 import { defined } from '@Tests/helpers/defined';
 import { competitionFormats } from '@courthive/competition-catalogue';
@@ -144,7 +145,7 @@ describe('getCompetitionFormat', () => {
 
     tournamentEngine.setState(tournamentRecord);
 
-    const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+    const matchUpId = matchUpsOf(drawDefinition.structures![0])![0].matchUpId;
     const result = tournamentEngine.getCompetitionFormat({ matchUpId });
 
     expect(result.success).toBe(true);
@@ -222,7 +223,7 @@ describe('getCompetitionFormat', () => {
     const drawDefinition = defined(tournamentRecord.events, 'events')[0].drawDefinitions![0];
     drawDefinition.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
-    const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+    const matchUpId = matchUpsOf(drawDefinition.structures![0])![0].matchUpId;
 
     const result = getCompetitionFormat({
       tournamentRecord,

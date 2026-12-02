@@ -1,3 +1,5 @@
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
@@ -140,19 +142,19 @@ describe('bestFinishers draw generation', () => {
     const { structures: playoffStructures, links } = result;
     const mainStructure = playoffStructures?.shift();
     expect(mainStructure?.stage).toEqual(MAIN);
-    expect(mainStructure?.structures?.length).toEqual(3); // 3 RR groups
+    expect(structuresOf(mainStructure)?.length).toEqual(3); // 3 RR groups
 
     expect(playoffStructures?.length).toEqual(1);
     expect(playoffStructures?.[0].structureName).toEqual('Championship');
     expect(playoffStructures?.[0].stage).toEqual(PLAY_OFF);
 
     // Draw size should be 4 (nextPowerOf2(4) = 4) → 3 matchUps in SE
-    expect(playoffStructures?.[0].matchUps?.length).toEqual(3);
+    expect(matchUpsOf(playoffStructures?.[0])?.length).toEqual(3);
 
     // Link should include bestOf and rankBy
     expect(links?.length).toEqual(1);
     expect(links?.[0].linkType).toEqual(POSITION);
-    expect(links?.[0].source.finishingPositions).toMatchObject([1]);
+    expect(finishingPositionsOf(links?.[0].source)).toMatchObject([1]);
     expect(links?.[0].source.bestOf).toEqual(4);
     expect(links?.[0].source.rankBy).toEqual(GEM_SCORE);
     expect(links?.[0].target.feedProfile).toEqual(DRAW);
@@ -183,7 +185,7 @@ describe('bestFinishers draw generation', () => {
     playoffStructures?.shift(); // remove main
 
     // bestOf: 5 → nextPowerOf2(5) = 8 → 7 matchUps
-    expect(playoffStructures?.[0].matchUps?.length).toEqual(7);
+    expect(matchUpsOf(playoffStructures?.[0])?.length).toEqual(7);
   });
 
   it('standard playoffGroups without bestOf still generate correctly', () => {
@@ -208,8 +210,8 @@ describe('bestFinishers draw generation', () => {
 
     expect(playoffStructures?.length).toEqual(2);
     // Standard: 3 groups × 1 position = 3 participants → nextPowerOf2(3) = 4 → 3 matchUps
-    expect(playoffStructures?.[0].matchUps?.length).toEqual(3);
-    expect(playoffStructures?.[1].matchUps?.length).toEqual(3);
+    expect(matchUpsOf(playoffStructures?.[0])?.length).toEqual(3);
+    expect(matchUpsOf(playoffStructures?.[1])?.length).toEqual(3);
 
     // Links should NOT have bestOf
     expect(links?.[0].source.bestOf).toBeUndefined();
@@ -713,7 +715,7 @@ describe('bestFinishers with remainder playoff group', () => {
     const mainStructure = allStructures?.find((s) => s.stage === MAIN);
     const playoffStructures = allStructures?.filter((s) => s.stage === PLAY_OFF) ?? [];
 
-    expect(mainStructure?.structures?.length).toEqual(3);
+    expect(structuresOf(mainStructure)?.length).toEqual(3);
     expect(playoffStructures.length).toEqual(2);
 
     const championship = playoffStructures.find((s) => s.structureName === 'Championship');
@@ -722,10 +724,10 @@ describe('bestFinishers with remainder playoff group', () => {
     expect(consolation).toBeDefined();
 
     // Championship: bestOf 4 → nextPowerOf2(4) = 4 → 3 matchUps
-    expect(championship?.matchUps?.length).toEqual(3);
+    expect(matchUpsOf(championship)?.length).toEqual(3);
 
     // Consolation: remainder = 12-4 = 8 → nextPowerOf2(8) = 8 → 7 matchUps
-    expect(consolation?.matchUps?.length).toEqual(7);
+    expect(matchUpsOf(consolation)?.length).toEqual(7);
 
     // Links
     expect(links?.length).toEqual(2);

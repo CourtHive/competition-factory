@@ -19,7 +19,7 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { receiptView } from '@Query/matchUps/structuralIndex';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -175,7 +175,7 @@ it('finds a stored receipt inside the requested round-robin group and declines a
     nonRandom: 27,
   });
   const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'draws')[0];
-  const group = defined(defined(draw.structures, 'structures')[0].structures, 'groups')[0];
+  const group = defined(structuresOf(defined(draw.structures, 'structures')[0]), 'groups')[0];
   const match = defined(matchUpsOf(group), 'group matches')[0];
   match.sideExitProvenance = {
     [JSON.stringify(['winner', group.structureId, 'old-donor'])]: {

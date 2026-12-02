@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { replayPerStepIntegrity } from '@Tests/testHarness/exitPropagation/perStepIntegrity';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -145,7 +146,7 @@ it('per-step integrity uses the stored policy and catches a fault conditional on
 
 it('a transient per-step inconsistency stays failed even when the final draw is clean', () => {
   const nextOf = (record: Tournament) =>
-    record.events![0].drawDefinitions![0].structures![0].matchUps!.find(
+    matchUpsOf(record.events![0].drawDefinitions![0].structures![0])!.find(
       (matchUp: MatchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 1,
     )!;
   const setMatchUpStatus = tournamentEngine.setMatchUpStatus;

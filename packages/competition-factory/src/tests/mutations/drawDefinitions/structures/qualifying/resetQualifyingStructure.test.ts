@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { tournamentEngine } from '@Engines/syncEngine';
@@ -48,7 +49,7 @@ describe('resetQualifyingStructure()', () => {
     expect(structure).toBeDefined();
     expect(structure?.stage).toEqual(QUALIFYING);
     expect(structure?.seedAssignments?.length).toEqual(0);
-    expect(structure?.positionAssignments?.length).toEqual(0);
-    expect(structure?.matchUps?.length).toEqual(0);
+    expect(positionAssignmentsOf(structure)?.length).toEqual(0);
+    expect(matchUpsOf(structure)?.length).toEqual(0);
   });
 });

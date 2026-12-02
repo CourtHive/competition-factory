@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
@@ -25,7 +26,7 @@ function fixture(type = SINGLES) {
   });
   const event = tournamentRecord.events![0];
   const draw = event.drawDefinitions![0];
-  const parents = draw.structures!.flatMap((s) => s.matchUps ?? []);
+  const parents = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
   const parent = parents[0];
   const collection = event.tieFormat!.collectionDefinitions.find((c) => c.matchUpType === type)!;
   const children = parent.tieMatchUps!.filter((m) => m.collectionId === collection.collectionId);

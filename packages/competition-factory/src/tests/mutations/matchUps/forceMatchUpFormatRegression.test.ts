@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -34,7 +35,7 @@ function setup(parentFormat = FORMAT_STANDARD) {
     for (const draw of defined(event.drawDefinitions, 'drawDefinitions')) {
       draw.matchUpFormat = parentFormat;
       for (const structure of defined(draw.structures, 'structures')) {
-        for (const matchUp of defined(structure.matchUps, 'matchUps')) {
+        for (const matchUp of defined(matchUpsOf(structure), 'matchUps')) {
           matchUp.matchUpFormat = FORMAT_STANDARD;
           matchUp.schedule = { scheduledDate: nextDate };
         }

@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { allPlayoffPositionsFilled, isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { defined } from '@Tests/helpers/defined';
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
@@ -195,13 +196,13 @@ it('can advance players in Round Robin with Playoffs => 2 x 4 x 4', () => {
     const finishingPositionGroup = structureFinishingPositions.flatMap(
       (finishingPosition) => finishingPositionGroups[finishingPosition],
     );
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
     expect(expectedParticipantIds.length).toEqual(groupsCount * structureFinishingPositions.length);
 
-    const positionAssignments = updatedStructure?.positionAssignments ?? [];
+    const positionAssignments = positionAssignmentsOf(updatedStructure) ?? [];
     const pairedPositions = chunkArray(positionAssignments, 2);
     const pairedParticipantIds = pairedPositions
       .map((positions) => positions.map((position) => position.participantId))
@@ -398,13 +399,13 @@ it('can advance players in Round Robin with Playoffs', () => {
     const finishingPositionGroup = structureFinishingPositions.flatMap(
       (finishingPosition) => finishingPositionGroups[finishingPosition],
     );
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
     expect(expectedParticipantIds.length).toEqual(groupsCount * structureFinishingPositions.length);
 
-    const positionAssignments = updatedStructure?.positionAssignments ?? [];
+    const positionAssignments = positionAssignmentsOf(updatedStructure) ?? [];
     const pairedPositions = chunkArray(positionAssignments, 2);
     const pairedParticipantIds = pairedPositions
       .map((positions) => positions.map((position) => position.participantId))

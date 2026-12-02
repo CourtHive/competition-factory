@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { defined } from '@Tests/helpers/defined';
 import { getDrawData } from '@Query/drawDefinition/getDrawData';
@@ -45,7 +46,7 @@ function getRecord(eventType?: string) {
     defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
     'structures',
   )[0];
-  defined(structure.matchUps, 'matchUps').forEach((matchUp, i) => {
+  defined(matchUpsOf(structure), 'matchUps').forEach((matchUp, i) => {
     const venueId = i % 2 ? 'v2' : 'v1';
     const courtId = `${i % 2 ? 'b' : 'a'}${i % 4}`;
     matchUp.schedule = {
@@ -62,14 +63,14 @@ function getRecord(eventType?: string) {
       (tieMatchUp) => (tieMatchUp.schedule = { ...matchUp.schedule, venueId: 'v1', courtId: 'a2' }),
     );
   });
-  defined(defined(structure.matchUps, 'matchUps')[0].schedule, 'schedule').venueId = 'unknown';
+  defined(defined(matchUpsOf(structure), 'matchUps')[0].schedule, 'schedule').venueId = 'unknown';
   return { tournamentRecord, structure };
 }
 
 test('venue and court names are resolved for every matchUp, including allocated courts and unknown venues', () => {
   const { tournamentRecord, structure } = getRecord();
   const matchUps: any = allTournamentMatchUps({ tournamentRecord }).matchUps;
-  expect(matchUps.length).toEqual(defined(structure.matchUps, 'matchUps').length);
+  expect(matchUps.length).toEqual(defined(matchUpsOf(structure), 'matchUps').length);
 
   for (const matchUp of matchUps) {
     const { venueId, courtId, venueName, venueAbbreviation, courtName, allocatedCourts } = matchUp.schedule;
@@ -84,7 +85,7 @@ test('venue and court names are resolved for every matchUp, including allocated 
       [undefined, undefined],
     ]);
   }
-  const unknownVenue = matchUps.find((m) => m.matchUpId === defined(structure.matchUps, 'matchUps')[0].matchUpId);
+  const unknownVenue = matchUps.find((m) => m.matchUpId === defined(matchUpsOf(structure), 'matchUps')[0].matchUpId);
   expect(unknownVenue.schedule.venueId).toEqual('unknown');
   expect(unknownVenue.schedule.venueName).toBeUndefined();
   expect(unknownVenue.schedule.courtName).toBeUndefined();
@@ -92,7 +93,7 @@ test('venue and court names are resolved for every matchUp, including allocated 
 
 test('venue data is built once per venue per read, not once per matchUp', () => {
   const { tournamentRecord, structure } = getRecord();
-  expect(defined(structure.matchUps, 'matchUps').length).toEqual(15);
+  expect(defined(matchUpsOf(structure), 'matchUps').length).toEqual(15);
 
   // two known venues and one unknown, each looked up once: a miss is remembered too
   expect(countCalls(() => allTournamentMatchUps({ tournamentRecord })).count).toEqual(3);
@@ -119,7 +120,7 @@ test('TEAM lines share the read’s venue data with their duals', () => {
 
 test('nothing survives the read: a renamed venue or court is seen by the next read', () => {
   const { tournamentRecord, structure } = getRecord();
-  const matchUpId = defined(structure.matchUps, 'matchUps')[2].matchUpId; // v1, court a2
+  const matchUpId = defined(matchUpsOf(structure), 'matchUps')[2].matchUpId; // v1, court a2
   const read = () =>
     (allTournamentMatchUps({ tournamentRecord }).matchUps ?? []).find((m) => m.matchUpId === matchUpId);
 

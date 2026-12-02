@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { describe, expect, it } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 
@@ -27,10 +28,12 @@ function seedTournament() {
   const drawId = result.drawIds[0];
   const eventId = result.eventIds[0];
   const matchUpId = defined(
-    defined(
-      defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps,
+    matchUpsOf(
+      defined(
+        defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'matchUps',
   )[0].matchUpId;
   return { drawId, eventId, matchUpId };

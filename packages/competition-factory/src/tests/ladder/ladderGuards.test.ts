@@ -14,7 +14,7 @@ import { issueChallenge } from '@Mutate/ladder/issueChallenge';
 // constants
 import { INVALID_VALUES, MATCHUP_NOT_FOUND, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FORFEIT, FORFEIT_POSITION, RANK, RATING, RESULT, SWAP, PENDING } from '@Constants/ladderConstants';
-import { LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CHALLENGED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_LADDER } from '@Constants/policyConstants';
 import { UTR } from '@Constants/ratingConstants';
@@ -307,4 +307,13 @@ describe('degenerate but legal inputs', () => {
     expect((acceptChallenge({ drawDefinition, matchUpId: 'm1', respondedAt: AT }) as any).error).toBeDefined();
     expect((declineChallenge({ drawDefinition, matchUpId: 'm1', respondedAt: AT }) as any).error).toBeDefined();
   });
+});
+
+test('adding or removing a ladder participant requires an item structure', () => {
+  const drawDefinition = ladder();
+  drawDefinition.structures = [{ structureId: 's1', structureType: CONTAINER, structures: [] }];
+  const before = structuredClone(drawDefinition);
+  expect(addLadderParticipant({ drawDefinition, participantId: 'p3', addedAt: AT }).error).toEqual(INVALID_VALUES);
+  expect(removeLadderParticipant({ drawDefinition, participantId: 'p1', removedAt: AT }).error).toEqual(INVALID_VALUES);
+  expect(drawDefinition).toEqual(before);
 });

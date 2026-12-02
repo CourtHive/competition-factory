@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { defined } from '@Tests/helpers/defined';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
@@ -84,7 +85,7 @@ test('roundMatchUps follows the filtered matchUps, as before', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 16 }] });
   const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const roundTwo = defined(structure.matchUps, 'matchUps')
+  const roundTwo = defined(matchUpsOf(structure), 'matchUps')
     .filter(({ roundNumber }) => roundNumber === 2)
     .map(({ matchUpId }) => matchUpId);
 

@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRotatingPartnerRoundPreview } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/getRotatingPartnerRoundPreview';
 import { generateRotatingPartnerRound } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/generateRotatingPartnerRound';
 import { settlementOutcome, isRotatingPartnerSettlement } from '@Validators/rotatingPartnerSettlement';
@@ -111,7 +112,7 @@ function apply(context: ReturnType<typeof setup>) {
   return { preview, result, request };
 }
 function settle(context: ReturnType<typeof setup>, a = 17, b = 15) {
-  for (const match of context.drawDefinition.structures![0].matchUps!) {
+  for (const match of matchUpsOf(context.drawDefinition.structures![0])!) {
     match.matchUpStatus = COMPLETED;
     match.score = {
       sets: [{ setNumber: 1, side1Score: a, side2Score: b, ...(a === b ? {} : { winningSide: a > b ? 1 : 2 }) }],
@@ -153,7 +154,7 @@ it('counts completed shared ties and recomputes score corrections and clears imm
   );
   settle(context, 20, 12);
   expect(getRotatingPartnerStandings(context).standings?.[0].pointsScored).toBe(20);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = TO_BE_PLAYED;
   delete match.score;
   delete match.winningSide;
@@ -202,13 +203,13 @@ it('keeps terminal nonstandard statuses unresolved by default and only settles e
   ] as const) {
     const context = setup();
     apply(context);
-    context.drawDefinition.structures![0].matchUps![0].matchUpStatus = status;
+    matchUpsOf(context.drawDefinition.structures![0])![0].matchUpStatus = status;
     expect(getRotatingPartnerStandings(context).unresolved).toHaveLength(2);
   }
   const excluded = setup();
   attach(excluded, { ...policy, statusTreatments: { CANCELLED: { kind: 'EXCLUDE' } } });
   apply(excluded);
-  for (const match of excluded.drawDefinition.structures![0].matchUps!) match.matchUpStatus = CANCELLED;
+  for (const match of matchUpsOf(excluded.drawDefinition.structures![0])!) match.matchUpStatus = CANCELLED;
   expect(getRotatingPartnerStandings(excluded).unresolved).toHaveLength(0);
   expect(getRotatingPartnerStandings(excluded).contributions).toHaveLength(0);
   const credited = setup();
@@ -217,14 +218,14 @@ it('keeps terminal nonstandard statuses unresolved by default and only settles e
     statusTreatments: { WALKOVER: { kind: 'CREDIT', winningPoints: 20, losingPoints: 0 } },
   });
   apply(credited);
-  for (const match of credited.drawDefinition.structures![0].matchUps!) {
+  for (const match of matchUpsOf(credited.drawDefinition.structures![0])!) {
     match.matchUpStatus = WALKOVER;
     match.winningSide = 1;
   }
   const result = getRotatingPartnerStandings(credited);
   expect(result.contributions?.[0]).toMatchObject({ playedPoints: 0, creditedPoints: 20, treatment: 'CREDIT' });
   expect(result.standings?.[0]).toMatchObject({ pointsScored: 20, matchesPlayed: 0, matchesWon: 1 });
-  delete credited.drawDefinition.structures![0].matchUps![0].winningSide;
+  delete matchUpsOf(credited.drawDefinition.structures![0])![0].winningSide;
   expect(getRotatingPartnerStandings(credited).error).toBe(INVALID_SCORE);
 });
 
@@ -232,7 +233,7 @@ it('attributes partial retirement scores only under an explicit played-points ru
   const context = setup();
   attach(context, { ...policy, statusTreatments: { RETIRED: { kind: 'PLAYED_POINTS' } } });
   apply(context);
-  for (const match of context.drawDefinition.structures![0].matchUps!) {
+  for (const match of matchUpsOf(context.drawDefinition.structures![0])!) {
     match.matchUpStatus = RETIRED;
     match.winningSide = 2;
     match.score = { sets: [{ side1Score: 8, side2Score: 6 }] };
@@ -252,7 +253,7 @@ it('refuses missing historical contracts, invalid scores and altered pair member
   delete result.tallyContract;
   expect(getRotatingPartnerStandings(context).error).toBe(INVALID_VALUES);
   context.drawDefinition.competitionRounds![0].tallyContract = contract;
-  context.drawDefinition.structures![0].matchUps![0].score!.sets![0].side1Score = 99;
+  matchUpsOf(context.drawDefinition.structures![0])![0].score!.sets![0].side1Score = 99;
   expect(getRotatingPartnerStandings(context).error).toBe(INVALID_SCORE);
   settle(context);
   context.tournamentRecord.participants!.find(
@@ -412,7 +413,7 @@ it('separates awarded credits from an actual partial score kept on a retirement'
   const context = setup();
   attach(context, { ...policy, statusTreatments: { RETIRED: { kind: 'CREDIT', winningPoints: 20, losingPoints: 0 } } });
   apply(context);
-  for (const match of context.drawDefinition.structures![0].matchUps!) {
+  for (const match of matchUpsOf(context.drawDefinition.structures![0])!) {
     match.matchUpStatus = RETIRED;
     match.winningSide = 1;
     match.score = { sets: [{ side1Score: 8, side2Score: 6 }] };
@@ -429,7 +430,7 @@ it('separates awarded credits from an actual partial score kept on a retirement'
 });
 
 function settlementRequest(context: ReturnType<typeof setup>, requestId = 'settlement-1') {
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   return {
     ...context,
     matchUpId: match.matchUpId,
@@ -446,7 +447,7 @@ it('audited settlement unlocks Mexicano without rewriting round contracts or lat
   const context = setup('MEXICANO');
   apply(context);
   settle(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = WALKOVER;
   delete match.score;
   const contract = structuredClone(context.drawDefinition.competitionRounds![0].tallyContract);
@@ -479,7 +480,7 @@ it('settlement corrections become stale and require explicit supersession or aud
   const context = setup('MEXICANO');
   apply(context);
   settle(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = RETIRED;
   match.score = { sets: [{ setNumber: 1, side1Score: 8, side2Score: 6 }] };
   const request = { ...settlementRequest(context), treatment: { kind: 'PLAYED_POINTS' as const } };
@@ -516,7 +517,7 @@ it('invalid settlements and corrupt audit history refuse without a write', () =>
   const context = setup();
   apply(context);
   settle(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   expect(settleRotatingPartnerResult(settlementRequest(context)).error).toBeDefined();
   match.matchUpStatus = DEFAULTED;
   delete match.winningSide;
@@ -540,7 +541,7 @@ it.each(['draw', 'event', 'tournament'])('settlement engine API respects a DRAWS
   const context = setup();
   apply(context);
   settle(context);
-  context.drawDefinition.structures![0].matchUps![0].matchUpStatus = WALKOVER;
+  matchUpsOf(context.drawDefinition.structures![0])![0].matchUpStatus = WALKOVER;
   const { tournamentRecord, drawDefinition, event, roundNumber, ...request } = settlementRequest(context);
   tournamentEngine.setState(tournamentRecord);
   const scopeParams: { drawId?: string; eventId?: string } = {};
@@ -560,7 +561,7 @@ it.each(['draw', 'event', 'tournament'])('settlement engine API respects a DRAWS
 it('settlement runtime and closed schema validators agree', () => {
   const context = setup();
   apply(context);
-  context.drawDefinition.structures![0].matchUps![0].matchUpStatus = WALKOVER;
+  matchUpsOf(context.drawDefinition.structures![0])![0].matchUpStatus = WALKOVER;
   const result = settleRotatingPartnerResult(settlementRequest(context));
   expect(result.success).toBe(true);
   const ajv = new Ajv({ strict: false });
@@ -594,7 +595,7 @@ it('a valid completed correction supersedes exit settlement and resumes the ordi
   const context = setup('MEXICANO');
   apply(context);
   settle(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = RETIRED;
   match.score = { sets: [{ setNumber: 1, side1Score: 8, side2Score: 6 }] };
   const request = { ...settlementRequest(context), treatment: { kind: 'PLAYED_POINTS' as const } };
@@ -617,7 +618,7 @@ it('settlement freshness and retries ignore score display strings but retain spo
   const context = setup('MEXICANO');
   apply(context);
   settle(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = RETIRED;
   match.score = { sets: [{ setNumber: 1, side1Score: 8, side2Score: 6 }], scoreStringSide1: '8-6' };
   const request = { ...settlementRequest(context), treatment: { kind: 'PLAYED_POINTS' as const } };
@@ -638,7 +639,7 @@ it.each(['2026-10-10T12:00:00Z', '2026-10-10T12:00:00.123456789Z', '2026-10-10T1
   (recordedAt) => {
     const context = setup();
     apply(context);
-    context.drawDefinition.structures![0].matchUps![0].matchUpStatus = WALKOVER;
+    matchUpsOf(context.drawDefinition.structures![0])![0].matchUpStatus = WALKOVER;
     expect(settleRotatingPartnerResult({ ...settlementRequest(context), recordedAt }).settlement?.recordedAt).toBe(
       recordedAt,
     );
@@ -651,7 +652,7 @@ it.each([
 ])('a settlement retry with different %s preserves the original audit record', (field, value) => {
   const context = setup();
   apply(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = WALKOVER;
   const request = settlementRequest(context);
   const initial = settleRotatingPartnerResult(request);
@@ -666,7 +667,7 @@ it.each([
 it('a settlement retry with different sporting intent is refused without a write', () => {
   const context = setup();
   apply(context);
-  const match = context.drawDefinition.structures![0].matchUps![0];
+  const match = matchUpsOf(context.drawDefinition.structures![0])![0];
   match.matchUpStatus = WALKOVER;
   const request = settlementRequest(context);
   expect(settleRotatingPartnerResult(request).success).toBe(true);

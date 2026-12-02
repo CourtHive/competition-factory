@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { randomSource, withRandomSource } from '@Tools/prng';
@@ -10,7 +11,7 @@ function fixture() {
   const event = defined(tournamentRecord.events, 'events')[0];
   const drawDefinition = defined(event.drawDefinitions, 'draws')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const { matchUpId } = defined(structure.matchUps, 'matches')[0];
+  const { matchUpId } = defined(matchUpsOf(structure), 'matches')[0];
   return { records: { tournamentRecord, event, drawDefinition }, matchUpId };
 }
 
@@ -90,7 +91,7 @@ it('refuses a new positional receipt with no incoming feeder before replaying th
     matchUpId,
     checkWrittenReceipts: 'new',
     run: ({ drawDefinition }) => {
-      const opening = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matches')[0];
+      const opening = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matches')[0];
       opening.sideExitProvenance = { 1: { sourceMatchUpId: 'outside-this-draw', previousMatchUpStatus: 'WALKOVER' } };
       return { success: true };
     },
@@ -103,7 +104,7 @@ it('refuses a new positional receipt with no incoming feeder before replaying th
 
 it('replays a writer that returns a changed score it detached from its match', () => {
   const { records, matchUpId } = fixture();
-  const match = defined(defined(records.drawDefinition.structures, 'structures')[0].matchUps, 'opening')[0];
+  const match = defined(matchUpsOf(defined(records.drawDefinition.structures, 'structures')[0]), 'opening')[0];
   match.score = { scoreStringSide1: '6-2' };
   const original = match.score;
   const result = planUnit({
@@ -111,7 +112,7 @@ it('replays a writer that returns a changed score it detached from its match', (
     matchUpId,
     returnStoredObjects: true,
     run: ({ drawDefinition }) => {
-      const current = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'opening')[0];
+      const current = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'opening')[0];
       const prior = defined(current.score, 'original score');
       prior.scoreStringSide1 = '6-3';
       current.score = { scoreStringSide1: '6-4' };

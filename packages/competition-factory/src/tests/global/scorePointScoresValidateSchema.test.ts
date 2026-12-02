@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import addFormats from 'ajv-formats';
@@ -18,7 +19,7 @@ const validate = ajv.compile(fs.readJsonSync('./src/global/schema/tournament.sch
 it('a matchUp score carrying the current game points validates against tournament.schema.json', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
   const structure = defined(tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0], 'structure');
-  const matchUp = defined(structure.matchUps?.[0], 'matchUp');
+  const matchUp = defined(matchUpsOf(structure)?.[0], 'matchUp');
   matchUp.score = { ...matchUp.score, side1PointScore: '30', side2PointScore: 15 };
 
   const valid = validate(tournamentRecord);

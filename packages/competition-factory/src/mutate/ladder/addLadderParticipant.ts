@@ -1,3 +1,4 @@
+import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { mirrorFailure, mirrorStandingToScale, snapshotStanding } from '@Mutate/ladder/mirrorStandingToScale';
 import { getLadderOrdering, getLadderPolicy } from '@Query/ladder/getLadderPolicy';
 import { participantScaleItem } from '@Query/participant/participantScaleItem';
@@ -80,6 +81,8 @@ export function addLadderParticipant(params: AddArgs): ResultType & { drawPositi
   const structureId = params.structureId ?? drawDefinition.structures?.[0]?.structureId;
   const structures: Structure[] | undefined = drawDefinition.structures;
   const structure = structures?.find((s) => s.structureId === structureId);
+  if (structure?.structureType === CONTAINER)
+    return { error: INVALID_VALUES, info: 'ladder requires an item structure' };
   if (!structure) return { error: INVALID_VALUES, info: 'structure not found' };
 
   structure.positionAssignments ??= [];

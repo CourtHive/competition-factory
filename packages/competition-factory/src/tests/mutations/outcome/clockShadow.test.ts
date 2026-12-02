@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -20,7 +21,7 @@ it('applies temporal phases without invoking value methods on caller-owned draw 
   const event = defined(tournamentRecord.events, 'events')[0];
   const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const matchUp = defined(structure.matchUps, 'matchUps')[0];
+  const matchUp = defined(matchUpsOf(structure), 'matchUps')[0];
   const date = new Date('2025-01-01T00:00:00Z');
   const set = new Set([date]);
   const map = new Map([['date', date]]);

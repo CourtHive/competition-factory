@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { checkErrorAtomicity, observeMutation, hash } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -28,14 +29,14 @@ const faults = [
     name: 'notes',
     field: '/notes',
     edit: (record: Tournament) => {
-      drawOf(record).structures![0].matchUps![0].notes = 'planted';
+      matchUpsOf(drawOf(record).structures![0])![0].notes = 'planted';
     },
   },
   {
     name: 'schedule',
     field: '/schedule',
     edit: (record: Tournament) => {
-      drawOf(record).structures![0].matchUps![0].schedule = { courtId: 'planted' };
+      matchUpsOf(drawOf(record).structures![0])![0].schedule = { courtId: 'planted' };
     },
   },
   {
@@ -103,7 +104,7 @@ it('a throw after an omitted-field write reports the divergent field as well as 
   const drawId = 'full-record-throw';
   expect(prepareDraw(config, drawId)).toEqual(true);
   const { tournamentRecord } = tournamentEngine.getTournament();
-  const matchUpId = drawOf(tournamentRecord).structures![0].matchUps![0].matchUpId;
+  const matchUpId = matchUpsOf(drawOf(tournamentRecord).structures![0])![0].matchUpId;
   vi.spyOn(tournamentEngine, 'setMatchUpStatus').mockImplementation(() => {
     const { tournamentRecord: record } = tournamentEngine.getTournament();
     faults[0].edit(record);
@@ -127,12 +128,12 @@ it('a refused TEAM call cannot change a nested tieMatchUp outside the projection
     setState: true,
   });
   const { tournamentRecord } = tournamentEngine.getTournament();
-  const dual = drawOf(tournamentRecord).structures![0].matchUps![0];
+  const dual = matchUpsOf(drawOf(tournamentRecord).structures![0])![0];
   expect(dual.tieMatchUps?.length).toBeGreaterThan(0);
   vi.spyOn(tournamentEngine, 'setMatchUpStatus').mockImplementation(() => {
     const { tournamentRecord: record } = tournamentEngine.getTournament();
     const before = hash(drawOf(record));
-    drawOf(record).structures![0].matchUps![0].tieMatchUps![0].notes = 'planted';
+    matchUpsOf(drawOf(record).structures![0])![0].tieMatchUps![0].notes = 'planted';
     expect(hash(drawOf(record))).toEqual(before);
     tournamentEngine.setState(record);
     return { error: INVALID_VALUES };
@@ -158,7 +159,7 @@ it('census replay catches a refusal that changes a generated TEAM line', () => {
   vi.spyOn(tournamentEngine, 'setMatchUpStatus').mockImplementation(() => {
     const { tournamentRecord } = tournamentEngine.getTournament();
     const before = hash(drawOf(tournamentRecord));
-    const line = drawOf(tournamentRecord).structures![0].matchUps![0].tieMatchUps![0];
+    const line = matchUpsOf(drawOf(tournamentRecord).structures![0])![0].tieMatchUps![0];
     expect(line).toBeDefined();
     line.notes = 'planted-replay';
     expect(hash(drawOf(tournamentRecord))).toEqual(before);

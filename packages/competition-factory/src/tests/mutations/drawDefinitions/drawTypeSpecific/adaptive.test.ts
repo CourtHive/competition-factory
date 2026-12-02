@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
@@ -112,7 +113,7 @@ describe('ADAPTIVE draw structure generation', () => {
 
     // All structures should have at least 2 draw positions
     structures.forEach((s) => {
-      const positionCount = s.positionAssignments?.length ?? 0;
+      const positionCount = positionAssignmentsOf(s)?.length ?? 0;
       expect(positionCount).toBeGreaterThanOrEqual(2);
     });
   });
@@ -199,7 +200,7 @@ describe('ADAPTIVE draw positioning', () => {
     expect(result?.error).toBeUndefined();
 
     // All participants should be positioned
-    const assignments = structure.positionAssignments?.filter((a) => a.participantId);
+    const assignments = positionAssignmentsOf(structure)?.filter((a) => a.participantId);
     expect(assignments?.length).toEqual(11);
   });
 

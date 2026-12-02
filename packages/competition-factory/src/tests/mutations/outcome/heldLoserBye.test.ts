@@ -6,7 +6,7 @@ import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { setSubscriptions } from '@Global/state/globalState';
 
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -131,7 +131,7 @@ it.each([
       delete bye.drawPosition;
       break;
     case 'propagated BYE':
-      backdraw.positionAssignments!.find((a) => a.drawPosition === bye.drawPosition)!.byeFromPropagation = true;
+      positionAssignmentsOf(backdraw)!.find((a) => a.drawPosition === bye.drawPosition)!.byeFromPropagation = true;
       break;
     case 'different earned winner':
       award.winningSide = award.sides!.find((s) => s.participantId === loser.participantId)!.sideNumber;

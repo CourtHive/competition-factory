@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { CARRIED, MAIN, R1, cleared, play, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -105,9 +106,11 @@ describe('a call whose planned ops leave settle work', () => {
 });
 
 const consolation = (roundPosition: number) =>
-  storedRecord()
-    .events![0].drawDefinitions![0].structures!.find((structure) => structure.structureName === 'Consolation')!
-    .matchUps!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === roundPosition) as MatchUp;
+  matchUpsOf(
+    storedRecord().events![0].drawDefinitions![0].structures!.find(
+      (structure) => structure.structureName === 'Consolation',
+    )!,
+  )!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === roundPosition) as MatchUp;
 
 describe("a call recorded whole leaves the objects v1's write leaves", () => {
   // Consolation 1/2 is played and cleared. Main 1/4 is then cleared: its loser leaves Consolation 1/2, and nothing

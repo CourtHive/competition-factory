@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { getDrawFitProposals } from '@Generators/drawDefinitions/getDrawFitProposals';
 import { addDrawDefinition } from '@Mutate/drawDefinitions/addDrawDefinition';
@@ -209,7 +210,7 @@ it('counts actual qualifier placeholders even when no qualifying link is attache
   expect(generated.success).toBe(true);
   const drawDefinition = generated.drawDefinition!;
   const main = drawDefinition.structures!.find((structure) => structure.stage === MAIN)!;
-  for (const assignment of main.positionAssignments!.slice(0, 2)) {
+  for (const assignment of positionAssignmentsOf(main)!.slice(0, 2)) {
     delete assignment.participantId;
     assignment.qualifier = true;
   }
