@@ -35,6 +35,14 @@ import { BYE } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
+/** the edges a generated playoff gives a source matchUp; `attachStructures` applies them when it attaches */
+export type PlayoffMatchUpModification = {
+  tournamentId?: string;
+  eventId?: string;
+  matchUp: { matchUpId: string; loserMatchUpId?: string; winnerMatchUpId?: string };
+  context: string;
+};
+
 export type GenerateAndPopulateArgs = {
   addNameBaseToAttributeName?: boolean;
   finishingPositionNaming?: NamingEntry;
@@ -81,7 +89,7 @@ export function generateAndPopulatePlayoffStructures(
 
 function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateArgs): ResultType & {
   drawDefinition?: DrawDefinition;
-  matchUpModifications?: any[];
+  matchUpModifications?: PlayoffMatchUpModification[];
   structures?: Structure[];
   links?: DrawLink[];
   success?: boolean;
@@ -613,7 +621,7 @@ function buildMatchUpModifications({
   params,
   stack,
 }) {
-  const matchUpModifications: any[] = [];
+  const matchUpModifications: PlayoffMatchUpModification[] = [];
   const goesTo = addGoesTo({
     inContextDrawMatchUps,
     drawDefinition,

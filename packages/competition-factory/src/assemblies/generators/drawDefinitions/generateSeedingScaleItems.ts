@@ -1,12 +1,13 @@
 import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
-import { ScaleAttributes, ScaledEntry } from '@Types/factoryTypes';
+import { ScaleAttributes, ScaledEntry, ScaleItem } from '@Types/factoryTypes';
 import { SEEDING } from '@Constants/scaleConstants';
 import { Entry } from '@Types/tournamentTypes';
 import { nowIso } from '@Tools/clock';
 
-type ScaleItemsWithParticipantId = {
+/** a participant's new SEEDING scale item; `scaleValue` is the seed number, absent for an unseeded entry */
+export type ScaleItemsWithParticipantId = {
   participantId: string;
-  scaleItems: any[];
+  scaleItems: (Omit<ScaleItem, 'scaleValue' | 'scaleDate'> & { scaleValue?: number; scaleDate: string })[];
 };
 type GenerateSeedingScaleItemsArgs = {
   scaleAttributes?: ScaleAttributes;
@@ -24,7 +25,7 @@ export function generateSeedingScaleItems({
 }: GenerateSeedingScaleItemsArgs): {
   scaleItemsWithParticipantIds?: ScaleItemsWithParticipantId[];
   error?: ErrorType;
-  info?: any;
+  info?: string;
 } {
   if (!scaleAttributes) return { error: MISSING_VALUE, info: 'missing scaleAttributes' };
 

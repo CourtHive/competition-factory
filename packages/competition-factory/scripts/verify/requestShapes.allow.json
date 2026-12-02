@@ -22,14 +22,10 @@
     "undeclaredField": "The body reads excludeMatchUpStatuses, which RoundRobinTallyPolicy does not declare; typing the key means adding the field to the policy type."
   },
   "methodParams": {
-    "addAdHocMatchUps.drawDefinition": "unguarded",
-    "analyzeDraws.tournamentRecord": "unguarded",
     "checkSetIsComplete.matchUpScoringFormat": "model",
     "checkSetIsComplete.set": "model",
     "generateScoreString.sets": "inPlaceSort",
     "getParticipantResults.tallyPolicy": "undeclaredField",
-    "refreshEventDrawOrder.event": "unguarded",
-    "refreshEventDrawOrder.tournamentRecord": "unguarded",
     "resetDrawDefinition.drawDefinition": "unguarded",
     "resetDrawDefinition.event": "unguarded",
     "resetDrawDefinition.removeAssignments": "unguarded",

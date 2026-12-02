@@ -10,6 +10,7 @@ import { POLICY_TYPE_COMPETITIVE_BANDS } from '@Constants/policyConstants';
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { CompetitiveBandsPolicy } from '@Types/policyShapes';
 import type { Tournament } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -18,7 +19,12 @@ type GetMatchUpsStatsArgs = {
   tournamentRecord?: Tournament;
   matchUps: HydratedMatchUp[];
 };
-export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: GetMatchUpsStatsArgs) {
+/** the percentage of matchUps in each competitive band, and of walkovers and retirements */
+export type CompetitiveBands = { [band in 'COMPETITIVE' | 'ROUTINE' | 'DECISIVE' | 'WALKOVER' | 'RETIRED']?: number };
+
+export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: GetMatchUpsStatsArgs): ResultType & {
+  competitiveBands?: CompetitiveBands;
+} {
   if (!validMatchUps(matchUps)) return { error: MISSING_MATCHUPS };
 
   const policy =

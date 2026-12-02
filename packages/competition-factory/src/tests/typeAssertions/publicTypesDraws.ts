@@ -1,9 +1,14 @@
 /** Compiler assertions for the 8.0.0 draw, matchUp, scoring and tie-format surface that was `any`; imported by nothing. */
+import type { PositioningReportEntry } from '@Mutate/drawDefinitions/automatedPositioning';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
 import type { TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
+import type { PredictiveAccuracy } from '@Query/matchUps/getPredictiveAccuracy';
 import type { GeneratedOutcome } from '@Generators/simulation/generateOutcome';
+import type { CompetitiveBands } from '@Query/matchUps/getMatchUpsStats';
 import type { StructureReport } from '@Query/structure/structureReport';
 import type { DraftState, MatchUp, TallyResult } from '@Types/tournamentTypes';
+import type { DrawsAnalysis } from '@Query/tournaments/analyzeDraws';
+import type { Inconsistency } from '@Query/integrity/inconsistency';
 import type { GroupInfo } from '@Types/factoryTypes';
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
@@ -39,4 +44,18 @@ export type PublicTypesDraws = [
   ExpectFalse<IsAny<Key<'compareTieFormats', 'descendantDifferences'>>>,
   ExpectFalse<IsAny<Key<'matchUpActions', 'validActions'>[number]>>,
   ExpectFalse<IsAny<Key<'reverseScore', 'reversedScore'>>>,
+  // the rest of the draws surface
+  Assert<Equal<Key<'analyzeDraws', 'drawsAnalysis'>, DrawsAnalysis>>,
+  Assert<Equal<Key<'automatedPositioning', 'positioningReport'>, PositioningReportEntry[]>>,
+  Assert<Equal<Key<'automatedPlayoffPositioning', 'positioningReports'>, PositioningReportEntry[][]>>,
+  Assert<Equal<Key<'getPredictiveAccuracy', 'accuracy'>, PredictiveAccuracy>>,
+  Assert<Equal<Key<'getMatchUpsStats', 'competitiveBands'>, CompetitiveBands>>,
+  Assert<Equal<Key<'getDrawInconsistencies', 'inconsistencies'>, Inconsistency[]>>,
+  ExpectFalse<IsAny<Key<'generateDrawMaticRound', 'deltaCandidate'>>>,
+  ExpectFalse<IsAny<Key<'generateAndPopulatePlayoffStructures', 'matchUpModifications'>[number]>>,
+  ExpectFalse<IsAny<Key<'generateSeedingScaleItems', 'scaleItemsWithParticipantIds'>[number]['scaleItems'][number]>>,
+  ExpectFalse<IsAny<Params<'completeDrawMatchUps'>['completionGoal']>>,
+  ExpectFalse<IsAny<Params<'addAdHocMatchUps'>['drawDefinition']>>,
+  ExpectFalse<IsAny<Params<'refreshEventDrawOrder'>['event']>>,
+  ExpectFalse<IsAny<Inconsistency[string]>>,
 ];

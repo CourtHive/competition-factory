@@ -1,4 +1,5 @@
 import { checkSanctionedEntryLimits } from '@Query/drawDefinition/checkSanctionedEntryLimits';
+import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { processExistingDrawDefinition } from './processExistingDrawDefinition';
 import { generateNewDrawDefinition } from './generateNewDrawDefinition';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -56,15 +57,16 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
   existingDrawDefinition?: DrawDefinition;
   entriesNotPlaced?: EntryNotPlaced[];
   drawDefinition?: DrawDefinition;
-  positioningReports?: any[];
+  positioningReports?: StagePositioningReport[];
   drawTypeResult?: any;
   structureId?: string;
   entries?: Entry[];
-  conflicts?: any[];
+  /** always empty: positioning's residual conflicts are counts, which do not reach this result */
+  conflicts?: unknown[];
 } {
   const stack = 'generateOrGetExisting';
-  const positioningReports: any[] = [];
-  const conflicts: any[] = [];
+  const positioningReports: StagePositioningReport[] = [];
+  const conflicts: unknown[] = [];
 
   const setUpResult = setUpDrawGeneration(params);
   if (setUpResult.error) return decorateResult({ result: setUpResult, stack });
@@ -122,7 +124,7 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
   const genResult: ResultType & {
     entriesNotPlaced?: EntryNotPlaced[];
     drawDefinition?: DrawDefinition;
-    positioningReports?: any[];
+    positioningReports?: StagePositioningReport[];
     structureId?: string;
   } =
     (processExisting && processExistingDrawDefinition({ ...params, ...setUpResult, eventQualifyingEntries })) ||

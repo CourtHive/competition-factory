@@ -1,6 +1,6 @@
 import { deleteMatchUpsNotice, modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
+import { analyzeDraws, type DrawsAnalysis, type StructureAnalysis } from '@Query/tournaments/analyzeDraws';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { analyzeDraws } from '@Query/tournaments/analyzeDraws';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { getDrawStructures } from '@Acquire/findStructure';
 
@@ -27,9 +27,10 @@ export function pruneDrawDefinition({
 
   let relevantMatchUps: MatchUp[] = [];
 
-  const { drawsAnalysis } = analyzeDraws({ tournamentRecord });
-  if (drawsAnalysis.canBePruned.includes(drawId)) {
-    const isMatchPlay = drawsAnalysis.matchPlay.includes(drawId);
+  // a tournamentRecord is present, so the analysis is returned
+  const { drawsAnalysis } = analyzeDraws({ tournamentRecord }) as { drawsAnalysis: DrawsAnalysis };
+  if (drawsAnalysis.canBePruned.includes(drawId as string)) {
+    const isMatchPlay = drawsAnalysis.matchPlay.includes(drawId as string);
     const drawAnalysis = drawsAnalysis.drawAnalysis[drawId!];
     const {
       structures: [mainStructure],
@@ -42,19 +43,22 @@ export function pruneDrawDefinition({
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is not pruned
     if (mainStructure && 'structures' in mainStructure) return { ...SUCCESS, matchUps: relevantMatchUps };
 
+    // a prunable draw's analysis holds its MAIN structure, with its rounds profiled
     const structureData = drawAnalysis.structuresData.find(
       ({ structureId }) => mainStructure.structureId === structureId,
-    );
+    ) as StructureAnalysis & { inactiveRounds: number[] };
 
     const matchUps = (matchUpsOf(mainStructure) ?? []).toSorted((a: any, b: any) => a.roundPosition - b.roundPosition);
-    relevantMatchUps = matchUps.filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber));
+    relevantMatchUps = matchUps.filter(
+      ({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber as number),
+    );
     const relevantMatchUpIds = relevantMatchUps.map(getMatchUpId);
     const deletedMatchUpIds = matchUps.map(getMatchUpId).filter((matchUpId) => !relevantMatchUpIds.includes(matchUpId));
 
     // only ifMatchPlay can the positionAssignments be reallocated
     if (isMatchPlay) {
       const matchPlayMatchUps = relevantMatchUps
-        .filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber))
+        .filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber as number))
         .filter(({ winningSide }) => winningSide);
 
       const matchPlayMatchUpIds = matchPlayMatchUps.map(getMatchUpId);
