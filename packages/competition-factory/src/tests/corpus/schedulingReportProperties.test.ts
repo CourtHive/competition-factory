@@ -114,7 +114,7 @@ describe('scheduling report properties: quiet on a true report, and each fires o
 });
 
 describe('C4: scheduleProfileGrid reports as scheduled only what it wrote', () => {
-  it('a completed matchUp is never placed, whatever scheduleCompletedMatchUps says; what is reported is stored', () => {
+  it('a completed matchUp is never placed; what is reported is stored', () => {
     mocksEngine.generateTournamentRecord({
       venueProfiles: [{ courtsCount: 4, venueId }],
       drawProfiles: [
@@ -158,7 +158,7 @@ describe('C4: scheduleProfileGrid reports as scheduled only what it wrote', () =
         },
       ],
     });
-    result = tournamentEngine.scheduleProfileGrid({ scheduleDates: [day1], scheduleCompletedMatchUps: true });
+    result = tournamentEngine.scheduleProfileGrid({ scheduleDates: [day1] });
     expect(result.success).toEqual(true);
     const stored = new Map(
       tournamentEngine.allTournamentMatchUps().matchUps.map((m: any) => [m.matchUpId, m.schedule?.scheduledDate]),

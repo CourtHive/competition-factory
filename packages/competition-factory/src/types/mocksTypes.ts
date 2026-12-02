@@ -365,11 +365,6 @@ export type GenerateTournamentRecordArgs = MockEngineCall &
     tournamentAttributes?: Partial<Tournament>;
     ratingsParameters?: Record<string, unknown>;
     policyDefinitions?: MockPolicyDefinitions;
-    /**
-     * @deprecated ignored: completed matchUps are never scheduled. An auto-scheduled tournament has its
-     * results applied after it is scheduled, so its completed matchUps carry schedules. Removed in 8.0.0.
-     */
-    scheduleCompletedMatchUps?: boolean;
     tournamentExtensions?: Extension[];
     hydrateCollections?: boolean;
     autoEntryPositions?: boolean;
