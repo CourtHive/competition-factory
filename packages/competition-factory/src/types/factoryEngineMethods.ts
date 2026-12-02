@@ -35,6 +35,7 @@ export type FactoryEngineMethod =
   | 'addExtension'
   | 'addFinishingRounds'
   | 'addFlight'
+  | 'addGeneratedEvents'
   | 'addGoesTo'
   | 'addIndividualParticipantIds'
   | 'addLadderParticipant'
@@ -851,6 +852,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'addExtension',
   'addFinishingRounds',
   'addFlight',
+  'addGeneratedEvents',
   'addGoesTo',
   'addIndividualParticipantIds',
   'addLadderParticipant',

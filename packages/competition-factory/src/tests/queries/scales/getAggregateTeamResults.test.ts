@@ -36,9 +36,9 @@ it('can aggregate team scores across SINGLES/DOUBLES events', () => {
   const result = tournamentEngine.generateEventsFromTieFormat({
     tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE),
     addEntriesFromTeams: true,
-    addEvents: true,
     entryStatus,
   });
+  expect(tournamentEngine.addGeneratedEvents({ events: defined(result.events, 'events') }).success).toBe(true);
   expect(result.success).toBe(true);
 
   for (const event of defined(result.events, 'events')) {
