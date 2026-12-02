@@ -44,7 +44,7 @@ type ModifyPairAssignmentResult = ResultType & {
   participant?: Participant;
 };
 
-// the declared request; the body reads an event's and a record's optional lists unguarded, so it keeps its own untyped parameter
+// the declared request
 export function modifyPairAssignment(params: ModifyPairAssignmentArgs): ModifyPairAssignmentResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function modifyPairAssignment(params): ModifyPairAssignmentResult {
@@ -162,9 +162,9 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   if (entriesKey(event.entries) !== eventEntriesBefore) modifyEventEntriesNotice({ tournamentId, event });
 
   // if participant has no other entries then the pair can be destroyed
-  const participantOtherEntries = tournamentRecord.events.some(({ entries, eventId, drawDefinitions }) => {
+  const participantOtherEntries = (tournamentRecord.events ?? []).some(({ entries, eventId, drawDefinitions }) => {
     if (event.eventId === eventId) {
-      return drawDefinitions.some(({ drawId, entries }) =>
+      return (drawDefinitions ?? []).some(({ drawId, entries }) =>
         drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
       );
     } else {

@@ -1,3 +1,4 @@
+import type { PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -11,7 +12,7 @@ import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 // only does stage perparation unless no qualifyingProfiles are provided and a qualifyingPlaceholder is necessary
-export function qualifyingGeneration(params): ResultType & { qualifyingConflicts?: unknown[] } {
+export function qualifyingGeneration(params): ResultType & { qualifyingConflicts?: PositioningConflict[] } {
   const {
     qualifyingPlaceholder,
     existingDrawDefinition,
@@ -30,8 +31,8 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
 
   // generate qualifying structures
   const generateQualifyingPlaceholder = qualifyingPlaceholder && !qualifyingProfiles?.length && !existingDrawDefinition;
-  // positioning's residual conflicts are counts (`automatedPositioning`'s result), never an array, so this stays empty
-  const qualifyingConflicts: unknown[] = [];
+  // the residual conflicts positioning each qualifying structure counted
+  let qualifyingConflicts: PositioningConflict[] = [];
 
   if (qualifyingProfiles) {
     const profileResult = processQualifyingProfiles({
@@ -46,7 +47,8 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
       params,
       stack,
     });
-    if (profileResult?.error) return profileResult;
+    if (profileResult.error) return profileResult;
+    qualifyingConflicts = profileResult.qualifyingConflicts ?? [];
   } else if (structureId && generateQualifyingPlaceholder) {
     // Check if the placeholder was already created by generateNewDrawDefinition
     // (which creates it early so positioning can account for qualifier positions)
@@ -90,10 +92,11 @@ function processQualifyingProfiles({
   entries,
   params,
   stack,
-}): ResultType | undefined {
+}): ResultType & { qualifyingConflicts?: PositioningConflict[] } {
   const sequenceSort = (a, b) => a.stageSequence - b.stageSequence;
   const roundTargetSort = (a, b) => a.roundTarget - b.roundTarget;
 
+  const qualifyingConflicts: PositioningConflict[] = [];
   const preparedStructureIds: string[] = [];
   let roundTarget = 1;
 
@@ -134,6 +137,9 @@ function processQualifyingProfiles({
 
       sequence += 1;
 
+      if (qualifyingStageResult.positioningConflicts?.length)
+        qualifyingConflicts.push(...qualifyingStageResult.positioningConflicts);
+
       if (qualifyingStageResult.positioningReport?.length)
         positioningReports.push({
           [QUALIFYING]: qualifyingStageResult.positioningReport,
@@ -143,7 +149,7 @@ function processQualifyingProfiles({
     roundTarget += 1;
   }
 
-  return undefined;
+  return { qualifyingConflicts };
 }
 
 function prepareQualifyingStage({
