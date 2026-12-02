@@ -100,8 +100,8 @@ export interface UnplacedMatchUp {
 }
 
 export interface BuildFromSourcesResult {
-  /** the assembled tournamentRecord */
-  record: Record<string, any>;
+  /** the assembled tournamentRecord: what the sources held, so its keys (tournamentId among them) may be absent */
+  record: Partial<Tournament>;
   /** what each input was taken to be, by index — so a caller can show its work */
   classification: { index: number; kind: SourceKind }[];
   /** inputs that matched no known shape. Reported rather than dropped silently. */
@@ -1069,7 +1069,7 @@ function dropEmpty(obj) {
  *
  * Never silent — every repair is returned, with the confidence `inferDrawLinks` assigned it.
  */
-export function repairDrawLinks(record: Record<string, any>): BuildFromSourcesResult['inferredLinks'] {
+export function repairDrawLinks(record: Partial<Tournament>): BuildFromSourcesResult['inferredLinks'] {
   const report: BuildFromSourcesResult['inferredLinks'] = [];
   for (const event of record?.events ?? []) {
     for (const drawDefinition of event?.drawDefinitions ?? []) {
@@ -1148,7 +1148,7 @@ export function buildTournamentRecord({
   unplaced,
   unbuilt,
   derivedLinks,
-}: BuildTournamentRecordArgs = {}): Record<string, any> {
+}: BuildTournamentRecordArgs = {}): Partial<Tournament> {
   const record: Record<string, any> = buildTournamentMetadata(eventDataDocs, matchUpDocs);
   const participants = mergeParticipants({ participantDocs, eventDataDocs, matchUps: matchUpDocs });
   const venues = buildVenues(eventDataDocs);

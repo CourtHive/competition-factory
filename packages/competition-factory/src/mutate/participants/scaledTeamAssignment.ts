@@ -92,8 +92,14 @@ function resolveTeamParticipantIds({ eventId, event, teamParticipantIds }) {
   return { teamParticipantIds };
 }
 
-function collectRelevantTeams({ tournamentRecord, orderedTeamParticipantIds }) {
-  const relevantTeams: any[] = [];
+function collectRelevantTeams({
+  tournamentRecord,
+  orderedTeamParticipantIds,
+}: {
+  tournamentRecord: Tournament;
+  orderedTeamParticipantIds: string[];
+}) {
+  const relevantTeams: Participant[] = [];
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!orderedTeamParticipantIds.includes(participantId)) continue;
@@ -125,14 +131,24 @@ function ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentR
   }
 }
 
-function buildScaledParticipants({ tournamentRecord, participantIdsToAssign, scaleAttributes, scaledParticipants }) {
+function buildScaledParticipants({
+  tournamentRecord,
+  participantIdsToAssign,
+  scaleAttributes,
+  scaledParticipants,
+}: {
+  tournamentRecord: Tournament;
+  participantIdsToAssign: string[];
+  scaleAttributes?: ScaledTeamAssignmentArgs['scaleAttributes'];
+  scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']>;
+}) {
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!participantIdsToAssign.includes(participantId)) continue;
     if (participantType !== INDIVIDUAL) return { error: INVALID_PARTICIPANT_TYPE, participant };
 
     const scaleItem = participantScaleItem({
-      scaleAttributes,
+      scaleAttributes: scaleAttributes as ScaleAttributes, // required when no scaledParticipants are given
       participant,
     })?.scaleItem;
 
@@ -266,7 +282,8 @@ export function scaledTeamAssignment({
       relevantTeam.individualParticipantIds = [];
     }
   } else {
-    const preAssignedParticipantIds = new Set(relevantTeams.flat());
+    // holds the team participants themselves, not their individuals' ids, so nothing is filtered (recorded)
+    const preAssignedParticipantIds = new Set<unknown>(relevantTeams.flat());
 
     if (individualParticipantIds?.length) {
       participantIdsToAssign = participantIdsToAssign.filter(

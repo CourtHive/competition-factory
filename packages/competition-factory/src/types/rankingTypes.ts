@@ -752,6 +752,9 @@ export interface PointAward {
   pointsAuthority?: PointsAuthority;
 }
 
+/** A PointAward as the award queries return it, with the participant's name for display. */
+export type NamedPointAward = PointAward & { participantName?: string };
+
 // ─── Ranking List Output ─────────────────────────────────────────────
 
 /**

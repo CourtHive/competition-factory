@@ -4,8 +4,8 @@ import { policyRegistry } from '@Global/policyRegistry';
 
 // constants and types
 import { EventTypeUnion, TierClassification, Tournament } from '@Types/tournamentTypes';
+import type { NamedPointAward, RankingPolicy } from '@Types/rankingTypes';
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
-import type { RankingPolicy } from '@Types/rankingTypes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { DOUBLES } from '@Constants/eventConstants';
@@ -45,7 +45,7 @@ type GetEventRankingPointsResult =
   | { error: ErrorType }
   | {
       success: boolean;
-      eventAwards: any[];
+      eventAwards: NamedPointAward[];
       eventName: string | undefined;
       eventType: EventTypeUnion | undefined;
       isDoubles: boolean;
@@ -119,7 +119,7 @@ export function getEventRankingPoints({
   // Collect awards relevant to this event's draws
   const eventDrawIds = new Set((event.drawDefinitions ?? []).map((d) => d.drawId));
 
-  const eventAwards: any[] = [];
+  const eventAwards: NamedPointAward[] = [];
 
   collectPersonAwards({ personPoints, personToParticipant, eventDrawIds, eventAwards });
   collectLookupAwards({ points: pairPoints, participantLookup, eventDrawIds, eventAwards });

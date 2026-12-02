@@ -17,7 +17,7 @@ type ScheduleDetails = {
 type DisplayAttributes = {
   participantAttributes?: { [key: string]: any }; // attributeFilter template: true indicates display; false indicates excise from data
   scheduleDetails?: ScheduleDetails[];
-  [key: string]: any; // for extensibility and 3rd party use
+  [key: string]: unknown; // for extensibility and 3rd party use
   theme?: string;
 };
 

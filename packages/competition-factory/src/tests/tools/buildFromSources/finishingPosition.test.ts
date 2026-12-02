@@ -1,6 +1,7 @@
 import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import * as tools from '@Assemblies/tools';
 import { describe, expect, it } from 'vitest';
 
@@ -36,8 +37,10 @@ describe('buildFromSources: finishingPosition', () => {
   it('carries ROUND_OUTCOME onto every rebuilt structure that states it', () => {
     const original = tournamentEngine.getEvent({ drawId }).drawDefinition;
     expect(original.structures.every((s) => s.finishingPosition === ROUND_OUTCOME)).toEqual(true);
-    const rebuilt = record.events[0].drawDefinitions[0];
-    expect(rebuilt.structures.map((s) => s.finishingPosition)).toEqual(original.structures.map(() => ROUND_OUTCOME));
+    const rebuilt = defined(defined(record.events)[0].drawDefinitions)[0];
+    expect(defined(rebuilt.structures).map((s) => s.finishingPosition)).toEqual(
+      original.structures.map(() => ROUND_OUTCOME),
+    );
   });
 
   it('so the engine follows the rebuilt links: positionTargets names a first-round loser its consolation slot', () => {
@@ -62,7 +65,7 @@ describe('buildFromSources: finishingPosition', () => {
     const strip = (structures: any[] = []) =>
       structures.forEach((s) => (delete s.finishingPosition, strip(s.structures)));
     projected.drawsData.forEach((draw) => strip(draw.structures));
-    const rebuilt = buildFromSources([projected]).record.events[0].drawDefinitions[0];
+    const rebuilt = defined(defined(buildFromSources([projected]).record.events)[0].drawDefinitions)[0];
     const all = (structures: any[] = []): any[] => structures.flatMap((s) => [s, ...all(s.structures)]);
     return all(rebuilt.structures).map((s) => [s.stage, s.structureType ?? 'ITEM', s.finishingPosition]);
   };

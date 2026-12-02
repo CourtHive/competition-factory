@@ -4,6 +4,7 @@ import { getParticipants } from '@Query/participants/getParticipants';
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { ParticipantFilters, PolicyDefinitions } from '@Types/factoryTypes';
+import type { NamedPointAward } from '@Types/rankingTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
 
@@ -72,7 +73,7 @@ export function getTournamentPointAwards({
     }
   }
 
-  const pointAwards: any[] = [];
+  const pointAwards: NamedPointAward[] = [];
 
   for (const [personId, awards] of Object.entries(personPoints as Record<string, any[]>)) {
     const participant = personToParticipant[personId];

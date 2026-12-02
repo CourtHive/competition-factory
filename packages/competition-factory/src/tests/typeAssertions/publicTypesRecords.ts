@@ -12,11 +12,16 @@ import type { DevContextType } from '@Global/state/globalState';
 import type { RankingListAward } from '@Types/rankingTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type {
+  BuildFromSourcesResult,
+  buildTournamentRecord,
+} from '@Assemblies/generators/ingestion/buildFromSources/buildFromSources';
+import type {
   AddressProps,
   MappedParticipant,
   ParticipantsProfile,
   PersonData,
   PolicyDefinitions,
+  ScaledEntry,
 } from '@Types/factoryTypes';
 
 type Assert<T extends true> = T;
@@ -104,4 +109,23 @@ export type RecordResultKeys = [
   >,
   Assert<Equal<IsAny<NonNullable<Result<'findPolicy'>['policy']>>, false>>,
   Assert<Equal<IsAny<Result<'findParticipant'>['stack']>, false>>,
+];
+
+// 8.0.0: more results, and the ingestion builders, that reached `any`
+export type RecordResultKeysMore = [
+  Assert<Equal<NonNullable<Result<'getPairedParticipant'>['duplicatedPairParticipants']>, Participant[]>>,
+  Assert<Equal<IsAny<Result<'getTournamentCalendarEntry'>['tournament']>, false>>,
+  Assert<Equal<NonNullable<Result<'getScaledEntries'>['scaledEntries']>, ScaledEntry[]>>,
+  Assert<Equal<IsAny<NonNullable<Result<'generateLineUps'>['participantsToAdd']>[number]>, false>>,
+  Assert<Equal<IsAny<NonNullable<Result<'getTournamentCompleteness'>['completeness']>['byEvent'][number]>, false>>,
+  Assert<
+    Equal<
+      IsAny<Extract<Result<'getEventProperties'>, { hasSeededParticipants: unknown }>['hasSeededParticipants']>,
+      false
+    >
+  >,
+  Assert<Equal<IsAny<Extract<Result<'generateStatCrew'>, { games: unknown }>['games'][number]['json']>, false>>,
+  Assert<Equal<NonNullable<Params<'getEvent'>['context']>, Record<string, unknown>>>,
+  Assert<Equal<ReturnType<typeof buildTournamentRecord>, Partial<Tournament>>>,
+  Assert<Equal<BuildFromSourcesResult['record'], Partial<Tournament>>>,
 ];
