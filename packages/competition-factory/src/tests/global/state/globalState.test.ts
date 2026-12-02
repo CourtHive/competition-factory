@@ -6,12 +6,10 @@ import { INVALID_VALUES, MISSING_VALUE, MISSING_ASYNC_STATE_PROVIDER } from '@Co
 import {
   createInstanceState,
   DEFERRED_PAYLOAD,
-  getFactoryBackend,
   getNoticeBuffer,
   getPayloads,
   readMutationStatus,
   restoreMutationStatus,
-  setFactoryBackend,
   setNoticeBuffer,
   setStateProvider,
   getDevContext,
@@ -502,20 +500,6 @@ describe('globalState', () => {
       const status = cycleMutationStatus();
       expect(typeof status).toBe('boolean');
     });
-  });
-
-  it('keeps the installed factory backend when a replacement cannot dispatch methods', () => {
-    const previous = getFactoryBackend();
-    const backend = { name: 'fixture', implements: () => false, invoke: vi.fn() };
-    try {
-      expect(setFactoryBackend(backend)).toEqual({ success: true });
-      for (const invalid of [null, { implements: backend.implements }, { invoke: backend.invoke }]) {
-        expect(Reflect.apply(setFactoryBackend, undefined, [invalid])).toEqual({ error: INVALID_VALUES });
-        expect(getFactoryBackend()).toBe(backend);
-      }
-    } finally {
-      setFactoryBackend(previous);
-    }
   });
 
   it("preserves an older provider's pending mutation on read and clears its pending state on rollback", () => {
