@@ -283,6 +283,19 @@ type SyncEngineSetupName = keyof EngineSetup<unknown> | 'executionQueue' | 'exec
 type RemovedEngineMethodNames =
   | 'outcomePipeline'
   | 'getOutcomePipeline'
+  | 'queryOfficialRecord'
+  | 'validateOfficiatingStatusTransition'
+  | 'querySanctioningRecord'
+  | 'validateStatusTransition'
+  | 'getLadderMovement'
+  | 'refreshLadderRatings'
+  | 'validateScheduleScenario'
+  | 'removeOrphanedTieFormats'
+  | 'addNotes'
+  | 'getAllowedDrawTypes'
+  | 'getTournamentTimeItem'
+  | 'removeNotes'
+  | 'publicFindVenue'
   | 'addFinishingRounds'
   | 'analyzeSequence'
   | 'createMatchUp'
@@ -365,6 +378,32 @@ export type FactoryEngineTyped = MethodSignatures &
     getOutcomePipeline(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated removed in 8.0.0: returns `METHOD_REMOVED`; use `setMatchUpStatus` (https://courthive.github.io/competition-factory/docs/migration-8.0.0#engine-and-governor-routes) */
     setMatchUpState(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.officiating.queryOfficialRecord`. Returns `METHOD_REMOVED`. */
+    queryOfficialRecord(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.officiating.validateOfficiatingStatusTransition`. Returns `METHOD_REMOVED`. */
+    validateOfficiatingStatusTransition(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.sanctioning.querySanctioningRecord`. Returns `METHOD_REMOVED`. */
+    querySanctioningRecord(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.sanctioning.validateStatusTransition`. Returns `METHOD_REMOVED`. */
+    validateStatusTransition(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getLadderMovement(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    refreshLadderRatings(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    validateScheduleScenario(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    removeOrphanedTieFormats(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    addNotes(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getAllowedDrawTypes(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    getTournamentTimeItem(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    removeNotes(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Returns `METHOD_REMOVED`. */
+    publicFindVenue(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Import `addFinishingRounds` from `tods-competition-factory/finishing-rounds`. Returns `METHOD_REMOVED`. */
     addFinishingRounds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.scoring.analyzeSequence`. Returns `METHOD_REMOVED`. */

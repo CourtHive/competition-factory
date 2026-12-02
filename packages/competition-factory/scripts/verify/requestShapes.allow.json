@@ -51,7 +51,6 @@
     "resetVoluntaryConsolationStructure.drawDefinition": "unguarded",
     "resetVoluntaryConsolationStructure.event": "unguarded",
     "resetVoluntaryConsolationStructure.resetEntries": "unguarded",
-    "resetVoluntaryConsolationStructure.tournamentRecord": "unguarded",
-    "validateScheduleScenario.scenario": "validator"
+    "resetVoluntaryConsolationStructure.tournamentRecord": "unguarded"
   }
 }

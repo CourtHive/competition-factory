@@ -38,7 +38,6 @@ export {
   rebaseScheduleScenario,
 } from '@Mutate/tournaments/scheduleScenarios';
 export { applyScheduleScenario } from '@Mutate/matchUps/schedule/applyScheduleScenario';
-export { validateScheduleScenario } from '@Validators/validateScheduleScenario';
 export { validateSchedulingProfile } from '@Query/scheduling/validateSchedulingProfile';
 export { removeCourtGridBooking } from '@Mutate/venues/removeCourtGridBooking';
 export { setSchedulingProfile } from '@Mutate/tournaments/schedulingProfile';

@@ -7,7 +7,7 @@
     "`exposed` names each confirmed tool's standalone home, the same function (slice C); `unexposed` gives why one has none.",
     "`throwsOnEmptyInput` was five confirmed tools at slice A; slice C made them refuse, so it stays empty."
   ],
-  "candidates": 82,
+  "candidates": 77,
   "confirmed": [
     "analyzeMatchUp",
     "analyzeScore",
@@ -46,15 +46,11 @@
     "parseScoreString",
     "participantScaleItem",
     "planNextPeriod",
-    "queryOfficialRecord",
-    "querySanctioningRecord",
     "repairScore",
     "retainScoreForFormat",
     "tieFormatGenderValidityCheck",
-    "validateOfficiatingStatusTransition",
     "validateScore",
-    "validateSeason",
-    "validateStatusTransition"
+    "validateSeason"
   ],
   "excluded": {
     "allCompetitionMatchUps": {
@@ -132,10 +128,6 @@
     "getEventData": {
       "reason": "needs-state",
       "detail": "eventId resolves to an event in state; refuses without it (EVENT_NOT_FOUND)"
-    },
-    "getLadderMovement": {
-      "reason": "needs-state",
-      "detail": "resolves the ladder policy attached to the record (structure, draw, event, tournament); defaults without it"
     },
     "getLadderOrdering": {
       "reason": "needs-state",
@@ -240,15 +232,11 @@
     "matchUpScheduleLocked": "tools.matchUps.matchUpScheduleLocked",
     "participantScaleItem": "tools.rankings.participantScaleItem",
     "planNextPeriod": "tools.seasons.planNextPeriod",
-    "queryOfficialRecord": "tools.officiating.queryOfficialRecord",
-    "querySanctioningRecord": "tools.sanctioning.querySanctioningRecord",
     "repairScore": "tools.scoring.repairScore",
     "retainScoreForFormat": "tools.scoring.retainScoreForFormat",
     "tieFormatGenderValidityCheck": "tools.formats.tieFormatGenderValidityCheck",
-    "validateOfficiatingStatusTransition": "tools.officiating.validateOfficiatingStatusTransition",
     "validateScore": "tools.scoring.validateScore",
-    "validateSeason": "tools.seasons.validateSeason",
-    "validateStatusTransition": "tools.sanctioning.validateStatusTransition"
+    "validateSeason": "tools.seasons.validateSeason"
   },
   "unexposed": {
     "parseScoreString": "tools.scoring.parseScoreString is a different reader (positional, strict-capable); its default answers as the governor function does"

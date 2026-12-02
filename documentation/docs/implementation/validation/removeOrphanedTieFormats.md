@@ -6,7 +6,7 @@ title: removeOrphanedTieFormats
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+The method is **removed from the production governors in 8.0.0**. Its former engine call returns `ERR_METHOD_REMOVED`. It has no public replacement.
 
 :::
 
@@ -24,7 +24,7 @@ export function removeOrphanedTieFormats({ event }: { event: Event });
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired call returns a removal error before writing tournament state or emitting notices.
 
 ## Consumer evidence
 
@@ -32,10 +32,10 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `tieFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `tieFormatGovernor`.
+- **Standalone package API after 8.0.0:** internal to Factory.
 - **Implementation:** [`src/mutate/tieFormat/writeTieFormat.ts` — `removeOrphanedTieFormats`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/tieFormat/writeTieFormat.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
+- **Replacement workflow:** none.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
@@ -46,9 +46,7 @@ The passages below preserve the existing governor documentation. **Engine exampl
 
 Removes entries from `event.tieFormats[]` that are no longer referenced by any drawDefinition, structure, or matchUp in the event.
 
-```js
-engine.removeOrphanedTieFormats({ eventId });
-```
+The [7.x reference](https://github.com/CourtHive/competition-factory/blob/300152d875cdc87309d3398d74f953e705c78929/documentation/docs/implementation/validation/removeOrphanedTieFormats.md) preserves the historical engine example.
 
 **Purpose:** After resetting or removing tieFormats from individual matchUps or structures, centralised entries may become orphaned. This method scans the event hierarchy for all `tieFormatId` references and removes any `event.tieFormats[]` entries that no longer have references.
 

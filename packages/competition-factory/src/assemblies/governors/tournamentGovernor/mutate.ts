@@ -6,7 +6,6 @@ export { setSanctionConstraints } from '@Mutate/tournaments/setSanctionConstrain
 export { hydrateTournamentRecord } from '@Mutate/base/hydrateTournamentRecord';
 export { setTournamentStatus } from '@Mutate/tournaments/setTournamentStatus';
 export { removeOnlineResource } from '@Mutate/base/removeOnlineResource';
-export { addNotes, removeNotes } from '@Mutate/base/addRemoveNotes';
 export { addOnlineResource } from '@Mutate/base/addOnlineResource';
 
 export {

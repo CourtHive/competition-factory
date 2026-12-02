@@ -168,9 +168,9 @@ const engine = tournamentEngine; const matchUpId = 'context'; const matchUps = [
 
   {
     page: 'implementation/records/addNotes.md',
-    contains: 'tournamentGovernor.addNotes({ element, notes })',
-    setup: `const element: { notes?: string } = {}; const notes = 'documented notes';`,
-    check: `if (element.notes !== notes) throw new Error('notes must mutate the supplied element');`,
+    contains: "const result = tournamentEngine.execute({ method: 'addNotes'",
+    check: `const refusal = result as { error?: { code?: string }; context?: { method?: string } } | undefined;
+if (refusal?.error?.code !== 'ERR_METHOD_REMOVED' || refusal?.context?.method !== 'addNotes' || element.notes !== 'Original note') throw new Error('retired addNotes must identify itself and preserve the notes');`,
   },
 
   {

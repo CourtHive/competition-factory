@@ -55,14 +55,12 @@ describe('the ladder lifecycle is reachable through the engine', () => {
       'applyLadderMovement',
       'addLadderParticipant',
       'removeLadderParticipant',
-      'refreshLadderRatings',
       'getLadderStanding',
       'getChallengeState',
       'getLapses',
       'getResultAttestation',
       'getLadderPolicy',
       'getLadderOrdering',
-      'getLadderMovement',
       'isChallengeInRange',
     ];
     methods.forEach((method) => expect(typeof tournamentEngine[method]).toEqual('function'));

@@ -482,7 +482,7 @@ engine.removeCollectionGroup({
 
 ## removeOrphanedTieFormats
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`removeOrphanedTieFormats`](/docs/implementation/validation/removeOrphanedTieFormats). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`removeOrphanedTieFormats` reference](/docs/implementation/validation/removeOrphanedTieFormats).
 
 ## tieFormatGenderValidityCheck
 

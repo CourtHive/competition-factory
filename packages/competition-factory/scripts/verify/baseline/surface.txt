@@ -1257,7 +1257,6 @@ addMatchUpScheduledTime
 addMatchUpStartTime
 addMatchUpStopTime
 addMutationLock
-addNotes
 addNotice
 addOnlineResource
 addParticipant
@@ -1561,7 +1560,6 @@ getAggregateTeamResults
 getAllDrawMatchUps
 getAllEventData
 getAllStructureMatchUps
-getAllowedDrawTypes
 getAllowedMatchUpFormats
 getApplicableAwardProfileLevels
 getAppliedPolicies
@@ -1638,7 +1636,6 @@ getHighestSeverity
 getHomeParticipantId
 getIndividualParticipantMergePreview
 getInvokeObserver
-getLadderMovement
 getLadderOrdering
 getLadderPolicy
 getLadderStanding
@@ -1777,7 +1774,6 @@ getTournamentPublishStatus
 getTournamentRecord
 getTournamentRecords
 getTournamentStructures
-getTournamentTimeItem
 getTournamentTimeZone
 getTournamentVisibleFrom
 getValidGroupSizes
@@ -1986,7 +1982,6 @@ promoteAlternates
 proposeAmendment
 pruneDrawDefinition
 publicFindCourt
-publicFindVenue
 publicParticipantDocuments
 publicParticipantRow
 publishEvent
@@ -2017,7 +2012,6 @@ rebaseScheduleScenario
 recoveryTimeRequiredMatchUpStatuses
 reduceRecordToFootprint
 refreshEventDrawOrder
-refreshLadderRatings
 regenerateParticipantNames
 registerPreviewMethod
 registerSuggestions
@@ -2047,10 +2041,8 @@ removeMatchUpSideParticipant
 removeMatchUpTimekeeper
 removeMutationLock
 removeNonTeamTieFormats
-removeNotes
 removeOfficialAssignment
 removeOnlineResource
-removeOrphanedTieFormats
 removeParticipantExtension
 removeParticipantIdsFromAllTeams
 removePenalty
@@ -2293,7 +2285,6 @@ validateMatchUpScore
 validateOfficiatingStatusTransition
 validatePlayoffGroups
 validateProposal
-validateScheduleScenario
 validateSchedulingProfile
 validateSchedulingProfileFormat
 validateScore

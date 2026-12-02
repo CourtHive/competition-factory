@@ -44,55 +44,50 @@ and returns a copy: the record passed in is not changed. `removed` lists where e
 
 <!-- part: ladderGovernor -->
 
+<!-- end generated governor table -->
+
 #### ladderGovernor
 
-| Old call                              | Replacement | Notes                                                                   |
-| ------------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `ladderGovernor.getLadderMovement`    | None        | See [its reference](/docs/implementation/records/getLadderMovement).    |
-| `ladderGovernor.refreshLadderRatings` | None        | See [its reference](/docs/implementation/records/refreshLadderRatings). |
+- `ladderGovernor.getLadderMovement` has no public replacement. A tournament engine call to this ladder-policy query returns `ERR_METHOD_REMOVED`. [#6774](https://github.com/CourtHive/competition-factory/pull/6774) · [Tournament administration changes](https://github.com/CourtHive/competition-factory/commit/acac033dd684ee1fd2504d520007443450dee524).
 
-<!-- end generated governor table -->
+- `ladderGovernor.refreshLadderRatings` has no public replacement. An engine call to this bulk rating refresh returns `ERR_METHOD_REMOVED` and leaves the ratings untouched.
 
 <!-- part: scheduleGovernor -->
 
+<!-- end generated governor table -->
+
 #### scheduleGovernor
 
-| Old call                                    | Replacement | Notes                                                                          |
-| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `scheduleGovernor.validateScheduleScenario` | None        | See [its reference](/docs/implementation/validation/validateScheduleScenario). |
-
-<!-- end generated governor table -->
+- `scheduleGovernor.validateScheduleScenario` has no public replacement. The former standalone engine validation returns `ERR_METHOD_REMOVED`.
 
 <!-- part: tieFormatGovernor -->
 
+<!-- end generated governor table -->
+
 #### tieFormatGovernor
 
-| Old call                                     | Replacement | Notes                                                                          |
-| -------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `tieFormatGovernor.removeOrphanedTieFormats` | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats). |
-
-<!-- end generated governor table -->
+- `tieFormatGovernor.removeOrphanedTieFormats` has no public replacement. Remove calls to this cleanup route. Its engine stub returns `ERR_METHOD_REMOVED` without editing the record.
 
 <!-- part: tournamentGovernor -->
 
+<!-- end generated governor table -->
+
 #### tournamentGovernor
 
-| Old call                                             | Replacement                                           | Notes                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `tournamentGovernor.addNotes`                        | None                                                  | See [its reference](/docs/implementation/records/addNotes).                                                |
-| `tournamentGovernor.getAllowedDrawTypes`             | None                                                  | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                     |
-| `tournamentGovernor.getTournamentTimeItem`           | None                                                  | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                |
-| `tournamentGovernor.query.cleanExpiredMutationLocks` | `tournamentGovernor.mutate.cleanExpiredMutationLocks` | The same params object. The engine method stays: `queryGovernor` keeps the name. Only this placement goes. |
-| `tournamentGovernor.removeNotes`                     | None                                                  | See [its reference](/docs/implementation/records/removeNotes).                                             |
+- `tournamentGovernor.addNotes` has no public replacement. Its engine stub returns `ERR_METHOD_REMOVED` and leaves the supplied element untouched.
 
-<!-- end generated governor table -->
+- Replace `tournamentGovernor.query.cleanExpiredMutationLocks` with `tournamentGovernor.mutate.cleanExpiredMutationLocks`. The flat tournament governor, query governor and assembled engine retain the original cleanup operation. A fresh engine that imports only `tournamentGovernor.query` omits this method.
+
+- `tournamentGovernor.getAllowedDrawTypes` and its `queryGovernor.getAllowedDrawTypes` alias have no public replacement. The former engine query returns `ERR_METHOD_REMOVED`.
+
+- `tournamentGovernor.getTournamentTimeItem` and its `queryGovernor.getTournamentTimeItem` alias have no public replacement. The tournament engine returns `ERR_METHOD_REMOVED` for this query.
+
+- `tournamentGovernor.removeNotes` has no public replacement. The former engine call returns `ERR_METHOD_REMOVED` and preserves the notes on the supplied element.
 
 <!-- part: venueGovernor -->
 
+<!-- end generated governor table -->
+
 #### venueGovernor
 
-| Old call                        | Replacement | Notes                                                                 |
-| ------------------------------- | ----------- | --------------------------------------------------------------------- |
-| `venueGovernor.publicFindVenue` | None        | See [its reference](/docs/implementation/scheduling/publicFindVenue). |
-
-<!-- end generated governor table -->
+- `venueGovernor.publicFindVenue` and its `queryGovernor.publicFindVenue` alias have no public replacement. The former engine query returns `ERR_METHOD_REMOVED`.

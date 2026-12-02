@@ -50,7 +50,6 @@ function exportedNames(source: string): string[] {
  */
 const READ_ONLY_EXPORTS = new Set([
   'validateSchedulingProfile',
-  'validateScheduleScenario',
   'findMatchUpFormatTiming',
   'generateVirtualCourts',
   'generateBookings',

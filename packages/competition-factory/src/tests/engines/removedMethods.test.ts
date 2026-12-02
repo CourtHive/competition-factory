@@ -3,6 +3,8 @@ import { asyncEngine as createAsyncEngine } from '@Assemblies/engines/async';
 import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
+import { officiatingEngine } from '@Assemblies/engines/officiating';
+import { sanctioningEngine } from '@Assemblies/engines/sanctioning';
 import { matchUpEngine } from '@Assemblies/engines/matchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -169,6 +171,19 @@ const scopedGovernorMethods = [
 ] as const;
 
 const retiredGovernorMethods = [
+  'getLadderMovement',
+  'refreshLadderRatings',
+  'validateScheduleScenario',
+  'removeOrphanedTieFormats',
+  'addNotes',
+  'getAllowedDrawTypes',
+  'getTournamentTimeItem',
+  'removeNotes',
+  'publicFindVenue',
+  'queryOfficialRecord',
+  'validateOfficiatingStatusTransition',
+  'querySanctioningRecord',
+  'validateStatusTransition',
   ...scopedGovernorMethods,
   'isAggregateFormat',
   'isValid',
@@ -264,6 +279,35 @@ describe('the sync engine', () => {
     ]) {
       expect(receiver).not.toHaveProperty(method);
     }
+  });
+
+  it('removes the officiating governor placements and leaves the specialist engine surface intact', () => {
+    for (const method of ['queryOfficialRecord', 'validateOfficiatingStatusTransition']) {
+      expect(governors.officiatingGovernor).not.toHaveProperty(method);
+      expect(officiatingEngine).not.toHaveProperty(method);
+    }
+  });
+
+  it('removes the sanctioning governor placements and leaves the specialist engine surface intact', () => {
+    for (const method of ['querySanctioningRecord', 'validateStatusTransition']) {
+      expect(governors.sanctioningGovernor).not.toHaveProperty(method);
+      expect(sanctioningEngine).not.toHaveProperty(method);
+    }
+  });
+
+  it('omits the retired administration placements', () => {
+    expect(governors.ladderGovernor).not.toHaveProperty('getLadderMovement');
+    expect(governors.ladderGovernor).not.toHaveProperty('refreshLadderRatings');
+    expect(governors.scheduleGovernor).not.toHaveProperty('validateScheduleScenario');
+    expect(governors.tieFormatGovernor).not.toHaveProperty('removeOrphanedTieFormats');
+    expect(governors.tournamentGovernor).not.toHaveProperty('addNotes');
+    expect(governors.tournamentGovernor).not.toHaveProperty('getAllowedDrawTypes');
+    expect(governors.tournamentGovernor).not.toHaveProperty('getTournamentTimeItem');
+    expect(governors.tournamentGovernor).not.toHaveProperty('removeNotes');
+    expect(governors.queryGovernor).not.toHaveProperty('getAllowedDrawTypes');
+    expect(governors.queryGovernor).not.toHaveProperty('getTournamentTimeItem');
+    expect(governors.queryGovernor).not.toHaveProperty('publicFindVenue');
+    expect(governors.venueGovernor).not.toHaveProperty('publicFindVenue');
   });
 
   it('omits the retired governor exports', () => {

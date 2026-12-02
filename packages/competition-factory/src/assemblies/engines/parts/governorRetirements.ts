@@ -2,6 +2,8 @@ import { ENGINE_ROUTE_REMOVED, methodRemoved } from '@Global/state/methodRemoved
 import { governorScope } from '@Global/state/registerStateMethods';
 import { processResult } from './processResult';
 
+import type { RetiredAdministrationMethod } from '@Assemblies/governors/retiredAdministrationRoutes';
+import type { RetiredSpecialistMethod } from '@Assemblies/governors/retiredSpecialistRoutes';
 import type { retiredAvailabilityMethods } from '@Assemblies/governors/availabilityGovernor/retiredMethods';
 import type { retiredEntryQueries } from '@Assemblies/governors/entriesGovernor/retiredMethods';
 import type { retiredEventMutations, retiredEventQueries } from '@Assemblies/governors/eventGovernor/retiredMethods';
@@ -30,6 +32,8 @@ function visitGovernor(
 }
 
 type RetiredGovernorMethod =
+  | RetiredAdministrationMethod
+  | RetiredSpecialistMethod
   | (typeof retiredAvailabilityMethods)[number]
   | (typeof retiredEntryQueries)[number]
   | (typeof retiredEventQueries)[number]
