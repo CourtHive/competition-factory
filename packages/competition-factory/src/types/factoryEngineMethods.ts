@@ -96,6 +96,7 @@ export type FactoryEngineMethod =
   | 'appendGeneratedFlights'
   | 'applyAvailabilityToTournamentRecord'
   | 'applyDerivedRankings'
+  | 'applyGeneratedDrawTopology'
   | 'applyLadderMovement'
   | 'applyLineUps'
   | 'applyOutcomes'
@@ -914,6 +915,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'appendGeneratedFlights',
   'applyAvailabilityToTournamentRecord',
   'applyDerivedRankings',
+  'applyGeneratedDrawTopology',
   'applyLadderMovement',
   'applyLineUps',
   'applyOutcomes',

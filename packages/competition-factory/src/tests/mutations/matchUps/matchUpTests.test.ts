@@ -1,15 +1,16 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { applyMatchUpFormat } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getMatchUpType } from '@Query/matchUp/getMatchUpType';
 import { getDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { tournamentEngine } from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants and types
@@ -53,7 +54,7 @@ it('can return matchUps from an SINGLE_ELIMINATION structure', () => {
 
 it('matchUps returned with context cannot modify original', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawType: SINGLE_ELIMINATION,
     drawDefinition,
     drawSize: 16,
@@ -105,7 +106,7 @@ it('matchUps returned with context cannot modify original', () => {
 it('can return matchUps from a ROUND_ROBIN structure', () => {
   const drawType = ROUND_ROBIN;
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const structure = generateDrawTypeAndModifyDrawDefinition({
+  const structure = populateDrawTopology({
     drawDefinition,
     drawSize: 16,
     drawType,
@@ -137,7 +138,7 @@ it('can return matchUps from a ROUND_ROBIN structure', () => {
 
 it('can set matchUpFormat', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const structure = generateDrawTypeAndModifyDrawDefinition({
+  const structure = populateDrawTopology({
     drawType: SINGLE_ELIMINATION,
     drawDefinition,
     drawSize: 16,

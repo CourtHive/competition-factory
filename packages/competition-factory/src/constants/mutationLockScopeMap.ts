@@ -89,6 +89,7 @@ export const methodScopeMap: Record<string, MutationLockScope> = {
   addPlayoffStructures: 'DRAWS',
   automatedPositioning: 'DRAWS',
   modifyDrawDefinition: 'DRAWS',
+  applyGeneratedDrawTopology: 'DRAWS',
   resetDrawDefinition: 'DRAWS',
   pruneDrawDefinition: 'DRAWS',
   assignDrawPosition: 'DRAWS',

@@ -34,6 +34,7 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'adHocPositionSwap',
     'allPlayoffPositionsFilled',
     'alternateDrawPositionAssignment',
+    'applyGeneratedDrawTopology',
     'assignDrawPosition',
     'assignDrawPositionBye',
     'attachConsolationStructures',
