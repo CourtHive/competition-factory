@@ -1,5 +1,5 @@
 /**
- * `tods-competition-factory/score-entry-state`: a headless score-entry STATE ENGINE.
+ * `competition-factory/score-entry-state`: a headless score-entry STATE ENGINE.
  *
  * One immutable value (`ScoreEntryModel`) holds what an operator has typed and chosen for one matchUp: the cells of
  * each set, half-entered sets included, and how the match ended. Transitions return the next model, or the SAME object
@@ -16,7 +16,7 @@
  * A host's loop:
  *
  * ```ts
- * import * as entry from 'tods-competition-factory/score-entry-state';
+ * import * as entry from 'competition-factory/score-entry-state';
  *
  * let model = entry.createScoreEntryModel({ matchUpFormat: 'SET3-S:6/TB7', sets: saved?.score?.sets, matchUp: saved });
  * model = entry.typeDigit(model, { cell: { setIndex: 0, side: 1, kind: 'games' }, digit: 4, complement: true });

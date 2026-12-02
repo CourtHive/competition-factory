@@ -1,5 +1,5 @@
-import { competitionEngineAsync } from 'tods-competition-factory';
-import type { AsyncFactoryEngine } from 'tods-competition-factory';
+import { competitionEngineAsync } from 'competition-factory';
+import type { AsyncFactoryEngine } from 'competition-factory';
 
 const engine: AsyncFactoryEngine = competitionEngineAsync;
 const result: Promise<unknown> = engine.getCompetitionFormat();

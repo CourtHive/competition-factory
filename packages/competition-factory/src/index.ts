@@ -168,7 +168,7 @@ export type { StatObject, MatchStatistics, StatCounters, StatisticsOptions } fro
 // Episode + points-to types (top-level convenience re-exports).
 //
 // These were reachable only through the `scoreGovernor` namespace, which a consumer cannot use in a
-// named type import — so `import type { EpisodeNeeded } from 'tods-competition-factory'` failed while
+// named type import — so `import type { EpisodeNeeded } from 'competition-factory'` failed while
 // `StatObject` (re-exported above) succeeded. scoringVisualizations redeclared the Episode shape
 // locally for exactly that reason, and the copy drifted: it has no `pointsToMatch`.
 //

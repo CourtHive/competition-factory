@@ -2,7 +2,7 @@
  * The editor probe of verify:deprecations: does a consumer's editor strike through a deprecated route?
  *
  * Runs the TypeScript LANGUAGE SERVICE (what VS Code and every tsserver editor use) over small consumer files that
- * import the UNPACKED tarball as `tods-competition-factory`, and reads its suggestion diagnostics (`reportsDeprecated`,
+ * import the UNPACKED tarball as `competition-factory`, and reads its suggestion diagnostics (`reportsDeprecated`,
  * codes 6385 / 6387): the strike-through. Three consumers, one per declaration copy:
  *
  *   esm     probe.mts, moduleResolution nodenext  -> dist/*.d.mts (the `import` condition)
@@ -106,9 +106,9 @@ function deprecationCategory(deprecations, name) {
 
 const HEADER = {
   esm: [
-    "import * as factory from 'tods-competition-factory';",
-    "import * as sub from 'tods-competition-factory/governors';",
-    "import * as constantsSubpath from 'tods-competition-factory/constants';",
+    "import * as factory from 'competition-factory';",
+    "import * as sub from 'competition-factory/governors';",
+    "import * as constantsSubpath from 'competition-factory/constants';",
   ],
 };
 
@@ -134,8 +134,8 @@ export function probe(packageDir, deprecations) {
     'toStatObjects',
   ];
   const imports = [
-    `import { ${named.join(', ')} } from 'tods-competition-factory';`,
-    "import type { EntryFee, FactoryEngine, FactoryEngineTyped } from 'tods-competition-factory';",
+    `import { ${named.join(', ')} } from 'competition-factory';`,
+    "import type { EntryFee, FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
     ...HEADER.esm,
   ];
   const body = [...imports, ...list.map((s) => s.code), 'export {};', ''].join('\n');
@@ -147,7 +147,7 @@ export function probe(packageDir, deprecations) {
   const problems = [];
   try {
     mkdirSync(join(dir, 'node_modules'));
-    symlinkSync(packageDir, join(dir, 'node_modules/tods-competition-factory'), 'dir');
+    symlinkSync(packageDir, join(dir, 'node_modules/competition-factory'), 'dir');
     const runs = [
       { label: 'esm', file: 'probe.mts', options: { module: ts.ModuleKind.NodeNext }, copy: '.d.mts' },
       { label: 'cjs', file: 'probe.cts', options: { module: ts.ModuleKind.NodeNext }, copy: '.d.cts' },

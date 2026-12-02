@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { syncEngine } from 'tods-competition-factory';
+import { syncEngine } from 'competition-factory';
 
 // Import just a raw function under another name, as a custom assembly can do.
 export function checkGovernorPreview(rename) {

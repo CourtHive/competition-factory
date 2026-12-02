@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { addFinishingRounds as esm } from 'tods-competition-factory/finishing-rounds';
+import { addFinishingRounds as esm } from 'competition-factory/finishing-rounds';
 
 const require = createRequire(import.meta.url);
-const { addFinishingRounds: cjs } = require('tods-competition-factory/finishing-rounds');
+const { addFinishingRounds: cjs } = require('competition-factory/finishing-rounds');
 for (const stamp of [esm, cjs]) {
   const matchUps = [{ matchUpId: 'playoff', roundNumber: 1, roundPosition: 1 }];
   assert.equal(stamp({ matchUps, finishingPositionOffset: 2 }), matchUps);
@@ -16,8 +16,8 @@ assert.ok(
 
 // Load the engines after their subpaths. Each engine's copy provider must still see exactly the rounds passed to it.
 for (const [stamp, root] of [
-  [esm, await import('tods-competition-factory')],
-  [cjs, require('tods-competition-factory')],
+  [esm, await import('competition-factory')],
+  [cjs, require('competition-factory')],
 ]) {
   const previous = root.globalState.getProvider();
   const counts = [];

@@ -15,7 +15,7 @@
         "factoryVersion": {
           "type": "string",
           "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
-          "description": "The tods-competition-factory version that produced this scenario."
+          "description": "The factory version that produced this scenario (competition-factory from 8.0.0, tods-competition-factory before)."
         },
         "schemaWriteMode": {
           "type": "string",

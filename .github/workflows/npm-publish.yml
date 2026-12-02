@@ -11,7 +11,7 @@ name: Publish to npm
 # input (e.g. `v3.1.5`) to publish a tag that already exists.
 #
 # Two packages release from this repository, each with its own release PR and tag:
-# tods-competition-factory as `vX.Y.Z`, and @courthive/competition-catalogue as
+# competition-factory (tods-competition-factory before 8.0.0) as `vX.Y.Z`, and @courthive/competition-catalogue as
 # `competition-catalogue-vX.Y.Z`. The tag decides which job runs.
 
 on:
