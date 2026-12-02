@@ -170,6 +170,16 @@ export interface EngineSetup<Engine> {
   venueDayKey(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `availability.venueKey`. Returns `METHOD_REMOVED`. */
   venueKey(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.calculateCapacityStats`. Returns `METHOD_REMOVED`. */
+  calculateCapacityStats(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.courtKey`. Returns `METHOD_REMOVED`. */
+  courtKey(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.formatConflicts`. Returns `METHOD_REMOVED`. */
+  formatConflicts(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.getHighestSeverity`. Returns `METHOD_REMOVED`. */
+  getHighestSeverity(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `availability.resolveStatus`. Returns `METHOD_REMOVED`. */
+  resolveStatus(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. There is no replacement. */
   todsAvailabilityToBlocks(params?: unknown): ReturnType<typeof availabilityMethodRemoved>;
   /** @deprecated Removed in 8.0.0. There is no replacement. */

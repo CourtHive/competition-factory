@@ -8,9 +8,6 @@
  *
  * This list is a RATCHET. `positionalGovernorFunctions.test.ts` fails on a positional function that is not listed
  * here (export it from `tools` instead) and on an entry that is no longer positional or no longer in a governor
- * (remove it). The list only shrinks, and at 8.0.0 it is empty. Grouped by destination.
+ * (remove it). The list only shrinks: at 8.0.0 it is empty, and the guard stays so none can be added again.
  */
-export const POSITIONAL_GOVERNOR_FUNCTIONS = {
-  /** already exported from the standalone `availability` namespace; leave the engines at 8.0.0 */
-  availability: ['calculateCapacityStats', 'courtKey', 'formatConflicts', 'getHighestSeverity', 'resolveStatus'],
-} as const satisfies Record<string, readonly string[]>;
+export const POSITIONAL_GOVERNOR_FUNCTIONS = {} as const satisfies Record<string, readonly string[]>;

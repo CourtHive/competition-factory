@@ -140,7 +140,9 @@ export function readGuardList(text) {
   const groups = {};
   for (const [, group, list] of body.matchAll(/^\s+(\w+): \[([^\]]*)\]/gm))
     groups[group] = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  if (!Object.keys(groups).length) throw new Error(`no groups read from ${GUARD_PATH}`);
+  // an empty list (8.0.0: every positional function has left the governors) is read as no groups, not as a misread
+  const empty = /POSITIONAL_GOVERNOR_FUNCTIONS\s*=\s*\{\s*\}/.test(body);
+  if (!Object.keys(groups).length && !empty) throw new Error(`no groups read from ${GUARD_PATH}`);
   const unknown = Object.keys(groups).filter((g) => !GUARD_DESTINATIONS[g]);
   if (unknown.length) throw new Error(`${GUARD_PATH}: no destination for group(s) ${unknown.join(', ')}`);
   return groups;

@@ -36,7 +36,8 @@ for (const api of engines) {
     assertRefusal(await first.execute(directive));
     assertRefusal(await first.executionQueue([{ method: 'countWrite', params: {} }, directive]));
     assert.equal(writes, 0);
-    assert.equal(typeof first.calculateCapacityStats, 'function');
+    // the five positional helpers followed the retired routes off the governor at 8.0.0
+    assertRefusal(await first.calculateCapacityStats({}), 'calculateCapacityStats');
     assert.equal(Object.hasOwn(second, name), false);
     assert.equal((await first.execute({ method: 'unknownGovernorName' })).error.code, 'ERR_NOT_FOUND_METHOD');
 

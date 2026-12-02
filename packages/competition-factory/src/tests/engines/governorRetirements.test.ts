@@ -1,4 +1,5 @@
 import { competitionEngineAsync } from '@Assemblies/engines/async/assembled';
+import * as availability from '@Assemblies/engines/availability';
 import createEngine from '@Assemblies/engines/async';
 import { availabilityGovernor } from '@Assemblies/governors';
 import { getMethods, setStateMethods, setStateProvider } from '@Global/state/globalState';
@@ -44,7 +45,7 @@ describe('retired governor routes on composed engines', () => {
   it('keeps unselected namespaces and individual retained imports off a bare receiver', () => {
     const engine = createEngine(true);
     engine.importMethods({ collection: { owner: availabilityGovernor } }, true, 1);
-    engine.importMethods({ calculateCapacityStats: availabilityGovernor.calculateCapacityStats });
+    engine.importMethods({ calculateCapacityStats: availability.calculateCapacityStats });
     expect(engine).not.toHaveProperty(retired);
   });
 

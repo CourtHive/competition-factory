@@ -36,7 +36,9 @@ function positionalInGovernors(source: Record<string, unknown>): Map<string, str
   return found;
 }
 
-const allowed = new Set<string>(Object.values(POSITIONAL_GOVERNOR_FUNCTIONS).flat());
+// empty at 8.0.0: read as groups of names so the guard keeps working when a group is ever listed again
+const listedGroups: Record<string, readonly string[]> = POSITIONAL_GOVERNOR_FUNCTIONS;
+const allowed = new Set<string>(Object.values(listedGroups).flat());
 
 describe('positional functions in governors', () => {
   const found = positionalInGovernors(governors as Record<string, unknown>);
@@ -53,8 +55,13 @@ describe('positional functions in governors', () => {
     expect([...allowed].filter((name) => !found.has(name))).toEqual([]);
   });
 
+  it('is empty at 8.0.0: every positional function has left the governors', () => {
+    expect(allowed.size).toEqual(0);
+    expect([...found.keys()]).toEqual([]);
+  });
+
   it('lists each function once', () => {
-    const listed = Object.values(POSITIONAL_GOVERNOR_FUNCTIONS).flat();
+    const listed = Object.values(listedGroups).flat();
     expect(listed.length).toEqual(allowed.size);
   });
 });

@@ -5,7 +5,8 @@ const factory: AsyncEngineFactory = asyncEngine;
 const engine: AsyncFactoryEngine = tournamentEngineAsync;
 const query: Promise<unknown> = engine.getEvents();
 const mutation: Promise<unknown> = competitionEngineAsync.addEvent({ event: { eventName: 'Example' } });
-const fallback = engine.calculateCapacityStats({});
+// a name retired in 8.0.0 answers synchronously with its refusal, never with bare any
+const refused: { success?: undefined } = engine.calculateCapacityStats({});
 const state = engine.getState().tournamentRecords;
 const version: string = engine.version();
 async function mutationResult() {
@@ -19,6 +20,6 @@ engine.getEvents().events;
 competitionEngineAsync.addEvent({ event: { eventName: 'Example' } }).success;
 // @ts-expect-error Unknown method names cannot escape through an index signature.
 engine.notAFactoryMethod();
-// @ts-expect-error An unresolved signature must not return bare any.
-fallback.success;
-void [factory, engine, query, mutation, fallback, state, version, mutationResult];
+// @ts-expect-error A refusal is not a Promise.
+refused.then;
+void [factory, engine, query, mutation, refused, state, version, mutationResult];

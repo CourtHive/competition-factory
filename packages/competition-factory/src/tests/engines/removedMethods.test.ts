@@ -48,25 +48,30 @@ function loaded() {
   };
 }
 
+// the 42 availability routes retired by #6773, and the five positional helpers that followed them off the governor
 const retiredAvailabilityMethods = [
   'EvaluatorRegistry',
   'applyAvailabilityToTournamentRecord',
   'buildDayRange',
   'buildEdges',
   'buildSchedulingProfileFromUISelections',
+  'calculateCapacityStats',
   'calculateCourtHours',
   'clampDragToCollisions',
   'clampToDayRange',
   'compareCapacityCurves',
   'computePlanItemId',
   'courtDayKey',
+  'courtKey',
   'createFollowByEvaluator',
   'deriveRailSegments',
   'diffMinutes',
   'extractDay',
   'filterCapacityCurve',
   'findBlocksContainingTime',
+  'formatConflicts',
   'generateCapacityCurve',
+  'getHighestSeverity',
   'groupConflictsBySeverity',
   'hhmmToMinutes',
   'intervalsOverlap',
@@ -78,6 +83,7 @@ const retiredAvailabilityMethods = [
   'railsToDateAvailability',
   'rangesOverlap',
   'resolveCourtId',
+  'resolveStatus',
   'resolveVenueId',
   'runValidationPipeline',
   'sampleCapacityCurve',
