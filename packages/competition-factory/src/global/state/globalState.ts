@@ -8,7 +8,7 @@ import type { NoticeState } from './noticeIdentity';
 
 // constants and types
 import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
-import { STAMP_SCOPE_TOURNAMENT, StampScope, stampScopes } from '@Constants/stampScopeConstants';
+import { STAMP_SCOPE_MODIFIED, StampScope, stampScopes } from '@Constants/stampScopeConstants';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import type { RequiredStateProviderMembers, StateProvider } from '@Types/stateProviderTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -106,7 +106,7 @@ const globalState: GlobalStateTypes = {
     toJSON: [],
   },
   globalMethods: [],
-  stampScope: STAMP_SCOPE_TOURNAMENT,
+  stampScope: STAMP_SCOPE_MODIFIED,
   saveDrawDeletions: false,
   auditAuthorityServer: false,
   deepCopy: true,
@@ -407,7 +407,7 @@ export function getOutcomePipeline(): MethodRemovedResult {
 
 export function setStampScope(scope?: StampScope): { success?: boolean; error?: ErrorType } {
   if (scope === undefined) {
-    globalState.stampScope = STAMP_SCOPE_TOURNAMENT;
+    globalState.stampScope = STAMP_SCOPE_MODIFIED;
     return { ...SUCCESS };
   }
   if (!stampScopes.includes(scope)) return { error: INVALID_VALUES };

@@ -4,6 +4,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { PenaltyTypeEnum } from '@Types/tournamentTypes';
 import {
   penaltyConstants,
@@ -17,26 +18,27 @@ import {
 } from '@Constants/penaltyConstants';
 
 /**
- * Two penalty types were published misspelled, EQUIMENT_VIOLATION and FAILUIRE_TO_SIGN_IN.
- * The correct spellings now exist everywhere the old ones did (the enum, the
- * CODES schema, `penaltyConstants`). The old values are still accepted, so saved records and existing
- * callers keep working, and every write stores the correct spelling. They go at the next major.
+ * Two penalty types were published misspelled, EQUIMENT_VIOLATION and FAILUIRE_TO_SIGN_IN. 8.0.0 removes them from
+ * the enum, the CODES schema and `penaltyConstants`, and a write refuses them. A stored one is still read as the
+ * correct code, and `migrateTournamentRecord` rewrites it.
  */
-it('the correct spellings exist beside the deprecated ones', () => {
+it('only the correct spellings exist', () => {
   expect(PenaltyTypeEnum.EQUIPMENT_VIOLATION).toEqual(EQUIPMENT_VIOLATION);
   expect(PenaltyTypeEnum.FAILURE_TO_SIGN_IN).toEqual(FAILURE_TO_SIGN_IN);
-  expect(penaltyConstants.EQUIPMENT_VIOLATION).toEqual(penaltyConstants.EQUIMENT_VIOLATION);
-  expect(penaltyConstants.FAILURE_TO_SIGN_IN).toEqual(penaltyConstants.FAILUIRE_TO_SIGN_IN);
+  expect('EQUIMENT_VIOLATION' in PenaltyTypeEnum).toEqual(false);
+  expect('FAILUIRE_TO_SIGN_IN' in PenaltyTypeEnum).toEqual(false);
+  expect('EQUIMENT_VIOLATION' in penaltyConstants).toEqual(false);
+  expect('FAILUIRE_TO_SIGN_IN' in penaltyConstants).toEqual(false);
 });
 
-it('normalises the two misspelled codes, and leaves a correct code alone', () => {
+it('reads the two misspelled codes as the correct ones, and leaves a correct code alone', () => {
   expect(normalizePenaltyType('EQUIMENT_VIOLATION')).toEqual(EQUIPMENT_VIOLATION);
   expect(normalizePenaltyType('FAILUIRE_TO_SIGN_IN')).toEqual(FAILURE_TO_SIGN_IN);
   expect(normalizePenaltyType(BALL_ABUSE)).toEqual(BALL_ABUSE);
   expect(normalizePenaltyType(undefined)).toBeUndefined();
 });
 
-it('a penalty added or modified with a misspelled type is stored with the correct one', () => {
+it('a penalty added or modified with a misspelled type is refused', () => {
   mocksEngine.generateTournamentRecord({ participantsProfile: { participantsCount: 2 }, setState: true });
   const participantIds = tournamentEngine.getParticipants().participants.map((p: any) => p.participantId);
 
@@ -45,23 +47,33 @@ it('a penalty added or modified with a misspelled type is stored with the correc
     participantIds: [participantIds[0]],
     penaltyCode: 'EV',
   });
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.context).toEqual({ penaltyType: 'EQUIMENT_VIOLATION', code: EQUIPMENT_VIOLATION });
+  expect(tournamentEngine.getTournamentPenalties().penalties).toEqual([]);
+
+  result = tournamentEngine.addPenalty({
+    penaltyType: EQUIPMENT_VIOLATION,
+    participantIds: [participantIds[0]],
+    penaltyCode: 'EV',
+  });
   expect(result.success).toEqual(true);
-  const { penaltyId } = result.penaltyId ? result : { penaltyId: result.penalty?.penaltyId };
-  let stored = tournamentEngine.getTournamentPenalties().penalties.find((p: any) => p.penaltyId === penaltyId);
-  expect(stored.penaltyType).toEqual(EQUIPMENT_VIOLATION);
+  const { penaltyId } = result;
 
   result = tournamentEngine.modifyPenalty({ penaltyId, modifications: { penaltyType: 'FAILUIRE_TO_SIGN_IN' } });
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.context).toEqual({ penaltyType: 'FAILUIRE_TO_SIGN_IN', code: FAILURE_TO_SIGN_IN });
+  const stored = tournamentEngine.getTournamentPenalties().penalties.find((p: any) => p.penaltyId === penaltyId);
+  expect(stored.penaltyType).toEqual(EQUIPMENT_VIOLATION);
+
+  result = tournamentEngine.modifyPenalty({ penaltyId, modifications: { penaltyType: FAILURE_TO_SIGN_IN } });
   expect(result.success).toEqual(true);
-  stored = tournamentEngine.getTournamentPenalties().penalties.find((p: any) => p.penaltyId === penaltyId);
-  expect(stored.penaltyType).toEqual(FAILURE_TO_SIGN_IN);
 });
 
 /**
- * Two DISPLAY LABELS of `penaltyConstants` were misspelled too, and callers stored a label as `penaltyType`
- * (fixed, the old spellings accepted until 8.0.0). Since the constants became codes
- * the old spellings are rewritten to the code.
+ * Two DISPLAY LABELS of `penaltyConstants` were misspelled too, and callers stored a label as `penaltyType`.
+ * Since 8.0.0 a write refuses them; a stored one reads as its code.
  */
-it('the two misspelled penalty labels are rewritten to their codes on write', () => {
+it('the two misspelled penalty labels are refused on write and read as their codes', () => {
   expect(normalizePenaltyType('Unsportmanlike Conduct')).toEqual(PenaltyTypeEnum.UNSPORTSMANLIKE_CONDUCT);
   expect(normalizePenaltyType('Puncuality')).toEqual(PenaltyTypeEnum.PUNCTUALITY);
 
@@ -72,15 +84,18 @@ it('the two misspelled penalty labels are rewritten to their codes on write', ()
     penaltyType: 'Unsportmanlike Conduct' as any,
     participantIds: [participantIds[0]],
   });
-  expect(result.success).toEqual(true);
-  const { penaltyId } = result.penaltyId ? result : { penaltyId: result.penalty?.penaltyId };
-  let stored = tournamentEngine.getTournamentPenalties().penalties.find((p: any) => p.penaltyId === penaltyId);
-  expect(stored.penaltyType).toEqual(penaltyConstants.UNSPORTSMANLIKE_CONDUCT);
+  expect(result.error).toEqual(INVALID_VALUES);
 
-  result = tournamentEngine.modifyPenalty({ penaltyId, modifications: { penaltyType: 'Puncuality' } });
+  result = tournamentEngine.addPenalty({
+    penaltyType: penaltyConstants.UNSPORTSMANLIKE_CONDUCT,
+    participantIds: [participantIds[0]],
+  });
   expect(result.success).toEqual(true);
-  stored = tournamentEngine.getTournamentPenalties().penalties.find((p: any) => p.penaltyId === penaltyId);
-  expect(stored.penaltyType).toEqual(penaltyConstants.PUNCTUALITY);
+  result = tournamentEngine.modifyPenalty({
+    penaltyId: result.penaltyId,
+    modifications: { penaltyType: 'Puncuality' },
+  });
+  expect(result.error).toEqual(INVALID_VALUES);
 });
 
 /**

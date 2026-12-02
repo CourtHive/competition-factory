@@ -1,5 +1,6 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
+import type { AutomatedPositioningConflicts } from '@Mutate/drawDefinitions/automatedPositioning';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
 import { addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
@@ -27,7 +28,7 @@ export function generateNewDrawDefinition(params): ResultType & {
   drawDefinition?: DrawDefinition;
   positioningReports?: any[];
   structureId?: string;
-  conflicts?: any[];
+  conflicts?: AutomatedPositioningConflicts;
 } {
   const drawTypeResult = generateDrawTypeAndModifyDrawDefinition({
     ...params,
@@ -53,7 +54,7 @@ export function generateNewDrawDefinition(params): ResultType & {
   } = params;
 
   const positioningReports: any[] = [];
-  let conflicts: any[] = [];
+  let conflicts: AutomatedPositioningConflicts | undefined;
 
   // tournamentRecord and event resolve the sanctioning constraints addDrawEntry applies
   const addResult = addEntries({

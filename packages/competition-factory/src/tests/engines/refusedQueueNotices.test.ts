@@ -56,7 +56,9 @@ function watchModified() {
   return modified;
 }
 
-const stampOf = (record: any) => record.factory?.timeStamp;
+// the call's factory stamp: under the default stampScope ('modified') a score entry stamps the draw it changed, not the
+// tournament
+const stampOf = (record: any) => record.events[0].drawDefinitions[0].factory?.timeStamp;
 
 describe('sync engine', () => {
   useEngineCatch();

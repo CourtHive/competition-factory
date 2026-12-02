@@ -1,5 +1,5 @@
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
-import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { legacyPenaltyTypeRefusal } from '@Query/participants/normalizePenaltyType';
 import { planFieldWrite } from '@Mutate/planCommit';
 import { requireParams } from '@Helpers/parameters/requireParams';
 
@@ -48,6 +48,8 @@ function planPenalty({ tournamentRecord, modifications, penaltyId }: ModifyPenal
   const paramsCheck = requireParams({ tournamentRecord, penaltyId }, [TOURNAMENT_RECORD, PENALTY_ID]);
   if (paramsCheck.error) return { ...paramsCheck, error: paramsCheck.error };
   if (!modifications) return { error: INVALID_VALUES, modifications };
+  const legacyRefusal = legacyPenaltyTypeRefusal(modifications.penaltyType);
+  if (legacyRefusal) return legacyRefusal;
 
   const template = penaltyTemplate();
   const attributes = Object.keys(modifications).filter(
@@ -65,7 +67,7 @@ function planPenalty({ tournamentRecord, modifications, penaltyId }: ModifyPenal
         matched = true;
         for (const key of attributes) {
           const value = modifications[key];
-          writes.push(planFieldWrite(penalty, key, key === 'penaltyType' ? normalizePenaltyType(value) : value));
+          writes.push(planFieldWrite(penalty, key, value));
         }
       }
       return penalty;

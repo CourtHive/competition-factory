@@ -10,7 +10,7 @@
 
 import type { MatchUp, SetScore, Participant } from '@Types/scoring/types';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
-import { addPoint } from '@Scoring/v1/addPoint';
+import { applyPoint } from '@Scoring/v1/addPoint';
 import { getScore } from '@Scoring/v1/getScore';
 
 // constants
@@ -96,7 +96,7 @@ export function validateMatchUp(options: ValidateMatchUpOptions): ValidationDeta
 
   for (const point of points) {
     try {
-      replayMatchUp = addPoint(replayMatchUp, {
+      replayMatchUp = applyPoint(replayMatchUp, {
         winner: point.winner,
         server: point.server,
       });

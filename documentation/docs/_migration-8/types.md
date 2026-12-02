@@ -4,7 +4,10 @@
 
 - **Parsed set formats use `SetFormat`.** (#6731) TypeScript callers that assign to `setFormat` or `finalSetFormat` must use the declared field types. For example, pass a number for `tiebreakAt`.
 - **`Structure` and `DrawLink` become hard unions.** Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. `tournament.schema.json` gains the matching `oneOf`/`if`.
-- **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold.
+- **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold: the report is `TallyReportEntry[]`, `conflicts` is `{ qualifierConflicts?, unseededConflicts? }` (counts), and `lineUps` is `LineUp[]`, one `TeamCompetitor[]` per side. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/c17d104f7a0ad543064aad941fc7c2edb58eb517).
+- **Ratings results are typed as they are held.** `generateDynamicRatings`' `modifiedScaleValues` is
+  `Record<string, ScaleItem>` (it was declared `{ [participantId]: number }`; read `.scaleValue`). DrawMatic's
+  `adHocRatings` and round `modifiedScaleValues` are `DrawMaticRatings`, a number or a `ScaleItem` per participant. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/3b12de86a7dee0d337c4857db2168217e8bfb676).
 - **Stricter types** across the package (the `implicit-any` campaign). Some loosely typed call sites may need annotations.
 - **`PointsAuthority` is open.** It was the closed union of the `pointsAuthorityConstants` names; it is now that
   union or any other string, so a policy can name a provider's own issuing authority. The closed union is exported as
@@ -13,8 +16,8 @@
   first, for example by checking it against `POINTS_AUTHORITIES`, or types the value as `KnownPointsAuthority` itself
   (#6689).
 - **Four vocabularies that name other bodies' values are open.** `CertificationFamily`, `CertificationLevel`,
-  `AuthorityRoleUnion` and `ComplianceItemType` admit any string beside the values their enums name (the same
-  `(string & {})` arm as `DisciplineUnion`), so a certifying or sanctioning body's own terms type-check. Inputs only
+  `AuthorityRoleUnion` and `ComplianceItemType` admit any string beside the values their enums name (a
+  `(string & {})` arm), so a certifying or sanctioning body's own terms type-check. Inputs only
   widen; code that treats a value read back as one of the enum's members (a `Record<…>` lookup, an exhaustive `switch`)
   narrows it first (#6695).
 - **The typed engines' setup methods are typed.** On `tournamentEngine` and `competitionEngine`, `getState`,

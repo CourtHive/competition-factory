@@ -44,7 +44,7 @@ Adds a single point to a scoring matchUp. Part of the live scoring history track
 
 ```js
 const matchUp = tools.scoring.addPoint(
-  matchUp, // scoring matchUp; mutated in place and returned
+  matchUp, // scoring matchUp; not changed (8.0.0): a new matchUp is returned
   { winningSide: 1 }, // AddPointOptions: `winner` (0 | 1) or `winningSide` (1 | 2), plus optional server and metadata
   config, // optional - { pointMultipliers }
 );
@@ -52,8 +52,8 @@ const matchUp = tools.scoring.addPoint(
 
 **Purpose:** Track point-by-point scoring progression for detailed analytics.
 
-A point added after the matchUp is `COMPLETED` is ignored, not refused: the matchUp is returned
-unchanged (since 7.5.0). See [ScoringEngine addPoint](../scoring-engine/scoring-engine-api.md#addpoint)
+Use the return value: from 8.0.0 the matchUp given is not changed (in 7.x the point was written onto it). A point added
+after the matchUp is `COMPLETED` is ignored, not refused: an unchanged matchUp is returned (since 7.5.0). See [ScoringEngine addPoint](../scoring-engine/scoring-engine-api.md#addpoint)
 for the full `AddPointOptions`.
 
 ---

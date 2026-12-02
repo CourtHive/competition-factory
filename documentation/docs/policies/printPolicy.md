@@ -51,11 +51,11 @@ sub-blocks per print type.
 
 ---
 
-## Default Fixture (deprecated)
+## No Default Fixture
 
-`POLICY_PRINT_DEFAULT` is deprecated and will be removed in 8.0.0. It holds only a `policyName`, and
-`attachPolicies` refuses a policy with no values (`INVALID_VALUES`), so it could never be attached. Attach a print
-policy with at least one print-type entry, as below.
+There is no default print policy. `POLICY_PRINT_DEFAULT`, which held only a `policyName` and so could never be
+attached (`attachPolicies` refuses a policy with no values), was removed in 8.0.0. Attach a print policy with at least
+one print-type entry, as below.
 
 ---
 

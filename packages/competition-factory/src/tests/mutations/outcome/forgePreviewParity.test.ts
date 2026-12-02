@@ -122,7 +122,10 @@ function play(entry: ReturnType<typeof fixture>, explain: boolean, commit = fals
     });
     const committedRecord = getTournamentRecords()[id];
     const committedDraw = committedRecord.events![0].drawDefinitions![0];
-    expect(observed.draw).toStrictEqual(objectGraph(committedDraw));
+    // the factory stamp is written after the call (on the draw under the default stampScope, 'modified'); a preview
+    // commits nothing, so it carries none
+    const { factory: _stamp, ...committedContent } = committedDraw;
+    expect(observed.draw).toStrictEqual(objectGraph(committedContent));
     const committedReceiver = getInContextMatchUp({
       matchUpId: nextId,
       drawDefinition: committedDraw,

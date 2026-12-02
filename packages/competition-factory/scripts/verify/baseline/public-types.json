@@ -180,8 +180,7 @@
     },
     "automatedPositioning": {
       "param:index": 2,
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "autoSeeding": {
       "ret:keys": 2

@@ -36,12 +36,33 @@ type TallyParticipantResultsArgs = {
   externalValues?: Record<string, Record<string, number>>;
 } & GroupingInputs;
 
+/**
+ * One step of the ordering a tally reports (`orderParticipants`): the attribute that split, resolved or skipped a set
+ * of participants, and what it found.
+ */
+export type TallyReportEntry = {
+  attribute?: string;
+  participantIds?: string[];
+  groups?: unknown;
+  groupTotals?: unknown;
+  idsFilter?: unknown;
+  reversed?: unknown;
+  skipped?: unknown;
+  headToHeadWinner?: unknown;
+  resolved?: unknown;
+  excludedDirectives?: unknown;
+  seed?: unknown;
+  groupBy?: unknown;
+  candidates?: unknown;
+  placed?: unknown;
+};
+
 type TallyResultType = {
   completedTieMatchUps?: boolean;
   bracketComplete?: boolean;
   participantResults?: any;
   readableReport?: string;
-  report?: string[];
+  report?: TallyReportEntry[];
   order?: any[];
 };
 

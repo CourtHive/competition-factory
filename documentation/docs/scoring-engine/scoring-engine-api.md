@@ -697,22 +697,6 @@ engine.editPoint(5, { result: 'Ace' }, { recalculate: false });
 
 ---
 
-### markHardBoundary
-
-```ts
-markHardBoundary(options: { setIndex: number; gameIndex: number }): void
-```
-
-**Deprecated, removed in the next major.** Records the game index on its set's `hardBoundaries` as an
-annotation only. Recalculation does not respect it: an edit before it still changes what follows, and a
-rebuild (`undo`, `redo`, `editPoint`, `removePoint`) discards it.
-
-```js
-engine.markHardBoundary({ setIndex: 0, gameIndex: 4 });
-```
-
----
-
 ### removePoint
 
 ```ts
