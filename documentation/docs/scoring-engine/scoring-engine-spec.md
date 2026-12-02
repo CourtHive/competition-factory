@@ -323,8 +323,8 @@ it without replaying it, and `undo` pops it, which is already the rule.
   `decoratePoint` (§ 12.4), and `undo`/`redo` (§ 12.3).
 - **`setLineUp`** sets a side's lineUp and its initial snapshot, outside the timeline.
 - **`reset`** starts a new matchUp with the same format and identity: no history, no redo, no lineUps.
-- **`markHardBoundary`** is a deprecated annotation, removed at the next major; a rebuild discards it
-  (`inputLevels.test.ts`, "S8: a hard boundary is an annotation").
+- **`markHardBoundary`**, a set annotation a rebuild discarded, was removed in 8.0.0
+  (`inputLevels.test.ts`, "S8: the hard boundary annotation is removed").
 - **A match-level stop** (`RETIRED`, `ABANDONED`, `DEFAULTED`) is a `matchUpStatus`, not a scoring
   action (§ 2.4).
 
@@ -1118,8 +1118,8 @@ and a fresh v1 must name the next server a fresh v2 names when each loads v2's r
    the history the same way (S10; "the saved configuration is what the history was scored under").
 7. **Host-written `challenge` entries** (epixodic's `{ type: 'challenge', data: { sideNumber } }`): read
    unchanged as `challenge` actions (§ 2.8). Any other foreign entry: kept, not replayed.
-8. **`hardBoundaries`** on a set: read and ignored; the next recorded action or rebuild discards them
-   (§ 2.9).
+8. **`hardBoundaries`** on a set (written by `markHardBoundary` before 8.0.0): read and ignored; the next recorded
+   action or rebuild discards them (§ 2.9).
 
 ### 12.7 Determinism
 

@@ -399,10 +399,10 @@ describe('ScoringEngine — removePoint', () => {
 });
 
 // ============================================================================
-// 4. ScoringEngine — decoratePoint and markHardBoundary
+// 4. ScoringEngine — decoratePoint
 // ============================================================================
 
-describe('ScoringEngine — decoratePoint / markHardBoundary', () => {
+describe('ScoringEngine — decoratePoint', () => {
   test('decoratePoint attaches metadata to a point', () => {
     const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
     engine.addPoint({ winner: 0 });
@@ -413,32 +413,6 @@ describe('ScoringEngine — decoratePoint / markHardBoundary', () => {
   test('decoratePoint on invalid index is no-op', () => {
     const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
     engine.decoratePoint(99, { field: 'x' }); // No crash
-  });
-
-  test('markHardBoundary adds boundary to set', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-    // Win a game to create a set
-    winGame(engine, 0);
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-
-    const set = engine.getState().score.sets[0];
-    expect(set.hardBoundaries).toEqual([0]);
-  });
-
-  test('markHardBoundary does not duplicate', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-    winGame(engine, 0);
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 }); // Duplicate
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 2 });
-
-    const set = engine.getState().score.sets[0];
-    expect(set.hardBoundaries).toEqual([0, 2]);
-  });
-
-  test('markHardBoundary on invalid setIndex is no-op', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-    engine.markHardBoundary({ setIndex: 99, gameIndex: 0 }); // No crash
   });
 });
 

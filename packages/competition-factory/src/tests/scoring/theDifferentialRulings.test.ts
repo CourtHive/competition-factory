@@ -427,15 +427,6 @@ describe('the record shapes the full-record differential found, v2’s way', () 
     expect(history(engine)!.entries).toEqual([]);
   });
 
-  it('the deprecated hardBoundaries do not outlive the next recorded action (§ 2.9)', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-    play(engine, '1111');
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-    expect(sets(engine)[0].hardBoundaries).toEqual([0]);
-    play(engine, '1');
-    expect(sets(engine)[0].hardBoundaries).toBeUndefined();
-  });
-
   it('a substitution list emptied by an undo is kept, empty', () => {
     const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7', isDoubles: true });
     engine.setLineUp(1, [{ participantId: 'A' }, { participantId: 'B' }]);

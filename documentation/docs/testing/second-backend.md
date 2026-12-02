@@ -78,8 +78,8 @@ keeps its own timeline and redo stack. The views are routed like the writes (`ge
 lists is compared on every call a test makes to it, and again after every routed write, so it is graded on every state
 a write leaves and not only where a test happens to read it. After each call the two are compared on the scoring corpus's
 observable: what the call returned, the score, the timeline's shape, the servers, the undo and redo depths and the players on court, or
-the refusal's message. A call that replaces the instance's state (`setState`, `loadSupplementaryState`, `reset`,
-`markHardBoundary`) reopens its session at the next routed call. Only the outermost call on an instance is routed.
+the refusal's message. A call that replaces the instance's state (`setState`, `loadSupplementaryState`,
+`reset`) reopens its session at the next routed call. Only the outermost call on an instance is routed.
 
 ```json
 {

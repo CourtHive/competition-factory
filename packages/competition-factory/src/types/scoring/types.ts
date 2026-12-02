@@ -177,12 +177,6 @@ export interface SetScore extends Partial<ScoringPeriod> {
   side2GameScores?: number[];
   winningSide?: number;
   setFormat?: string;
-  /**
-   * Game indices recorded by markHardBoundary.
-   * @deprecated An annotation only, removed in 8.0.0: recalculation does not respect it and a
-   * rebuild discards it.
-   */
-  hardBoundaries?: number[];
   /** Current consecutive point streak for TYPTI format */
   currentStreak?: { side: 0 | 1; count: number };
   /** Whether this set is tiebreak-only (the entire set is one tiebreak game) */
@@ -366,9 +360,6 @@ export interface Point extends Partial<ScoringPeriod> {
 
   /** Specific penalty type from competition format profile */
   penaltyType?: string;
-
-  /** @deprecated Never written or read by the engine; removed in 8.0.0. */
-  hardBoundary?: boolean;
 }
 
 /**
