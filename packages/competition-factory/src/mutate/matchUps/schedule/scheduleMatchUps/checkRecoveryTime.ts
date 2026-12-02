@@ -6,6 +6,7 @@ import { minutesDifference, timeToDate } from '@Tools/dateTime';
 import { addMinutesWithinDay } from './timeWithinDay';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { ensureInt } from '@Tools/ensureInt';
+import { now } from '@Tools/clock';
 
 type CheckRecoveryTimeArgs = {
   individualParticipantProfiles: { [key: string]: any };
@@ -97,7 +98,7 @@ export function checkRecoveryTime({
 
   const notBeforeTime = matchUpNotBeforeTimes[matchUp.matchUpId];
   const timeBetweenMatchUps = notBeforeTime
-    ? minutesDifference(timeToDate(notBeforeTime), timeToDate(scheduleTime), false)
+    ? minutesDifference(timeToDate(notBeforeTime, now()), timeToDate(scheduleTime, now()), false)
     : 0;
   const sufficientTimeBetweenMatchUps = timeBetweenMatchUps >= 0;
 

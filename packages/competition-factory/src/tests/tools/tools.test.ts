@@ -119,11 +119,8 @@ test('miscellaneous date/time tests', () => {
   let result: any = times.toSorted(timeSort);
   expect(result).toEqual(['07:00', '09:00', '09:30', '10:00', '11:30', '13:00']);
 
-  result = weekdays();
-  expect(result.length).toEqual(7);
-
-  result = weekdays('');
-  expect(result).toEqual([]);
+  expect(() => (weekdays as any)()).toThrow('weekdays: asOf is required');
+  expect(() => weekdays('' as any)).toThrow(RangeError);
 
   result = weekdays(new Date(date201229));
   expect(result).toEqual([

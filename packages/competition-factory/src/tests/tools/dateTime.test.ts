@@ -35,8 +35,7 @@ test('generateDateRange reliably generates a range', () => {
 test('functions with bad data', () => {
   let result: any = formatDate();
   expect(result).toEqual('');
-  result = offsetTime();
-  expect(typeof result === 'number').toEqual(true);
+  expect(() => offsetTime(undefined as any)).toThrow(RangeError);
   result = tidyTime('25:00');
   expect(result).toBeUndefined();
   result = tidyTime('12:80');
@@ -59,8 +58,7 @@ test('functions with bad data', () => {
   expect(result).toEqual(date201001);
   result = getUTCdateString(new Date('2020-09-01'));
   expect(result).toEqual('2020-09-01');
-  result = timeUTC();
-  expect(!isNaN(result)).toEqual(true);
+  expect(() => timeUTC(undefined)).toThrow(RangeError);
   result = timeUTC(date200101);
   expect(!isNaN(result)).toEqual(true);
   result = timeUTC(new Date(date200101));
@@ -150,9 +148,7 @@ test('getUTCdateString handles various inputs', () => {
 });
 
 test('timeUTC handles various date inputs', () => {
-  const timestamp1 = timeUTC();
-  expect(typeof timestamp1).toBe('number');
-  expect(timestamp1).toBeGreaterThan(0);
+  expect(() => timeUTC(undefined)).toThrow('timeUTC: asOf is required');
 
   const timestamp2 = timeUTC('2024-01-01');
   expect(typeof timestamp2).toBe('number');
@@ -170,9 +166,8 @@ test('timeSort handles various time formats', () => {
   expect(sorted.at(-1)).toBe('23:59');
 });
 
-test('offsetTime with no arguments', () => {
-  const result = offsetTime();
-  expect(typeof result).toBe('number');
+test('offsetTime with no arguments throws', () => {
+  expect(() => (offsetTime as any)()).toThrow('offsetTime: asOf is required');
 });
 
 describe('isValidEmbargoDate', () => {

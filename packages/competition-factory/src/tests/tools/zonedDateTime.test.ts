@@ -145,7 +145,7 @@ describe('the public timeZone surface delegates rather than duplicating', () => 
     expect(getTimeZoneOffsetMinutes(NY, new Date(SUMMER))).toEqual(offsetMinutesAt(SUMMER, NY));
     expect(getTimeZoneOffsetMinutes(NY, new Date(WINTER))).toEqual(offsetMinutesAt(WINTER, NY));
     // Previously a RangeError, and previously the HOST machine's offset.
-    expect(getTimeZoneOffsetMinutes('Not/AZone')).toBeUndefined();
-    expect(getTimeZoneOffsetMinutes(undefined as any)).toBeUndefined();
+    expect(getTimeZoneOffsetMinutes('Not/AZone', new Date(SUMMER))).toBeUndefined();
+    expect(getTimeZoneOffsetMinutes(undefined as any, new Date(SUMMER))).toBeUndefined();
   });
 });

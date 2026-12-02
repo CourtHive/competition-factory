@@ -6,6 +6,7 @@ import { minutesDifference, timeToDate } from '@Tools/dateTime';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
 import { startTimeSort } from '@Validators/time';
+import { now } from '@Tools/clock';
 
 // constants and types
 import { ErrorType, SCHEDULE_CONFLICT_COURT_UNAVAILABLE } from '@Constants/errorConditionConstants';
@@ -97,10 +98,10 @@ export function planCourtAvailability({
       if (!dateWindows.length) return true; // no availability for this date
 
       // Check if the scheduled time falls within any availability window
-      const matchUpTime = timeToDate(scheduledTime);
+      const matchUpTime = timeToDate(scheduledTime, now());
       return !dateWindows.some((window) => {
-        const windowStart = timeToDate(window.startTime);
-        const windowEnd = timeToDate(window.endTime);
+        const windowStart = timeToDate(window.startTime, now());
+        const windowEnd = timeToDate(window.endTime, now());
         return (
           minutesDifference(windowStart, matchUpTime, false) <= 0 &&
           minutesDifference(matchUpTime, windowEnd, false) <= 0
@@ -204,7 +205,7 @@ function getMergedAvailability(dateDetails) {
     safety -= 1;
 
     if (lastStartTime) {
-      const difference = minutesDifference(timeToDate(lastEndTime), timeToDate(startTime), false);
+      const difference = minutesDifference(timeToDate(lastEndTime, now()), timeToDate(startTime, now()), false);
 
       if (difference > 0) {
         const availability: Availability = {

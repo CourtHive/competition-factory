@@ -1,5 +1,6 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { timeToDate, extractTime, tidyTime } from '@Tools/dateTime';
+import { now } from '@Tools/clock';
 
 // constants and types
 import { OBJECT } from '@Constants/attributeConstants';
@@ -17,7 +18,7 @@ export function generateTimeSlots(params: GenerateTimeSlotsArgs): ResultType & {
   const { includeBookingTypes = [], courtDate } = params;
 
   const timeSlots: any[] = [];
-  let startTime = timeToDate(courtDate.startTime);
+  let startTime = timeToDate(courtDate.startTime, now());
 
   (courtDate.bookings ?? [])
     .filter((booking) => !booking.bookingType || !includeBookingTypes.includes(booking.bookingType))
@@ -27,11 +28,11 @@ export function generateTimeSlots(params: GenerateTimeSlotsArgs): ResultType & {
         startTime: extractTime(startTime.toISOString()),
         endTime: booking.startTime,
       };
-      if (timeToDate(booking.startTime) > startTime) {
+      if (timeToDate(booking.startTime, now()) > startTime) {
         timeSlots.push(timeSlot);
       }
-      if (timeToDate(booking.endTime) > startTime) {
-        startTime = timeToDate(booking.endTime);
+      if (timeToDate(booking.endTime, now()) > startTime) {
+        startTime = timeToDate(booking.endTime, now());
       }
     });
 
@@ -39,7 +40,7 @@ export function generateTimeSlots(params: GenerateTimeSlotsArgs): ResultType & {
     startTime: extractTime(startTime.toISOString()),
     endTime: courtDate.endTime,
   };
-  if (timeToDate(courtDate.endTime) > startTime) {
+  if (timeToDate(courtDate.endTime, now()) > startTime) {
     timeSlots.push(timeSlot);
   }
 

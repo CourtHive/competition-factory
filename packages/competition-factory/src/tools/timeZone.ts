@@ -14,7 +14,7 @@
 import { INVALID_TIME_ZONE, INVALID_DATE, INVALID_TIME } from '@Constants/errorConditionConstants';
 import { zonedWallClockToMs, offsetMinutesAt, zonedParts, isZone } from '@Tools/zonedDateTime';
 import { isValidEmbargoDate } from '@Tools/dateTime';
-import { now } from '@Tools/clock';
+import { requiredAsOf } from '@Tools/asOfDate';
 
 type ZoneError = { error: typeof INVALID_TIME_ZONE | typeof INVALID_DATE | typeof INVALID_TIME };
 
@@ -23,15 +23,16 @@ export function isValidIANATimeZone(timeZone: string): boolean {
 }
 
 /**
- * The zone's offset from UTC in minutes, at `date` (default now).
+ * The zone's offset from UTC in minutes, at `date` (the asOf instant).
  *
  * `undefined` when the zone is absent or unrecognised. It previously threw a
  * `RangeError` for an unrecognised zone, and returned the HOST machine's offset
  * when the zone was omitted — the same call answering differently on two servers.
- * Omitting the date uses the call clock in 7.x. Supply the date for 8.0.0.
+ * `date` is required: a missing or unreadable date throws a `RangeError` (an unrecognised zone is
+ * still `undefined`, not a throw).
  */
-export function getTimeZoneOffsetMinutes(timeZone: string, date?: Date): number | undefined {
-  return offsetMinutesAt((date ?? now()).getTime(), timeZone);
+export function getTimeZoneOffsetMinutes(timeZone: string, date: Date): number | undefined {
+  return offsetMinutesAt(requiredAsOf('getTimeZoneOffsetMinutes', date, 'date').getTime(), timeZone);
 }
 
 /** Venue-local `YYYY-MM-DD` + `HH:MM` → UTC ISO instant. */

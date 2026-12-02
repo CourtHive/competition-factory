@@ -7,6 +7,7 @@ import { getDateTimeBoundary } from '@Helpers/scheduling/getTimeBoundary';
 import { getFirstTimeSlotStartTime } from './getFirstTimeSlotStartTime';
 import { courtGenerator } from '@Helpers/scheduling/courtGenerator';
 import { generateRange } from '@Tools/arrays';
+import { now } from '@Tools/clock';
 
 // constants and types
 import { ScheduleTimesResult, ResultType } from '@Types/factoryTypes';
@@ -24,7 +25,7 @@ export function getScheduleTimes(params): ResultType & {
   const paramsCheck = checkRequiredParameters(params, [{ courts: true, _ofType: ARRAY }]);
   if (paramsCheck.error) return paramsCheck;
 
-  let { date = getUTCdateString(), startTime, endTime, periodLength, courts } = params;
+  let { date = getUTCdateString(now()), startTime, endTime, periodLength, courts } = params;
   // the day runs from the courts' earliest opening to their latest closing on the date, unless the caller bounds it
   startTime = startTime ?? getDateTimeBoundary({ courts, scheduleDate: extractDate(date), startTime: true });
   endTime = endTime ?? getDateTimeBoundary({ courts, scheduleDate: extractDate(date), endTime: true });
