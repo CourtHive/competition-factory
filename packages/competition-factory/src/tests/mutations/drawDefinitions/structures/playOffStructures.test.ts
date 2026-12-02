@@ -1,4 +1,4 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { instanceCount } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
@@ -422,7 +422,7 @@ function playoffDraw(params) {
   const { drawSize, drawType, finishingPositionLimit } = params;
   const drawDefinition: DrawDefinition = newDrawDefinition();
 
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     finishingPositionLimit,
     drawDefinition,
     drawSize,

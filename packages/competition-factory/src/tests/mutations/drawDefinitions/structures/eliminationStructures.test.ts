@@ -1,3 +1,4 @@
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { treeMatchUps } from '@Assemblies/generators/drawDefinitions/drawTypes/eliminationTree';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
@@ -97,7 +98,7 @@ it('can generate qualifying draw based on desired qualifyingPositions', () => {
 
 it('can generate first matchUp loser consolation', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawDefinition,
     drawSize: 16,
@@ -175,7 +176,7 @@ it('reasonably handles Curtis Consolation draw sizes less than 64', () => {
 
   drawSizes.forEach((_, i) => {
     const drawDefinition: DrawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({
+    populateDrawTopology({
       drawSize: drawSizes[i],
       drawType: CURTIS,
       drawDefinition,
@@ -205,7 +206,7 @@ it('does not generate multi-structure draws with fewer than 4 participants', () 
   expect(drawDefinition.structures?.length).toEqual(0);
   expect(drawDefinition.links?.length).toEqual(0);
 
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawType: SINGLE_ELIMINATION,
     drawDefinition,
     drawSize: 2,
@@ -216,7 +217,7 @@ it('does not generate multi-structure draws with fewer than 4 participants', () 
 
 it('can coerce multi-structure draws to SINGLE_ELIMINATION for drawSize: 2', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawTypeCoercion: true,
     drawType: CURTIS,
     drawDefinition,
@@ -224,14 +225,14 @@ it('can coerce multi-structure draws to SINGLE_ELIMINATION for drawSize: 2', () 
   });
   expect(drawDefinition.structures?.length).toEqual(1);
 
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawType: COMPASS,
     drawDefinition,
     drawSize: 2,
   });
   expect(drawDefinition.structures?.length).toEqual(1);
 
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawDefinition,
     drawSize: 2,

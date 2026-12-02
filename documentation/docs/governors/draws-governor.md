@@ -474,20 +474,17 @@ engine.generateDrawMaticRound({
 
 ## generateDrawTypeAndModifyDrawDefinition
 
-Modifies an existing draw to change its type/structure.
+Previews the structures and links for a change of draw type or size.
 
 ```js
-engine.generateDrawTypeAndModifyDrawDefinition({
-  drawId, // required
-  drawType, // required - new draw type
-  drawSize, // optional
-});
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize });
+if (!preview.error) {
+  const { structures, links, baseTopology } = preview;
+  engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
+}
 ```
 
-**Purpose:** Convert draw to different format.
-
-On a draw stored in the event the matchUps it adds are announced as `ADD_MATCHUPS`, with `MODIFY_DRAW_DEFINITION`;
-`modifyOriginal: false` works on a copy and sends nothing.
+Applying to a stored draw announces the new, changed or removed match-ups and the changed draw.
 
 ---
 

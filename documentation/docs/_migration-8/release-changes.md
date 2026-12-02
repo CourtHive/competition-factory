@@ -7,6 +7,8 @@ Each change below is planned for 8.0.0 and announced in 7.x. The 8.0.0 release n
 From 7.49.0, the published type declarations carry a `@deprecated` tag, which an editor
 shows as a strike-through with its message, on:
 
+- **Draw topology generation returns an owned draw.** (#PR_NUMBER) Remove `modifyOriginal`. Read `drawDefinition` from the generator result, or call `applyGeneratedDrawTopology({ drawId, structures, links, baseTopology })` with the returned topology and its source version. An intervening topology change requires a new preview. Other draw fields retain their stored values.
+
 - each method leaving the engines and governors, and each positional governor function moving to `tools` or
   `availability`: on the governor member (`drawsGovernor.addGoesTo`, `drawsGovernor.query.addGoesTo`,
   `governors.drawsGovernor.addGoesTo` and the `competition-factory/governors` subpath) and on the

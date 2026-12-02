@@ -1,4 +1,4 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { generateDrawTopologyDraft } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
@@ -32,10 +32,7 @@ export function generateNewDrawDefinition(params): ResultType & {
   conflicts?: AutomatedPositioningConflicts;
   positioningConflicts?: PositioningConflict[];
 } {
-  const drawTypeResult = generateDrawTypeAndModifyDrawDefinition({
-    ...params,
-    modifyOriginal: false,
-  });
+  const drawTypeResult = generateDrawTopologyDraft(params);
   if (drawTypeResult.error) return drawTypeResult;
   const drawDefinition = drawTypeResult.drawDefinition;
 

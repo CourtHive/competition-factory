@@ -106,7 +106,6 @@ it('can generate QUALIFYING structures when no MAIN structure is specified', () 
 
   const structureIds = drawDefinition.structures.map(({ structureId }) => structureId);
   result = tournamentEngine.generateDrawTypeAndModifyDrawDefinition({
-    modifyOriginal: false,
     drawSize: 32,
     drawId,
   });

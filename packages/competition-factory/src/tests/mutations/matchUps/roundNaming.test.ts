@@ -1,4 +1,4 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
@@ -21,7 +21,7 @@ import {
 it('can return matchUps with roundNames from an SINGLE_ELIMINATION structure', () => {
   const drawDefinition = newDrawDefinition();
 
-  const structure = generateDrawTypeAndModifyDrawDefinition({
+  const structure = populateDrawTopology({
     drawType: SINGLE_ELIMINATION,
     drawDefinition,
     drawSize: 16,
@@ -76,7 +76,7 @@ it('can return matchUps with roundNames from an SINGLE_ELIMINATION structure', (
 it('can return matchUps with roundNames from a FIRST_MATCH_LOSER_CONSOLATION structure', () => {
   const drawDefinition = newDrawDefinition();
 
-  let result = generateDrawTypeAndModifyDrawDefinition({
+  let result = populateDrawTopology({
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawDefinition,
     drawSize: 16,
@@ -147,7 +147,7 @@ it('can return matchUps with roundNames from a FIRST_MATCH_LOSER_CONSOLATION str
 
 it('can return matchUps with roundNames from a FEED_IN structure and identify feedRounds', () => {
   const drawDefinition = newDrawDefinition();
-  const structure = generateDrawTypeAndModifyDrawDefinition({
+  const structure = populateDrawTopology({
     drawType: FEED_IN,
     drawDefinition,
     drawSize: 12,
@@ -198,7 +198,7 @@ it('can return matchUps with roundNames from a FEED_IN structure and identify fe
 it('can return matchUps with roundNames from a OLYMPIC structure', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
 
-  let result = generateDrawTypeAndModifyDrawDefinition({
+  let result = populateDrawTopology({
     drawType: OLYMPIC,
     drawDefinition,
     drawSize: 16,

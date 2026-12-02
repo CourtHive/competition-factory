@@ -88,6 +88,7 @@
   "anonymizeTournamentRecord": "mutation",
   "applyAvailabilityToTournamentRecord": "engine",
   "applyDerivedRankings": "engine",
+  "applyGeneratedDrawTopology": "mutation",
   "applyLadderMovement": "mutation",
   "applyLineUps": "mutation",
   "applyOutcomes": "mutation",

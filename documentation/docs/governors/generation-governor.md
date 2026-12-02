@@ -480,59 +480,17 @@ const {
 
 ## generateDrawTypeAndModifyDrawDefinition
 
-Generates draw structures and directly modifies the drawDefinition. Higher-level than `generateDrawStructuresAndLinks`.
+Generates structures and links on a copy of the draw, including tie match-ups for TEAM events. Use the returned draw for follow-up queries or store its topology explicitly.
 
 ```js
-const { drawDefinition, matchUpsMap } = engine.generateDrawTypeAndModifyDrawDefinition({
-  drawDefinition, // required - drawDefinition to modify
-  drawType, // required - draw type to generate
-  drawSize, // required - number of draw positions
-  matchUpType, // optional - SINGLES, DOUBLES, TEAM
-  matchUpFormat, // optional - default matchUpFormat
-  tieFormat, // optional - for TEAM matchUps
-  structureOptions, // optional - { groupSize, playoffGroups } for ROUND_ROBIN; { feedRoundsProfile } for FEED_IN
-  qualifiersCount, // optional - number of qualifier positions
-  qualifyingOnly, // optional boolean - generate only qualifying structures with MAIN placeholder
-  stageSequence, // optional - target specific stage (1=QUALIFYING, 2=MAIN)
-  drawTypeCoercion, // optional boolean - coerce to SINGLE_ELIMINATION for small draws
-  modifyOriginal, // optional boolean - defaults to true
-  policyDefinitions, // optional - seeding/avoidance policies
-  isMock, // optional boolean - for testing
-});
-```
-
-**Returns:**
-
-```ts
-{
-  drawDefinition: DrawDefinition;      // Modified drawDefinition
-  inContextDrawMatchUps?: MatchUp[];  // All matchUps with context
-  matchUpsMap?: MatchUpsMap;          // Map of matchUpIds to matchUp objects
-  error?: ErrorType;
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize, structureOptions });
+if (!preview.error) {
+  const { structures, links, baseTopology } = preview;
+  const applied = engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
 }
 ```
 
-**Difference from generateDrawStructuresAndLinks:**
-
-- `generateDrawTypeAndModifyDrawDefinition` modifies the drawDefinition directly
-- `generateDrawStructuresAndLinks` returns structures/links for manual attachment
-- This method also generates tieMatchUps for TEAM events
-- Handles stage-specific modifications (QUALIFYING vs MAIN)
-- Returns complete matchUpsMap and inContext matchUps
-
-**When to Use:**
-
-- Modifying existing draws (changing draw type)
-- Regenerating structures after entry changes
-- Testing draw modifications
-- Building custom draw generation workflows
-
-**Notes:**
-
-- Validates tieFormat for TEAM matchUps
-- Generates links between structures automatically
-- Notifies subscribers of draw modifications
-- Use `modifyOriginal: false` to get modified copy without changing input
+The result includes `drawDefinition`, `matchUpsMap` and contextual match-ups. Apply uses `baseTopology` to detect an intervening topology change. Regenerate a stale preview before applying it. Draw metadata and entries are preserved. Subscribers receive notices for the draw and the actual match-up changes.
 
 ---
 

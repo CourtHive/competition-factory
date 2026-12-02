@@ -94,6 +94,7 @@ export type FactoryEngineMethod =
   | 'anonymizeTournamentRecord'
   | 'applyAvailabilityToTournamentRecord'
   | 'applyDerivedRankings'
+  | 'applyGeneratedDrawTopology'
   | 'applyLadderMovement'
   | 'applyLineUps'
   | 'applyOutcomes'
@@ -910,6 +911,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'anonymizeTournamentRecord',
   'applyAvailabilityToTournamentRecord',
   'applyDerivedRankings',
+  'applyGeneratedDrawTopology',
   'applyLadderMovement',
   'applyLineUps',
   'applyOutcomes',

@@ -120,6 +120,7 @@ import type { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/ta
 import type { setEventDates, setEventEndDate, setEventStartDate } from '@Mutate/events/setEventDates';
 import type { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import type { getScheduledRoundsDetails } from '@Query/matchUps/scheduling/getScheduledRoundsDetails';
+import type { applyGeneratedDrawTopology } from '@Mutate/drawDefinitions/applyGeneratedDrawTopology';
 import type { setStructureOrder } from '@Mutate/drawDefinitions/structureGovernor/setStructureOrder';
 import type { addSchedulingProfileRound } from '@Mutate/matchUps/schedule/addSchedulingProfileRound';
 import type { allocateTeamMatchUpCourts } from '@Mutate/matchUps/schedule/allocateTeamMatchUpCourts';
@@ -727,6 +728,7 @@ export interface MethodSignatures {
   analyzeSet: EngineMethod<typeof analyzeSet>;
   analyzeTournament: EngineMethod<typeof analyzeTournament>;
   anonymizeTournamentRecord: EngineMethod<typeof anonymizeTournamentRecord>;
+  applyGeneratedDrawTopology: EngineMethod<typeof applyGeneratedDrawTopology>;
   applyLadderMovement: EngineMethod<typeof applyLadderMovement>;
   applyLineUps: EngineMethod<typeof applyLineUps>;
   applyOutcomes: EngineMethod<typeof applyOutcomes>;

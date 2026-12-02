@@ -1,4 +1,4 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { TEMPLATE_SEEDING_ITF as SEEDING_POLICY } from '@courthive/competition-catalogue';
@@ -196,7 +196,7 @@ function generateCompass({
   const drawType = COMPASS;
 
   const drawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType, drawSize });
+  populateDrawTopology({ drawDefinition, drawType, drawSize });
   const {
     structures: [structure],
   } = getDrawStructures({ drawDefinition, stage, stageSequence: 1 });
