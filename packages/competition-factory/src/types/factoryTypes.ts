@@ -155,7 +155,7 @@ export type SeedsCountThreshold = {
  */
 export type PolicySeedingProfile = SeedingProfile & {
   /** Per-drawType overrides, keyed by drawType. Consulted BEFORE the outer profile. */
-  drawTypes?: { [drawType: string]: SeedingProfile | SeedingProfileUnion };
+  drawTypes?: Partial<Record<DrawTypeUnion, SeedingProfile | SeedingProfileUnion>>;
 };
 
 /**
@@ -360,7 +360,7 @@ export type RoundNamingPolicy = {
   qualifyingFinishMap?: { [matchUpsCount: string]: string };
   affixes?: { roundNumber?: string; preFeedRound?: string; preQualifying?: string };
   /** Prefix for each stage (MAIN, QUALIFYING, CONSOLATION, PLAY_OFF). */
-  stageConstants?: { [stage: string]: string };
+  stageConstants?: Partial<Record<StageTypeUnion, string>>;
 };
 
 /**
@@ -437,7 +437,8 @@ export type ParticipantFilters = {
 
 export type StructureSortConfig = {
   deprioritizeCompleted?: boolean;
-  mode?: { [key: string]: number };
+  /** `FINISHING_POSITIONS` or `AGGREGATE_EVENT_STRUCTURES` orders structures by that protocol; otherwise by stage */
+  mode?: 'finishingPositions' | 'aggregateEventStructures';
 };
 
 export type PersonData = {
