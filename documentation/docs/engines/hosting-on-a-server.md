@@ -159,13 +159,14 @@ serialize concurrent requests. That remains your server's per-tournament lock.
 
 ## Draw-level stamps
 
-After a mutation the engine stamps the factory `{ version, timeStamp }` on the tournament record. `stampScope('modified')`
-opts in to stamping what changed instead: each modified drawDefinition, and the tournament only when something outside
-its draws changed. A storage layer that keeps a tournament in parts can then write one draw for a score entry.
+After a mutation the engine stamps the factory `{ version, timeStamp }` on what changed. Under the default
+`stampScope`, `'modified'` (from 8.0.0), that is each modified drawDefinition, and the tournament only when something
+outside its draws changed. A storage layer that keeps a tournament in parts can then write one draw for a score entry.
+`stampScope('tournament')` restores the 7.x default: the tournament record is stamped whatever changed, and no draw is.
 
 The setting is process-wide, not per request. It needs the provider's optional `cycleModifiedTopics` hook to identify
-draw-only changes; the reference provider implements it. The default is `'tournament'`. Making `'modified'` the default
-in 8.0.0 is proposed, not decided. See [stampScope](./engine-methods.md#stampscope).
+draw-only changes; the reference provider implements it, and a provider without it stamps the tournament as well. See
+[stampScope](./engine-methods.md#stampscope).
 
 ## Which governors each engine carries
 

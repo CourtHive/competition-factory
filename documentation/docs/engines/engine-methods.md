@@ -948,8 +948,8 @@ const { error } = engine.getOutcomePipeline(); // METHOD_REMOVED
 
 ## stampScope
 
-Where the engine stamps the factory `{ version, timeStamp }` after a mutation. `'tournament'` (the default) stamps the
-tournament record whatever changed, as every version before it did. `'modified'` stamps what changed:
+Where the engine stamps the factory `{ version, timeStamp }` after a mutation. `'modified'` (the default from 8.0.0)
+stamps what changed:
 
 - each drawDefinition the call modified, on its own `factory` attribute;
 - the tournament, only when something outside its draws changed as well (an event, a participant, a venue, the
@@ -959,12 +959,15 @@ A score entry then changes one draw and leaves the tournament shell as it was: w
 tournament in parts needs in order to write one draw row for it. A state provider that does not record its notices'
 topics (the optional `cycleModifiedTopics`) stamps the tournament too, as under `'tournament'`.
 
-No argument restores `'tournament'`; any other value is refused with `INVALID_VALUES`. Process-wide, like
-`schemaWriteMode`.
+`'tournament'` stamps the tournament record whatever changed, and no draw: the default before 8.0.0. Choose it to keep
+reading `tournament.factory` as the last write anywhere in the record.
+
+No argument restores the default, `'modified'`; any other value is refused with `INVALID_VALUES`. Process-wide: a run
+configuration, not request state.
 
 ```js
-engine.stampScope('modified');
-engine.stampScope(); // back to 'tournament'
+engine.stampScope('tournament'); // the 7.x behaviour
+engine.stampScope(); // back to 'modified'
 ```
 
 ---
@@ -974,7 +977,7 @@ engine.stampScope(); // back to 'tournament'
 Returns the current stamp scope: `'tournament'` or `'modified'`.
 
 ````js
-const scope = engine.getStampScope(); // 'tournament'
+const scope = engine.getStampScope(); // 'modified'
 ## loadedFootprint
 
 Partial-record mode, for a storage layer that loaded only part of a tournament record: it tells the engine which part

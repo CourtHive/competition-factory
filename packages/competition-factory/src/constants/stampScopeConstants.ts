@@ -1,9 +1,10 @@
 /**
  * Where the engine stamps the factory `{ version, timeStamp }` after a mutation.
  *
- * `tournament` (the default) stamps the tournament record, whatever part of it changed. `modified` stamps what changed:
- * each drawDefinition the call modified, and the tournament only when something outside its draws changed too. A
- * storage layer that keeps a tournament in parts then sees a score entry touch one draw and not the shell.
+ * `modified` (the default from 8.0.0) stamps what changed: each drawDefinition the call modified, and the tournament only
+ * when something outside its draws changed too. A storage layer that keeps a tournament in parts then sees a score entry
+ * touch one draw and not the shell. `tournament` (the 7.x default) stamps the tournament record, whatever part of it
+ * changed.
  *
  * A global-state mode, like `outcomePipeline`: a run configuration, not request state.
  */

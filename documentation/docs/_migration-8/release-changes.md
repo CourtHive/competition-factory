@@ -2,7 +2,7 @@
 
 ## Other 8.0.0 changes
 
-Each change below is planned for 8.0.0 and announced in 7.x; one marked _proposed_ still awaits its final decision. The 8.0.0 release notes repeat this list with links.
+Each change below is planned for 8.0.0 and announced in 7.x. The 8.0.0 release notes repeat this list with links.
 
 From 7.49.0, the published type declarations carry a `@deprecated` tag, which an editor
 shows as a strike-through with its message, on:
@@ -25,7 +25,7 @@ and earlier carry no tags at all.
 
 ### Behaviour changes
 
-- _Proposed:_ **the default `stampScope` becomes `'modified'`.** The factory `{ version, timeStamp }` stamp goes on each drawDefinition a call modified, and on the tournament only when something outside its draws changed. A consumer that reads `tournament.factory` as "last write anywhere" must read the draw stamps. Opt in during 7.x with `engine.stampScope('modified')`. A custom state provider uses the optional `cycleModifiedTopics` hook.
+- **The default `stampScope` is `'modified'`** (decided 2026-11-26). The factory `{ version, timeStamp }` stamp goes on each drawDefinition a call modified, on its `factory` attribute, and on the tournament only when something outside its draws changed (or no draw can be named as the change). A score entry no longer stamps `tournament.factory`. A consumer that reads `tournament.factory` as "last write anywhere" must read the draw stamps too, or restore the 7.x behaviour with `engine.stampScope('tournament')` (process-wide, like the other engine modes). `engine.stampScope()` with no argument now returns to `'modified'`. Opt in during 7.x with `engine.stampScope('modified')`. A custom state provider needs the optional `cycleModifiedTopics` hook for draw-only stamping; without it the tournament is stamped as well.
 - **A tieFormat for an event that is not TEAM is refused** with `INVALID_TIE_FORMAT`, and so is generating over one a
   7.x record stored there; `tools.removeNonTeamTieFormats` cleans such a record. See
   [Pass `tieFormat` for TEAM draws only](#pass-tieformat-for-team-draws-only) (#6672).
