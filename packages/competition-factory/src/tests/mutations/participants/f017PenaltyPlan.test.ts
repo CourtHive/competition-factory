@@ -8,7 +8,7 @@ import engine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
 const method = 'modifyPenalty';
-const params = { penaltyId: 'P', modifications: { penaltyType: 'Ball Abuse', notes: 'edited', penaltyId: 'ignored' } };
+const params = { penaltyId: 'P', modifications: { penaltyType: 'BALL_ABUSE', notes: 'edited', penaltyId: 'ignored' } };
 function records() {
   const penalty = (penaltyCode: string) => ({ penaltyId: 'P', penaltyType: 'OTHER', penaltyCode });
   return [

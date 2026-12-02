@@ -1,4 +1,5 @@
 import { LEGACY_PENALTY_TYPES, normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -10,9 +11,9 @@ import { PenaltyTypeEnum } from '@Types/tournamentTypes';
 
 /**
  * THE FACTORY STORES PENALTY CODES. Every `penaltyConstants` value is its `PenaltyTypeEnum` code,
- * the vocabulary of the `Penalty` type, the CODES schema and the `@courthive/i18n` `penalties.<CODE>` keys. The
- * display labels earlier releases stored are accepted and rewritten to the code on write, and by
- * `migrateTournamentRecord` for a record that already holds them, until 8.0.0.
+ * the vocabulary of the `Penalty` type, the CODES schema and the `@courthive/i18n` `penalties.<CODE>` keys. From
+ * 8.0.0 a write refuses the display labels earlier releases stored; a record that already holds one is read as its
+ * code and rewritten by `migrateTournamentRecord`.
  */
 
 // the display labels `penaltyConstants` carried before its values became codes, with the two misspelled ones
@@ -48,13 +49,9 @@ function setUp() {
 }
 
 it('every penaltyConstants value is the PenaltyTypeEnum code of the same name', () => {
-  const misspelled: Record<string, string> = {
-    EQUIMENT_VIOLATION: PenaltyTypeEnum.EQUIPMENT_VIOLATION,
-    FAILUIRE_TO_SIGN_IN: PenaltyTypeEnum.FAILURE_TO_SIGN_IN,
-  };
   for (const [key, value] of Object.entries(penaltyConstants)) {
     expect(PenaltyTypeEnum[key]).toBeDefined();
-    expect(value).toEqual(misspelled[key] ?? PenaltyTypeEnum[key]);
+    expect(value).toEqual(PenaltyTypeEnum[key]);
   }
 });
 
@@ -66,15 +63,16 @@ it('the legacy map covers exactly the labels and misspellings, and every target 
   for (const code of Object.values(LEGACY_PENALTY_TYPES)) expect(correctCodes).toContain(code);
 });
 
-describe('a legacy label is stored as its code', () => {
+describe('a legacy label is refused on write (8.0.0), and nothing is written', () => {
   it.each(Object.entries(LEGACY_LABELS))('addPenalty: %s', (label, code) => {
     const participantIds = setUp();
     const result: any = tournamentEngine.addPenalty({
       penaltyType: label as any,
       participantIds: [participantIds[0]],
     });
-    expect(result.success).toEqual(true);
-    expect(storedPenalty(result.penaltyId).penaltyType).toEqual(code);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.context).toEqual({ penaltyType: label, code });
+    expect(tournamentEngine.getTournamentPenalties().penalties).toEqual([]);
   });
 
   it.each(Object.entries(LEGACY_LABELS))('modifyPenalty: %s', (label, code) => {
@@ -84,9 +82,23 @@ describe('a legacy label is stored as its code', () => {
       participantIds: [participantIds[0]],
     });
     const result: any = tournamentEngine.modifyPenalty({ penaltyId, modifications: { penaltyType: label } });
-    expect(result.success).toEqual(true);
-    expect(storedPenalty(penaltyId).penaltyType).toEqual(code);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.context).toEqual({ penaltyType: label, code });
+    expect(storedPenalty(penaltyId).penaltyType).toEqual(penaltyConstants.NO_SHOW);
   });
+});
+
+it('a stored legacy label is still read as its code', () => {
+  const { tournamentRecord }: any = mocksEngine.generateTournamentRecord({
+    participantsProfile: { participantsCount: 2 },
+  });
+  tournamentRecord.participants[0].penalties = [
+    { penaltyId: 'p1', penaltyType: 'Ball Abuse' },
+    { penaltyId: 'p2', penaltyType: 'EQUIMENT_VIOLATION' },
+  ];
+  tournamentEngine.setState(tournamentRecord);
+  const types = tournamentEngine.getTournamentPenalties().penalties.map((p: any) => p.penaltyType);
+  expect(types).toEqual([penaltyConstants.BALL_ABUSE, penaltyConstants.EQUIPMENT_VIOLATION]);
 });
 
 it('a value outside the legacy map passes through unchanged', () => {
