@@ -1,5 +1,5 @@
-import type { PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
+import type { PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
@@ -7,8 +7,8 @@ import { constantToString } from '@Tools/strings';
 import { prepareStage } from './prepareStage';
 
 // constants and types
-import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 // only does stage perparation unless no qualifyingProfiles are provided and a qualifyingPlaceholder is necessary

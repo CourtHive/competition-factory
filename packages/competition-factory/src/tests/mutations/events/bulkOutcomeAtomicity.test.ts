@@ -1,7 +1,7 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setStateProvider, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { takeUnitTally } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';

@@ -1,8 +1,8 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
 import { feedInMatchUps } from '@Assemblies/generators/drawDefinitions/feedInMatchUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getDrawData } from '@Query/drawDefinition/getDrawData';
 import { defined } from '@Tests/helpers/defined';

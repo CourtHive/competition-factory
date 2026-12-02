@@ -1,7 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
-import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';

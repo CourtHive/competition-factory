@@ -1,6 +1,6 @@
-import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, it } from 'vitest';
 
 // constants and types

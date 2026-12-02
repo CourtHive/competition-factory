@@ -1,9 +1,9 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { CANNOT_RESET_STRUCTURE, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { defined } from '@Tests/helpers/defined';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 import {

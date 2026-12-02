@@ -1,25 +1,25 @@
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as reentry from '@Mutate/matchUps/outcome/plan/settledWinnerReentry';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import * as reentry from '@Mutate/matchUps/outcome/plan/settledWinnerReentry';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   DOUBLE_ELIMINATION,
   SINGLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_MATCHUP,
 } from '@Constants/drawDefinitionConstants';
-import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 import type { HydratedMatchUp } from '@Types/hydrated';
 

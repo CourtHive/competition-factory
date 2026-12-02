@@ -1,11 +1,11 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as outcomeApply from '@Mutate/matchUps/outcome/apply';
-import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import { setClock } from '@Tools/clock';
 
 afterEach(() => {

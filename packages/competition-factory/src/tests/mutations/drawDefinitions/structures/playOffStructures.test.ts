@@ -1,6 +1,6 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { instanceCount } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
 import { expect, it } from 'vitest';

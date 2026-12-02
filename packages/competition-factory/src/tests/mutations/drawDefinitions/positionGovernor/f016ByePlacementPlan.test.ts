@@ -1,11 +1,11 @@
-import { requireItemStructure } from '@Tests/helpers/structureKind';
-import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionBye as placeDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { assignDrawPositionBye } from '@Mutate/drawDefinitions/assignDrawPositionBye';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { setStateProvider } from '@Global/state/globalState';
+import { defined } from '@Tests/helpers/defined';
 
 import { captureNotices } from '../../notifications/noticeConformance/harness';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';

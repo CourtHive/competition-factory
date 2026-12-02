@@ -1,7 +1,7 @@
-import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { TEMPLATE_SEEDING_ITF, policies as cataloguePolicies, ratingsPresets } from '@courthive/competition-catalogue';
 import POLICY_SCHEDULING_NO_DAILY_LIMITS from '@Tests/fixtures/policies/POLICY_SCHEDULING_NO_DAILY_LIMITS';
 import { POLICY_COMPETITION_STANDARD } from '@Fixtures/policies/POLICY_COMPETITION_STANDARD';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import tournamentEngine from '@Engines/syncEngine';

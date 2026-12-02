@@ -1,5 +1,5 @@
-import { structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { assignDrawPosition } from '@Mutate/drawDefinitions/assignDrawPosition';

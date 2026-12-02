@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants

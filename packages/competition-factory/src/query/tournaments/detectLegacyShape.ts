@@ -1,12 +1,12 @@
-import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { hasStoredGoesTo, needsFinishingRounds } from '@Query/matchUps/addGoesTo';
-import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
-import { SIGN_IN_STATUS } from '@Constants/participantConstants';
 import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
+import { SIGN_IN_STATUS } from '@Constants/participantConstants';
+import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import {
   COURT_PROMOTIONS,
   DRAW_DEFINITION_PROMOTIONS,

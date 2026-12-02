@@ -1,5 +1,5 @@
-import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { overlap } from '@Tools/arrays';

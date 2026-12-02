@@ -1,6 +1,6 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getValidSeedBlocks, isValidSeedPosition } from '@Query/drawDefinition/seedGetter';
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getSeedBlocks } from '@Query/drawDefinition/getSeedBlocks';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

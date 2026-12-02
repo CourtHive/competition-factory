@@ -1,5 +1,5 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { tieFormatConstants } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';

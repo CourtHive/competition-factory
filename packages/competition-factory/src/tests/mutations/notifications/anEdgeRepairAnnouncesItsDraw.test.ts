@@ -1,12 +1,12 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { captureNotices, collectEntities, conformanceViolations } from './noticeConformance/harness';
-import { defined } from '@Tests/helpers/defined';
-import { announceGoesTo } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { addGoesTo, hasStoredGoesTo, holdGoesTo } from '@Query/matchUps/addGoesTo';
-import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
 import { deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
+import { addGoesTo, hasStoredGoesTo, holdGoesTo } from '@Query/matchUps/addGoesTo';
+import { announceGoesTo } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants

@@ -1,7 +1,7 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { treeMatchUps } from '@Assemblies/generators/drawDefinitions/drawTypes/eliminationTree';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { validDrawPositions } from '@Validators/validDrawPositions';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { DrawDefinition } from '@Types/tournamentTypes';

@@ -1,5 +1,5 @@
-import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { CONSOLATION_RESERVATION_MISMATCH, getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { checkMergeConsistency } from '@Query/participants/individualMerge/integrity';
 import { getEventInconsistencies } from '@Query/event/getEventInconsistencies';
 import * as reservations from '@Query/drawDefinition/consolationReservations';

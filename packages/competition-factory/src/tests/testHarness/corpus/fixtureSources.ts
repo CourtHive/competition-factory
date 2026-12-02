@@ -1,5 +1,5 @@
-import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { clearOutcome, getDrawDefinition, projectRoundTrip, stableHash } from '../exitPropagation/transitions';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { CorpusWriteError, writeScenario, type Directive } from './writeScenario';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';

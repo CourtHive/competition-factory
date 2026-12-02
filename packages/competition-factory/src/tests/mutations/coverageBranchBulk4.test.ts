@@ -1,6 +1,4 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getEventAlternateParticipantIds } from '@Query/drawDefinition/matchUpActions/getEventAlternateParticipantids';
-import { defined } from '@Tests/helpers/defined';
 import { policyAttachment } from '@Generators/drawDefinitions/generateDrawDefinition/drawDefinitionPolicyAttachment';
 import { generateOrGetExisting } from '@Generators/drawDefinitions/generateDrawDefinition/generateOrGetExisting';
 import { organizeDrawPositionOptions } from '@Query/drawDefinition/avoidance/organizeDrawPositionOptions';
@@ -14,10 +12,12 @@ import { getDrawPositionsRanges } from '@Query/matchUps/getDrawPositionsRanges';
 import { getTallyReport } from '@Query/matchUps/roundRobinTally/getTallyReport';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { getSourceRounds } from '@Query/drawDefinition/getSourceRounds';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mapNumbersToIndexes } from '@Tools/mapNumbersToIndexes';
 import { getAccessorValue } from '@Tools/getAccessorValue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 import {
   getRoundRobinGroupMatchUps,
