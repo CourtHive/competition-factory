@@ -15,7 +15,7 @@ This method is **removed from the production governors and engines in 8.0.0**. U
 The declaration below is copied from the pinned source revision; referenced types are defined there. It is an implementation signature, not a package import example.
 
 ```text
-export function isVisiblyPublished(detail?: PublishingDetail): boolean;
+export function isVisiblyPublished(detail: PublishingDetail | undefined, asOf: Date | string): boolean;
 ```
 
 ## Engine effects
@@ -43,7 +43,7 @@ import { tools } from 'competition-factory';
 
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 
-const asOf = new Date();
+const asOf = tools.competitionNow();
 if (tools.publishing.isVisiblyPublished(drawDetail, asOf)) {
   // Draw is published and any embargo has expired — show to public
 }
@@ -51,12 +51,12 @@ if (tools.publishing.isVisiblyPublished(drawDetail, asOf)) {
 
 **Parameters:**
 
-| Parameter | Type                            | Description                                                                  |
-| --------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object with `published` and optional `embargo` fields. |
-| `asOf`    | `Date \| string`                | Read instant used to evaluate the embargo.                                   |
+| Parameter | Type                            | Description                                                                                                                                        |
+| --------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object with `published` and optional `embargo` fields.                                                                       |
+| `asOf`    | `Date \| string`                | Required. Read instant used to evaluate the embargo. Missing or unreadable: an embargo counts as still in force (`false` when the detail has one). |
 
-**Returns:** `boolean` — `true` when `detail.published === true` and `isEmbargoed(detail)` is `false`.
+**Returns:** `boolean` — `true` when `detail.published === true` and `isEmbargoed(detail, asOf)` is `false`.
 
 **Purpose:** Determine if content should be visible to end users, respecting both the publish flag and any active embargo.
 

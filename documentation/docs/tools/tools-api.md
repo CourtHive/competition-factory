@@ -325,6 +325,38 @@ The names are the [TC39 Temporal](https://tc39.es/proposal-temporal/docs/) ones 
 `Temporal.PlainDate` and `Temporal.PlainTime` are available on every runtime the factory supports,
 these become one-for-one substitutions rather than a rename.
 
+### The instant is required (`asOf`)
+
+A clock is an input. Since 8.0.0 the date helpers below have no implicit "now": the caller passes the instant they
+work from. Each throws a `RangeError` naming itself when the instant is missing (`undefined`, `null`, `''`) or
+unreadable (an invalid `Date`, `NaN`, a string that is not a date). The message reads, for example, "timeToDate: asOf
+is required (the date argument) and must be a readable date". In 7.x each fell back to the clock.
+
+| Helper                                                | The instant                                             |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| `tools.dateTime.getUTCdateString(date)`               | `date`: a `Date`, epoch milliseconds or ISO date string |
+| `tools.dateTime.timeUTC(date)`                        | `date`: a `Date`, epoch milliseconds or ISO date string |
+| `tools.dateTime.offsetDate(date)`                     | `date`: a `Date`, epoch milliseconds or date string     |
+| `tools.dateTime.offsetTime(date)`                     | `date`: a `Date`, epoch milliseconds or date string     |
+| `tools.dateTime.timeToDate(time, date)`               | `date`: the day the time of day is placed on            |
+| `tools.plainDate.weekdays(date, firstDayOfWeek?)`     | `date`: a `Date` or epoch milliseconds                  |
+| `tools.plainDate.isDateInPast(dateString, asOf)`      | `asOf`: a `Date` or date string                         |
+| `tools.generateTimeCode(index, asOf)`                 | `asOf`: a `Date` or date string                         |
+| `tools.timeZone.getTimeZoneOffsetMinutes(zone, date)` | `date`: the instant whose offset is read                |
+
+The three publishing checks in [`tools.publishing`](/docs/governors/publishing-governor#isembargoed) also require
+`asOf`, but they never throw: with a missing or unreadable `asOf` an embargo counts as still in force, so whatever
+has one is withheld. A detail without an embargo is unaffected.
+
+To keep the 7.x answer, pass the competition clock, or a fixed instant to make the result reproducible:
+
+```js
+const asOf = tools.competitionNow();
+tools.plainDate.isDateInPast('2026-09-09', asOf);
+tools.generateTimeCode(0, asOf);
+tools.dateTime.timeToDate('14:00', asOf);
+```
+
 ### tools.plainDate
 
 A calendar day: no clock, no zone. Takes and returns ISO date strings (`YYYY-MM-DD`); `Date` appears
@@ -347,7 +379,8 @@ tools.plainDate.isISODateString('tomorrow'); // false
 ```
 
 Also available: `formatDate`, `isValidDateString`, `dateStringDaysChange`, `getDateByWeek`,
-`dateFromDay`, `subtractWeek`, `weekdays`, `isDateInPast`, `localizeDate`.
+`dateFromDay`, `subtractWeek`, `weekdays`, `isDateInPast`, `localizeDate`. `weekdays` and `isDateInPast` require
+their instant; see [The instant is required](#the-instant-is-required-asof).
 
 Nothing in `plainDate` resolves an offset. Anything that needs one belongs in
 [`tools.zonedDateTime`](#toolszoneddatetime).
@@ -383,7 +416,8 @@ Also available: `tidyTime`, `validTimeValue`, `splitTime`, `militaryTime`, `regu
 ### dateTime
 
 Object containing date/time utility functions. Spans the calendar-day and wall-clock intents; see the
-table above for which module to prefer in new code.
+table above for which module to prefer in new code. `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and
+`timeToDate` require their instant; see [The instant is required](#the-instant-is-required-asof).
 
 ```js
 // Get ISO date string
@@ -494,7 +528,7 @@ Used internally to validate `localTimeZone` when creating tournament records.
 
 ### getTimeZoneOffsetMinutes
 
-Returns the UTC offset in minutes for a given IANA timezone at a specific instant. Positive values are east of UTC, negative values are west.
+Returns the UTC offset in minutes for a given IANA timezone at a specific instant. Positive values are east of UTC, negative values are west. The instant is required: a missing or unreadable `date` throws a `RangeError` (8.0.0; 7.x read the clock).
 
 ```js
 // Winter (EST = UTC-5)
@@ -505,16 +539,21 @@ tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-01-15
 tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-06-15T12:00:00Z'));
 // Result: -240
 
-tools.timeZone.getTimeZoneOffsetMinutes('UTC'); // 0
-tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata'); // 330 (UTC+5:30)
+const asOf = new Date('2024-06-15T12:00:00Z');
+tools.timeZone.getTimeZoneOffsetMinutes('UTC', asOf); // 0
+tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata', asOf); // 330 (UTC+5:30)
 
 // An unrecognised or absent zone is `undefined` — never a substituted 0, and
 // never the offset of whichever machine happens to be running.
-tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone'); // undefined
-tools.timeZone.getTimeZoneOffsetMinutes(); // undefined
+tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone', asOf); // undefined
+tools.timeZone.getTimeZoneOffsetMinutes(undefined, asOf); // undefined
+
+// A missing or unreadable instant throws.
+tools.timeZone.getTimeZoneOffsetMinutes('UTC'); // RangeError
 ```
 
-**Returns:** offset in minutes, or `undefined` when the zone is absent or unrecognised.
+**Returns:** offset in minutes, or `undefined` when the zone is absent or unrecognised. **Throws:** `RangeError`
+when `date` is missing or unreadable.
 
 ### wallClockToUTC
 
@@ -686,11 +725,13 @@ const prefixedIds = tools.UUIDS(3, 'MATCHUP');
 
 ### generateTimeCode
 
-Generate a time-based code.
+Generate a six-character code from the instant `asOf`, shifted by `index` hours. `asOf` is required: a missing or
+unreadable `asOf` throws a `RangeError` (8.0.0; 7.x read the clock).
 
 ```js
-const code = tools.generateTimeCode();
-const indexedCode = tools.generateTimeCode(5);
+const asOf = tools.competitionNow();
+const code = tools.generateTimeCode(0, asOf);
+const indexedCode = tools.generateTimeCode(5, asOf);
 ```
 
 ### createSeededRandom
