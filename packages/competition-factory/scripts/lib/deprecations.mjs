@@ -10,7 +10,6 @@
  *   governor   the export specifier of a governor namespace member (`drawsGovernor.addGoesTo`,
  *              `drawsGovernor.query.addGoesTo`, `governors.drawsGovernor.addGoesTo`, the governors subpath)
  *   engine     the `MethodSignatures` entry, which types `tournamentEngine` / `competitionEngine` methods
- *   utilities  the root export specifier of `utilities`, the deprecated alias of `tools`
  *   untyped    the root export specifiers of the untyped engines, and the declaration of the `FactoryEngine` type they
  *              carry (`UNTYPED` below): kept in 8.0.0, superseded by the typed `tournamentEngine` / `competitionEngine`
  *   alias      the five long-deprecated aliases tagged in source (`ALIASES` below)
@@ -33,7 +32,6 @@ export const GUIDE = 'https://courthive.github.io/competition-factory/docs/migra
 export const ANCHORS = {
   routes: `${GUIDE}#governor-and-engine-route-removals`,
   positional: `${GUIDE}#stateless-functions-move-to-tools`,
-  utilities: `${GUIDE}#utilities-is-removed`,
   aliases: `${GUIDE}#removed-options-constants-and-fields`,
   untyped: `${GUIDE}#other-800-changes`,
 };
@@ -122,8 +120,6 @@ export const UNTYPED = [
     message: `The open type of the untyped engines; use the typed \`tournamentEngine\` / \`competitionEngine\`, typed \`FactoryEngineTyped\` (${ANCHORS.untyped})`,
   },
 ];
-
-export const UTILITIES_MESSAGE = `Alias of \`tools\`; removed in 8.0.0: replace \`utilities.\` with \`tools.\` (${ANCHORS.utilities})`;
 
 const code = (path) => (/^[\w$.]+$/.test(path) ? `\`${path}\`` : path);
 
@@ -427,18 +423,6 @@ export function planDeprecations(ts, text, deprecations, { bundle = 'root', file
       message: entry.message,
     });
   }
-
-  // utilities
-  const utilities = structure.rootExports.filter((e) => e.public === 'utilities');
-  if (bundle === 'root' && utilities.length !== 1) problems.push(`${utilities.length} root exports named utilities`);
-  for (const u of utilities)
-    targets.push({
-      address: addressOf('export', 'utilities'),
-      category: 'utilities',
-      name: 'utilities',
-      node: u.node,
-      message: UTILITIES_MESSAGE,
-    });
 
   // the untyped engines (root export specifiers) and their type (its declaration): exactly one host each
   if (bundle === 'root') {
