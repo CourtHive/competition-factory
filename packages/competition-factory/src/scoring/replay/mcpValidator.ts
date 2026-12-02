@@ -13,7 +13,7 @@ import { parseCSV, groupByMatch, parseMCPPoint, type MCPPoint, type MCPMatch, ty
 import { deduceMatchUpFormat } from '@Helpers/matchUpFormatCode/deduceMatchUpFormat';
 import type { MatchUp, AddPointOptions } from '@Types/scoring/types';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
-import { addPoint } from '@Scoring/v1/addPoint';
+import { applyPoint } from '@Scoring/v1/addPoint';
 import { getScore } from '@Scoring/v1/getScore';
 
 // constants
@@ -510,7 +510,7 @@ function processSinglePoint(
       server: parsedPoint.server,
     };
 
-    matchUp = addPoint(matchUp, pointOptions);
+    matchUp = applyPoint(matchUp, pointOptions);
     decorateLastPoint(matchUp, parsedPoint);
     countResult(parsedPoint.result, stats);
 

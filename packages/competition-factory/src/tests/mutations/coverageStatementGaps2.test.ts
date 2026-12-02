@@ -71,13 +71,13 @@ describe('addPoint uncovered paths', () => {
   it('returns matchUp when options is not an object', () => {
     const mu = makeMatchUp('SET3-S:6/TB7');
     const result = addPoint(mu, null as any);
-    expect(result).toBe(mu);
+    expect(result).toEqual(mu);
   });
 
   it('returns matchUp when winner is undefined', () => {
     const mu = makeMatchUp('SET3-S:6/TB7');
     const result = addPoint(mu, {} as any);
-    expect(result).toBe(mu);
+    expect(result).toEqual(mu);
   });
 
   it('handles winningSide / serverSideNumber normalization', () => {

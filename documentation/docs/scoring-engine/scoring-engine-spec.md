@@ -1207,21 +1207,21 @@ an additive action, not a format change.
 
 ## 14. Standing decisions carried over
 
-| decision                                                                                                                                       | where         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| R2: a timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)             | § 1.4, § 12.2 |
-| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (S4, #5518)                            | § 3.3, § 8    |
-| Substitution rules are advisory; `substitute()` refuses only identity errors                                                                   | § 2.7         |
-| `observedServeSide` is recorded; the participant-level model is deferred                                                                       | § 10.5, § 13  |
-| A one-point tiebreak (`TB1`) is sudden death (#5529)                                                                                           | § 4.3, § 9.4  |
-| The one-game set follows Rule 6: a margin of two, the tiebreak at one all (#5530)                                                              | § 4.2         |
-| Timed sets: points build games under the SET root; a level set plays its declared tiebreak; an exactly format's final set is set N (#5533)     | § 3.2, § 6    |
-| A level exactly-N count names no winner (#5529)                                                                                                | § 9.2         |
-| An aggregate decider is set N + 1, never one of the N                                                                                          | § 3.2, § 9.4  |
-| A finished match takes no more points, and an ignored point records nothing (7.5.0, 7.7.0)                                                     | § 2.1, § 9.6  |
-| The engine does not model side-out; every point given counts (2026-10-17)                                                                      | § 5, § 13     |
-| The decisions of 2026-10-18 on the questions this page first left open                                                                         | § 16          |
-| v2's reducer never mutates its input; the published pure `addPoint` keeps its in-place behaviour through 7.x and retires at 8.0.0 (plan § 8.4) | —             |
+| decision                                                                                                                                                      | where         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| R2: a timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)                            | § 1.4, § 12.2 |
+| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (S4, #5518)                                           | § 3.3, § 8    |
+| Substitution rules are advisory; `substitute()` refuses only identity errors                                                                                  | § 2.7         |
+| `observedServeSide` is recorded; the participant-level model is deferred                                                                                      | § 10.5, § 13  |
+| A one-point tiebreak (`TB1`) is sudden death (#5529)                                                                                                          | § 4.3, § 9.4  |
+| The one-game set follows Rule 6: a margin of two, the tiebreak at one all (#5530)                                                                             | § 4.2         |
+| Timed sets: points build games under the SET root; a level set plays its declared tiebreak; an exactly format's final set is set N (#5533)                    | § 3.2, § 6    |
+| A level exactly-N count names no winner (#5529)                                                                                                               | § 9.2         |
+| An aggregate decider is set N + 1, never one of the N                                                                                                         | § 3.2, § 9.4  |
+| A finished match takes no more points, and an ignored point records nothing (7.5.0, 7.7.0)                                                                    | § 2.1, § 9.6  |
+| The engine does not model side-out; every point given counts (2026-10-17)                                                                                     | § 5, § 13     |
+| The decisions of 2026-10-18 on the questions this page first left open                                                                                        | § 16          |
+| v2's reducer never mutates its input; the published pure `addPoint` kept its in-place behaviour through 7.x and returns a new matchUp from 8.0.0 (plan § 8.4) | —             |
 
 ## 15. What the suite and the corpus pin
 

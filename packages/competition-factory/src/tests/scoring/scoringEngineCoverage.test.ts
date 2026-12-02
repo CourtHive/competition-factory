@@ -816,13 +816,13 @@ describe('addPoint — winningSide / serverSideNumber options', () => {
   test('non-object options returns matchUp unchanged', () => {
     const matchUp = createMatchUp({ matchUpFormat: 'SET3-S:6/TB7' });
     const result = addPoint(matchUp, null as any);
-    expect(result).toBe(matchUp);
+    expect(result).toEqual(matchUp);
   });
 
   test('winner=null returns matchUp unchanged', () => {
     const matchUp = createMatchUp({ matchUpFormat: 'SET3-S:6/TB7' });
     const result = addPoint(matchUp, { winner: null as any });
-    expect(result).toBe(matchUp);
+    expect(result).toEqual(matchUp);
   });
 });
 
