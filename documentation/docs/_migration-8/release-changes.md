@@ -61,7 +61,7 @@ and earlier carry no tags at all.
 
 ### Removed options, constants and fields
 
-- **The second-backend hook is no longer exported** (#PR_NUMBER). Four `globalState` members are removed, from the
+- **The second-backend hook is no longer exported** (#6796). Four `globalState` members are removed, from the
   CommonJS and ESM bundles and from every declaration file:
   - `globalState.setFactoryBackend`;
   - `globalState.getFactoryBackend`;
