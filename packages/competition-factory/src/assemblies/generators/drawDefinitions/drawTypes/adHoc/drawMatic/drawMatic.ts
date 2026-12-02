@@ -1,5 +1,5 @@
 import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
-import { generateDrawMaticRound, DrawMaticRoundResult } from './generateDrawMaticRound';
+import { drawMaticRound, retiredRatingOption, DrawMaticRoundResult } from './generateDrawMaticRound';
 import { getAdHocRatings } from '@Query/participants/getAdHocRatings';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { getParticipantIds } from './getParticipantIds';
@@ -9,7 +9,7 @@ import { generateRange } from '@Tools/arrays';
 // constants and types
 import { INVALID_DRAW_DEFINITION, INVALID_VALUES, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { stageOrder } from '@Constants/drawDefinitionConstants';
-import { DrawMaticArgs, ResultType } from '@Types/factoryTypes';
+import { DrawMaticArgs, ResultType, ScaleItem } from '@Types/factoryTypes';
 import { Structure, MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -19,6 +19,8 @@ type DrawMaticRoundResults = (Omit<DrawMaticRoundResult, 'matchUps'> & { iterati
 export function drawMatic(
   params: DrawMaticArgs,
 ): ResultType & { matchUps?: MatchUp[]; roundResults?: DrawMaticRoundResults } {
+  const refusal = retiredRatingOption(params);
+  if (refusal) return refusal;
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return storedRefusal;
@@ -31,7 +33,8 @@ export function drawMatic(
   const structureResult = getAdHocStructure(params);
   if (structureResult.error) return structureResult;
 
-  let adHocRatings = getAdHocRatings(params);
+  const adHocRatings = getAdHocRatings({ ...params, adHocRatings: { ...params.adHocRatings } });
+  const priorRatings: Record<string, ScaleItem> = Object.create(null);
 
   const isMock = params.tournamentRecord?.isMock ?? params.isMock;
   const eventType = params.eventType ?? params.event?.eventType;
@@ -40,21 +43,25 @@ export function drawMatic(
   let roundNumber;
 
   for (const iteration of generateRange(1, (params.roundsCount ?? 1) + 1)) {
-    const result = generateDrawMaticRound({
-      ...params,
-      participantIds: idsResult.participantIds,
-      structure: structureResult.structure,
-      ignoreLastRoundNumber: true,
-      iterationMatchUps: matchUps,
-      adHocRatings,
-      roundNumber,
-      eventType,
-      isMock,
-    });
+    const result = drawMaticRound(
+      {
+        ...params,
+        participantIds: idsResult.participantIds,
+        structure: structureResult.structure,
+        ignoreLastRoundNumber: true,
+        iterationMatchUps: matchUps,
+        adHocRatings,
+        roundNumber,
+        eventType,
+        isMock,
+      },
+      priorRatings,
+    );
     if (result.error) return result;
 
     const { matchUps: roundMatchUps, ...roundResult } = result;
-    if (roundResult.modifiedScaleValues) adHocRatings = roundResult.modifiedScaleValues;
+    if (roundResult.ratingChanges) Object.assign(priorRatings, roundResult.ratingChanges);
+    if (roundResult.modifiedScaleValues) Object.assign(adHocRatings, roundResult.modifiedScaleValues);
     roundResults.push({ ...roundResult, iteration, matchUpsCount: roundMatchUps?.length });
     roundNumber = (roundResult?.roundNumber ?? 1) + 1;
     if (roundMatchUps?.length) {

@@ -43,7 +43,10 @@ import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/e
  *   `ratedMatchUpIds` are those whose result actually moved ratings (not, e.g., a DOUBLE_WALKOVER). Only a rated
  *   matchUp adds to a player's career count for a MATCHES_PLAYED K
  */
-export function generateDynamicRatings(params): ResultType & {
+export function generateDynamicRatings(
+  params,
+  priorRatings?: Readonly<Record<string, ScaleItem>>,
+): ResultType & {
   /** each rated participant's new scale item, by participantId */
   modifiedScaleValues?: Record<string, ScaleItem>;
   processedMatchUpIds?: string[];
@@ -176,6 +179,9 @@ export function generateDynamicRatings(params): ResultType & {
           (participantId) =>
             // a run carries each rating forward: a later matchUp starts from the value an earlier one produced
             (modifiedScaleValues[participantId] && { [participantId]: modifiedScaleValues[participantId] }) ||
+            (!refreshDynamic &&
+              priorRatings &&
+              Object.hasOwn(priorRatings, participantId) && { [participantId]: priorRatings[participantId] }) ||
             resolveParticipantScaleItem({
               participantId,
               modifiedScaleValues,

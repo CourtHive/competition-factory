@@ -22,6 +22,7 @@ import type {
   PersonData,
   PolicyDefinitions,
   ScaledEntry,
+  ScaleItem,
 } from '@Types/factoryTypes';
 
 type Assert<T extends true> = T;
@@ -116,6 +117,13 @@ export type RecordResultKeysMore = [
   Assert<Equal<NonNullable<Result<'getPairedParticipant'>['duplicatedPairParticipants']>, Participant[]>>,
   Assert<Equal<IsAny<Result<'getTournamentCalendarEntry'>['tournament']>, false>>,
   Assert<Equal<NonNullable<Result<'getScaledEntries'>['scaledEntries']>, ScaledEntry[]>>,
+  Assert<Equal<NonNullable<Result<'generateDrawMaticRound'>['ratingChanges']>, Record<string, ScaleItem>>>,
+  Assert<
+    Equal<
+      NonNullable<NonNullable<Result<'drawMatic'>['roundResults']>[number]['ratingChanges']>,
+      Record<string, ScaleItem>
+    >
+  >,
   Assert<Equal<IsAny<NonNullable<Result<'generateLineUps'>['participantsToAdd']>[number]>, false>>,
   Assert<Equal<IsAny<NonNullable<Result<'getTournamentCompleteness'>['completeness']>['byEvent'][number]>, false>>,
   Assert<

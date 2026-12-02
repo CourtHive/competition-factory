@@ -1,3 +1,4 @@
+import { addDynamicRatings } from '@Mutate/participants/scaleItems/addDynamicRatings';
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
@@ -515,7 +516,6 @@ function processIterativeAdHoc({
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
       eventType: drawProfile.drawMatic?.eventType ?? drawProfile.matchUpType,
-      updateParticipantRatings: !!scaleName,
       dynamicRatings: !!scaleName,
       generateMatchUps: true,
       tournamentRecord,
@@ -526,6 +526,15 @@ function processIterativeAdHoc({
       event,
     });
     if (drawMaticResult.error) return drawMaticResult;
+    for (const { ratingChanges } of drawMaticResult.roundResults ?? []) {
+      if (!ratingChanges) continue;
+      const applied = addDynamicRatings({
+        tournamentRecord,
+        modifiedScaleValues: ratingChanges,
+        removePriorValues: true,
+      });
+      if (applied.error) return applied;
+    }
 
     if (drawMaticResult.matchUps?.length) {
       const addResult = addAdHocMatchUpsRecorded({
