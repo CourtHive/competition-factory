@@ -1,5 +1,5 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
 

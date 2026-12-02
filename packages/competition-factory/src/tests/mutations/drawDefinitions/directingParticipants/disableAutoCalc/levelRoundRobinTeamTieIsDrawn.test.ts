@@ -1,5 +1,5 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

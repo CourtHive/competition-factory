@@ -1,6 +1,6 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import mocks from '@Assemblies/engines/mock';

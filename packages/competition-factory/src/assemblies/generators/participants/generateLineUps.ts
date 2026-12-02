@@ -5,11 +5,11 @@ import { getTeamMemberships } from '@Mutate/matchUps/lineUps/teamMembership';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { validateTieFormat } from '@Validators/validateTieFormat';
-import { getParticipantId } from '@Functions/global/extractors';
 import { pairKey } from '@Mutate/participants/participantsIndex';
-import { UUID } from '@Tools/UUID';
+import { getParticipantId } from '@Functions/global/extractors';
 import type { GeneratedPair } from '@Types/factoryTypes';
 import { generateRange } from '@Tools/arrays';
+import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { CollectionAssignment, DrawDefinition, Event, TieFormat, Tournament } from '@Types/tournamentTypes';

@@ -1,5 +1,5 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { checkIntegrity, type PropertyFailure } from './transitions';
 import { setSubscriptions } from '@Global/state/globalState';
 import { nextPlayable, playForward, step } from './driver';

@@ -1,6 +1,7 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { prepareCall, playCall, expectPlayedParity } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
 import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as nested from '@Mutate/matchUps/outcome/plan/recordedCascade';
@@ -9,12 +10,11 @@ import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { afterEach, expect, it, vi } from 'vitest';
 import { inDraftWrites } from '@Global/state/withDraftWrites';
+import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
-import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
 
 import { CONSOLATION, DOUBLE_ELIMINATION, LOSER, MAIN } from '@Constants/drawDefinitionConstants';
 import type { Tournament } from '@Types/tournamentTypes';

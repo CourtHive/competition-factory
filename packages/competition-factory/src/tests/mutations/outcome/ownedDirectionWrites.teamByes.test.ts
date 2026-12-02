@@ -1,5 +1,5 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { findTarget, play, PLAIN_BYE_ARRIVALS } from '@Tests/testHarness/outcome/directionFixtures';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';

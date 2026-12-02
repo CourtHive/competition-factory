@@ -1,11 +1,11 @@
 import { automatedPlayoffPositioning } from '@Mutate/drawDefinitions/automatedPlayoffPositioning';
+import { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 import { getLuckyDrawRoundStatus } from '@Query/drawDefinition/getLuckyDrawRoundStatus';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { recordSetMatchUpStatus, recorded } from '@Mutate/simulation/scenarioRecorder';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 import { generateLineUps } from '@Generators/participants/generateLineUps';
 import { generateOutcome } from '@Generators/simulation/generateOutcome';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';

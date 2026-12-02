@@ -1,17 +1,17 @@
 import { announceDrawChange, attributesSnapshot } from '@Mutate/drawDefinitions/announceDrawChange';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { validateLineUp } from '@Validators/validateTeamLineUp';
+import { checkTeamMembership, getTeamMemberships } from './teamMembership';
 import { addParticipants } from '@Mutate/participants/addParticipants';
 import { pairKey } from '@Mutate/participants/participantsIndex';
-import { checkTeamMembership, getTeamMemberships } from './teamMembership';
+import { validateLineUp } from '@Validators/validateTeamLineUp';
 import { cloneData } from '@Tools/cloneState';
 
 import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD, INVALID_EVENT_TYPE } from '@Constants/errorConditionConstants';
 import type { DrawDefinition, Event, Participant, TieFormat, Tournament } from '@Types/tournamentTypes';
+import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import type { LineUp, ResultType } from '@Types/factoryTypes';
 import type { GeneratedPair } from '@Types/factoryTypes';
-import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { LINEUPS } from '@Constants/extensionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';

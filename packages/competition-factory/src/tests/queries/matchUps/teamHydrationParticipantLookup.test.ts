@@ -1,6 +1,6 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { createHydrationCache, getCachedParticipantLookup } from '@Query/matchUps/hydrationCache';
 import { buildParticipantLookup, pairMembersKey } from '@Query/participants/participantLookup';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { findPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
