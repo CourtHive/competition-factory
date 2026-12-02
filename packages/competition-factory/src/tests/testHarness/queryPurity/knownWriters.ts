@@ -23,7 +23,6 @@ const OPT_IN = 'generates, and also attaches when the caller asks: that call is 
 
 export const KNOWN_WRITERS: Record<string, KnownWriter | KnownWriter[]> = {
   generateLineUps: { when: { attach: true }, disposition: OPT_IN },
-  generateFlightProfile: { when: { attachFlightProfile: true }, disposition: OPT_IN },
   drawMatic: { when: { updateParticipantRatings: true }, disposition: OPT_IN },
   generateDrawTypeAndModifyDrawDefinition: { when: { modifyOriginal: true }, disposition: OPT_IN },
 };

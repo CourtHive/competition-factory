@@ -1,6 +1,7 @@
 import { getIndividualParticipantMergePreview } from '@Query/participants/getIndividualParticipantMergePreview';
 import { mergeIndividualParticipants } from '@Mutate/participants/mergeIndividualParticipants';
 import { resolveMergedParticipantId } from '@Query/participants/individualMerge/aliases';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -582,8 +583,7 @@ test.each(['same', 'different', 'source-only', 'legacy-extension'])(
     const both = ['source', 'target', 'other'];
     const entered = { same: both, 'legacy-extension': both, different: ['source', 'other', 'target', 'fourth'] };
     engineEvent(entered[kind] ?? ['source', 'other']);
-    let result: any = tournamentEngine.generateFlightProfile({
-      attachFlightProfile: true,
+    let result: any = generateAndAttachFlights({
       flightsCount: kind === 'different' ? 2 : 1,
       eventId: 'e1',
     });

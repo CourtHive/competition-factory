@@ -87,6 +87,7 @@
   "analyzeSet": "query",
   "analyzeTournament": "query",
   "anonymizeTournamentRecord": "mutation",
+  "appendGeneratedFlights": "mutation",
   "applyAvailabilityToTournamentRecord": "engine",
   "applyDerivedRankings": "engine",
   "applyLadderMovement": "mutation",

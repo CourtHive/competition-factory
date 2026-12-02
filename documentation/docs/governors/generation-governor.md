@@ -542,9 +542,9 @@ Splits event entries into `flightsCount` (# of draws). The `flightProfile` lives
 
 By default every entry with a direct-acceptance status is split. `entriesScope: ENTRIES_SCOPE_UNFLIGHTED` splits only participants who are in no flight and no draw; every draw counts as a flight, including a draw stored without one. `participantIds` and `excludeParticipantIds` narrow the split further. `scaleRange: { min, max }` splits only entries rated within the band (inclusive, on `scaleAttributes`); unrated entries are left out when a band is given. With `appendFlights` it builds flights by rating band: a top flight of everyone rated 4 or better, then the remaining participants. `scaledEntries` orders the split; it does not narrow it.
 
-`appendFlights` adds the new flights after the event's existing flights without touching them or their draws, so flights can be generated while other flights already have draws. New flights are numbered after the highest existing flight number, and default names follow those numbers. A draw stored without a flight is given a `manuallyAdded` flight in the same write. Appending is refused with `EXISTING_FLIGHT` (its `context.participantIds` lists them) if a split participant is already in a flight or a draw. See examples: [Generating Flight Profiles](../concepts/events/flights.mdx#generating-flight-profiles), [Update Existing Profile](../concepts/events/flights.mdx#update-existing-profile), [Complete Example](../concepts/events/flights.mdx#complete-example).
+`appendFlights` prepares new flights after the existing flights. Commit that batch with `appendGeneratedFlights({ eventId, flights: newFlights })`, including when existing flights already have draws. New flights are numbered after the highest existing flight number, and default names follow those numbers. A draw stored without a flight is given a `manuallyAdded` flight in the same write. Appending is refused with `EXISTING_FLIGHT` (its `context.participantIds` lists them) if a split participant is already in a flight or a draw. See examples: [Generating Flight Profiles](../concepts/events/flights.mdx#generating-flight-profiles), [Update Existing Profile](../concepts/events/flights.mdx#update-existing-profile), [Complete Example](../concepts/events/flights.mdx#complete-example).
 
-NOTE: The method returns `{ flightProfile, splitEntries }` for testing; `splitEntries` provides a breakdown on how `event.entries` were split across each `flight` within the `event`.
+The preview returns `flightProfile`, and `newFlights` when appending. In dev context, `splitEntries` shows the entries selected for each flight.
 
 For an explanation of `scaleAttributes` see [Scale Items](../concepts/scaleItems.md).
 
@@ -556,22 +556,20 @@ const scaleAttributes = {
   accessor, // optional - string determining how to access attribute if scaleValue is an object
 };
 
-const { flightProfile, splitEntries } = engine.generateFlightProfile({
+const { flightProfile, splitEntries, newFlights } = engine.generateFlightProfile({
   eventId, // event for which entries will be split
-  attachFlightProfile, // boolean - also attach to event after generation
   scaledEntries, // optional - overrides the use of scaleAttributes, scaleSortMethod, and sortDescending
   scaleAttributes, // defines participant sort method prior to split
   scaleSortMethod, // optional - function(a, b) {} sort method, useful when scaleValue is an object or further proessing is required
   sortDescending, // optional - default sorting is ASCENDING; only applies to default sorting method.
   flightsCount: 3, // number of draws to be created
-  deleteExisting: true, // optional - remove existing flightProfile
   splitMethod: SPLIT_WATERFALL, // optional - defaults to SPLIT_LEVEL_BASED
   drawNames: ['Green Flight', 'Blue Flight'], // optional
   drawNameRoot: 'Flight', // optional - used to generate drawNames, e.g. 'Flight 1', 'Flight 2'
   entriesScope, // optional - ENTRIES_SCOPE_ALL (default) or ENTRIES_SCOPE_UNFLIGHTED (flightConstants)
   participantIds, // optional - split only these participants' entries
   excludeParticipantIds, // optional
-  appendFlights, // optional - add after the existing flights; with attachFlightProfile, writes them to the event
+  appendFlights, // optional - also return the new flights as a batch
   scaleRange, // optional - { min, max }: split only entries rated within the band; unrated entries are left out
 });
 

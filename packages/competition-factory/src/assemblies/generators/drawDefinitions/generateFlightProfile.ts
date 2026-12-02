@@ -1,7 +1,4 @@
-import { attachFlightProfile as attachProfile } from '@Mutate/events/attachFlightProfile';
-import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { chunkArray, chunkByNth, generateRange, shuffleArray } from '@Tools/arrays';
-import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getEveryDrawFlight } from '@Query/event/getEveryDrawFlight';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -9,17 +6,16 @@ import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getScaledEntries } from '@Query/event/getScaledEntries';
 import { getParticipantId } from '@Functions/global/extractors';
 import { getDevContext } from '@Global/state/globalState';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { cloneData } from '@Tools/cloneState';
 import { ensureInt } from '@Tools/ensureInt';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
-import { EXISTING_FLIGHT, EXISTING_PROFILE, ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
+import { EXISTING_FLIGHT, INVALID_VALUES, ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
+import { Flight, FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
 import { ENTRIES_SCOPE_UNFLIGHTED, SPLIT_SHUTTLE, SPLIT_WATERFALL } from '@Constants/flightConstants';
 import { Entry, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
-import { FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
-import { FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type GenerateFlightProfileArgs = {
@@ -33,10 +29,7 @@ type GenerateFlightProfileArgs = {
   // split only entries rated within the band (inclusive), on `scaleAttributes`; unrated entries are left out
   scaleRange?: { min?: number; max?: number };
   scaleAttributes: ScaleAttributes;
-  /** @deprecated in 8.0.0 the generator only returns the profile; store it with `attachFlightProfile` (see the 8.0.0 migration guide) */
-  attachFlightProfile?: boolean;
   tournamentRecord: Tournament;
-  deleteExisting?: boolean;
   sortDescending?: boolean;
   random?: () => number;
   drawNameRoot?: string;
@@ -52,6 +45,8 @@ type GenerateFlightProfileArgs = {
 
 export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   flightProfile?: FlightProfile;
+  newFlights?: Flight[];
+  info?: unknown;
   splitEntries?: (Entry | ScaledEntry)[][];
   success?: boolean;
   error?: ErrorType;
@@ -59,7 +54,6 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   const {
     drawNameRoot = 'Flight',
     excludeParticipantIds,
-    attachFlightProfile,
     participantIds,
     appendFlights,
     entriesScope,
@@ -67,7 +61,6 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     tournamentRecord,
     scaleAttributes,
     scaleSortMethod,
-    deleteExisting,
     sortDescending,
     drawNames = [],
     flightsCount,
@@ -78,14 +71,15 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     stage,
   } = params;
   const stack = 'generateFlightProfile';
+  for (const option of ['attachFlightProfile', 'deleteExisting']) {
+    if (Object.hasOwn(params, option))
+      return { error: INVALID_VALUES, info: `${option} moved to the attachFlightProfile mutation` };
+  }
+  const uuidPool = uuids.slice();
   if (!event) return { error: MISSING_EVENT };
-  const eventEntries = event.entries ?? [];
+  const eventEntries = cloneData(event.entries ?? []);
 
   const { flightProfile } = getFlightProfile({ event });
-  if (flightProfile && attachFlightProfile && !deleteExisting && !appendFlights) {
-    return { error: EXISTING_PROFILE };
-  }
-
   // every draw is a flight: a participant in any flight, or in any draw, is placed
   const existingFlights =
     appendFlights || entriesScope === ENTRIES_SCOPE_UNFLIGHTED ? getEveryDrawFlight({ event }) : [];
@@ -174,7 +168,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     const flightNumber = flightNumberOffset + index + 1;
     return {
       flightNumber,
-      drawId: uuids?.pop() ?? UUID(undefined, random),
+      drawId: uuidPool.pop() ?? UUID(undefined, random),
       drawEntries: getDrawEntries(splitEntries[index]),
       drawName: (drawNames?.length && drawNames[index]) || `${drawNameRoot} ${flightNumber}`,
     };
@@ -186,33 +180,15 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     flights,
   };
 
-  if (appendFlights) {
-    const appendedProfile = { ...flightProfile, flights: [...existingFlights, ...flights] };
-    if (attachFlightProfile) {
-      setFirstClassOrExtension({
-        element: event,
-        attribute: 'flightProfile',
-        name: FLIGHT_PROFILE,
-        value: appendedProfile,
-      });
-      modifyEventNotice({ event, tournamentId: tournamentRecord?.tournamentId });
-    }
-    return { flightProfile: makeDeepCopy(appendedProfile, false, true), ...SUCCESS };
-  }
-
-  if (attachFlightProfile) {
-    const result = attachProfile({
-      flightProfile: updatedFlightProfile,
-      deleteExisting,
-      event,
-    });
-    return {
-      splitEntries: (getDevContext() && splitEntries) || undefined,
-      ...result,
-    };
-  } else {
-    return { flightProfile: updatedFlightProfile, ...SUCCESS };
-  }
+  const profile = appendFlights
+    ? { ...flightProfile, flights: [...existingFlights, ...flights] }
+    : updatedFlightProfile;
+  return {
+    ...SUCCESS,
+    flightProfile: cloneData(profile),
+    ...(appendFlights && { newFlights: flights }),
+    ...(getDevContext() && { splitEntries: cloneData(splitEntries) }),
+  };
 }
 
 type InScaleRangeArgs = {

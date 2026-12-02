@@ -117,6 +117,7 @@ import type { modifyMatchUpFormatTiming } from '@Mutate/extensions/matchUps/modi
 import type { bulkUpdateCourtAssignments } from '@Mutate/matchUps/schedule/bulkUpdateCourtAssignments';
 import type { transitionCertificationStatus } from '@Mutate/officiating/transitionCertificationStatus';
 import type { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import type { appendGeneratedFlights, attachFlightProfile } from '@Mutate/events/attachFlightProfile';
 import type { setEventDates, setEventEndDate, setEventStartDate } from '@Mutate/events/setEventDates';
 import type { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import type { getScheduledRoundsDetails } from '@Query/matchUps/scheduling/getScheduledRoundsDetails';
@@ -403,7 +404,6 @@ import type { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import type { generateOutcome } from '@Generators/simulation/generateOutcome';
 import type { removeOnlineResource } from '@Mutate/base/removeOnlineResource';
 import type { assignSeedPositions } from '@Mutate/events/assignSeedPositions';
-import type { attachFlightProfile } from '@Mutate/events/attachFlightProfile';
 import type { applyLadderMovement } from '@Mutate/ladder/applyLadderMovement';
 import type { addPersonOtherId } from '@Mutate/participants/addPersonOtherId';
 import type { addCourtGridBooking } from '@Mutate/venues/addCourtGridBooking';
@@ -728,6 +728,7 @@ export interface MethodSignatures {
   analyzeSet: EngineMethod<typeof analyzeSet>;
   analyzeTournament: EngineMethod<typeof analyzeTournament>;
   anonymizeTournamentRecord: EngineMethod<typeof anonymizeTournamentRecord>;
+  appendGeneratedFlights: EngineMethod<typeof appendGeneratedFlights>;
   applyLadderMovement: EngineMethod<typeof applyLadderMovement>;
   applyLineUps: EngineMethod<typeof applyLineUps>;
   applyOutcomes: EngineMethod<typeof applyOutcomes>;
