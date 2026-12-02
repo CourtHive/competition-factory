@@ -56,3 +56,14 @@ it('ignores the creating version too, first-class or as an extension', () => {
     canonicalHash(created('7.6.0')),
   );
 });
+
+it("ignores the version of a draw's stamp, written under the default stampScope ('modified'), and nothing else there", () => {
+  const drawStamped = (version: string, timeStamp = 1, drawName = 'D') => ({
+    tournamentId: 't',
+    events: [{ eventId: 'e', drawDefinitions: [{ drawId: 'd', drawName, factory: { version, timeStamp } }] }],
+  });
+  expect(canonicalHash(drawStamped('7.51.0'))).toEqual(canonicalHash(drawStamped('8.0.0')));
+  // CONTROL: the draw stamp's timeStamp, and the draw itself, still count
+  expect(canonicalHash(drawStamped('8.0.0', 2))).not.toEqual(canonicalHash(drawStamped('8.0.0')));
+  expect(canonicalHash(drawStamped('8.0.0', 1, 'E'))).not.toEqual(canonicalHash(drawStamped('8.0.0')));
+});
