@@ -38,6 +38,7 @@ const groups = [
       'DrawLinkBase',
       'RoundDrawLink',
       'PositionDrawLink',
+      'PendingQualifyingDrawLink',
       'DrawLinkSource',
       'DrawLinkTarget',
       'Interleave',
@@ -67,7 +68,7 @@ const groups = [
 ];
 const byName = new Map(declarations.map((node) => [node.name.text, node]));
 const used = new Set();
-let content = `---\ntitle: Type Definitions\n---\n\n## Overview\n\nThis reference is generated from the factory's canonical TypeScript tournament model, including\noptional markers, arrays, unions and comments. Import the published types instead of copying these\ndeclarations into your application. Referenced enum names are described in [Enums](../enums.mdx).\nReferenced types imported from other modules retain their source names. TypeScript declarations and\nruntime JSON-schema validation are separate contracts: schema acceptance alone does not describe every\noperational field (including exit provenance).\n\n:::info Discriminated unions since 7.7.0\n\`Structure\` is \`ItemStructure | ContainerStructure\`, discriminated by \`structureType\`: a \`CONTAINER\`\nholds child \`structures\`, not its own \`matchUps\` or \`positionAssignments\`. An \`ITEM\` has no child\nstructures; its discriminator remains optional for stored-record compatibility. \`DrawLink\` is\n\`RoundDrawLink | PositionDrawLink\`: WINNER/LOSER links name a source round, POSITION links name\nsource finishing positions. The soft unions allow reads before narrowing while rejecting malformed\nconstruction. This is a type contract, not a runtime conversion.\n:::\n\nMaintainers: run \`node scripts/generateModelDocs.mjs\` after model changes, and\n\`node scripts/generateModelDocs.mjs --check\` to verify this page has not drifted.\n`;
+let content = `---\ntitle: Type Definitions\n---\n\n## Overview\n\nThis reference is generated from the factory's canonical TypeScript tournament model, including\noptional markers, arrays, unions and comments. Import the published types instead of copying these\ndeclarations into your application. Referenced enum names are described in [Enums](../enums.mdx).\nReferenced types imported from other modules retain their source names. TypeScript declarations and\nruntime JSON-schema validation are separate contracts: schema acceptance alone does not describe every\noperational field (including exit provenance).\n\n:::info Structure and draw-link variants\nNarrow \`Structure\` by its \`structureType\` before reading variant fields. A \`CONTAINER\` holds child\nstructures. An \`ITEM\`, including a stored item with no tag, holds match-ups and position assignments.\nRound links name a source round. Position links name the round-robin finishing positions and may use\nthe \`POSITION\` or \`WINNER\` label. A pending qualifying link uses \`POSITION\`, source round zero,\na qualifying-place count and the \`DRAW\` target feed profile.\n:::\n\nMaintainers: run \`node scripts/generateModelDocs.mjs\` after model changes, and\n\`node scripts/generateModelDocs.mjs --check\` to verify this page has not drifted.\n`;
 function render(names) {
   return names
     .map((name) => {

@@ -1,3 +1,4 @@
+import { structuresOf, matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import { tournamentEngine } from '@Engines/syncEngine';
@@ -35,8 +36,8 @@ function generateRoundRobinQualifying({ completeAllMatchUps = false } = {}) {
     defined(drawDefinition, 'drawDefinition').structures?.find(({ stage }) => stage === QUALIFYING),
     'qualifying structure',
   );
-  const groupMatchUpIds = defined(qualifyingStructure.structures, 'groups')
-    .flatMap((group) => defined(group.matchUps, 'group matchUps'))
+  const groupMatchUpIds = defined(structuresOf(qualifyingStructure), 'groups')
+    .flatMap((group) => defined(matchUpsOf(group), 'group matchUps'))
     .map(({ matchUpId }) => matchUpId);
 
   return { drawId, structureId: qualifyingStructure.structureId, groupMatchUpIds };
@@ -61,7 +62,7 @@ describe('resetQualifyingStructure() on a round robin qualifying structure', () 
       defined(drawDefinition, 'drawDefinition').structures?.find((s) => s.structureId === structureId),
       'qualifying structure',
     );
-    expect(defined(qualifyingStructure.structures, 'groups').flatMap((group) => group.matchUps).length).toEqual(
+    expect(defined(structuresOf(qualifyingStructure), 'groups').flatMap((group) => matchUpsOf(group)).length).toEqual(
       groupMatchUpIds.length,
     );
   });
@@ -87,9 +88,9 @@ describe('resetQualifyingStructure() on a round robin qualifying structure', () 
       defined(drawDefinition, 'drawDefinition').structures?.find((s) => s.structureId === structureId),
       'qualifying structure',
     );
-    expect(qualifyingStructure.structures).toEqual([]);
-    expect(qualifyingStructure.matchUps).toBeUndefined();
-    expect(qualifyingStructure.positionAssignments).toBeUndefined();
+    expect(structuresOf(qualifyingStructure)).toEqual([]);
+    expect(matchUpsOf(qualifyingStructure)).toBeUndefined();
+    expect(positionAssignmentsOf(qualifyingStructure)).toBeUndefined();
     expect(qualifyingStructure.seedAssignments).toEqual([]);
 
     expect(tournamentEngine.allDrawMatchUps({ drawId }).matchUps?.length).toEqual(15);

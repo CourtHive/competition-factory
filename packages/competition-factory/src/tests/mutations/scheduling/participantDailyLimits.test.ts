@@ -1,3 +1,5 @@
+import { requireItemStructure } from '@Tests/helpers/structureKind';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import competitionEngine from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -50,17 +52,21 @@ it('applies a participant override from the scheduling policy on top of the defa
   const venueId = 'venue';
   const firstRecord = generate({ tournamentId: 'probe', venueId });
   const [firstMatchUp] = defined(
-    defined(
-      defined(defined(firstRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps,
+    matchUpsOf(
+      defined(
+        defined(defined(firstRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'matchUps',
   );
   const firstPositions = firstMatchUp.drawPositions;
-  const { positionAssignments } = defined(
-    defined(defined(firstRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-    'structures',
-  )[0];
+  const { positionAssignments } = requireItemStructure(
+    defined(
+      defined(defined(firstRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+      'structures',
+    )[0],
+  );
   const protectedId = defined(
     defined(positionAssignments, 'positionAssignments').find(
       ({ drawPosition }) => drawPosition === defined(firstPositions, 'firstPositions')[0],

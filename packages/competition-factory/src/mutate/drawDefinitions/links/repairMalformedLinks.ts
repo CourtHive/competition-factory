@@ -1,7 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
-import { traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -456,7 +456,7 @@ function suppliedPositions(link: DrawLink, byId: Map<string, Structure>): number
   const counts = roundCounts(source);
   if (traversesByFinishingPosition(link, { structures: [...byId.values()] })) {
     const groups = structuresOf(source)?.length || 1;
-    return (link.source.finishingPositions?.length ?? 0) * groups;
+    return (finishingPositionsOf(link.source)?.length ?? 0) * groups;
   }
   const roundNumber =
     link.linkType === WINNER && isMalformedRoundLink(link) ? Math.max(0, ...counts.keys()) : link.source.roundNumber;

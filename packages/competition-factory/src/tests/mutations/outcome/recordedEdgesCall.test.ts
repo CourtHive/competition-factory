@@ -1,3 +1,4 @@
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import {
   CARRIED,
   findTarget,
@@ -163,8 +164,8 @@ const ROWS: [string, Row][] = [
 const EDGES = ['winnerMatchUpId', 'loserMatchUpId'] as const;
 const drawMatchUps = (record: Tournament) =>
   ((record.events?.[0].drawDefinitions?.[0] as DrawDefinition).structures ?? []).flatMap((structure) => [
-    ...(structure.matchUps ?? []),
-    ...(structure.structures ?? []).flatMap((group) => group.matchUps ?? []),
+    ...(matchUpsOf(structure) ?? []),
+    ...(structuresOf(structure) ?? []).flatMap((group) => matchUpsOf(group) ?? []),
   ]);
 
 /** the row's draw after its setup, as it is stored once its edges are deleted: how many matchUps held one */

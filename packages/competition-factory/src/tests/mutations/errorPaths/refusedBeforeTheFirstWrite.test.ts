@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -128,10 +129,12 @@ it('a winner with no drawPositions to direct from is refused before the score is
   } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8 }], setState: false });
   // a record the factory did not produce: a first-round matchUp stored without its drawPositions
   const matchUp = defined(
-    defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps,
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'matchUps',
   ).find((candidate) => candidate.roundNumber === 1 && candidate.roundPosition === 1);
   Reflect.deleteProperty(defined(matchUp, 'matchUp'), 'drawPositions');

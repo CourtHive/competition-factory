@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -49,10 +50,13 @@ it('can generate AD_HOC with only 2 participants', () => {
   });
   expect(
     defined(
-      defined(
-        defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0]
+            .structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     ).length,
   ).toBe(1);

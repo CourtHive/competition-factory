@@ -66,6 +66,23 @@ describe('repairDrawLinks', () => {
     expect(readable.error).toBeUndefined();
   });
 
+  it('retains an incomplete draw and identifies its omitted link when no links can be inferred', () => {
+    const draw = {
+      drawId: 'd',
+      structures: [
+        { structureId: 'q', stage: 'QUALIFYING' },
+        { structureId: 'm', stage: 'MAIN' },
+      ],
+    };
+    const record = { events: [{ eventId: 'e', drawDefinitions: [draw] }] } as const;
+    const serialized = JSON.stringify(record);
+    const input = JSON.parse(serialized);
+    expect(repairDrawLinks(input)).toEqual([
+      { drawId: 'd', inferred: [], incomplete: true, issues: [expect.stringContaining('q -> m')] },
+    ]);
+    expect(input).toEqual(record);
+  });
+
   it('reports nothing and changes nothing when every draw is already linked', () => {
     const tournamentRecord: any = seededTournament();
     const before = JSON.stringify(tournamentRecord);

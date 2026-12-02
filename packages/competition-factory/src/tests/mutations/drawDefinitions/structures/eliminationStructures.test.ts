@@ -1,6 +1,7 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { treeMatchUps } from '@Assemblies/generators/drawDefinitions/drawTypes/eliminationTree';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { validDrawPositions } from '@Validators/validDrawPositions';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { DrawDefinition } from '@Types/tournamentTypes';
@@ -26,7 +27,7 @@ it('can generate main draw', () => {
   const drawDefinition = newDrawDefinition();
 
   const structure = generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawSize: 16 })?.structures?.[0];
-  const matchUps = structure?.matchUps ?? [];
+  const matchUps = matchUpsOf(structure) ?? [];
   const matchUpsCount = matchUps?.length;
   expect(matchUpsCount).toEqual(15);
 
@@ -60,7 +61,7 @@ it('can generate main draw', () => {
 it('generates main draw with expected finishing drawPositions', () => {
   const drawDefinition = newDrawDefinition();
   const structure = generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawSize: 16 })?.structures?.[0];
-  const matchUps = structure?.matchUps ?? [];
+  const matchUps = matchUpsOf(structure) ?? [];
   const matchesCount = matchUps?.length;
   expect(matchesCount).toEqual(15);
 
@@ -107,8 +108,8 @@ it('can generate first matchUp loser consolation', () => {
   expect(drawDefinition.structures?.length).toEqual(2);
   const mainDraw = drawDefinition.structures?.[0];
   const consolationDraw = drawDefinition.structures?.[1];
-  expect(mainDraw?.matchUps?.length).toEqual(15);
-  expect(consolationDraw?.matchUps?.length).toEqual(11);
+  expect(matchUpsOf(mainDraw)?.length).toEqual(15);
+  expect(matchUpsOf(consolationDraw)?.length).toEqual(11);
 });
 
 it('can generate a Curtis Consolation draw', () => {
@@ -155,11 +156,11 @@ it('can generate a Curtis Consolation draw', () => {
 
   structures?.forEach((structure, i) => {
     expect(structure.stage).toEqual(stages[i]);
-    expect(structure.matchUps?.length).toEqual(matchUps[i]);
+    expect(matchUpsOf(structure)?.length).toEqual(matchUps[i]);
     expect(structure.stageSequence).toEqual(stageSequences[i]);
 
-    const firstMatchUp = structure.matchUps?.[0];
-    const finalMatchUp = structure.matchUps?.[structure.matchUps.length - 1];
+    const firstMatchUp = matchUpsOf(structure)?.[0];
+    const finalMatchUp = matchUpsOf(structure)?.at(-1);
 
     expect(firstMatchUp?.finishingPositionRange?.winner).toMatchObject(firstRoundFinishingPositions[i].winner);
     expect(finalMatchUp?.finishingPositionRange?.winner).toMatchObject(finalRoundFinishingPositions[i].winner);

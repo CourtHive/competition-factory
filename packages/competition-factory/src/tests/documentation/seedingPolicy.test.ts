@@ -1,5 +1,6 @@
 import { getValidSeedBlocks, isValidSeedPosition } from '@Query/drawDefinition/seedGetter';
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getSeedBlocks } from '@Query/drawDefinition/getSeedBlocks';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -78,8 +79,8 @@ it('ADJACENT works as synonym for CLUSTER in positioning', () => {
     'structures',
   )[0];
 
-  expect(defined(adjacentStructure.matchUps, 'matchUps').length).toBe(
-    defined(clusterStructure.matchUps, 'matchUps').length,
+  expect(defined(matchUpsOf(adjacentStructure), 'matchUps').length).toBe(
+    defined(matchUpsOf(clusterStructure), 'matchUps').length,
   );
 });
 
@@ -572,10 +573,12 @@ it('can generate 256-draw with 64 seeds using USTA policy', () => {
   // Verify draw was created successfully
   expect(
     defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     ).length,
   ).toBeGreaterThan(0);
@@ -605,7 +608,7 @@ it('can generate draw with ITF policy and duplicate seeds', () => {
   expect(defined(structure.seedAssignments, 'seedAssignments').length).toBe(8);
 
   // Should have matchUps
-  expect(defined(structure.matchUps, 'matchUps').length).toBeGreaterThan(0);
+  expect(defined(matchUpsOf(structure), 'matchUps').length).toBeGreaterThan(0);
 });
 
 it('positioning constants are correctly defined', () => {
@@ -682,7 +685,7 @@ it('seeding policy works with actual draw generation', () => {
   // Verify structure was created
   expect(structure).toBeDefined();
   expect(defined(structure.seedAssignments, 'seedAssignments').length).toBe(8);
-  expect(defined(structure.matchUps, 'matchUps').length).toBe(31); // 32-draw has 31 matchUps
+  expect(defined(matchUpsOf(structure), 'matchUps').length).toBe(31); // 32-draw has 31 matchUps
 
   // Verify seeds are assigned
   const seedAssignments = structure.seedAssignments;

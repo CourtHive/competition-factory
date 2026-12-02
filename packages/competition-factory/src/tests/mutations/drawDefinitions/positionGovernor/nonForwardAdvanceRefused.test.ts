@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -26,7 +27,7 @@ function unpositionedDraw(repeatId: boolean) {
     'structures',
   );
   const firstOfRound = (roundNumber: number) =>
-    defined(structure.matchUps, 'matchUps').find((m: any) => m.roundNumber === roundNumber && m.roundPosition === 1);
+    defined(matchUpsOf(structure), 'matchUps').find((m: any) => m.roundNumber === roundNumber && m.roundPosition === 1);
   // the round-2 matchUp that drawPositions 1 and 2 advance into takes the id of their round-1 matchUp
   if (repeatId) defined(firstOfRound(2), 'value').matchUpId = defined(firstOfRound(1), 'value').matchUpId;
   tournamentEngine.setState(tournamentRecord);

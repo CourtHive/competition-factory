@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import {
   addMatchUpPresenceAttestation,
   addMatchUpTimeItem,
@@ -579,7 +580,7 @@ describe('stored presence attestations', () => {
   it('preserves the draw when the matchUp is absent or its attestation has no subject', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
     const drawDefinition = defined(tournamentRecord.events?.[0].drawDefinitions?.[0]);
-    const matchUpId = defined(drawDefinition.structures?.[0].matchUps?.[0].matchUpId);
+    const matchUpId = defined(matchUpsOf(drawDefinition.structures?.[0])?.[0].matchUpId);
     const before = structuredClone(drawDefinition);
     expect(addMatchUpPresenceAttestation({ drawDefinition, matchUpId: 'missing', attestation }).error).toEqual(
       MATCHUP_NOT_FOUND,
