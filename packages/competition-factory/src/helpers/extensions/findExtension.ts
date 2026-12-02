@@ -1,15 +1,21 @@
 import { decorateResult } from '@Functions/global/decorateResult';
 
 // constants and types
+import { DrawDefinition, Event, Extension, Tournament } from '@Types/tournamentTypes';
 import { MISSING_VALUE, NOT_FOUND } from '@Constants/errorConditionConstants';
 import { ResultType, TournamentRecords } from '@Types/factoryTypes';
-import { Extension } from '@Types/tournamentTypes';
 
 const stack = 'extensionQueries';
 
+type Discoverable = { [key: string]: { extensions?: Extension[] } | undefined };
+
 type FindExtensionType = {
   tournamentRecords?: TournamentRecords;
-  params?: { [key: string]: any };
+  /** with `discover`, the records searched for the named extension (the engine resolves them from their ids) */
+  tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
+  event?: Event;
+  /** search the records given (`true`), or those of the keys named, when no `element` is given */
   discover?: boolean | string[];
   element?: { extensions?: Extension[] };
   name: string;
@@ -32,11 +38,12 @@ export function findExtension<V = unknown>({
       const attr = Object.keys(params)
         .filter((key) => typeof discover === 'boolean' || (Array.isArray(discover) && discover.includes(key)))
         .find((key) => {
-          if (!Array.isArray(params[key]?.extensions)) return false;
-          return params[key].extensions.find((extension) => extension?.name === name);
+          if (!Array.isArray((params as Discoverable)[key]?.extensions)) return false;
+          return (params as Discoverable)[key]!.extensions!.find((extension) => extension?.name === name);
         });
 
-      let element = attr && params[attr];
+      // an empty attr reads as no element
+      let element = (attr && (params as Discoverable)[attr]) as { extensions?: Extension[] } | undefined;
 
       if (!element && params.tournamentRecords) {
         element = Object.values(params.tournamentRecords).find(
@@ -44,7 +51,7 @@ export function findExtension<V = unknown>({
         );
       }
 
-      const extension = element?.extensions?.find((extension) => extension?.name === name);
+      const extension = element?.extensions?.find((extension) => extension?.name === name) as Found<V>;
       const info = !extension ? NOT_FOUND : undefined;
 
       return { extension, info };

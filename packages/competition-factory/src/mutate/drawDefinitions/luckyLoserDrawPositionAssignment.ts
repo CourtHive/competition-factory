@@ -8,6 +8,6 @@ import { luckyLoserDrawPositionAssignment as positionLuckyLoser } from '@Mutate/
  * @param {string} luckyLoserParticipantId - id of participant
  *
  */
-export function luckyLoserDrawPositionAssignment(params) {
+export function luckyLoserDrawPositionAssignment(params: Parameters<typeof positionLuckyLoser>[0]) {
   return positionLuckyLoser(params);
 }

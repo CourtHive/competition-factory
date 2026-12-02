@@ -25,7 +25,9 @@ export function getEventProperties({ tournamentRecord, event }: GetEventProperti
     enteredParticipantIds.has(participant.participantId),
   );
 
-  let hasSeededParticipants, hasRankedParticipants, hasRatedParticipants;
+  let hasSeededParticipants: boolean | undefined,
+    hasRankedParticipants: boolean | undefined,
+    hasRatedParticipants: boolean | undefined;
   const entryScaleAttributes = enteredParticipants.map((participant) => {
     const { participantId, participantName, name } = participant as Participant & { name?: string };
 

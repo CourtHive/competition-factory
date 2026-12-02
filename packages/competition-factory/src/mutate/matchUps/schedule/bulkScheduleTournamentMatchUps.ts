@@ -1,4 +1,4 @@
-import { planScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
+import { planScheduleItems, type ScheduleItemsWarning } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { checkBatchPlayedOrder, BatchPlacement } from './scheduleItems/playedOrder';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
@@ -54,7 +54,7 @@ type BulkScheduleResult = {
   skippedMatchUpIds?: string[];
   error?: ErrorType;
   scheduled?: number;
-  warnings?: any[];
+  warnings?: ScheduleItemsWarning[];
 };
 
 /**
@@ -102,7 +102,7 @@ export function planBulkScheduleTournamentMatchUps({
 
   let inContextMatchUps = givenInContextMatchUps;
   const lockedMatchUpIds: string[] = [];
-  const warnings: any[] = [];
+  const warnings: ScheduleItemsWarning[] = [];
   let scheduled = 0;
 
   // Optimize getting matchUps for all tournamentRecords
@@ -274,7 +274,7 @@ type DrawSchedulesArgs = Omit<BulkScheduleMachUpsArgs, 'matchUpIds' | 'matchUpDe
   results: BulkScheduleItem[];
   drawMatchUpIds: string[];
   onScheduled: () => void;
-  warnings: unknown[];
+  warnings: ScheduleItemsWarning[];
 };
 
 /** each requested matchUp of one draw, planned in order: a locked one is skipped, and a refused one ends the batch */

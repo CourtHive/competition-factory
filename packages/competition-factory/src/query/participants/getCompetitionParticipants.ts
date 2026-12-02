@@ -1,20 +1,25 @@
 import { getParticipants as participantGetter } from './getParticipants';
 
 // constants and types
+import { ParticipantMap, ResultType, TournamentRecords } from '@Types/factoryTypes';
+import type { DerivedDrawInfo, DerivedEventInfo } from './getParticipantEntries';
 import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
-import { ParticipantMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { MatchUp } from '@Types/tournamentTypes';
 
-export function getCompetitionParticipants(params): ResultType & {
+type GetCompetitionParticipantsArgs = Omit<Parameters<typeof participantGetter>[0], 'tournamentRecord'> & {
+  tournamentRecords?: TournamentRecords;
+};
+
+export function getCompetitionParticipants(params?: GetCompetitionParticipantsArgs): ResultType & {
   mappedMatchUps?: { [key: string]: HydratedMatchUp };
   participantIdsWithConflicts?: string[];
   participants?: HydratedParticipant[];
   participantMap?: ParticipantMap;
   matchUps?: MatchUp[];
-  derivedEventInfo?: any;
-  derivedDrawInfo?: any;
+  derivedEventInfo?: DerivedEventInfo;
+  derivedDrawInfo?: DerivedDrawInfo;
   success?: boolean;
 } {
   const { tournamentRecords } = params ?? {};
@@ -24,8 +29,8 @@ export function getCompetitionParticipants(params): ResultType & {
 
   const participants: HydratedParticipant[] = [];
   const participantMap: ParticipantMap = {}; // turn into Map
-  const derivedEventInfo: any = {};
-  const derivedDrawInfo: any = {};
+  const derivedEventInfo: DerivedEventInfo = {};
+  const derivedDrawInfo: DerivedDrawInfo = {};
   const matchUps: MatchUp[] = [];
   const mappedMatchUps = {};
 

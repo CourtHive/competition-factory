@@ -11,7 +11,7 @@ import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 // only does stage perparation unless no qualifyingProfiles are provided and a qualifyingPlaceholder is necessary
-export function qualifyingGeneration(params): ResultType & { qualifyingConflicts?: any[] } {
+export function qualifyingGeneration(params): ResultType & { qualifyingConflicts?: unknown[] } {
   const {
     qualifyingPlaceholder,
     existingDrawDefinition,
@@ -31,7 +31,7 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
   // generate qualifying structures
   const generateQualifyingPlaceholder = qualifyingPlaceholder && !qualifyingProfiles?.length && !existingDrawDefinition;
   // positioning's residual conflicts are counts (`automatedPositioning`'s result), never an array, so this stays empty
-  const qualifyingConflicts: any[] = [];
+  const qualifyingConflicts: unknown[] = [];
 
   if (qualifyingProfiles) {
     const profileResult = processQualifyingProfiles({

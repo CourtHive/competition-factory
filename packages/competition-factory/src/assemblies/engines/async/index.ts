@@ -8,7 +8,7 @@ import { asyncEngineInvoke } from './asyncEngineInvoke';
 import { FactoryEngine } from '@Types/factoryTypes';
 import type { Directives } from '@Assemblies/engines/types/engineTypes';
 
-export function asyncEngine(test?: boolean): FactoryEngine & { error?: any } {
+export function asyncEngine(test?: boolean): FactoryEngine & { error?: unknown } {
   const result = createInstanceState();
   if (result.error && !test) return result;
 

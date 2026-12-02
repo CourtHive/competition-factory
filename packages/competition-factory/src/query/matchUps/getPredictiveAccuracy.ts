@@ -9,13 +9,18 @@ import { validMatchUps } from '@Validators/validMatchUp';
 import { isConvertableInteger } from '@Tools/math';
 
 // constants and types
-import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ABANDONED, DEAD_RUBBER, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Event, Tournament, EventTypeUnion } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, Tournament, EventTypeUnion, Score } from '@Types/tournamentTypes';
 import { COMPETITIVE, DECISIVE, ROUTINE } from '@Constants/statsConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
+import {
+  ErrorType,
+  INVALID_VALUES,
+  MISSING_TOURNAMENT_RECORD,
+  MISSING_VALUE,
+} from '@Constants/errorConditionConstants';
 
 type getPredictiveAccuracyArgs = {
   exclusionRule?: { valueAccessor: string; range: [number, number] };
@@ -165,7 +170,7 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
   const zoneBands = getGroupingBands({ zoneData });
   const totalZoneMatchUps = zoneBands && Object.values(zoneBands).flat().length;
 
-  const zoneDistribution =
+  const zoneDistribution: 0 | { [band in 'COMPETITIVE' | 'ROUTINE' | 'DECISIVE']: number } =
     totalZoneMatchUps &&
     Object.assign(
       {},
@@ -298,8 +303,55 @@ function getSideValue({ singlesForDoubles, valueAccessor, matchUpType, participa
 }
 
 // given a grouping of matchUps, how accurate were the scaleValues in predicting winner
-function getGroupingAccuracy({ excludeMargin, exclusionRule, valueAccessor, ascending, scaleName, matchUps }) {
-  const accuracy: any = { affirmative: [], negative: [], excluded: [] };
+/** one side's value: a pair's is the sum of its individuals' values, `undefined` when one is missing */
+export type PredictionSideValue = {
+  participantName?: string;
+  exclusionValues?: number[];
+  scaleValues?: unknown[];
+  scaleValue?: unknown;
+  value?: unknown;
+};
+
+/** a matchUp the values predicted (`affirmative`) or did not (`negative`) */
+export type PredictedMatchUp = {
+  winningScoreString?: string;
+  sideValues: PredictionSideValue[];
+  winningSide: number;
+  valuesGap: number;
+  score?: Score;
+};
+
+/** a matchUp left out, and why */
+export type ExcludedPrediction = {
+  sideValues: PredictionSideValue[];
+  exclusionValues?: number[];
+  excludeMargin?: number | string;
+  missingValues?: boolean;
+  scoreString?: string;
+  excludeGap?: boolean;
+  winningSide: number;
+  valuesGap?: number;
+};
+
+/** how often the higher-rated side won, as a percentage of the matchUps not excluded */
+export type PredictiveAccuracy = {
+  affirmative: PredictedMatchUp[];
+  negative: PredictedMatchUp[];
+  excluded: ExcludedPrediction[];
+  percent: number;
+  error?: { info: string; error: ErrorType };
+};
+
+function getGroupingAccuracy({
+  excludeMargin,
+  exclusionRule,
+  valueAccessor,
+  ascending,
+  scaleName,
+  matchUps,
+}): PredictiveAccuracy {
+  // percent is set once every matchUp is processed
+  const accuracy = { affirmative: [], negative: [], excluded: [] } as unknown as PredictiveAccuracy;
 
   for (const matchUp of matchUps) {
     processMatchUp({

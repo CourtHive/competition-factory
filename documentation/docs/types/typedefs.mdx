@@ -1468,12 +1468,16 @@ export interface Booking {
   // anything unrecognised to BLOCK_TYPES.BLOCKED — see BOOKING_TYPE_MAP.
   bookingType?: BookingTypeUnion | (string & {});
   capacity?: number | null;
+  /** a grid booking: the first court-grid row it blocks (1-based); a time booking has none */
+  courtOrder?: number;
   createdAt?: Date | string;
   endTime?: string;
   extensions?: Extension[];
   isMock?: boolean;
   notes?: string;
   registrations?: PracticeRegistration[];
+  /** a grid booking: how many consecutive rows from `courtOrder` it blocks */
+  rowCount?: number;
   startTime?: string;
   timeItems?: TimeItem[];
   updatedAt?: Date | string;

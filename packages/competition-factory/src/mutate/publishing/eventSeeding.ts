@@ -34,11 +34,13 @@ export function publishEventSeeding({
 
   const eventPubStatus = getEventPublishStatus({ event, status });
 
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty string or map is replaced, as before
   const updatedSeedingScaleNames = (eventPubStatus?.seeding?.seedingScaleNames || seedingScaleNames) && {
     ...eventPubStatus?.seeding?.seedingScaleNames,
     ...seedingScaleNames,
   };
 
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty string or map is replaced, as before
   const updatedStageSeedingScaleNames = (eventPubStatus?.seeding?.stageSeedingScaleNames || stageSeedingScaleNames) && {
     ...eventPubStatus?.seeding?.stageSeedingScaleNames,
     ...stageSeedingScaleNames,
@@ -94,7 +96,8 @@ export function unPublishEventSeeding({
   const eventPubStatus = getEventPublishStatus({ event, status });
 
   if (eventPubStatus) {
-    const seeding = eventPubStatus.seeding;
+    // an event published without seeding has none, and the reads below throw (recorded)
+    const seeding = eventPubStatus.seeding!;
 
     if (Array.isArray(stages) && seeding.stageSeedingScaleNames) {
       for (const stage of stages) {
@@ -105,7 +108,8 @@ export function unPublishEventSeeding({
     }
 
     if (Array.isArray(seedingScaleNames) && seeding?.seedingScaleNames) {
-      seeding.seedingScaleNames = seeding.seedingScaleNames.filter(
+      // publishEventSeeding stores an object here, which has no filter: this throws on what it stored (recorded)
+      seeding.seedingScaleNames = (seeding.seedingScaleNames as string[]).filter(
         (scaleName) => !seedingScaleNames.includes(scaleName),
       );
     }

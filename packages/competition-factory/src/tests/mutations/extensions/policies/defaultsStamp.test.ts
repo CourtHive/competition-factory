@@ -11,6 +11,7 @@ import { factoryVersion } from '@Functions/global/factoryVersion';
 import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import * as factory from '../../../../index';
 import { createHash } from 'crypto';
@@ -73,7 +74,7 @@ describe('creation stamps the defaults', () => {
 
   it('the record stores the one string, never the per-type hashes', () => {
     const tournamentRecord = createTournamentRecord({ tournamentName: 'One string' });
-    expect(Object.keys(tournamentRecord.factory).sort()).toEqual([
+    expect(Object.keys(defined(tournamentRecord.factory)).sort()).toEqual([
       'createdVersion',
       'defaultsHash',
       'timeStamp',

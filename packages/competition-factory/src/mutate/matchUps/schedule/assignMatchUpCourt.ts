@@ -13,7 +13,8 @@ type AssignMatchUpCourtArgs = {
   drawDefinition: DrawDefinition;
   removePriorValues?: boolean;
   disableNotice?: boolean;
-  courtDayDate: string;
+  /** the date the court assignment is recorded for */
+  courtDayDate?: string;
   matchUpId: string;
   courtId?: string;
   /** a schedule plan's working copy of the matchUp, written in its place; internal (a caller's `matchUp` is never written) */

@@ -40,7 +40,7 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
       const { eventId } = event;
       const publishedDrawIds = eventIdsMap[eventId].filter((drawId) => {
         const keyedDrawIds = drawDetails
-          ? Object.keys(pubStatus.drawDetails).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails }))
+          ? Object.keys(pubStatus!.drawDetails!).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails }))
           : [];
         return drawIds?.includes(drawId) || keyedDrawIds.includes(drawId);
       });

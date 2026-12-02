@@ -12,10 +12,11 @@ import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { MatchUp, MatchUpStatusUnion, Score, TallyResult } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
-import type { MatchUp, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 type GetParticipantResultsArgs = {
   matchUps: MatchUp[];
@@ -31,7 +32,10 @@ type GetParticipantResultsArgs = {
  * The governor's `getParticipantResults`: what `buildParticipantResults` computes, with `participantResults` as a plain
  * object. Internal callers keep adding to the null-prototype map, so they call the builder; see tools/plainRecord.
  */
-export function getParticipantResults(params: Parameters<typeof buildParticipantResults>[0]) {
+export function getParticipantResults(params: Parameters<typeof buildParticipantResults>[0]): ResultType & {
+  /** each participant's tally, keyed by participantId */
+  participantResults?: { [participantId: string]: TallyResult };
+} {
   const outcome = buildParticipantResults(params);
   if (!outcome || 'error' in outcome) return outcome;
   return { ...outcome, participantResults: plainRecord(outcome.participantResults) };

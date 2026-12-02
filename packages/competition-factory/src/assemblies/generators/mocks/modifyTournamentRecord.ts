@@ -382,7 +382,7 @@ export type ModifyTournamentRecordResult = ResultType & {
   drawIds: string[];
 };
 
-export function modifyTournamentRecord(params): ModifyTournamentRecordResult {
+export function modifyTournamentRecord(params: ModifyTournamentRecordArgs): ModifyTournamentRecordResult {
   // the generators write to the tieFormats they work from; the caller's stay as given
   const owned = withOwnTieFormats(params);
   if (!owned?.recordMethods) return modifyRecord(owned);

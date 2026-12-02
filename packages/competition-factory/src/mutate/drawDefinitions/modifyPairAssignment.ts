@@ -11,8 +11,8 @@ import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { isString } from '@Tools/objects';
 
 // constants and types
+import { DrawDefinition, Event, PositionAssignment, Structure, Participant, Tournament } from '@Types/tournamentTypes';
 import { ERROR, EVENT, TOURNAMENT_RECORD, UUIDS, VALIDATE } from '@Constants/attributeConstants';
-import { DrawDefinition, Event, PositionAssignment, Structure, Participant } from '@Types/tournamentTypes';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { PAIR } from '@Constants/participantConstants';
@@ -26,11 +26,28 @@ import {
 } from '@Constants/errorConditionConstants';
 import type { ResultType } from '@Types/factoryTypes';
 
-export function modifyPairAssignment(params): ResultType & {
+type ModifyPairAssignmentArgs = {
+  /** an UNPAIRED or UNGROUPED individual entered in the event */
+  replacementIndividualParticipantId: string;
+  existingIndividualParticipantId: string;
+  /** the PAIR participant to modify */
+  participantId: string;
+  tournamentRecord: Tournament;
+  drawDefinition?: DrawDefinition;
+  uuids?: string[];
+  event: Event;
+};
+
+type ModifyPairAssignmentResult = ResultType & {
   participantOtherEntries?: boolean;
   newPairParticipantId?: string;
   participant?: Participant;
-} {
+};
+
+// the declared request; the body reads an event's and a record's optional lists unguarded, so it keeps its own untyped parameter
+export function modifyPairAssignment(params: ModifyPairAssignmentArgs): ModifyPairAssignmentResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   const paramsCheck = checkRequiredParameters(params, [
     { [EVENT]: true, [TOURNAMENT_RECORD]: true, [UUIDS]: false },
     {

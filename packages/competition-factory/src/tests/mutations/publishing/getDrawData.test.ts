@@ -52,7 +52,7 @@ it('can extract round robin structures', () => {
   expect(result.success).toEqual(true);
   event = tournamentEngine.getEvent({ drawId }).event;
   publishStatus = getEventPublishStatus({ event });
-  expect(publishStatus.drawDetails[drawId].publishingDetail.published).toEqual(true);
+  expect(publishStatus?.drawDetails?.[drawId].publishingDetail.published).toEqual(true);
 
   result = tournamentEngine.getDrawData({ drawId, usePublishState: true });
   expect(result.structures).toBeDefined();

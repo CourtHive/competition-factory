@@ -1,7 +1,7 @@
 import { competitionUtcDate } from '@Tools/clock';
 
 // Constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   MISSING_OFFICIAL_RECORD,
@@ -19,7 +19,7 @@ type ValidateCertificationArgs = {
 };
 
 export function validateCertification({ officialRecord, certificationId, asOfDate }: ValidateCertificationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message?: string; certificationId?: string };
   success?: boolean;
   valid?: boolean;

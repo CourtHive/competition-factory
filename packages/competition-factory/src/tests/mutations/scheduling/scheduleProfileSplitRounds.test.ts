@@ -288,6 +288,6 @@ it('Can split rounds with multiple BYEs', () => {
       tournamentRecords,
       rounds: venues[index].rounds,
     });
-    expect(scheduledRoundsDetails?.[0].matchUpIds.length).toEqual(1);
+    expect(scheduledRoundsDetails?.[0]?.matchUpIds.length).toEqual(1);
   }
 });

@@ -7,6 +7,22 @@ import { getVenuesAndCourts } from './venuesAndCourtsGetter';
 import { INVALID_DATE, INVALID_VALUES, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { TournamentRecords } from '@Types/factoryTypes';
 
+/** one date of a venue's report: its courts' available minutes and the minutes its scheduled matchUps take */
+export type VenueDateReport = {
+  scheduledMatchUpsCount: number;
+  availableCourts: number;
+  availableMinutes: number;
+  scheduledMinutes: number;
+  /** scheduled as a percentage of available, to two decimals; `'100'` when no minutes are available */
+  percentUtilization: string;
+};
+
+export type VenueReport = {
+  venueId: string;
+  venueName?: string;
+  venueReport: { [date: string]: VenueDateReport };
+};
+
 type GetVenueReportArgs = {
   tournamentRecords: TournamentRecords;
   ignoreDisabled?: boolean;
@@ -61,10 +77,10 @@ export function getVenuesReport({
   return { venuesReport };
 }
 
-function getVenueReport(dates, venue, matchUps) {
+function getVenueReport(dates, venue, matchUps): VenueReport {
   const { venueId, courts, venueName } = venue;
 
-  const venueReport = {};
+  const venueReport: VenueReport['venueReport'] = {};
 
   dates.forEach((date) => {
     // for each venue court calculate the available minutes on specified date

@@ -108,10 +108,25 @@ export type GeneratedOutcome = {
  */
 export type GenerateOutcomeFromScoreStringResult = ResultType & { outcome: GeneratedOutcome; winningSide?: number };
 
+export type GenerateOutcomeFromScoreStringArgs = {
+  /** the score as text, winner's perspective unless `preserveSideOrder` (or bracket notation) says side order */
+  scoreString?: string;
+  matchUpFormat?: string;
+  matchUpStatus?: MatchUpStatusUnion;
+  /** 1 or 2; inferred from the score when absent */
+  winningSide?: number;
+  /** write a tiebreak-only set as `[10-8]` rather than its plain score */
+  setTBlast?: boolean;
+  /** read `scoreString` as side 1 then side 2 rather than winner first */
+  preserveSideOrder?: boolean;
+};
+
 /**
  * Generates TODS score object from parseable score string
  */
-export function generateOutcomeFromScoreString(params): GenerateOutcomeFromScoreStringResult {
+export function generateOutcomeFromScoreString(
+  params: GenerateOutcomeFromScoreStringArgs,
+): GenerateOutcomeFromScoreStringResult {
   const { matchUpFormat, matchUpStatus, winningSide, scoreString, setTBlast, preserveSideOrder = false } = params;
   if (!scoreString)
     return {
@@ -127,12 +142,17 @@ export function generateOutcomeFromScoreString(params): GenerateOutcomeFromScore
   // an overtime format's labelled scoreboard (`1-1 (Decider: 4-3)`) parses into NaN sets: refuse it rather than
   // build an outcome from them. Only overtime formats: elsewhere a status word (`6-1 RET`) parses the same way and
   // the outcome has always been built around it
-  if (parse(matchUpFormat)?.overtimeFormat && Array.isArray(neutralParsedSets) && neutralParsedSets.some(hasNaNScore))
+  // parse answers undefined for an absent format
+  if (
+    parse(matchUpFormat as string)?.overtimeFormat &&
+    Array.isArray(neutralParsedSets) &&
+    neutralParsedSets.some(hasNaNScore)
+  )
     return { error: INVALID_VALUES, info: 'the score string could not be read' } as never;
   const isBracketNotation = scoreString?.trim().startsWith('[');
   const inferredWinningSide = inferWinningSide(winningSide, matchUpFormat, neutralParsedSets);
 
-  const parsedFormat = parse(matchUpFormat);
+  const parsedFormat = parse(matchUpFormat as string);
 
   const score =
     preserveSideOrder || isBracketNotation || isAggregateFormat(parsedFormat)

@@ -6,6 +6,9 @@ import { addTimeItem } from './addTimeItem';
 // constants
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { PUBLISH_PARTICIPANTS } from '@Constants/topicConstants';
+import type { TournamentPublishState } from '@Types/viewTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isValidEmbargoDate } from '@Tools/dateTime';
 import {
@@ -13,9 +16,22 @@ import {
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
-import type { TournamentPublishState } from '@Types/viewTypes';
 
-export function publishParticipants(params) {
+type PublishParticipantsArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+  /** an ISO instant before which the participants are withheld */
+  embargo?: string;
+  /** the caller's own display settings, stored as given */
+  columns?: unknown;
+  language?: string;
+};
+
+export function publishParticipants(params: PublishParticipantsArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
@@ -28,7 +44,14 @@ export function publishParticipants(params) {
   return { ...SUCCESS };
 }
 
-function publish({ removePriorValues, tournamentRecord, status = PUBLIC, embargo, columns, language }) {
+function publish({
+  removePriorValues,
+  tournamentRecord,
+  status = PUBLIC,
+  embargo,
+  columns,
+  language,
+}: Omit<PublishParticipantsArgs, 'tournamentRecords'>) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const itemType = `${PUBLISH}.${STATUS}`;

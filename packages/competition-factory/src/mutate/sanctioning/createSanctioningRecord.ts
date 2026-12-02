@@ -3,7 +3,7 @@ import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { UUID } from '@Tools/UUID';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { DRAFT } from '@Constants/sanctioningConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -31,7 +31,7 @@ export function createSanctioningRecord({
   sanctioningTier,
   sanctioningPolicy,
   extensions,
-}: CreateSanctioningRecordArgs): { error?: any; sanctioningRecord?: SanctioningRecord; success?: boolean } {
+}: CreateSanctioningRecordArgs): { error?: ErrorType; sanctioningRecord?: SanctioningRecord; success?: boolean } {
   if (!governingBodyId) return { error: INVALID_VALUES, context: { message: 'Missing governingBodyId' } } as any;
   if (!applicant) return { error: INVALID_VALUES, context: { message: 'Missing applicant' } } as any;
   if (!proposal) return { error: INVALID_VALUES, context: { message: 'Missing proposal' } } as any;

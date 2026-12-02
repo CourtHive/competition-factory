@@ -22,7 +22,8 @@ type GetPairedParticipantArgs = {
 };
 
 type GetPairedParticipantResult = {
-  duplicatedPairParticipants?: any[];
+  /** further PAIR participants with the same individuals, beside the one returned */
+  duplicatedPairParticipants?: Participant[];
   participant?: Participant;
   error?: ErrorType;
   success?: boolean;

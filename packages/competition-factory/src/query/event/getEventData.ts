@@ -16,7 +16,15 @@ import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
 import { DrawDefinition, PayloadProfileEnum, PayloadProfileUnion, Event, Tournament } from '@Types/tournamentTypes';
-import type { DrawData, DrawStub, EventData, EventDataResult, EventInfo, VenueData } from '@Types/viewTypes';
+import type {
+  DrawData,
+  DrawStub,
+  EventData,
+  EventDataResult,
+  EventInfo,
+  EventPublishState,
+  VenueData,
+} from '@Types/viewTypes';
 import {
   ContextProfile,
   ParticipantFilters,
@@ -94,7 +102,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
   const { tournamentId, endDate } = tournamentRecord;
 
   const publishStatus = getEventPublishStatus({ event, status });
-  const eventPublishState = getPublishState({ event, status }).publishState ?? {};
+  const eventPublishState = (getPublishState({ event, status }).publishState ?? {}) as EventPublishState;
   const eventPublished = !!eventPublishState?.status?.published;
 
   const { participants: tournamentParticipants } = getParticipants({

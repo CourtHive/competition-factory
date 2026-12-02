@@ -23,6 +23,7 @@ type ResolveScheduleMatchUpsTimingArgs = {
 function statesTiming(tournamentRecord?: Tournament, event?: Event, drawDefinition?: DrawDefinition): boolean {
   if (!tournamentRecord) return false;
   const { scheduleTiming } = getScheduleTiming({ tournamentRecord, drawDefinition, event });
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a truth test: any truthy source states timing
   return !!(scheduleTiming.policy || scheduleTiming.tournamentScheduling || scheduleTiming.eventScheduling);
 }
 

@@ -1,5 +1,6 @@
 // Constants
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -20,7 +21,7 @@ export function getOfficialCertifications({
   organisationId,
   activeOnly,
 }: GetOfficialCertificationsArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   certifications?: OfficialCertification[];
 } {

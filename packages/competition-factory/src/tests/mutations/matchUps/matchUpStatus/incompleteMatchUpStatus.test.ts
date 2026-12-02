@@ -4,6 +4,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
+import type { GenerateOutcomeFromScoreStringArgs } from '@Scoring/parse/outcomeFromScoreString';
 import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { INCOMPLETE } from '@Constants/matchUpStatusConstants';
 
@@ -45,7 +46,7 @@ it('DISALLOWS entry of incomplete result if active downstream', () => {
   });
   const { drawId, matchUpId, structureId } = matchUp;
 
-  const values = {
+  const values: GenerateOutcomeFromScoreStringArgs = {
     matchUpStatus: INCOMPLETE,
     scoreString: '6-1',
   };
@@ -93,7 +94,7 @@ it('removes advanced participant when completed score changes to incomplete resu
   });
   const { drawId, matchUpId, structureId } = matchUp;
 
-  const values = {
+  const values: GenerateOutcomeFromScoreStringArgs = {
     matchUpStatus: INCOMPLETE,
     scoreString: '6-1',
   };
@@ -143,7 +144,7 @@ it('removes advanced participant in FINAL when completed score changes to incomp
   });
   const { drawId, matchUpId } = matchUp;
 
-  const values = {
+  const values: GenerateOutcomeFromScoreStringArgs = {
     matchUpStatus: INCOMPLETE,
     scoreString: '6-1',
   };

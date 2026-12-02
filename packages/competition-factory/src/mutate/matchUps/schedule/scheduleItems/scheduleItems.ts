@@ -49,6 +49,7 @@ import {
   AddScheduleAttributeArgs,
   PolicyDefinitions,
   ResultType,
+  ResultWarning,
   TournamentRecords,
   MatchUpDependencies,
   MatchUpScheduleRequest,
@@ -585,7 +586,14 @@ export function scheduleRefusal(params: Omit<AddMatchUpScheduleItemsArgs, 'valid
   return 'commit' in plan ? undefined : plan;
 }
 
-type ScheduleResult = { error?: ErrorType; success?: boolean; warnings?: any[]; info?: any };
+/**
+ * What a scheduling write warns of while succeeding: a refusal it worked around, a date the event does not play
+ * (EVENT_DATE_INACTIVE), attributes it accepted and did not write (UNWRITABLE_SCHEDULE_ATTRIBUTES, with them), or a
+ * warning a step it took returned.
+ */
+export type ScheduleItemsWarning =
+  ErrorType | EventDateWarning | (ErrorType & { attributes: string[] }) | ResultWarning;
+type ScheduleResult = { error?: ErrorType; success?: boolean; warnings?: ScheduleItemsWarning[]; info?: unknown };
 type SchedulePlan = { result: ScheduleResult; commit: () => void };
 
 /**

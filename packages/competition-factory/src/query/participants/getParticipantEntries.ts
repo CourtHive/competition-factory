@@ -22,13 +22,75 @@ import { idRecord, ownArray } from '@Tools/plainRecord';
 
 // constants and types
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
+import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import type { ScheduleConflict } from '@Types/factoryTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { WIN_RATIO } from '@Constants/statsConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { unique } from '@Tools/arrays';
+import type {
+  Category,
+  DrawDefinition,
+  DrawTypeUnion,
+  EventTypeUnion,
+  GenderUnion,
+  PositionAssignment,
+  SeedAssignment,
+  StageTypeUnion,
+  Structure,
+  WheelchairClassUnion,
+} from '@Types/tournamentTypes';
+
+/** an event as the participant queries describe it, keyed by eventId; `convertExtensions` adds each extension as `_name` */
+export type DerivedEventInfo = {
+  [eventId: string]: {
+    eventId: string;
+    eventName?: string;
+    eventType?: EventTypeUnion;
+    category?: Category;
+    gender?: GenderUnion;
+    wheelchairClass?: WheelchairClassUnion;
+    [extension: `_${string}`]: unknown;
+  };
+};
+
+/** a seed by participantId, from a structure's seedAssignments */
+export type SeedingMap = { [participantId: string]: { seedValue?: number | string; seedNumber?: number } };
+
+/** a draw as the participant queries describe it, keyed by drawId */
+export type DerivedDrawInfo = {
+  [drawId: string]: {
+    qualifyingPositionAssignments?: PositionAssignment[];
+    qualifyingSeedAssignments?: SeedAssignment[];
+    mainPositionAssignments?: PositionAssignment[];
+    mainSeedAssignments?: SeedAssignment[];
+    qualifyingSeedingMap?: SeedingMap;
+    mainSeedingMap?: SeedingMap;
+    /** the draw's structureIds, and each container's group structureIds, in structure order */
+    orderedStructureIds: string[];
+    flightNumber?: number;
+    linksCount: number;
+    drawOrder?: number;
+    drawName?: string;
+    drawType?: DrawTypeUnion;
+    drawSize: number;
+    drawId: string;
+    stages: StageTypeUnion[];
+  };
+};
+
+/** an event's publish state as `getPublishState({ event })` answers it, keyed by eventId */
+export type EventsPublishStatuses = {
+  [eventId: string]: {
+    status: {
+      published: boolean;
+      publishedDrawIds?: string[];
+      publishedSeeding?: { published?: boolean; seedingScaleNames?: unknown; drawIds?: string[] };
+      drawDetails?: { [drawId: string]: DrawPublishingDetails };
+    };
+  };
+};
 
 type RRContainerInfo = { [containerStructureId: string]: { drawDefinition: DrawDefinition; drawId: string } };
 type RRGroupPlace = { structureId: string; groupOrder: number; groupSize: number };
@@ -88,9 +150,9 @@ export function getParticipantEntries(params) {
   const participantIdsWithConflicts: string[] = [];
   const mappedMatchUps: { [key: string]: HydratedMatchUp } = {};
   const matchUps: HydratedMatchUp[] = [];
-  const eventsPublishStatuses = {};
-  const derivedEventInfo: any = {};
-  const derivedDrawInfo: any = {};
+  const eventsPublishStatuses: EventsPublishStatuses = {};
+  const derivedEventInfo: DerivedEventInfo = {};
+  const derivedDrawInfo: DerivedDrawInfo = {};
 
   // RR group matchUp collection for tally-based finishing positions
   const rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] } = idRecord();
@@ -360,7 +422,7 @@ function processEvent({
   }
 }
 
-function getSeedingMap(assignments) {
+function getSeedingMap(assignments): SeedingMap | undefined {
   return assignments
     ? Object.assign(
         {},

@@ -2,7 +2,7 @@ import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension
 
 // constants and types
 import { MISSING_DRAW_DEFINITION, NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Tournament } from '@Types/tournamentTypes';
+import { DraftState, DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
 
 type GetDraftStateArgs = {
@@ -13,16 +13,20 @@ type GetDraftStateArgs = {
 export function getDraftState({ drawDefinition }: GetDraftStateArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
-  const draftState = firstClassOrExtension({ element: drawDefinition, attribute: 'draftState', name: DRAFT_STATE });
+  const draftState: DraftState | undefined = firstClassOrExtension({
+    element: drawDefinition,
+    attribute: 'draftState',
+    name: DRAFT_STATE,
+  });
   if (!draftState) return { error: NOT_FOUND, info: 'No draft found' };
 
   // compute summary stats
   const totalParticipants = draftState.tiers?.reduce(
-    (sum: number, tier: any) => sum + (tier.participantIds?.length ?? 0),
+    (sum: number, tier) => sum + (tier.participantIds?.length ?? 0),
     0,
   );
   const preferencesSubmitted = Object.keys(draftState.preferences ?? {}).length;
-  const tiersResolved = draftState.tiers?.filter((t: any) => t.resolved).length ?? 0;
+  const tiersResolved = draftState.tiers?.filter((t) => t.resolved).length ?? 0;
 
   return {
     draftState,

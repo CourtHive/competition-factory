@@ -3,7 +3,7 @@ import { UUID } from '@Tools/UUID';
 
 // constants
 import { MISSING_OFFICIAL_RECORD, EVAL_DRAFT } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -44,7 +44,7 @@ export function addEvaluation({
   documentReference,
   extensions,
 }: AddEvaluationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   evaluation?: OfficialEvaluation;
   evaluationId?: string;

@@ -1,5 +1,5 @@
 // Constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nowIso } from '@Tools/clock';
 import {
@@ -31,7 +31,7 @@ type ModifyEvaluationArgs = {
 };
 
 export function modifyEvaluation({ officialRecord, evaluationId, updates }: ModifyEvaluationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message?: string; evaluationId?: string; status?: EvaluationStatus };
   evaluation?: OfficialEvaluation;
   success?: boolean;

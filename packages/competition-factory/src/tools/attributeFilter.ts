@@ -1,4 +1,24 @@
-// NOTE: type really does need to be any!
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
+
+/**
+ * What a template leaves of `T`: every attribute may be removed (a key the template does not name, or an array element
+ * whose value a `[...]` template excludes), recursively through objects and arrays.
+ */
+export type FilteredAttributes<T> = T extends (infer E)[]
+  ? FilteredAttributes<E>[]
+  : T extends object
+    ? { [K in keyof T]?: FilteredAttributes<T[K]> }
+    : T;
+
+export type AttributeFilterArgs<T> = { source?: T; template?: AttributeFilterTemplate };
+
+/** A copy of `source` holding only the attributes `template` names; `source` itself without a template, `{}` for `null`. */
+export function attributeFilter<T>(params: AttributeFilterArgs<T>): FilteredAttributes<T>;
+// eslint-disable-next-line no-redeclare -- overload
+export function attributeFilter(params: null): Record<string, never>;
+// eslint-disable-next-line no-redeclare -- overload
+export function attributeFilter(params?: undefined): undefined;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function attributeFilter(params?: any): any {
   if (params === null) return {};
   const { source, template } = params ?? {};

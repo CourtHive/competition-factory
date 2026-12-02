@@ -4,7 +4,7 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   MISSING_OFFICIAL_RECORD,
@@ -40,7 +40,7 @@ type AssignOfficialArgs = ConflictEvaluationInputs & {
 };
 
 export function assignOfficial(params: AssignOfficialArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   assignment?: OfficialAssignment;
   assignmentId?: string;

@@ -45,7 +45,7 @@ export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }) 
         topic: AUDIT,
       });
     } else {
-      addTournamentTimeItem({ tournamentRecord, timeItem });
+      addTournamentTimeItem({ tournamentRecord: tournamentRecord as Tournament, timeItem });
     }
   }
 }

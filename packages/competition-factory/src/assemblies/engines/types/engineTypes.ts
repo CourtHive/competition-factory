@@ -631,5 +631,5 @@ export type FactoryEngineTyped = MethodSignatures &
      *
      *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinition', { drawId });
      */
-    explain(method: string, params?: Record<string, any>): Forge.ExplainResult;
+    explain(method: string, params?: Record<string, unknown>): Forge.ExplainResult;
   };

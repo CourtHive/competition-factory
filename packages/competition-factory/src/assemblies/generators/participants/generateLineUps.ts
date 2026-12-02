@@ -35,6 +35,13 @@ import {
   MISSING_TOURNAMENT_RECORD,
 } from '@Constants/errorConditionConstants';
 
+/** a PAIR participant generateLineUps would add, as `addParticipants` takes it */
+type PairToAdd = {
+  individualParticipantIds: string[];
+  participantRole: typeof COMPETITOR;
+  participantType: typeof PAIR;
+};
+
 type GenerateLineUpsArgs = {
   useDefaultEventRanking?: boolean;
   /** a player fills at most one SINGLES position: two singles collections get two different players. Doubles
@@ -53,7 +60,8 @@ type GenerateLineUpsArgs = {
 // by default if there are no scaleValues matching the scaleAccessor then participants will be assigned in the array order of [team].individidualParticipantIds
 export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
   lineUps?: { [key: string]: LineUp };
-  participantsToAdd?: any[];
+  /** the PAIR participants the line-ups need that the record lacks (no participantId yet) */
+  participantsToAdd?: PairToAdd[];
 } {
   let { tieFormat } = params;
   const {
@@ -187,14 +195,14 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
     lineUps[teamParticipant.participantId] = lineUp;
   }
 
-  const participantsToAdd: any[] = [];
+  const participantsToAdd: PairToAdd[] = [];
   for (const pairParticipantIds of participantIdPairs) {
     const { participant: existingPairParticipant } = getPairedParticipant({
       tournamentParticipants: participants,
       participantIds: pairParticipantIds,
     });
     if (!existingPairParticipant) {
-      const newPairParticipant = {
+      const newPairParticipant: PairToAdd = {
         individualParticipantIds: pairParticipantIds,
         participantRole: COMPETITOR,
         participantType: PAIR,
@@ -206,7 +214,7 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
   if (attach) {
     while (participantsToAdd.length) {
       addParticipant({
-        participant: participantsToAdd.pop(),
+        participant: participantsToAdd.pop()!, // the loop runs while the list holds one
         tournamentRecord,
       });
     }

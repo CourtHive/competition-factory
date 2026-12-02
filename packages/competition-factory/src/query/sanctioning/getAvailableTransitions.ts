@@ -1,5 +1,6 @@
 // Constants
 import { VALID_STATUS_TRANSITIONS, MISSING_SANCTIONING_RECORD } from '@Constants/sanctioningConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -10,7 +11,7 @@ type GetAvailableTransitionsArgs = {
 };
 
 export function getAvailableTransitions({ sanctioningRecord }: GetAvailableTransitionsArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   availableTransitions?: SanctioningStatus[];
 } {

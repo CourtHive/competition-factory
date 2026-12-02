@@ -1,6 +1,6 @@
 // Constants
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nowIso } from '@Tools/clock';
 
@@ -13,7 +13,7 @@ type AddEvaluationPolicyArgs = {
 };
 
 export function addEvaluationPolicy({ officialRecord, evaluationPolicy }: AddEvaluationPolicyArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   evaluationPolicy?: EvaluationPolicy;
   success?: boolean;

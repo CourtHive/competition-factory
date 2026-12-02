@@ -54,10 +54,11 @@ export function findParticipant({
     }
 
     if (participantAttributes?.participant) {
+      // a privacy template may remove attributes; the participant queries still emit a HydratedParticipant
       return attributeFilter({
         template: participantAttributes.participant,
         source: participant,
-      });
+      }) as HydratedParticipant;
     }
   }
 

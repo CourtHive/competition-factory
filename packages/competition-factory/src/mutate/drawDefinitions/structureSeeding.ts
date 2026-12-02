@@ -145,7 +145,8 @@ function scaledEntriesSeeding(params: EnteredSeedingArgs) {
     .forEach((scaledEntry, index) => {
       const seedNumber = index + 1;
       const { participantId, scaleValue } = scaledEntry;
-      const seedValue = seedAssignmentProfile?.[seedNumber] || scaleValue || seedNumber;
+      // an object scale value (no accessor) is passed through as it is (recorded; runtime unchanged)
+      const seedValue = (seedAssignmentProfile?.[seedNumber] || scaleValue || seedNumber) as number | string;
       assignSeed({
         provisionalPositioning,
         tournamentRecord,

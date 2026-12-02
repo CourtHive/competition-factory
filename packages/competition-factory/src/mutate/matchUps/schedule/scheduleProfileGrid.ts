@@ -181,7 +181,7 @@ export function scheduleProfileGrid(params: ScheduleProfileGridArgs) {
   // a profile that needs repair is refused before anything is written, the repaired profile offered
   if (result.modifications) return schedulingProfileRepairRefusal(result);
 
-  if (!result.schedulingProfile.length) return { ...SUCCESS };
+  if (!result.schedulingProfile!.length) return { ...SUCCESS };
 
   const { schedulingProfile = [] } = result;
 

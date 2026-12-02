@@ -4,18 +4,72 @@ import { difference, unique } from '@Tools/arrays';
 import { isConvertableInteger } from '@Tools/math';
 
 // constants and types
+import { CollectionValueProfile, TieFormat } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { TieFormat } from '@Types/tournamentTypes';
+
+/**
+ * A tieFormat as a JSON file (the catalogue's) holds it: the keys compared, with plain strings where the model has closed
+ * unions and the collection ids optional. A `TieFormat` is one.
+ */
+export type ComparableTieFormat = {
+  tieFormatName?: string;
+  collectionDefinitions: {
+    collectionId?: string;
+    collectionName?: string;
+    collectionOrder?: number;
+    matchUpType?: string;
+    matchUpFormat?: string;
+    matchUpCount?: number;
+    matchUpValue?: number;
+    collectionValue?: number;
+    setValue?: number;
+    scoreValue?: number;
+    collectionValueProfiles?: CollectionValueProfile[];
+    category?: { ageCategoryCode?: string };
+    gender?: string;
+    matchUpTypeOptions?: string[];
+  }[];
+  collectionGroups?: unknown[];
+};
 
 type CompareTieFormatsArgs = {
   considerations?: { collectionName?: boolean; collectionOrder?: boolean };
   ancestor: TieFormat;
-  descendant: any;
+  descendant: ComparableTieFormat;
 };
 
-export function compareTieFormats({ considerations = {}, descendant, ancestor }: CompareTieFormatsArgs) {
-  const descendantDifferences: any = {};
-  const ancestorDifferences: any = {};
+/** the value a set of collections carries, and the collections whose value is not given exactly one way */
+export type CollectionsValue = {
+  totalValue: number;
+  totalMatchUps: number;
+  invalidValues: { collectionId: string }[];
+  assignmentValues: { valueKey: string; value: number | number[] | CollectionValueProfile[] }[];
+};
+
+/** what one side of a comparison has that the other does not */
+export type TieFormatDifferences = {
+  collectionIds: string[];
+  collectionsValue: CollectionsValue;
+  groupsCount: number;
+};
+
+export function compareTieFormats({ considerations = {}, descendant, ancestor }: CompareTieFormatsArgs): {
+  matchUpFormatDifferences: string[];
+  matchUpCountDifference: number;
+  descendantDifferences: TieFormatDifferences;
+  ancestorDifferences: TieFormatDifferences;
+  orderDifference: boolean;
+  valueDifference: number;
+  nameDifference: boolean;
+  descendantDesc?: string;
+  ancestorDesc?: string;
+  success: boolean;
+  different: boolean;
+  /** the collections without exactly one value assignment, or 0 when there are none */
+  invalid: 0 | { collectionId: string }[];
+} {
+  const descendantDifferences = {} as TieFormatDifferences;
+  const ancestorDifferences = {} as TieFormatDifferences;
 
   const { matchUpFormats: descendantMatchUpFormats, tieFormatDesc: descendantDesc } = getTieFormatDesc(descendant);
 
@@ -42,7 +96,8 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   const descendantCollectionDefinitions = Object.assign(
     {},
     ...(descendant?.collectionDefinitions ?? []).map((collectionDefinition) => ({
-      [collectionDefinition.collectionId]: collectionDefinition,
+      // a definition with no collectionId is keyed 'undefined' (recorded; runtime unchanged)
+      [collectionDefinition.collectionId as string]: collectionDefinition,
     })),
   );
   const ancestorCollectionDefinitions = Object.assign(
@@ -121,7 +176,7 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   };
 }
 
-function getCollectionsValue(definitions) {
+function getCollectionsValue(definitions): CollectionsValue {
   const invalidValues: { collectionId: string }[] = [];
   const assignmentValues: { valueKey: string; value: number | number[] }[] = [];
   let totalMatchUps = 0;

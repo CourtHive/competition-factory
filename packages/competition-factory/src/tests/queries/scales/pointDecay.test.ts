@@ -1,6 +1,7 @@
 import { applyPointDecay, getDecayFactor } from '@Query/scales/applyPointDecay';
 import { generateRankingList } from '@Query/scales/generateRankingList';
 import type { AggregationRules } from '@Types/rankingTypes';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -73,7 +74,7 @@ describe('applyPointDecay', () => {
     expect(award.qualityWinPoints).toEqual(7.5);
     expect(award.bonusPoints).toEqual(3);
     expect(award.linePoints).toEqual(4.5);
-    expect(award.positionPoints + award.perWinPoints).toEqual(award.points);
+    expect(defined(award.positionPoints) + defined(award.perWinPoints)).toEqual(award.points);
   });
 
   it('does not mutate its input', () => {

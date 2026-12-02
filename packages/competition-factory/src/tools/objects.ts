@@ -62,7 +62,18 @@ export const hav = hasAttributeValues;
 /** isObject as a type guard, for callers that accept any input. */
 const isRecord = (value: unknown): value is { [key: string]: unknown } => isObject(value);
 
+/** `T` with each `undefined` value read as `null`, through objects and (unless shallow) arrays. */
+export type UndefinedToNull<T> = T extends undefined
+  ? null
+  : T extends (infer E)[]
+    ? UndefinedToNull<E>[]
+    : T extends object
+      ? { [K in keyof T]: UndefinedToNull<T[K]> }
+      : T;
+
 /** Any input is accepted: undefined becomes null, and a non-object is returned as it is. */
+export function undefinedToNull<T>(obj: T, shallow?: boolean): UndefinedToNull<T>;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function undefinedToNull(obj: unknown, shallow?: boolean) {
   if (obj === undefined) return null;
   if (!isRecord(obj)) return obj;

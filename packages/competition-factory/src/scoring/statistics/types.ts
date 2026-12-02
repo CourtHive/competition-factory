@@ -79,8 +79,8 @@ export interface PointWithMetadata {
   // Timestamp
   timestamp?: number;
 
-  // Additional metadata (extensible)
-  [key: string]: any;
+  // Additional metadata (extensible): narrow a key of your own before reading it
+  [key: string]: unknown;
 }
 
 /**

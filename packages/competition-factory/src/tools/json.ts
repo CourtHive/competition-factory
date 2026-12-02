@@ -125,8 +125,10 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
 
   const headerRow = flattened
     .reduce(
-      (aggregator, row) =>
-        Object.keys(row).every((key) => (!aggregator.includes(key) && aggregator.push(key)) || true) && aggregator,
+      // every() is always true (`|| true`): each reduction returns the aggregator; one line keeps the emitted JS as it was
+      // prettier-ignore
+      (aggregator: string[], row) =>
+        (Object.keys(row).every((key) => (!aggregator.includes(key) && aggregator.push(key)) || true) as true) && aggregator,
       [],
     )
     .filter((key) => !columnAccessors?.length || columnAccessors.includes(key));
@@ -148,7 +150,7 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
         (!config.sortOrder.includes(b) && -1);
 
   const tranformedHeaderRow = headerRow
-    .reduce((def, key) => {
+    .reduce((def: string[], key) => {
       const transform = accessorMap[key];
       if (transform) {
         if (!def.includes(transform)) def.push(transform);
@@ -228,15 +230,20 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
     : rows.join(rowJoiner);
 }
 
-export function flattenJSON(obj, keyJoiner: string = '.', path: string[] = []) {
+/** Each leaf of `obj` keyed by its joined path; `false` when `obj` is not an object. */
+export function flattenJSON(
+  obj: unknown,
+  keyJoiner: string = '.',
+  path: string[] = [],
+): Record<string, unknown> | false {
   return (
     typeof obj === 'object' &&
-    Object.keys(obj).reduce((result, key: string) => {
-      if (typeof obj[key] !== 'object') {
-        result[path.concat(key).join(keyJoiner)] = obj[key];
+    Object.keys(obj as object).reduce((result: Record<string, unknown>, key: string) => {
+      if (typeof (obj as Record<string, unknown>)[key] !== 'object') {
+        result[path.concat(key).join(keyJoiner)] = (obj as Record<string, unknown>)[key];
         return result;
       }
-      return Object.assign(result, flattenJSON(obj[key], keyJoiner, path.concat(key)));
+      return Object.assign(result, flattenJSON((obj as Record<string, unknown>)[key], keyJoiner, path.concat(key)));
     }, {})
   );
 }

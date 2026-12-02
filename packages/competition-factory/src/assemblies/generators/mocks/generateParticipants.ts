@@ -18,6 +18,8 @@ import defaultRatingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { RANKING, RATING, SCALE } from '@Constants/scaleConstants';
+import type { ParticipantRoleUnion } from '@Types/tournamentTypes';
+import type { GenerateParticipantsArgs } from '@Types/mocksTypes';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { HydratedParticipant } from '@Types/hydrated';
@@ -26,7 +28,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 /** Extra 2,000-draw rounds for a narrow rating band before drawing within the band itself. */
 const MAX_TOP_UP_ROUNDS = 25;
 
-export function generateParticipants(params): {
+export function generateParticipants(params: GenerateParticipantsArgs): {
   participants?: HydratedParticipant[];
   error?: ErrorType;
   info?: string;
@@ -77,7 +79,8 @@ export function generateParticipants(params): {
     random,
   } = params;
 
-  const participantRole = paramRole || COMPETITOR;
+  // the role is stored as given: a profile may name one outside the factory's vocabulary
+  const participantRole = (paramRole || COMPETITOR) as ParticipantRoleUnion;
 
   const doubles = participantType === PAIR || matchUpType === DOUBLES_MATCHUP;
   const team = participantType === TEAM || matchUpType === TEAM;
@@ -187,21 +190,27 @@ export function generateParticipants(params): {
     Object.keys(profile).flatMap((key) => generateRange(0, profile[key]).map(() => key));
 
   const cities =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (citiesProfile && valuesFromProfile(citiesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.cities ||
     cityMocks({
       count: citiesCount || individualParticipantsCount,
       participantsCount: individualParticipantsCount,
     }).cities;
   const states =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (statesProfile && valuesFromProfile(statesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.states ||
     stateMocks({
       count: statesCount || individualParticipantsCount,
       participantsCount: individualParticipantsCount,
     }).states;
   const postalCodes =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (postalCodesProfile && valuesFromProfile(postalCodesProfile)) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     addressProps?.postalCodes ||
     postalCodeMocks({
       count: postalCodesCount || individualParticipantsCount,
@@ -213,7 +222,8 @@ export function generateParticipants(params): {
   const isoMin = getMin(nationalityCodesCount);
   const isoList = isoMin
     ? shuffleArray(countryCodes, random).slice(0, nationalityCodesCount)
-    : (nationalityCodes && countryCodes.filter((isoCountry) => nationalityCodes.includes(isoCountry.iso))) ||
+    : // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
+      (nationalityCodes && countryCodes.filter((isoCountry) => nationalityCodes.includes(isoCountry.iso))) ||
       countryCodes;
 
   // the shuffled pool repeats the list once per value instance; only an entry per individual is read

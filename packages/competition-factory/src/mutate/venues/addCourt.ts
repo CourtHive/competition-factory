@@ -27,7 +27,8 @@ type AddCourtArgs = {
   disableNotice?: boolean;
   courtId?: string;
   venueId: string;
-  court?: any; // courtId may not yet be present
+  /** the court's attributes; its `courtId` may not yet be present */
+  court?: Partial<Court>;
 };
 export function addCourt({ tournamentRecord, disableNotice, venueId, courtId, court }: AddCourtArgs) {
   const { venue } = findVenue({ tournamentRecord, venueId });
@@ -151,7 +152,8 @@ export type AddCourtsArgs = {
   tournamentRecord: Tournament;
   courtNameRoot?: string;
   courtNames?: string[];
-  courtTimings?: any[];
+  /** per court, by index: the availability attributes (`startTime`, `endTime`, `bookings`, ...) each of `dates` takes */
+  courtTimings?: Partial<Availability>[];
   courtsCount?: number;
   courtIds?: string[];
   startTime?: string;

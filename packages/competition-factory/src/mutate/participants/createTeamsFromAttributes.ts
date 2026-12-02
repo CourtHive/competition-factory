@@ -9,10 +9,10 @@ import { UUID } from '@Tools/UUID';
 import { MISSING_TOURNAMENT_RECORD, NO_PARTICIPANTS_GENERATED } from '@Constants/errorConditionConstants';
 import { GROUPING_ATTRIBUTE } from '@Constants/extensionConstants';
 import { INDIVIDUAL, TEAM } from '@Constants/participantConstants';
+import { Participant, Tournament } from '@Types/tournamentTypes';
 import { ADD_PARTICIPANTS } from '@Constants/topicConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 
 /**
  *
@@ -108,7 +108,7 @@ export function createTeamsFromParticipantAttributes({
     .filter(Boolean);
 
   let participantsAdded = 0;
-  const newParticipants: any[] = [];
+  const newParticipants: Participant[] = [];
   Object.keys(teams).forEach((attributeValue) => {
     const participant = teams[attributeValue];
     const { participantId } = participant;

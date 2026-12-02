@@ -156,6 +156,14 @@ type RoundCandiateArgs = {
   valueObjects: { [key: string]: number };
 };
 
+/** one proposed round: its pairings by value, their total and the largest rating delta and value among them */
+export type DrawMaticCandidate = {
+  value: number;
+  participantIdPairings: { participantIds: string[]; value: number }[];
+  maxDelta: number;
+  maxDiff: number;
+};
+
 function roundCandidate({
   valueSortedPairings,
   stipulated = [],

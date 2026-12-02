@@ -90,7 +90,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       expect(result.bracketComplete).toBe(true);
       expect(result.participantResults).toBeDefined();
-      expect(Object.keys(result.participantResults)).toHaveLength(4);
+      expect(Object.keys(result.participantResults ?? {})).toHaveLength(4);
       expect(result.order).toBeDefined();
       expect(result.order).toHaveLength(4);
     });
@@ -112,7 +112,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       const result = tallyParticipantResults({ matchUps });
 
-      Object.values(result.participantResults).forEach((pr: any) => {
+      Object.values(result.participantResults ?? {}).forEach((pr: any) => {
         expect(pr.groupOrder).toBeDefined();
         expect(pr.rankOrder).toBeDefined();
       });
@@ -151,7 +151,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
       expect(result.participantResults).toBeDefined();
 
       // Should have provisionalOrder, not groupOrder
-      Object.values(result.participantResults).forEach((pr: any) => {
+      Object.values(result.participantResults ?? {}).forEach((pr: any) => {
         if (pr.matchUpsPlayed > 0) {
           expect(pr.provisionalOrder).toBeDefined();
           expect(pr.groupOrder).toBeUndefined();
@@ -212,7 +212,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       const result = tallyParticipantResults({ matchUps });
 
-      expect(Object.keys(result.participantResults).length).toBe(4);
+      expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
       expect(result.readableReport).toBe('');
     });
 
@@ -242,8 +242,8 @@ describe('Round Robin Tally - Extended Coverage', () => {
         pressureRating: true,
       });
 
-      expect(Object.keys(result.participantResults).length).toBe(4);
-      Object.values(result.participantResults).forEach((pr: any) => {
+      expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
+      Object.values(result.participantResults ?? {}).forEach((pr: any) => {
         expect(pr.pressureOrder).toBeDefined();
         expect(pr.pressureScores).toBeDefined();
       });
@@ -271,8 +271,8 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       const result = tallyParticipantResults({ matchUps });
 
-      expect(Object.keys(result.participantResults).length).toBe(4);
-      Object.values(result.participantResults).forEach((pr: any) => {
+      expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
+      Object.values(result.participantResults ?? {}).forEach((pr: any) => {
         expect(pr.pressureOrder).toBeUndefined();
       });
     });
@@ -306,7 +306,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       expect(result.participantResults).toBeDefined();
       // every participant played its three group matchUps, all tallied
-      const tallied = Object.values(result.participantResults).map((pr: any) => pr.matchUpsWon + pr.matchUpsLost);
+      const tallied = Object.values(result.participantResults ?? {}).map((pr: any) => pr.matchUpsWon + pr.matchUpsLost);
       expect(tallied).toEqual([3, 3, 3, 3]);
     });
 
@@ -337,7 +337,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
       });
 
       expect(result.bracketComplete).toBe(true);
-      expect(Object.keys(result.participantResults).length).toBe(4);
+      expect(Object.keys(result.participantResults ?? {}).length).toBe(4);
     });
 
     it('ignores perPlayer when bracket incomplete', () => {
@@ -400,7 +400,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
       const result = tallyParticipantResults({ matchUps });
 
       expect(result.bracketComplete).toBe(true);
-      expect(Object.keys(result.participantResults)).toHaveLength(3);
+      expect(Object.keys(result.participantResults ?? {})).toHaveLength(3);
       expect(result.order).toHaveLength(3);
     });
 
@@ -430,7 +430,7 @@ describe('Round Robin Tally - Extended Coverage', () => {
 
       expect(result.participantResults).toBeDefined();
       // Should only have results for actual participants, not BYE
-      expect(Object.keys(result.participantResults)).toHaveLength(3);
+      expect(Object.keys(result.participantResults ?? {})).toHaveLength(3);
     });
 
     // Policy definitions

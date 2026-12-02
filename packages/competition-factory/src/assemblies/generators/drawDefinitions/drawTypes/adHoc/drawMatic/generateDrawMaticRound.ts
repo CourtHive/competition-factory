@@ -33,6 +33,7 @@ import {
 
 // types
 import { DrawDefinition, MatchUp, Structure, EventTypeUnion, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawMaticCandidate } from './generateCandidate';
 import { ResultType, ScaleItem } from '@Types/factoryTypes';
 
 // this should be in policyDefinitions
@@ -85,7 +86,8 @@ export type DrawMaticRoundResult = {
   sourceRatingType?: string;
   candidatesCount?: number;
   outputScaleName?: string;
-  deltaCandidate?: any;
+  /** the candidate with the smallest largest delta, which `minimizeDelta` pairs by */
+  deltaCandidate?: DrawMaticCandidate;
   roundNumber?: number;
   matchUps?: MatchUp[];
   iterations?: number;

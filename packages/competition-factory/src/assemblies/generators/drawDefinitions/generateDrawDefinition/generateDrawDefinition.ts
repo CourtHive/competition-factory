@@ -4,6 +4,7 @@ import { resolveDrawCompositionOverrides } from '@Query/drawDefinition/getDrawCo
 import { remapDrawDefinitionMatchUpIds } from '@Mutate/drawDefinitions/remapDrawDefinitionMatchUpIds';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { checkDrawCompositionLimits } from '@Query/drawDefinition/checkDrawCompositionLimits';
+import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 import { getDrawFormat } from '@Generators/drawDefinitions/getDrawFormat';
 import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
@@ -23,9 +24,9 @@ import {
 // constants and types
 import { GenerateDrawDefinitionArgs, ResultType, WithPlayoffsArgs } from '@Types/factoryTypes';
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { LOSER, MAIN } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -61,12 +62,14 @@ export function generateDrawDefinition(
 function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): ResultType & {
   existingDrawDefinition?: boolean;
   drawDefinition?: DrawDefinition;
-  qualifyingConflicts?: any[];
-  positioningReports?: any[];
+  /** always empty: positioning reports its residual conflicts as counts, in `conflicts` */
+  qualifyingConflicts?: unknown[];
+  positioningReports?: StagePositioningReport[];
   structureId?: string;
   success?: boolean;
   error?: ErrorType;
-  conflicts?: any[];
+  /** always empty: positioning's residual conflicts are counts, which do not reach this result */
+  conflicts?: unknown[];
 } {
   const { voluntaryConsolation, withPlayoffs, targetMatchUpIds, tournamentRecord, event } = params;
   const stack = 'generateDrawDefinition';
@@ -276,8 +279,11 @@ function applyPlayoffsRecursive({
 }: {
   withPlayoffs: WithPlayoffsArgs;
   drawDefinition: DrawDefinition;
+  tournamentRecord: Tournament;
   structureId: string;
-  [key: string]: any;
+  idPrefix?: string;
+  isMock?: boolean;
+  event?: Event;
 }) {
   const { roundPlayoffs, ...playoffParams } = withPlayoffs;
 

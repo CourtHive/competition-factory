@@ -5,11 +5,12 @@ import { getMatchUpLocationIndex } from '@Acquire/locateMatchUp';
 import { getMatchUpId } from '@Functions/global/extractors';
 
 // constants and types
+import type { MatchUpContextIds, MatchUpScheduleDetail, MatchUpScheduleRequest } from '@Types/factoryTypes';
 import { ARRAY, INVALID, OF_TYPE, ONE_OF, TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
+import type { ScheduleItemsWarning } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { PARTIAL_COMMIT, SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
-import type { MatchUpContextIds, MatchUpScheduleDetail, MatchUpScheduleRequest } from '@Types/factoryTypes';
 
 type BulkScheduleMatchUpsArgs = {
   tournamentRecords: { [key: string]: Tournament };
@@ -60,7 +61,7 @@ export function bulkScheduleMatchUps(params: BulkScheduleMatchUpsArgs) {
   const notFoundMatchUpIds: string[] = [];
   const skippedMatchUpIds: string[] = [];
   const lockedMatchUpIds: string[] = [];
-  const warnings: any[] = [];
+  const warnings: ScheduleItemsWarning[] = [];
   let scheduled = 0;
 
   // B4: the documented detail is { matchUpId, schedule }. A detail without a tournamentId was filtered out of

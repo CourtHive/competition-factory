@@ -6,7 +6,7 @@ import { getParticipantMap } from './getParticipantMap';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // types
-import { ContextProfile, ParticipantMap, ParticipantsProfile, PolicyDefinitions } from '@Types/factoryTypes';
+import { ContextProfile, GroupInfo, ParticipantMap, ParticipantsProfile, PolicyDefinitions } from '@Types/factoryTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { Participant, Tournament } from '@Types/tournamentTypes';
 
@@ -42,7 +42,7 @@ export function hydrateParticipants({
 }: HydrateParticipantsArgs): {
   participants?: HydratedParticipant[];
   participantMap?: ParticipantMap;
-  groupInfo: any;
+  groupInfo?: GroupInfo;
 } {
   // `groupInfo` is the one thing here a policy CAN govern in place: it is built for the caller and
   // read by nothing inside the engine, so filtering it breaks no downstream assembly. Every surface
@@ -67,7 +67,7 @@ export function hydrateParticipants({
   if (participantsProfile?.withIOC || participantsProfile?.withISO2)
     participants.forEach((participant) => addNationalityCode({ participant, ...participantsProfile }));
 
-  let groupInfo;
+  let groupInfo: GroupInfo | undefined;
   if ((inContext || participantsProfile?.withGroupings) && participants?.length) {
     ({ participantsWithGroupings: participants, groupInfo } = addParticipantGroupings({
       participantsProfile,

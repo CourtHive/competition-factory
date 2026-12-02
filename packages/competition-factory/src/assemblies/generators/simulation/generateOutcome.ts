@@ -14,8 +14,10 @@ import { isExit } from '@Validators/isExit';
 
 // constants, fixtures and types
 import { INVALID_MATCHUP_FORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { MatchUpStatusUnion, Set as SetType } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Score, Set as SetType } from '@Types/tournamentTypes';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
+import type { GenerateOutcomeArgs } from '@Types/mocksTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import {
   COMPLETED,
   DEFAULTED,
@@ -162,6 +164,16 @@ function adjustAggregateForWinningSide({ maxSetScore, side1Total, side2Total, wi
  *
  * @returns {object} outcome - { score, winningSide, matchUpStatus }
  */
+/** a generated outcome, as `setMatchUpStatus` takes it; a double exit carries no winningSide */
+export type GeneratedOutcome = {
+  matchUpStatus: MatchUpStatusUnion;
+  winningSide?: number;
+  score: Score;
+};
+
+// the declared request and result; the body's helpers are untyped, so it keeps its own untyped parameter
+export function generateOutcome(params: GenerateOutcomeArgs): ResultType & { outcome?: GeneratedOutcome };
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function generateOutcome(params) {
   const { winningSide: paramWinningSide, defaultWithScorePercent: rawDefaultPercent = 2 } = params;
   const {

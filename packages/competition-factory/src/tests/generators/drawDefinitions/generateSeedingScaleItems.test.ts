@@ -231,7 +231,7 @@ describe('generateSeedingScaleItems', () => {
       scaleName: 'U18',
     });
 
-    const scaleItem = result?.scaleItemsWithParticipantIds?.[0].scaleItems[0];
+    const scaleItem = defined(result?.scaleItemsWithParticipantIds?.[0].scaleItems[0]);
 
     expect(scaleItem).toHaveProperty('scaleValue');
     expect(scaleItem).toHaveProperty('eventType');
@@ -258,7 +258,7 @@ describe('generateSeedingScaleItems', () => {
     });
     const afterTimestamp = Date.now();
 
-    const scaleDate = result?.scaleItemsWithParticipantIds?.[0].scaleItems[0].scaleDate;
+    const scaleDate = defined(result?.scaleItemsWithParticipantIds?.[0].scaleItems[0].scaleDate);
     expect(scaleDate).toBeDefined();
 
     // Verify it's a valid ISO string
@@ -289,7 +289,7 @@ describe('generateSeedingScaleItems', () => {
 
     const seededItems = result?.scaleItemsWithParticipantIds
       ?.filter((item) => item.scaleItems[0].scaleValue !== undefined)
-      ?.sort((a, b) => a.scaleItems[0].scaleValue - b.scaleItems[0].scaleValue);
+      ?.sort((a, b) => (a.scaleItems[0].scaleValue ?? 0) - (b.scaleItems[0].scaleValue ?? 0));
 
     expect(seededItems?.length).toEqual(8);
     seededItems?.forEach((item, index) => {

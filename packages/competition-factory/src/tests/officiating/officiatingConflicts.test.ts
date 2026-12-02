@@ -28,6 +28,7 @@ import {
 
 // types
 import type { OfficialRecord } from '@Types/officiatingTypes';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import type { Participant } from '@Types/tournamentTypes';
 
 const OFFICIAL_PERSON_ID = 'person-official';
@@ -59,7 +60,7 @@ function makeParticipant(overrides?: Partial<Participant>): Participant {
 
 /** A policy with every rule enabled, so a test can isolate one rule by the
  *  participants it supplies rather than by the policy. */
-const ALL_RULES_BLOCK = {
+const ALL_RULES_BLOCK: PolicyDefinitions = {
   [POLICY_TYPE_OFFICIATING_CONFLICT]: {
     policyName: 'TEST',
     conflictRules: {
@@ -251,7 +252,7 @@ describe('getOfficialConflicts', () => {
   });
 
   it('does not evaluate a rule the policy disables', () => {
-    const policyDefinitions = {
+    const policyDefinitions: PolicyDefinitions = {
       [POLICY_TYPE_OFFICIATING_CONFLICT]: {
         conflictRules: { [CONFLICT_SAME_PERSON]: { enabled: false, severity: CONFLICT_BLOCK } },
       },

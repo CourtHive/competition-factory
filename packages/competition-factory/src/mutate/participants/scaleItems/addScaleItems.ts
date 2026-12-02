@@ -12,11 +12,11 @@ import { planAppend, planFieldWrite } from '@Mutate/planCommit';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
+import { ScaleItem, ResultType, ScaleAttributes } from '@Types/factoryTypes';
 import { ADD_SCALE_ITEMS, AUDIT } from '@Constants/topicConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
-import { ScaleItem, ResultType } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SCALE } from '@Constants/scaleConstants';
@@ -93,7 +93,11 @@ type SetParticipantScaleItemsArgs = {
     scaleItems: ScaleItem[];
     participantId: string;
   }[];
-  context?: { [key: string]: any };
+  /**
+   * recorded as an ADD_SCALE_ITEMS time item on the event or draw named by its eventId / drawId (else the
+   * tournament), holding the other keys; `scaleAttributes.scaleType` becomes the item's subType
+   */
+  context?: { eventId?: string; drawId?: string; scaleAttributes?: Partial<ScaleAttributes>; [key: string]: unknown };
   tournamentRecord: Tournament;
   removePriorValues?: boolean;
   auditData?: object;

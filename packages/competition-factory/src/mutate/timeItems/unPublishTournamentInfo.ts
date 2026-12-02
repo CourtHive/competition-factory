@@ -15,7 +15,19 @@ import type { TournamentPublishState } from '@Types/viewTypes';
  * Withdraw a tournament's information publish. The tournament stays public if any other component —
  * a published event draw, the order of play, the participant list — is still published.
  */
-export function unPublishTournamentInfo(params) {
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
+
+type UnPublishTournamentInfoArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+};
+
+export function unPublishTournamentInfo(params: UnPublishTournamentInfoArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };

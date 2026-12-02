@@ -272,8 +272,8 @@ it('can advance players in Round Robin with Playoffs', () => {
       matchUps: structureMatchUps,
       matchUpFormat,
     });
-    Object.keys(participantResults).forEach((key) => {
-      const { groupOrder } = participantResults[key];
+    Object.keys(participantResults ?? {}).forEach((key) => {
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect([1, 2, 3, 4].includes(groupOrder)).toEqual(true);
@@ -469,11 +469,11 @@ it('can advance players in Round Robin with Playoffs with 5 per playoff structur
       matchUpFormat,
     });
 
-    const structureParticipantIds = Object.keys(participantResults);
+    const structureParticipantIds = Object.keys(participantResults ?? {});
     structureParticipantGroupings.push(structureParticipantIds);
 
     structureParticipantIds.forEach((key) => {
-      const { groupOrder } = participantResults[key];
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect([1, 2, 3, 4].includes(groupOrder)).toEqual(true);

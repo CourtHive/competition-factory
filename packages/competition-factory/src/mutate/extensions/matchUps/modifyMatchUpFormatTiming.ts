@@ -7,7 +7,9 @@ import { addExtension } from '@Mutate/extensions/addExtension';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants
+import type { SchedulingCategoryTimes, SchedulingRecoveryTimes, TournamentRecords } from '@Types/factoryTypes';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   EVENT_NOT_FOUND,
@@ -16,7 +18,21 @@ import {
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
 
-export function modifyMatchUpFormatTiming(params) {
+type ModifyMatchUpFormatTimingArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  /** only this tournament's record is written */
+  tournamentId?: string;
+  /** write the event's own timing rather than the tournament's */
+  eventId?: string;
+  matchUpFormat: string;
+  /** entries naming no category (`categoryNames` / `categoryTypes`) are dropped */
+  averageTimes?: SchedulingCategoryTimes[];
+  /** entries naming no category (`categoryNames` / `categoryTypes`) are dropped */
+  recoveryTimes?: SchedulingRecoveryTimes[];
+};
+
+export function modifyMatchUpFormatTiming(params: ModifyMatchUpFormatTimingArgs) {
   const { matchUpFormat, recoveryTimes, averageTimes, tournamentId, eventId } = params;
 
   const tournamentRecords =

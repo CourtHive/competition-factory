@@ -1,4 +1,5 @@
 import { transitionRecordStatus } from '@Functions/declaration/transitionRecordStatus';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 
 // constants and types
 import type { OfficialRecord, AssignmentStatus, OfficialAssignment } from '@Types/officiatingTypes';
@@ -23,7 +24,7 @@ export function transitionAssignmentStatus({
   toStatus,
   transitionedBy,
   reason,
-}: TransitionAssignmentStatusArgs): { error?: any; assignment?: OfficialAssignment; success?: boolean } {
+}: TransitionAssignmentStatusArgs): { error?: ErrorType; assignment?: OfficialAssignment; success?: boolean } {
   return transitionRecordStatus({
     record: officialRecord,
     collectionKey: 'assignments',

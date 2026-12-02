@@ -73,6 +73,14 @@ type ModifyCollectionDefinitionArgs = {
 
 // A tieFormat written to the event, or to event.tieFormats (where a draw's, structure's or matchUp's
 // shared tieFormat lives), modifies the event: announced with MODIFY_EVENT when it changed.
+/**
+ * One change a tieFormat edit made: a collection's new attributes (`{ collectionId, matchUpFormat }`), its removal from a
+ * collection group, its recalculated winCriteria or a reset choice of matchUpType; the new tieFormatName; or a note.
+ */
+export type TieFormatModification =
+  | string
+  | (Partial<CollectionDefinition> & { tieFormatName?: string; change?: string; resetMatchUpTypeChoice?: boolean });
+
 export function modifyCollectionDefinition(params: ModifyCollectionDefinitionArgs) {
   // a tieFormat edit on an event or draw that is not TEAM is refused, before anything is written
   const targetRefusal = nonTeamTieFormatTargetRefusal(params);
@@ -112,7 +120,7 @@ function modifyDefinition({
   setValue,
 }: ModifyCollectionDefinitionArgs): ResultType & {
   tieFormat?: TieFormat;
-  modifications?: any[];
+  modifications?: TieFormatModification[];
 } {
   const stack = 'modifyCollectionDefinition';
 
@@ -207,7 +215,7 @@ function modifyDefinition({
   });
   if (valueValidation?.error) return valueValidation;
 
-  const modifications: any[] = [];
+  const modifications: TieFormatModification[] = [];
   const valueModified = isValueModified({
     collectionValueProfiles,
     sourceCollectionDefinition,

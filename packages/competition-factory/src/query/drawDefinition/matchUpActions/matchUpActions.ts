@@ -89,7 +89,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   structureIsComplete?: boolean;
   isDoubleExit?: boolean;
   isByeMatchUp?: boolean;
-  validActions?: any[];
+  validActions?: MatchUpAction[];
 } {
   if (!params) return { error: INVALID_VALUES };
   let { drawDefinition, event } = params;

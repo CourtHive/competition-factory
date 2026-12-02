@@ -216,7 +216,7 @@ test('calculatePressureRatings via tallyParticipantResults with ELO-rated partic
   expect(result.participantResults).toBeDefined();
 
   // Verify pressure-related fields exist
-  Object.values(result.participantResults).forEach((pr: any) => {
+  Object.values(result.participantResults ?? {}).forEach((pr: any) => {
     expect(pr.pressureScores).toBeDefined();
     expect(Array.isArray(pr.pressureScores)).toBe(true);
     // pressureOrder is set by addPressureOrder when pressureRating is truthy
@@ -260,7 +260,7 @@ test('getParticipantResults with round robin includes all tally fields', () => {
   );
 
   // Verify all expected fields exist on each participant result
-  Object.values(participantResults).forEach((pr: any) => {
+  Object.values(participantResults ?? {}).forEach((pr: any) => {
     expect(pr.matchUpsWon).toBeDefined();
     expect(pr.matchUpsLost).toBeDefined();
     expect(pr.setsWon).toBeDefined();

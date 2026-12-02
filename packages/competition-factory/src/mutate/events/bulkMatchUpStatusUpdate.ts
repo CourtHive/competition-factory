@@ -39,7 +39,7 @@ const FORWARDED_OPTIONS = [
 ] as const;
 
 type ForwardedOptions = { [K in (typeof FORWARDED_OPTIONS)[number]]?: boolean };
-type BulkOutcome = ForwardedOptions & {
+export type BulkOutcome = ForwardedOptions & {
   matchUpFormat?: string;
   tournamentId: string;
   matchUpId: string;
@@ -52,11 +52,13 @@ type BulkOutcome = ForwardedOptions & {
   winningSide?: number;
   score?: Score;
 };
-type BulkParams = ForwardedOptions & {
+export type BulkParams = ForwardedOptions & {
   tournamentRecords?: { [key: string]: Tournament };
   policyDefinitions?: PolicyDefinitions;
   tournamentRecord?: Tournament;
   outcomes?: BulkOutcome[];
+  /** read by the engine, not here: restore the whole call when an outcome is refused */
+  rollbackOnError?: boolean;
 };
 
 /** what a bulk call returns for each outcome, in the order given: its committed result or its refusal */
@@ -79,9 +81,8 @@ export type BulkOutcomeResult = {
 /** what a bulk call returns: SUCCESS or its first refusal, with one result per outcome, and `committed` when one was written */
 export type BulkUpdateResult = ResultType & { results?: BulkOutcomeResult[]; committed?: boolean };
 
-// The public parameter stays untyped, as it has always been: a caller's outcome literal is never refused by its type
-// (`BulkParams` describes what is read)
-export function bulkMatchUpStatusUpdate(params): BulkUpdateResult {
+// 8.0.0: the parameter is typed by what is read; a malformed envelope or outcome is still refused at runtime
+export function bulkMatchUpStatusUpdate(params: BulkParams): BulkUpdateResult {
   // a malformed envelope refuses before any outcome is looked at
   if (!params?.outcomes) return { error: MISSING_VALUE };
   if (!Array.isArray(params.outcomes)) return { error: MISSING_VALUE, info: { outcomes: params.outcomes } };

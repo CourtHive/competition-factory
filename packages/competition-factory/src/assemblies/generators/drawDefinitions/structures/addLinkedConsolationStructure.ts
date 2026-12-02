@@ -8,6 +8,7 @@ import { constantToString } from '@Tools/strings';
 
 // constants
 import { CONSOLATION, LOSER, MAIN, AD_HOC, TOP_DOWN } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_VALUES,
@@ -16,7 +17,6 @@ import {
   UNRECOGNIZED_DRAW_TYPE,
 } from '@Constants/errorConditionConstants';
 import type { ResultType } from '@Types/factoryTypes';
-import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 
 type LoserLinkDefinition = {
   sourceRoundNumber: number;
@@ -125,7 +125,7 @@ export function addLinkedConsolationStructure({
   const consolationStructure = result.structures?.[0];
   if (!consolationStructure) return { error: UNRECOGNIZED_DRAW_TYPE };
 
-  const drawLinks = linkDefs.map((linkDef) => ({
+  const drawLinks: DrawLink[] = linkDefs.map((linkDef) => ({
     linkType: LOSER,
     source: {
       roundNumber: linkDef.sourceRoundNumber,

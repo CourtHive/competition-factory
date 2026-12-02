@@ -7,6 +7,7 @@ import { validTimeValue } from '@Tools/dateTime';
 
 // constants and types
 import { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   DRAW_DEFINITION_NOT_FOUND,
@@ -19,6 +20,23 @@ import {
 } from '@Constants/errorConditionConstants';
 
 type Resolved = { drawDefinition: DrawDefinition; matchUp: MatchUp; error?: undefined } | { error: ErrorType };
+/** a matchUp in the reordered list: its ids and its current schedule */
+type UpcomingMatchUpContext = {
+  tournamentId: string;
+  drawId: string;
+  matchUpId: string;
+  schedule?: { scheduledTime?: string };
+};
+
+type ReorderUpcomingMatchUpsArgs = {
+  tournamentRecords: TournamentRecords;
+  /** the time-ordered matchUps to rotate */
+  matchUpsContextIds?: UpcomingMatchUpContext[];
+  /** the first moves to last (default: the last moves to first) */
+  firstToLast?: boolean;
+  overrideScheduleLock?: boolean;
+};
+
 type Assignment = { drawDefinition: DrawDefinition; matchUp: MatchUp; matchUpId: string; scheduledTime?: string };
 
 /**
@@ -30,7 +48,7 @@ type Assignment = { drawDefinition: DrawDefinition; matchUp: MatchUp; matchUpId:
  * Only `scheduledTime` moves. The list is ordered by time, not by a court's order of play, and may span courts,
  * so `courtOrder` (a row on one court's grid) is deliberately left where it is.
  */
-export function reorderUpcomingMatchUps(params) {
+export function reorderUpcomingMatchUps(params: ReorderUpcomingMatchUpsArgs) {
   const stack = 'reorderUpcomingMatchUps';
   const { tournamentRecords } = params;
   if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)

@@ -6,10 +6,10 @@ import { findExtension } from '@Helpers/extensions/findExtension';
 
 // constants and types
 import { INVALID, MATCHUP_FORMAT, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
+import { ResultType, SchedulingCategoryTimes, SchedulingRecoveryTimes } from '@Types/factoryTypes';
+import { Event, Tournament, TournamentScheduleTiming } from '@Types/tournamentTypes';
 import { UNRECOGNIZED_MATCHUP_FORMAT } from '@Constants/errorConditionConstants';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
-import { Event, Tournament, TournamentScheduleTiming } from '@Types/tournamentTypes';
-import { ResultType } from '@Types/factoryTypes';
 
 type GetModifiedMatchUpFormatTimingArgs = {
   tournamentRecord: Tournament;
@@ -19,8 +19,8 @@ type GetModifiedMatchUpFormatTimingArgs = {
 
 export function getModifiedMatchUpFormatTiming(params: GetModifiedMatchUpFormatTimingArgs): ResultType & {
   matchUpFormat?: string;
-  recoveryTimes?: any[];
-  averageTimes?: any[];
+  recoveryTimes?: SchedulingRecoveryTimes[];
+  averageTimes?: SchedulingCategoryTimes[];
 } {
   const paramCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true },

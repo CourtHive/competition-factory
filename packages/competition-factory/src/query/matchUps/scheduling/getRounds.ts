@@ -8,9 +8,9 @@ import { extractDate } from '@Tools/dateTime';
 import { chunkArray } from '@Tools/arrays';
 
 // constants and types
+import { EventTypeUnion, ScheduleProfileDate, Tournament } from '@Types/tournamentTypes';
+import { MatchUpFilters, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { MatchUpFilters } from '@Types/factoryTypes';
-import { Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
   INVALID_TOURNAMENT_RECORD,
@@ -18,17 +18,59 @@ import {
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
 
+/**
+ * A round of play as `getRounds` returns it: what identifies it, its matchUps' profile and its timing. Keys passed in
+ * `context` are copied onto every round and are the caller's own: read them through a type of your own.
+ */
+export type ScheduleRound = {
+  /** with `withRoundId`: tournamentId|eventId|drawId|structureId|roundNumber */
+  id?: string;
+  tournamentId?: string;
+  eventId?: string;
+  drawId?: string;
+  /** a round robin's container structure */
+  structureId?: string;
+  roundNumber?: number;
+  roundOffset?: number;
+  stageSequence?: number;
+  matchUpType?: EventTypeUnion;
+  eventName?: string;
+  drawName?: string;
+  structureName?: string;
+  roundName?: string;
+  /** the profiled segment count of a split round */
+  segmentsCount?: number;
+  /** a split round's segment (`withSplitRounds`, or a segmented profile round) */
+  roundSegment?: { segmentsCount: number; segmentNumber: number };
+  /** the round's matchUps; a segment's own */
+  matchUps?: HydratedMatchUp[];
+  /** the days the event plays, when its own dates narrow the tournament's */
+  playingDates?: string[];
+  /** the finishing positions the round's winners reach, as a range string */
+  winnerFinishingPositionRange?: string;
+  minFinishingSum?: number;
+  matchUpsCount?: number;
+  unscheduledCount?: number;
+  incompleteCount?: number;
+  byeCount?: number;
+  isScheduled?: boolean;
+  isComplete?: boolean;
+  /** the minutes the round's matchUps take, by format timing */
+  roundTiming?: { roundMinutes: number };
+};
+
 type GetRoundsArgs = {
   tournamentRecords?: { [key: string]: Tournament };
   excludeScheduleDateProfileRounds?: string;
   inContextMatchUps?: HydratedMatchUp[];
   excludeScheduledRounds?: boolean;
   excludeCompletedRounds?: boolean;
-  context?: { [key: string]: any };
+  /** copied onto every round */
+  context?: Record<string, unknown>;
   matchUpFilters?: MatchUpFilters;
   tournamentRecord?: Tournament;
   withSplitRounds?: boolean;
-  schedulingProfile?: any;
+  schedulingProfile?: ScheduleProfileDate[];
   scheduleDate?: string;
   withRoundId?: boolean;
   venueId?: string;
@@ -48,7 +90,13 @@ export function getRounds({
   withRoundId,
   venueId,
   context,
-}: GetRoundsArgs) {
+}: GetRoundsArgs): ResultType & {
+  rounds?: ScheduleRound[];
+  /** the rounds the exclusions removed */
+  excludedRounds?: ScheduleRound[];
+  /** the value given, on a refusal */
+  inContextMatchUps?: HydratedMatchUp[];
+} {
   if (inContextMatchUps && !Array.isArray(inContextMatchUps || typeof inContextMatchUps[0] !== 'object')) {
     return { error: INVALID_VALUES, inContextMatchUps };
   }
@@ -96,7 +144,8 @@ export function getRounds({
 
   const profileRoundsMap =
     excludeScheduleDateProfileRounds &&
-    Object.assign({}, ...profileRounds.map((profile) => ({ [profile.id]: profile })));
+    // a refused profile (getProfileRounds' error) leaves no profileRounds, and this throws (recorded)
+    Object.assign({}, ...profileRounds!.map((profile) => ({ [profile.id]: profile })));
 
   const consideredMatchUps =
     inContextMatchUps ??

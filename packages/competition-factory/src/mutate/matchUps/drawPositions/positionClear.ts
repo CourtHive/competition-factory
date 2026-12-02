@@ -87,7 +87,7 @@ export function collectReducedExits<T>(removal: () => T): { result: T; reduced: 
   }
 }
 
-type ClearDrawPositionArgs = {
+export type ClearDrawPositionArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;

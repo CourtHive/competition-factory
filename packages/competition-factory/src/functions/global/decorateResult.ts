@@ -1,3 +1,4 @@
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { definedAttributes } from '@Tools/definedAttributes';
 
 // constants and types
@@ -7,7 +8,7 @@ import { ResultType } from '@Types/factoryTypes';
 type DecorateResultArgs = {
   context?: { [key: string]: any };
   stack?: string | string[];
-  error?: any;
+  error?: ErrorType;
   result: any;
   info?: any;
 };

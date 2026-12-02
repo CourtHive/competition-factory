@@ -81,7 +81,8 @@ export function calculateMatchStatistics(
  * );
  * ```
  */
-export function enrichPointHistory(rawPoints: any[]): PointWithMetadata[] {
+/** each raw point is a point as recorded (`{ code: 'A' }`, `{ winner, server, ... }`); context fills what it did not record */
+export function enrichPointHistory(rawPoints: Partial<PointWithMetadata>[]): PointWithMetadata[] {
   if (!rawPoints) return [];
   const enriched: PointWithMetadata[] = [];
 

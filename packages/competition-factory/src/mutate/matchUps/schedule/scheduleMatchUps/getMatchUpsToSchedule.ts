@@ -20,10 +20,13 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 type MatchUpsToScheduleMap = {
   matchUpMap: { [tournamentId: string]: { [drawId: string]: (HydratedMatchUp | undefined)[] } };
 };
+/** by tournamentId and drawId, the matchUps to schedule */
+type MatchUpMap = { [tournamentId: string]: { [drawId: string]: HydratedMatchUp[] } };
 
 type GetMatchUpsToScheduleArgs = {
   matchUpScheduleTimes?: { [key: string]: string };
-  matchUpNotBeforeTimes?: { [key: string]: any };
+  /** by matchUpId, the earliest time it may start; updated for the matchUps to schedule */
+  matchUpNotBeforeTimes?: { [matchUpId: string]: string };
   dateScheduledMatchUpIds?: string[];
   orderedMatchUpIds?: string[];
   clearDate?: boolean;
@@ -31,9 +34,10 @@ type GetMatchUpsToScheduleArgs = {
 };
 
 export function getMatchUpsToSchedule(params: GetMatchUpsToScheduleArgs): {
-  matchUpsToSchedule?: any[];
+  matchUpsToSchedule?: HydratedMatchUp[];
   error?: ErrorType;
-  matchUpMap?: any;
+  /** by tournamentId and drawId, the matchUps to schedule; empty without matchUpNotBeforeTimes */
+  matchUpMap?: MatchUpMap;
 } {
   const paramsCheck = checkRequiredParameters(params, [{ [MATCHUPS]: true }]);
   if (paramsCheck.error) return paramsCheck;
@@ -102,5 +106,6 @@ export function getMatchUpsToSchedule(params: GetMatchUpsToScheduleArgs): {
       ).matchUpMap
     : {};
 
-  return { matchUpsToSchedule, matchUpMap };
+  // every matchUp listed is one found in matchUps (filter(Boolean))
+  return { matchUpsToSchedule, matchUpMap } as { matchUpsToSchedule: HydratedMatchUp[]; matchUpMap: MatchUpMap };
 }

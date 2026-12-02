@@ -72,9 +72,9 @@ export function initializeDraft({
 
   // find unassigned positions — these are the positions available for preference nomination
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
-  const unassignedPositions = positionAssignments
-    ?.filter((a: any) => !a.participantId && !a.bye && !a.qualifier)
-    .map((a: any) => a.drawPosition);
+  const unassignedPositions: number[] | undefined = positionAssignments
+    ?.filter((a) => !a.participantId && !a.bye && !a.qualifier)
+    .map((a) => a.drawPosition);
 
   if (!unassignedPositions?.length) return { error: NO_VALID_ATTRIBUTES };
 
