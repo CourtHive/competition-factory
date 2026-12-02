@@ -9,6 +9,7 @@ import { retiredOfficiatingRoutes, retiredSanctioningRoutes } from './retiredSpe
 import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethods.ts';
 import { participantRetirements } from './participantGovernor/retiredMethods.ts';
 import { scoreRetirements } from './scoreGovernor/retiredMethods.ts';
+import { publishingRetirements } from './publishingGovernor/retiredMethods.ts';
 import { matchUpRetirements } from './matchUpGovernor/retiredMethods.ts';
 import { retiredQueryMethods } from './queryGovernor/retiredMethods.ts';
 import { entryRetirements } from './entriesGovernor/retiredMethods.ts';
@@ -40,7 +41,10 @@ export const participantGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods
   participantRetirements,
 );
 export const policyGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.policyGovernor);
-export const publishingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.publishingGovernor);
+export const publishingGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
+  namespaces.publishingGovernor,
+  publishingRetirements,
+);
 export const queryGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.queryGovernor,
   retiredQueryMethods,

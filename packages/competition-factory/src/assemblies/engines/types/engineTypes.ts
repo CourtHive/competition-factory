@@ -379,7 +379,9 @@ type RemovedEngineMethodNames =
   | 'stringifyMatchUpFormat'
   | 'toStatObjects'
   | 'validateMatchUpScore'
-  | 'validateSetScore';
+  | 'validateSetScore'
+  | 'getRoundVisibilityState'
+  | 'isEmbargoed';
 
 export type FactoryEngineTyped = MethodSignatures &
   SyncEngineSetup &
@@ -588,6 +590,10 @@ export type FactoryEngineTyped = MethodSignatures &
     validateMatchUpScore(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.scoring.validateSetScore`. Returns `METHOD_REMOVED`. */
     validateSetScore(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.publishing.getRoundVisibilityState`. Returns `METHOD_REMOVED`. */
+    getRoundVisibilityState(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Use `tools.publishing.isEmbargoed`. Returns `METHOD_REMOVED`. */
+    isEmbargoed(...removed: unknown[]): MethodRemovedResult;
 
     /**
      * Developer-JOY unwrap query facade — see `src/forge/q.ts`.

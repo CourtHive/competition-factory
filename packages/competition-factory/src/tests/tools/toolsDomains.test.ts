@@ -199,10 +199,7 @@ describe('tools.scoring', () => {
 });
 
 const DOMAINS = {
-  publishing: {
-    governor: 'publishingGovernor',
-    names: ['getRoundVisibilityState', 'isEmbargoed'],
-  },
+  publishing: { governor: 'publishingGovernor', names: [] },
   entries: { governor: 'entriesGovernor', names: [] },
   draws: { governor: 'drawsGovernor', names: ['isAdHocType', 'isLadder'] },
   matchUps: { governor: 'matchUpGovernor', names: [] },
@@ -217,7 +214,7 @@ const extraTools: Record<string, string[]> = {
     'validMatchUp',
     'validMatchUps',
   ],
-  publishing: ['isVisiblyPublished'],
+  publishing: ['getRoundVisibilityState', 'isEmbargoed', 'isVisiblyPublished'],
   draws: ['getDrawTypeCoercion', 'validatePlayoffGroups'],
 };
 

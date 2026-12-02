@@ -152,6 +152,9 @@ const toolsHomeOf = (method: string) =>
   ({ parseMatchUpFormat: tools.formats.parse, stringifyMatchUpFormat: tools.formats.stringify })[method] ??
   tools.scoring[method];
 
+// publishing predicates that left publishingGovernor and queryGovernor at 8.0.0: tools.publishing, taking asOf
+const positionalPublishingMethods = ['getRoundVisibilityState', 'isEmbargoed'] as const;
+
 // the rest of the retired matchUpFormat governor: positional functions, on tools.formats alone
 const retiredFormatMethods = ['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const;
 
@@ -193,6 +196,7 @@ const retiredEventQueries = ['getEligibleEvents', 'getEventCompleteness'] as con
 const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const;
 const scopedGovernorMethods = [
   ...positionalScoreMethods,
+  ...positionalPublishingMethods,
   ...retiredMatchUpMethods,
   ...retiredParticipantMethods,
   ...retiredEntryMethods,
@@ -292,6 +296,27 @@ describe('the sync engine', () => {
     expect(Array.isArray(scoring.getEpisodes(matchUp))).toBe(true);
     const statistics = scoring.calculateMatchStatistics(matchUp, matchUp.history.points);
     expect(Array.isArray(scoring.toStatObjects(statistics))).toBe(true);
+  });
+
+  it.each(positionalPublishingMethods)('refuses the publishing predicate %s; tools.publishing answers it', (method) => {
+    const { unchanged } = loaded();
+    const detail = { published: true, embargo: '2026-11-07T12:00:00.000Z' };
+    expect(tournamentEngine[method](detail, '2026-11-07T11:00:00.000Z')).toMatchObject(removal(method));
+    expect(unchanged()).toBe(true);
+    for (const receiver of [
+      governors.publishingGovernor,
+      governors.publishingGovernor.query,
+      governors.queryGovernor,
+    ]) {
+      expect(receiver).not.toHaveProperty(method);
+    }
+    expect(tools.publishing.isEmbargoed(detail, '2026-11-07T11:00:00.000Z')).toBe(true);
+    expect(tools.publishing.isEmbargoed(detail, '2026-11-07T13:00:00.000Z')).toBe(false);
+    const structureDetail = { scheduledRounds: { 2: { embargo: detail.embargo } } };
+    const matchUps = [{ roundNumber: 1 }, { roundNumber: 2 }];
+    expect(tools.publishing.getRoundVisibilityState(structureDetail, matchUps, '2026-11-07T11:00:00.000Z')).toEqual({
+      2: { embargoed: true },
+    });
   });
 
   it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
@@ -456,6 +481,8 @@ describe('a manually assembled engine', () => {
     { label: 'score query', namespace: governors.scoreGovernor.query, methods: positionalScoreQueries },
     { label: 'score mutate', namespace: governors.scoreGovernor.mutate, methods: positionalScoreMutations },
     { label: 'score helpers', namespace: governors.scoreGovernor.helpers, methods: positionalScoreHelpers },
+    { label: 'publishing', namespace: governors.publishingGovernor, methods: positionalPublishingMethods },
+    { label: 'publishing query', namespace: governors.publishingGovernor.query, methods: positionalPublishingMethods },
     { label: 'match-up', namespace: governors.matchUpGovernor, methods: retiredMatchUpMethods },
     { label: 'participant query', namespace: governors.participantGovernor.query, methods: retiredParticipantMethods },
     { label: 'entry query', namespace: governors.entriesGovernor.query, methods: retiredEntryMethods },
@@ -466,7 +493,13 @@ describe('a manually assembled engine', () => {
     {
       label: 'query governor',
       namespace: governors.queryGovernor,
-      methods: [...retiredMatchUpMethods, ...retiredParticipantMethods, ...retiredEntryMethods, ...retiredEventQueries],
+      methods: [
+        ...retiredMatchUpMethods,
+        ...retiredParticipantMethods,
+        ...retiredEntryMethods,
+        ...retiredEventQueries,
+        ...positionalPublishingMethods,
+      ],
     },
   ])(
     'keeps the retired names of the selected $label namespace, including object-spread imports',

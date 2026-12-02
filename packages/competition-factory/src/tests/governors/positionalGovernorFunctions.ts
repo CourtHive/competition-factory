@@ -13,8 +13,6 @@
 export const POSITIONAL_GOVERNOR_FUNCTIONS = {
   /** already exported from the standalone `availability` namespace; leave the engines at 8.0.0 */
   availability: ['calculateCapacityStats', 'courtKey', 'formatConflicts', 'getHighestSeverity', 'resolveStatus'],
-  /** `tools.publishing`: predicates over a publish detail the caller holds, each taking `asOf` */
-  publishing: ['getRoundVisibilityState', 'isEmbargoed'],
   /** `tools.draws`: draw-type predicates */
   draws: ['isAdHocType', 'isLadder'],
 } as const satisfies Record<string, readonly string[]>;

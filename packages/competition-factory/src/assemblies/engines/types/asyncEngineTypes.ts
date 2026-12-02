@@ -224,6 +224,10 @@ export interface AsyncEngineSetup
   validateMatchUpScore(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.scoring.validateSetScore`. Returns `METHOD_REMOVED`. */
   validateSetScore(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.publishing.getRoundVisibilityState`. Returns `METHOD_REMOVED`. */
+  getRoundVisibilityState(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.publishing.isEmbargoed`. Returns `METHOD_REMOVED`. */
+  isEmbargoed(...removed: unknown[]): MethodRemovedResult;
 }
 
 type GovernorNames = Exclude<FactoryEngineMethod, AsyncEngineDirectMethod | 'execute' | 'executionQueue'>;
