@@ -1,4 +1,5 @@
 import { getParticipantReachability, ParticipantReachability } from '../scheduleMatchUps/getParticipantReachability';
+import { getMatchUpDependencies, type ResolvedMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { drawDefaultPeriodLengthResolver, statedPeriodLength } from '@Query/scheduling/defaultPeriodLength';
 import { timedMatchUpMinutes } from '@Mutate/matchUps/schedule/schedulers/processAlreadyScheduledMatchUps';
 import { EventBookingTimings, getEventBookingTimings } from '@Query/scheduling/generateBookings';
@@ -9,7 +10,6 @@ import { getContainedStructures } from '@Query/drawDefinition/getContainedStruct
 import { eventDateResolver, EventDateReason } from '@Query/events/eventPlaysOnDate';
 import { allCompetitionMatchUps } from '@Query/matchUps/getAllCompetitionMatchUps';
 import { getPersonRequests } from '@Query/matchUps/scheduling/getPersonRequests';
-import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { getMatchUpDailyLimits } from '@Query/extensions/getMatchUpDailyLimits';
 import { getSchedulingProfile } from '@Query/scheduling/getSchedulingProfile';
 import { findMatchUpFormatTiming } from '@Acquire/findMatchUpFormatTiming';
@@ -95,7 +95,7 @@ export type DatePlan = { scheduleDate: string; venues: VenuePlan[] };
  * `reachability.upstream`, a Set per matchUp on the day-load hot path; `viewCodec.ts` carries it as an array.
  */
 export type PlanningView = {
-  matchUpDependencies: ReturnType<typeof getMatchUpDependencies>['matchUpDependencies'];
+  matchUpDependencies: ResolvedMatchUpDependencies;
   dailyLimitOverrides: ReturnType<typeof getMatchUpDailyLimits>['dailyLimitOverrides'];
   matchUpDailyLimits: ReturnType<typeof getMatchUpDailyLimits>['matchUpDailyLimits'];
   personRequests: ReturnType<typeof getPersonRequests>['personRequests'];
@@ -270,11 +270,12 @@ export function buildSchedulingView({
       nextMatchUps: true,
       tournamentRecords,
     }).matchUps ?? [];
+  // given its matchUps, getMatchUpDependencies does not refuse: the graph is present
   const { matchUpDependencies } = getMatchUpDependencies({
     includeParticipantDependencies: true,
     matchUps: hydrated,
     tournamentRecords,
-  });
+  }) as { matchUpDependencies: ResolvedMatchUpDependencies };
   const reachability = getParticipantReachability({ matchUpDependencies, matchUps: hydrated });
   const containedStructures: Record<string, string[]> = Object.assign(
     {},

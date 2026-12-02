@@ -17,6 +17,7 @@ import { PUBLISH_EVENT } from '@Constants/topicConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isValidEmbargoDate } from '@Tools/dateTime';
+import type { EventData } from '@Types/viewTypes';
 
 export type PublishEventArgs = {
   includePositionAssignments?: boolean; // include positionAssignments in eventData
@@ -36,7 +37,7 @@ export type PublishEventArgs = {
   drawIdsToAdd?: string[];
 };
 
-export function publishEvent(params: PublishEventArgs): ResultType & { eventData?: any } {
+export function publishEvent(params: PublishEventArgs): ResultType & { eventData?: EventData } {
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true, [EVENT]: true },
     { eventDataParams: false, [OF_TYPE]: OBJECT },

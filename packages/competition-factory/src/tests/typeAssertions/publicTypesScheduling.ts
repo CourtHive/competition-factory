@@ -3,14 +3,25 @@ import type { EventMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTi
 import type { SchedulingProfileIssue } from '@Query/matchUps/scheduling/getSchedulingProfileIssues';
 import type { VirtualCourt, VirtualCourtBooking } from '@Helpers/scheduling/generateVirtualCourts';
 import type { ScheduleItemsWarning } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
+import type { ResolvedMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import type { ProfileRoundReference } from '@Query/matchUps/scheduling/getProfileRounds';
+import type { ParticipantSchedule } from '@Query/participants/getParticipantSchedules';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
-import type { ScheduleRow, TournamentPublishState } from '@Types/viewTypes';
 import type { ScheduleRound } from '@Query/matchUps/scheduling/getRounds';
+import type { getPublishState } from '@Query/publishing/getPublishState';
 import type { CourtGridRow } from '@Helpers/scheduling/courtGridRows';
 import type { VenueReport } from '@Query/venues/venuesReport';
 import type { DailyLimits } from '@Types/dailyLimitTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type {
+  CompetitionPublishState,
+  DrawPublishState,
+  EventData,
+  EventPublishStateEntry,
+  PublishState,
+  ScheduleRow,
+  TournamentPublishState,
+} from '@Types/viewTypes';
 import type {
   EventPublishStatus,
   SchedulingCategoryTimes,
@@ -21,6 +32,7 @@ import type {
   Availability,
   Booking,
   Court,
+  Event,
   HydratedMatchUpSchedule,
   ScheduleProfileDate,
   ScheduleProfileRound,
@@ -103,3 +115,24 @@ export type PublishingTypes = [
   Assert<Equal<ReturnType<FactoryEngineTyped['getEventPublishStatus']>, EventPublishStatus | undefined>>,
   Assert<Equal<TournamentPublishState['language'], string | undefined>>,
 ];
+
+// 8.0.0: the publish state by what is asked, the published event data, participant schedules and the dependency graph
+export type PublishStateTypes = [
+  Assert<Equal<Payload<'getPublishState', 'publishState'>, PublishState>>,
+  Assert<Equal<Payload<'publishEvent', 'eventData'>, EventData>>,
+  Assert<Equal<Payload<'getParticipantSchedules', 'participantSchedules'>, ParticipantSchedule[]>>,
+  Assert<Equal<Payload<'getMatchUpDependencies', 'matchUpDependencies'>, ResolvedMatchUpDependencies>>,
+];
+
+/** Uncalled: tsc checks that each form of the call selects its state. */
+export function publishStateCompileChecks(event: Event) {
+  const competition: CompetitionPublishState | undefined = getPublishStateOf({}).publishState;
+  const eventState: EventPublishStateEntry | undefined = getPublishStateOf({ event }).publishState;
+  const drawState: DrawPublishState | undefined = getPublishStateOf({ event, drawId: 'd1' }).publishState;
+  const byEvent: { [eventId: string]: EventPublishStateEntry } | undefined = getPublishStateOf({
+    eventIds: ['e1'],
+  }).publishState;
+  const tournament: TournamentPublishState | undefined = competition?.tournament;
+  return { eventState, drawState, byEvent, tournament };
+}
+declare const getPublishStateOf: typeof getPublishState;

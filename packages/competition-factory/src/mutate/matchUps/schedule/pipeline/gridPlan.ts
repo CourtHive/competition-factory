@@ -155,7 +155,7 @@ export function buildGridDateView({
     includeParticipantDependencies: true,
     competitionMatchUps,
     tournamentRecords,
-  }).matchUpDependencies;
+  }).matchUpDependencies!; // given its matchUps, getMatchUpDependencies does not refuse
 
   // Participants certain and potential for each matchUp come from the reachability model (see participantDayLoad).
   const reachability = getParticipantReachability({

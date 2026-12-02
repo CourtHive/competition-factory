@@ -19,6 +19,18 @@ import { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 
+/** MatchUpDependencies as getMatchUpDependencies builds them: every list present */
+export type ResolvedMatchUpDependencies = {
+  [matchUpId: string]: {
+    /** the matchUps that must be played before this one */
+    matchUpIds: string[];
+    /** the matchUps that follow from this one */
+    dependentMatchUpIds: string[];
+    participantIds: string[];
+    sources: string[][];
+  };
+};
+
 type GetMatchUpDependenciesArgs = {
   includeParticipantDependencies?: boolean;
   tournamentRecords?: TournamentRecords;
@@ -42,7 +54,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   matchUps?: HydratedMatchUp[];
   /** by structureId, the matchUps a position-linked structure waits for */
   positionDependencies?: { [structureId: string]: string[] };
-  matchUpDependencies?: any;
+  matchUpDependencies?: ResolvedMatchUpDependencies;
   error?: ErrorType;
   success?: boolean;
 } {

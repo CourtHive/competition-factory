@@ -34,7 +34,7 @@ import { xa } from '@Tools/extractAttributes';
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, UNLINKED_STRUCTURES } from '@Constants/errorConditionConstants';
-import type { DrawDataResult, DrawInfo, StructureData, StructureStub } from '@Types/viewTypes';
+import type { DrawDataResult, DrawInfo, EventPublishState, StructureData, StructureStub } from '@Types/viewTypes';
 import { CONSOLATION, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { DISPLAY, TALLY } from '@Constants/extensionConstants';
@@ -84,7 +84,7 @@ export type GetDrawDataArgs = {
   /** keys of the caller's own, added to every matchUp returned */
   context?: Record<string, unknown>;
   /** pre-resolved, to avoid re-deriving it per draw when a caller already has it */
-  eventPublishState?: { status?: EventPublishStatus };
+  eventPublishState?: EventPublishState;
   participantsProfile?: ParticipantsProfile;
   allParticipantResults?: boolean;
   hydrateParticipants?: boolean;
@@ -167,7 +167,8 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
 
   if (!allStructuresLinked) return { error: UNLINKED_STRUCTURES };
 
-  const eventPublishState = params?.eventPublishState ?? getPublishState({ event, status }).publishState;
+  const eventPublishState =
+    params?.eventPublishState ?? (getPublishState({ event, status }).publishState as EventPublishState | undefined);
   const publishStatus = params?.publishStatus ?? getEventPublishStatus({ event, status });
   const drawDetails = eventPublishState?.status?.drawDetails?.[drawDefinition.drawId];
   const eventPublished = !!eventPublishState?.status?.published;
