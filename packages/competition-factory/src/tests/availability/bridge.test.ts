@@ -16,13 +16,11 @@ import {
   calculateCourtHours,
   type VenueDateAvailability,
   type SchedulingSelection,
-} from '@Assemblies/governors/availabilityGovernor/bridge';
-import {
   BLOCK_TYPES,
   type VenueDayTimeline,
   type RailSegment,
   type BlockType,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // Test Fixtures

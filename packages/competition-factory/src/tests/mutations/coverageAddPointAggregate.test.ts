@@ -9,7 +9,7 @@
  * so the code paths in addPoint.ts are exercised directly.
  */
 
-import { addPoint } from '@Assemblies/governors/scoreGovernor';
+import { addPoint } from '@Assemblies/tools/scoring';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, it, expect } from 'vitest';
 

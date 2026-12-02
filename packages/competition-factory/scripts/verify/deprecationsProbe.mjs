@@ -11,7 +11,7 @@
  *
  * The samples come from the same plan the count uses, so the manifest and guard list choose them: one route per
  * governor, nested (`x.query.y`) and `governors.x.y` paths, the governors subpath, engine methods of each category,
- * `utilities`, every alias, the untyped engines and `FactoryEngine`, and controls that must NOT fire (the `tools` /
+ * every alias, the untyped engines and `FactoryEngine`, and controls that must NOT fire (the `tools` /
  * `availability` homes of the same functions, a retained route, a live engine method, a live constant, the typed
  * engines and `FactoryEngineTyped`).
  */
@@ -51,8 +51,6 @@ export function samples(rootText, deprecations, retained) {
     }
   }
   out.push(
-    { group: 'utilities', code: 'utilities.unique;', flag: 'utilities' },
-    { group: 'utilities', code: 'factory.utilities;', flag: 'utilities' },
     { group: 'alias', code: 'globalState.getNotices;', flag: 'getNotices' },
     {
       group: 'alias',
@@ -122,7 +120,6 @@ export function probe(packageDir, deprecations) {
   const named = [
     ...governorNames,
     'governors',
-    'utilities',
     'tools',
     'availability',
     'globalState',

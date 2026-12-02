@@ -70,7 +70,7 @@ The AvailabilityEngine follows a three-layer architecture where blocks are the o
 │  (block CRUD, plans, events,     │
 │   availability, simulation)      │
 ├──────────────────────────────────┤
-│      availabilityGovernor            │  Pure algorithm modules
+│   availability (standalone)      │  Pure algorithm modules
 │  (railDerivation, capacityCurve, │
 │   collisionDetection, bridge,    │
 │   conflictEvaluators,            │

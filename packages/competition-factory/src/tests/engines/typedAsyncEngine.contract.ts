@@ -19,10 +19,11 @@ type UnclassifiedDirect = Exclude<AsyncEngineDirectMethod, keyof AsyncEngineSetu
 const allGovernorsArePromises: Assert<[NonPromiseGovernor] extends [never] ? true : false> = true;
 const everyDirectMountIsClassified: Assert<[UnclassifiedDirect] extends [never] ? true : false> = true;
 const noAnyEngine: Assert<IsAny<typeof competitionEngineAsync> extends false ? true : false> = true;
-const noAnyFallback: Assert<
+// 8.0.0: every governor method has a typed signature, so no name falls back; a retired name returns its refusal
+const noAnyRetired: Assert<
   IsAny<ReturnType<typeof tournamentEngineAsync.calculateCapacityStats>> extends false ? true : false
 > = true;
-void [allGovernorsArePromises, everyDirectMountIsClassified, noAnyEngine, noAnyFallback];
+void [allGovernorsArePromises, everyDirectMountIsClassified, noAnyEngine, noAnyRetired];
 
 // Compile-time consumer regressions; intentionally not invoked at runtime.
 export function asyncEngineConsumerContract(engine: AsyncFactoryEngine): void {
@@ -35,8 +36,8 @@ export function asyncEngineConsumerContract(engine: AsyncFactoryEngine): void {
   engine.notAFactoryMethod();
   // @ts-expect-error Known argument shapes are retained.
   engine.getCompetitionFormat({ notAFormatParameter: true });
-  // @ts-expect-error The unresolved-signature fallback is Promise<unknown>, not any.
-  engine.calculateCapacityStats({}).success;
+  // @ts-expect-error A retired name answers synchronously with its refusal, not a Promise.
+  void engine.calculateCapacityStats({}).then;
   // @ts-expect-error The existing query facade is synchronous and not async-safe.
   engine.q.events();
   // @ts-expect-error A preview may await an imported method.

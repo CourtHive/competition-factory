@@ -18,13 +18,11 @@ import {
   intervalsOverlap,
   sortBlocksByStart,
   timeInsideBlock,
-} from '@Assemblies/governors/availabilityGovernor/collisionDetection';
-import {
   BLOCK_TYPES,
   type Block,
   type BlockType,
   type CourtRef,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // Test Fixtures & Helpers

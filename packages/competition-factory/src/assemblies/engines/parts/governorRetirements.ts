@@ -4,11 +4,13 @@ import { processResult } from './processResult';
 
 import type { RetiredAdministrationMethod } from '@Assemblies/governors/retiredAdministrationRoutes';
 import type { RetiredSpecialistMethod } from '@Assemblies/governors/retiredSpecialistRoutes';
-import type { retiredAvailabilityMethods } from '@Assemblies/governors/availabilityGovernor/retiredMethods';
 import type { retiredEntryQueries } from '@Assemblies/governors/entriesGovernor/retiredMethods';
 import type { retiredEventMutations, retiredEventQueries } from '@Assemblies/governors/eventGovernor/retiredMethods';
 import type { retiredMatchUpQueries } from '@Assemblies/governors/matchUpGovernor/retiredMethods';
 import type { retiredParticipantQueries } from '@Assemblies/governors/participantGovernor/retiredMethods';
+import type { retiredScorePositionalMethods } from '@Assemblies/governors/scoreGovernor/retiredMethods';
+import type { retiredPublishingQueries } from '@Assemblies/governors/publishingGovernor/retiredMethods';
+import type { retiredDrawTypePredicates } from '@Assemblies/governors/drawsGovernor/retiredMethods';
 import type { FactoryEngine } from '@Types/factoryTypes';
 import type { RegisteredMethod } from '@Tools/ownMethod';
 
@@ -34,19 +36,26 @@ function visitGovernor(
 type RetiredGovernorMethod =
   | RetiredAdministrationMethod
   | RetiredSpecialistMethod
-  | (typeof retiredAvailabilityMethods)[number]
   | (typeof retiredEntryQueries)[number]
   | (typeof retiredEventQueries)[number]
   | (typeof retiredEventMutations)[number]
   | (typeof retiredMatchUpQueries)[number]
-  | (typeof retiredParticipantQueries)[number];
+  | (typeof retiredParticipantQueries)[number]
+  | (typeof retiredScorePositionalMethods)[number]
+  | (typeof retiredPublishingQueries)[number]
+  | (typeof retiredDrawTypePredicates)[number];
 type RetiredMethods = readonly RetiredGovernorMethod[];
-type RetiredSections = { methods: RetiredMethods; query?: RetiredMethods; mutate?: RetiredMethods };
+type RetiredSections = {
+  methods: RetiredMethods;
+  query?: RetiredMethods;
+  mutate?: RetiredMethods;
+  helpers?: RetiredMethods;
+};
 
 export function withGovernorRetirements<T extends object>(namespace: T, retired: RetiredMethods | RetiredSections): T {
   if (!('methods' in retired)) return registerRetirements(namespace, retired);
   const sections: Record<string, object> = {};
-  for (const section of ['query', 'mutate'] as const) {
+  for (const section of ['query', 'mutate', 'helpers'] as const) {
     const names = retired[section];
     if (!names) continue;
     const nested: unknown = Reflect.get(namespace, section);
