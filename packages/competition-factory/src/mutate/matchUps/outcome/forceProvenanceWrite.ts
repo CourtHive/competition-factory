@@ -1,6 +1,6 @@
-import { changedOwnState, drawMatchUps } from './plan/recordedDiff';
 import { applyUnit, planUnit, type PlacementRecords, type UnitRun } from './plan/recordedUnit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import { changedOwnState, drawMatchUps } from './plan/recordedDiff';
 import { MATCHUP_CHILDREN } from './ops';
 
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -30,6 +30,8 @@ export function forceProvenanceWrite<T extends PlacementRecords>({
   run: UnitRun<T>;
 }) {
   const planned = planUnit({
+    // A forced hand placement uses the same notice-producing writer as an ordinary placement.
+    commitWithWriter: matchUpId === undefined,
     returnStoredObjects: true,
     checkWrittenReceipts: 'new',
     records,
