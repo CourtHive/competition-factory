@@ -34,7 +34,7 @@ export function completeTiebreakOnly(
   const pair = getTiebreakComplement({
     lowValue,
     tiebreakTo,
-    // The PARAMETER is `tiebreakNoAd`; the FIELD is `NoAD`, as `matchUpFormatCode.parse` emits it. Neither spelling
+    // The PARAMETER is `tiebreakNoAd`; the FIELD is `NoAD`, as `tools.formats.parse` emits it. Neither spelling
     // can be guessed from the other, and reading the wrong field is silent.
     tiebreakNoAd: setFormat?.tiebreakSet?.NoAD,
     // `isSide1` says which slot the LOW value occupies: `true` gives `[low, high]`.

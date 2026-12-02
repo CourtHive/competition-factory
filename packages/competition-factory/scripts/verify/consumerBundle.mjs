@@ -80,7 +80,6 @@ const TMX_IMPORTS = [
   'hasScaleValueNumber',
   'keyValueConstants',
   'matchUpActionConstants',
-  'matchUpFormatCode',
   'matchUpGovernor',
   'matchUpStatusConstants',
   'matchUpTypes',

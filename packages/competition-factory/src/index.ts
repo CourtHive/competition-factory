@@ -5,7 +5,6 @@ export * as governors from './assemblies/governors';
 export * from './assemblies/governors';
 
 // UTILITIES ------------------------------------------------------------
-export { matchUpFormatGovernor as matchUpFormatCode } from './assemblies/governors';
 export * as utilities from './assemblies/tools'; // deprecate
 export * as tools from './assemblies/tools';
 

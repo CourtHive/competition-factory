@@ -927,9 +927,6 @@
       "param:index": 1,
       "ret:index": 6
     },
-    "parse": {
-      "ret:index": 1
-    },
     "parseMatchUpFormat": {
       "ret:index": 1
     },

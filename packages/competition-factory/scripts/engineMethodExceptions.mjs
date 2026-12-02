@@ -3,7 +3,6 @@ export const UNSPLIT = {
   // availability arithmetic over the blocks and rails it is handed; one method writes a record
   availabilityGovernor: { mutation: ['applyAvailabilityToTournamentRecord'], query: '*' },
   generationGovernor: { generate: '*' },
-  matchUpFormatGovernor: { query: '*' },
   queryGovernor: { query: '*' },
   reportGovernor: { query: '*' },
 };

@@ -315,7 +315,10 @@ const { scoreStringSide1, scoreStringSide2, set, winningSide } = scoreGovernor.g
 
 ## isValidMatchUpFormat
 
-Returns boolean indicating whether matchUpFormat code is valid.
+Returns boolean indicating whether matchUpFormat code is valid. Factory 8.0 retires the `scoreGovernor` placement: use
+`tools.formats.isValidMatchUpFormat` with the same params object. The engine method stays, carried by `matchUpGovernor`
+and `queryGovernor`, and the standalone `matchUpEngine` keeps it. See the
+[reference](/docs/implementation/validation/isValidMatchUpFormat).
 
 ```js
 const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });

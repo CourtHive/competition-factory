@@ -133,11 +133,19 @@ describe('tools.formats', () => {
   });
 
   it.each(['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const)(
-    '%s is the matchUpFormat governor function',
+    '%s is on tools.formats and on no governor',
     (name) => {
-      expect(tools.formats[name]).toBe(governors.matchUpFormatGovernor[name]);
+      expect(typeof tools.formats[name]).toBe('function');
+      const holders = Object.entries(governors)
+        .filter(([, governor]) => !!governor && typeof governor === 'object' && name in governor)
+        .map(([governorName]) => governorName);
+      expect(holders).toEqual([]);
     },
   );
+
+  it('is the single format surface: the matchUpFormat governor is retired', () => {
+    expect(governors).not.toHaveProperty('matchUpFormatGovernor');
+  });
 
   it('parses and stringifies a format code', () => {
     const code = 'SET3-S:6/TB7-F:TB10';
@@ -149,6 +157,8 @@ describe('tools.formats', () => {
 
   it('validates a format code, without the governor isValid alias', () => {
     const { isValidMatchUpFormat, validateMatchUpFormat } = tools.formats;
+    expect(governors.scoreGovernor).not.toHaveProperty('isValidMatchUpFormat');
+    expect(governors.scoreGovernor.query).not.toHaveProperty('isValidMatchUpFormat');
     expect(isValidMatchUpFormat).toBe(governors.matchUpGovernor.isValidMatchUpFormat);
     expect(isValidMatchUpFormat).toBe(governors.queryGovernor.isValidMatchUpFormat);
     expect(isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toEqual(true);

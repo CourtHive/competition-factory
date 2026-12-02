@@ -24,7 +24,6 @@ const SOURCES = [
   'src/assemblies/governors/entriesGovernor/mutate.ts',
   'src/assemblies/governors/scheduleGovernor/mutate.ts',
   'src/assemblies/governors/generationGovernor/index.ts',
-  'src/assemblies/governors/matchUpFormatGovernor/index.ts',
 ];
 
 /** `export { a, b as c } from '…'` → the names as the engine exposes them (`a`, `c`). `export type` is skipped. */

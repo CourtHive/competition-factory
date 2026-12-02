@@ -1,4 +1,3 @@
-export { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 export { validateSetScore, validateMatchUpScore } from '@Scoring/analysis/validateMatchUpScore';
 export { validateScore } from '@Scoring/analysis/validateScore';
 
