@@ -1,3 +1,4 @@
+import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { hasStoredGoesTo, needsFinishingRounds } from '@Query/matchUps/addGoesTo';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
@@ -90,6 +91,7 @@ function inspectStructures(structures: Structure[], counts: LegacyShapeCounts) {
 }
 
 function inspectDraw(draw: DrawDefinition, counts: LegacyShapeCounts) {
+  counts.drawShapeFields += inspectLegacyDrawShape(draw).redundant.length;
   counts.drawDefinitions += extensionCount(draw, DRAW_DEFINITION_PROMOTIONS);
   for (const entry of draw.entries ?? []) counts.entries += extensionCount(entry, ENTRY_PROMOTIONS);
   inspectStructures(draw.structures ?? [], counts);

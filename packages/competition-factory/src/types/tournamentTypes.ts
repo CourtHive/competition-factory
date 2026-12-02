@@ -559,11 +559,18 @@ export interface PositionDrawLink extends DrawLinkBase {
   source: DrawLinkSource & { finishingPositions: number[]; roundNumber?: number };
 }
 
+/** Reserved qualifying places before the source has been generated. */
+export interface PendingQualifyingDrawLink extends DrawLinkBase {
+  linkType: `${LinkTypeEnum.POSITION}`;
+  source: DrawLinkSource & { roundNumber: 0; finishingPositions?: never; qualifyingPositions: number };
+  target: DrawLinkTarget & { feedProfile: 'DRAW' };
+}
+
 /**
  * A round link names a source `roundNumber`; a position link names `finishingPositions`. `WINNER` labels both, so the
  * label alone does not discriminate: the source structure does (linkTraversal.ts).
  */
-export type DrawLink = RoundDrawLink | PositionDrawLink;
+export type DrawLink = RoundDrawLink | PositionDrawLink | PendingQualifyingDrawLink;
 
 export enum LinkTypeEnum {
   LOSER = 'LOSER',

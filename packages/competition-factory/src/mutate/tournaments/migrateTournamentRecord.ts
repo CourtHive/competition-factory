@@ -1,3 +1,4 @@
+import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { fromLegacyEventConstraints } from '@Query/drawDefinition/getDrawCompositionConstraints';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
@@ -217,6 +218,13 @@ function migrateGoesTo(drawDefinition: DrawDefinition, eventId: string | undefin
 
 function migrateDrawDefinition(drawDefinition: DrawDefinition, eventId: string | undefined, context: MigrationContext) {
   const { counts, clearLegacy } = context;
+  const { redundant, conflicts } = inspectLegacyDrawShape(drawDefinition);
+  for (const info of conflicts)
+    context.warnings.push({ code: 'DRAW_SHAPE_CONFLICT', drawId: drawDefinition.drawId, eventId, info });
+  if (clearLegacy) {
+    for (const { object, key } of redundant) Reflect.deleteProperty(object, key);
+    counts.drawShapeFields += redundant.length;
+  }
   counts.drawDefinitions += applyFlatPromotions(drawDefinition, DRAW_DEFINITION_PROMOTIONS, clearLegacy);
   for (const entry of drawDefinition.entries ?? []) {
     counts.entries += applyFlatPromotions(entry, ENTRY_PROMOTIONS, clearLegacy);

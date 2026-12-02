@@ -1,9 +1,9 @@
 import { definedAttributes } from '@Tools/definedAttributes';
 
 // constants and types
-import { MISSING_STRUCTURE_ID } from '@Constants/errorConditionConstants';
-import { DRAW, WINNER } from '@Constants/drawDefinitionConstants';
-import { LinkTypeUnion } from '@Types/tournamentTypes';
+import { INVALID_VALUES, MISSING_STRUCTURE_ID } from '@Constants/errorConditionConstants';
+import { DRAW, POSITION, WINNER } from '@Constants/drawDefinitionConstants';
+import { LinkTypeUnion, PendingQualifyingDrawLink } from '@Types/tournamentTypes';
 
 type GenerateQualifyingLinkArgs = {
   qualifyingPositions?: number;
@@ -41,4 +41,19 @@ export function generateQualifyingLink({
   });
 
   return { link };
+}
+
+export function pendingQualifyingLink(
+  sourceStructureId: string,
+  targetStructureId: string,
+  qualifyingPositions = 0,
+): { link: PendingQualifyingDrawLink; error?: never } | { error: typeof INVALID_VALUES; link?: never } {
+  if (!Number.isSafeInteger(qualifyingPositions) || qualifyingPositions < 0) return { error: INVALID_VALUES };
+  return {
+    link: {
+      linkType: POSITION,
+      source: { structureId: sourceStructureId, qualifyingPositions, roundNumber: 0 },
+      target: { structureId: targetStructureId, roundNumber: 1, feedProfile: DRAW },
+    },
+  };
 }

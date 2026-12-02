@@ -1,5 +1,5 @@
 import type { PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
-import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
+import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
@@ -7,7 +7,7 @@ import { constantToString } from '@Tools/strings';
 import { prepareStage } from './prepareStage';
 
 // constants and types
-import { POSITION, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -62,18 +62,12 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
         qualifyingOnly,
         tieFormat,
       });
-      const qualifyingPositions = params.qualifiersCount;
-      const { link } = generateQualifyingLink({
-        sourceStructureId: qualifyingStructure.structureId,
-        targetStructureId: structureId,
-        sourceRoundNumber: 0,
-        qualifyingPositions,
-        linkType: POSITION,
-      });
+      const pending = pendingQualifyingLink(qualifyingStructure.structureId, structureId, params.qualifiersCount);
+      if (pending.error) return pending;
       drawDefinition.structures ??= [];
       drawDefinition.structures.push(qualifyingStructure);
       drawDefinition.links ??= [];
-      drawDefinition.links.push(link);
+      drawDefinition.links.push(pending.link);
     }
   }
 
