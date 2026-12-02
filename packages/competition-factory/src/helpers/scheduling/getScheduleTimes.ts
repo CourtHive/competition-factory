@@ -154,6 +154,10 @@ export function getScheduleTimes(params): ResultType & {
     };
   });
 
+  // a period whose court availability is refused refuses the whole: the error is the result, not a profile entry
+  const refusal = timingProfile.find((profile) => 'error' in profile);
+  if (refusal && 'error' in refusal) return { error: refusal.error };
+
   const scheduleTimes = timingProfile
     .reduce((scheduleTimes, profile) => {
       const stRange: number[] = generateRange(0, profile.add);
