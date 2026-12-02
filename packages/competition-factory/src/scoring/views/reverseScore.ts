@@ -21,12 +21,12 @@ type ReverseScoreResult = {
   error?: ErrorType;
 };
 
-// the declared request; a score with no sets is read unguarded (it throws), so the body keeps its own untyped parameter
+// the declared request; a score with no sets reverses to the empty score
 export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): ReverseScoreResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function reverseScore(params?): ReverseScoreResult {
   if (!params?.score) return { error: MISSING_VALUE };
-  const { sets } = params.score;
+  const sets: Set[] = params.score.sets ?? [];
   const reversedSets: Set[] = sets.map((set) => {
     const {
       side1TiebreakScore,
