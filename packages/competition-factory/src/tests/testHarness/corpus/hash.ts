@@ -29,44 +29,62 @@ export function canonicalObject<T = unknown>(value: unknown): T {
 
 /**
  * The root record with the factory stamp's versions removed — whether the stamp is the first-class
- * `factory` attribute or, in a legacy record, an extension named `factory`. Nothing below the root is
- * touched, and nothing else in the stamp: its `timeStamp` is pinned by the corpus clock.
+ * `factory` attribute or, in a legacy record, an extension named `factory` — and, as the default
+ * `stampScope` ('modified', from 8.0.0) stamps each drawDefinition a call modified, each draw's
+ * first-class `factory` stamp too. Nothing else below the root is touched, and nothing else in a
+ * stamp: its `timeStamp` is pinned by the corpus clock.
  */
 export function withoutFactoryVersion(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const record: any = value;
-  const stampsAVersion = (stamp: any) =>
-    !!stamp &&
-    typeof stamp === 'object' &&
-    ('version' in stamp || 'createdVersion' in stamp || 'defaultsHash' in stamp);
   const firstClass = stampsAVersion(record.factory);
   const extension = record.extensions?.some?.(
     (entry: any) => entry?.name === 'factory' && stampsAVersion(entry?.value),
   );
-  if (!firstClass && !extension) return value;
+  const drawStamped = Array.isArray(record.events)
+    ? record.events.some((event: any) =>
+        event?.drawDefinitions?.some?.((drawDefinition: any) => stampsAVersion(drawDefinition?.factory)),
+      )
+    : false;
+  if (!firstClass && !extension && !drawStamped) return value;
 
-  const {
-    version: _firstClassVersion,
-    createdVersion: _firstClassCreated,
-    defaultsHash: _firstClassDefaults,
-    ...factory
-  } = record.factory ?? {};
   return {
     ...record,
-    ...(firstClass ? { factory } : {}),
+    ...(firstClass ? { factory: versionless(record.factory) } : {}),
     ...(extension
       ? {
           extensions: record.extensions.map((entry: any) => {
             if (entry?.name !== 'factory' || !entry?.value || typeof entry.value !== 'object') return entry;
-            const {
-              version: _extensionVersion,
-              createdVersion: _extensionCreated,
-              defaultsHash: _extensionDefaults,
-              ...rest
-            } = entry.value;
-            return { ...entry, value: rest };
+            return { ...entry, value: versionless(entry.value) };
           }),
         }
       : {}),
+    ...(drawStamped
+      ? {
+          events: record.events.map((event: any) =>
+            Array.isArray(event?.drawDefinitions)
+              ? {
+                  ...event,
+                  drawDefinitions: event.drawDefinitions.map((drawDefinition: any) =>
+                    stampsAVersion(drawDefinition?.factory)
+                      ? { ...drawDefinition, factory: versionless(drawDefinition.factory) }
+                      : drawDefinition,
+                  ),
+                }
+              : event,
+          ),
+        }
+      : {}),
   };
+}
+
+function stampsAVersion(stamp: any) {
+  return (
+    !!stamp && typeof stamp === 'object' && ('version' in stamp || 'createdVersion' in stamp || 'defaultsHash' in stamp)
+  );
+}
+
+function versionless(stamp: any) {
+  const { version: _version, createdVersion: _createdVersion, defaultsHash: _defaultsHash, ...rest } = stamp;
+  return rest;
 }
