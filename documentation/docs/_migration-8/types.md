@@ -5,6 +5,9 @@
 - **Parsed set formats use `SetFormat`.** (#6731) TypeScript callers that assign to `setFormat` or `finalSetFormat` must use the declared field types. For example, pass a number for `tiebreakAt`.
 - **`Structure` and `DrawLink` become hard unions.** Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. `tournament.schema.json` gains the matching `oneOf`/`if`.
 - **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold.
+- **Ratings results are typed as they are held.** `generateDynamicRatings`' `modifiedScaleValues` is
+  `Record<string, ScaleItem>` (it was declared `{ [participantId]: number }`; read `.scaleValue`). DrawMatic's
+  `adHocRatings` and round `modifiedScaleValues` are `DrawMaticRatings`, a number or a `ScaleItem` per participant.
 - **Stricter types** across the package (the `implicit-any` campaign). Some loosely typed call sites may need annotations.
 - **`PointsAuthority` is open.** It was the closed union of the `pointsAuthorityConstants` names; it is now that
   union or any other string, so a policy can name a provider's own issuing authority. The closed union is exported as

@@ -348,7 +348,7 @@ Generates dynamic ELO-style ratings from completed matchUp results. Processes sp
 
 ```js
 const {
-  modifiedScaleValues, // { [participantId]: newRating }
+  modifiedScaleValues, // { [participantId]: scaleItem } - the new scale item; its scaleValue is the new rating
   processedMatchUpIds, // matchUpIds that were processed
   ratingsPolicyNames, // the policyName of each ratings policy the run rated by
   outputScaleName, // the scaleName used for output
