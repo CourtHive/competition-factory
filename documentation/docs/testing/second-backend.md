@@ -151,7 +151,7 @@ answer stating no version or another (before its records are adopted or compared
 (a backend's refusal of the request, with the backend's `code`). A refused call fails its test. It is never run on this
 engine instead, in either mode, so a backend that has drifted from the protocol cannot pass by being skipped.
 
-**For a Go implementation** (or any other), conformance to version 1 means:
+**For any second implementation**, conformance to version 1 means:
 
 1. `--methods` prints `{ "protocolVersion": 1, "methods": [...] }` (with `scoringMethods` if it answers the scoring
    class). A bare JSON array of names is the pre-8.0.0 handshake and is refused.
