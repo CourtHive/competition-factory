@@ -79,14 +79,19 @@ describe('an invalid format', () => {
   });
 });
 
-describe('S8: a hard boundary is an annotation, not an enforced boundary', () => {
-  it('is stored on the set, and a rebuild does not keep it', () => {
+describe('S8: the hard boundary annotation is removed (8.0.0)', () => {
+  it('markHardBoundary is gone; a stored hardBoundaries is read, and the next recorded action discards it', () => {
     const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
+    expect('markHardBoundary' in engine).toEqual(false);
     for (let i = 0; i < 4; i++) engine.addPoint({ winner: 0 });
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-    expect(engine.getState().score.sets[0].hardBoundaries).toEqual([0]);
-    engine.addPoint({ winner: 1 });
-    engine.undo();
-    expect(engine.getState().score.sets[0].hardBoundaries).toBeUndefined();
+    const stored: any = engine.getState();
+    stored.score.sets[0].hardBoundaries = [0];
+
+    const loaded = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
+    loaded.setState(stored);
+    expect(loaded.getScore().games).toEqual([1, 0]);
+    loaded.addPoint({ winner: 1 });
+    expect((loaded.getState().score.sets[0] as any).hardBoundaries).toBeUndefined();
+    expect(loaded.getScore().points).toEqual([0, 1]);
   });
 });

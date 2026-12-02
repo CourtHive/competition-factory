@@ -709,22 +709,6 @@ describe('scheduleProfileGrid edge cases', () => {
   });
 });
 
-// ===== scheduleCompletedMatchUps (retired: accepted and ignored) =====
-describe('scheduleProfileGrid scheduleCompletedMatchUps', () => {
-  it('is accepted and changes nothing for a draw with no completed matchUp', () => {
-    const { tournamentId, eventId, drawId, structureId, startDate } = setupTournament();
-
-    addProfileRound({ tournamentId, eventId, drawId, structureId, roundNumber: 1, scheduleDate: startDate });
-
-    let result: any = tournamentEngine.scheduleProfileGrid({
-      scheduleDates: [startDate],
-      scheduleCompletedMatchUps: true,
-    });
-    expect(result.success).toBe(true);
-    expect(result.scheduledMatchUpIds[startDate].length).toEqual(8);
-  });
-});
-
 // ===== Multiple tournament records (competition) =====
 describe('scheduleProfileGrid with multiple events', () => {
   it('schedules matchUps from multiple events on the same date', () => {

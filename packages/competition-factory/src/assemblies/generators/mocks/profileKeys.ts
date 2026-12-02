@@ -40,7 +40,6 @@ export const GENERATE_TOURNAMENT_RECORD_KEYS = [
   'ratingsParameters',
   'recordMethods',
   'scenarioProfile',
-  'scheduleCompletedMatchUps',
   'schedulingProfile',
   'setState',
   'startDate',

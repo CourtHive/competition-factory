@@ -33,7 +33,7 @@ import {
 
 // types
 import { DrawDefinition, MatchUp, Structure, EventTypeUnion, Event, Tournament } from '@Types/tournamentTypes';
-import { ResultType } from '@Types/factoryTypes';
+import { ResultType, ScaleItem } from '@Types/factoryTypes';
 
 // this should be in policyDefinitions
 const ENCOUNTER_VALUE = 100;
@@ -41,8 +41,14 @@ const SAME_TEAM_VALUE = 100;
 
 const MAX_ITERATIONS = 4000;
 
+/**
+ * The ratings a round pairs by, keyed by participantId: a number (an ad hoc or competition form rating), or the scale
+ * item a dynamic rating run produced (`generateDynamicRatings`).
+ */
+export type DrawMaticRatings = Record<string, number | ScaleItem>;
+
 type GenerateDrawMaticRoundArgs = {
-  adHocRatings?: { [key: string]: number };
+  adHocRatings?: DrawMaticRatings;
   /** @deprecated in 8.0.0 drawMatic never writes ratings; store them with `setParticipantScaleItems` (see the 8.0.0 migration guide) */
   updateParticipantRatings?: boolean;
   ignoreLastRoundNumber?: boolean;
@@ -74,7 +80,7 @@ type GenerateDrawMaticRoundArgs = {
 };
 
 export type DrawMaticRoundResult = {
-  modifiedScaleValues?: { [key: string]: number };
+  modifiedScaleValues?: DrawMaticRatings;
   participantIdPairings?: { participantIds: string[]; value: number }[];
   sourceRatingType?: string;
   candidatesCount?: number;
@@ -129,7 +135,7 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
   const { encounters } = getEncounters({ matchUps: consideredMatchUps });
 
   const tournamentParticipants = tournamentRecord?.participants ?? [];
-  let modifiedScaleValues: { [key: string]: number } = {};
+  let modifiedScaleValues: DrawMaticRatings = {};
   let sourceRatingType: string | undefined;
 
   // Competition policy overrides legacy dynamicRatings

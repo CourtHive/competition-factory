@@ -4,9 +4,9 @@ import { expect, it } from 'vitest';
 
 const DAY = '2026-10-01';
 
-// Completed matchUps are excluded from re-scheduling. The flag that once let the profile schedulers
-// place them is ignored; mocksEngine's seeding, which is not an operator scheduling, keeps its own way in
-it('scheduleProfileRounds never places a completed matchUp, whatever scheduleCompletedMatchUps says', () => {
+// Completed matchUps are excluded from re-scheduling; the flag that once let the profile schedulers place them is
+// removed (8.0.0)
+it('scheduleProfileRounds never places a completed matchUp', () => {
   const outcomes = [1, 2, 3, 4].map((roundPosition) => ({
     roundNumber: 1,
     roundPosition,
@@ -33,7 +33,7 @@ it('scheduleProfileRounds never places a completed matchUp, whatever scheduleCom
     expect(result.success).toEqual(true);
   }
 
-  const result: any = tournamentEngine.scheduleProfileRounds({ scheduleDates: [DAY], scheduleCompletedMatchUps: true });
+  const result: any = tournamentEngine.scheduleProfileRounds({ scheduleDates: [DAY] });
   expect(result.success).toEqual(true);
   const roundOne = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { roundNumbers: [1] } }).matchUps;
   expect(roundOne.filter((matchUp: any) => matchUp.schedule?.scheduledTime)).toEqual([]);

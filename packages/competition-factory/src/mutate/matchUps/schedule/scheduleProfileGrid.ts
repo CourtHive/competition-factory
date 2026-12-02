@@ -26,10 +26,6 @@ type ScheduleProfileGridArgs = {
   /** place matchUps on dates their event does not play, and warn (EVENT_DATE_INACTIVE), rather than skip them */
   allowInactiveEventDates?: boolean;
   matchUpDailyLimits?: { [key: string]: number };
-  /**
-   * @deprecated ignored: completed matchUps are never scheduled. Removed in 8.0.0.
-   */
-  scheduleCompletedMatchUps?: boolean;
   clearScheduleDates?: boolean | string[];
   minCourtGridRows?: number;
   scheduleDates?: string[];

@@ -79,9 +79,9 @@ When called via the public engine API (not `internalUse`), `event.entries` and `
 Adds one flight to the event's flight profile, numbered after the highest existing flight, without changing the other
 flights or their draws.
 
-A participant who is already in another flight, or in a draw (every draw counts as a flight), is still added, but the
-result carries a warning: `{ code: PARTICIPANT_IN_OTHER_FLIGHT, info: { participantIds } }` (`flightConstants`). From
-8.0.0 such a call is refused unless `force: true` is given.
+A participant who is already in another flight, or in a draw (every draw counts as a flight), is refused: the call
+returns `EXISTING_FLIGHT` with `context.participantIds` and writes nothing. With `force: true` the flight is added and
+the result carries a warning: `{ code: PARTICIPANT_IN_OTHER_FLIGHT, info: { participantIds } }` (`flightConstants`).
 
 ```js
 engine.addFlight({
@@ -89,6 +89,7 @@ engine.addFlight({
   drawName,
   eventId,
   drawId, // optional -- if scenario involves client and server side tournamentEngines, provide { drawId: UUID() }
+  force, // optional -- add even when a participant is already in another flight or draw
   stage,
 });
 ```

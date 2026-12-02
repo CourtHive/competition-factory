@@ -21,7 +21,7 @@ import fs from 'node:fs';
  */
 type Bridge = { call: (request: unknown) => any };
 
-const RESYNC = ['setState', 'loadSupplementaryState', 'reset', 'markHardBoundary'];
+const RESYNC = ['setState', 'loadSupplementaryState', 'reset'];
 
 /** the views (scoring-engine-spec.md § 11.3–11.4): read, never written */
 export const VIEWS = ['getScoreboard', 'getInputLevels', 'getInputMode', 'getEpisodes', 'getStatistics'];

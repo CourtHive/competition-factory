@@ -1,3 +1,4 @@
+import type { AutomatedPositioningConflicts } from '@Mutate/drawDefinitions/automatedPositioning';
 import { getSeedsCountAndStageEntries, seeding } from '@Mutate/drawDefinitions/structureSeeding';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { positionPagePlayoff } from '@Mutate/drawDefinitions/positionPagePlayoff';
@@ -19,7 +20,7 @@ export function prepareStage(params): ResultType & {
   stageEntries?: Entry[];
   structureId?: string;
   seedsCount?: number;
-  conflicts?: any[];
+  conflicts?: AutomatedPositioningConflicts;
 } {
   const stack = 'prepareStage';
 
@@ -86,9 +87,11 @@ export function prepareStage(params): ResultType & {
   };
 }
 
-function positioning(
-  params,
-): ResultType & { conflicts?: any[]; positionAssignments?: PositionAssignment[]; positioningReport?: any } {
+function positioning(params): ResultType & {
+  conflicts?: AutomatedPositioningConflicts;
+  positionAssignments?: PositionAssignment[];
+  positioningReport?: any;
+} {
   const seedsOnly = typeof params.automated === 'object' && params.automated.seedsOnly;
   if (params.drawType === PAGE_PLAYOFF) return positionPagePlayoff({ ...params, seedsOnly });
   // if { seedsOnly: true } then only seeds and an Byes releated to seeded positions are placed

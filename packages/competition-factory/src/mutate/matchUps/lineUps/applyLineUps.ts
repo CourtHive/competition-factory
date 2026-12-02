@@ -17,7 +17,7 @@ import { ARRAY, DRAW_DEFINITION, MATCHUP_ID, OF_TYPE, TOURNAMENT_RECORD } from '
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
-import type { ResultWarning, ResultType } from '@Types/factoryTypes';
+import type { ResultWarning, ResultType, LineUp } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -33,7 +33,7 @@ import {
 type ApplyLineUps = {
   tournamentRecord: Tournament;
   drawDefinition: DrawDefinition;
-  lineUps: TeamCompetitor[];
+  lineUps: LineUp[];
   matchUpId: string;
   event: Event;
 };

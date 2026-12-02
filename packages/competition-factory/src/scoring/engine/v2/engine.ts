@@ -579,19 +579,6 @@ export class ScoringEngine {
     this.patchPoint(pointIndex, metadata);
   }
 
-  /** @deprecated an annotation on the set only, discarded by the next rebuild (§ 2.9); removed in 8.0.0 */
-  markHardBoundary(options: { setIndex: number; gameIndex: number }): void {
-    const sets = this.record.score.sets.map((set, index) =>
-      index === options.setIndex
-        ? {
-            ...set,
-            hardBoundaries: [...new Set([...(set.hardBoundaries ?? []), options.gameIndex])].sort((a, b) => a - b),
-          }
-        : set,
-    );
-    this.record = { ...this.record, score: { ...this.record.score, sets } };
-  }
-
   reset(): void {
     const { matchUpId, matchUpType } = this.record;
     this.record = createMatchUpWithClock({ matchUpFormat: this.matchUpFormat, matchUpId, matchUpType }, this.#clock);

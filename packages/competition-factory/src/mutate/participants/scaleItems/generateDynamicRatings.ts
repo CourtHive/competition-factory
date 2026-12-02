@@ -51,7 +51,8 @@ import {
  *   matchUp adds to a player's career count for a MATCHES_PLAYED K
  */
 export function generateDynamicRatings(params): ResultType & {
-  modifiedScaleValues?: { [key: string]: number };
+  /** each rated participant's new scale item, by participantId */
+  modifiedScaleValues?: Record<string, ScaleItem>;
   processedMatchUpIds?: string[];
   ratedMatchUpIds?: string[];
   ratingsPolicyNames?: string[];
@@ -89,7 +90,7 @@ export function generateDynamicRatings(params): ResultType & {
   const accessor = computeParameter.accessor; // undefined for ELO (plain numbers)
 
   // keyed by participantId from records: "__proto__" must be an ordinary key (CodeQL #249, #251)
-  const modifiedScaleValues: Record<string, any> = Object.create(null);
+  const modifiedScaleValues: Record<string, ScaleItem> = Object.create(null);
 
   // a copy: the run sorts into draw order, and the caller's array is theirs
   const matchUps: HydratedMatchUp[] = [

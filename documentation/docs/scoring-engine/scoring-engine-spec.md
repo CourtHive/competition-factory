@@ -323,8 +323,8 @@ it without replaying it, and `undo` pops it, which is already the rule.
   `decoratePoint` (§ 12.4), and `undo`/`redo` (§ 12.3).
 - **`setLineUp`** sets a side's lineUp and its initial snapshot, outside the timeline.
 - **`reset`** starts a new matchUp with the same format and identity: no history, no redo, no lineUps.
-- **`markHardBoundary`** is a deprecated annotation, removed at the next major; a rebuild discards it
-  (`inputLevels.test.ts`, "S8: a hard boundary is an annotation").
+- **`markHardBoundary`**, a set annotation a rebuild discarded, was removed in 8.0.0
+  (`inputLevels.test.ts`, "S8: the hard boundary annotation is removed").
 - **A match-level stop** (`RETIRED`, `ABANDONED`, `DEFAULTED`) is a `matchUpStatus`, not a scoring
   action (§ 2.4).
 
@@ -1118,8 +1118,8 @@ and a fresh v1 must name the next server a fresh v2 names when each loads v2's r
    the history the same way (S10; "the saved configuration is what the history was scored under").
 7. **Host-written `challenge` entries** (epixodic's `{ type: 'challenge', data: { sideNumber } }`): read
    unchanged as `challenge` actions (§ 2.8). Any other foreign entry: kept, not replayed.
-8. **`hardBoundaries`** on a set: read and ignored; the next recorded action or rebuild discards them
-   (§ 2.9).
+8. **`hardBoundaries`** on a set (written by `markHardBoundary` before 8.0.0): read and ignored; the next recorded
+   action or rebuild discards them (§ 2.9).
 
 ### 12.7 Determinism
 
@@ -1207,21 +1207,21 @@ an additive action, not a format change.
 
 ## 14. Standing decisions carried over
 
-| decision                                                                                                                                       | where         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| R2: a timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)             | § 1.4, § 12.2 |
-| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (S4, #5518)                            | § 3.3, § 8    |
-| Substitution rules are advisory; `substitute()` refuses only identity errors                                                                   | § 2.7         |
-| `observedServeSide` is recorded; the participant-level model is deferred                                                                       | § 10.5, § 13  |
-| A one-point tiebreak (`TB1`) is sudden death (#5529)                                                                                           | § 4.3, § 9.4  |
-| The one-game set follows Rule 6: a margin of two, the tiebreak at one all (#5530)                                                              | § 4.2         |
-| Timed sets: points build games under the SET root; a level set plays its declared tiebreak; an exactly format's final set is set N (#5533)     | § 3.2, § 6    |
-| A level exactly-N count names no winner (#5529)                                                                                                | § 9.2         |
-| An aggregate decider is set N + 1, never one of the N                                                                                          | § 3.2, § 9.4  |
-| A finished match takes no more points, and an ignored point records nothing (7.5.0, 7.7.0)                                                     | § 2.1, § 9.6  |
-| The engine does not model side-out; every point given counts (2026-10-17)                                                                      | § 5, § 13     |
-| The decisions of 2026-10-18 on the questions this page first left open                                                                         | § 16          |
-| v2's reducer never mutates its input; the published pure `addPoint` keeps its in-place behaviour through 7.x and retires at 8.0.0 (plan § 8.4) | —             |
+| decision                                                                                                                                                      | where         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| R2: a timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)                            | § 1.4, § 12.2 |
+| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (S4, #5518)                                           | § 3.3, § 8    |
+| Substitution rules are advisory; `substitute()` refuses only identity errors                                                                                  | § 2.7         |
+| `observedServeSide` is recorded; the participant-level model is deferred                                                                                      | § 10.5, § 13  |
+| A one-point tiebreak (`TB1`) is sudden death (#5529)                                                                                                          | § 4.3, § 9.4  |
+| The one-game set follows Rule 6: a margin of two, the tiebreak at one all (#5530)                                                                             | § 4.2         |
+| Timed sets: points build games under the SET root; a level set plays its declared tiebreak; an exactly format's final set is set N (#5533)                    | § 3.2, § 6    |
+| A level exactly-N count names no winner (#5529)                                                                                                               | § 9.2         |
+| An aggregate decider is set N + 1, never one of the N                                                                                                         | § 3.2, § 9.4  |
+| A finished match takes no more points, and an ignored point records nothing (7.5.0, 7.7.0)                                                                    | § 2.1, § 9.6  |
+| The engine does not model side-out; every point given counts (2026-10-17)                                                                                     | § 5, § 13     |
+| The decisions of 2026-10-18 on the questions this page first left open                                                                                        | § 16          |
+| v2's reducer never mutates its input; the published pure `addPoint` kept its in-place behaviour through 7.x and returns a new matchUp from 8.0.0 (plan § 8.4) | —             |
 
 ## 15. What the suite and the corpus pin
 

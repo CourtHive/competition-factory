@@ -4,10 +4,12 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
 
 // constants
+import { EXISTING_FLIGHT } from '@Constants/errorConditionConstants';
 import { PARTICIPANT_IN_OTHER_FLIGHT } from '@Constants/flightConstants';
 
-// A participant given to a second flight is reported, not refused, until 8.0.0: `addFlight` still adds the flight and
-// returns a PARTICIPANT_IN_OTHER_FLIGHT warning naming them. Every draw counts as a flight.
+// A participant given to a second flight is refused (8.0.0): `addFlight` returns EXISTING_FLIGHT naming them and
+// writes nothing. `force: true` adds the flight anyway and returns a PARTICIPANT_IN_OTHER_FLIGHT warning naming them.
+// Every draw counts as a flight.
 
 function flightedEvent() {
   const {
@@ -26,11 +28,24 @@ function flightedEvent() {
 const flightNames = (eventId: string) =>
   tournamentEngine.getFlightProfile({ eventId }).flightProfile.flights.map(({ drawName }) => drawName);
 
-it('adds a flight with an overlapping participant and warns about them', () => {
+it('refuses a flight with an overlapping participant and writes nothing', () => {
+  const { eventId, entries } = flightedEvent();
+  const drawEntries = [...entries.slice(6, 8), ...entries.slice(8, 12)];
+  const before = tournamentEngine.getEvent({ eventId }).event;
+
+  const result: any = tournamentEngine.addFlight({ eventId, drawName: 'Flight 2', drawEntries });
+
+  expect(result.error).toEqual(EXISTING_FLIGHT);
+  expect(result.context.participantIds).toEqual(entries.slice(6, 8).map(getParticipantId));
+  expect(flightNames(eventId)).toEqual(['Flight 1']);
+  expect(tournamentEngine.getEvent({ eventId }).event).toEqual(before);
+});
+
+it('with force, adds a flight with an overlapping participant and warns about them', () => {
   const { eventId, entries } = flightedEvent();
   const drawEntries = [...entries.slice(6, 8), ...entries.slice(8, 12)];
 
-  const result: any = tournamentEngine.addFlight({ eventId, drawName: 'Flight 2', drawEntries });
+  const result: any = tournamentEngine.addFlight({ eventId, drawName: 'Flight 2', drawEntries, force: true });
 
   expect(result.success).toEqual(true);
   expect(flightNames(eventId)).toEqual(['Flight 1', 'Flight 2']);
@@ -59,8 +74,11 @@ it("a draw's participants count as placed", () => {
   const inDraw = event.drawDefinitions[0].entries.map(getParticipantId);
   const drawEntries = event.entries.filter(({ participantId }) => inDraw.includes(participantId)).slice(0, 2);
 
-  const result: any = tournamentEngine.addFlight({ eventId, drawName: 'Late flight', drawEntries });
+  const refused: any = tournamentEngine.addFlight({ eventId, drawName: 'Late flight', drawEntries });
+  expect(refused.error).toEqual(EXISTING_FLIGHT);
+  expect(refused.context.participantIds).toEqual(drawEntries.map(getParticipantId));
 
+  const result: any = tournamentEngine.addFlight({ eventId, drawName: 'Late flight', drawEntries, force: true });
   expect(result.success).toEqual(true);
   expect(result.warnings?.[0]?.info?.participantIds).toEqual(drawEntries.map(getParticipantId));
 });

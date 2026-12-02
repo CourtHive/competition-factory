@@ -2,6 +2,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
 const startDate = '2026-10-01';
@@ -40,9 +41,9 @@ describe('mocksEngine schedules, then plays', () => {
     }
   });
 
-  it('the retired option changes nothing: it is accepted and ignored', () => {
-    const withFlag = matchUpsOf(generate({ scheduleCompletedMatchUps: true }));
-    expect(withFlag.filter((matchUp: any) => matchUp.schedule?.scheduledTime).length).toEqual(2);
+  it('the removed scheduleCompletedMatchUps option is refused as an unknown profile key (8.0.0)', () => {
+    const result: any = mocksEngine.generateTournamentRecord({ scheduleCompletedMatchUps: true } as any);
+    expect(result.error).toEqual(INVALID_VALUES);
   });
 
   it('without auto-scheduling, results are applied as the draw is generated, and nothing is timed', () => {

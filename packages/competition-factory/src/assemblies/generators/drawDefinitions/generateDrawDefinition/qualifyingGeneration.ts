@@ -30,12 +30,12 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
 
   // generate qualifying structures
   const generateQualifyingPlaceholder = qualifyingPlaceholder && !qualifyingProfiles?.length && !existingDrawDefinition;
+  // positioning's residual conflicts are counts (`automatedPositioning`'s result), never an array, so this stays empty
   const qualifyingConflicts: any[] = [];
 
   if (qualifyingProfiles) {
     const profileResult = processQualifyingProfiles({
       qualifyingProfiles,
-      qualifyingConflicts,
       positioningReports,
       seedingProfile,
       appliedPolicies,
@@ -81,7 +81,6 @@ export function qualifyingGeneration(params): ResultType & { qualifyingConflicts
 
 function processQualifyingProfiles({
   qualifyingProfiles,
-  qualifyingConflicts,
   positioningReports,
   seedingProfile,
   appliedPolicies,
@@ -134,8 +133,6 @@ function processQualifyingProfiles({
       }
 
       sequence += 1;
-
-      if (qualifyingStageResult.conflicts?.length) qualifyingConflicts.push(...qualifyingStageResult.conflicts);
 
       if (qualifyingStageResult.positioningReport?.length)
         positioningReports.push({

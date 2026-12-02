@@ -1,8 +1,10 @@
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+
 /**
- * Legacy penalty types, rewritten to their `PenaltyTypeEnum` code. The factory stores penalty CODES;
- * saved records and existing callers may hold an older value, so each is still ACCEPTED and rewritten
- * to its code on every write (`addPenalty`, `modifyPenalty`) and by `migrateTournamentRecord`. 8.0.0 stops
- * accepting them. Anything else passes through untouched: a caller may use a vocabulary of its own.
+ * Legacy penalty types and their `PenaltyTypeEnum` codes. The factory stores penalty CODES. From 8.0.0 a write
+ * (`addPenalty`, `modifyPenalty`) REFUSES a legacy value (`legacyPenaltyTypeRefusal`); a saved record may still hold
+ * one, so readers (`getTournamentPenalties`, `detectLegacyShape`) read it as its code and `migrateTournamentRecord`
+ * rewrites it. Anything else passes through untouched: a caller may use a vocabulary of its own.
  *
  * - two misspelled `PenaltyTypeEnum` codes, 2026-10-02 (#5117): `EQUIMENT_VIOLATION`, `FAILUIRE_TO_SIGN_IN`
  * - every display label `penaltyConstants` carried before its values became codes, including the two misspelled
@@ -34,10 +36,24 @@ export const LEGACY_PENALTY_TYPES: Readonly<Record<string, string>> = {
   'Failure to sign out': 'FAILURE_TO_SIGN_OUT',
 };
 
+/** A stored penalty type read as its code: a legacy value becomes its code, anything else is returned as given. */
 export function normalizePenaltyType<T>(penaltyType: T): T {
   return (
     typeof penaltyType === 'string' && Object.hasOwn(LEGACY_PENALTY_TYPES, penaltyType)
       ? LEGACY_PENALTY_TYPES[penaltyType]
       : penaltyType
   ) as T;
+}
+
+/**
+ * The refusal a write returns for a legacy penalty type (8.0.0): `INVALID_VALUES`, naming the value and the code that
+ * replaces it. Undefined for any other value.
+ */
+export function legacyPenaltyTypeRefusal(penaltyType: unknown) {
+  if (typeof penaltyType !== 'string' || !Object.hasOwn(LEGACY_PENALTY_TYPES, penaltyType)) return undefined;
+  return {
+    error: INVALID_VALUES,
+    context: { penaltyType, code: LEGACY_PENALTY_TYPES[penaltyType] },
+    info: 'legacy penalty type: store its PenaltyTypeEnum code',
+  };
 }

@@ -124,14 +124,13 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
     drawDefinition?: DrawDefinition;
     positioningReports?: any[];
     structureId?: string;
-    conflicts?: any[];
   } =
     (processExisting && processExistingDrawDefinition({ ...params, ...setUpResult, eventQualifyingEntries })) ||
     generateNewDrawDefinition({ ...params, ...setUpResult, entries });
   if (genResult.error) return decorateResult({ result: genResult, stack });
 
   if (genResult.positioningReports?.length) positioningReports.push(...(genResult.positioningReports ?? []));
-  if (genResult.conflicts?.length) conflicts.push(...(genResult.conflicts ?? []));
+  // positioning's residual conflicts are counts (`automatedPositioning`'s result), never an array, so none reach here
 
   drawDefinition = genResult.drawDefinition;
   structureId = genResult.structureId;

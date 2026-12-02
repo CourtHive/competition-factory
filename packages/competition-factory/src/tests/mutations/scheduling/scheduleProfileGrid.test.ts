@@ -231,7 +231,7 @@ describe('scheduleProfileGrid', () => {
     expect(Math.max(...courtOrders)).toBeLessThanOrEqual(1);
   });
 
-  it('never places a completed matchUp, whatever scheduleCompletedMatchUps says', () => {
+  it('never places a completed matchUp', () => {
     const venueId = 'venue-include-completed';
     const drawId = 'draw-include-completed';
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -275,11 +275,8 @@ describe('scheduleProfileGrid', () => {
       ],
     });
 
-    // The flag once let completed matchUps re-enter the pipeline; it is now ignored, so only R2's 2 are placed
-    result = tournamentEngine.scheduleProfileGrid({
-      scheduleDates: [startDate],
-      scheduleCompletedMatchUps: true,
-    });
+    // completed matchUps never re-enter the pipeline, so only R2's 2 are placed
+    result = tournamentEngine.scheduleProfileGrid({ scheduleDates: [startDate] });
     expect(result.success).toEqual(true);
     const scheduledIds = result.scheduledMatchUpIds[startDate] ?? [];
     expect(scheduledIds.length).toEqual(2);

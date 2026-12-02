@@ -754,6 +754,7 @@ function generateAndAttachDraw({
       drawEntries: drawDefinition.entries,
       drawName: drawName || drawType,
       qualifyingPositions,
+      force: true, // a mock event's draws may share participants
       drawId,
       event,
       stage,

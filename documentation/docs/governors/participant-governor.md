@@ -91,7 +91,7 @@ const penaltyData = {
 let result = engine.addPenalty(penaltyData);
 ```
 
-`penaltyType` is a `PenaltyTypeEnum` code (`BALL_ABUSE` is `'BALL_ABUSE'`), and the code is what is stored; render it through `@courthive/i18n` (`penalties.<CODE>`). A legacy value from earlier releases, a display label (`'Ball Abuse'`) or a misspelling (`EQUIMENT_VIOLATION`, `FAILUIRE_TO_SIGN_IN`, `'Unsportmanlike Conduct'`, `'Puncuality'`), is still accepted and stored as its code; 8.0.0 stops accepting them. See [penaltyConstants](../constants.mdx).
+`penaltyType` is a `PenaltyTypeEnum` code (`BALL_ABUSE` is `'BALL_ABUSE'`), and the code is what is stored; render it through `@courthive/i18n` (`penalties.<CODE>`). A legacy value from earlier releases, a display label (`'Ball Abuse'`) or a misspelling (`EQUIMENT_VIOLATION`, `FAILUIRE_TO_SIGN_IN`, `'Unsportmanlike Conduct'`, `'Puncuality'`), is refused with `INVALID_VALUES` (`context.code` names the code to store) since 8.0.0; one already stored is still read as its code. See [penaltyConstants](../constants.mdx).
 
 ---
 
