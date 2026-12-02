@@ -20,7 +20,7 @@ export type EmittedNotice = {
 export type DryRunResult = {
   wouldSucceed: boolean;
   /** Per-method results (same shape `executionQueue` returns). */
-  results: any[];
+  results: unknown[];
   /** RFC 6902 patch from pre-state to would-be post-state. */
   patch: JsonPatch;
   /** Topics + payloads the real call would have emitted to subscribers. */

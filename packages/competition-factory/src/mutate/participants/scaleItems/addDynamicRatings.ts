@@ -3,10 +3,18 @@ import { setParticipantScaleItem } from './addScaleItems';
 
 // constants
 import { OBJECT, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
+import type { ResultType, ScaleItem } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { ResultType } from '@Types/factoryTypes';
 
-export function addDynamicRatings(params): ResultType {
+type AddDynamicRatingsArgs = {
+  tournamentRecord: Tournament;
+  /** each participant's new scale item, keyed by participantId: what `generateDynamicRatings` returns */
+  modifiedScaleValues: Record<string, ScaleItem>;
+  removePriorValues?: boolean;
+};
+
+export function addDynamicRatings(params: AddDynamicRatingsArgs): ResultType {
   const { tournamentRecord, modifiedScaleValues, removePriorValues } = params;
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true },

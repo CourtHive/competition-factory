@@ -4,9 +4,15 @@ import { plainParticipantMap } from './getParticipantMap';
 import { getParticipantEntries } from '@Query/participants/getParticipantEntries';
 import { filterParticipants } from '@Query/participants/filterParticipants';
 import { getParticipantMap } from '@Query/participants/getParticipantMap';
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { isObject } from '@Tools/objects';
+import type {
+  DerivedDrawInfo,
+  DerivedEventInfo,
+  EventsPublishStatuses,
+} from '@Query/participants/getParticipantEntries';
 import {
   applyParticipantPrivacyToMap,
   stripCheckInAttribution,
@@ -34,7 +40,8 @@ import {
 type F = AttributeFilterArgs<HydratedParticipant>;
 
 type GetParticipantsArgs = {
-  withIndividualParticipants?: boolean | { [key: string]: any };
+  /** add each grouping's individual participants; a template keeps only the attributes it names */
+  withIndividualParticipants?: boolean | AttributeFilterTemplate;
   participantFilters?: ParticipantFilters;
   scheduleAnalysis?: ScheduleAnalysis;
   policyDefinitions?: PolicyDefinitions;
@@ -63,15 +70,15 @@ type GetParticipantsArgs = {
   withIOC?: boolean;
 };
 export function getParticipants(params: GetParticipantsArgs): {
-  eventsPublishStatuses?: { [key: string]: any };
+  eventsPublishStatuses?: EventsPublishStatuses;
   participantIdsWithConflicts?: string[];
   participants?: HydratedParticipant[];
   missingParticipantIds?: string[];
   participantMap?: ParticipantMap;
   matchUps?: HydratedMatchUp[];
-  derivedEventInfo?: any;
-  derivedDrawInfo?: any;
-  mappedMatchUps?: any;
+  derivedEventInfo?: DerivedEventInfo;
+  derivedDrawInfo?: DerivedDrawInfo;
+  mappedMatchUps?: { [matchUpId: string]: HydratedMatchUp };
   error?: ErrorType;
   success?: boolean;
 } {

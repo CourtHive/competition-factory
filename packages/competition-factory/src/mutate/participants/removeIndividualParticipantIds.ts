@@ -11,12 +11,11 @@ import { addEventEntries } from '@Mutate/entries/addEventEntries';
 // constants and types
 import { Participant, ParticipantRoleUnion, Tournament } from '@Types/tournamentTypes';
 import { GROUP, TEAM, TEAM_PARTICIPANT } from '@Constants/participantConstants';
+import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { UNGROUPED } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { LINEUPS } from '@Constants/extensionConstants';
-import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
-import { MappedMatchUps } from '@Types/factoryTypes';
 import {
   CANNOT_REMOVE_PARTICIPANTS,
   ErrorType,
@@ -107,7 +106,8 @@ type RemoveFromGroupingParticipantArgs = {
   participants?: HydratedParticipant[];
   individualParticipantIds?: string[];
   groupingParticipant: Participant;
-  mappedMatchUps?: MappedMatchUps;
+  /** the in-context matchUps by matchUpId, as getParticipants returns them */
+  mappedMatchUps?: { [matchUpId: string]: HydratedMatchUp };
   tournamentRecord: Tournament;
   suppressErrors?: boolean;
 };

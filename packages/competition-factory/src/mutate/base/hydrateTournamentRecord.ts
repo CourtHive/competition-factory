@@ -3,8 +3,20 @@ import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 // constants
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
-export function hydrateTournamentRecord(params) {
+type HydrationDirectives = { hydrateRoundNames?: boolean };
+
+type HydrateTournamentRecordArgs = {
+  tournamentRecord?: Tournament;
+  /** per-event directives and policies, matched by eventId */
+  eventProfiles?: { eventId?: string; directives?: HydrationDirectives; policyDefinitions?: PolicyDefinitions }[];
+  directives?: HydrationDirectives;
+  policyDefinitions?: PolicyDefinitions;
+};
+
+export function hydrateTournamentRecord(params: HydrateTournamentRecordArgs) {
   const { tournamentRecord, eventProfiles = [], directives, policyDefinitions } = params;
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 

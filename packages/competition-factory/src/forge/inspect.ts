@@ -11,6 +11,7 @@
  * payload. Use `engine.getState()` for the full picture.
  */
 
+import type { DevContextType } from '@Global/state/globalState';
 import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import {
@@ -54,7 +55,7 @@ export interface EngineInspection {
     topics: string[];
   };
   /** current devContext (false when no dev logging is enabled) */
-  devContext: any;
+  devContext: DevContextType;
 }
 
 function zeroCounts(): EngineInspectionCounts {

@@ -208,7 +208,7 @@ export function addParticipantPresenceAttestation({
   return result;
 }
 
-export function addTournamentTimeItem(params): ResultType {
+export function addTournamentTimeItem(params: AddTimeItemArgs): ResultType {
   const { removePriorValues, tournamentRecord, duplicateValues, creationTime, timeItem } = params;
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const result = addTimeItem({
@@ -238,7 +238,7 @@ export function addTournamentTimeItem(params): ResultType {
  * it changes the event. Internal callers pass the event alone: the publishing writers announce the
  * change with their own topics, and the mock generators write to an event that is not yet in a record.
  */
-export function addEventTimeItem(params): ResultType {
+export function addEventTimeItem(params: AddTimeItemArgs & { disableNotice?: boolean }): ResultType {
   const { removePriorValues, duplicateValues, tournamentRecord, disableNotice, creationTime, timeItem, event } = params;
   if (!event) return { error: EVENT_NOT_FOUND };
   const write = () =>

@@ -35,7 +35,7 @@ describe('hydrateTournamentRecord', () => {
   // Edge case tests for full coverage
   it('returns error when tournamentRecord is missing (via direct import)', () => {
     const result = hydrateTournamentRecord({
-      tournamentRecord: null,
+      tournamentRecord: null as unknown as undefined, // a null record, as a JavaScript caller may pass
     });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
   });

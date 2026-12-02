@@ -101,21 +101,29 @@ function withParticipantChange(
   return result;
 }
 
-export function addParticipantExtension(params?) {
+export function addParticipantExtension(
+  params?: ParticipantChangeArgs & { extension?: Extension; creationTime?: boolean },
+) {
   return withParticipantChange(params, (participant) =>
     addExtension({
-      creationTime: params.creationTime,
-      extension: params.extension,
+      creationTime: params?.creationTime,
+      extension: params?.extension as Extension, // addExtension refuses a missing one
       element: participant,
     }),
   );
 }
 
-export function removeTournamentExtension(params): {
-  success?: boolean;
-  error?: ErrorType;
-  info?: any;
-} {
+type RemoveExtensionArgs = {
+  tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
+  disableNotice?: boolean;
+  event?: Event;
+  name?: string;
+};
+
+type RemoveExtensionResult = ReturnType<typeof removeExtension>;
+
+export function removeTournamentExtension(params: RemoveExtensionArgs): RemoveExtensionResult {
   if (!params || typeof params !== 'object') return { error: MISSING_VALUE };
   if (!params.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const before = rootExtensionsFingerprint(params.tournamentRecord);
@@ -127,7 +135,7 @@ export function removeTournamentExtension(params): {
   return result;
 }
 
-export function removeDrawDefinitionExtension(params) {
+export function removeDrawDefinitionExtension(params: RemoveExtensionArgs): RemoveExtensionResult {
   if (!params || typeof params !== 'object') return { error: MISSING_VALUE };
   const { tournamentRecord, drawDefinition, disableNotice, event } = params;
   if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
@@ -139,12 +147,13 @@ export function removeDrawDefinitionExtension(params) {
   return result;
 }
 
-export function removeEventExtension(params) {
+export function removeEventExtension(params: RemoveExtensionArgs): RemoveExtensionResult {
   if (!params || typeof params !== 'object') return { error: MISSING_VALUE };
-  if (!params?.event) return { error: EVENT_NOT_FOUND };
-  return withEventChangeNotice(params, () => removeExtension({ element: params.event, name: params.name }));
+  const event = params?.event;
+  if (!event) return { error: EVENT_NOT_FOUND };
+  return withEventChangeNotice(params, () => removeExtension({ element: event, name: params.name }));
 }
 
-export function removeParticipantExtension(params?) {
-  return withParticipantChange(params, (participant) => removeExtension({ element: participant, name: params.name }));
+export function removeParticipantExtension(params?: ParticipantChangeArgs & { name?: string }) {
+  return withParticipantChange(params, (participant) => removeExtension({ element: participant, name: params?.name }));
 }

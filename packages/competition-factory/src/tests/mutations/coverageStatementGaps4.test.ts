@@ -30,9 +30,9 @@ import {
 } from '@Query/entries/categoryValidation';
 
 // constants and fixtures
+import type { DrawDefinition, Event, Participant } from '@Types/tournamentTypes';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
-import type { DrawDefinition, Participant } from '@Types/tournamentTypes';
 import type { TournamentRecords } from '@Types/factoryTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { GEM_SCORE } from '@Constants/tallyConstants';
@@ -568,7 +568,7 @@ describe('setEventDates guard paths', () => {
   });
 
   it('setEventEndDate returns MISSING_TOURNAMENT_RECORD', () => {
-    const result = setEventEndDate({ tournamentRecord: undefined, event: {}, endDate: '2024-01-07' });
+    const result = setEventEndDate({ tournamentRecord: undefined, event: {} as Event, endDate: '2024-01-07' });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
   });
 

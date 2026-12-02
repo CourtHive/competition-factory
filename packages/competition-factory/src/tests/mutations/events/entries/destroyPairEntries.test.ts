@@ -1,4 +1,5 @@
 import { destroyPairEntries as destroyPairEntriesFn } from '@Mutate/entries/destroyPairEntry';
+import type { Event } from '@Types/tournamentTypes';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -52,7 +53,7 @@ it('can destroy multiple pair entries at once', () => {
 it('returns error when tournamentRecord is missing for destroyPairEntries', () => {
   const result = destroyPairEntriesFn({
     participantIds: ['id1'],
-    event: {},
+    event: {} as Event,
   });
   expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
 });

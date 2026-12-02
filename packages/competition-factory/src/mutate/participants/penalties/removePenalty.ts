@@ -5,15 +5,16 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { PENALTY_NOT_FOUND, ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD, PENALTY_ID } from '@Constants/attributeConstants';
 import { Participant, Penalty, Tournament } from '@Types/tournamentTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function removePenalty(params) {
+export function removePenalty(params: { tournamentRecords?: TournamentRecords; penaltyId?: string }) {
   const { tournamentRecords } = params;
   if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
     return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = penaltyRemove({ ...params, tournamentRecord });
+    const result = penaltyRemove({ ...params, tournamentRecord } as RemovePenaltyArgs); // penaltyRemove refuses a missing penaltyId
     if (result.error && result.error !== PENALTY_NOT_FOUND) return result;
   }
 

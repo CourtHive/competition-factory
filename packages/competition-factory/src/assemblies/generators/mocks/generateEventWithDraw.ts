@@ -39,7 +39,9 @@ import {
 
 // constants and types
 import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import type { MockCompletionOptions, MockDrawProfile, MockParticipantsProfile } from '@Types/mocksTypes';
 import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { Participant, DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
 import { SINGLES, DOUBLES, HYBRID } from '@Constants/eventConstants';
@@ -50,7 +52,6 @@ import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Participant, DrawDefinition, Event } from '@Types/tournamentTypes';
 import { nameMocks } from './nameMocks';
 import type { ResultType } from '@Types/factoryTypes';
 
@@ -775,7 +776,31 @@ export type GenerateEventWithDrawResult = ResultType & {
   event: Event;
 };
 
-export function generateEventWithDraw(params): GenerateEventWithDrawResult {
+export type GenerateEventWithDrawArgs = MockCompletionOptions & {
+  drawProfile: MockDrawProfile;
+  participantsProfile?: MockParticipantsProfile;
+  ratingsParameters?: Record<string, unknown>;
+  /** participants already placed by earlier profiles of the same call */
+  allUniqueParticipantIds?: string[];
+  useExistingParticipants?: boolean;
+  hydrateCollections?: boolean;
+  autoEntryPositions?: boolean;
+  tournamentRecord?: Tournament;
+  /** add the event to `tournamentRecord`, which it then requires */
+  addToRecord?: boolean;
+  random?: () => number;
+  /** the position of this profile among the call's drawProfiles */
+  drawIndex?: number;
+  startDate?: string;
+  uuids?: string[];
+  isMock?: boolean;
+  nonRandom?: number;
+  setState?: boolean;
+  /** generateTournamentRecord's queue of outcomes to apply after scheduling; internal */
+  deferredOutcomes?: (() => ResultType | undefined)[];
+};
+
+export function generateEventWithDraw(params: GenerateEventWithDrawArgs): GenerateEventWithDrawResult {
   const paramsCheck = checkRequiredParameters(params, [{ drawProfile: true, _ofType: OBJECT }]);
   if (paramsCheck.error) return paramsCheck as GenerateEventWithDrawResult;
 
@@ -857,7 +882,7 @@ export function generateEventWithDraw(params): GenerateEventWithDrawResult {
   // positions a qualifiersCount reserves are not filled by direct entries
   const directCapacity = drawSize && drawSize - (drawProfile.qualifiersCount ?? 0);
   const participantsCount =
-    (!drawProfile.participantsCount || drawProfile.participantsCount > directCapacity
+    (!drawProfile.participantsCount || drawProfile.participantsCount > (directCapacity as number) // a missing capacity compares false
       ? directCapacity
       : drawProfile.participantsCount) || 0;
 
@@ -875,10 +900,10 @@ export function generateEventWithDraw(params): GenerateEventWithDrawResult {
 
   // in a client's order: the event is added (public addEvent, no bypass) before it has entries or a draw, and
   // everything after is written to the stored event. Without a record to add it to it is built off the record
-  const added = addToRecord ? addEventRecorded({ tournamentRecord, event: mockEvent }) : undefined;
+  const added = addToRecord ? addEventRecorded({ tournamentRecord: tournamentRecord!, event: mockEvent }) : undefined;
   if (added?.error) return added as GenerateEventWithDrawResult;
   const event = added
-    ? tournamentRecord.events.find((stored: { eventId: string }) => stored.eventId === eventId)
+    ? tournamentRecord!.events!.find((stored: { eventId: string }) => stored.eventId === eventId)
     : mockEvent;
 
   const uniqueParticipantIds: string[] = [];
@@ -927,7 +952,7 @@ export function generateEventWithDraw(params): GenerateEventWithDrawResult {
     if (genResult.error) return genResult as GenerateEventWithDrawResult;
 
     genResult.uniqueParticipantIds!.forEach((id) => uniqueParticipantIds.push(id));
-    targetParticipants = genResult.targetParticipants;
+    targetParticipants = genResult.targetParticipants as Participant[]; // present on success
   }
 
   const { consideredParticipants, participantIds, isEventParticipantType, isEventGender } =
@@ -1007,7 +1032,7 @@ export function generateEventWithDraw(params): GenerateEventWithDrawResult {
 
   return {
     ...SUCCESS,
-    event: definedAttributes(event),
+    event: definedAttributes(event as Event),
     drawDefinition: genResult.drawDefinition,
     uniqueParticipantIds,
     targetParticipants,

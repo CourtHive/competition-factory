@@ -18,6 +18,8 @@ import defaultRatingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { RANKING, RATING, SCALE } from '@Constants/scaleConstants';
+import type { ParticipantRoleUnion } from '@Types/tournamentTypes';
+import type { GenerateParticipantsArgs } from '@Types/mocksTypes';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { HydratedParticipant } from '@Types/hydrated';
@@ -26,7 +28,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 /** Extra 2,000-draw rounds for a narrow rating band before drawing within the band itself. */
 const MAX_TOP_UP_ROUNDS = 25;
 
-export function generateParticipants(params): {
+export function generateParticipants(params: GenerateParticipantsArgs): {
   participants?: HydratedParticipant[];
   error?: ErrorType;
   info?: string;
@@ -77,7 +79,8 @@ export function generateParticipants(params): {
     random,
   } = params;
 
-  const participantRole = paramRole || COMPETITOR;
+  // the role is stored as given: a profile may name one outside the factory's vocabulary
+  const participantRole = (paramRole || COMPETITOR) as ParticipantRoleUnion;
 
   const doubles = participantType === PAIR || matchUpType === DOUBLES_MATCHUP;
   const team = participantType === TEAM || matchUpType === TEAM;
