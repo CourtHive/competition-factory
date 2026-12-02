@@ -5,7 +5,7 @@ import { withContextExclusion } from './contextExclusion';
 import { getDrawMatchUps } from './drawMatchUps';
 
 // types
-import { GetMatchUpsArgs } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupInfo } from '@Types/factoryTypes';
 
 export function drawMatchUps(params: GetMatchUpsArgs) {
   return withContextExclusion(params, drawMatchUpsUnredacted);
@@ -51,7 +51,7 @@ function drawMatchUpsUnredacted({
     }),
   };
 
-  let groupInfo;
+  let groupInfo: GroupInfo | undefined;
   if (!tournamentParticipants?.length && tournamentRecord) {
     ({
       participants: tournamentParticipants,

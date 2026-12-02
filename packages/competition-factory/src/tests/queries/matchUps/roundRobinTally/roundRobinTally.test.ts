@@ -52,9 +52,9 @@ it('can recalculate participantResults when outcomes are removed', () => {
   const matchUpsMap = adm.matchUpsMap;
   expect([matchUps.length, matchUpsMap.drawMatchUps.length]).toEqual([6, 6]);
   let { participantResults } = tallyParticipantResults({ matchUps });
-  expect(Object.keys(participantResults).length).toEqual(2);
+  expect(Object.keys(participantResults ?? {}).length).toEqual(2);
 
-  Object.values(participantResults).forEach((pr: any) => {
+  Object.values(participantResults ?? {}).forEach((pr: any) => {
     expect(pr.groupOrder).toBeUndefined();
     expect(pr.provisionalOrder).not.toBeUndefined();
   });
@@ -82,7 +82,7 @@ it('can recalculate participantResults when outcomes are removed', () => {
     matchUps,
   }));
 
-  expect(Object.keys(participantResults).length).toEqual(0);
+  expect(Object.keys(participantResults ?? {}).length).toEqual(0);
   ({ drawDefinition } = tournamentEngine.getEvent({ drawId }));
   mainStructure = drawDefinition.structures[0];
   ({ positionAssignments } = tournamentEngine.getPositionAssignments({
@@ -153,7 +153,7 @@ it('calculate participantResult values are present for all drawPositions', () =>
       matchUpFormat,
     });
 
-    Object.values(participantResults).forEach((result: any) => {
+    Object.values(participantResults ?? {}).forEach((result: any) => {
       expect(isNaN(result.gamesWon)).toEqual(false);
       expect(isNaN(result.matchUpsWon)).toEqual(false);
       expect(isNaN(result.matchUpsLost)).toEqual(false);

@@ -14,9 +14,10 @@ import { INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConst
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import type { GroupingInputs } from '@Query/standings/orderParticipants';
+import type { FinishingPosition } from '@Query/standings/standingsTypes';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { MatchUp, TallyResult } from '@Types/tournamentTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
-import type { MatchUp } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/matchUpTypes';
 
 type TallyParticipantResultsArgs = {
@@ -60,10 +61,12 @@ export type TallyReportEntry = {
 type TallyResultType = {
   completedTieMatchUps?: boolean;
   bracketComplete?: boolean;
-  participantResults?: any;
+  /** each participant's tally, keyed by participantId */
+  participantResults?: { [participantId: string]: TallyResult };
   readableReport?: string;
   report?: TallyReportEntry[];
-  order?: any[];
+  /** the group's finishing order, once the bracket (or its tie matchUps) is complete */
+  order?: FinishingPosition[];
 };
 
 export function tallyParticipantResults({

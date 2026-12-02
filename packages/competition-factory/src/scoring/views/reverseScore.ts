@@ -5,14 +5,29 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function reverseScore(params?): {
-  reversedScore?: any;
+// types
+import type { Score, Set } from '@Types/tournamentTypes';
+
+/** the score from side 2's perspective; a score string is the generator's refusal when the sets could not be read */
+export type ReversedScore = {
+  sets: Set[];
+  scoreStringSide1: ReturnType<typeof generateScoreString>;
+  scoreStringSide2: ReturnType<typeof generateScoreString>;
+};
+
+type ReverseScoreResult = {
+  reversedScore?: ReversedScore;
   success?: boolean;
   error?: ErrorType;
-} {
+};
+
+// the declared request; a score with no sets is read unguarded (it throws), so the body keeps its own untyped parameter
+export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): ReverseScoreResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function reverseScore(params?): ReverseScoreResult {
   if (!params?.score) return { error: MISSING_VALUE };
   const { sets } = params.score;
-  const reversedSets = sets.map((set) => {
+  const reversedSets: Set[] = sets.map((set) => {
     const {
       side1TiebreakScore,
       side2TiebreakScore,

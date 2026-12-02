@@ -35,13 +35,13 @@ import { BYE } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
-type GenerateAndPopulateArgs = {
+export type GenerateAndPopulateArgs = {
   addNameBaseToAttributeName?: boolean;
   finishingPositionNaming?: NamingEntry;
   playoffStructureNameBase?: string;
   playoffAttributes?: NamingEntry;
   finishingPositionLimit?: number;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   /**
    * `{ [sourceRoundNumber]: depth }` per entry: `[{ 2: 1 }]` plays off round 2's losers one structure deep. Typed as the

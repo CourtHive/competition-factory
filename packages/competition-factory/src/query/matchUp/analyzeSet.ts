@@ -11,8 +11,13 @@ import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPoin
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 import { getSetWinningSide } from './getSetWinningSide';
 
-// constants
+// constants and types
+import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
+import type { MatchUpConfig } from '../../scoreEntryState/types';
+import type { Set as SetType } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import {
+  type ErrorType,
   INVALID_GAME_SCORES,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
@@ -39,6 +44,28 @@ export type SetAnalysisFields = {
   isValidSet?: boolean;
 };
 
+export type AnalyzeSetArgs = {
+  setObject?: SetType;
+  /** a parsed matchUpFormat (`parse(matchUpFormat)`), or the score-entry engine's reading of one */
+  matchUpScoringFormat?: ParsedFormat | MatchUpConfig;
+};
+
+/** What analyzeSet reports for one set; the outcome checks are added only for a set that names a winner. */
+export type SetAnalysis = SetAnalysisFields & {
+  isCompletedSet?: boolean;
+  expectTimedSet?: boolean;
+  setFormat?: SetFormat;
+  sideGameScores?: (number | undefined)[];
+  sidePointScores?: (number | string | undefined)[];
+  sideTiebreakScores?: (number | undefined)[];
+  winningSide?: number;
+  standardSetError?: ErrorType;
+  tiebreakSetError?: ErrorType;
+};
+
+// the declared request and result; the body reads a caller's set loosely, so it keeps its own untyped parameter
+export function analyzeSet(params: AnalyzeSetArgs): ResultType & SetAnalysis;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function analyzeSet(params) {
   const { setObject, matchUpScoringFormat } = params;
   if (!setObject) return { error: MISSING_SET_OBJECT };

@@ -1,5 +1,5 @@
-import { setOrderOfFinish as setOrder } from './matchUpGovernor/setOrderOfFinish';
+import { setOrderOfFinish as setOrder, type SetOrderOfFinishArgs } from './matchUpGovernor/setOrderOfFinish';
 
-export function setOrderOfFinish(params) {
+export function setOrderOfFinish(params: SetOrderOfFinishArgs) {
   return setOrder(params);
 }

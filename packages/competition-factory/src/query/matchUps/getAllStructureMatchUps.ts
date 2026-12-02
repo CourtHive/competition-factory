@@ -62,7 +62,8 @@ type GetAllStructureMatchUps = {
   policyDefinitions?: PolicyDefinitions;
   seedAssignments?: SeedAssignment[];
   provisionalPositioning?: boolean;
-  context?: { [key: string]: any };
+  /** added to every matchUp returned: the event and draw context the getters pass, and keys of a caller's own */
+  context?: { eventId?: string } & Record<string, unknown>;
   contextContent?: ContextContent;
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;

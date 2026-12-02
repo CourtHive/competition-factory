@@ -55,8 +55,8 @@ describe('K10: a TEAM tie in progress credits each line to the right team', () =
 
     // the tie in progress alone, so its lines are the only ones counted
     const live = tallyParticipantResults({ matchUps: structuredClone([team]) }).participantResults;
-    expect(live[winner]).toMatchObject({ tieMatchUpsWon: 1, tieMatchUpsLost: 0 });
-    expect(live[loser]).toMatchObject({ tieMatchUpsWon: 0, tieMatchUpsLost: 1 });
+    expect(live?.[winner]).toMatchObject({ tieMatchUpsWon: 1, tieMatchUpsLost: 0 });
+    expect(live?.[loser]).toMatchObject({ tieMatchUpsWon: 0, tieMatchUpsLost: 1 });
 
     const v1 = tallyParticipantResultsV1({ matchUps: structuredClone([team]) as any }).participantResults;
     expect(v1[winner]).toMatchObject({ tieMatchUpsWon: 1, tieMatchUpsLost: 1 });

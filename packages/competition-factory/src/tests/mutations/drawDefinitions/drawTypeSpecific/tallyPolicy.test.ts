@@ -50,7 +50,7 @@ test('roundRobinTally policy can specify tally by games only', () => {
     matchUps,
   });
 
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     const { GEMscore, gamesPct = 0 } = result;
     const expectation = Number.parseInt((gamesPct * 1000).toString().slice(0, 2));
     // in very rare instances the GEMscore calc is expectation - 1
@@ -81,7 +81,7 @@ test('roundRobinTally policy can specify groupTotalGamesPlayed and groupTotalSet
 
   let gamesPctTotal = 0;
   let setsPctTotal = 0;
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     const { setsPct, gamesPct = 0 } = result;
     gamesPctTotal += gamesPct;
     setsPctTotal += setsPct;
@@ -100,7 +100,7 @@ test('roundRobinTally policy can specify groupTotals for both setsPct and gamesP
     matchUps,
   }).participantResults;
 
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     const { gamesPct = 0 } = result;
     gamesPctTotal += gamesPct;
   });
@@ -118,7 +118,7 @@ test('roundRobinTally policy can specify groupTotals for both setsPct and gamesP
   }).participantResults;
 
   gamesPctTotal = 0;
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     const { gamesPct = 0 } = result;
     gamesPctTotal += gamesPct;
   });
@@ -147,7 +147,7 @@ test('roundRobinTally policy can specify groupTotals for both setsPct and gamesP
   participantResults = result.participantResults;
 
   gamesPctTotal = 0;
-  Object.values(participantResults).forEach((result: any) => {
+  Object.values(participantResults ?? {}).forEach((result: any) => {
     const { gamesPct = 0 } = result;
     gamesPctTotal += gamesPct;
   });

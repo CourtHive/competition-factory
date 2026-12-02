@@ -32,7 +32,6 @@
     "analyzeDraws.tournamentRecord": "unguarded",
     "checkSetIsComplete.matchUpScoringFormat": "model",
     "checkSetIsComplete.set": "model",
-    "compareTieFormats.descendant": "catalogue",
     "courtGridRows.courtsData": "callerShape",
     "courtGridRows.minRowsCount": "callerShape",
     "courtGridRows.scheduledDate": "callerShape",

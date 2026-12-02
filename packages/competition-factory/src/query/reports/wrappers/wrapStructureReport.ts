@@ -1,5 +1,5 @@
+import { getStructureReports, type StructureReport } from '@Query/structure/structureReport';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { getStructureReports } from '@Query/structure/structureReport';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
@@ -14,7 +14,7 @@ export function wrapStructureReport({
   tournamentRecord: Tournament;
 }): ReportResult | { error: ErrorType | string } {
   const result = getStructureReports({ tournamentRecord });
-  if (result.error) return result;
+  if (result.error) return result as { error: ErrorType };
 
   // Build lookup maps for names
   const eventNameMap: Record<string, string> = {};
@@ -59,11 +59,13 @@ export function wrapStructureReport({
     { key: 'seedingBasis', title: 'Seeding Basis', type: 'string' as const },
   ];
 
-  const rows = (result.structureReports ?? []).map((report) => {
+  // an `undefined` entry (a draw with no structures) throws here (recorded; runtime unchanged)
+  const rows = ((result.structureReports ?? []) as StructureReport[]).map((report) => {
     // Resolve winner name from personId or teamId
-    const winnerName = participantNameMap[report.winningPersonId] || participantNameMap[report.winningTeamId] || '';
+    const winnerName =
+      participantNameMap[report.winningPersonId as string] || participantNameMap[report.winningTeamId as string] || '';
     const winningParticipantId =
-      participantIdMap[report.winningPersonId] || participantIdMap[report.winningTeamId] || '';
+      participantIdMap[report.winningPersonId as string] || participantIdMap[report.winningTeamId as string] || '';
 
     return {
       // Not a displayed column — consumers hide it — but it is what lets a table

@@ -8,7 +8,7 @@ import { getAllDrawMatchUps } from './drawMatchUps';
 
 // constants and types
 import { MISSING_EVENT } from '@Constants/errorConditionConstants';
-import { GetMatchUpsArgs } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupInfo } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 export function allEventMatchUps(params: GetMatchUpsArgs) {
@@ -64,7 +64,7 @@ function allEventMatchUpsUnredacted(params: GetMatchUpsArgs) {
     });
   }
 
-  let groupInfo;
+  let groupInfo: GroupInfo | undefined;
   if (!participants?.length && !participantMap && tournamentRecord) {
     const hydratedParticipantResult = hydrateParticipants({
       participantsProfile,

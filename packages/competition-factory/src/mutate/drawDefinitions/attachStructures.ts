@@ -18,14 +18,20 @@ import {
   MISSING_DRAW_DEFINITION,
 } from '@Constants/errorConditionConstants';
 
-export function attachConsolationStructures(params) {
+/** what a caller passes: the structures and links to attach, and the ids the engine resolved them from */
+export type AttachStructuresRequest = Omit<AttachStructuresArgs, 'itemType'> & {
+  tournamentId?: string;
+  eventId?: string;
+};
+
+export function attachConsolationStructures(params: AttachStructuresRequest) {
   return attachStructures({
     ...params,
     itemType: 'attachConsolationStructures',
   });
 }
 
-export function attachPlayoffStructures(params) {
+export function attachPlayoffStructures(params: AttachStructuresRequest) {
   return attachStructures({ ...params, itemType: 'attachPlayoffStructures' });
 }
 

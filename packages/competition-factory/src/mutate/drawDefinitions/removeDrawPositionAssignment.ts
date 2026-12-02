@@ -24,11 +24,12 @@ import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
+import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
 import { ErrorType, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConstants';
+import { DrawDefinition, EntryStatusUnion, MatchUp } from '@Types/tournamentTypes';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { ResultType } from '@Types/factoryTypes';
-import { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
 
 /**
  * Removes the participant (or BYE) at a drawPosition, optionally withdrawing the entry and replacing it with a BYE.
@@ -37,7 +38,18 @@ import { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
  * BYEs in turn, and the later steps can refuse. So it is composed on a working copy first and written only if it
  * composed (`composeDrawMutation`): every refusal leaves the stored record as it was.
  */
-export function removeDrawPositionAssignment(params): ResultType & { participantId?: string } {
+export type RemoveDrawPositionAssignmentArgs = ClearDrawPositionArgs & {
+  /** the entry status given the removed participant: ALTERNATE or WITHDRAWN also changes the entry */
+  entryStatus?: EntryStatusUnion;
+  preserveScheduling?: boolean;
+  replaceWithBye?: boolean;
+  destroyPair?: boolean;
+  drawId?: string;
+};
+
+export function removeDrawPositionAssignment(
+  params: RemoveDrawPositionAssignmentArgs,
+): ResultType & { participantId?: string } {
   // a seat a matchUp not yet decided still owes is not given a BYE where its arrival would then be refused
   const { drawDefinition, structureId, drawPosition, replaceWithBye } = params;
   // a consolation or playoff participant who arrived from a result that stands is not removed until it is cleared;

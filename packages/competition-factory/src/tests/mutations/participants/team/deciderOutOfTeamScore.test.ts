@@ -75,8 +75,8 @@ describe('a tieMatchUp decider is not part of the team score', () => {
     });
 
     // 56-56 and 61-60: the decider's point would have made it 117-117
-    expect(result.set.side1Score).toEqual(117);
-    expect(result.set.side2Score).toEqual(116);
+    expect(result.set?.side1Score).toEqual(117);
+    expect(result.set?.side2Score).toEqual(116);
     expect(result.winningSide).toEqual(1);
   });
 
@@ -99,7 +99,7 @@ describe('a tieMatchUp decider is not part of the team score', () => {
       ],
     });
 
-    expect([result.set.side1Score, result.set.side2Score]).toEqual([2, 2]);
+    expect([result.set?.side1Score, result.set?.side2Score]).toEqual([2, 2]);
   });
 
   it("reads the tieMatchUp's own format before the collection's", () => {
@@ -128,7 +128,7 @@ describe('a tieMatchUp decider is not part of the team score', () => {
       ],
     });
 
-    expect([result.set.side1Score, result.set.side2Score]).toEqual([33, 33]);
+    expect([result.set?.side1Score, result.set?.side2Score]).toEqual([33, 33]);
   });
 
   it("still counts a tennis match tiebreak as one, since it is a deciding set and not an aggregate's decider", () => {
@@ -155,6 +155,6 @@ describe('a tieMatchUp decider is not part of the team score', () => {
       ],
     });
 
-    expect([result.set.side1Score, result.set.side2Score]).toEqual([10, 10]);
+    expect([result.set?.side1Score, result.set?.side2Score]).toEqual([10, 10]);
   });
 });

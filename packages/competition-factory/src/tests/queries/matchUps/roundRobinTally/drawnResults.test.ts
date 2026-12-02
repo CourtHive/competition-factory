@@ -78,7 +78,7 @@ it.each([0, 0.25, 0.5, 1])('applies drawCredit %s with draws in the completed-ma
     matchUps: [match('p0', 'p1', [17, 15], 1), match('p0', 'p2', [16, 16])],
     tallyPolicy: { drawCredit, outcomePoints: { win: 3, draw: 1, loss: 0 } },
   });
-  expect(result.participantResults.p0).toMatchObject({
+  expect(result.participantResults?.p0).toMatchObject({
     matchUpsWon: 1,
     matchUpsDrawn: 1,
     matchUpsPct: (1 + drawCredit) / 2,
@@ -86,14 +86,14 @@ it.each([0, 0.25, 0.5, 1])('applies drawCredit %s with draws in the completed-ma
     pointsLost: 31,
     standingsPoints: 4,
   });
-  expect(result.participantResults.p1.standingsPoints).toBe(0);
-  expect(result.participantResults.p2.standingsPoints).toBe(1);
+  expect(result.participantResults?.p1.standingsPoints).toBe(0);
+  expect(result.participantResults?.p2.standingsPoints).toBe(1);
 });
 
 it.each<MatchUpStatusUnion>([CANCELLED, DOUBLE_WALKOVER])('keeps %s distinct from drawn results', (status) => {
   const { match } = setup();
   let result: any = getParticipantResults({ matchUps: [match('p0', 'p1', [16, 16], undefined, status)] });
-  expect(result.participantResults.p0).toMatchObject({ matchUpsDrawn: 0, matchUpsCancelled: 1, pointsWon: 0 });
+  expect(result.participantResults?.p0).toMatchObject({ matchUpsDrawn: 0, matchUpsCancelled: 1, pointsWon: 0 });
 });
 
 it('does not mistake incomplete or unsupported winnerless scores for a completed tie', () => {
@@ -102,10 +102,10 @@ it('does not mistake incomplete or unsupported winnerless scores for a completed
     const m = match('p0', 'p1', [16, 16]);
     m.matchUpFormat = format;
     let result: any = getParticipantResults({ matchUps: [m] });
-    expect(result.participantResults.p0.matchUpsDrawn).toBe(0);
+    expect(result.participantResults?.p0.matchUpsDrawn).toBe(0);
   }
   let result: any = getParticipantResults({ matchUps: [match('p0', 'p1', [15, 15], undefined, IN_PROGRESS)] });
-  expect(result.participantResults.p0.matchUpsDrawn).toBe(0);
+  expect(result.participantResults?.p0.matchUpsDrawn).toBe(0);
 });
 
 it('honours format fallback and status exclusion', () => {
@@ -154,20 +154,20 @@ it('ranks on standings points and recalculates after a correction or clear', () 
   let result = tally();
   expect(result.error).toBeUndefined();
   expect(result.bracketComplete).toBe(true);
-  expect(result.participantResults.p0.standingsPoints).toBe(4);
-  expect(result.participantResults.p1.standingsPoints).toBe(4);
-  expect(result.participantResults.p0.groupOrder).toBe(result.participantResults.p1.groupOrder);
+  expect(result.participantResults?.p0.standingsPoints).toBe(4);
+  expect(result.participantResults?.p1.standingsPoints).toBe(4);
+  expect(result.participantResults?.p0.groupOrder).toBe(result.participantResults?.p1.groupOrder);
   Object.assign(matchUps[0], match('p0', 'p1', [17, 15], 1));
   result = tally();
-  expect(result.participantResults.p0.standingsPoints).toBe(6);
-  expect(result.participantResults.p1.standingsPoints).toBe(3);
-  expect(result.participantResults.p0.groupOrder).toBe(1);
+  expect(result.participantResults?.p0.standingsPoints).toBe(6);
+  expect(result.participantResults?.p1.standingsPoints).toBe(3);
+  expect(result.participantResults?.p0.groupOrder).toBe(1);
   matchUps[0].matchUpStatus = IN_PROGRESS;
   matchUps[0].winningSide = undefined;
   matchUps[0].score = { sets: [] };
   result = tally();
   expect(result.bracketComplete).toBe(false);
-  expect(result.participantResults.p0.standingsPoints).toBe(3);
+  expect(result.participantResults?.p0.standingsPoints).toBe(3);
 });
 
 it('leaves a drawn head-to-head unresolved when no ranking directive separates the competitors', () => {
@@ -177,7 +177,7 @@ it('leaves a drawn head-to-head unresolved when no ranking directive separates t
     policyDefinitions: { [POLICY_TYPE_ROUND_ROBIN_TALLY]: { groupOrderKey: 'matchUpsPct', tallyDirectives: [] } },
   });
   expect(result.error).toBeUndefined();
-  expect(result.participantResults.p0.groupOrder).toBe(result.participantResults.p1.groupOrder);
+  expect(result.participantResults?.p0.groupOrder).toBe(result.participantResults?.p1.groupOrder);
 });
 
 it('supports persisted RR scores and attached tally policies through the public engine', () => {
@@ -218,7 +218,7 @@ it('supports persisted RR scores and attached tally policies through the public 
   });
   expect(result.error).toBeUndefined();
   expect(result.bracketComplete).toBe(true);
-  for (const row of Object.values(result.participantResults)) {
+  for (const row of Object.values(result.participantResults ?? {})) {
     expect(row).toMatchObject({
       matchUpsDrawn: 3,
       matchUpsCancelled: 0,
@@ -286,13 +286,13 @@ it('uses signed and fractional outcome points without changing rally totals or e
     matchUps: [match('p0', 'p1', [17, 15], 1), match('p0', 'p2', [16, 16])],
     tallyPolicy: { outcomePoints: { win: 2.5, draw: 0.5, loss: -1 } },
   });
-  expect(result.participantResults.p0).toMatchObject({
+  expect(result.participantResults?.p0).toMatchObject({
     standingsPoints: 3,
     result: '1/0',
     pointsWon: 33,
     matchUpsDrawn: 1,
   });
-  expect(result.participantResults.p1.standingsPoints).toBe(-1);
+  expect(result.participantResults?.p1.standingsPoints).toBe(-1);
 });
 
 it('a partial score stays IN_PROGRESS', () => {
@@ -311,7 +311,7 @@ it('a partial score stays IN_PROGRESS', () => {
   result = tournamentEngine.tallyParticipantResults({ matchUps: tournamentEngine.allTournamentMatchUps().matchUps });
   expect(result.bracketComplete).toBe(false);
   expect(
-    Object.values(result.participantResults).every(
+    Object.values(result.participantResults ?? {}).every(
       (row: any) => row.matchUpsCancelled === 0 && row.matchUpsDrawn === 0,
     ),
   ).toBe(true);

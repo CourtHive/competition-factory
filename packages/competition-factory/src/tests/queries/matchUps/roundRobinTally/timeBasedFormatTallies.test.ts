@@ -113,7 +113,7 @@ it('can tally points when different finalSet format', () => {
   const sideIds = matchUp.sides
     .sort((a, b) => a.sideNumber - b.sideNumber) // ensure sides are ordered
     .map(getParticipantId);
-  const sideTallies = sideIds.map((id) => participantResults[id]);
+  const sideTallies = sideIds.map((id) => participantResults?.[id] ?? {});
 
   let { gamesWon, gamesLost, pointsWon, pointsLost } = sideTallies[0];
   expect(pointsLost).toEqual(45);

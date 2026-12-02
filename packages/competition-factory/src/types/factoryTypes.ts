@@ -684,7 +684,8 @@ export type GetMatchUpsArgs = {
   participantsProfile?: ParticipantsProfile;
   participants?: (Participant | HydratedParticipant)[];
   policyDefinitions?: PolicyDefinitions;
-  context?: { [key: string]: any };
+  /** keys of the caller's own, added to every matchUp returned */
+  context?: Record<string, unknown>;
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;
   contextContent?: ContextContent;
@@ -703,9 +704,10 @@ export type GetMatchUpsArgs = {
   event?: Event;
 };
 
+/** keyed by a GROUP or TEAM participantId; each entry keeps the attributes the participant privacy policy allows */
 export type GroupInfo = {
-  [key: string]: {
-    participantName: string;
+  [participantId: string]: {
+    participantName?: string;
     participantId: string;
   };
 };

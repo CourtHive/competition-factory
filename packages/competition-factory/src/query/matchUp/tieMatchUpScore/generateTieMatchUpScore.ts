@@ -21,7 +21,8 @@ type TieMatchUpScore = {
   scoreStringSide1?: string;
   scoreStringSide2?: string;
   winningSide?: number;
-  set?: any;
+  /** the dual's one set: each side's tie value, and the winner when the lines decide one */
+  set?: { side1Score: number; side2Score: number; winningSide?: number };
 };
 
 type GenerateTieMatchUpScoreArgs = {
@@ -66,7 +67,7 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
 
   const sideScores = sideTieValues.map((sideTieValue, i) => (sideTieValue || 0) + sideAdjustments[i]);
 
-  const set = {
+  const set: { side1Score: number; side2Score: number; winningSide?: number } = {
     side1Score: sideScores[0],
     side2Score: sideScores[1],
     winningSide: undefined,

@@ -1,7 +1,8 @@
-import { getDrawData } from '@Query/drawDefinition/getDrawData';
+import { getDrawData, type GetDrawDataArgs } from '@Query/drawDefinition/getDrawData';
 import { findStructure } from '@Acquire/findStructure';
 
-// constants
+// constants and types
+import type { DrawInfo, StructureData } from '@Types/viewTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -31,9 +32,9 @@ import {
  * Do not describe this as reducing server work; it does not, and an earlier draft of it wrongly claimed
  * it did.
  */
-export function getStructureData(params: any): {
-  structure?: any;
-  drawInfo?: any;
+export function getStructureData(params: GetDrawDataArgs & { structureId: string }): {
+  structure?: StructureData;
+  drawInfo?: DrawInfo;
   success?: boolean;
   error?: ErrorType;
 } {
@@ -48,7 +49,7 @@ export function getStructureData(params: any): {
   const result = getDrawData(params);
   if (result.error) return result;
 
-  const structure = (result.structures ?? []).find((s: any) => s?.structureId === structureId);
+  const structure = (result.structures ?? []).find((s) => s?.structureId === structureId);
   // A structure can be filtered out by publish state though it exists in the draw — a legitimate empty
   // result for a public reader, not an error.
   return { ...SUCCESS, structure, drawInfo: result.drawInfo };

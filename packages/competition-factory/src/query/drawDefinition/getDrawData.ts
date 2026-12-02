@@ -81,9 +81,10 @@ export type GetDrawDataArgs = {
   /** a flag, forwarded to `tallyParticipantResults` */
   pressureRating?: boolean;
   refreshResults?: boolean;
-  context?: { [key: string]: any };
+  /** keys of the caller's own, added to every matchUp returned */
+  context?: Record<string, unknown>;
   /** pre-resolved, to avoid re-deriving it per draw when a caller already has it */
-  eventPublishState?: { status?: { [key: string]: any } };
+  eventPublishState?: { status?: EventPublishStatus };
   participantsProfile?: ParticipantsProfile;
   allParticipantResults?: boolean;
   hydrateParticipants?: boolean;

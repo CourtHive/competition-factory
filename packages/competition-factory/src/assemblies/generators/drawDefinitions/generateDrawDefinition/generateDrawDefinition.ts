@@ -23,9 +23,9 @@ import {
 // constants and types
 import { GenerateDrawDefinitionArgs, ResultType, WithPlayoffsArgs } from '@Types/factoryTypes';
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { LOSER, MAIN } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -276,8 +276,11 @@ function applyPlayoffsRecursive({
 }: {
   withPlayoffs: WithPlayoffsArgs;
   drawDefinition: DrawDefinition;
+  tournamentRecord: Tournament;
   structureId: string;
-  [key: string]: any;
+  idPrefix?: string;
+  isMock?: boolean;
+  event?: Event;
 }) {
   const { roundPlayoffs, ...playoffParams } = withPlayoffs;
 

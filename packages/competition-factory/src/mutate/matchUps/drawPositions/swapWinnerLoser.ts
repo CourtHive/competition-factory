@@ -23,7 +23,7 @@ import {
 } from '@Mutate/matchUps/drawPositions/relabelledPathFeeds';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Score, Tournament } from '@Types/tournamentTypes';
 import { LOSER } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -474,7 +474,8 @@ function followWinnerAcrossResort({
 
   if (matchUp.score?.sets?.length) {
     const { reversedScore } = reverseScore({ score: matchUp.score });
-    if (reversedScore) matchUp.score = { ...matchUp.score, ...reversedScore };
+    // sets that are present read as score strings, never as the generator's refusal
+    if (reversedScore) matchUp.score = { ...matchUp.score, ...reversedScore } as Score;
   }
 
   if (Array.isArray(matchUp.sides)) {

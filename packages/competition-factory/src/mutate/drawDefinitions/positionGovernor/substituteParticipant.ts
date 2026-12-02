@@ -6,6 +6,7 @@ import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
+import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import {
   INVALID_MATCHUP,
   INVALID_PARTICIPANT_ID,
@@ -15,6 +16,17 @@ import {
   MISSING_PARTICIPANT_ID,
 } from '@Constants/errorConditionConstants';
 
+export type SubstituteParticipantArgs = {
+  substituteParticipantId: string;
+  existingParticipantId: string;
+  drawDefinition: DrawDefinition;
+  tournamentRecord: Tournament;
+  /** the side the existing participant is on; found from the matchUp when omitted */
+  sideNumber?: number;
+  matchUpId: string;
+  event: Event;
+};
+
 export function substituteParticipant({
   substituteParticipantId,
   existingParticipantId,
@@ -23,7 +35,7 @@ export function substituteParticipant({
   sideNumber,
   matchUpId,
   event,
-}) {
+}: SubstituteParticipantArgs) {
   const stack = 'substituteParticipant';
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };

@@ -1,5 +1,8 @@
-import { substituteParticipant as participantSubstitution } from './positionGovernor/substituteParticipant';
+import {
+  substituteParticipant as participantSubstitution,
+  type SubstituteParticipantArgs,
+} from './positionGovernor/substituteParticipant';
 
-export function substituteParticipant(params) {
+export function substituteParticipant(params: SubstituteParticipantArgs) {
   return participantSubstitution(params);
 }

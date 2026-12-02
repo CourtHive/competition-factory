@@ -1,4 +1,4 @@
-import { modifyCollectionDefinition } from '@Mutate/tieFormat/modifyCollectionDefinition';
+import { modifyCollectionDefinition, type TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
 import { removeCollectionDefinition } from '@Mutate/tieFormat/removeCollectionDefinition';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import { addCollectionDefinition } from '@Mutate/tieFormat/addCollectionDefinition';
@@ -109,7 +109,7 @@ export function modifyTieFormat({
 
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
 
-  const modifications: any[] = [];
+  const modifications: TieFormatModification[] = [];
   let processedTieFormat;
 
   const tieFormatName = modifiedTieFormat.tieFormatName;

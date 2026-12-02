@@ -9,6 +9,9 @@ import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
+// types
+import type { Tournament } from '@Types/tournamentTypes';
+
 /**
  * Predicate: is this in-context matchUp one we should abandon?
  *
@@ -55,7 +58,14 @@ function isAbandonable({ matchUp, eventIdSet, drawIdSet, requireNoScore }) {
  *   score"). Set false to also abandon started-but-unfinished matchUps.
  * @returns { abandoned, matchUpIds } — count and ids of matchUps set ABANDONED.
  */
-export function abandonTournamentMatchUps(params) {
+type AbandonTournamentMatchUpsArgs = {
+  tournamentRecord?: Tournament;
+  eventIds?: string[];
+  drawIds?: string[];
+  requireNoScore?: boolean;
+};
+
+export function abandonTournamentMatchUps(params?: AbandonTournamentMatchUpsArgs) {
   const { tournamentRecord, eventIds, drawIds, requireNoScore = true } = params ?? {};
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
