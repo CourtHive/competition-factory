@@ -96,7 +96,15 @@ describe('the handshake', () => {
 describe('a request in another version is refused before its records are read', () => {
   const request = { method: 'setTournamentName', params: { tournamentName: 'After' }, activeTournamentId: 't' };
   const records = [{ tournamentId: 't', tournamentName: 'Before' }];
-  const ask = (call: object) => JSON.parse(execFileSync(variant(), { input: JSON.stringify(call), encoding: 'utf8' }));
+  const ask = (call: object) =>
+    JSON.parse(
+      execFileSync(variant(), {
+        input: JSON.stringify(call),
+        encoding: 'utf8',
+        timeout: 60_000,
+        killSignal: 'SIGKILL',
+      }),
+    );
 
   it('answers a request in its own version', () => {
     expect(ask({ protocolVersion: BACKEND_PROTOCOL_VERSION, ...request, records })).toEqual({
@@ -217,7 +225,9 @@ describe('differential: both run, and any difference fails', () => {
     const file = message.match(/\(the call: (.+?)\)/)?.[1] ?? '';
     const call = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(call).toMatchObject({ protocolVersion: BACKEND_PROTOCOL_VERSION, method: 'setTournamentName' });
-    const replayed = JSON.parse(execFileSync(command, { input: fs.readFileSync(file), encoding: 'utf8' }));
+    const replayed = JSON.parse(
+      execFileSync(command, { input: fs.readFileSync(file), encoding: 'utf8', timeout: 60_000, killSignal: 'SIGKILL' }),
+    );
     expect(replayed.records[0].tournamentName).toEqual('After (diverged)');
     fs.rmSync(file, { force: true });
   });

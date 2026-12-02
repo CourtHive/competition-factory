@@ -29,7 +29,14 @@ const fence = (title: string) => {
   return fences.get(title);
 };
 const replay = (request: unknown) =>
-  JSON.parse(execFileSync(REFERENCE, { input: JSON.stringify(request), encoding: 'utf8' }));
+  JSON.parse(
+    execFileSync(REFERENCE, {
+      input: JSON.stringify(request),
+      encoding: 'utf8',
+      timeout: 60_000,
+      killSignal: 'SIGKILL',
+    }),
+  );
 
 const previous = getFactoryBackend();
 afterEach(() => setFactoryBackend(previous));
@@ -41,7 +48,9 @@ it('states the version and the refusal codes the protocol file holds', () => {
 });
 
 it('shows the handshake the reference backend prints', () => {
-  expect(JSON.parse(execFileSync(REFERENCE, ['--methods'], { encoding: 'utf8' }))).toEqual(fence('--methods'));
+  expect(
+    JSON.parse(execFileSync(REFERENCE, ['--methods'], { encoding: 'utf8', timeout: 60_000, killSignal: 'SIGKILL' })),
+  ).toEqual(fence('--methods'));
 });
 
 it('shows a request and the answer the reference backend gives it', () => {
