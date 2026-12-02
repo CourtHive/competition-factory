@@ -219,8 +219,8 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
       courthive-components:
-        specifier: 7.24.0
-        version: 7.24.0(@tiptap/pm@3.35.0)(leaflet@1.9.4)(tods-competition-factory@7.51.0)
+        specifier: 7.24.1
+        version: 7.24.1(@tiptap/pm@3.35.0)(leaflet@1.9.4)(tods-competition-factory@7.51.0)
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -2648,8 +2648,8 @@ packages:
       typescript:
         optional: true
 
-  courthive-components@7.24.0:
-    resolution: {integrity: sha512-XSinXnhnTvFDpscIAQ0sSJ/x0dzYUOcuisWEN3X3PrzVoz4peMU0YjCeH/BfAEyqf4TqdN7VuB8q6aeo0fxouA==}
+  courthive-components@7.24.1:
+    resolution: {integrity: sha512-gpulgkV438zlWBPEw0QDIDW1kHVpa/zaftph6IUli/vbpVt3eJX/Y4MUmjDs+SVWL0II9wzRL2mR7DjFmESixg==}
     engines: {node: '>=24'}
     peerDependencies:
       leaflet: ^1.9.4
@@ -9562,7 +9562,7 @@ snapshots:
       parse-json: 5.2.0
       path-type: 4.0.0
 
-  courthive-components@7.24.0(@tiptap/pm@3.35.0)(leaflet@1.9.4)(tods-competition-factory@7.51.0):
+  courthive-components@7.24.1(@tiptap/pm@3.35.0)(leaflet@1.9.4)(tods-competition-factory@7.51.0):
     dependencies:
       '@tiptap/core': 3.35.0(@tiptap/pm@3.35.0)
       '@tiptap/extension-color': 3.35.0(@tiptap/extension-text-style@3.35.0(@tiptap/core@3.35.0(@tiptap/pm@3.35.0)))
