@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Coverage final push 3 — targets ~24 uncovered statements across 6 files
  * to cross the 95% statement-coverage threshold.
@@ -364,7 +365,7 @@ describe('anonymizeTournamentRecord uncovered branches', () => {
 
     // Add lineUp to a matchUp side to trigger L158
     const structure = tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0];
-    const matchUp = structure?.matchUps?.[0];
+    const matchUp = matchUpsOf(structure)?.[0];
     if (matchUp) {
       const participant = defined(tournamentRecord.participants, 'participants').find(
         (p: any) => p.participantType === INDIVIDUAL,

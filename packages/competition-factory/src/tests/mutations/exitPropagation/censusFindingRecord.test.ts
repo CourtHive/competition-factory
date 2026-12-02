@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -41,7 +42,7 @@ function refuseAfterWritingOn(nth: number) {
     calls += 1;
     if (calls !== nth) return setMatchUpStatus(params);
     const { tournamentRecord } = tournamentEngine.getTournament();
-    drawOf(tournamentRecord).structures![0].matchUps![0].notes = 'planted';
+    matchUpsOf(drawOf(tournamentRecord).structures![0])![0].notes = 'planted';
     tournamentEngine.setState(tournamentRecord);
     return { error: INVALID_VALUES };
   });
@@ -78,7 +79,7 @@ it('a clear that leaves a residue names the first field the round trip did not r
     if (calls === 5) {
       const { tournamentRecord } = tournamentEngine.getTournament();
       // a matchUp the probe never touched keeps a result after the clear
-      const bystander = drawOf(tournamentRecord).structures![0].matchUps!.find(
+      const bystander = matchUpsOf(drawOf(tournamentRecord).structures![0])!.find(
         (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 4,
       )!;
       bystander.winningSide = 2;

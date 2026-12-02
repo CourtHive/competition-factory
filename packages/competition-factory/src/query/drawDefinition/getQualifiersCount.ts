@@ -1,3 +1,4 @@
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 // Query
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 
@@ -7,7 +8,7 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
-import { QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { QUALIFYING, POSITION } from '@Constants/drawDefinitionConstants';
 
 // types
 import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
@@ -44,15 +45,14 @@ export function getLinkQualifiersCount({
   if (structure?.stage !== QUALIFYING) return 0;
 
   const sourceRoundNumber: number = link.source.roundNumber as number;
+  if (sourceRoundNumber === 0 && link.linkType === POSITION && link.source.qualifyingPositions !== undefined) {
+    return link.source.qualifyingPositions;
+  }
   const groups = structuresOf(structure);
   if (groups) {
     const groupCount = groups.length;
-    const finishingPositionsCount = link.source.finishingPositions?.length ?? 0;
+    const finishingPositionsCount = finishingPositionsOf(link.source)?.length ?? 0;
     return groupCount * finishingPositionsCount;
-  }
-  if (sourceRoundNumber === 0 && link.source.qualifyingPositions) {
-    // Placeholder link: use the stored qualifyingPositions count
-    return link.source.qualifyingPositions;
   }
   const matchUps = getAllStructureMatchUps({
     matchUpFilters: { roundNumbers: [sourceRoundNumber] },

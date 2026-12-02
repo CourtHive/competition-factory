@@ -150,7 +150,7 @@ export default defineConfig({
         // typed async engine fixtures: checked by tsc and by a lint regression, never executed
         'src/tests/engines/typedAsyncEngine.contract.ts',
         'src/tests/engines/typedAsyncEngine.lint.fixture.ts',
-        // compile-time type assertions: checked by tsc (and the hard-union ratchet), never executed
+        // compile-time type assertions: checked by tsc, never executed
         'src/tests/typeAssertions/**',
         'src/assemblies/governors/**',
         'src/assemblies/tools/**',

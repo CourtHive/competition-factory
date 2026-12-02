@@ -19,7 +19,7 @@
  *
  * No npm install required — we point Node directly at the dist files.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -44,11 +44,26 @@ if (!existsSync(`${FACTORY_ROOT}/dist`)) {
   fail('dist/ not present — run `pnpm build` first');
 }
 
+// The second-backend hook is internal from 8.0.0 (src/global/state/factoryBackend.ts): no namespace a consumer loads,
+// and no declaration file it reads, may carry these names. Checked in each smoke below and in every declaration format.
+const INTERNAL_GLOBAL_STATE = ['getFactoryBackend', 'setFactoryBackend', 'FactoryBackend', 'FactoryBackendCall'];
+const internalCheck = `
+const internal = ${JSON.stringify(INTERNAL_GLOBAL_STATE)};
+for (const name of internal) {
+  if (name in fac.globalState || name in fac) { console.error('internal name exported:', name); process.exit(1); }
+}`;
+
 // --- CJS smoke ---
 log('CJS: require + engine smoke…');
 const cjsScript = `
 const path = require('path');
 const fac = require(path.join(${JSON.stringify(FACTORY_ROOT)}, 'dist/tods-competition-factory.development.cjs.js'));
+${internalCheck}
+{
+  // the production CJS namespace too: \`main\` resolves to it under NODE_ENV=production
+  const fac = require(path.join(${JSON.stringify(FACTORY_ROOT)}, 'dist/tods-competition-factory.production.cjs.min.js'));
+  ${internalCheck}
+}
 const required = ['tournamentEngine', 'syncEngine', 'mocksEngine', 'globalState', 'forge', 'factoryConstants', 'topicConstants', 'version'];
 for (const k of required) {
   if (fac[k] === undefined) { console.error('missing export:', k); process.exit(1); }
@@ -97,6 +112,7 @@ try {
 log('ESM: dynamic import + engine smoke…');
 const esmScript = `
 const fac = await import('file://' + ${JSON.stringify(FACTORY_ROOT)} + '/dist/esm/index.mjs');
+${internalCheck}
 const required = ['tournamentEngine', 'syncEngine', 'mocksEngine', 'globalState', 'forge', 'factoryConstants', 'topicConstants', 'version'];
 for (const k of required) {
   if (fac[k] === undefined) { console.error('missing export:', k); process.exit(1); }
@@ -127,6 +143,23 @@ try {
 } catch (err) {
   fail('ESM smoke failed', err);
 }
+
+// --- Declarations: every format a consumer's compiler reads ---
+log('Declarations: the internal second-backend names appear in none…');
+const declarationFiles = readdirSync(`${FACTORY_ROOT}/dist`, { recursive: true })
+  .map(String)
+  .filter((file) => /\.d\.(ts|mts|cts)$/.test(file));
+if (
+  !declarationFiles.some((file) => file.endsWith('.d.mts')) ||
+  !declarationFiles.some((file) => file.endsWith('.d.cts'))
+)
+  fail(`expected .d.mts and .d.cts declarations in dist/, found ${declarationFiles.join(', ') || 'none'}`);
+const internalName = new RegExp(`\\b(${INTERNAL_GLOBAL_STATE.join('|')})\\b`);
+for (const file of declarationFiles) {
+  const match = readFileSync(`${FACTORY_ROOT}/dist/${file}`, 'utf8').match(internalName);
+  if (match) fail(`dist/${file} declares the internal name ${match[1]}`);
+}
+log(`Declarations OK (${declarationFiles.length} files)`);
 
 // --- Bundled (tree-shaken) ESM smoke ---
 //

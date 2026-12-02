@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Regression: `mocksEngine.generateTournamentRecord` used to silently produce
  * an empty draw when called with both `participantsProfile.personData` AND a
@@ -67,7 +68,7 @@ describe('mocksEngine — gender:ANY + participantsProfile.personData', () => {
 
     // Draw positions should all be assigned.
     const structure = tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0];
-    const assignedCount = (structure?.positionAssignments ?? []).filter((pa: any) => pa.participantId).length;
+    const assignedCount = (positionAssignmentsOf(structure) ?? []).filter((pa: any) => pa.participantId).length;
     expect(assignedCount).toBe(32);
 
     // MatchUps should complete (this is the regression — was 0/31 before).
@@ -102,7 +103,7 @@ describe('mocksEngine — gender:ANY + participantsProfile.personData', () => {
     });
 
     const structure = tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0];
-    const assignedCount = (structure?.positionAssignments ?? []).filter((pa: any) => pa.participantId).length;
+    const assignedCount = (positionAssignmentsOf(structure) ?? []).filter((pa: any) => pa.participantId).length;
     expect(assignedCount).toBe(32);
 
     tournamentEngine.setState(tournamentRecord);
@@ -210,7 +211,7 @@ describe('mocksEngine — gender:ANY + participantsProfile.personData', () => {
     });
 
     const structure = tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0];
-    const assignedPids = (structure?.positionAssignments ?? []).map((pa: any) => pa.participantId).filter(Boolean);
+    const assignedPids = (positionAssignmentsOf(structure) ?? []).map((pa: any) => pa.participantId).filter(Boolean);
     const participantsById = new Map<string, any>(
       (tournamentRecord.participants ?? []).map((p: any) => [p.participantId, p] as [string, any]),
     );

@@ -1,4 +1,5 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { assignDrawPosition } from '@Mutate/drawDefinitions/assignDrawPosition';
@@ -107,7 +108,7 @@ it('can assign ROUND_ROBIN draw drawPositions', () => {
   } = getDrawStructures({ drawDefinition, stage });
   const { structureId } = structure;
   expect(structure.structureType).toEqual(CONTAINER);
-  expect(structure.structures?.length).toEqual(4);
+  expect(structuresOf(structure)?.length).toEqual(4);
 
   const entryStatuses: EntryStatusUnion[] = [DIRECT_ACCEPTANCE, WILDCARD];
   const mainDrawEntries = getStageEntries({
@@ -142,9 +143,9 @@ it('can assign ROUND_ROBIN draw drawPositions', () => {
   });
   expect(assignedPositions?.length).toEqual(16);
 
-  const groups = defined(defined(drawDefinition, 'drawDefinition').structures, 'structures')[0].structures;
+  const groups = structuresOf(defined(defined(drawDefinition, 'drawDefinition').structures, 'structures')[0]);
   defined(groups, 'groups').forEach((group, i) => {
-    const positionAssignments = group.positionAssignments;
+    const positionAssignments = positionAssignmentsOf(group);
     defined(positionAssignments, 'positionAssignments').forEach((assignment, j) => {
       const expectedParticipant = (i * 4 + j) * 2;
       const expectedUUID = `uuid${expectedParticipant}`;
@@ -295,7 +296,7 @@ it('can replace qualifier with participant', () => {
 
   // automated: false leaves every MAIN position unassigned
   expect(
-    defined(mainStructure.positionAssignments, 'positionAssignments').every(({ participantId }) => !participantId),
+    defined(positionAssignmentsOf(mainStructure), 'positionAssignments').every(({ participantId }) => !participantId),
   ).toBe(true);
 
   const structureId = mainStructure.structureId;

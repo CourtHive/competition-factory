@@ -2,6 +2,7 @@ import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
 import { feedInMatchUps } from '@Assemblies/generators/drawDefinitions/feedInMatchUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getDrawData } from '@Query/drawDefinition/getDrawData';
 import { defined } from '@Tests/helpers/defined';
@@ -28,7 +29,7 @@ it('can generate structured entry draw', () => {
     drawType: FEED_IN,
     drawSize: 31,
   })?.structures?.[0];
-  const matchUps = structure?.matchUps ?? [];
+  const matchUps = matchUpsOf(structure) ?? [];
   const matchUpsCount = matchUps.length;
   expect(matchUpsCount).toEqual(30);
 
@@ -77,7 +78,7 @@ it('generates structured entry draw with expected finishing drawPositions', () =
     drawType: FEED_IN,
     drawSize: 31,
   })?.structures?.[0];
-  const matchUps = structure?.matchUps ?? [];
+  const matchUps = matchUpsOf(structure) ?? [];
   const matchUpsCount = matchUps.length;
   expect(matchUpsCount).toEqual(30);
 

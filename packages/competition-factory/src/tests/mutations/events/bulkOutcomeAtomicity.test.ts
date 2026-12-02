@@ -1,6 +1,7 @@
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setStateProvider, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { takeUnitTally } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
@@ -125,7 +126,7 @@ describe('one bulk outcome is one unit', () => {
     const { tournamentRecord, roundOne, item } = generate('borrowed');
     const [a, b] = roundOne.map((matchUp: any) => matchUp.matchUpId);
     const borrowedMatchUp = (matchUpId: string) =>
-      tournamentRecord.events?.[0].drawDefinitions?.[0].structures?.[0].matchUps?.find(
+      matchUpsOf(tournamentRecord.events?.[0].drawDefinitions?.[0].structures?.[0])?.find(
         (matchUp) => matchUp.matchUpId === matchUpId,
       );
     const heldA = borrowedMatchUp(a);

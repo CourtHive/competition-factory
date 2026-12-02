@@ -2,13 +2,14 @@ import { mirrorFailure, mirrorStandingToScale, snapshotStanding } from '@Mutate/
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { ladderStandingNotice } from '@Mutate/ladder/ladderNotices';
 import { getLadderOrdering } from '@Query/ladder/getLadderPolicy';
+import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { LADDER_PARTICIPANT_REMOVED, RANK } from '@Constants/ladderConstants';
 import type { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { LADDER_PARTICIPANT_REMOVED, RANK } from '@Constants/ladderConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -46,6 +47,8 @@ export function removeLadderParticipant(params: RemoveArgs): ResultType & { vaca
   const structureId = params.structureId ?? drawDefinition.structures?.[0]?.structureId;
   const structures: Structure[] | undefined = drawDefinition.structures;
   const structure = structures?.find((s) => s.structureId === structureId);
+  if (structure?.structureType === CONTAINER)
+    return { error: INVALID_VALUES, info: 'ladder requires an item structure' };
   if (!structure) return { error: INVALID_VALUES, info: 'structure not found' };
 
   const assignments = positionAssignmentsOf(structure) ?? [];

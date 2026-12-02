@@ -16,4 +16,4 @@ export { removeSeeding } from '@Mutate/entries/removeSeeding';
 export { deleteEvents } from '@Mutate/events/deleteEvent';
 export { modifyEvent } from '@Mutate/events/modifyEvent';
 export { addFlight } from '@Mutate/events/addFlight';
-export { addEvent } from '@Mutate/events/addEvent';
+export { addEvent, addGeneratedEvents } from '@Mutate/events/addEvent';

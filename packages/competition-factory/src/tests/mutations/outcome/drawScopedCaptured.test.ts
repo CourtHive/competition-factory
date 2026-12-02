@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
@@ -123,7 +124,7 @@ function fixture(scope: Scope): { args: any; record: any } {
     ? record
     : undefined;
   const matchUpId = defined(
-    defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+    defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
       (matchUp: any) => matchUp.roundNumber === 1,
     ),
     'value',

@@ -81,17 +81,15 @@ describe('inferDrawLinks', () => {
     expect(result.links[0].target.structureId).toBe(generated.target.structureId);
   });
 
-  it('agrees with the GENERATOR that a round-robin playoff feeds by POSITION, not LOSER', () => {
+  it('reports an incomplete round-robin playoff when the finishing positions are unavailable', () => {
     const { drawDefinition } = generatedDraw(ROUND_ROBIN_WITH_PLAYOFF, 8);
     const generated = drawDefinition.links[0];
     expect(generated.linkType).toBe(POSITION);
 
     let result: any = inferDrawLinks({ drawDefinition: stripLinks(drawDefinition) });
-    // The distinction this asserts: an elimination source feeds LOSER, a CONTAINER source feeds
-    // POSITION. Getting it from structureType rather than guessing is the whole point.
-    expect(result.links[0].linkType).toBe(POSITION);
-    expect(result.links[0].source.structureId).toBe(generated.source.structureId);
-    expect(result.links[0].target.structureId).toBe(generated.target.structureId);
+    expect(result.links).toEqual([]);
+    expect(result.incomplete).toBe(true);
+    expect(result.issues.join(' ')).toContain(`${generated.source.structureId} -> ${generated.target.structureId}`);
   });
 
   it('reports SHAPE confidence, and says why, when the feed pattern cannot be recovered', () => {
@@ -164,7 +162,7 @@ describe('inferDrawLinks — third-party shapes', () => {
     expect(result.links[0].source.structureId).toBe('main');
   });
 
-  it('joins three unlinked structures with two links, not three', () => {
+  it('preserves a recoverable consolation link and reports the missing qualifying link', () => {
     let result: any = inferDrawLinks({
       drawDefinition: bare([
         { structureId: 'q', stage: QUALIFYING, matchUps: [] },
@@ -172,10 +170,10 @@ describe('inferDrawLinks — third-party shapes', () => {
         { structureId: 'c', stage: CONSOLATION, matchUps: [] },
       ]),
     });
-    expect(result.links).toHaveLength(2);
-    // QUALIFYING feeds by position; MAIN feeds its consolation by loser. Both in one draw.
-    expect(result.links[0].linkType).toBe(POSITION);
-    expect(result.links[1].linkType).toBe(LOSER);
+    expect(result.incomplete).toBe(true);
+    expect(result.issues.join(' ')).toContain('q -> m');
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0].linkType).toBe(LOSER);
   });
 
   it('returns a no-op for a drawDefinition with no structures rather than throwing', () => {

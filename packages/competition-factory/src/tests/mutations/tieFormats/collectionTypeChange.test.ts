@@ -1,11 +1,12 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { defined } from '@Tests/helpers/defined';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { setSubscriptions } from '@Global/state/globalState';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { afterEach, expect, it } from 'vitest';
 import {
   CANNOT_MODIFY_TIEFORMAT,
@@ -25,7 +26,7 @@ function fixture(type = SINGLES) {
   });
   const event = tournamentRecord.events![0];
   const draw = event.drawDefinitions![0];
-  const parents = draw.structures!.flatMap((s) => s.matchUps ?? []);
+  const parents = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
   const parent = parents[0];
   const collection = event.tieFormat!.collectionDefinitions.find((c) => c.matchUpType === type)!;
   const children = parent.tieMatchUps!.filter((m) => m.collectionId === collection.collectionId);

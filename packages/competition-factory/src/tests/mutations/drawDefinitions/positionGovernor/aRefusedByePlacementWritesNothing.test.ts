@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { defined } from '@Tests/helpers/defined';
@@ -100,7 +101,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const held = {
       structure: defined(draw.structures, 'structures')[0],
-      matchUps: [...defined(defined(draw.structures, 'structures')[0].matchUps, 'matchUps')],
+      matchUps: [...defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')],
     };
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
@@ -116,7 +117,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(JSON.stringify(tournamentRecord)).toBe(before);
     expect(defined(draw.structures, 'structures')[0]).toBe(held.structure);
     held.matchUps.forEach((matchUp, at) =>
-      expect(defined(defined(draw.structures, 'structures')[0].matchUps, 'matchUps')[at]).toBe(matchUp),
+      expect(defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')[at]).toBe(matchUp),
     );
     expect(notices).toEqual([]);
   });
@@ -152,10 +153,12 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(result.success).toBe(true);
     expect(JSON.stringify(tournamentRecord)).not.toBe(before);
     const seat = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].positionAssignments,
+      positionAssignmentsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'positionAssignments',
     ).find((assignment: any) => assignment.drawPosition === 1);
     expect(defined(seat, 'seat').bye).toBe(true);

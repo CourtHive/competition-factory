@@ -1,7 +1,5 @@
-import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
 import { kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
-import { planEligibleScaleItem } from '@Mutate/participants/scaleItems/addScaleItems';
 import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleItem';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
@@ -9,17 +7,18 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getRatingConvertedToELO } from '@Helpers/ratings/eloConversions';
 import { ratedResultOf, RatedResult } from '@Query/scales/ratedResult';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
-import { recordMethod } from '@Mutate/simulation/scenarioRecorder';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
+import { writeRatingBatch } from './addDynamicRatings';
 import { findStructure } from '@Acquire/findStructure';
 import { plainRecord } from '@Tools/plainRecord';
 import { findPolicy } from '@Acquire/findPolicy';
 
 // constants, fixtures and types
+import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ARRAY, ERROR, OF_TYPE, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
-import { Event, EventTypeUnion, Participant, Tournament } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_RATINGS_DEFAULT } from '@Fixtures/policies/POLICY_RATINGS_DEFAULT';
+import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import type { ExpectationRule } from '@Helpers/ratings/ratingUpdate';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import type { competitionFormat } from '@Types/competitionFormat';
@@ -31,12 +30,6 @@ import { ResultType, ScaleItem } from '@Types/factoryTypes';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ELO } from '@Constants/ratingConstants';
-import {
-  INVALID_VALUES,
-  MISSING_MATCHUP_IDS,
-  MISSING_VALUE,
-  PARTICIPANT_NOT_FOUND,
-} from '@Constants/errorConditionConstants';
 
 /**
  * Rates `matchUps` (or those named by `matchUpIds`) in draw order — stage, structure sequence, round, position (see
@@ -247,7 +240,7 @@ export function generateDynamicRatings(params): ResultType & {
 
   // one write, after every matchUp is rated, all or nothing
   if (updateParticipantRatings) {
-    const written = writeRatings({ tournamentRecord, modifiedScaleValues, removePriorValues });
+    const written = writeRatingBatch({ tournamentRecord, modifiedScaleValues, removePriorValues }, true);
     if (written.error) return written;
   }
 
@@ -266,57 +259,6 @@ function invalidCareerCounts(matchesPlayed: unknown): string | undefined {
     .filter(([, count]) => !Number.isInteger(count) || (count as number) < 0)
     .map(([participantId]) => participantId);
   return invalid.length ? invalid.join(', ') : undefined;
-}
-
-type WriteRatingsArgs = {
-  modifiedScaleValues: Record<string, ScaleItem>;
-  removePriorValues?: boolean;
-  tournamentRecord: Tournament;
-};
-function writeRatings({ tournamentRecord, modifiedScaleValues, removePriorValues }: WriteRatingsArgs): ResultType {
-  const participantIds = Object.keys(modifiedScaleValues);
-  const participants = participantIds.map((participantId) =>
-    tournamentRecord.participants?.find((participant) => participant.participantId === participantId),
-  );
-  const missing = participantIds.filter((_, index) => !participants[index]);
-  if (missing.length) return { error: PARTICIPANT_NOT_FOUND, info: `ratings not written: ${missing.join(', ')}` };
-
-  recordMethod('addDynamicRatings', { modifiedScaleValues, removePriorValues });
-  const writes: (() => void)[] = [];
-  const notices: Parameters<typeof modifyParticipantsNotice>[0][] = [];
-  const appends = removePriorValues
-    ? undefined
-    : new Map<NonNullable<Participant['timeItems']>, NonNullable<Participant['timeItems']>>();
-  for (const participant of participants as Participant[]) {
-    const scaleItem = modifiedScaleValues[participant.participantId];
-    const plan = planEligibleScaleItem(
-      {
-        scaleItem,
-        removePriorValues,
-        participant,
-      },
-      appends,
-    );
-    if ('error' in plan) return plan;
-    const { commit, valueChanged } = plan;
-    if (commit) {
-      const payload = { tournamentId: tournamentRecord.tournamentId, participants: [participant] };
-      writes.push(() => {
-        const changed = commit() ?? valueChanged;
-        if (changed) {
-          // Capture this append before another participant appends to the same
-          // borrowed array.
-          const entry = participant.timeItems?.at(-1);
-          scaleItem.scaleValue = entry?.itemValue;
-          if (scaleItem.scaleDate !== entry?.itemDate) scaleItem.scaleDate = entry?.itemDate;
-          notices.push(payload);
-        }
-      });
-    }
-  }
-  for (const write of writes) write();
-  for (const notice of notices) modifyParticipantsNotice(notice);
-  return { ...SUCCESS };
 }
 
 function resolveParticipantScaleItem({

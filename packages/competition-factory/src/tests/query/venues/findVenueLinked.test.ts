@@ -1,8 +1,9 @@
 import { assignMatchUpVenue } from '@Mutate/matchUps/schedule/assignMatchUpVenue';
-import { defined } from '@Tests/helpers/defined';
 import { linkTournaments } from '@Mutate/tournaments/tournamentLinks';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { findVenue } from '@Query/venues/findVenue';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 const linkedPair = () => {
@@ -55,7 +56,7 @@ it('findVenue writes nothing to either record', () => {
 it('assignMatchUpVenue copies a linked venue onto the record it assigns in', () => {
   const { first, second, tournamentRecords, venueId } = linkedPair();
   const drawDefinition = defined(defined(first.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-  const matchUpId = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0].matchUpId;
+  const matchUpId = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0].matchUpId;
 
   let result: any = assignMatchUpVenue({
     tournamentRecords,

@@ -1,8 +1,9 @@
 import { assignMatchUpCourt } from '@Mutate/matchUps/schedule/assignMatchUpCourt';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { findVenue } from '@Query/venues/findVenue';
 import { findCourt } from '@Query/venues/findCourt';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 
 // Phase 0 regression: cross-tournament findCourt used to return the outer (undefined) court/venue
@@ -76,7 +77,7 @@ describe('findCourt across linked tournaments', () => {
   it('assignMatchUpCourt puts an owned copy of the linked venue on the record it assigns in', () => {
     const { a, b, tournamentRecords, courtId } = linkedPair();
     const drawDefinition = a.events![0].drawDefinitions![0];
-    const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+    const matchUpId = matchUpsOf(drawDefinition.structures![0])![0].matchUpId;
 
     let result: any = assignMatchUpCourt({
       courtDayDate: defined(a.startDate, 'startDate'),

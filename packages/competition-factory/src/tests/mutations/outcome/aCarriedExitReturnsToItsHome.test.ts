@@ -1,30 +1,30 @@
-import * as drawPositionSides from '@Query/matchUps/getDrawPositionSides';
+import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
+import { producingDoubleExit } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
+import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
+import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import { onlyThisCarry, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
+import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { refuseNonForwardAdvance } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import type { DrawDefinition, MatchUp, SideExitProvenanceEntry } from '@Types/tournamentTypes';
+import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { carriedEntryAt, bringCarryHome } from '@Mutate/matchUps/drawPositions/carryHome';
 import * as exitProvenance from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { drawPositionRemovals } from '@Mutate/matchUps/drawPositions/positionClear';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import * as drawPositionSides from '@Query/matchUps/getDrawPositionSides';
+import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { positionTargets } from '@Query/matchUp/positionTargets';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { receiptView } from '@Query/matchUps/structuralIndex';
+import mocksEngine from '@Assemblies/engines/mock';
+import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
+import engine from '@Engines/syncEngine';
 import {
   settleRederivedDoubleExit,
   settleRederivedDoubleExits,
 } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
-import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
-import { drawPositionRemovals } from '@Mutate/matchUps/drawPositions/positionClear';
-import { onlyThisCarry, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
-import { refuseNonForwardAdvance } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
-import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
-import { producingDoubleExit } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
-import { carriedEntryAt, bringCarryHome } from '@Mutate/matchUps/drawPositions/carryHome';
-import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
-import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { receiptView } from '@Query/matchUps/structuralIndex';
-import { positionTargets } from '@Query/matchUp/positionTargets';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { defined } from '@Tests/helpers/defined';
-import mocksEngine from '@Assemblies/engines/mock';
-import engine from '@Engines/syncEngine';
-import type { DrawDefinition, MatchUp, SideExitProvenanceEntry } from '@Types/tournamentTypes';
-import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => engine.reset());
 
@@ -175,7 +175,7 @@ it('finds a stored receipt inside the requested round-robin group and declines a
     nonRandom: 27,
   });
   const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'draws')[0];
-  const group = defined(defined(draw.structures, 'structures')[0].structures, 'groups')[0];
+  const group = defined(structuresOf(defined(draw.structures, 'structures')[0]), 'groups')[0];
   const match = defined(matchUpsOf(group), 'group matches')[0];
   match.sideExitProvenance = {
     [JSON.stringify(['winner', group.structureId, 'old-donor'])]: {

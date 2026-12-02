@@ -6,7 +6,7 @@ import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { setSubscriptions } from '@Global/state/globalState';
 
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -87,7 +87,7 @@ it('refreshes a source-owned arrival beyond the marked reservation', () => {
 
 it('leaves a pre-existing unmarked consolation BYE in its original form', () => {
   const call = correction(20486698, 26, true, false);
-  const seat = consolationOf(call.prepared).positionAssignments!.find((a) => a.drawPosition === 1)!;
+  const seat = positionAssignmentsOf(consolationOf(call.prepared))!.find((a) => a.drawPosition === 1)!;
   expect(seat.byeFromPropagation).toBe(true);
   delete seat.byeFromPropagation;
   const after = compareHeldClaims(call, false);
@@ -102,8 +102,8 @@ it('re-evaluates the feed when the losing participant occupies the reserved posi
   const source = matchUpsOf(main)!.find((m) => m.matchUpId === call.params.matchUpId)!;
   const home = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
   const loserPosition = source.drawPositions![source.winningSide === 1 ? 1 : 0];
-  const loser = main.positionAssignments!.find((a) => a.drawPosition === loserPosition)!;
-  const seat = consolation.positionAssignments!.find((a) => a.drawPosition === 1)!;
+  const loser = positionAssignmentsOf(main)!.find((a) => a.drawPosition === loserPosition)!;
+  const seat = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 1)!;
   expect(seat.byeFromPropagation).toBe(true);
   delete seat.bye;
   delete seat.byeFromPropagation;
@@ -119,7 +119,7 @@ it('re-evaluates the feed when the losing participant occupies the reserved posi
       [key]: { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId },
     },
   });
-  expect(after.positionAssignments!.find((a) => a.drawPosition === 1)).toEqual(seat);
+  expect(positionAssignmentsOf(after)!.find((a) => a.drawPosition === 1)).toEqual(seat);
 });
 
 it.each(['main winner', 'opposing advance'] as const)('requires the %s at its claimed position', (gap) => {

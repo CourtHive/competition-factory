@@ -98,6 +98,7 @@ it('counts only missing native fields at the corresponding owners, on a frozen i
       matchUpScheduleTimeItems: 1,
       matchUpCheckIns: 2,
       drawPositions: 1,
+      drawShapeFields: 0,
       goesTo: 0,
       participantPresence: 2,
       penaltyLabels: 1,

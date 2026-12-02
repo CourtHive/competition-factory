@@ -33,6 +33,7 @@ and earlier carry no tags at all.
 - **`addFlight` refuses a participant already in another flight** with `EXISTING_FLIGHT` (and `context.participantIds`) unless `force: true`. In 7.x it returns a `PARTICIPANT_IN_OTHER_FLIGHT` warning and still adds. With `force: true` it adds and warns as before. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/d449cfd873a93fe0d16cdc61c0e358909c2527a1).
 - **`addPoint` no longer mutates the matchUp it is given.** Use its return value. A call that adds nothing returns an equal matchUp, not the same object. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/9d7f02d07b81b4eb6d8ca07390b666ce2b7dc477).
 - **Generators no longer attach.** `generateLineUps` (`attach`), `generateFlightProfile` (`attachFlightProfile`), `drawMatic` (`updateParticipantRatings`), `generateDrawTypeAndModifyDrawDefinition` (`modifyOriginal`), `generateEventsFromTieFormat` (attaching unless `addEvents: false`) and `generateTournamentRecord` through an engine return what they generate. Call the matching attach mutation to store it.
+  - **Collection events and generated tournaments.** (#6801) Call `generateEventsFromTieFormat({ tieFormat, addEntriesFromTeams: true })`, check the result, then pass its `events` to `addGeneratedEvents({ events })` to store the whole batch. Remove `addEvents` from previews. `tournamentEngine.generateTournamentRecord` now returns a fresh tournament even when a tournament is loaded. Use `modifyTournamentRecord` to extend the current tournament. Fixture setup can still use `mocksEngine.generateTournamentRecord({ setState: true })`.
   - **Flight generation returns a preview.** (#6802) Pass its `flightProfile` to `attachFlightProfile({ eventId, flightProfile, deleteExisting })` to store or replace a profile. To extend a flighted event, generate with `appendFlights: true` and call `appendGeneratedFlights({ eventId, flights: newFlights })` with the generated batch. The writer checks that the entries are still available and the flight numbers still fit.
 - **Writes are native only.** (#6733) The `LEGACY` and `BRIDGE` schema write modes are removed. Records written by them are still read. The engine’s `schemaWriteMode` and `getSchemaWriteMode` and the global `setSchemaWriteMode` and `getSchemaWriteMode` return `METHOD_REMOVED`. The read-only engine inspection reports `native`.
 - **Policies are written to the owning element’s `appliedPolicies` attribute.** (#6728) Attaching or removing a policy preserves the other policies on that element and removes its legacy `appliedPolicies` extension. Records that still hold the extension can be read and migrated.
@@ -61,6 +62,18 @@ and earlier carry no tags at all.
 <!-- part: options -->
 
 ### Removed options, constants and fields
+
+- **The second-backend hook is no longer exported** (#6796). Four `globalState` members are removed, from the
+  CommonJS and ESM bundles and from every declaration file:
+  - `globalState.setFactoryBackend`;
+  - `globalState.getFactoryBackend`;
+  - the `FactoryBackend` type;
+  - the `FactoryBackendCall` type.
+
+  They existed for the repository's own test harness, which runs the suite against a second implementation of the
+  engine's methods. Nothing replaces them in the package: remove any call or type reference. The hook is now internal,
+  and the protocol a second implementation speaks is versioned; an implementation written against 7.x must state that
+  version before 8.0.0's harness will run it (see [A Second Backend](/docs/testing/second-backend)).
 
 - `scheduleCompletedMatchUps` on `scheduleProfileRounds`, `scheduleProfileGrid`, `proAutoSchedule` and mocks `generateTournamentRecord`; and the ignored `pro` and `useGarman` params on `scheduleProfileRounds`. The manual schedule-write methods keep their own correction flag. Mocks `generateTournamentRecord` refuses the removed key with `INVALID_VALUES`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/3db86834b8433ac24bf5847b7c0d98b2ea0b8557).
 - `availabilityConstants` (use `dayStateConstants`; [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/62a0b7153470f66774e96ea227000d328ba6d0c0)), `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.

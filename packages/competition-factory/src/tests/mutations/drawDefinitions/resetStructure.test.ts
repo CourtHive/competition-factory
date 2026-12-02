@@ -1,8 +1,9 @@
 import { CANNOT_RESET_STRUCTURE, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { defined } from '@Tests/helpers/defined';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -110,7 +111,7 @@ describe('resetStructure', () => {
 
     // every consolation matchUp still holds the positions fed into it; only the positions consolation wins delivered went
     const fedPositions = new Set(
-      defined(consolation.positionAssignments, 'positionAssignments').map(({ drawPosition }) => drawPosition),
+      defined(positionAssignmentsOf(consolation), 'positionAssignments').map(({ drawPosition }) => drawPosition),
     );
     const reset = matchUpsOf(CONSOLATION);
     const firstRound = reset.filter(({ roundNumber }) => roundNumber === 1);

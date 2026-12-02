@@ -2,6 +2,7 @@ import { getIndividualParticipantMergePreview } from '@Query/participants/getInd
 import { mergeIndividualParticipants } from '@Mutate/participants/mergeIndividualParticipants';
 import { resolveMergedParticipantId } from '@Query/participants/individualMerge/aliases';
 import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -120,7 +121,7 @@ describe('individual participant merge', () => {
     ];
     let result: any = commit(record);
     expect(result.success).toBe(true);
-    const matchUp = record.events[0].drawDefinitions?.[0].structures?.[0].matchUps?.[0];
+    const matchUp = matchUpsOf(record.events[0].drawDefinitions?.[0].structures?.[0])?.[0];
     expect(matchUp?.sides?.[0].participantId).toBe('target');
     expect(matchUp?.score?.scoreStringSide1).toBe('6-0 6-0');
     expect(matchUp?.winningSide).toBe(1);
