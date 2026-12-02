@@ -37,7 +37,7 @@ and earlier carry no tags at all.
 - **Policies are written to the owning element’s `appliedPolicies` attribute.** (#6728) Attaching or removing a policy preserves the other policies on that element and removes its legacy `appliedPolicies` extension. Records that still hold the extension can be read and migrated.
 - **The positional `matchUpStatusCodes` array is no longer written or accepted.** Reasons are submitted and stored keyed; see [status reason codes](#status-reason-codes-keyed-input-no-positional-array) and [records written before 8.0.0](#records-written-before-800).
 - **Penalties refuse the old label spellings and the two misspelled type values** (the deprecated aliases of `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN`) with `INVALID_VALUES`; `context.code` names the code to store. Store `PenaltyTypeEnum` codes. The two misspelled values leave `penaltyConstants`, `PenaltyTypeEnum` and the schema. A record that already holds a legacy value is still read as its code by `getTournamentPenalties`, and `migrateTournamentRecord` rewrites it. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/e4e9a64a0e61b81c84da3486f11cf6293405296d).
-- **Date helpers need the instant.** Twelve exported helpers lose their implicit "now"; a clock is an input. Pass the
+- **Date helpers need the instant.** (#6790) Twelve exported helpers lose their implicit "now"; a clock is an input. Pass the
   instant they work from: inside an app, the competition clock (`tools.competitionNow()`); in a test or a replay, a
   fixed `Date` or ISO string. Called through an engine, nothing changes: the engine passes the instant it captured for
   the call.
