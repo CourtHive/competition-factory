@@ -70,7 +70,8 @@ describe('the nine date helpers require asOf', () => {
     expect(dateTime.timeUTC(AS_OF)).toEqual(localMidnightUTC);
     expect(dateTime.offsetDate(AS_OF).getTime()).toEqual(AS_OF.getTime() - AS_OF.getTimezoneOffset() * 60000);
     expect(dateTime.offsetTime(ISO)).toEqual(dateTime.offsetDate(AS_OF).getTime());
-    expect(dateTime.offsetTime(0)).toEqual(new Date(0).getTimezoneOffset() * -60000);
+    // 0 - offset, not offset * -1: in UTC the product is -0, which toEqual tells apart from 0
+    expect(dateTime.offsetTime(0)).toEqual(0 - new Date(0).getTimezoneOffset() * 60000);
     expect(dateTime.timeToDate('09:30', AS_OF).getTime()).toEqual(
       dateTime.offsetDate(dateTime.offsetDate(AS_OF).setHours(9, 30, 0, 0)).getTime(),
     );
