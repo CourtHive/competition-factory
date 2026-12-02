@@ -136,16 +136,21 @@ export function getRounds({
     })),
   );
 
-  const { segmentedRounds, profileRounds } =
+  const profileRoundsResult =
     (tournamentRecords &&
       (excludeScheduleDateProfileRounds || excludeCompletedRounds || schedulingProfile || withSplitRounds) &&
       getProfileRounds({ tournamentRecords, schedulingProfile })) ||
     {};
+  const { segmentedRounds, profileRounds } = profileRoundsResult;
+
+  // excluding a date's profile rounds needs the profile: a refused one (getProfileRounds' error) is the result
+  if (excludeScheduleDateProfileRounds && 'error' in profileRoundsResult && profileRoundsResult.error) {
+    return { error: profileRoundsResult.error };
+  }
 
   const profileRoundsMap =
     excludeScheduleDateProfileRounds &&
-    // a refused profile (getProfileRounds' error) leaves no profileRounds, and this throws (recorded)
-    Object.assign({}, ...profileRounds!.map((profile) => ({ [profile.id]: profile })));
+    Object.assign({}, ...(profileRounds ?? []).map((profile) => ({ [profile.id]: profile })));
 
   const consideredMatchUps =
     inContextMatchUps ??
