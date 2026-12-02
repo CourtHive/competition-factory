@@ -1,6 +1,6 @@
-import type { ScaleAttributes } from '@Types/factoryTypes';
-import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getEliminationDrawSize } from '@Query/participants/getEliminationDrawSize';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';

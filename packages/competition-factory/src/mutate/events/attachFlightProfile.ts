@@ -1,13 +1,15 @@
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
-import { getEveryDrawFlight } from '@Query/event/getEveryDrawFlight';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
-import { addFlight } from './addFlight';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { getEveryDrawFlight } from '@Query/event/getEveryDrawFlight';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { cloneData } from '@Tools/cloneState';
+import { addFlight } from './addFlight';
 
 // constants
+import type { Flight, FlightProfile, ResultType } from '@Types/factoryTypes';
+import type { Event, Tournament } from '@Types/tournamentTypes';
 import { FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -17,8 +19,6 @@ import {
   MISSING_EVENT,
   MISSING_VALUE,
 } from '@Constants/errorConditionConstants';
-import type { Event, Tournament } from '@Types/tournamentTypes';
-import type { Flight, FlightProfile, ResultType } from '@Types/factoryTypes';
 
 export function attachFlightProfile({
   deleteExisting,

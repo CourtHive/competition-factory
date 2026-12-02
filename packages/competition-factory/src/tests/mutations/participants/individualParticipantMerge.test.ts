@@ -1,7 +1,7 @@
-import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getIndividualParticipantMergePreview } from '@Query/participants/getIndividualParticipantMergePreview';
 import { mergeIndividualParticipants } from '@Mutate/participants/mergeIndividualParticipants';
 import { resolveMergedParticipantId } from '@Query/participants/individualMerge/aliases';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

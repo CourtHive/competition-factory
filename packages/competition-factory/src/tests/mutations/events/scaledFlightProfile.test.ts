@@ -1,5 +1,5 @@
-import type { ScaleAttributes } from '@Types/factoryTypes';
 import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { ensureInt } from '@Tools/ensureInt';

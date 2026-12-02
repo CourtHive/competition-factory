@@ -1,7 +1,7 @@
-import type { ScaleAttributes } from '@Types/factoryTypes';
 import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { addDrawDefinition } from '@Mutate/drawDefinitions/addDrawDefinition';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';

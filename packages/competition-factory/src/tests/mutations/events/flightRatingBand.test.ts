@@ -1,15 +1,15 @@
-import type { ScaleAttributes } from '@Types/factoryTypes';
 import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getParticipantId } from '@Functions/global/extractors';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
 
 // constants
 import { ENTRIES_SCOPE_UNFLIGHTED } from '@Constants/flightConstants';
-import { NTRP } from '@Constants/ratingConstants';
-import { RATING } from '@Constants/scaleConstants';
 import { SINGLES } from '@Constants/eventConstants';
+import { RATING } from '@Constants/scaleConstants';
+import { NTRP } from '@Constants/ratingConstants';
 
 // `scaleRange` narrows a split to entries rated within the band: "everyone rated 4 or better is Flight 1", then the rest
 // are flighted with `appendFlights` over the remaining participants.

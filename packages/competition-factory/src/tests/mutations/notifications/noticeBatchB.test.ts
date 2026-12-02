@@ -1,9 +1,9 @@
-import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { defined } from '@Tests/helpers/defined';
 import { captureNotices, conformanceViolations } from './noticeConformance/harness';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants

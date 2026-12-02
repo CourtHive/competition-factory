@@ -12,10 +12,10 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { EXISTING_FLIGHT, INVALID_VALUES, ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
+import { Flight, FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
 import { ENTRIES_SCOPE_UNFLIGHTED, SPLIT_SHUTTLE, SPLIT_WATERFALL } from '@Constants/flightConstants';
 import { Entry, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
-import { Flight, FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type GenerateFlightProfileArgs = {
