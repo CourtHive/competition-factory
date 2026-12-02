@@ -163,7 +163,9 @@ it('v2: a settle op that cannot be folded is met on the working copy, and the st
     tournamentEngine.setMatchUpStatus({ matchUpId: final().matchUpId, outcome: { winningSide: 1 }, drawId: DRAW_ID });
   const drawNow = () => {
     const draw = tournamentEngine.getEvent({ drawId: DRAW_ID }).drawDefinition;
-    const timeless = (key: string, value: unknown) => (key === 'updatedAt' || key === 'scoredTime' ? undefined : value);
+    // the factory stamp's timeStamp (on the draw under the default stampScope, 'modified') is when, not what
+    const timeless = (key: string, value: unknown) =>
+      key === 'updatedAt' || key === 'scoredTime' || key === 'timeStamp' ? undefined : value;
     return JSON.stringify(draw, timeless);
   };
 

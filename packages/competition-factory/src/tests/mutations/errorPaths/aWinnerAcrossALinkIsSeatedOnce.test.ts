@@ -243,7 +243,9 @@ it('v2: an assignment across the link that cannot be folded is met on the workin
   const { drawId, record } = mainFinalToPlay();
   const drawNow = () => {
     const draw = tournamentEngine.getEvent({ drawId }).drawDefinition;
-    const timeless = (key: string, value: unknown) => (key === 'updatedAt' || key === 'scoredTime' ? undefined : value);
+    // the factory stamp's timeStamp (on the draw under the default stampScope, 'modified') is when, not what
+    const timeless = (key: string, value: unknown) =>
+      key === 'updatedAt' || key === 'scoredTime' || key === 'timeStamp' ? undefined : value;
     return JSON.stringify(draw, timeless);
   };
 
