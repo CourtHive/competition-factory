@@ -433,12 +433,15 @@ function seedUnpositionedStructure(params: AutomatedPositioningArgs & { structur
   }
 }
 
+/** The residual avoidance conflicts positioning could not repair, counted by the step that placed them. */
+export type AutomatedPositioningConflicts = { qualifierConflicts?: number; unseededConflicts?: number };
+
 type AutomatedPositioningResult = ResultType & {
   positionAssignments?: PositionAssignment[];
   seedAssignments?: SeedAssignment[];
   positioningReport?: { [key: string]: any }[];
   success?: boolean;
-  conflicts?: any[];
+  conflicts?: AutomatedPositioningConflicts;
 };
 
 /**
@@ -596,7 +599,7 @@ export function positionStructure(params: AutomatedPositioningArgs): AutomatedPo
     unseededByePositions = nonWaterfallResult.unseededByePositions;
   }
 
-  const conflicts: any = {};
+  const conflicts: AutomatedPositioningConflicts = {};
 
   const qualifiersResult = handleQualifiersAndUnseeded({
     seedsOnly,
