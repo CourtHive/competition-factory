@@ -1,4 +1,3 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { TEMPLATE_SEEDING_ITF as SEEDING_POLICY } from '@courthive/competition-catalogue';
@@ -8,6 +7,7 @@ import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { drawMatchUps } from '@Query/matchUps/getDrawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';

@@ -1,6 +1,6 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { getPositionsPlayedOff } from '@Query/drawDefinition/getPositionsPlayedOff';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { expect, it } from 'vitest';
 
 // constants and types

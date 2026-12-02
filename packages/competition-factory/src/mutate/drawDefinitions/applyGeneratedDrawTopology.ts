@@ -1,15 +1,15 @@
+import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { topologyVersion } from '@Helpers/drawTopology/topologyVersion';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { canonicalJson } from '@Tools/canonicalJson';
+import { cloneData } from '@Tools/cloneState';
 import {
   addMatchUpsNotice,
   deleteMatchUpsNotice,
   modifyDrawNotice,
   modifyMatchUpNotice,
 } from '@Mutate/notifications/drawNotifications';
-import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
-import { topologyVersion } from '@Helpers/drawTopology/topologyVersion';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { cloneData } from '@Tools/cloneState';
-import { canonicalJson } from '@Tools/canonicalJson';
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, SCORES_PRESENT } from '@Constants/errorConditionConstants';

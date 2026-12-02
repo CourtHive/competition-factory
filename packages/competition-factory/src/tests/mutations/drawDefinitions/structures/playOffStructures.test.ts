@@ -1,5 +1,5 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { instanceCount } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
 import { expect, it } from 'vitest';

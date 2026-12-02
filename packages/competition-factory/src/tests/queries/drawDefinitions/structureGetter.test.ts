@@ -1,6 +1,6 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { findStructure, getDrawStructures } from '@Acquire/findStructure';
 import { constantToString } from '@Tools/strings';
 import { expect, it } from 'vitest';

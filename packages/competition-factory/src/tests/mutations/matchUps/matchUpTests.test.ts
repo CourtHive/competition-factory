@@ -1,16 +1,16 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { applyMatchUpFormat } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getMatchUpType } from '@Query/matchUp/getMatchUpType';
 import { getDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { tournamentEngine } from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants and types

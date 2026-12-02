@@ -1,7 +1,7 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getDrawStructures } from '@Acquire/findStructure';

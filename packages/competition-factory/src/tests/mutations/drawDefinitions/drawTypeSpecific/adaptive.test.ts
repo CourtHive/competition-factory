@@ -1,13 +1,13 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { describe, expect, it, test } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types

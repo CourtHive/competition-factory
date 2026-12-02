@@ -1,4 +1,3 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { verifyStructure } from '@Tests/mutations/drawDefinitions/primitives/verifyStructure';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
@@ -8,6 +7,7 @@ import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEnt
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';
 import { expect, it } from 'vitest';

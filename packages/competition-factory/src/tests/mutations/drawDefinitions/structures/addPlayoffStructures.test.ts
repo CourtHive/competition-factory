@@ -1,6 +1,6 @@
-import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
