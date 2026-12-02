@@ -71,9 +71,10 @@ test('the legacy dateTime surface delegates to plainDate rather than duplicating
   expect(dateTime.formatDate).toBe(plainDate.formatDate);
 });
 
-test('isDateInPast compares a calendar day against now', () => {
-  expect(plainDate.isDateInPast('2020-01-01')).toEqual(true);
-  expect(plainDate.isDateInPast('2999-01-01')).toEqual(false);
+test('isDateInPast compares a calendar day against asOf', () => {
+  const asOf = new Date('2026-12-02T12:00:00Z');
+  expect(plainDate.isDateInPast('2020-01-01', asOf)).toEqual(true);
+  expect(plainDate.isDateInPast('2999-01-01', asOf)).toEqual(false);
 });
 
 test('localizeDate renders a calendar day in a locale, and refuses a non-date', () => {

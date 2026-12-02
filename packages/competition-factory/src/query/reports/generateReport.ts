@@ -12,7 +12,7 @@ import { wrapStructureReport } from './wrappers/wrapStructureReport';
 import { wrapVenuesReport } from './wrappers/wrapVenuesReport';
 
 // constants and types
-import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { ReportParameters, ReportResult } from '@Types/reportTypes';
 import { Tournament } from '@Types/tournamentTypes';
 
@@ -31,8 +31,6 @@ import {
   STRUCTURE_REPORT,
   VENUE_UTILIZATION_REPORT,
 } from '@Constants/reportConstants';
-
-const INVALID_REPORT_ID = { error: 'Invalid reportId' };
 
 type GenerateReportArgs = {
   tournamentRecord: Tournament;
@@ -61,11 +59,11 @@ export function generateReport({
   tournamentRecord,
   reportId,
   parameters,
-}: GenerateReportArgs): ReportResult | { error: ErrorType | string } {
+}: GenerateReportArgs): ReportResult | { error: ErrorType | string; context?: { reportId: string } } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const wrapper = wrapperMap[reportId];
-  if (!wrapper) return INVALID_REPORT_ID;
+  if (!wrapper) return { error: INVALID_VALUES, context: { reportId } };
 
   return wrapper({ tournamentRecord, parameters });
 }

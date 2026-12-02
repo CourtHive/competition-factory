@@ -38,7 +38,8 @@ In 7.x the same call was `scoreGovernor.validateMatchUpScore(sets, 'SET3-S:6/TB7
 - The availability helpers stay on the `availability` export and leave the engines.
 - `tools.publishing` replaces the publishing governor's `isEmbargoed`, `isVisiblyPublished` and
   `getRoundVisibilityState`. Each takes the instant as `asOf`, which is optional in 7.x (it falls back to the
-  competition clock) and required in 8.0.0.
+  competition clock) and required in 8.0.0: with a missing or unreadable `asOf` an embargo counts as still in
+  force, so whatever has one is withheld; a detail without an embargo is unaffected.
 - `tools.entries`, `tools.draws` and `tools.matchUps` replace the entries governor's fee helpers, the draws governor's
   `isAdHocType` / `isLadder`, and the matchUp governor's `validMatchUp` / `validMatchUps`.
 - `tools.rankings.deriveRankingList` replaces the ranking governor's `applyDerivedRankings` (the same function, named

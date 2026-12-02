@@ -33,6 +33,7 @@ import {
   DRAW_POSITION_ACTIVE,
   INVALID_VALUES,
   MISSING_DRAW_DEFINITION,
+  MISSING_EVENT,
   MISSING_STRUCTURE_ID,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
@@ -75,6 +76,7 @@ function swapAssignments({
 }: SwapDrawPositionAssignmentsArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!structureId) return { error: MISSING_STRUCTURE_ID };
+  if (!event) return { error: MISSING_EVENT };
   if (drawPositions?.length !== 2) return { error: INVALID_VALUES, drawPositions };
 
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
