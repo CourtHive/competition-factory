@@ -976,8 +976,10 @@ engine.stampScope(); // back to 'modified'
 
 Returns the current stamp scope: `'tournament'` or `'modified'`.
 
-````js
+```js
 const scope = engine.getStampScope(); // 'modified'
+```
+
 ## loadedFootprint
 
 Partial-record mode, for a storage layer that loaded only part of a tournament record: it tells the engine which part
@@ -1000,7 +1002,7 @@ const footprint = tools.getMutationFootprint({ methods });
 engine.setState(partialRecord); // the shell, the footprint's draws and participants
 engine.loadedFootprint(footprint);
 engine.executionQueue(methods); // refused with FOOTPRINT_NOT_LOADED if any method needs more
-````
+```
 
 The draws a method needs are checked against the record itself. The event's draws and the participants are checked
 against the mark, because the record cannot show that they are missing. Query declarations for `matchUpActions` and
