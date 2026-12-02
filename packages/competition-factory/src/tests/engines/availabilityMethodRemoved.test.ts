@@ -30,7 +30,7 @@ describe('retired availability method', () => {
       expect(engine.executionQueue([{ method: 'unrelatedUnknownName' }])).toMatchObject({ error: METHOD_NOT_FOUND });
     }
     expect(availability).not.toHaveProperty(method);
-    expect(governors.availabilityGovernor).not.toHaveProperty(method);
+    expect(governors).not.toHaveProperty('availabilityGovernor');
   });
 
   it.each(methods)('refuses %s on the asynchronous engine and its queue', async (method) => {

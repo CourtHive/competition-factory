@@ -5,8 +5,7 @@
  * scheduling plans against engine state.
  */
 
-import { runValidationPipeline } from '@Assemblies/governors/availabilityGovernor/validationPipeline';
-import type { ValidationPhase } from '@Assemblies/governors/availabilityGovernor/validationPipeline';
+import { runValidationPipeline, type ValidationPhase } from '@Assemblies/engines/availability';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
 import { describe, it, expect, beforeEach } from 'vitest';
 

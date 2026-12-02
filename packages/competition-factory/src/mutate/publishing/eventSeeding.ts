@@ -95,10 +95,9 @@ export function unPublishEventSeeding({
 
   const eventPubStatus = getEventPublishStatus({ event, status });
 
-  if (eventPubStatus) {
-    // an event published without seeding has none, and the reads below throw (recorded)
-    const seeding = eventPubStatus.seeding!;
-
+  // an event published without seeding has none to unpublish: a no-op, as for an event never published
+  const seeding = eventPubStatus?.seeding;
+  if (seeding) {
     if (Array.isArray(stages) && seeding.stageSeedingScaleNames) {
       for (const stage of stages) {
         if (seeding.stageSeedingScaleNames[stage]) {
@@ -107,20 +106,21 @@ export function unPublishEventSeeding({
       }
     }
 
-    if (Array.isArray(seedingScaleNames) && seeding?.seedingScaleNames) {
-      // publishEventSeeding stores an object here, which has no filter: this throws on what it stored (recorded)
-      seeding.seedingScaleNames = (seeding.seedingScaleNames as string[]).filter(
-        (scaleName) => !seedingScaleNames.includes(scaleName),
-      );
+    if (Array.isArray(seedingScaleNames) && seeding.seedingScaleNames) {
+      // publishEventSeeding stores a map (an array it is given is spread into one); an older record may hold a list
+      const stored = seeding.seedingScaleNames;
+      seeding.seedingScaleNames = Array.isArray(stored)
+        ? stored.filter((scaleName) => !seedingScaleNames.includes(scaleName))
+        : Object.fromEntries(Object.entries(stored).filter(([, scaleName]) => !seedingScaleNames.includes(scaleName)));
     }
 
-    if (Array.isArray(drawIds) && seeding?.drawIds) {
+    if (Array.isArray(drawIds) && seeding.drawIds) {
       seeding.drawIds = seeding.drawIds.filter((drawId) => !drawIds.includes(drawId));
     }
 
     if (
       (!Object.values(seeding.stageSeedingScaleNames ?? {}).length &&
-        !seeding.seedingScaleNames?.length &&
+        !Object.values(seeding.seedingScaleNames ?? {}).length &&
         !seeding.drawIds?.length) ||
       (!stages && !seedingScaleNames && !drawIds?.length)
     ) {

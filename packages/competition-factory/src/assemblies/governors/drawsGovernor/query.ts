@@ -38,7 +38,5 @@ export { getSeedsCount } from '@Query/drawDefinition/getSeedsCount';
 export { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
 export { checkValidEntries } from '@Query/entries/checkValidEntries';
 export { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-export { isAdHocType } from '@Query/drawDefinition/isAdHocType';
-export { isLadder } from '@Query/drawDefinition/isLadder';
 export { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 export { getTally } from '@Query/structure/getTally';

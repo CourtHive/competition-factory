@@ -64,7 +64,8 @@ export function getPublishState(params?: GetPublishStateArgs): PublishStateResul
 
   if (eventId && !event) return { error: EVENT_NOT_FOUND };
 
-  if (Array.isArray(eventIds) && eventIds?.length) {
+  if (Array.isArray(eventIds)) {
+    // an empty list asks for no events: an empty state, not the whole tournament's
     const publishState: { [eventId: string]: EventPublishStateEntry } = {};
     for (const eventId of eventIds) {
       if (!isString(eventId)) return { error: INVALID_VALUES };
@@ -127,12 +128,12 @@ function getEventPublishState({ event, drawId, drawIds, drawDefinition, status }
   if (drawId) {
     if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
     return {
+      ...SUCCESS,
       publishState: {
         status: {
           published: !!pubStatus.status.publishedDrawIds?.includes(drawId),
           drawDetail: pubStatus.status.drawDetails?.[drawId],
         },
-        ...SUCCESS,
       },
     };
   }

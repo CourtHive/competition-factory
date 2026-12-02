@@ -151,7 +151,7 @@ methods — every engine has them without importing anything:
 
 ```js
 // src/engines/clientEngine.ts
-import { syncEngine, queryGovernor, matchUpGovernor, scoreGovernor } from 'competition-factory';
+import { syncEngine, queryGovernor, matchUpGovernor } from 'competition-factory';
 
 // Only import what's needed for live scoring UI
 syncEngine.importMethods({
@@ -161,14 +161,14 @@ syncEngine.importMethods({
 
   // Score entry
   setMatchUpStatus: matchUpGovernor.setMatchUpStatus,
-
-  // Score validation
-  validateSetScore: scoreGovernor.validateSetScore,
-  validateMatchUpScore: scoreGovernor.validateMatchUpScore,
 });
 
 export { syncEngine as clientEngine };
 ```
+
+Score validation needs no engine: `validateSetScore` and `validateMatchUpScore` take positional arguments, so call them
+directly from `competition-factory/tools/scoring` (`validateMatchUpScore(sets, matchUpFormat)`). They are not
+engine methods in 8.0.0.
 
 ---
 
@@ -378,7 +378,7 @@ import * as governors from 'competition-factory/governors';
 syncEngine.importMethods(governors.queryGovernor); // retains queryGovernor only
 ```
 
-The subpath carries the same 26 governors as the package root, in ESM and CommonJS, with types.
+The subpath carries the same 24 governors as the package root, in ESM and CommonJS, with types.
 `pnpm verify:consumer-bundle` measures this form and holds it under half of `tournamentEngine`.
 
 **Recommendation:** Start with named governor imports and add methods as needed.

@@ -1,6 +1,7 @@
 import { setDeepCopy, setDevContext, getDevContext, deleteNotices, handleCaughtError } from '@Global/state/globalState';
 import { getMatchUps, getMatchUp, setState, getState, reset } from './stateMethods';
 import { ENGINE_ROUTE_REMOVED, methodRemoved, REMOVED_SCORE_METHODS } from '@Global/state/methodRemoved';
+import { retiredScorePositionalMethods } from '@Assemblies/governors/scoreGovernor/retiredMethods';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import * as scoreGovernor from '@Assemblies/governors/scoreGovernor';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
@@ -48,7 +49,8 @@ export const matchUpEngine = (() => {
 
   // scoreGovernor no longer carries the format validator; the standalone engine keeps the method.
   importGovernors(engine, [scoreGovernor, { isValidMatchUpFormat }]);
-  for (const method of REMOVED_SCORE_METHODS) {
+  // the raw namespace carries no scoped retirements, so the standalone engine mounts the removed score names itself
+  for (const method of [...REMOVED_SCORE_METHODS, ...retiredScorePositionalMethods]) {
     engine[method] = () => methodRemoved(method, undefined, ENGINE_ROUTE_REMOVED);
   }
 
