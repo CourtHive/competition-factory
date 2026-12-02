@@ -208,12 +208,6 @@
     "bulkUpdateCourtAssignments": {
       "param:index": 1
     },
-    "calculateCapacityStats": {
-      "fallback": 1
-    },
-    "calculateMatchStatistics": {
-      "ret:index": 1
-    },
     "calculateScheduleTimes": {
       "param:index": 1,
       "ret:keys": 2
@@ -250,9 +244,6 @@
     "courtGridRows": {
       "param:keys": 3,
       "ret:keys": 1
-    },
-    "courtKey": {
-      "fallback": 1
     },
     "createGroupParticipant": {
       "ret:keys": 1
@@ -356,9 +347,6 @@
     },
     "findVenue": {
       "param:index": 1
-    },
-    "formatConflicts": {
-      "fallback": 1
     },
     "generateAdHocMatchUps": {
       "ret:index": 3,
@@ -575,9 +563,6 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "getHighestSeverity": {
-      "fallback": 1
-    },
     "getIndividualParticipantMergePreview": {
       "param:index": 1
     },
@@ -726,10 +711,6 @@
       "ret:index": 6,
       "ret:keys": 1
     },
-    "getRoundVisibilityState": {
-      "param:index": 1,
-      "ret:index": 1
-    },
     "getScaledEntries": {
       "ret:keys": 1
     },
@@ -857,9 +838,6 @@
     "inspect": {
       "ret:keys": 1
     },
-    "isEmbargoed": {
-      "param:index": 1
-    },
     "linkTournaments": {
       "param:index": 1
     },
@@ -926,9 +904,6 @@
     "orderCollectionDefinitions": {
       "param:index": 1,
       "ret:index": 6
-    },
-    "parseMatchUpFormat": {
-      "ret:index": 1
     },
     "positionActions": {
       "param:index": 1,
@@ -1065,9 +1040,6 @@
     "resolveHomeParticipantId": {
       "param:index": 1
     },
-    "resolveStatus": {
-      "fallback": 1
-    },
     "reverseScore": {
       "param:index": 1,
       "ret:keys": 1
@@ -1189,9 +1161,6 @@
     },
     "validateCertification": {
       "ret:keys": 1
-    },
-    "validateMatchUpScore": {
-      "param:keys": 1
     },
     "validateSchedulingProfile": {
       "param:index": 1

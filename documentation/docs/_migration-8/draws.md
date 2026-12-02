@@ -6,13 +6,6 @@ Use [the supported storage, ingest, draw-addition and read-projection routes](/d
 
 <!-- part: drawsGovernor -->
 
-#### drawsGovernor
-
-| Old call                    | Replacement               | Notes                                                          |
-| --------------------------- | ------------------------- | -------------------------------------------------------------- |
-| `drawsGovernor.isAdHocType` | `tools.draws.isAdHocType` | Positional arguments: call it directly, not through an engine. |
-| `drawsGovernor.isLadder`    | `tools.draws.isLadder`    | Positional arguments: call it directly, not through an engine. |
-
 <!-- end generated governor table -->
 
 The following former governor placements ([#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/7ea857e5d4d2bd08f087769759074ead41ec72f1)) return `ERR_METHOD_REMOVED` when called through an engine.
