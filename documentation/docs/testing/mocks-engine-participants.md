@@ -390,7 +390,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 ### Adding to Existing Tournament
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Generate participants separately
 const { participants } = mocksEngine.generateParticipants({
@@ -636,7 +636,7 @@ The full pattern — generate canonical shape, then infill positions and outcome
 <!-- doc-mock-examples:ignore — buildParticipantsFromUpstream is the reader's own parser -->
 
 ```js
-import { mocksEngine, tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 // 1. Build pool from parsed source. Include PAIR participants for DOUBLES.
 const participants = buildParticipantsFromUpstream(parsedData);

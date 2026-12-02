@@ -9,7 +9,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 :::
 
 ```js
-import { ladderGovernor } from 'tods-competition-factory';
+import { ladderGovernor } from 'competition-factory';
 ```
 
 The **ladderGovernor** drives a `LADDER` draw: seating participants, the challenge lifecycle, reported results and

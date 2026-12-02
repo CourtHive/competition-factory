@@ -63,7 +63,7 @@ function fencesOf(file) {
   return fences.map((fence) => ({ ...fence, code: fence.lines.join('\n') })).filter((fence) => SELECT.test(fence.code));
 }
 
-const PACKAGE = 'tods-competition-factory';
+const PACKAGE = 'competition-factory';
 const CATALOGUE = '@courthive/competition-catalogue';
 
 // Names a page uses without importing them, as the docs do for brevity: every constant (ROUND_ROBIN, MALE), every

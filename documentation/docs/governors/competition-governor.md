@@ -3,7 +3,7 @@ title: Competition Governor
 ---
 
 ```js
-import { competitionGovernor } from 'tods-competition-factory';
+import { competitionGovernor } from 'competition-factory';
 ```
 
 The **competitionGovernor** provides functions for managing multi-tournament competitions where several `tournamentRecords` are held in shared state. These methods enable linking tournaments together, sharing venues and schedules across tournaments, and managing competition-wide extensions.
@@ -58,7 +58,7 @@ Links all tournaments currently loaded in competitionEngine state by adding a LI
 **Examples:**
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 // Load multiple tournaments into competition state
 await competitionEngine.setState([qualifyingTournament, mainDrawTournament, doublesOnlyTournament]);
@@ -156,7 +156,7 @@ Unlinks a specific tournament from other tournaments loaded in state by removing
 **Examples:**
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 // Setup: Link three tournaments
 await competitionEngine.setState([qualifyingTournament, mainDrawTournament, doublesOnlyTournament]);
@@ -274,7 +274,7 @@ Removes LINKED_TOURNAMENTS extension from all tournaments currently loaded in st
 **Examples:**
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 // Setup: Linked competition
 await competitionEngine.setState([

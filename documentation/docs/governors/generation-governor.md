@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { generationGovernor } from 'tods-competition-factory';
+import { generationGovernor } from 'competition-factory';
 ```
 
 ## Rotating Partner Pairings

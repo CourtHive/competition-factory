@@ -39,7 +39,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-Import `tools` from `tods-competition-factory` and pass the participant's matchUps.
+Import `tools` from `competition-factory` and pass the participant's matchUps.
 
 ```js
 const scheduledResult = tools.matchUps.participantScheduledMatchUps({

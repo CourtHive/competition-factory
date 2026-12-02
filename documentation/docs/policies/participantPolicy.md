@@ -79,7 +79,7 @@ responsibilities stay stripped. `groups` is not named, so it is withheld. In 7.2
 `tournamentContacts` on [getTournamentInfo](../governors/query-governor.md#gettournamentinfo) is the one participant population the caller's policy does **not** govern. It is filtered with the bundled `POLICY_PRIVACY_STAFF` instead, because a contact stripped of `participantRoleResponsibilities` is not a contact — a caller supplying a strict competitor policy would otherwise receive a contact list it could not use.
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_PRIVACY_STAFF } = fixtures.policies;
 

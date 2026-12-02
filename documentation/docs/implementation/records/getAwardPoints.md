@@ -46,7 +46,7 @@ The consumer inventory found no direct call to the retired route.
 Resolves a position value object into numeric points. The `accessor` is derived from [`finishingPositionRange`](/docs/concepts/finishing-positions#accessor).
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { awardPoints, requireWin } = tools.rankings.getAwardPoints({
   valueObj: finishingPositionRanges[accessor],

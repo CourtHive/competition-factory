@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 ```
 
 ## MatchUp query options and ownership
@@ -171,7 +171,7 @@ Callable on the engine (injects the loaded `tournamentRecord`) or via `queryGove
 `cast()` is a full-tournament rebuild. The lower-level primitives it composes are also exported as a namespace so an incremental producer (e.g. the CFS server projecting a single draw on mutation) can emit **byte-identical** rows without re-casting the whole record. Both paths must stay identical, so they share this one toolkit — the single source of the read-model shape.
 
 ```js
-import { readModel } from 'tods-competition-factory';
+import { readModel } from 'competition-factory';
 ```
 
 | Export                                                                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -832,7 +832,7 @@ You can also call it directly against a `drawDefinition` object, without loading
 tournament into the engine — useful when validating records built outside the factory:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { valid, inconsistencies } = drawsGovernor.getStructureInconsistencies({ drawDefinition });
 ```
@@ -938,7 +938,7 @@ inconsistency checker it reads stored structure state, so it also runs directly 
 hand-built `drawDefinition`:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { complete, completeness } = drawsGovernor.getStructureCompleteness({ drawDefinition });
 ```
@@ -995,7 +995,7 @@ adds the checks that require the whole draw in view — the integrity of the cro
 ```js
 const { valid, inconsistencies } = engine.getDrawInconsistencies({ drawId });
 // or, directly against a record built outside the factory:
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 const { valid, inconsistencies } = drawsGovernor.getDrawInconsistencies({ drawDefinition });
 ```
 
@@ -1235,7 +1235,7 @@ Like the integrity queries it reads stored structure state, so it also runs dire
 hand-built `drawDefinition`:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { hasVariance, variance } = drawsGovernor.getMatchUpFormatVariance({ drawDefinition });
 ```
@@ -1328,7 +1328,7 @@ Called through an engine, `getFlightProfile` returns a **copy** in which each fl
 const { flightProfile } = engine.getFlightProfile({ eventId });
 ```
 
-Since 7.10.0 the shape is typed (`FlightProfile`, exported from `tods-competition-factory`) and validated by the CODES schema:
+Since 7.10.0 the shape is typed (`FlightProfile`, exported from `competition-factory`) and validated by the CODES schema:
 
 ```ts
 type FlightProfile = {

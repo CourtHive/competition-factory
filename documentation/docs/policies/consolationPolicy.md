@@ -57,7 +57,7 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
 ### Limit to First-Round Losers
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_VOLUNTARY_CONSOLATION } = policyConstants;
 
 // Only first-round losers: played one matchUp, and lost it

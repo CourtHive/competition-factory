@@ -53,7 +53,7 @@ methods. Without a global registration it refuses the queue with `METHOD_NOT_FOU
 once, at startup, as the reference server does:
 
 ```js
-import { globalState, governors } from 'tods-competition-factory';
+import { globalState, governors } from 'competition-factory';
 
 globalState.setStateMethods(governors, true, 1, true); // traverse, depth 1, global
 ```
@@ -97,7 +97,7 @@ every request, so read them from the return value at once. Do not read `tourname
 Framework-neutral. `storage` and `withTournamentLock` stand for your record store and your per-tournament mutex.
 
 ```js
-import { globalState, governors, topicConstants, tournamentEngineAsync } from 'tods-competition-factory';
+import { globalState, governors, topicConstants, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference provider
 
 // Once, at startup
@@ -215,7 +215,7 @@ How to read it:
 How you call a missing method decides how it fails:
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
+import { scaleEngine } from 'competition-factory';
 
 // a direct property call throws: TypeError: scaleEngine.getMutationLocks is not a function
 scaleEngine.getMutationLocks();
@@ -238,7 +238,7 @@ scaleEngine.executionQueue([{ method: 'getMutationLocks', params: {} }]);
   small:
 
   ```js
-  import { scaleEngine, tournamentGovernor } from 'tods-competition-factory';
+  import { scaleEngine, tournamentGovernor } from 'competition-factory';
 
   scaleEngine.importMethods({ getMutationLocks: tournamentGovernor.getMutationLocks });
   ```

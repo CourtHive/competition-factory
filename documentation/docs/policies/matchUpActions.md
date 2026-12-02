@@ -159,7 +159,7 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
@@ -205,7 +205,7 @@ const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 ### Enable All MatchUp Actions
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 // Allow all matchUp actions without restrictions
@@ -771,7 +771,7 @@ const processCodes = matchUp.processCodes;
 
 ```js
 import { expect, it } from 'vitest';
-import { mocksEngine, tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 it('returns correct actions for unplayed matchUp', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -869,7 +869,7 @@ it('returns isByeMatchUp for BYE matchUps', () => {
 ### Test 4: Verify Gender Enforcement
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 it('enforces gender restrictions', () => {
@@ -903,7 +903,7 @@ it('enforces gender restrictions', () => {
 ### Test 5: Verify Custom Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 it('respects custom action restrictions', () => {

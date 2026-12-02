@@ -93,7 +93,7 @@ Publishing actions trigger **subscription notifications** enabling real-time upd
 ### Publishing Topics
 
 ```js
-import { topicConstants } from 'tods-competition-factory';
+import { topicConstants } from 'competition-factory';
 
 const subscriptions = {
   [topicConstants.PUBLISH_EVENT]: (payload) => {

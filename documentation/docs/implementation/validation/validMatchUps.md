@@ -36,7 +36,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-Import `tools` from `tods-competition-factory` and pass the matchUp array directly.
+Import `tools` from `competition-factory` and pass the matchUp array directly.
 
 ```js
 const valid = tools.matchUps.validMatchUps(matchUps);

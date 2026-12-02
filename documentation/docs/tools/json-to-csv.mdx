@@ -7,7 +7,7 @@ Provides custom mapping of column names and merging of column values (resolves t
 Context attributes can be added to all rows and column-specific value replacements may be defined.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const config = {
   includeTransformAccessors, // optional boolean - transform accessors are included with columnAccessors
@@ -43,7 +43,7 @@ The following example demonstrates converting tournament matchUps to CSV format.
 Generate tournament data with **SINGLES** and **DOUBLES** draws, complete all matches, and extract matchUps:
 
 ```js
-import { mocksEngine, tournamentEngine, tools } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine, tools } from 'competition-factory';
 
 // Generate tournament with completed matches
 const drawProfiles = [

@@ -94,7 +94,7 @@ For basketball, American football, ice hockey, football, rugby union and volleyb
 A matchUp has no home or away side, so no preset encodes home advantage.
 
 ```js
-import { scaleEngine, tournamentEngine } from 'tods-competition-factory';
+import { scaleEngine, tournamentEngine } from 'competition-factory';
 import { TEMPLATE_RATINGS_ELO_538_TENNIS } from '@courthive/competition-catalogue';
 
 tournamentEngine.attachPolicies({ policyDefinitions: TEMPLATE_RATINGS_ELO_538_TENNIS });

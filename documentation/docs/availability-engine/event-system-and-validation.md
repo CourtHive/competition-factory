@@ -122,7 +122,7 @@ interface EngineConflict {
 Pass evaluators during initialization:
 
 ```js
-import { AvailabilityEngine, availability } from 'tods-competition-factory';
+import { AvailabilityEngine, availability } from 'competition-factory';
 const { defaultEvaluators } = availability;
 
 const engine = new AvailabilityEngine();
@@ -134,7 +134,7 @@ engine.init(tournamentRecord, {
 Or pick specific evaluators:
 
 ```js
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { blockDurationEvaluator, courtOverlapEvaluator, dayBoundaryEvaluator } = availability;
 
 engine.init(tournamentRecord, {
@@ -208,7 +208,7 @@ The validation pipeline operates on plan state created via `addPlanItem()`, `upd
 ### Running the Pipeline
 
 ```ts
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { runValidationPipeline } = availability;
 
 const result = runValidationPipeline({

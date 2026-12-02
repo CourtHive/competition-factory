@@ -9,9 +9,9 @@ The **tools** module provides utility functions for working with tournament data
 Import a tools domain from its own subpath, so your bundle loads that domain and nothing else:
 
 ```js
-import { validateMatchUpScore, getScore } from 'tods-competition-factory/tools/scoring';
-import { parse, stringify } from 'tods-competition-factory/tools/formats';
-import { generateRankingList } from 'tods-competition-factory/tools/rankings';
+import { validateMatchUpScore, getScore } from 'competition-factory/tools/scoring';
+import { parse, stringify } from 'competition-factory/tools/formats';
+import { generateRankingList } from 'competition-factory/tools/rankings';
 ```
 
 Each domain has one: `tools/scoring`, `tools/formats`, `tools/matchUps`, `tools/draws`, `tools/entries`,
@@ -24,7 +24,7 @@ The aggregate `tools` export stays in 7.x. It holds every domain and the general
 loads every domain:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 A scoring client that needs no engine pairs `scoreGovernor` with `tools/scoring`: it bundles to about the size of
@@ -88,7 +88,7 @@ The score governor's `parseScoreString({ scoreString })` has no params-object co
 `tools.scoring.parseScoreString(scoreString, options)` is the positional reader, whose default answers alike.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { isValid } = tools.scoring.validateMatchUpScore(sets, 'SET3-S:6/TB7');
 const format = tools.formats.parse('SET3-S:6/TB7-F:TB10');
@@ -200,7 +200,7 @@ For a comprehensive list of all available tools with signatures, see the **[Tool
 ### Simple Utilities
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // Generate unique ID
 const id = tools.UUID();

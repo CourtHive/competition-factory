@@ -7,8 +7,8 @@ The `FactoryEngineTyped` type lets consumers opt into a closed, autocomplete-ric
 <!-- doc-methods:ignore — a deliberate typo the type system rejects -->
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { FactoryEngineTyped } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { FactoryEngineTyped } from 'competition-factory';
 
 const engine = tournamentEngine as FactoryEngineTyped;
 

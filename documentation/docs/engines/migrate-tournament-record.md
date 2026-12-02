@@ -5,7 +5,7 @@ title: migrateTournamentRecord
 An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes the legacy envelopes listed below, and applies versioned repairs. The set of repairs evolves across releases, including 7.x native-record repairs. It mutates the supplied record; inspect `promoted` and `totalPromoted` before persisting the upgrade.
 
 ```ts
-import { tournamentGovernor } from 'tods-competition-factory';
+import { tournamentGovernor } from 'competition-factory';
 const { migrateTournamentRecord } = tournamentGovernor;
 
 const { tournamentRecord: legacy } = await loadLegacyRecord();
@@ -19,7 +19,7 @@ const { promoted, totalPromoted } = migrateTournamentRecord({ tournamentRecord: 
 Call the standalone query on a stored tournament record at an import or upgrade boundary. It reads the supplied object directly, including frozen records. It works before initializing an engine.
 
 ```ts
-import { detectLegacyShape } from 'tods-competition-factory';
+import { detectLegacyShape } from 'competition-factory';
 
 const inspection = detectLegacyShape(record);
 if (inspection.success) {

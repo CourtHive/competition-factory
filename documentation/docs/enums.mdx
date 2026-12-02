@@ -16,7 +16,7 @@ runtime yielded `undefined`. If you are on an older version, use the string cons
 ## Importing
 
 ```js
-import { MatchUpStatusEnum, EntryStatusEnum, DrawTypeEnum } from 'tods-competition-factory';
+import { MatchUpStatusEnum, EntryStatusEnum, DrawTypeEnum } from 'competition-factory';
 
 MatchUpStatusEnum.COMPLETED; // 'COMPLETED'
 EntryStatusEnum.DIRECT_ACCEPTANCE; // 'DIRECT_ACCEPTANCE'
@@ -28,7 +28,7 @@ The same named exports are available from both the ESM and CommonJS builds.
 In TypeScript an enum is both a value and a type, so a single import covers both uses:
 
 ```ts
-import { MatchUpStatusEnum } from 'tods-competition-factory';
+import { MatchUpStatusEnum } from 'competition-factory';
 
 function isFinished(status: MatchUpStatusEnum): boolean {
   return status === MatchUpStatusEnum.COMPLETED;
@@ -53,7 +53,7 @@ Reach for **constants** when you want the curated groupings that have no enum eq
 _rule_ rather than a vocabulary:
 
 ```js
-import { completedMatchUpStatuses, recoveryTimeRequiredMatchUpStatuses } from 'tods-competition-factory';
+import { completedMatchUpStatuses, recoveryTimeRequiredMatchUpStatuses } from 'competition-factory';
 
 completedMatchUpStatuses; // ['CANCELLED', 'ABANDONED', 'COMPLETED', 'DEAD_RUBBER', …]
 ```
@@ -86,8 +86,8 @@ not runtime values, and importing one as a value will fail:
 <!-- doc-imports:ignore — the second line is deliberately the broken form -->
 
 ```ts
-import type { MatchUpStatusUnion } from 'tods-competition-factory'; // ✅
-import { MatchUpStatusUnion } from 'tods-competition-factory'; // ❌ not a runtime export
+import type { MatchUpStatusUnion } from 'competition-factory'; // ✅
+import { MatchUpStatusUnion } from 'competition-factory'; // ❌ not a runtime export
 ```
 
 Use a union when a field should accept any member value without forcing callers through the enum — which is how the
@@ -95,7 +95,7 @@ factory's own types are written, so that plain tournament data (`{ matchUpStatus
 importing anything:
 
 ```ts
-import type { MatchUpStatusUnion } from 'tods-competition-factory';
+import type { MatchUpStatusUnion } from 'competition-factory';
 
 interface Row {
   matchUpStatus?: MatchUpStatusUnion; // accepts 'COMPLETED' *and* MatchUpStatusEnum.COMPLETED

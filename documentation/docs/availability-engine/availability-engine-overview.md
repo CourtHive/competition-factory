@@ -36,7 +36,7 @@ The **AvailabilityEngine** is a pure JavaScript state machine that models court 
 ## Basic Usage
 
 ```js
-import { AvailabilityEngine } from 'tods-competition-factory';
+import { AvailabilityEngine } from 'competition-factory';
 
 // Create and initialize
 const engine = new AvailabilityEngine();

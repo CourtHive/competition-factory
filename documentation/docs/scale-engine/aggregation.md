@@ -40,7 +40,7 @@ The aggregation layer combines point awards from multiple tournaments into ranki
 ## Typical Pipeline
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
+import { scaleEngine } from 'competition-factory';
 const { generateRankingList } = scaleEngine;
 
 // Step 1: Collect awards from multiple tournaments
@@ -240,7 +240,7 @@ The window is exported as a tool, so a service that pre-filters its own store be
 uses the same definition:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { from, to } = tools.rankings.computeAwardWindow('2025-12-31', 365); // { from: '2024-12-31', to: '2025-12-31' }
 const days = tools.rankings.rollingPeriodDaysFrom(policy.aggregationRules); // the declared period, or 365
@@ -486,7 +486,7 @@ It is the per-participant view of exactly the computation `generateRankingList` 
 so the two agree on totals for the same awards and rules:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 const { getParticipantPoints } = tools.rankings;
 
 const { buckets, totalPoints } = getParticipantPoints({
