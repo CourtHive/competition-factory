@@ -1,22 +1,22 @@
 import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { clearSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { getDeclinedSeats } from '@Query/drawDefinition/positionActionRefusal';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { removeExtension } from '@Mutate/extensions/removeExtension';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { getDeclinedSeats } from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
 import { MAIN, QUALIFYING, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DISABLE_LINKS, DRAFT_STATE, POSITION_ACTIONS } from '@Constants/extensionConstants';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
-import { BYE } from '@Constants/matchUpStatusConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 import { DrawDefinition, TimeItem } from '@Types/tournamentTypes';
+import { SUCCESS } from '@Constants/resultConstants';
 import {
   ASSIGN_COURT,
   ASSIGN_VENUE,
@@ -36,6 +36,9 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   // seat is fed again when the result is replayed. Read before the results are cleared (a 7.x record's decline is
   // inferred from them). A BYE closed before play has no decline and stays, with its disabled links.
   lapseDeclines(drawDefinition, getDeclinedSeats(drawDefinition));
+  // a BYE a result produced goes with its result; removed before the matchUps are read, so the positions it advanced
+  // read as delivered by a played feeder and are removed with the other results
+  removeProducedByes(drawDefinition);
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
 
   const getRawMatchUp = (matchUpId) => matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
@@ -110,6 +113,33 @@ export function lapseDeclines(drawDefinition: DrawDefinition, seats: { structure
     delete assignment.declinedMatchUpId;
     delete assignment.disableLinks;
     if (Array.isArray(assignment.extensions)) removeExtension({ element: assignment, name: DISABLE_LINKS });
+  }
+}
+
+/**
+ * Remove every BYE a result produced, marked `byeFromPropagation`: a `FIRST_MATCHUP` reservation placed once both
+ * first-round feeders of a matchUp were won, and a BYE an exit sent into the seat its loser feeds. Each is earned again
+ * when its result is replayed. A BYE placed by hand or by the draw's own positioning carries no marker and stays.
+ *
+ * A BYE matchUp holding a removed BYE and no other BYE becomes TO_BE_PLAYED, so the reset treats it like any other
+ * result: its status is overwritten and the position its BYE advanced is removed downstream.
+ */
+export function removeProducedByes(drawDefinition: DrawDefinition) {
+  for (const structure of drawDefinition.structures ?? []) {
+    const positions = positionAssignmentsOf(structure) ?? [];
+    const produced = new Set(positions.filter((a) => a.bye && a.byeFromPropagation).map((a) => a.drawPosition));
+    if (!produced.size) continue;
+    const kept = new Set(positions.filter((a) => a.bye && !a.byeFromPropagation).map((a) => a.drawPosition));
+    for (const matchUp of matchUpsOf(structure) ?? []) {
+      const seats = matchUp.drawPositions ?? [];
+      if (matchUp.matchUpStatus === BYE && seats.some((p) => produced.has(p)) && !seats.some((p) => kept.has(p)))
+        matchUp.matchUpStatus = TO_BE_PLAYED;
+    }
+    for (const assignment of positions) {
+      if (!produced.has(assignment.drawPosition)) continue;
+      delete assignment.bye;
+      delete assignment.byeFromPropagation;
+    }
   }
 }
 
