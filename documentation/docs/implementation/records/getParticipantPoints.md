@@ -42,7 +42,7 @@ An external integrator reported the ranking governor call in 7.x. Its supported 
 Returns a per-participant breakdown of counting and dropped results.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { buckets, totalPoints } = tools.rankings.getParticipantPoints({
   pointAwards: allAwards,

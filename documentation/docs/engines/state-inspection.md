@@ -80,8 +80,8 @@ It's also side-effect-free — no notices fired, no global state mutated, no cac
 `inspect` is exposed on `FactoryEngineTyped` and via the standard engine surface. Consumers opting into the typed engine get full IDE support on the return type:
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { EngineInspection } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { EngineInspection } from 'competition-factory';
 
 function snapshotForBugReport(): EngineInspection {
   return tournamentEngine.inspect();

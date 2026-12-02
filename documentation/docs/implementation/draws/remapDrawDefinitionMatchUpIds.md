@@ -82,7 +82,7 @@ Source System                Factory Generation              Remap
 In 7.x the following code obtained the method from the tournament engine.
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 const { remapDrawDefinitionMatchUpIds } = tournamentEngine;
 
 const result = remapDrawDefinitionMatchUpIds({
@@ -239,7 +239,7 @@ For example, if semi-final matchUp `old-sf1` has `winnerMatchUpId: 'old-final'`,
 A typical workflow for importing a draw from an external system:
 
 ```js
-import { tournamentEngine, mocksEngine } from 'tods-competition-factory';
+import { tournamentEngine, mocksEngine } from 'competition-factory';
 
 // 1. Create tournament and event with participants from external data
 //    (participants, entries, event metadata)

@@ -5,7 +5,7 @@ title: getTally
 `getTally({ positionAssignment })` is a mode-agnostic reader for the round-robin tally stored on a `PositionAssignment`. Callers should never branch on `schemaWriteMode` — use this helper.
 
 ```ts
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 const { getTally } = queryGovernor;
 
 const { tally } = getTally({ positionAssignment });

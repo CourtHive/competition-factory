@@ -86,7 +86,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
 ## Default Scoring Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 
 // Defaults:
@@ -132,7 +132,7 @@ const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 ### Default Matchup Format
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING } = policyConstants;
 
 // Set tournament-wide default format
@@ -271,7 +271,7 @@ const flexibleDeletionPolicy = {
 
 ```js
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // USTA policy includes approved formats only
 const ustaPolicy = {
@@ -397,7 +397,7 @@ const stageSpecificPolicy = {
 
 ```js
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // USTA policy includes detailed status codes:
 const ustaStatusCodes = {
@@ -594,7 +594,7 @@ const propagationPolicy = {
 
 ```js
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 // Use complete USTA policy
 tournamentEngine.attachPolicies({

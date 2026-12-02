@@ -3,7 +3,7 @@ title: Sanctioning Engine
 ---
 
 ```js
-import { sanctioningEngine } from 'tods-competition-factory';
+import { sanctioningEngine } from 'competition-factory';
 ```
 
 The **sanctioningEngine** is a standalone state engine that manages the lifecycle of tournament sanctioning applications. It operates on `SanctioningRecord` documents — propositional objects that describe tournaments an organizer intends to run, subject to approval by a governing body. Once approved, a sanctioning record seeds the creation of a constrained `tournamentRecord`.

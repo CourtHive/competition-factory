@@ -22,7 +22,7 @@
   "separate-pull-requests": true,
   "packages": {
     "packages/competition-factory": {
-      "package-name": "tods-competition-factory"
+      "package-name": "competition-factory"
     },
     "packages/competition-catalogue": {
       "package-name": "@courthive/competition-catalogue",

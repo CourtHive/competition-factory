@@ -9,7 +9,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 :::
 
 ```js
-import { sanctioningGovernor } from 'tods-competition-factory';
+import { sanctioningGovernor } from 'competition-factory';
 ```
 
 :::info Standalone tools

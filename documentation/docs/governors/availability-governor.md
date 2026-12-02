@@ -3,7 +3,7 @@ title: Availability Governor
 ---
 
 ```js
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 ```
 
 The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations

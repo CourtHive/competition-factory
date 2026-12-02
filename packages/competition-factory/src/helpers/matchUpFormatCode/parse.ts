@@ -444,7 +444,7 @@ function buildParsedFormat({
   if (!validSetsFormat || !validFinalSet) return undefined;
 
   // Built without `definedAttributes`, which reads the engine's deep-copy setting from global state: a format is
-  // parsed by score entry with no engine at all (`tods-competition-factory/score-entry-state`). The two agree: a
+  // parsed by score entry with no engine at all (`competition-factory/score-entry-state`). The two agree: a
   // parsed setFormat holds no `undefined`, `null` or `''` at any depth, so the deep and shallow forms of
   // `definedAttributes` both returned exactly these keys, in this order (measured 2026-11-19 over every format code in
   // the factory's source and docs, 377 that parse).

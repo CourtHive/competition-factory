@@ -62,7 +62,7 @@ one print-type entry, as below.
 ## Attaching to a Tournament
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -89,7 +89,7 @@ A print policy can also be attached to an event or a draw (`attachPolicies({ pol
 ## Reading the Policy
 
 ```ts
-import { policyConstants, tournamentEngine } from 'tods-competition-factory';
+import { policyConstants, tournamentEngine } from 'competition-factory';
 const { POLICY_TYPE_PRINT } = policyConstants;
 
 const { appliedPolicies } = tournamentEngine.getAppliedPolicies();

@@ -47,7 +47,7 @@ An external integrator reported the ranking governor call in 7.x. Its supported 
 Computes quality win bonus points for a participant's won matchUps.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { qualityWinPoints, qualityWins } = tools.rankings.getQualityWinPoints({
   qualityWinProfiles,

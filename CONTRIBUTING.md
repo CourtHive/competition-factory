@@ -1,4 +1,4 @@
-# Contributing to tods-competition-factory
+# Contributing to competition-factory
 
 Thanks for wanting to improve the Competition Factory. This is an MIT-licensed public repository:
 **you do not need write access to contribute.** Fork it, push a branch to your fork, and open a pull
@@ -67,7 +67,7 @@ Requirements: **Node >= 22** and **pnpm**, which `corepack enable` provides at t
 `package.json`. **Never run `npm install`** — it corrupts the pnpm-managed store and rewrites the
 lockfile.
 
-The repository is a pnpm workspace. The published package, `tods-competition-factory`, lives in
+The repository is a pnpm workspace. The published package, `competition-factory`, lives in
 `packages/competition-factory` (its `src/`, `scripts/`, configs and `package.json`); the root holds the
 workspace tooling (Husky, lint-staged, commitlint, Prettier, markdownlint) and `documentation/`. Run
 `pnpm install` at the root. The root forwards `build`, `test`, `check-types` and the pre-commit gates to

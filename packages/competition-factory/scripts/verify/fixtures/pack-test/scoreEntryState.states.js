@@ -1,4 +1,4 @@
-// Shared by the CJS and ESM runtime smokes of `tods-competition-factory/score-entry-state`: given the module, hold two
+// Shared by the CJS and ESM runtime smokes of `competition-factory/score-entry-state`: given the module, hold two
 // score states at once, with no DOM and no engine, and prove neither sees the other.
 // Exported as a function of the module so each format loads it its own way.
 function exerciseScoreStates(entry) {

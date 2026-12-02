@@ -10,7 +10,7 @@ Logging can be configured and enabled in **globalState** directly or by calling 
 By default factory engines will log to the console. It is possible to define a custom logging function:
 
 ```js
-import { globalState } from 'tods-competition-factory';
+import { globalState } from 'competition-factory';
 const { setGlobalLog } = globalState;
 
 function customLoggingFunction({ log }) {
@@ -23,7 +23,7 @@ setGlobalLog(customLoggingFunction);
 ## Logging Configuration
 
 ```js
-import { globalState } from 'tods-competition-factory';
+import { globalState } from 'competition-factory';
 const { setDevContext } = globalState;
 setDevContext({ perf: true, params: true, result: true, errors: true });
 

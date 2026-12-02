@@ -5,7 +5,7 @@ title: Tools API Reference
 Complete reference of all utility functions available in the `tools` module.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ---
@@ -331,7 +331,7 @@ A calendar day: no clock, no zone. Takes and returns ISO date strings (`YYYY-MM-
 only as internal arithmetic.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // The calendar day, whatever the instant was wearing
 tools.plainDate.extractDate('2026-09-09T14:00:00+05:30'); // '2026-09-09'
@@ -411,7 +411,7 @@ tools.dateTime.isValidEmbargoDate('2024-06-15'); // false — date only
 tools.dateTime.isValidEmbargoDate(42); // false — not a string
 
 // Also available as a standalone import
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 const { isValidEmbargoDate } = tools;
 ```
 
@@ -474,7 +474,7 @@ tools.setClock(); // wall clock
 Zero-dependency timezone utilities built on `Intl.DateTimeFormat`. These functions handle DST transitions correctly and require no external libraries.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 // All functions are under tools.timeZone
 ```
 
@@ -613,7 +613,7 @@ zoned member of the calendar-intent set (`plainDate`, `plainTime`, `zonedDateTim
 you need the raw epoch-millisecond form, or when you need to know **which frame** a conversion used.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // Which frame did this conversion actually use?
 tools.zonedDateTime.zonedWallClockToMs({ date: '2026-07-15', time: '09:00', timeZone: 'America/New_York' });
@@ -945,7 +945,7 @@ tools.visualizeScheduledMatchUps({
 Use `tools.scoring.parseScoreString(scoreString, options)` to read a score in side order. The default returns the same set array as `scoreGovernor.parseScoreString({ scoreString, matchUpFormat })`. Pass `strict: true` to require a format, consume every token and check each set as a finished set under that format. A score may contain only the sets finished so far.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const options = { matchUpFormat: 'SET3-S:6/TB7-F:TB10', strict: true };
 const sets = tools.scoring.parseScoreString('6-4 6(5)-7 [10-8]', options);
@@ -1147,7 +1147,7 @@ The following functions are available through **governors**, not the tools modul
 ### From queryGovernor
 
 ```js
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 
 // Find extension by name
 const { extension } = queryGovernor.findExtension({ element, name });
@@ -1159,7 +1159,7 @@ const { timeItem } = queryGovernor.getTimeItem({ element, itemType });
 ### From matchUpGovernor
 
 ```js
-import { matchUpGovernor } from 'tods-competition-factory';
+import { matchUpGovernor } from 'competition-factory';
 
 // Calculate win criteria for tieFormats
 const { valueGoal } = matchUpGovernor.calculateWinCriteria({
@@ -1170,7 +1170,7 @@ const { valueGoal } = matchUpGovernor.calculateWinCriteria({
 ### From scoreGovernor
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 
 // Check if score has value
 const hasValue = scoreGovernor.checkScoreHasValue({ matchUp });

@@ -11,7 +11,7 @@ someone could enter was to try to enter them — which a discovery surface evalu
 against thousands of events cannot do.
 
 ```js
-import { eventGovernor } from 'tods-competition-factory';
+import { eventGovernor } from 'competition-factory';
 ```
 
 ## getParticipantEligibility

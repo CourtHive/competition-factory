@@ -29,6 +29,7 @@ allowBuilds:
 #   build cycle), so the check is noise.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
+  - 'competition-factory'
   - 'tods-competition-factory'
   - 'courthive-*'
   - '@courthive/*'

@@ -4,7 +4,7 @@
  * Score entry used to construct a `ScoringEngine` to ask three things of the sets an operator typed: is the match
  * decided, who won, and what the next set is played to. It now replays them through the scoring kernel directly
  * (`setReplay.ts`), because the engine reads the clock and global engine state, which
- * `tods-competition-factory/score-entry-state` must not reach. This pins the two together over regulation, overtime,
+ * `competition-factory/score-entry-state` must not reach. This pins the two together over regulation, overtime,
  * aggregate and level-close formats, every set sequence below, refusals and sets after the close included.
  */
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';

@@ -11,7 +11,7 @@ Some methods on this page are candidates for removal from production engine expo
 The **Publishing Governor** provides methods for controlling the public visibility of tournament information through publish state management. These methods work in conjunction with [Time Items](../concepts/timeItems.md) to track what's published and when.
 
 ```js
-import { publishingGovernor } from 'tods-competition-factory';
+import { publishingGovernor } from 'competition-factory';
 ```
 
 :::tip
@@ -471,7 +471,7 @@ console.log(publishStatus.orderOfPlay?.published); // boolean
 Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string in the future.
 
 ```js
-import { publishingGovernor } from 'tods-competition-factory';
+import { publishingGovernor } from 'competition-factory';
 
 const { publishState } = engine.getPublishState({ event });
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
@@ -603,7 +603,7 @@ engine.publishEvent({
 #### Publish by Stage
 
 ```js
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 
 engine.publishEvent({
   eventId,
@@ -745,7 +745,7 @@ Embargoed content is automatically visible once the system clock passes the emba
 #### Publishing with Privacy Policies
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 
 const privacyPolicy = {
   participant: {
@@ -1254,7 +1254,7 @@ engine.unPublishTournamentInfo({
 ### Subscription-Based Publishing
 
 ```js
-import { topicConstants } from 'tods-competition-factory';
+import { topicConstants } from 'competition-factory';
 
 const subscriptions = {
   [topicConstants.PUBLISH_EVENT]: async (payload) => {

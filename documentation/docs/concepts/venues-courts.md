@@ -64,7 +64,7 @@ A **venue** represents a physical location that contains one or more courts. Ven
 ### Creating Venues
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Create a venue
 const result = tournamentEngine.addVenue({

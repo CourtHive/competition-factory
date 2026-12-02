@@ -8,7 +8,7 @@
  * sibling checkouts. Those resolve from here, so they are right on both layouts.
  *
  *   REPO_ROOT     the nearest ancestor holding `.release-please-manifest.json`
- *   PACKAGE_ROOT  the nearest ancestor holding a `package.json` named `tods-competition-factory`
+ *   PACKAGE_ROOT  the nearest ancestor holding a `package.json` named `competition-factory`
  *   PACKAGE_PATH  PACKAGE_ROOT relative to REPO_ROOT, posix: `.` today, `packages/competition-factory`
  *                 after the move. It is the package's key in the release-please manifest, and the
  *                 prefix git prints on the package's files.
@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const PACKAGE_NAME = 'tods-competition-factory';
+export const PACKAGE_NAME = 'competition-factory';
 export const RELEASE_MANIFEST = '.release-please-manifest.json';
 
 function findUp(start, test) {

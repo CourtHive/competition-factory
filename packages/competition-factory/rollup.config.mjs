@@ -12,7 +12,7 @@ const tsConfig = JSON.parse(await fs.readFile(new URL('./tsconfig.base.json', im
 const srcIndex = 'src/index.ts';
 const constantsIndex = 'src/constants/index.ts';
 const finishingRounds = 'src/query/structure/addFinishingRounds.ts';
-// `tods-competition-factory/score-entry-state`: a headless score-entry state engine with its own entry point, so a
+// `competition-factory/score-entry-state`: a headless score-entry state engine with its own entry point, so a
 // consumer that needs it never loads the root barrel, an engine or global engine state.
 const scoreEntryStateIndex = 'src/scoreEntryState/index.ts';
 

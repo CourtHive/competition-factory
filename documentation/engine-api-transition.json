@@ -3447,7 +3447,7 @@
       "engineDisposition": "removed",
       "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
-      "replacement": "addFinishingRounds from tods-competition-factory/finishing-rounds",
+      "replacement": "addFinishingRounds from competition-factory/finishing-rounds",
       "destination": "implementation/draws/addFinishingRounds",
       "previous": [],
       "documentationMentions": ["governors/draws-governor.md", "apis/draw-engine-api.md"],

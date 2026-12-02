@@ -8,16 +8,16 @@ This guide will help you start using the mocksEngine to generate test data quick
 
 ## Installation
 
-The mocksEngine is included in the `tods-competition-factory` package:
+The mocksEngine is included in the `competition-factory` package:
 
 ```bash
-npm install tods-competition-factory
+npm install competition-factory
 ```
 
 ## Basic Import
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 ```
 
 The package has no `mocksEngine` subpath and no default export; import it by name from the package root.
@@ -76,7 +76,7 @@ This creates:
 ### Working with the Generated Draw
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
@@ -325,8 +325,8 @@ const result = tournamentEngine.proAutoSchedule({
 ### Vitest Example
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
-import { tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
+import { tournamentEngine } from 'competition-factory';
 import { expect, it, describe } from 'vitest';
 
 describe('Competition Management', () => {

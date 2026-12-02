@@ -30,7 +30,7 @@ Age category codes follow [CODES](/docs/data-standards#codes) standards and supp
 A `consideredDate` is required for calculating `ageMaxDate` and `ageMinDate`, values which can be used to validate a `participant` entry into an event.
 
 ```js
-import { eventGovernor } from 'tods-competition-factory';
+import { eventGovernor } from 'competition-factory';
 
 const { ageMax, ageMin, ageMaxDate, ageMinDate } = eventGovernor.getCategoryAgeDetails({
   category: { ageCategoryCode },
@@ -60,7 +60,7 @@ console.log(result);
 Age category codes are typically specified when creating events or categories:
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Add event with age category
 const event = {

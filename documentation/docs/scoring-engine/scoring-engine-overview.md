@@ -29,7 +29,7 @@ The **ScoringEngine** is a stateful engine for point-by-point match scoring: a p
 ## Basic Usage
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 const { ScoringEngine } = scoreGovernor;
 
 // Create engine with standard tennis format

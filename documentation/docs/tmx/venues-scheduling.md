@@ -316,7 +316,7 @@ TMX builds this tab from these [courthive-components](https://courthive.github.i
 ```js
 // 1. Create venue with courts. Courts given inline are stored as given: without a courtId they get none, and
 // every matchUp below would be scheduled with courtId undefined. (addCourts generates ids.)
-const { UUID } = tools; // import { tools } from 'tods-competition-factory'
+const { UUID } = tools; // import { tools } from 'competition-factory'
 const { venue } = tournamentEngine.addVenue({
   venue: {
     venueName: 'Main Club',

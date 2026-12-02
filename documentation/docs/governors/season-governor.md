@@ -3,7 +3,7 @@ title: Season Governor
 ---
 
 ```js
-import { seasonGovernor } from 'tods-competition-factory';
+import { seasonGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools

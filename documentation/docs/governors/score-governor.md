@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { scoreGovernor, tools } from 'tods-competition-factory';
+import { scoreGovernor, tools } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -103,7 +103,7 @@ How many points each side still needs, at the current score.
 passes the params object as `matchUp` and yields nothing useful; import the governor instead.
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 
 const formatStructure = scoreGovernor.parseMatchUpFormat('SET3-S:6/TB7');
 
@@ -120,7 +120,7 @@ Returns **`PointsToDecoration | undefined`** — a published type, so a consumer
 rather than redeclare the shape:
 
 ```ts
-import type { PointsToDecoration } from 'tods-competition-factory';
+import type { PointsToDecoration } from 'competition-factory';
 ```
 
 | field           | meaning                                                                     |
@@ -609,7 +609,7 @@ Use [`tools.formats.validateTieFormat`](/docs/implementation/validation/validate
 The following methods are available on `ScoringEngine` instances, not as standalone `scoreGovernor` exports. The `ScoringEngine` class is re-exported from the scoreGovernor for convenience.
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 const { ScoringEngine } = scoreGovernor;
 
 const engine = new ScoringEngine({ matchUpFormat });

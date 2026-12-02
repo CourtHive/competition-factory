@@ -5,7 +5,7 @@ title: Policy Composer
 `policyComposer(policyType?)` is a fluent, immutable merger for `PolicyDefinition` shapes. It lives next to the `policyRegistry` and is the recommended way to express a federation override of a stock policy.
 
 ```ts
-import { policyComposer } from 'tods-competition-factory';
+import { policyComposer } from 'competition-factory';
 
 const ctsSeeding = policyComposer('seeding')
   .extend(POLICY_SEEDING_USTA_DEFAULT)

@@ -858,7 +858,7 @@ This allows you to specify different policies for different events or draws with
 Policies applied at the tournament level affect all events and draws:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
@@ -893,7 +893,7 @@ Policies applied to a specific draw override event and tournament-level policies
 
 ```js
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -1021,7 +1021,7 @@ By default, `processTieFormat` computes per-team gender counts from the maximum 
 
 ```js
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import { fixtures, mocksEngine } from 'tods-competition-factory';
+import { fixtures, mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [

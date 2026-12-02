@@ -125,7 +125,7 @@ type RankedPlan = {
 ## Example
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const participants = [
   { participantId: 'p1', rating: 5.5 },

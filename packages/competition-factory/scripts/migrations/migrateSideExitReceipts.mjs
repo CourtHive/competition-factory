@@ -87,7 +87,7 @@ async function main() {
     return;
   }
   if (args.positionals.length !== 1) throw new Error('Expected one input export');
-  const { matchUpGovernor } = await import('tods-competition-factory/governors');
+  const { matchUpGovernor } = await import('competition-factory/governors');
   const summary = await migrateFile(args.positionals[0], args.values.output, matchUpGovernor.allDrawMatchUps);
   process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
 }

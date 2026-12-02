@@ -36,7 +36,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Supported tool
 
-Import `tools` from `tods-competition-factory`.
+Import `tools` from `competition-factory`.
 
 Resolves the draw-type coercion policy. Explicit policy definitions take precedence over applied policies, followed by the default `true`. Returns the policy value directly; it does not return `{ valid, targetDrawType }` and does not accept `drawSize`.
 
