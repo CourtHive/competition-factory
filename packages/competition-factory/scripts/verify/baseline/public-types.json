@@ -5,67 +5,25 @@
     }
   },
   "engine": {
-    "abandonTournamentMatchUps": {
-      "param:index": 1
-    },
-    "addAdHocMatchUps": {
-      "param:keys": 1
-    },
-    "addCertification": {
-      "ret:keys": 1
-    },
-    "addCertificationRequirement": {
-      "ret:keys": 1
-    },
     "addCollectionDefinition": {
-      "ret:keys": 2
-    },
-    "addConflictDeclaration": {
-      "ret:keys": 1
-    },
-    "addCourt": {
-      "param:keys": 1
-    },
-    "addCourtGridBooking": {
-      "ret:keys": 1
+      "ret:index": 3
     },
     "addCourts": {
-      "param:index": 1,
-      "param:keys": 1
-    },
-    "addDrawOtherId": {
-      "ret:keys": 1
+      "param:index": 1
     },
     "addDynamicRatings": {
       "param:index": 1
     },
-    "addEvaluation": {
-      "ret:keys": 1
-    },
-    "addEvaluationPolicy": {
-      "ret:keys": 1
-    },
     "addEvent": {
-      "ret:index": 1,
-      "ret:keys": 1
-    },
-    "addEventTimeItem": {
-      "param:index": 1
+      "ret:index": 1
     },
     "addExtension": {
       "param:index": 1
     },
-    "addMatchUpOfficial": {
-      "ret:keys": 1
-    },
     "addMatchUpScheduleItems": {
-      "param:index": 4,
-      "ret:keys": 2
+      "param:index": 4
     },
     "addParticipant": {
-      "param:index": 1
-    },
-    "addParticipantExtension": {
       "param:index": 1
     },
     "addPenalty": {
@@ -78,30 +36,19 @@
       "param:index": 1
     },
     "addPlayoffStructures": {
-      "param:index": 1
+      "param:index": 3
     },
     "addScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "addSchedulingProfileRound": {
       "param:index": 1
     },
-    "addSuspension": {
-      "ret:keys": 1
-    },
-    "addTournamentOtherId": {
-      "ret:keys": 1
-    },
-    "addTournamentTimeItem": {
-      "param:index": 1
-    },
     "addVenue": {
-      "param:index": 1
+      "param:index": 2
     },
     "addVenueOtherId": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "allCompetitionMatchUps": {
       "param:index": 1,
@@ -109,13 +56,11 @@
     },
     "allDrawMatchUps": {
       "param:index": 4,
-      "ret:index": 7,
-      "ret:keys": 1
+      "ret:index": 8
     },
     "allEventMatchUps": {
       "param:index": 4,
-      "ret:index": 6,
-      "ret:keys": 1
+      "ret:index": 7
     },
     "allocateTeamMatchUpCourts": {
       "param:index": 1,
@@ -126,23 +71,13 @@
       "ret:index": 6
     },
     "analyzeDraws": {
-      "param:keys": 1,
-      "ret:keys": 1
-    },
-    "analyzeMatchUp": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "analyzeSet": {
-      "param:index": 1,
       "ret:index": 1
     },
-    "analyzeTournament": {
-      "ret:keys": 1
+    "analyzeMatchUp": {
+      "ret:index": 1
     },
     "applyScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "applyTournamentRankingPoints": {
       "ret:index": 1
@@ -159,35 +94,14 @@
     "assignMatchUpVenue": {
       "param:index": 1
     },
-    "assignOfficial": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "attachConsolationStructures": {
-      "param:index": 1
-    },
-    "attachPlayoffStructures": {
-      "param:index": 1
-    },
     "attachPolicies": {
       "param:index": 1
     },
-    "attachQualifyingStructure": {
-      "param:index": 1
-    },
-    "automatedPlayoffPositioning": {
-      "ret:index": 1
-    },
     "automatedPositioning": {
-      "param:index": 2,
-      "ret:index": 1
-    },
-    "autoSeeding": {
-      "ret:keys": 2
+      "param:index": 2
     },
     "buildReportContext": {
-      "ret:index": 1,
-      "ret:keys": 3
+      "ret:index": 7
     },
     "bulkMatchUpStatusUpdate": {
       "param:index": 1
@@ -197,12 +111,10 @@
       "ret:index": 6
     },
     "bulkScheduleMatchUps": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "bulkScheduleTournamentMatchUps": {
-      "param:index": 3,
-      "ret:keys": 1
+      "param:index": 3
     },
     "bulkUpdateCourtAssignments": {
       "param:index": 1
@@ -214,8 +126,7 @@
       "ret:index": 1
     },
     "calculateScheduleTimes": {
-      "param:index": 1,
-      "ret:keys": 2
+      "param:index": 1
     },
     "checkInParticipant": {
       "param:index": 1
@@ -232,53 +143,24 @@
     "clearScheduledMatchUps": {
       "param:index": 1
     },
-    "compareTieFormats": {
-      "param:keys": 1,
-      "ret:keys": 6
-    },
     "competitionScheduleMatchUps": {
       "param:index": 1,
       "ret:index": 10
     },
-    "completeDrawMatchUps": {
-      "param:index": 1
-    },
-    "copyTournamentRecord": {
-      "ret:keys": 3
-    },
     "courtGridRows": {
-      "param:keys": 3,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "courtKey": {
       "fallback": 1
     },
-    "createGroupParticipant": {
-      "ret:keys": 1
-    },
-    "createOfficialRecord": {
-      "ret:keys": 1
-    },
-    "createSanctioningRecord": {
-      "ret:keys": 1
-    },
-    "createTeamsFromParticipantAttributes": {
-      "ret:keys": 1
-    },
     "createTournamentRecord": {
       "param:index": 1,
-      "ret:any": 1
+      "ret:index": 5
     },
     "deleteCourt": {
       "param:index": 1
     },
-    "deleteEvents": {
-      "param:index": 1
-    },
     "deleteVenue": {
-      "param:index": 1
-    },
-    "destroyPairEntries": {
       "param:index": 1
     },
     "devContext": {
@@ -292,17 +174,14 @@
     },
     "drawMatchUps": {
       "param:index": 4,
-      "ret:index": 9,
-      "ret:keys": 1
+      "ret:index": 10
     },
     "drawMatic": {
       "param:index": 1,
-      "ret:index": 4,
-      "ret:keys": 1
+      "ret:index": 4
     },
     "dryRun": {
-      "param:index": 4,
-      "ret:keys": 2
+      "param:index": 3
     },
     "enableCourts": {
       "param:index": 1
@@ -318,10 +197,7 @@
       "param:index": 1
     },
     "executionQueue": {
-      "param:index": 4
-    },
-    "explain": {
-      "ret:keys": 2
+      "param:index": 3
     },
     "filterMatchUps": {
       "param:index": 1,
@@ -336,22 +212,17 @@
       "ret:index": 1
     },
     "findExtension": {
-      "param:index": 2
+      "param:index": 1
     },
     "findMatchUp": {
       "ret:index": 7
     },
     "findMatchUpFormatTiming": {
-      "param:index": 1,
-      "ret:keys": 4
+      "param:index": 1
     },
     "findParticipant": {
       "param:index": 1,
-      "ret:index": 2,
-      "ret:keys": 1
-    },
-    "findPolicy": {
-      "ret:keys": 1
+      "ret:index": 2
     },
     "findVenue": {
       "param:index": 1
@@ -360,16 +231,14 @@
       "fallback": 1
     },
     "generateAdHocMatchUps": {
-      "ret:index": 3,
-      "ret:keys": 1
+      "ret:index": 3
     },
     "generateAdHocRounds": {
       "ret:index": 3
     },
     "generateAndPopulatePlayoffStructures": {
       "param:index": 3,
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "generateBookings": {
       "param:index": 3,
@@ -377,13 +246,11 @@
     },
     "generateDrawDefinition": {
       "param:index": 3,
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "generateDrawMaticRound": {
       "param:index": 1,
-      "ret:index": 4,
-      "ret:keys": 1
+      "ret:index": 4
     },
     "generateDrawTypeAndModifyDrawDefinition": {
       "param:index": 1,
@@ -394,19 +261,13 @@
       "ret:index": 1
     },
     "generateLineUps": {
-      "ret:index": 1,
-      "ret:keys": 1
-    },
-    "generateOutcome": {
-      "param:index": 1,
-      "ret:keys": 4
+      "ret:index": 1
     },
     "generateOutcomeFromScoreString": {
-      "param:index": 1,
       "ret:index": 1
     },
     "generateParticipants": {
-      "param:index": 1,
+      "param:index": 2,
       "ret:index": 2
     },
     "generateQualifyingStructure": {
@@ -417,9 +278,7 @@
       "ret:index": 2
     },
     "generateReport": {
-      "param:index": 1,
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 2
     },
     "generateRotatingPartnerRound": {
       "ret:index": 3
@@ -430,27 +289,19 @@
     "generateSeason": {
       "ret:index": 2
     },
-    "generateSeedingScaleItems": {
-      "ret:keys": 2
-    },
     "generateStatCrew": {
       "param:index": 1,
-      "ret:keys": 2
+      "ret:index": 1
     },
     "generateSwissRound": {
       "ret:index": 3
     },
     "generateTieMatchUpScore": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "generateTournamentRecord": {
       "param:index": 2,
       "ret:index": 17
-    },
-    "generateVirtualCourts": {
-      "param:index": 1,
-      "ret:keys": 2
     },
     "generateVoluntaryConsolation": {
       "param:index": 2
@@ -459,7 +310,7 @@
       "param:index": 1
     },
     "getAllDrawMatchUps": {
-      "param:index": 1,
+      "param:index": 4,
       "ret:index": 7
     },
     "getAllEventData": {
@@ -470,13 +321,7 @@
       "ret:index": 6
     },
     "getAppliedPolicies": {
-      "ret:index": 3
-    },
-    "getAvailableReports": {
-      "ret:keys": 1
-    },
-    "getAvailableTransitions": {
-      "ret:keys": 1
+      "ret:index": 2
     },
     "getAwardProfile": {
       "ret:index": 2
@@ -487,17 +332,13 @@
     "getCompetitionDateRange": {
       "param:index": 1
     },
-    "getCompetitionFormat": {
-      "ret:keys": 1
-    },
     "getCompetitionMatchUps": {
       "param:index": 1,
       "ret:index": 8
     },
     "getCompetitionParticipants": {
-      "param:index": 1,
-      "ret:index": 7,
-      "ret:keys": 2
+      "param:index": 2,
+      "ret:index": 9
     },
     "getCompetitionPenalties": {
       "param:index": 1
@@ -517,7 +358,7 @@
       "ret:index": 1
     },
     "getDraftState": {
-      "ret:keys": 7
+      "ret:index": 1
     },
     "getDrawData": {
       "param:index": 2,
@@ -536,15 +377,6 @@
     "getDualIssues": {
       "param:index": 1
     },
-    "getEvaluations": {
-      "ret:keys": 1
-    },
-    "getEvaluationSummary": {
-      "ret:keys": 1
-    },
-    "getEvaluationTemplate": {
-      "ret:keys": 1
-    },
     "getEvent": {
       "param:index": 1
     },
@@ -558,17 +390,8 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "getEventMatchUpFormatTiming": {
-      "ret:keys": 1
-    },
-    "getEventProperties": {
-      "ret:keys": 3
-    },
     "getEventPublishStatus": {
-      "ret:any": 1
-    },
-    "getEventRankingPoints": {
-      "ret:keys": 1
+      "ret:index": 6
     },
     "getEvents": {
       "param:index": 1,
@@ -594,23 +417,17 @@
     },
     "getMatchUpDailyLimits": {
       "param:index": 1,
-      "ret:index": 2,
-      "ret:keys": 1
+      "ret:index": 3
     },
     "getMatchUpDailyLimitsUpdate": {
       "param:index": 1
     },
     "getMatchUpDependencies": {
       "param:index": 2,
-      "ret:index": 7,
-      "ret:keys": 2
+      "ret:index": 9
     },
     "getMatchUpFormatTimingUpdate": {
       "param:index": 1
-    },
-    "getMatchUpOfficialConflicts": {
-      "param:index": 1,
-      "ret:keys": 1
     },
     "getMatchUpParticipantIds": {
       "param:index": 1
@@ -619,41 +436,20 @@
       "param:index": 1
     },
     "getMatchUpScheduleDetails": {
-      "param:index": 2,
-      "ret:keys": 2
+      "param:index": 2
     },
     "getMatchUpsMap": {
       "ret:index": 4
     },
     "getMatchUpsStats": {
-      "param:index": 2,
-      "ret:keys": 1
+      "param:index": 2
     },
     "getMatchUpsToSchedule": {
       "param:index": 3,
-      "ret:keys": 2
+      "ret:index": 7
     },
     "getMatchUpUpset": {
       "param:index": 1
-    },
-    "getModifiedMatchUpFormatTiming": {
-      "ret:keys": 1
-    },
-    "getOfficialAssignments": {
-      "ret:keys": 1
-    },
-    "getOfficialCertifications": {
-      "ret:keys": 1
-    },
-    "getOfficialConflicts": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "getOfficialEligibility": {
-      "ret:keys": 1
-    },
-    "getPairedParticipant": {
-      "ret:keys": 1
     },
     "getParticipantIdFinishingPositions": {
       "ret:index": 1
@@ -661,29 +457,22 @@
     "getParticipantMembership": {
       "ret:index": 1
     },
-    "getParticipantPresenceHistory": {
-      "ret:keys": 1
-    },
     "getParticipantRest": {
       "param:index": 1
     },
     "getParticipantResults": {
       "param:keys": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "getParticipants": {
       "param:index": 1,
-      "ret:index": 10,
-      "ret:keys": 3
+      "ret:index": 13
     },
     "getParticipantScaleItem": {
       "param:index": 1
     },
     "getParticipantSchedules": {
-      "ret:keys": 1
-    },
-    "getParticipantSignedInOnDate": {
-      "ret:keys": 1
+      "ret:index": 2
     },
     "getParticipantsRest": {
       "param:index": 1
@@ -697,40 +486,29 @@
       "ret:index": 1
     },
     "getPolicyDefinitions": {
-      "ret:index": 3
+      "ret:index": 2
     },
     "getPredictiveAccuracy": {
       "param:index": 1,
-      "ret:index": 1,
-      "ret:keys": 2
+      "ret:index": 1
     },
     "getProfileRounds": {
       "param:index": 1,
-      "param:keys": 1,
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "getPublishState": {
-      "ret:keys": 1
-    },
-    "getRegistrationProfile": {
-      "ret:keys": 1
+      "ret:index": 3
     },
     "getRoundMatchUps": {
       "ret:index": 2
     },
     "getRounds": {
       "param:index": 3,
-      "param:keys": 1,
-      "ret:index": 6,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "getRoundVisibilityState": {
       "param:index": 1,
       "ret:index": 1
-    },
-    "getScaledEntries": {
-      "ret:keys": 1
     },
     "getScenarioScheduleProjection": {
       "param:index": 1,
@@ -742,29 +520,23 @@
     },
     "getScheduledRoundsDetails": {
       "param:index": 2,
-      "param:keys": 1,
-      "ret:index": 1,
-      "ret:keys": 5
+      "ret:index": 4
     },
     "getScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "getScheduleScenarios": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "getScheduleScenarioStatus": {
       "param:index": 1
     },
     "getSchedulingProfile": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "getSchedulingProfileIssues": {
       "param:index": 1,
-      "ret:index": 1,
-      "ret:keys": 2
+      "ret:index": 3
     },
     "getSeasonAdvancement": {
       "param:index": 2
@@ -779,33 +551,18 @@
     "getState": {
       "ret:index": 1
     },
-    "getStatusHistory": {
-      "ret:keys": 1
-    },
     "getStructureData": {
-      "param:index": 1,
-      "ret:keys": 2
+      "param:index": 2,
+      "ret:index": 2
     },
     "getStructureInconsistencies": {
       "ret:index": 1
     },
     "getStructureReports": {
-      "ret:keys": 1
-    },
-    "getTally": {
-      "ret:keys": 1
-    },
-    "getTeamLineUp": {
-      "ret:keys": 1
-    },
-    "getTimeItem": {
-      "ret:keys": 2
+      "ret:index": 1
     },
     "getTournamentCalendarEntry": {
-      "ret:keys": 1
-    },
-    "getTournamentCompleteness": {
-      "ret:keys": 1
+      "ret:index": 2
     },
     "getTournamentIds": {
       "param:index": 1
@@ -814,17 +571,13 @@
       "ret:index": 1
     },
     "getTournamentInfo": {
-      "ret:index": 3
-    },
-    "getTournamentPointAwards": {
-      "ret:keys": 1
+      "ret:index": 2
     },
     "getTournamentPoints": {
       "ret:index": 2
     },
     "getTournamentPublishStatus": {
-      "param:index": 1,
-      "ret:index": 3
+      "ret:index": 2
     },
     "getVenuesAndCourts": {
       "param:index": 1,
@@ -832,16 +585,11 @@
     },
     "getVenuesReport": {
       "param:index": 1,
-      "ret:index": 2,
-      "ret:keys": 2
+      "ret:index": 3
     },
     "getVenueTransits": {
       "param:index": 1,
       "ret:index": 1
-    },
-    "hydrateTournamentRecord": {
-      "param:index": 1,
-      "ret:keys": 1
     },
     "importMethods": {
       "param:index": 1
@@ -850,11 +598,10 @@
       "ret:index": 2
     },
     "initializeDraft": {
-      "ret:index": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "inspect": {
-      "ret:keys": 1
+      "ret:index": 1
     },
     "isEmbargoed": {
       "param:index": 1
@@ -862,12 +609,9 @@
     "linkTournaments": {
       "param:index": 1
     },
-    "luckyLoserDrawPositionAssignment": {
-      "param:index": 1
-    },
     "matchUpActions": {
       "param:index": 2,
-      "ret:keys": 1
+      "ret:index": 3
     },
     "matchUpScheduleChange": {
       "param:index": 1
@@ -879,41 +623,20 @@
       "param:index": 1,
       "ret:index": 1
     },
-    "modifyCertification": {
-      "ret:keys": 1
-    },
-    "modifyCollectionDefinition": {
-      "ret:keys": 1
-    },
     "modifyCourt": {
       "param:index": 2
     },
     "modifyCourtAvailability": {
       "param:index": 1
     },
-    "modifyEntriesStatus": {
-      "ret:keys": 1
-    },
-    "modifyEvaluation": {
-      "ret:keys": 1
-    },
     "modifyMatchUpFormatTiming": {
-      "param:index": 1
-    },
-    "modifyPairAssignment": {
-      "param:index": 1
-    },
-    "modifyParticipant": {
       "param:index": 1
     },
     "modifyPenalty": {
       "param:index": 1
     },
     "modifyPersonRequests": {
-      "param:index": 1
-    },
-    "modifyTieFormat": {
-      "ret:keys": 1
+      "param:index": 2
     },
     "modifyTournamentRecord": {
       "param:index": 1,
@@ -931,15 +654,14 @@
     },
     "positionActions": {
       "param:index": 1,
-      "ret:keys": 1
+      "ret:index": 3
     },
     "proAutoSchedule": {
       "param:index": 3,
       "ret:index": 8
     },
     "proColumnResolve": {
-      "param:index": 2,
-      "ret:keys": 1
+      "param:index": 2
     },
     "proConflicts": {
       "param:index": 2,
@@ -958,15 +680,13 @@
       "param:index": 1
     },
     "publishEvent": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "publishEventSeeding": {
       "param:index": 2
     },
     "publishOrderOfPlay": {
-      "param:index": 1,
-      "ret:keys": 2
+      "param:index": 2
     },
     "publishParticipants": {
       "param:index": 1
@@ -975,11 +695,7 @@
       "param:index": 1
     },
     "rebaseScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "refreshEventDrawOrder": {
-      "param:keys": 2
+      "param:index": 1
     },
     "regenerateParticipantNames": {
       "param:index": 1
@@ -987,30 +703,17 @@
     "removeCollectionDefinition": {
       "ret:index": 3
     },
-    "removeCourtGridBooking": {
-      "ret:keys": 1
-    },
-    "removeDrawDefinitionExtension": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
     "removeDrawPositionAssignment": {
       "param:index": 1
     },
     "removeEventEntries": {
       "param:index": 1
     },
-    "removeEventExtension": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
     "removeEventMatchUpFormatTiming": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "removeExtension": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "removeMatchUpCourtAssignment": {
       "param:index": 1,
@@ -1022,26 +725,17 @@
     "removeMatchUpTimekeeper": {
       "param:index": 1
     },
-    "removeParticipantExtension": {
-      "param:index": 1
-    },
     "removePenalty": {
       "param:index": 1
     },
     "removePersonRequests": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "removePolicy": {
       "param:index": 1
     },
     "removeScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "removeTournamentExtension": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "removeVenueTransit": {
       "param:index": 1
@@ -1067,22 +761,13 @@
     "resolveStatus": {
       "fallback": 1
     },
-    "reverseScore": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "scaledTeamAssignment": {
-      "ret:keys": 1
-    },
     "scheduleMatchUps": {
-      "param:index": 1,
-      "ret:index": 2,
-      "ret:keys": 5
+      "param:index": 7,
+      "ret:index": 6
     },
     "scheduleProfileGrid": {
       "param:index": 2,
-      "ret:index": 3,
-      "ret:keys": 1
+      "ret:index": 3
     },
     "scheduleProfileRounds": {
       "param:index": 2,
@@ -1092,22 +777,13 @@
       "param:index": 1,
       "ret:index": 6
     },
-    "setDrawOtherIds": {
-      "ret:keys": 1
-    },
     "setEventDisplay": {
-      "param:index": 1
-    },
-    "setEventEndDate": {
       "param:index": 1
     },
     "setMatchUpDailyLimits": {
       "param:index": 2
     },
     "setMatchUpStatus": {
-      "param:index": 1
-    },
-    "setOrderOfFinish": {
       "param:index": 1
     },
     "setParticipantCheckInState": {
@@ -1125,24 +801,15 @@
     "setStructureOrder": {
       "param:index": 1
     },
-    "setTournamentOtherIds": {
-      "ret:keys": 1
-    },
     "setVenueTransit": {
       "param:index": 1
     },
     "setVenueTransits": {
       "param:index": 1
     },
-    "substituteParticipant": {
-      "param:index": 1
-    },
-    "swapDrawPositionAssignments": {
-      "param:index": 1
-    },
     "tallyParticipantResults": {
       "param:index": 4,
-      "ret:keys": 2
+      "ret:index": 1
     },
     "toggleParticipantCheckInState": {
       "param:index": 1
@@ -1150,15 +817,6 @@
     "tournamentMatchUps": {
       "param:index": 4,
       "ret:index": 10
-    },
-    "transitionAssignmentStatus": {
-      "ret:keys": 1
-    },
-    "transitionCertificationStatus": {
-      "ret:keys": 1
-    },
-    "transitionEvaluationStatus": {
-      "ret:keys": 1
     },
     "unlinkTournament": {
       "param:index": 1
@@ -1179,15 +837,10 @@
       "param:index": 1
     },
     "updateScheduleScenario": {
-      "param:index": 1,
-      "ret:keys": 1
+      "param:index": 1
     },
     "updateTieMatchUpScore": {
-      "param:index": 1,
-      "ret:keys": 1
-    },
-    "validateCertification": {
-      "ret:keys": 1
+      "param:index": 1
     },
     "validateMatchUpScore": {
       "param:keys": 1
@@ -1195,23 +848,16 @@
     "validateSchedulingProfile": {
       "param:index": 1
     },
-    "validateSet": {
-      "ret:keys": 1
-    },
     "withdrawParticipantAtDrawPosition": {
       "param:index": 1
     }
   },
   "tools": {
     "attributeFilter": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "buildFromSources": {
-      "ret:index": 1
+      "param:index": 1
     },
     "buildTournamentRecord": {
-      "ret:index": 1
+      "ret:index": 5
     },
     "countValues": {
       "ret:index": 1
@@ -1221,9 +867,6 @@
     },
     "definedAttributes": {
       "ret:any": 1
-    },
-    "draws.getTally": {
-      "ret:keys": 1
     },
     "draws.validatePlayoffGroups": {
       "ret:index": 1
@@ -1236,12 +879,7 @@
       "ret:any": 1
     },
     "flattenJSON": {
-      "param:any": 1,
-      "ret:any": 1
-    },
-    "formats.compareTieFormats": {
-      "param:keys": 1,
-      "ret:keys": 6
+      "ret:index": 1
     },
     "formats.parse": {
       "ret:index": 1
@@ -1263,12 +901,10 @@
       "ret:index": 2
     },
     "matchUps.analyzeMatchUp": {
-      "param:any": 1,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "matchUps.courtGridRows": {
-      "param:keys": 3,
-      "ret:keys": 1
+      "ret:index": 1
     },
     "matchUps.filterMatchUps": {
       "param:index": 1,
@@ -1292,9 +928,6 @@
     "matchUps.participantScheduledMatchUps": {
       "param:index": 1
     },
-    "officiating.queryOfficialRecord": {
-      "ret:keys": 1
-    },
     "positionTargets": {
       "param:index": 1,
       "ret:index": 1
@@ -1317,8 +950,7 @@
       "ret:index": 2
     },
     "rankings.getAwardPoints": {
-      "param:keys": 1,
-      "ret:keys": 1
+      "param:keys": 1
     },
     "rankings.getAwardProfile": {
       "ret:index": 2
@@ -1331,18 +963,8 @@
       "param:index": 2,
       "param:keys": 1
     },
-    "rankings.getScaleValues": {
-      "param:any": 1
-    },
     "reduceRecordToFootprint": {
-      "ret:index": 6
-    },
-    "repairDrawLinks": {
-      "param:index": 1
-    },
-    "scoring.analyzeSet": {
-      "param:any": 1,
-      "ret:index": 1
+      "ret:index": 5
     },
     "scoring.calculateMatchStatistics": {
       "ret:index": 1
@@ -1351,7 +973,7 @@
       "param:keys": 2
     },
     "scoring.enrichPointHistory": {
-      "param:keys": 1,
+      "param:index": 1,
       "ret:index": 1
     },
     "scoring.getQuickStats": {
@@ -1383,24 +1005,18 @@
       "param:index": 5,
       "ret:index": 2
     },
-    "undefinedToNull": {
-      "ret:any": 1
-    },
     "visualizeScheduledMatchUps": {
       "param:index": 1
     }
   },
   "types": {
     "AddressProps": {
-      "type:index": 1
+      "type:index": 3
     },
     "AggregationRules": {
       "type:index": 1
     },
     "AttributeFilterTemplate": {
-      "type:index": 1
-    },
-    "AuditPolicy": {
       "type:index": 1
     },
     "AvailabilityPayload": {
@@ -1412,17 +1028,11 @@
     "CheckInOutParticipantArgs": {
       "type:index": 1
     },
+    "CompetitionPublishState": {
+      "type:index": 1
+    },
     "CompetitionScheduleMatchUpsResult": {
       "type:index": 5
-    },
-    "CompetitiveBandsPolicy": {
-      "type:index": 1
-    },
-    "ComplianceItem": {
-      "type:any": 1
-    },
-    "ConflictEvaluationInputs": {
-      "type:index": 1
     },
     "ConflictRule": {
       "type:index": 1
@@ -1448,10 +1058,10 @@
     "DrawMaticArgs": {
       "type:index": 1
     },
-    "DrawsPolicy": {
-      "type:index": 1
-    },
     "EventDataResult": {
+      "type:index": 2
+    },
+    "EventPublishedSeeding": {
       "type:index": 2
     },
     "EventPublishStatus": {
@@ -1512,8 +1122,7 @@
       "type:index": 1
     },
     "MappedParticipant": {
-      "type:any": 1,
-      "type:index": 9
+      "type:index": 10
     },
     "MatchUp": {
       "type:index": 3
@@ -1542,12 +1151,6 @@
     "ParticipantPolicy": {
       "type:index": 1
     },
-    "ParticipantsProfile": {
-      "type:index": 2
-    },
-    "PersonData": {
-      "type:index": 1
-    },
     "PersonRequests": {
       "type:index": 1
     },
@@ -1561,10 +1164,7 @@
       "type:index": 1
     },
     "PolicyDefinitions": {
-      "type:index": 3
-    },
-    "PolicySeedingProfile": {
-      "type:index": 1
+      "type:index": 2
     },
     "PositionValue": {
       "type:index": 1
@@ -1575,14 +1175,14 @@
     "PrintPolicy": {
       "type:index": 1
     },
-    "ProposalChange": {
-      "type:any": 2
-    },
     "PublicParticipant": {
       "type:index": 2
     },
     "PublishedScheduleDetail": {
       "type:index": 1
+    },
+    "PublishState": {
+      "type:index": 3
     },
     "RankingListAward": {
       "type:index": 1
@@ -1603,17 +1203,16 @@
       "type:index": 1
     },
     "ReportContext": {
-      "type:any": 2,
-      "type:index": 1
+      "type:index": 2
     },
     "ReportResult": {
-      "type:index": 1
+      "type:index": 2
     },
     "ResultType": {
       "type:index": 1
     },
     "RoundNamingPolicy": {
-      "type:index": 4
+      "type:index": 3
     },
     "RoundProfile": {
       "type:index": 1
@@ -1637,9 +1236,6 @@
       "type:index": 2
     },
     "ScoringPolicy": {
-      "type:index": 2
-    },
-    "ScoringStagePolicies": {
       "type:index": 1
     },
     "Season": {
@@ -1657,9 +1253,6 @@
     "StructureData": {
       "type:index": 2
     },
-    "StructureSortConfig": {
-      "type:index": 1
-    },
     "TeamPresentation": {
       "type:index": 1
     },
@@ -1667,10 +1260,7 @@
       "type:index": 1
     },
     "TournamentInfo": {
-      "type:index": 3
-    },
-    "TournamentPublishState": {
-      "type:index": 1
+      "type:index": 2
     },
     "TournamentRecords": {
       "type:index": 1
