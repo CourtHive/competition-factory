@@ -55,15 +55,31 @@ const state = () => {
 };
 
 describe('stampScope', () => {
-  it('stamps the tournament by default, whatever changed, and no draw', () => {
-    expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_TOURNAMENT);
+  it("defaults to 'modified' (8.0.0): a score entry stamps the draw it changed, not the tournament or another draw", () => {
+    expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_MODIFIED);
     const { matchUpId } = load();
     const result: any = tournamentEngine.setMatchUpStatus({ drawId: 'D1', matchUpId, outcome });
     expect(result.success).toEqual(true);
     const { tournamentRecord, draws } = state();
+    expect(draws.D1.factory.version).toEqual(factoryVersion());
+    expect(draws.D2.factory).toBeUndefined();
+    expect(tournamentRecord.factory).toBeUndefined();
+  });
+
+  it("'tournament', when chosen, stamps the tournament whatever changed, and no draw", () => {
+    let result: any = tournamentEngine.stampScope(STAMP_SCOPE_TOURNAMENT);
+    expect(result.success).toEqual(true);
+    expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_TOURNAMENT);
+    const { matchUpId } = load();
+    result = tournamentEngine.setMatchUpStatus({ drawId: 'D1', matchUpId, outcome });
+    expect(result.success).toEqual(true);
+    const { tournamentRecord, draws } = state();
     expect(tournamentRecord.factory.version).toEqual(factoryVersion());
+    expect(typeof tournamentRecord.factory.timeStamp).toEqual('number');
     expect(draws.D1.factory).toBeUndefined();
     expect(draws.D2.factory).toBeUndefined();
+
+    tournamentEngine.stampScope();
   });
 
   it("'modified' stamps only the draw a score entry changed", () => {
@@ -111,14 +127,15 @@ describe('stampScope', () => {
     tournamentEngine.stampScope();
   });
 
-  it('refuses an unknown scope, and returns to the tournament with none', () => {
+  it("refuses an unknown scope, and returns to the default 'modified' with none", () => {
     let result: any = tournamentEngine.stampScope('everything' as any);
     expect(result.error).toEqual(INVALID_VALUES);
-    result = tournamentEngine.stampScope(STAMP_SCOPE_MODIFIED);
-    expect(result.success).toEqual(true);
     expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_MODIFIED);
-    result = tournamentEngine.stampScope();
+    result = tournamentEngine.stampScope(STAMP_SCOPE_TOURNAMENT);
     expect(result.success).toEqual(true);
     expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_TOURNAMENT);
+    result = tournamentEngine.stampScope();
+    expect(result.success).toEqual(true);
+    expect(tournamentEngine.getStampScope()).toEqual(STAMP_SCOPE_MODIFIED);
   });
 });
