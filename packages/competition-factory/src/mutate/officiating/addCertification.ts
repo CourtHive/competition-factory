@@ -3,7 +3,7 @@ import { UUID } from '@Tools/UUID';
 
 // constants
 import { MISSING_OFFICIAL_RECORD, CERT_ACTIVE } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -39,7 +39,7 @@ export function addCertification({
   notes,
   extensions,
 }: AddCertificationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   certification?: OfficialCertification;
   certificationId?: string;

@@ -1,3 +1,4 @@
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { competitionUtcDate } from '@Tools/clock';
 
 // Constants
@@ -22,7 +23,7 @@ export function getOfficialEligibility({
   organisationId,
   asOfDate,
 }: GetOfficialEligibilityArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   eligible?: boolean;
   reasons?: string[];

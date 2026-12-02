@@ -8,7 +8,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { randomSource } from '@Tools/prng';
 
 // constants and types
-import { INVALID_VALUES, MISSING_DRAW_DEFINITION, NOT_FOUND } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_DRAW_DEFINITION, NOT_FOUND, type ErrorType } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -95,7 +95,7 @@ export function resolveDraftPositions({
   return { ...SUCCESS, drawPositionResolutions: allResolutions, tierReports, transparencyReport };
 }
 
-function validateTargetTier({ draftState, targetTierIndex }): { error?: any; info?: string } | undefined {
+function validateTargetTier({ draftState, targetTierIndex }): { error?: ErrorType; info?: string } | undefined {
   if (targetTierIndex === undefined) return undefined;
 
   if (targetTierIndex < 0 || targetTierIndex >= draftState.tiers.length) {

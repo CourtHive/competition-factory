@@ -61,7 +61,7 @@ export function generateReport({
   tournamentRecord,
   reportId,
   parameters,
-}: GenerateReportArgs): ReportResult | { error: any } {
+}: GenerateReportArgs): ReportResult | { error: ErrorType | string } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const wrapper = wrapperMap[reportId];

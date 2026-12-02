@@ -5,7 +5,7 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { utcToWallClock } from '@Tools/timeZone';
 
 // constants and types
-import { PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { PARTICIPANT_NOT_FOUND, type ErrorType } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import type { PresenceAttestation } from '@Types/presenceTypes';
 import { SIGNED_IN } from '@Constants/participantConstants';
@@ -35,7 +35,7 @@ type PresenceHistoryArgs = { tournamentRecord: Tournament; participantId: string
 export function getParticipantPresenceHistory(params: PresenceHistoryArgs): {
   presence?: PresenceAttestation[];
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
 } {
   const paramsCheck = requireParams(params, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;
@@ -97,7 +97,7 @@ export function getParticipantSignedInOnDate(params: SignedInOnDateArgs): {
   timeZone?: string;
   signedIn?: boolean;
   success?: boolean;
-  error?: any;
+  error?: ErrorType;
 } {
   const paramsCheck = requireParams(params, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;

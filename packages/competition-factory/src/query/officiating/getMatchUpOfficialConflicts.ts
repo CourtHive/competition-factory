@@ -4,7 +4,7 @@ import { getParticipants } from '@Query/participants/getParticipants';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants
-import { MISSING_TOURNAMENT_RECORD, MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORD, MISSING_MATCHUP_ID, type ErrorType } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_OFFICIATING_CONFLICT } from '@Constants/policyConstants';
 import { MISSING_CONFLICT_SOURCE } from '@Constants/officiatingConstants';
 import { GROUP } from '@Constants/participantConstants';
@@ -22,7 +22,7 @@ type GetMatchUpOfficialConflictsArgs = ConflictEvaluationInputs & {
 };
 
 type GetMatchUpOfficialConflictsResult = {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   conflicts?: OfficialConflict[];
   blocked?: boolean;

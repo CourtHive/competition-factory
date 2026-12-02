@@ -1,5 +1,6 @@
 // Constants
 import { POLICY_TYPE_OFFICIATING_CONFLICT } from '@Constants/policyConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   CONFLICT_DECLARED_RELATIONSHIP,
@@ -41,7 +42,7 @@ type GetOfficialConflictsArgs = {
 };
 
 type GetOfficialConflictsResult = {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   conflicts?: OfficialConflict[];
   /** True when at least one conflict carries BLOCK severity. */

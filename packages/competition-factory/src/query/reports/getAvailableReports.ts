@@ -1,5 +1,5 @@
+import { MISSING_TOURNAMENT_RECORD, type ErrorType } from '@Constants/errorConditionConstants';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { ReportAvailability } from '@Types/reportTypes';
 import { HydratedMatchUpSchedule, Tournament } from '@Types/tournamentTypes';
@@ -135,7 +135,7 @@ type GetAvailableReportsArgs = {
 
 export function getAvailableReports({
   tournamentRecord,
-}: GetAvailableReportsArgs): { availableReports: ReportAvailability[] } | { error: any } {
+}: GetAvailableReportsArgs): { availableReports: ReportAvailability[] } | { error: ErrorType } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const hasEvents = (tournamentRecord.events?.length ?? 0) > 0;

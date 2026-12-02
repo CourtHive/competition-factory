@@ -1,5 +1,6 @@
 import { validateDirectives } from '@Assemblies/engines/parts/directives';
 import { getQueueMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { readPreviewClocks } from '@Tools/clock';
 import type { JsonPatch } from '@Tools/jsonPatch';
 import { withPreviewState } from './previewState';
@@ -25,7 +26,7 @@ export type DryRunResult = {
   /** Topics + payloads the real call would have emitted to subscribers. */
   willEmitNotices: EmittedNotice[];
   /** Set when the queue was refused, or a directive's method dispatch returned `{ error }`. */
-  error?: any;
+  error?: ErrorType;
   /** Compatibility flag. Preview writes belong to its private context. */
   rolledBack: true;
 };
@@ -60,7 +61,8 @@ export function dryRun(engine: FactoryEngine | AsyncFactoryEngine, directives: D
   const invalid = validateDirectives(directives, methods);
   if (invalid) {
     const message = invalid.message ?? `method '${invalid.methodName}' not found`;
-    return refused({ ...invalid.error, message });
+    // every refusal validateDirectives returns carries an error
+    return refused({ ...(invalid.error as ErrorType), message });
   }
 
   const plan = resolvePreviewDirectives(engine, directives, methods);
