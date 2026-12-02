@@ -730,7 +730,7 @@ export type ExitProfiles = { [key: string]: string[] };
 
 type MinutesMapping = {
   categoryNames: string[];
-  minutes: any;
+  minutes: SchedulingMinutes;
 };
 
 export type ScheduleTiming = {

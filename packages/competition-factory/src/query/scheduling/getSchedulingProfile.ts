@@ -9,9 +9,9 @@ import {
 
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
+import { ScheduleProfileDate, Tournament } from '@Types/tournamentTypes';
 import { SCHEDULING_PROFILE } from '@Constants/extensionConstants';
 import { TournamentRecords } from '@Types/factoryTypes';
-import { Tournament } from '@Types/tournamentTypes';
 
 type GetSchedulingProfileArgs = {
   tournamentRecords?: TournamentRecords;
@@ -19,7 +19,7 @@ type GetSchedulingProfileArgs = {
 };
 
 export function getSchedulingProfile({ tournamentRecords, tournamentRecord }: GetSchedulingProfileArgs): {
-  schedulingProfile?: any;
+  schedulingProfile?: ScheduleProfileDate[];
   modifications?: number;
   error?: ErrorType;
   issues?: string[];
@@ -39,7 +39,7 @@ export function getSchedulingProfile({ tournamentRecords, tournamentRecord }: Ge
       name: SCHEDULING_PROFILE,
     });
 
-  let schedulingProfile =
+  let schedulingProfile: ScheduleProfileDate[] =
     resolveProfile(tournamentRecord) ??
     Object.values(tournamentRecords)
       .map(resolveProfile)

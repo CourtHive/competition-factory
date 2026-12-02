@@ -252,7 +252,12 @@ export function buildSchedulingView({
   const profileResult = getSchedulingProfile({ tournamentRecords });
   if (profileResult.error) return { error: profileResult.error };
   if (profileResult.modifications) return schedulingProfileRepairRefusal(profileResult) as { error: ErrorType };
-  const { schedulingProfile = [], modifications, issues = [] } = profileResult;
+  // a stored profile's rounds name their tournament, event, draw and structure: setSchedulingProfile validates them
+  const {
+    schedulingProfile = [],
+    modifications,
+    issues = [],
+  } = profileResult as Omit<typeof profileResult, 'schedulingProfile'> & { schedulingProfile?: DateProfile[] };
   const dateProfiles = profileDates(schedulingProfile, scheduleDates);
   if (schedulingProfile.length && !dateProfiles.length) return { error: NO_VALID_DATES };
 

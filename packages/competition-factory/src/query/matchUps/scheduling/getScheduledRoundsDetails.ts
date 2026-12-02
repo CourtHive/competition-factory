@@ -13,9 +13,9 @@ import { findEvent } from '@Acquire/findEvent';
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import { ScheduleProfileRound, Tournament } from '@Types/tournamentTypes';
 import { ANY_OF, ARRAY, OF_TYPE } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 type GetScheduledRoundsDetailsArgs = {
@@ -25,20 +25,50 @@ type GetScheduledRoundsDetailsArgs = {
   matchUps?: HydratedMatchUp[]; // optional to support calling method outside of scheduleProfileRounds
   tournamentRecord?: Tournament;
   periodLength?: number;
-  rounds: any[];
+  /** refused when not an array */
+  rounds?: ScheduleProfileRound[];
 };
-type RoundError = { error: ErrorType; round: { [key: string]: unknown } };
+
+/** the timing of a profiled round's matchUps: one detail per round, `undefined` for a round with no timed format */
+export type ScheduledRoundsDetail = {
+  roundPeriodLength: number;
+  recoveryMinutes: number;
+  averageMinutes?: number;
+  matchUpIds: string[];
+  /** `${averageMinutes}|${roundPeriodLength}`: rounds sharing it share a scheduling cadence */
+  hash: string;
+};
+
+/** a matchUp's minutes, by matchUpId */
+export type ScheduledMatchUpMinutes = {
+  typeChangeRecoveryMinutes: number;
+  recoveryMinutes: number;
+  averageMinutes?: number;
+};
+type RoundError = { error: ErrorType; round: ScheduleProfileRound };
+/**
+ * A profiled round as the details read it: by the tournament, event, draw, structure and round it names. A round that
+ * omits one is read the same way and matches no matchUps.
+ */
+type ProfiledRound = ScheduleProfileRound & {
+  tournamentId: string;
+  structureId: string;
+  roundNumber: number;
+  eventId: string;
+  drawId: string;
+};
 type RoundsDetailsResult = {
   greatestAverageMinutes?: number;
-  scheduledRoundsDetails?: any[];
+  scheduledRoundsDetails?: (ScheduledRoundsDetail | undefined)[];
   orderedMatchUpIds?: string[];
-  matchUpFormatCohorts?: any; // currently unused
+  /** per matchUpFormat, the first matchUp of that format (currently unused) */
+  matchUpFormatCohorts?: { [matchUpFormat: string]: HydratedMatchUp[] };
   roundErrors?: RoundError[];
-  recoveryMinutesMap?: any;
-  averageMinutesMap?: any;
+  recoveryMinutesMap?: { [matchUpId: string]: number };
+  averageMinutesMap?: { [matchUpId: string]: number | undefined };
   error?: ErrorType;
   success?: boolean;
-  minutesMap?: any;
+  minutesMap?: { [matchUpId: string]: ScheduledMatchUpMinutes };
   info?: unknown;
 };
 export function getScheduledRoundsDetails(params: GetScheduledRoundsDetailsArgs): RoundsDetailsResult {
@@ -62,7 +92,8 @@ export function getScheduledRoundsDetails(params: GetScheduledRoundsDetailsArgs)
   const hashes: string[] = [];
   const orderedMatchUpIds: string[] = [];
   const roundErrors: RoundError[] = [];
-  const rounds = params.rounds.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  // checkRequiredParameters refused rounds that are not an array
+  const rounds = params.rounds!.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)) as ProfiledRound[];
 
   // ---------------------------------------------------------
   // populate required variables if not provided by parameters
@@ -105,7 +136,10 @@ export function getScheduledRoundsDetails(params: GetScheduledRoundsDetailsArgs)
       : [];
 
     // filter by roundSegment
-    const { segmentNumber, segmentsCount } = round.roundSegment ?? {};
+    // both are absent on an unsegmented round; the integer checks below stop it there
+    const { segmentNumber, segmentsCount } = (round.roundSegment ?? {}) as NonNullable<
+      ScheduleProfileRound['roundSegment']
+    >;
 
     if (
       isConvertableInteger(segmentNumber) &&

@@ -1,11 +1,22 @@
 /** Compiler assertions for the 8.0.0 scheduling, venue and publishing types that were `any`; imported by nothing. */
+import type { EventMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getEventMatchUpFormatTiming';
+import type { SchedulingProfileIssue } from '@Query/matchUps/scheduling/getSchedulingProfileIssues';
 import type { VirtualCourt, VirtualCourtBooking } from '@Helpers/scheduling/generateVirtualCourts';
+import type { SchedulingCategoryTimes, SchedulingRecoveryTimes } from '@Types/factoryTypes';
+import type { ProfileRoundReference } from '@Query/matchUps/scheduling/getProfileRounds';
+import type { ScheduleProfileDate, ScheduleProfileRound } from '@Types/tournamentTypes';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
-import type { CourtGridRow } from '@Helpers/scheduling/courtGridRows';
 import type { Availability, Booking, Court } from '@Types/tournamentTypes';
+import type { ScheduleRound } from '@Query/matchUps/scheduling/getRounds';
+import type { CourtGridRow } from '@Helpers/scheduling/courtGridRows';
 import type { VenueReport } from '@Query/venues/venuesReport';
+import type { DailyLimits } from '@Types/dailyLimitTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ScheduleRow } from '@Types/viewTypes';
+import type {
+  ScheduledMatchUpMinutes,
+  ScheduledRoundsDetail,
+} from '@Query/matchUps/scheduling/getScheduledRoundsDetails';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -32,4 +43,24 @@ export type VenueAndCourtTypes = [
   Assert<Equal<NonNullable<Booking['courtOrder']>, number>>,
   // a grid built from hydrated matchUps is a ScheduleRow
   Assert<Equal<CourtGridRow<HydratedMatchUp>, ScheduleRow>>,
+];
+
+// 8.0.0: format timing, daily limits and the scheduling profile
+export type TimingAndProfileTypes = [
+  Assert<Equal<Payload<'findMatchUpFormatTiming', 'recoveryMinutes'>, number>>,
+  Assert<Equal<Payload<'findMatchUpFormatTiming', 'averageMinutes'>, number>>,
+  Assert<Equal<Payload<'getEventMatchUpFormatTiming', 'eventMatchUpFormatTiming'>, EventMatchUpFormatTiming[]>>,
+  Assert<Equal<Payload<'getModifiedMatchUpFormatTiming', 'recoveryTimes'>, SchedulingRecoveryTimes[]>>,
+  Assert<Equal<Payload<'getModifiedMatchUpFormatTiming', 'averageTimes'>, SchedulingCategoryTimes[]>>,
+  Assert<Equal<Param<'modifyMatchUpFormatTiming', 'averageTimes'>, SchedulingCategoryTimes[] | undefined>>,
+  Assert<Equal<Payload<'getMatchUpDailyLimits', 'matchUpDailyLimits'>, DailyLimits>>,
+  Assert<Equal<Payload<'getSchedulingProfile', 'schedulingProfile'>, ScheduleProfileDate[]>>,
+  Assert<Equal<Param<'getProfileRounds', 'schedulingProfile'>, ScheduleProfileDate[] | undefined>>,
+  Assert<Equal<Payload<'getProfileRounds', 'profileRounds'>, ProfileRoundReference[]>>,
+  Assert<Equal<Param<'getRounds', 'schedulingProfile'>, ScheduleProfileDate[] | undefined>>,
+  Assert<Equal<Payload<'getRounds', 'rounds'>, ScheduleRound[]>>,
+  Assert<Equal<Param<'getScheduledRoundsDetails', 'rounds'>, ScheduleProfileRound[] | undefined>>,
+  Assert<Equal<Payload<'getScheduledRoundsDetails', 'scheduledRoundsDetails'>, (ScheduledRoundsDetail | undefined)[]>>,
+  Assert<Equal<Payload<'getScheduledRoundsDetails', 'minutesMap'>, { [matchUpId: string]: ScheduledMatchUpMinutes }>>,
+  Assert<Equal<Payload<'getSchedulingProfileIssues', 'issues'>, SchedulingProfileIssue[]>>,
 ];
