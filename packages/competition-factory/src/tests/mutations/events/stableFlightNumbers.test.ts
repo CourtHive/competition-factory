@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { awardProfileFlights } from '../../queries/scales/awardProfileExamples';
 import tournamentEngine from '@Engines/syncEngine';
 import scaleEngine from '@Engines/scaleEngine';
@@ -59,8 +60,7 @@ it('a draw added for an ungenerated flight keeps the flight number and takes its
     eventProfiles: [{ participantsProfile: { participantsCount: 24 } }],
     setState: true,
   });
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });

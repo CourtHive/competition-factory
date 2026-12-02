@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, test } from 'vitest';
@@ -26,8 +27,7 @@ it('can delete flight and flightDrawDefinition', () => {
   expect(eventResult.entries.length).toEqual(participantIds.length);
 
   const flightsCount = 2;
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount,
     eventId,
   });
@@ -140,8 +140,7 @@ it('deleteFlightAndFlightDraw succeeds when drawId does not match any flight in 
   expect(result.success).toEqual(true);
 
   // attach a flight profile but don't generate draw definitions
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 2,
     eventId,
   });
@@ -178,8 +177,7 @@ it('deleteFlightAndFlightDraw handles flight profile with no generated draws', (
   expect(result.success).toEqual(true);
 
   // attach a flight profile
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 2,
     eventId,
   });
@@ -208,8 +206,7 @@ test('a refused draw deletion leaves the flight and its draw in place', () => {
     eventProfiles: [{ participantsProfile: { participantsCount: 16 } }],
     setState: true,
   });
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 2,
     eventId,
   });

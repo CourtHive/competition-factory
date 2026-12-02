@@ -92,6 +92,7 @@ export type FactoryEngineMethod =
   | 'analyzeSet'
   | 'analyzeTournament'
   | 'anonymizeTournamentRecord'
+  | 'appendGeneratedFlights'
   | 'applyAvailabilityToTournamentRecord'
   | 'applyDerivedRankings'
   | 'applyLadderMovement'
@@ -908,6 +909,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'analyzeSet',
   'analyzeTournament',
   'anonymizeTournamentRecord',
+  'appendGeneratedFlights',
   'applyAvailabilityToTournamentRecord',
   'applyDerivedRankings',
   'applyLadderMovement',

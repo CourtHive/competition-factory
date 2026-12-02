@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { defined } from '@Tests/helpers/defined';
 import { captureNotices, conformanceViolations } from './noticeConformance/harness';
@@ -76,7 +77,7 @@ function flightedEvent() {
     eventProfiles: [{ eventName: 'Flighted', participantsProfile: { participantsCount: 16 } }],
     setState: true,
   });
-  const result = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 2, attachFlightProfile: true });
+  const result = generateAndAttachFlights({ eventId, flightsCount: 2 });
   expect(result.success).toEqual(true);
   const { flightProfile } = tournamentEngine.getFlightProfile({ eventId });
   const [first, second] = flightProfile.flights;

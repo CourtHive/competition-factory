@@ -10,7 +10,7 @@ export { addDrawDefinition } from '@Mutate/drawDefinitions/addDrawDefinition';
 export { deleteDrawDefinitions } from '@Mutate/events/deleteDrawDefinitions';
 export { addAdditionalSeed } from '@Mutate/drawDefinitions/entryGovernor/addAdditionalSeed';
 export { assignSeedPositions } from '@Mutate/events/assignSeedPositions';
-export { attachFlightProfile } from '@Mutate/events/attachFlightProfile';
+export { attachFlightProfile, appendGeneratedFlights } from '@Mutate/events/attachFlightProfile';
 export { setEventDisplay } from '@Mutate/events/setEventDisplay';
 export { removeSeeding } from '@Mutate/entries/removeSeeding';
 export { deleteEvents } from '@Mutate/events/deleteEvent';

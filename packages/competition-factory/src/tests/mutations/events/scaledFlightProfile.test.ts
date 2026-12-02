@@ -1,3 +1,5 @@
+import type { ScaleAttributes } from '@Types/factoryTypes';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { ensureInt } from '@Tools/ensureInt';
@@ -47,7 +49,7 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
     expect(result.success).toEqual(true);
   });
 
-  const scaleAttributes = {
+  const scaleAttributes: ScaleAttributes = {
     scaleType: RATING,
     eventType: SINGLES,
     scaleName: NTRP,
@@ -60,8 +62,7 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
     if (scaleValues[index]) expect(scaleItem.scaleValue).toEqual(scaleValues[index]);
   });
 
-  let { flightProfile, splitEntries } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile, splitEntries } = generateAndAttachFlights({
     scaleAttributes,
     flightsCount: 3,
     eventId,
@@ -73,9 +74,8 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
   expect(splitEntries[1].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([12, 13, 14, 15]);
   expect(splitEntries[2].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([]);
 
-  ({ flightProfile, splitEntries } = tournamentEngine.generateFlightProfile({
+  ({ flightProfile, splitEntries } = generateAndAttachFlights({
     splitMethod: SPLIT_LEVEL_BASED,
-    attachFlightProfile: true,
     deleteExisting: true,
     scaleAttributes,
     flightsCount: 3,
@@ -88,9 +88,8 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
   expect(splitEntries[1].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([12, 13, 14, 15]);
   expect(splitEntries[2].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([]);
 
-  ({ flightProfile, splitEntries } = tournamentEngine.generateFlightProfile({
+  ({ flightProfile, splitEntries } = generateAndAttachFlights({
     splitMethod: SPLIT_WATERFALL,
-    attachFlightProfile: true,
     deleteExisting: true,
     flightsCount: 3,
     scaleAttributes,
@@ -101,9 +100,8 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
   expect(splitEntries[1].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([2, 5, 8, 11, 14]);
   expect(splitEntries[2].map(({ scaleValue }) => scaleValue).filter(Boolean)).toEqual([3, 6, 9, 12, 15]);
 
-  ({ flightProfile, splitEntries } = tournamentEngine.generateFlightProfile({
+  ({ flightProfile, splitEntries } = generateAndAttachFlights({
     splitMethod: SPLIT_SHUTTLE,
-    attachFlightProfile: true,
     deleteExisting: true,
     flightsCount: 3,
     scaleAttributes,
@@ -169,13 +167,12 @@ it('will randomly sort unranked participants when creating flights', () => {
   const { event } = tournamentEngine.getEvent({ eventId });
   expect(event.entries.length).toEqual(participantsCount);
 
-  const scaleAttributes = {
+  const scaleAttributes: ScaleAttributes = {
     scaleType: RANKING,
     eventType: SINGLES,
     scaleName: '18U',
   };
-  const { flightProfile, splitEntries } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile, splitEntries } = generateAndAttachFlights({
     scaleAttributes,
     flightsCount: 3,
     eventId,

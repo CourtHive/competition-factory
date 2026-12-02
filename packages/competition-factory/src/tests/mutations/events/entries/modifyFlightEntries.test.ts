@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getParticipantId, getParticipantIds } from '@Functions/global/extractors';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -38,8 +39,7 @@ it('will modify flight.drawEntries when no drawDefinition is present', () => {
   });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });

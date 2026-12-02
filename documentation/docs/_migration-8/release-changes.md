@@ -7,6 +7,8 @@ Each change below is planned for 8.0.0 and announced in 7.x. The 8.0.0 release n
 From 7.49.0, the published type declarations carry a `@deprecated` tag, which an editor
 shows as a strike-through with its message, on:
 
+- **Flight generation returns a preview.** (#PR_NUMBER) Pass its `flightProfile` to `attachFlightProfile({ eventId, flightProfile, deleteExisting })` to store or replace a profile. To extend a flighted event, generate with `appendFlights: true` and call `appendGeneratedFlights({ eventId, flights: newFlights })` with the generated batch. The writer checks that the entries are still available and the flight numbers still fit.
+
 - each method leaving the engines and governors, and each positional governor function moving to `tools` or
   `availability`: on the governor member (`drawsGovernor.addGoesTo`, `drawsGovernor.query.addGoesTo`,
   `governors.drawsGovernor.addGoesTo` and the `competition-factory/governors` subpath) and on the

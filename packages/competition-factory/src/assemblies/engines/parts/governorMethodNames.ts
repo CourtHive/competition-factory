@@ -162,6 +162,7 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'addDrawDefinition',
     'addEvent',
     'addFlight',
+    'appendGeneratedFlights',
     'assignSeedPositions',
     'attachFlightProfile',
     'categoryCanContain',

@@ -1,3 +1,5 @@
+import type { ScaleAttributes } from '@Types/factoryTypes';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getParticipantId } from '@Functions/global/extractors';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -12,7 +14,7 @@ import { SINGLES } from '@Constants/eventConstants';
 // `scaleRange` narrows a split to entries rated within the band: "everyone rated 4 or better is Flight 1", then the rest
 // are flighted with `appendFlights` over the remaining participants.
 
-const scaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: NTRP };
+const scaleAttributes: ScaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: NTRP };
 
 // 16 entries: 12 rated NTRP 1..12 (by participant order), 4 unrated
 function ratedEvent() {
@@ -62,18 +64,16 @@ it('splits only the entries rated within the band', () => {
 it('a top flight by rating, then the rest flighted from the remaining participants', () => {
   const { eventId, ratingOf, unratedIds } = ratedEvent();
 
-  let result: any = tournamentEngine.generateFlightProfile({
+  let result: any = generateAndAttachFlights({
     scaleRange: { max: 4 },
-    attachFlightProfile: true,
     scaleAttributes,
     flightsCount: 1,
     eventId,
   });
   expect(result.success).toEqual(true);
 
-  result = tournamentEngine.generateFlightProfile({
+  result = generateAndAttachFlights({
     entriesScope: ENTRIES_SCOPE_UNFLIGHTED,
-    attachFlightProfile: true,
     appendFlights: true,
     scaleAttributes,
     flightsCount: 2,
