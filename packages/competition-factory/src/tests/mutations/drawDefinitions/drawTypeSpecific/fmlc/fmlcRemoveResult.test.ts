@@ -1,6 +1,8 @@
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -105,7 +107,7 @@ it('can direct winners and losers', () => {
   });
   const { structureId: verifyConsolationStructureId } = consolationStructure;
 
-  expect(consolationStructure.positionAssignments?.[1].participantId).toBeUndefined();
+  expect(positionAssignmentsOf(consolationStructure)?.[1].participantId).toBeUndefined();
 
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
@@ -161,7 +163,7 @@ it('can direct winners and losers', () => {
     stage: CONSOLATION,
     stageSequence: 1,
   });
-  expect(consolationStructure.positionAssignments?.[1].participantId).toBeUndefined();
+  expect(positionAssignmentsOf(consolationStructure)?.[1].participantId).toBeUndefined();
 
   verifyMatchUps({
     expectedRoundPending: [6, 8, 4, 2, 1],
@@ -200,7 +202,7 @@ it('can direct winners and losers', () => {
     stageSequence: 1,
   }));
   const { structureId: verifyConsolationStructureId } = consolationStructure;
-  expect(consolationStructure.positionAssignments?.[1].participantId).toBeUndefined();
+  expect(positionAssignmentsOf(consolationStructure)?.[1].participantId).toBeUndefined();
 
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
@@ -241,7 +243,7 @@ it('can remove matchUps properly in FIRST_MATCH_LOSER_CONSOLATION', () => {
     structures: [mainStructure],
   } = getDrawStructures({ drawDefinition, stage: MAIN, stageSequence: 1 });
 
-  const { matchUps: mainDrawMatchUps } = mainStructure;
+  const { matchUps: mainDrawMatchUps } = requireItemStructure(mainStructure);
   const { matchUpId } = mainDrawMatchUps?.[1] ?? {};
 
   let {
@@ -253,7 +255,7 @@ it('can remove matchUps properly in FIRST_MATCH_LOSER_CONSOLATION', () => {
   });
   const { structureId: consolationStructureId } = consolationStructure;
 
-  expect(consolationStructure.positionAssignments?.[1].participantId).toBeUndefined();
+  expect(positionAssignmentsOf(consolationStructure)?.[1].participantId).toBeUndefined();
 
   const result = tournamentEngine.setMatchUpStatus({
     outcome: toBePlayed,
@@ -271,5 +273,5 @@ it('can remove matchUps properly in FIRST_MATCH_LOSER_CONSOLATION', () => {
     (structure) => structure.structureId === consolationStructureId,
   );
 
-  expect(consolationStructure.positionAssignments?.[1].participantId).toBeUndefined();
+  expect(positionAssignmentsOf(consolationStructure)?.[1].participantId).toBeUndefined();
 });

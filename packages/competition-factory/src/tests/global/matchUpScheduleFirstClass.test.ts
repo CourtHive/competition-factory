@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { describe, expect, it } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 
@@ -98,7 +99,7 @@ describe('first-class matchUp schedules', () => {
 function loadStoredSchedule(shape: 'native' | 'bridge' | 'legacy') {
   const { drawId, matchUpId, tournamentRecord } = setupSingleMatchUpTournament();
   const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'draws')[0];
-  const stored = defined(defined(draw.structures, 'structures')[0].matchUps, 'matchUps').find(
+  const stored = defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps').find(
     (m) => m.matchUpId === matchUpId,
   );
   const matchUp = defined(stored, 'stored matchUp');

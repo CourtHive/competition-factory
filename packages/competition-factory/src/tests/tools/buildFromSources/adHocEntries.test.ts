@@ -1,5 +1,6 @@
-import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
+import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
@@ -49,7 +50,7 @@ describe('buildFromSources: AD_HOC draw entries', () => {
     const { record } = buildFromSources([eventData]);
     const [structure] = defined(defined(defined(record.events)[0].drawDefinitions)[0].structures);
 
-    expect(defined(structure.matchUps).every((m) => defined(m.sides).every((side) => side.participantId))).toEqual(
+    expect(defined(matchUpsOf(structure)).every((m) => defined(m.sides).every((side) => side.participantId))).toEqual(
       true,
     );
     const { inconsistencies = [] } = getTournamentInconsistencies({ tournamentRecord: record as Tournament }) as any;

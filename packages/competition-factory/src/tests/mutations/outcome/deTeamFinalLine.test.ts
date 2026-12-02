@@ -1,4 +1,6 @@
 import { prepareCall, playCall, expectPlayedParity } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -8,12 +10,11 @@ import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { afterEach, expect, it, vi } from 'vitest';
 import { inDraftWrites } from '@Global/state/withDraftWrites';
+import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
-import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
 
 import { CONSOLATION, DOUBLE_ELIMINATION, LOSER, MAIN } from '@Constants/drawDefinitionConstants';
 import type { Tournament } from '@Types/tournamentTypes';
@@ -64,7 +65,7 @@ function scoreAlias(result: ReturnType<typeof playCall>, lineId: unknown) {
   const score = result.result.tieMatchUpResult?.score;
   if (score === undefined) return 'absent';
   const main = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
-  const dual = main.matchUps!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === lineId))!;
+  const dual = matchUpsOf(main)!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === lineId))!;
   return score === dual.score ? 'stored dual' : 'detached';
 }
 
@@ -113,28 +114,29 @@ it.each([
   const draw = call.prepared.events![0].drawDefinitions![0];
   const main = draw.structures!.find((s) => s.stage === MAIN)!;
   const back = draw.structures!.find((s) => s.stage === CONSOLATION)!;
-  const dual = main.matchUps!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === call.params.matchUpId))!;
-  const feeder = back.matchUps!.find((m) => m.matchUpId === dual.loserMatchUpId)!;
+  const dual = matchUpsOf(main)!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === call.params.matchUpId))!;
+  const feeder = matchUpsOf(back)!.find((m) => m.matchUpId === dual.loserMatchUpId)!;
   if (condition === 'wrong feed') {
-    const final = main.matchUps!.find((m) => m.matchUpId === dual.winnerMatchUpId)!;
+    const final = matchUpsOf(main)!.find((m) => m.matchUpId === dual.winnerMatchUpId)!;
     const link = draw.links!.find(
       (l) =>
         l.linkType === LOSER && l.source.structureId === main.structureId && l.source.roundNumber === final.roundNumber,
     )!;
     link.source.roundNumber = dual.roundNumber;
   } else if (condition === 'occupied receiver') {
-    const held = back.positionAssignments!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && !a.bye)!;
-    held.participantId = main.positionAssignments!.find(
+    const held = positionAssignmentsOf(back)!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && !a.bye)!;
+    held.participantId = positionAssignmentsOf(main)!.find(
       (a) => a.drawPosition === getSideDrawPosition({ matchUp: dual, sideNumber: 2 }),
     )!.participantId;
   } else if (condition === 'scored line') {
     const line = dual.tieMatchUps!.find((m) => m.matchUpId === call.params.matchUpId)!;
     line.schedule = { ...line.schedule, scoredTime: '2026-10-24T11:00:00.000Z' };
   } else if (condition === 'qualifier seat') {
-    main.positionAssignments!.find((a) => a.participantId)!.qualifier = true;
+    positionAssignmentsOf(main)!.find((a) => a.participantId)!.qualifier = true;
   } else if (condition === 'propagated bye') {
-    back.positionAssignments!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && a.bye)!.byeFromPropagation =
-      true;
+    positionAssignmentsOf(back)!.find(
+      (a) => feeder.drawPositions!.includes(a.drawPosition) && a.bye,
+    )!.byeFromPropagation = true;
   } else if (condition === 'auto-calc flag') {
     Object.assign(call.params, { enableAutoCalc: true });
   } else if (condition === 'finishing order gap') {
@@ -186,7 +188,7 @@ it('reads the stamp ledger once, before planning, when its getter changes the se
           edited = true;
           const stored = Object.values(original.getTournamentRecords())[0] as Tournament;
           const draw = stored.events![0].drawDefinitions![0];
-          const dormant = draw.structures!.find((s) => s.stage === CONSOLATION)!.matchUps![0];
+          const dormant = matchUpsOf(draw.structures!.find((s) => s.stage === CONSOLATION)!)![0];
           dormant.schedule = { ...dormant.schedule, scoredTime: '2026-10-24T11:00:00.000Z' };
         }
         return original.getCapturedStamps?.();

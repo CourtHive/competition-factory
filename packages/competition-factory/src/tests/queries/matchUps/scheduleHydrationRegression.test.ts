@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Locks down the shape of `competitionScheduleMatchUps` output that
  * courthive-public (and TMX) read on every schedule page render. The
@@ -48,10 +49,12 @@ function scheduleOneMatchUp(opts: { startDate: string }) {
   const courtName = defined(defined(tournamentRecord.venues, 'venues')[0].courts, 'courts')[0].courtName;
   const venueName = defined(tournamentRecord.venues, 'venues')[0].venueName;
   const matchUpId = defined(
-    defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps,
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'matchUps',
   )[0].matchUpId;
   const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
@@ -200,10 +203,12 @@ describe('competitionScheduleMatchUps — public API shape', () => {
 
     const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
     const matchUpId = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0].matchUpId;
     expect(tournamentEngine.assignMatchUpVenue({ drawId, matchUpId, venueId }).success).toEqual(true);

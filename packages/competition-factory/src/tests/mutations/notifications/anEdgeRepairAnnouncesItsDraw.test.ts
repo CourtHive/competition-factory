@@ -1,11 +1,12 @@
 import { captureNotices, collectEntities, conformanceViolations } from './noticeConformance/harness';
-import { defined } from '@Tests/helpers/defined';
-import { announceGoesTo } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { addGoesTo, hasStoredGoesTo, holdGoesTo } from '@Query/matchUps/addGoesTo';
-import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
 import { deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
+import { addGoesTo, hasStoredGoesTo, holdGoesTo } from '@Query/matchUps/addGoesTo';
+import { announceGoesTo } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -38,7 +39,7 @@ function strippedDraw() {
     defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
     'structures',
   )) {
-    for (const matchUp of structure.matchUps ?? []) {
+    for (const matchUp of matchUpsOf(structure) ?? []) {
       if (matchUp.winnerMatchUpId || matchUp.loserMatchUpId) stripped += 1;
       delete matchUp.winnerMatchUpId;
       delete matchUp.loserMatchUpId;

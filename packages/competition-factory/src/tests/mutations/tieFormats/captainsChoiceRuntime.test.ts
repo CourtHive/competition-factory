@@ -1,8 +1,9 @@
-import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { CANNOT_MODIFY_TIEFORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -30,7 +31,7 @@ function fixture() {
   const collection = event.tieFormat!.collectionDefinitions.find((c) => c.matchUpType === SINGLES)!;
   collection.matchUpTypeOptions = [SINGLES, DOUBLES];
   delete collection.matchUpType;
-  const parents = draw.structures!.flatMap((s) => s.matchUps ?? []);
+  const parents = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
   for (const parent of parents)
     for (const child of parent.tieMatchUps ?? [])
       if (child.collectionId === collection.collectionId) delete child.matchUpType;

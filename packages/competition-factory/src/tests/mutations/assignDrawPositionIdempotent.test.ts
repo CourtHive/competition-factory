@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { tournamentEngine } from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -11,7 +12,7 @@ import { SINGLES } from '@Constants/eventConstants';
 function storedAssignments(tournamentId: string) {
   const record = defined(tournamentEngine.getState().tournamentRecords[tournamentId], 'record');
   const draw = defined(defined(record.events, 'events')[0].drawDefinitions, 'draws')[0];
-  return defined(defined(draw.structures, 'structures')[0].positionAssignments, 'positionAssignments');
+  return defined(positionAssignmentsOf(defined(draw.structures, 'structures')[0]), 'positionAssignments');
 }
 
 // Re-asserting the SAME participant at the SAME drawPosition must be an idempotent
@@ -78,7 +79,7 @@ test('a re-asserting executionQueue batch commits instead of rolling back', asyn
     'structures',
   )[0];
   const structureId = structure.structureId;
-  const assigned = defined(structure.positionAssignments, 'positionAssignments').filter((a: any) => a.participantId);
+  const assigned = defined(positionAssignmentsOf(structure), 'positionAssignments').filter((a: any) => a.participantId);
   expect(assigned.length).toBeGreaterThan(0);
 
   // re-push every already-correct assignment (mirrors the integration re-sync)

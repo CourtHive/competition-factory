@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTieFormat } from '@Query/hierarchical/getTieFormat';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -98,7 +99,7 @@ describe('getTieFormat', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const matchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = getTieFormat({
       tournamentRecord,
@@ -119,7 +120,7 @@ describe('getTieFormat', () => {
     const result = getTieFormat({
       tournamentRecord,
       drawId: drawDefinition.drawId,
-      matchUpId: defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0].matchUpId,
+      matchUpId: defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0].matchUpId,
     });
 
     expect(result.success).toBe(true);
@@ -136,7 +137,7 @@ describe('getTieFormat', () => {
       tournamentRecord,
       eventId: event.eventId,
       matchUpId: defined(
-        defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0].matchUps,
+        matchUpsOf(defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0]),
         'matchUps',
       )[0].matchUpId,
     });
@@ -151,7 +152,7 @@ describe('getTieFormat', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const matchUp = defined(
-      defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0].matchUps,
+      matchUpsOf(defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0]),
       'matchUps',
     )[0];
 
@@ -190,7 +191,7 @@ describe('getTieFormat', () => {
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const structure = defined(drawDefinition.structures, 'structures')[0];
-    const matchUp = defined(structure.matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(structure), 'matchUps')[0];
 
     const result = getTieFormat({
       tournamentRecord,
@@ -207,7 +208,7 @@ describe('getTieFormat', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const matchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = getTieFormat({
       tournamentRecord,
@@ -228,7 +229,7 @@ describe('getTieFormat', () => {
       defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
       'structures',
     )[0];
-    const matchUp = defined(structure.matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(structure), 'matchUps')[0];
 
     const result = getTieFormat({
       tournamentRecord,
@@ -246,10 +247,12 @@ describe('getTieFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 
@@ -268,10 +271,12 @@ describe('getTieFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 
@@ -302,7 +307,7 @@ describe('getTieFormat', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const matchUp = defined(
-      defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0].matchUps,
+      matchUpsOf(defined(defined(event.drawDefinitions, 'drawDefinitions')[0].structures, 'structures')[0]),
       'matchUps',
     )[0];
 
@@ -322,10 +327,12 @@ describe('getTieFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 
@@ -345,10 +352,12 @@ describe('getTieFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 
@@ -368,7 +377,7 @@ describe('getTieFormat', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const matchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = getTieFormat({
       tournamentRecord,
@@ -389,17 +398,21 @@ describe('getTieFormat', () => {
     });
 
     const matchUp1 = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
     const matchUp2 = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[1].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[1].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 
@@ -444,10 +457,12 @@ describe('getTieFormat', () => {
     });
 
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0];
 

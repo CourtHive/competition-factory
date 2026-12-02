@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Tests for reproducing COMPASS-like draws using withPlayoffs (including
  * recursive roundPlayoffs) instead of the built-in drawType: COMPASS.
@@ -446,7 +447,7 @@ describe('mocksEngine drawProfiles with recursive withPlayoffs', () => {
     expect(defined(drawDefinition.links, 'links').filter((l) => l.linkType === LOSER).length).toEqual(7);
 
     const totalMatchUps = defined(drawDefinition.structures, 'structures').reduce(
-      (sum, s) => sum + (s.matchUps?.length || 0),
+      (sum, s) => sum + (matchUpsOf(s)?.length || 0),
       0,
     );
     expect(totalMatchUps).toEqual(72);

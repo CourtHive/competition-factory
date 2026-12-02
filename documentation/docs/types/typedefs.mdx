@@ -11,13 +11,12 @@ Referenced types imported from other modules retain their source names. TypeScri
 runtime JSON-schema validation are separate contracts: schema acceptance alone does not describe every
 operational field (including exit provenance).
 
-:::info Discriminated unions since 7.7.0
-`Structure` is `ItemStructure | ContainerStructure`, discriminated by `structureType`: a `CONTAINER`
-holds child `structures`, not its own `matchUps` or `positionAssignments`. An `ITEM` has no child
-structures; its discriminator remains optional for stored-record compatibility. `DrawLink` is
-`RoundDrawLink | PositionDrawLink`: WINNER/LOSER links name a source round, POSITION links name
-source finishing positions. The soft unions allow reads before narrowing while rejecting malformed
-construction. This is a type contract, not a runtime conversion.
+:::info Structure and draw-link variants
+Narrow `Structure` by its `structureType` before reading variant fields. A `CONTAINER` holds child
+structures. An `ITEM`, including a stored item with no tag, holds match-ups and position assignments.
+Round links name a source round. Position links name the round-robin finishing positions and may use
+the `POSITION` or `WINNER` label. A pending qualifying link uses `POSITION`, source round zero,
+a qualifying-place count and the `DRAW` target feed profile.
 :::
 
 Maintainers: run `node scripts/generateModelDocs.mjs` after model changes, and
@@ -671,8 +670,7 @@ export interface DrawDefinition {
 ```ts
 /**
  * Discriminated by `structureType`: test `structureType === CONTAINER` to reach `structures`, anything else to
- * reach `matchUps` and `positionAssignments`. This is the soft form; the 8.0.0 form drops the `never` fields so
- * that a read must narrow first.
+ * reach `matchUps` and `positionAssignments`. A missing tag denotes an item.
  */
 export type Structure = ItemStructure | ContainerStructure;
 ```
@@ -720,15 +718,12 @@ export interface StructureBase {
 /**
  * A structure that holds matchUps: an elimination bracket, a round robin group, an AD_HOC or Swiss round set.
  *
- * `structureType` is optional because stored records mostly omit it: only the groups nested in a round robin
- * container say `ITEM`. The CONTAINER fields are typed `never`, so reading them on an un-narrowed `Structure`
- * still compiles (as `undefined`) while writing them onto an ITEM does not.
+ * `structureType` is optional because stored records mostly omit it: a missing tag denotes an item.
  */
 export interface ItemStructure extends StructureBase {
   structureType?: `${StructureTypeEnum.ITEM}`;
   matchUps?: MatchUp[];
   positionAssignments?: PositionAssignment[];
-  structures?: never;
 }
 ```
 
@@ -739,8 +734,6 @@ export interface ItemStructure extends StructureBase {
 export interface ContainerStructure extends StructureBase {
   structureType: `${StructureTypeEnum.CONTAINER}`;
   structures: Structure[];
-  matchUps?: never;
-  positionAssignments?: never;
 }
 ```
 
@@ -848,7 +841,7 @@ export interface DrawLinkBase {
 /** A link that moves the winners or losers of one round of an ELIMINATION source structure, match by match. */
 export interface RoundDrawLink extends DrawLinkBase {
   linkType: `${LinkTypeEnum.LOSER}` | `${LinkTypeEnum.WINNER}`;
-  source: DrawLinkSource & { roundNumber: number; finishingPositions?: never };
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: number };
 }
 ```
 
@@ -864,6 +857,17 @@ export interface RoundDrawLink extends DrawLinkBase {
 export interface PositionDrawLink extends DrawLinkBase {
   linkType: `${LinkTypeEnum.POSITION}` | `${LinkTypeEnum.WINNER}`;
   source: DrawLinkSource & { finishingPositions: number[]; roundNumber?: number };
+}
+```
+
+#### PendingQualifyingDrawLink
+
+```ts
+/** Reserved qualifying places before the source has been generated. */
+export interface PendingQualifyingDrawLink extends DrawLinkBase {
+  linkType: `${LinkTypeEnum.POSITION}`;
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: 0; qualifyingPositions: number };
+  target: DrawLinkTarget & { feedProfile: 'DRAW' };
 }
 ```
 
@@ -1585,17 +1589,6 @@ export type StageTypeUnion = `${StageTypeEnum}`;
 
 ```ts
 export type EntryStatusUnion = `${EntryStatusEnum}`;
-```
-
-#### PendingQualifyingDrawLink
-
-```ts
-/** Reserved qualifying places before the source has been generated. */
-export interface PendingQualifyingDrawLink extends DrawLinkBase {
-  linkType: `${LinkTypeEnum.POSITION}`;
-  source: DrawLinkSource & { roundNumber: 0; finishingPositions?: never; qualifyingPositions: number };
-  target: DrawLinkTarget & { feedProfile: 'DRAW' };
-}
 ```
 
 #### LinkTypeUnion
