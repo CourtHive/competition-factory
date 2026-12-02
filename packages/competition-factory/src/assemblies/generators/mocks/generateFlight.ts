@@ -84,6 +84,7 @@ export function generateFlight({
     qualifyingPositions,
     drawEntries,
     drawId: drawId as string, // addFlightRecorded assigns one when the profile names none
+    force: true, // a mock event's draws may share participants
     event,
     stage,
   });
