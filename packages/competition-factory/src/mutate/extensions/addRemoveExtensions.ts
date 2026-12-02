@@ -104,10 +104,11 @@ function withParticipantChange(
 export function addParticipantExtension(
   params?: ParticipantChangeArgs & { extension?: Extension; creationTime?: boolean },
 ) {
+  // withParticipantChange calls back only with params that resolved a participant
   return withParticipantChange(params, (participant) =>
     addExtension({
-      creationTime: params?.creationTime,
-      extension: params?.extension as Extension, // addExtension refuses a missing one
+      creationTime: params!.creationTime,
+      extension: params!.extension as Extension, // addExtension refuses a missing one
       element: participant,
     }),
   );
@@ -149,11 +150,11 @@ export function removeDrawDefinitionExtension(params: RemoveExtensionArgs): Remo
 
 export function removeEventExtension(params: RemoveExtensionArgs): RemoveExtensionResult {
   if (!params || typeof params !== 'object') return { error: MISSING_VALUE };
-  const event = params?.event;
-  if (!event) return { error: EVENT_NOT_FOUND };
-  return withEventChangeNotice(params, () => removeExtension({ element: event, name: params.name }));
+  if (!params?.event) return { error: EVENT_NOT_FOUND };
+  return withEventChangeNotice(params, () => removeExtension({ element: params.event as Event, name: params.name }));
 }
 
 export function removeParticipantExtension(params?: ParticipantChangeArgs & { name?: string }) {
-  return withParticipantChange(params, (participant) => removeExtension({ element: participant, name: params?.name }));
+  // withParticipantChange calls back only with params that resolved a participant
+  return withParticipantChange(params, (participant) => removeExtension({ element: participant, name: params!.name }));
 }
