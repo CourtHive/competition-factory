@@ -1,6 +1,6 @@
 // Read the governor modules and engine mounts as TypeScript. Nothing here is imported by the library.
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { availabilityFallback, UNSPLIT, UNNAMESPACED } from './engineMethodExceptions.mjs';
+import { UNSPLIT, UNNAMESPACED } from './engineMethodExceptions.mjs';
 import ts from 'typescript';
 
 const namespaceKinds = { mutate: 'mutation', generate: 'generate', query: 'query' };
@@ -86,8 +86,6 @@ export function readDescriptors(root, outputDir) {
           kinds.find(([, methods]) => methods === '*');
         if (rule) assignKind(member.name, rule[0]);
       }
-      // In 7.x availability's standalone functions retain their untyped engine fallback.
-      if (governor.name === 'availabilityGovernor' && availabilityFallback.has(member.name)) continue;
       const deprecated = original(checker, member)
         .getJsDocTags(checker)
         .some((tag) => tag.name === 'deprecated');

@@ -6,7 +6,7 @@
  */
 
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
-import { BLOCK_TYPES } from '@Assemblies/governors/availabilityGovernor/types';
+import { BLOCK_TYPES } from '@Assemblies/engines/availability';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 // ============================================================================
