@@ -37,8 +37,6 @@ import { POLICY_SEEDING_BYES } from './POLICY_SEEDING_BYES';
 import { POLICY_RATINGS_COMPETITION_FORM } from './POLICY_RATINGS_COMPETITION_FORM';
 import { POLICY_RATINGS_DEFAULT } from './POLICY_RATINGS_DEFAULT';
 
-import { POLICY_PRINT_DEFAULT } from './POLICY_PRINT_DEFAULT';
-
 export const policies = {
   POLICY_AVOIDANCE_COUNTRY,
 
@@ -90,7 +88,4 @@ export const policies = {
   // A bare SanctioningPolicy body, not policyDefinitions: pass it as `sanctioningPolicy`, or attach it as
   // `{ [POLICY_TYPE_SANCTIONING]: POLICY_SANCTIONING_GENERIC }`.
   POLICY_SANCTIONING_GENERIC,
-
-  // deprecated: refused by `attachPolicies` (a name and no values) and read by nothing; removed in 8.0.0
-  POLICY_PRINT_DEFAULT,
 };
