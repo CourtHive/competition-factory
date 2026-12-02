@@ -1324,6 +1324,10 @@ A consolation or playoff seat that still holds a BYE placed by hand keeps its `d
 so a seat a director closed stays closed and no loser is sent to it. A seat the reset empties is fed again (7.51.0).
 The same holds for `resetStructure`.
 
+A BYE a result placed (marked `byeFromPropagation`) goes with its result: a consolation seat reserved once both
+first-round feeders of a `FIRST_MATCH_LOSER_CONSOLATION` matchUp were won, or the seat a double exit's loser feeds, is
+emptied, and replaying the results places it again.
+
 ```js
 engine.resetDrawDefinition({
   drawId, // required — resolved to drawDefinition by engine
