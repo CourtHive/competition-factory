@@ -1,8 +1,8 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import addFormats from 'ajv-formats';
 import fs from 'fs-extra';

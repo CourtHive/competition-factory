@@ -1,9 +1,9 @@
-import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
-import { defined } from '@Tests/helpers/defined';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import * as tools from '@Assemblies/tools';
 import { expect, it } from 'vitest';
 

@@ -1,7 +1,7 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { completeMatchUp } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-catalogue';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, it } from 'vitest';
 
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';

@@ -1,12 +1,12 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { defined } from '@Tests/helpers/defined';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { setSubscriptions } from '@Global/state/globalState';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { afterEach, expect, it } from 'vitest';
 import {
   CANNOT_MODIFY_TIEFORMAT,

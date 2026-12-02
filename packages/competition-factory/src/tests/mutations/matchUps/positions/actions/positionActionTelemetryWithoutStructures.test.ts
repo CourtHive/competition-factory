@@ -1,8 +1,8 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
-import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants

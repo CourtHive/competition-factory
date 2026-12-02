@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { assignMatchUpVenue } from '@Mutate/matchUps/schedule/assignMatchUpVenue';
-import { defined } from '@Tests/helpers/defined';
 import { linkTournaments } from '@Mutate/tournaments/tournamentLinks';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { findVenue } from '@Query/venues/findVenue';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 const linkedPair = () => {

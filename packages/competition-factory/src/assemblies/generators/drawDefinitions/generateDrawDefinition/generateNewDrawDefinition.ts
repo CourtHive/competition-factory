@@ -1,6 +1,6 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
+import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
 import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';

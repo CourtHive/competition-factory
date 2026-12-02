@@ -1,5 +1,5 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';

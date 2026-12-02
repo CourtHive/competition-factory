@@ -1,15 +1,15 @@
-import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawCompleteness } from '@Query/drawDefinition/getDrawCompleteness';
+import { rebuildDrawDefinition } from '../../forge/rebuildDrawDefinition';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
+import { drawsGovernor } from '@Assemblies/governors';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { expect, it } from 'vitest';
 import {
   sideOnlyRebuildInput,
   stripDrawRebuildEvidence,
 } from '../../../scripts/migrations/stripDrawRebuildEvidence.mjs';
-import { drawsGovernor } from '@Assemblies/governors';
-import { rebuildDrawDefinition } from '../../forge/rebuildDrawDefinition';
-import mocksEngine from '@Assemblies/engines/mock';
-import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
 
 import { ASSIGN_OFFICIAL } from '@Constants/timeItemConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';

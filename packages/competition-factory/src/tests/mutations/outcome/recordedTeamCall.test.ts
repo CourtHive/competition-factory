@@ -1,5 +1,5 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';

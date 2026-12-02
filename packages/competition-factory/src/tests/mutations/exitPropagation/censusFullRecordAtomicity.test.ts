@@ -1,7 +1,7 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { checkErrorAtomicity, observeMutation, hash } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';

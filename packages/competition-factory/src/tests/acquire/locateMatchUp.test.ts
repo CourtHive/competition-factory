@@ -1,14 +1,14 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { defined } from '@Tests/helpers/defined';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getMatchUpLocationIndex, locateMatchUp } from '@Acquire/locateMatchUp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMatchUpContext } from '@Query/matchUps/addMatchUpContext';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { findMatchUp } from '@Acquire/findMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { defined } from '@Tests/helpers/defined';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants

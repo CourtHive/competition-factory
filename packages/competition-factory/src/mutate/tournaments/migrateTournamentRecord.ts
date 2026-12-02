@@ -1,14 +1,16 @@
-import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { fromLegacyEventConstraints } from '@Query/drawDefinition/getDrawCompositionConstraints';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { getMatchUpPresence, getParticipantPresence } from '@Acquire/presenceAttestations';
 import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { storeGoesToResult } from '@Query/matchUps/addGoesTo';
 
 // constants and types
 import { DrawDefinition, Event, MatchUp, Participant, Structure, TimeItem, Tournament } from '@Types/tournamentTypes';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
+import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
 import { SIGN_IN_STATUS } from '@Constants/participantConstants';
 import { ResultType, ResultWarning } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -29,8 +31,6 @@ import {
   VENUE_PROMOTIONS,
   COURT_PROMOTIONS,
 } from '@Constants/legacyShapePromotions';
-import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
-import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
 
 function promoteFlatExtension(element: any, p: ExtensionPromotion, clearLegacy: boolean): boolean {
   const extensions = element?.extensions;

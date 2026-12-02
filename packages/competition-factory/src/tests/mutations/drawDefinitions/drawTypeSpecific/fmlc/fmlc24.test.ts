@@ -1,8 +1,8 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-catalogue';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';

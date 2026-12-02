@@ -1,17 +1,17 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
+import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { planWinnerArrivals } from '@Mutate/matchUps/outcome/plan/directionOps';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { planWrite } from '@Mutate/matchUps/outcome/write';
-import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });

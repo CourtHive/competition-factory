@@ -1,12 +1,12 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
-import { defined } from '@Tests/helpers/defined';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { setClock } from '@Tools/clock';
 
 // constants

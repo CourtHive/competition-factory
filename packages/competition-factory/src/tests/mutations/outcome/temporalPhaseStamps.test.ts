@@ -1,10 +1,10 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { compileTemporalPhases } from '@Mutate/matchUps/outcome/apply';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 it('certifies the result and each stamp in order before an uncaptured write', () => {

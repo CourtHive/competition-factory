@@ -1,21 +1,21 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { deferInContextMatchUp, deferredQuery } from '@Mutate/notifications/drawNotifications';
-import { defined } from '@Tests/helpers/defined';
-import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
-import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
-import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
-import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
-import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { deleteNotices, getTournamentRecords, getPayloads, setSubscriptions } from '@Global/state/globalState';
+import { deferInContextMatchUp, deferredQuery } from '@Mutate/notifications/drawNotifications';
+import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
+import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
+import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
 
 import { MODIFY_DRAW_DEFINITION, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { observeClockReadings, setClock } from '@Tools/clock';
 
 import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
-import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
+import engine from '@Engines/syncEngine';
 
 afterEach(() => {
   vi.restoreAllMocks();

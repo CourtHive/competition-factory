@@ -1,4 +1,3 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRotatingPartnerRoundPreview } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/getRotatingPartnerRoundPreview';
 import { generateRotatingPartnerRound } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/generateRotatingPartnerRound';
 import { settlementOutcome, isRotatingPartnerSettlement } from '@Validators/rotatingPartnerSettlement';
@@ -6,6 +5,7 @@ import { getRotatingPartnerTallyPolicy } from '@Query/drawDefinition/getRotating
 import { settleRotatingPartnerResult } from '@Mutate/drawDefinitions/settleRotatingPartnerResult';
 import { getRotatingPartnerStandings } from '@Query/drawDefinition/getRotatingPartnerStandings';
 import { isRotatingPartnerTallyPolicy } from '@Validators/rotatingPartnerTallyPolicy';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import schema from '@Global/schema/tournament.schema.json';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';

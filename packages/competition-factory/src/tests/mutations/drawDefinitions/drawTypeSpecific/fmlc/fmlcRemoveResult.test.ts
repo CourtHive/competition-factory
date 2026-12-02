@@ -1,8 +1,8 @@
-import { requireItemStructure } from '@Tests/helpers/structureKind';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';

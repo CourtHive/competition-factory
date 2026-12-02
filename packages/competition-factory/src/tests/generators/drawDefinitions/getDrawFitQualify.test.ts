@@ -1,6 +1,6 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { getDrawFitProposals } from '@Generators/drawDefinitions/getDrawFitProposals';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { addDrawDefinition } from '@Mutate/drawDefinitions/addDrawDefinition';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';

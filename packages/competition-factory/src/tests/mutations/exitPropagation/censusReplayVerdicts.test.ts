@@ -1,7 +1,7 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { replayPerStepIntegrity } from '@Tests/testHarness/exitPropagation/perStepIntegrity';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';

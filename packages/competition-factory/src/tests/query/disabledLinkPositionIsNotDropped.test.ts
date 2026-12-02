@@ -1,7 +1,7 @@
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';

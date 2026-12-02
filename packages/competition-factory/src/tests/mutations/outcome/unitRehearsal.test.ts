@@ -1,5 +1,5 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { randomSource, withRandomSource } from '@Tools/prng';
 import mocksEngine from '@Assemblies/engines/mock';

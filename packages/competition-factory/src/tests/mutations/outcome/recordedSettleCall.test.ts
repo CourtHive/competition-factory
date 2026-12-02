@@ -1,6 +1,6 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { CARRIED, MAIN, R1, cleared, play, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // constants and types

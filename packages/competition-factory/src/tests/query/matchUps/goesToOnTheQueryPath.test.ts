@@ -1,7 +1,7 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { derivedGoesToOrLinkError, hasStoredGoesTo, needsFinishingRounds } from '@Query/matchUps/addGoesTo';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { mocksEngine } from '../../..';
 import { expect, it } from 'vitest';
 

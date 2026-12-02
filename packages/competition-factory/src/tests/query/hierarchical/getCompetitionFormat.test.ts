@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getCompetitionFormat } from '@Query/hierarchical/getCompetitionFormat';
-import { defined } from '@Tests/helpers/defined';
 import { competitionFormats } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants and types

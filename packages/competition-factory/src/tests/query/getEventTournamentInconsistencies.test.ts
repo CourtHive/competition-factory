@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getEventInconsistencies, EVENT_PARTICIPANT_TYPE_MISMATCH } from '@Query/event/getEventInconsistencies';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, test } from 'vitest';
 import {
   getTournamentInconsistencies,

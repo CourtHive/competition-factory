@@ -1,11 +1,11 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { INTERNAL_PARAMS } from '@Constants/internalParamsConstants';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import * as governors from '@Assemblies/governors';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants

@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { CANNOT_MODIFY_TIEFORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';

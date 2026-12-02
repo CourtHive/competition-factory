@@ -1,7 +1,6 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
-import { defined } from '@Tests/helpers/defined';
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { completeDrawMatchUps } from '@Assemblies/generators/simulation/completeDrawMatchUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -17,6 +16,7 @@ import { replayedInstants } from '@Tools/replayedInstants';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 
 // constants and types
 import type { Step, Target } from '@Tests/testHarness/outcome/directionFixtures';

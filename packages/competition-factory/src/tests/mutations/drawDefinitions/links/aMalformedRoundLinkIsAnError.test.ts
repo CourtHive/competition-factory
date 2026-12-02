@@ -1,10 +1,10 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawDefinition, hash } from '@Tests/testHarness/exitPropagation/transitions';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants

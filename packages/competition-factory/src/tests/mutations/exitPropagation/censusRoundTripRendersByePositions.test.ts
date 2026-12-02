@@ -1,7 +1,7 @@
-import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { projectDraw, projectRoundTrip } from '@Tests/testHarness/exitPropagation/transitions';
-import { defined } from '@Tests/helpers/defined';
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants

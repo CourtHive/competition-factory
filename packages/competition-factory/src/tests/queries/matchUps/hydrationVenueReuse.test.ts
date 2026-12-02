@@ -1,9 +1,9 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawData } from '@Query/drawDefinition/getDrawData';
 import { findMatchUp } from '@Acquire/findMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, test, vi } from 'vitest';
 
 // constants and types

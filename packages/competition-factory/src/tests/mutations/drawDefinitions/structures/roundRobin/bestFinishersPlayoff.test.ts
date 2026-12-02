@@ -1,9 +1,9 @@
-import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
-import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { validatePlayoffGroups } from '@Validators/validatePlayoffGroups';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

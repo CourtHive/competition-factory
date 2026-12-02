@@ -1,15 +1,15 @@
-import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { mirrorFailure, mirrorStandingToScale, snapshotStanding } from '@Mutate/ladder/mirrorStandingToScale';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { ladderStandingNotice } from '@Mutate/ladder/ladderNotices';
 import { getLadderOrdering } from '@Query/ladder/getLadderPolicy';
+import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { LADDER_PARTICIPANT_REMOVED, RANK } from '@Constants/ladderConstants';
 import type { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { LADDER_PARTICIPANT_REMOVED, RANK } from '@Constants/ladderConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
