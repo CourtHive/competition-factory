@@ -150,6 +150,7 @@ CollectionGroup
 CollectionValueProfile
 CompetitionFormat
 CompetitionProfile
+CompetitionPublishState
 CompetitionRef
 CompetitionScheduleMatchUpsResult
 CompetitiveBandsPolicy
@@ -248,6 +249,8 @@ DrawLinkSource
 DrawLinkTarget
 DrawMaticArgs
 DrawOpts
+DrawPublishState
+DrawRebuildResult
 DrawStatusEnum
 DrawStatusUnion
 DrawStub
@@ -349,7 +352,9 @@ EventNotFoundError
 EventPredicate
 EventProposal
 EventPublishState
+EventPublishStateEntry
 EventPublishStatus
+EventPublishedSeeding
 EventRegistration
 EventSeed
 EventTypeEnum
@@ -532,6 +537,7 @@ MCPPoint
 MCPValidationOptions
 MCPValidationResult
 METHOD_NOT_FOUND
+METHOD_NOT_LOADED
 METHOD_REMOVED
 MISSING_ASSIGNMENTS
 MISSING_ASYNC_STATE_PROVIDER
@@ -665,6 +671,7 @@ NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS
 NO_VALID_ACTIONS
 NO_VALID_ATTRIBUTES
 NO_VALID_DATES
+NamedPointAward
 NamingEntry
 Notice
 OFFICIAL_ASSIGNED
@@ -795,10 +802,13 @@ PrintPolicy
 PrivatePreviewEngine
 PrizeMoney
 PrizeMoneyAward
+ProfileBands
 ProgressionPolicy
 ProposalChange
 PublicParticipant
 PublicParticipantDocument
+PublishState
+PublishStateEmbargo
 PublishedScheduleDetail
 QUALIFYING_CAPACITY_EXCEEDED
 QualifyingProfile
@@ -853,9 +863,11 @@ RegistrationEntryFee
 RegistrationProfile
 RejectedStrategy
 ReportAvailability
+ReportCell
 ReportColumn
 ReportContext
 ReportDefinition
+ReportParameters
 ReportResult
 RequiredStateProviderMembers
 RequirementItem
@@ -2002,6 +2014,7 @@ ratingConstants
 readModel
 readMutationStatus
 rebaseScheduleScenario
+rebuildDrawDefinition
 recoveryTimeRequiredMatchUpStatuses
 reduceRecordToFootprint
 refreshEventDrawOrder
