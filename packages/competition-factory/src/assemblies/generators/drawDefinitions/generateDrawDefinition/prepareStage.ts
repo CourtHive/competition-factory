@@ -1,4 +1,4 @@
-import type { AutomatedPositioningConflicts } from '@Mutate/drawDefinitions/automatedPositioning';
+import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import { getSeedsCountAndStageEntries, seeding } from '@Mutate/drawDefinitions/structureSeeding';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { positionPagePlayoff } from '@Mutate/drawDefinitions/positionPagePlayoff';
@@ -21,6 +21,8 @@ export function prepareStage(params): ResultType & {
   structureId?: string;
   seedsCount?: number;
   conflicts?: AutomatedPositioningConflicts;
+  /** `conflicts` as entries naming this structure */
+  positioningConflicts?: PositioningConflict[];
 } {
   const stack = 'prepareStage';
 
@@ -79,8 +81,20 @@ export function prepareStage(params): ResultType & {
     }
   }
 
+  const residualConflicts: AutomatedPositioningConflicts = positioningResult?.conflicts ?? {};
+  const positioningConflicts: PositioningConflict[] = (['qualifierConflicts', 'unseededConflicts'] as const)
+    .filter((conflictType) => (residualConflicts[conflictType] ?? 0) > 0)
+    .map((conflictType) => ({
+      conflictsCount: residualConflicts[conflictType] as number,
+      stageSequence: structure.stageSequence,
+      stage: structure.stage,
+      conflictType,
+      structureId,
+    }));
+
   return {
     ...positioningResult,
+    positioningConflicts,
     stageEntries,
     structureId,
     seedsCount,

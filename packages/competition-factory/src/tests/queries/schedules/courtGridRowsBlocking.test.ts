@@ -341,3 +341,16 @@ describe('courtGridRows with grid bookings', () => {
     expect(row2Cell.matchUpId).toBeUndefined();
   });
 });
+
+it('courtGridRows places nothing for a matchUp with no schedule', () => {
+  const result = courtGridRows({
+    courtsData: [
+      { courtId: 'c1', matchUps: [{ schedule: { courtOrder: 2 } }, {}] },
+      { courtId: 'c2', matchUps: [{}] },
+    ],
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.rows?.length).toEqual(2);
+  expect(cellOf(result.rows, 1)).toEqual({ schedule: { courtOrder: 2 } });
+  expect(cellOf(result.rows, 0, 'C|1')).toEqual({ schedule: { courtOrder: 1, courtId: 'c2', venueId: undefined } });
+});

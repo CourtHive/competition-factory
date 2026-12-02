@@ -10,7 +10,7 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
 /**
  * `usePublishState` must honour DISCRETE structure publishing.
  *
- * The filter read `!usePublishState || isVisiblyPublished(detail) || true`, which is unconditionally
+ * The filter read `!usePublishState || isVisiblyPublished(detail, new Date()) || true`, which is unconditionally
  * true — the `isVisiblyPublished` call was dead and a structure explicitly marked
  * `{ published: false }` was returned anyway. Its comment said "default to true when no
  * structureDetails are found"; the code defaulted to true always.
@@ -56,7 +56,7 @@ it('omits a structure explicitly marked not published', () => {
   const hidden = setup.structureIds[0];
   // the control that matters: the predicate itself must consider this invisible, or the test is
   // asserting nothing about the filter
-  expect(isVisiblyPublished({ published: false } as any)).toEqual(false);
+  expect(isVisiblyPublished({ published: false } as any, new Date())).toEqual(false);
 
   const structureDetails = Object.fromEntries(
     setup.structureIds.map((id: string) => [id, { published: id !== hidden }]),

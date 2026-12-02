@@ -230,7 +230,7 @@ export function generateOutcome(params) {
 }
 
 function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePercent, random }) {
-  const noScore = { sets: [], scoreStringSide1: '', side2ScoreString: '' };
+  const noScore = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
 
   if (isExit(matchUpStatus)) {
     const resolvedWinningSide = winningSide || randomInt(1, 2, random);

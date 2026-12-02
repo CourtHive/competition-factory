@@ -72,8 +72,8 @@ export function getSchedulingProfileIssues(params?: GetSchedulingProfileIssuesAr
           const getRoundIndex = (matchUpId: string) => {
             let roundIndex: number | undefined;
             scheduledRoundsDetails?.find((round, index) => {
-              // a round with no timed format has an undefined detail, which this reads without a guard (recorded)
-              const includes = round!.matchUpIds.includes(matchUpId);
+              // a round with no timed format (or no matchUps) has an undefined detail: it holds no matchUpIds
+              const includes = !!round?.matchUpIds.includes(matchUpId);
               if (includes) roundIndex = index;
               return includes;
             });

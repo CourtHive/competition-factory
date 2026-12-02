@@ -11,6 +11,8 @@ import {
 // constants
 import { INVALID_TIME_ZONE, INVALID_DATE, INVALID_TIME } from '@Constants/errorConditionConstants';
 
+const AS_OF = new Date('2026-07-15T12:00:00Z');
+
 const NY = 'America/New_York';
 
 describe('isValidIANATimeZone', () => {
@@ -50,10 +52,10 @@ describe('getTimeZoneOffsetMinutes', () => {
     expect(getTimeZoneOffsetMinutes('America/New_York', summer)).toBe(-240);
   });
   it('returns 0 for UTC', () => {
-    expect(getTimeZoneOffsetMinutes('UTC')).toBe(0);
+    expect(getTimeZoneOffsetMinutes('UTC', AS_OF)).toBe(0);
   });
   it('returns 330 for Asia/Kolkata', () => {
-    expect(getTimeZoneOffsetMinutes('Asia/Kolkata')).toBe(330);
+    expect(getTimeZoneOffsetMinutes('Asia/Kolkata', AS_OF)).toBe(330);
   });
 });
 
@@ -113,8 +115,8 @@ describe('failure is a value, never a throw and never a substituted number', () 
   // number derived from the wrong frame. None of them had a test.
 
   it('refuses an unrecognised zone instead of throwing', () => {
-    expect(() => getTimeZoneOffsetMinutes('Not/AZone')).not.toThrow();
-    expect(getTimeZoneOffsetMinutes('Not/AZone')).toBeUndefined();
+    expect(() => getTimeZoneOffsetMinutes('Not/AZone', AS_OF)).not.toThrow();
+    expect(getTimeZoneOffsetMinutes('Not/AZone', AS_OF)).toBeUndefined();
     expect(wallClockToUTC('2026-07-15', '09:00', 'Not/AZone')).toEqual({ error: INVALID_TIME_ZONE });
     expect(utcToWallClock('2026-07-15T13:00:00.000Z', 'Not/AZone')).toEqual({ error: INVALID_TIME_ZONE });
     expect(toEmbargoUTC('2026-07-15', '09:00', 'Not/AZone')).toEqual({ error: INVALID_TIME_ZONE });
@@ -123,8 +125,8 @@ describe('failure is a value, never a throw and never a substituted number', () 
   it('does not read the host machine clock when the zone is omitted', () => {
     // This returned the offset of whichever server happened to run it, so the
     // same call answered differently in New York and in London.
-    expect(getTimeZoneOffsetMinutes(undefined as any)).toBeUndefined();
-    expect(getTimeZoneOffsetMinutes('' as any)).toBeUndefined();
+    expect(getTimeZoneOffsetMinutes(undefined as any, AS_OF)).toBeUndefined();
+    expect(getTimeZoneOffsetMinutes('' as any, AS_OF)).toBeUndefined();
   });
 
   it('distinguishes a malformed date from a malformed time', () => {

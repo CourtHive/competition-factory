@@ -43,10 +43,12 @@ export function pruneDrawDefinition({
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is not pruned
     if (mainStructure && 'structures' in mainStructure) return { ...SUCCESS, matchUps: relevantMatchUps };
 
-    // a prunable draw's analysis holds its MAIN structure, with its rounds profiled
-    const structureData = drawAnalysis.structuresData.find(
-      ({ structureId }) => mainStructure.structureId === structureId,
-    ) as StructureAnalysis & { inactiveRounds: number[] };
+    // a prunable draw's analysis holds its MAIN structure, with its rounds profiled; a drawDefinition whose MAIN the
+    // analysis did not profile has nothing to prune
+    const structureData = drawAnalysis?.structuresData?.find(
+      ({ structureId }) => mainStructure?.structureId === structureId,
+    ) as (StructureAnalysis & { inactiveRounds: number[] }) | undefined;
+    if (!mainStructure || !structureData?.inactiveRounds) return { ...SUCCESS, matchUps: relevantMatchUps };
 
     const matchUps = (matchUpsOf(mainStructure) ?? []).toSorted((a: any, b: any) => a.roundPosition - b.roundPosition);
     relevantMatchUps = matchUps.filter(

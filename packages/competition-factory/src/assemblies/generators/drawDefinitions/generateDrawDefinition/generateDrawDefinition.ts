@@ -4,7 +4,7 @@ import { resolveDrawCompositionOverrides } from '@Query/drawDefinition/getDrawCo
 import { remapDrawDefinitionMatchUpIds } from '@Mutate/drawDefinitions/remapDrawDefinitionMatchUpIds';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { checkDrawCompositionLimits } from '@Query/drawDefinition/checkDrawCompositionLimits';
-import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
+import type { PositioningConflict, StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 import { getDrawFormat } from '@Generators/drawDefinitions/getDrawFormat';
 import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
@@ -62,14 +62,14 @@ export function generateDrawDefinition(
 function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): ResultType & {
   existingDrawDefinition?: boolean;
   drawDefinition?: DrawDefinition;
-  /** always empty: positioning reports its residual conflicts as counts, in `conflicts` */
-  qualifyingConflicts?: unknown[];
+  /** the residual conflicts positioning each qualifying structure counted, one entry per structure and kind */
+  qualifyingConflicts?: PositioningConflict[];
   positioningReports?: StagePositioningReport[];
   structureId?: string;
   success?: boolean;
   error?: ErrorType;
-  /** always empty: positioning's residual conflicts are counts, which do not reach this result */
-  conflicts?: unknown[];
+  /** the residual conflicts positioning the MAIN structure counted, one entry per kind */
+  conflicts?: PositioningConflict[];
 } {
   const { voluntaryConsolation, withPlayoffs, targetMatchUpIds, tournamentRecord, event } = params;
   const stack = 'generateDrawDefinition';

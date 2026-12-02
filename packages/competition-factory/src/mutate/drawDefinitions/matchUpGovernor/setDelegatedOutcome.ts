@@ -2,9 +2,11 @@ import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExte
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { collectionChoiceRefusal } from '@Query/matchUp/collectionChoice';
 import { generateScoreString } from '@Scoring/views/generateScoreString';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
-// constants
+// constants and types
+import type { Structure } from '@Types/tournamentTypes';
 import { DELEGATED_OUTCOME } from '@Constants/extensionConstants';
 import {
   INVALID_VALUES,
@@ -26,6 +28,8 @@ export function setDelegatedOutcome({
   if (!outcome) return { error: MISSING_VALUE, info: 'missing outcome' };
   if (!matchUp && !matchUpId) return { error: MISSING_MATCHUP };
 
+  // a stored matchUp carries no structureId (an inContext one does): the lookup's structure names it
+  let structureId = matchUp?.structureId;
   if (!matchUp) {
     const result = findDrawMatchUp({
       drawDefinition,
@@ -33,6 +37,7 @@ export function setDelegatedOutcome({
     });
     if (result.error) return result;
     matchUp = result.matchUp;
+    structureId = holdingStructureId(result.structure, matchUpId);
   }
 
   const choice = collectionChoiceRefusal({ drawDefinition, event, matchUp });
@@ -68,7 +73,7 @@ export function setDelegatedOutcome({
     modifyMatchUpNotice({
       drawDefinition,
       tournamentId: tournamentRecord?.tournamentId,
-      structureId: matchUp.structureId,
+      structureId,
       eventId: event?.eventId,
       event,
       matchUp,
@@ -76,6 +81,17 @@ export function setDelegatedOutcome({
   }
 
   return result;
+}
+
+/**
+ * The structureId an inContext matchUp carries: a round robin group's matchUp names its group; any other matchUp,
+ * and a TEAM line (a tieMatchUp, round robin ones included), names the structure the lookup found it in.
+ */
+function holdingStructureId(structure: Structure | undefined, matchUpId: string): string | undefined {
+  const group = structuresOf(structure)?.find((group) =>
+    matchUpsOf(group)?.some((matchUp) => matchUp.matchUpId === matchUpId),
+  );
+  return (group ?? structure)?.structureId;
 }
 
 function withDerivedSideStrings(outcome, matchUp) {

@@ -339,7 +339,8 @@ export type PredictiveAccuracy = {
   negative: PredictedMatchUp[];
   excluded: ExcludedPrediction[];
   percent: number;
-  error?: { info: string; error: ErrorType };
+  /** why the matchUps could not be judged (an exclusionRule without valueAccessor or range), with the reason as its info */
+  error?: ErrorType;
 };
 
 function getGroupingAccuracy({
@@ -378,10 +379,7 @@ function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, value
   if (!winningSide) return;
 
   if (exclusionRule && (!exclusionRule.valueAccessor || !exclusionRule.range)) {
-    accuracy.error = {
-      info: 'exclusionRule requires valueAccessor and range',
-      error: MISSING_VALUE,
-    };
+    accuracy.error = { ...MISSING_VALUE, info: 'exclusionRule requires valueAccessor and range' };
     return;
   }
 

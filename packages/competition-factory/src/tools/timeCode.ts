@@ -1,9 +1,9 @@
-import { asOfDate } from './asOfDate';
+import { requiredAsOf } from './asOfDate';
 
-/** Encode the supplied instant with a local-hour offset. Omitting asOf uses the call clock in 7.x and is removed in 8.0.0. */
-export function generateTimeCode(index: number = 0, asOf?: Date | string): string {
+/** Encode `asOf` with a local-hour offset. `asOf` is required: missing or unreadable throws a `RangeError`. */
+export function generateTimeCode(index: number | undefined, asOf: Date | string): string {
   if (typeof index !== 'number' || isNaN(index)) index = 0;
-  const uidate = asOfDate(asOf);
+  const uidate = requiredAsOf('generateTimeCode', asOf);
   uidate.setHours(uidate.getHours() + index);
   return uidate.getTime().toString(36).slice(-6).toUpperCase();
 }

@@ -1,6 +1,6 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
-import type { AutomatedPositioningConflicts } from '@Mutate/drawDefinitions/automatedPositioning';
+import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
 import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
@@ -30,6 +30,7 @@ export function generateNewDrawDefinition(params): ResultType & {
   positioningReports?: StagePositioningReport[];
   structureId?: string;
   conflicts?: AutomatedPositioningConflicts;
+  positioningConflicts?: PositioningConflict[];
 } {
   const drawTypeResult = generateDrawTypeAndModifyDrawDefinition({
     ...params,
@@ -146,7 +147,8 @@ export function generateNewDrawDefinition(params): ResultType & {
     if (adHocResult?.error) return adHocResult;
   }
 
-  return { drawDefinition, positioningReports, conflicts, structureId, entriesNotPlaced };
+  const positioningConflicts = structureResult.positioningConflicts;
+  return { drawDefinition, positioningReports, conflicts, positioningConflicts, structureId, entriesNotPlaced };
 }
 
 function addEntries(params): ResultType & { entriesNotPlaced?: EntryNotPlaced[] } {

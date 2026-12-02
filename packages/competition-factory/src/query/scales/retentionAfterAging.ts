@@ -82,7 +82,8 @@ export function applyRetentionAfterAging({
     const sourceOrder = getAgeCategoryOrder(award.category?.ageCategoryCode) as number;
     const cutoff = birthDate ? getRetentionCutoff(birthDate, sourceOrder, retentionMonths) : undefined;
     if (!cutoff) {
-      unknown.add(award.personId as string); // an award without a personId adds undefined (recorded)
+      // an award without a personId is kept but names no player to report
+      if (award.personId) unknown.add(award.personId);
       return true;
     }
     return asOfDate <= cutoff;
