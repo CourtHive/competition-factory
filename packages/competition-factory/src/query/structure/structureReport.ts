@@ -95,8 +95,8 @@ export type FlightReport = { eventName?: string; drawName?: string; actions: str
 
 export function getStructureReports(params: GetStructureReportsArgs): ResultType & {
   eventStructureReports?: EventStructureReport[];
-  /** a draw with no structures contributes an `undefined` entry (recorded; runtime unchanged) */
-  structureReports?: (StructureReport | undefined)[];
+  /** a draw with no structures has nothing to report and contributes no entry */
+  structureReports?: StructureReport[];
   flightReports?: FlightReport[];
 } {
   const { tournamentRecord, extensionProfiles, firstFlightOnly, firstStageSequenceOnly = true } = params;
@@ -219,8 +219,8 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
             if (manipulationsCount > eventStructureReports[eventId].maxPositionManipulations)
               eventStructureReports[eventId].maxPositionManipulations = manipulationsCount;
 
-            return structures
-              ?.filter(
+            return (structures ?? [])
+              .filter(
                 (s: any) =>
                   (s.stageSequence === 1 || !firstStageSequenceOnly) &&
                   [QUALIFYING, MAIN, CONSOLATION, PLAY_OFF].includes(s.stage),

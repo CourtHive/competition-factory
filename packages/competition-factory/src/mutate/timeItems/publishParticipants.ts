@@ -37,7 +37,7 @@ export function publishParticipants(params: PublishParticipantsArgs) {
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = publish({ tournamentRecord, ...params });
+    const result = publish({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 

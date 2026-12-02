@@ -234,11 +234,11 @@ Where no value can be determined — an undecided structure winner, a side with 
 ```js
 // Unknown report ID
 const result = tournamentEngine.generateReport({ reportId: 'nonexistent' });
-// { error: 'Invalid reportId' }
+// { error: INVALID_VALUES, context: { reportId: 'nonexistent' } }
 
 // Server-sourced report (audit.*)
 const result = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
-// { error: 'Invalid reportId' }
+// { error: INVALID_VALUES, context: { reportId: 'audit.mutationLog' } }
 // Server-sourced reports must be fetched from the audit worker, not from generateReport
 ```
 

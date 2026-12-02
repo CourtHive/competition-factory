@@ -223,6 +223,7 @@ export function getParticipants(params: GetParticipantsArgs): {
       for (const individualParticipantId of participant.individualParticipantIds ?? []) {
         participant.individualParticipants ??= [];
         const source = ppMap.get(String(individualParticipantId));
+        if (!source) continue;
         const individualParticipant = template ? attributeFilter({ template, source } as F) : source;
         // a privacy template may remove attributes; the participant queries still emit a HydratedParticipant
         participant.individualParticipants.push(individualParticipant as HydratedParticipant);

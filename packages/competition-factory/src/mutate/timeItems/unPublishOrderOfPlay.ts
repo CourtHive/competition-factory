@@ -28,7 +28,7 @@ export function unPublishOrderOfPlay(params: UnPublishOrderOfPlayArgs) {
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = unPublishOOP({ tournamentRecord, ...params });
+    const result = unPublishOOP({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 

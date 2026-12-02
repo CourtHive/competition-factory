@@ -101,3 +101,27 @@ it('can differentiate matchUpValue', () => {
   expect(Math.abs(result.valueDifference)).toEqual(3);
   expect(result.different).toEqual(true);
 });
+
+it('compares collections without a collectionId individually rather than merging them', () => {
+  const doubles = { matchUpFormat: 'SET1-S:8/TB7', matchUpType: DOUBLES, matchUpCount: 1, matchUpValue: 1 };
+  const singles = { matchUpFormat: 'SET3-S:6/TB7-F:TB10', matchUpType: SINGLES, matchUpCount: 2, matchUpValue: 1 };
+
+  const descendant = { collectionDefinitions: [doubles, singles] };
+  const ancestor = { collectionDefinitions: [doubles] } as unknown as TieFormat;
+
+  const result = compareTieFormats({ ancestor, descendant });
+  expect(result.descendantDifferences.collectionsValue.totalMatchUps).toEqual(3);
+  expect(result.descendantDifferences.collectionsValue.totalValue).toEqual(3);
+  expect(result.ancestorDifferences.collectionsValue.totalValue).toEqual(1);
+  expect(result.valueDifference).toEqual(2);
+  expect(result.matchUpCountDifference).toEqual(2);
+  expect(result.descendantDifferences.collectionIds).toEqual(['collectionDefinitions[1]']);
+  expect(result.ancestorDifferences.collectionIds).toEqual([]);
+  expect(result.different).toEqual(true);
+
+  // the same id-less collections on both sides are not different
+  const same = compareTieFormats({ ancestor: descendant as unknown as TieFormat, descendant });
+  expect(same.valueDifference).toEqual(0);
+  expect(same.descendantDifferences.collectionIds).toEqual([]);
+  expect(same.different).toEqual(false);
+});

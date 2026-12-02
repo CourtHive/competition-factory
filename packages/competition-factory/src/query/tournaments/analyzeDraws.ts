@@ -60,7 +60,7 @@ type AnalyzeDrawsResult = {
   success?: boolean;
 };
 
-// the declared request; the body reads each draw's MAIN structure unguarded, so it keeps its own untyped parameter
+// the declared request
 export function analyzeDraws(params: { tournamentRecord: Tournament }): AnalyzeDrawsResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
@@ -171,12 +171,14 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
 
     const activeStructuresCount = structuresData.filter(({ inactiveStructure }) => !inactiveStructure).length;
 
-    const { links } = getStructureLinks({
-      structureId: mainStructure.structureId,
-      drawDefinition,
-    });
+    // a draw with no MAIN stageSequence 1 structure is reported without its main-structure analysis: it is neither
+    // match play nor prunable
+    const links = mainStructure
+      ? getStructureLinks({ structureId: mainStructure.structureId, drawDefinition }).links
+      : undefined;
 
     const isMatchPlay =
+      !!mainStructure?.activeRounds &&
       ensureInt(mainStructure.activeRounds[0]) === 1 &&
       mainStructure.activeRounds.length === 1 &&
       activeStructuresCount === 1;
@@ -185,11 +187,12 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
 
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is never prunable
     const mainIsRoundRobin = !!structuresOf(
-      structures.find((structure: Structure) => structure.structureId === mainStructure.structureId),
+      structures.find((structure: Structure) => structure.structureId === mainStructure?.structureId),
     );
     const canBePruned =
+      mainStructure &&
       !mainIsRoundRobin &&
-      !links.length &&
+      !links?.length &&
       mainStructure.activeRounds.length &&
       (mainStructure.roundProfile[1].inactiveCount || mainStructure.inactiveRounds.length);
 

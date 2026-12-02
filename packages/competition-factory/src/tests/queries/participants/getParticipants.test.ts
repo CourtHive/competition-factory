@@ -279,3 +279,25 @@ it('can filter by entries', () => {
 
   expect(participants.length).toEqual(totalExpectedParticipants - drawSize);
 });
+
+test('withIndividualParticipants skips an individualParticipantId missing from the record', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    participantsProfile: { participantsCount: 4, participantType: PAIR },
+  });
+  const pair = defined(
+    tournamentRecord.participants?.find((p) => p.participantType === PAIR),
+    'pair participant',
+  );
+  pair.individualParticipantIds = [...(pair.individualParticipantIds ?? []), 'missing-individual'];
+  tournamentEngine.setState(tournamentRecord);
+
+  for (const withIndividualParticipants of [true, { participantName: true }]) {
+    const { participants } = tournamentEngine.getParticipants({
+      participantFilters: { participantIds: [pair.participantId] },
+      withIndividualParticipants,
+    });
+    const individuals = defined(participants?.[0]?.individualParticipants, 'individualParticipants');
+    expect(individuals.length).toEqual(2);
+    expect(individuals.every((individual) => individual?.participantName)).toBe(true);
+  }
+});

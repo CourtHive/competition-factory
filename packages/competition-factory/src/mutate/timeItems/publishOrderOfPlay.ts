@@ -42,7 +42,7 @@ export function publishOrderOfPlay(params: PublishOrderOfPlayArgs) {
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = publishOOP({ tournamentRecord, ...params });
+    const result = publishOOP({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 

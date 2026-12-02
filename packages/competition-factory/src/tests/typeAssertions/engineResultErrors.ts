@@ -18,7 +18,7 @@ export type EngineResultErrors = [
   Assert<Equal<ErrorOf<'getScheduleScenarios'>, ErrorType>>,
   Assert<Equal<ErrorOf<'getParticipantPresenceHistory'>, ErrorType>>,
   Assert<Equal<ErrorOf<'getAvailableReports'>, ErrorType>>,
-  // an unknown reportId is refused with a bare string (recorded; runtime unchanged)
+  // the time-based report wrappers still refuse an empty record with a bare string (recorded; runtime unchanged)
   Assert<Equal<ErrorOf<'generateReport'>, ErrorType | string>>,
   Assert<Equal<NonNullable<DryRunResult['error']>, ErrorType>>,
 ];

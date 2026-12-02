@@ -153,3 +153,47 @@ test('getScheduligProfileIssues thows appropriate errors', () => {
   result = getSchedulingProfileIssues();
   expect(result.error).toEqual(INVALID_TOURNAMENT_RECORD);
 });
+
+test('getSchedulingProfileIssues tolerates a profiled round with no scheduled details ahead of an issue', () => {
+  const {
+    drawIds: [drawId],
+    venueIds: [venueId],
+    tournamentRecord,
+  } = mocksEngine.generateTournamentRecord({
+    venueProfiles: [{ startTime: '08:00', endTime: '19:00', courtsCount: 4 }],
+    drawProfiles: [{ drawSize: 4 }],
+    startDate,
+    endDate,
+  });
+  tournamentEngine.setState(tournamentRecord);
+  tournamentEngine.attachPolicies({ policyDefinitions: POLICY_SCHEDULING_DEFAULT });
+
+  const { tournamentId } = tournamentRecord;
+  const {
+    event: { eventId },
+    drawDefinition: {
+      structures: [{ structureId }],
+    },
+  } = tournamentEngine.getEvent({ drawId });
+
+  for (const roundNumber of [2, 1]) {
+    const result = tournamentEngine.addSchedulingProfileRound({
+      round: { tournamentId, eventId, drawId, structureId, roundNumber },
+      scheduleDate: startDate,
+      venueId,
+    });
+    expect(result.success).toEqual(true);
+  }
+
+  // a round that matches no matchUps (roundNumber 3 of a drawSize 4 draw) has an undefined scheduled details entry;
+  // placed first, every round index lookup passes over it
+  const record = tournamentEngine.getTournament().tournamentRecord;
+  const { schedulingProfile } = tournamentEngine.getSchedulingProfile();
+  schedulingProfile[0].venues[0].rounds.unshift({ tournamentId, eventId, drawId, structureId, roundNumber: 3 });
+  record.scheduling = { ...record.scheduling, profile: schedulingProfile };
+
+  const result: any = getSchedulingProfileIssues({ tournamentRecords: { [tournamentId]: record } });
+  expect(result.success).toEqual(true);
+  expect(result.roundIndexShouldBeAfter).toEqual({ [startDate]: { 1: [2] } });
+  expect(Object.keys(result.profileIssues.matchUpIdShouldBeAfter).length).toEqual(1);
+});

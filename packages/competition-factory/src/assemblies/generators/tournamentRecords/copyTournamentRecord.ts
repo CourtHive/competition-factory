@@ -61,8 +61,9 @@ export function copyTournamentRecord(params: CopyTournamentRecordArgs): ResultTy
 
   const tournamentRecord: Tournament = {
     participants: params.copyParticipants ? (params.tournamentRecord.participants?.map(copyParticipant) ?? []) : [],
-    // `{}` when the source record has none (recorded; runtime unchanged)
-    parentOrganisation: makeDeepCopy({ ...params.tournamentRecord.parentOrganisation }, false, true) as Organisation,
+    ...(params.tournamentRecord.parentOrganisation
+      ? { parentOrganisation: makeDeepCopy(params.tournamentRecord.parentOrganisation, false, true) as Organisation }
+      : {}),
     venues: makeDeepCopy(params.tournamentRecord.venues ?? [], false, true),
     // transit between the venues copied travels with them (scheduling-pipeline.md § 3.4)
     ...(params.tournamentRecord.scheduling?.venueTransits?.length
