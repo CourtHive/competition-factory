@@ -1,5 +1,5 @@
 import { checkSanctionedEntryLimits } from '@Query/drawDefinition/checkSanctionedEntryLimits';
-import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
+import type { PositioningConflict, StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { processExistingDrawDefinition } from './processExistingDrawDefinition';
 import { generateNewDrawDefinition } from './generateNewDrawDefinition';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -61,12 +61,12 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
   drawTypeResult?: any;
   structureId?: string;
   entries?: Entry[];
-  /** always empty: positioning's residual conflicts are counts, which do not reach this result */
-  conflicts?: unknown[];
+  /** the residual conflicts positioning the MAIN structure counted */
+  conflicts?: PositioningConflict[];
 } {
   const stack = 'generateOrGetExisting';
   const positioningReports: StagePositioningReport[] = [];
-  const conflicts: unknown[] = [];
+  const conflicts: PositioningConflict[] = [];
 
   const setUpResult = setUpDrawGeneration(params);
   if (setUpResult.error) return decorateResult({ result: setUpResult, stack });
@@ -126,13 +126,14 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
     drawDefinition?: DrawDefinition;
     positioningReports?: StagePositioningReport[];
     structureId?: string;
+    positioningConflicts?: PositioningConflict[];
   } =
     (processExisting && processExistingDrawDefinition({ ...params, ...setUpResult, eventQualifyingEntries })) ||
     generateNewDrawDefinition({ ...params, ...setUpResult, entries });
   if (genResult.error) return decorateResult({ result: genResult, stack });
 
   if (genResult.positioningReports?.length) positioningReports.push(...(genResult.positioningReports ?? []));
-  // positioning's residual conflicts are counts (`automatedPositioning`'s result), never an array, so none reach here
+  if (genResult.positioningConflicts?.length) conflicts.push(...genResult.positioningConflicts);
 
   drawDefinition = genResult.drawDefinition;
   structureId = genResult.structureId;

@@ -129,13 +129,18 @@ named formats.
   drawDefinition: DrawDefinition;     // The fully generated draw
   structureId: string;                // Main structure ID
   existingDrawDefinition: boolean;    // true if draw already existed
-  qualifyingConflicts?: any[];        // Conflicts during qualifying generation
+  qualifyingConflicts?: PositioningConflict[]; // Residual conflicts positioning each qualifying structure
   positioningReports?: any[];         // Details of automated positioning decisions
-  conflicts?: any[];                  // General generation conflicts
+  conflicts?: PositioningConflict[];  // Residual conflicts positioning the MAIN structure
   warnings?: ResultWarning[];         // ENTRIES_NOT_PLACED per stage that left entries out (present when any)
   success: boolean;
 }
 ```
+
+`conflicts` and `qualifyingConflicts` report what automated positioning could not repair (an avoidance policy that
+could not keep every pairing apart): one `PositioningConflict` per structure and kind with a non-zero count,
+`{ conflictType: 'unseededConflicts' | 'qualifierConflicts', conflictsCount, structureId, stage, stageSequence }`. Both
+are empty arrays when positioning left no conflicts. Before 8.0.0 both were always empty.
 
 `warnings` is present when generation left entries out because their stage was full: generating from the event's
 entries (or, when qualifying is added to an existing draw without `drawEntries`, from the event's `QUALIFYING`
