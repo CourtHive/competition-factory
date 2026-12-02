@@ -13,15 +13,8 @@
 export const POSITIONAL_GOVERNOR_FUNCTIONS = {
   /** already exported from the standalone `availability` namespace; leave the engines at 8.0.0 */
   availability: ['calculateCapacityStats', 'courtKey', 'formatConflicts', 'getHighestSeverity', 'resolveStatus'],
-  /** `tools.formats` (the `formats` package); the score governor holds copies of `parse` / `stringify` */
-  formats: [
-    'aggregateDeciderSetNumber',
-    'finalSetGoverns',
-    'parse',
-    'parseMatchUpFormat',
-    'stringify',
-    'stringifyMatchUpFormat',
-  ],
+  /** `tools.formats` (the `formats` package): the score governor's copies of `parse` / `stringify` */
+  formats: ['parseMatchUpFormat', 'stringifyMatchUpFormat'],
   /** `tools.scoring` (the `scoring` package) */
   scoring: [
     'addPoint',

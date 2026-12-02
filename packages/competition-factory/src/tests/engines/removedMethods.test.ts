@@ -127,6 +127,9 @@ const retiredScoreMethods = [
   'validateMatchUp',
 ] as const;
 
+// the rest of the retired matchUpFormat governor: positional functions, on tools.formats alone
+const retiredFormatMethods = ['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const;
+
 const retiredMatchUpMethods = [
   'calculateMatchUpMargin',
   'getMatchUpRatingDelta',
@@ -188,6 +191,7 @@ const retiredGovernorMethods = [
   'isAggregateFormat',
   'isValid',
   'validateMatchUpFormat',
+  ...retiredFormatMethods,
   ...retiredDrawMethods,
   ...retiredAvailabilityMethods,
   ...retiredScoreMethods,
@@ -251,12 +255,29 @@ describe('the sync engine', () => {
     }
   });
 
-  it('removes the format governor placements and keeps the shared engine validator', () => {
-    for (const method of ['isAggregateFormat', 'isValid', 'validateMatchUpFormat']) {
-      expect(governors.matchUpFormatGovernor).not.toHaveProperty(method);
+  it('retires the format governor and keeps the shared engine validator', () => {
+    expect(governors).not.toHaveProperty('matchUpFormatGovernor');
+    for (const receiver of [governors.scoreGovernor, governors.scoreGovernor.query]) {
+      expect(receiver).not.toHaveProperty('isValidMatchUpFormat');
     }
-    const params = { matchUpFormat: 'SET3-S:6/TB7' };
-    expect(tournamentEngine.isValidMatchUpFormat(params)).toBe(true);
+    for (const method of ['isAggregateFormat', 'validateMatchUpFormat', ...retiredFormatMethods]) {
+      expect(typeof tools.formats[method]).toBe('function');
+    }
+    expect(tools.formats).not.toHaveProperty('isValid');
+    for (const receiver of [governors.matchUpGovernor, governors.queryGovernor, tools.formats]) {
+      expect(receiver.isValidMatchUpFormat).toBe(tools.formats.isValidMatchUpFormat);
+    }
+    expect(tournamentEngine.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toBe(true);
+    expect(tournamentEngine.isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toBe(false);
+    expect(matchUpEngine.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toBe(true);
+    expect(matchUpEngine.isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toBe(false);
+  });
+
+  it.each(retiredFormatMethods)('refuses the positional %s, which stays callable on tools.formats', (method) => {
+    const { unchanged } = loaded();
+    expect(tournamentEngine[method]('SET3-S:6/TB7')).toMatchObject(removal(method));
+    expect(unchanged()).toBe(true);
+    expect(tools.formats.stringify(tools.formats.parse('SET3-S:6/TB7'))).toBe('SET3-S:6/TB7');
   });
 
   it.each(retiredAvailabilityMethods)(
@@ -418,6 +439,19 @@ describe('the async engine', () => {
       }
     },
   );
+
+  it('keeps isValidMatchUpFormat on the async engine', async () => {
+    setStateProvider(asyncGlobalState);
+    try {
+      await asyncGlobalState.runWithInstanceState(async () => {
+        asyncEngine.importMethods(governors, true, 1);
+        expect(await asyncEngine.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' })).toBe(true);
+        expect(await asyncEngine.isValidMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7' })).toBe(false);
+      });
+    } finally {
+      setStateProvider(syncGlobalState);
+    }
+  });
 });
 
 describe('globalState and tools', () => {

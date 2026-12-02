@@ -12,6 +12,18 @@
 
 <!-- end generated governor table -->
 
+#### matchUpFormatGovernor
+
+`matchUpFormatGovernor` and its root alias `matchUpFormatCode` are retired in 8.0.0: replace `matchUpFormatGovernor.` and `matchUpFormatCode.` with `tools.formats.`. Engine calls to the positional functions `aggregateDeciderSetNumber`, `finalSetGoverns`, `parse` and `stringify` return `ERR_METHOD_REMOVED`. `isValidMatchUpFormat` stays an engine method.
+
+| Old call                                          | Replacement                               | Notes                                                                                                                          |
+| ------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `matchUpFormatGovernor.aggregateDeciderSetNumber` | `tools.formats.aggregateDeciderSetNumber` | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
+| `matchUpFormatGovernor.finalSetGoverns`           | `tools.formats.finalSetGoverns`           | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
+| `matchUpFormatGovernor.isValidMatchUpFormat`      | `tools.formats.isValidMatchUpFormat`      | The same params object. The engine method stays: `matchUpGovernor` and `queryGovernor` keep the name. The governor is retired. |
+| `matchUpFormatGovernor.parse`                     | `tools.formats.parse`                     | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
+| `matchUpFormatGovernor.stringify`                 | `tools.formats.stringify`                 | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
+
 In [#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/94b8df8ddcd2ab321e960fbc04be53894e087786) the format governor's `isAggregateFormat`, `isValid` and `validateMatchUpFormat` placements have retired. Use the matching `tools.formats` functions, spelling the former `isValid` alias as `isValidMatchUpFormat`. Callers using the `matchUpFormatCode.isValidMatchUpFormat` alias can switch to `tools.formats.isValidMatchUpFormat` with the same arguments.
 
 <!-- part: scoreGovernor -->
@@ -37,6 +49,8 @@ In [#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/94
 | `scoreGovernor.validateSetScore`         | `tools.scoring.validateSetScore`         | Positional arguments: call it directly, not through an engine.                                        |
 
 <!-- end generated governor table -->
+
+`scoreGovernor.isValidMatchUpFormat` is retired in 8.0.0. Use `tools.formats.isValidMatchUpFormat` with the same params object. The engine method stays: `matchUpGovernor` and `queryGovernor` keep the name, and the standalone `matchUpEngine` keeps it too.
 
 The following score-governor routes ([#6768](https://github.com/CourtHive/competition-factory/pull/6768/commits/fcf9bbab3d28fb45ec05a646242b673da63470e0)) are retired in 8.0.0. Their former engine calls return `ERR_METHOD_REMOVED`.
 
