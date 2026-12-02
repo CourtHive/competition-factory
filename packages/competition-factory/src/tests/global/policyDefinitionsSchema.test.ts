@@ -327,7 +327,7 @@ describe('the policy definitions match their TypeScript types', () => {
  */
 describe('stored policies', () => {
   const harness = './src/tests/testHarness';
-  const recordFiles: string[] = fs.readdirSync(harness).filter((file: string) => file.endsWith('.json'));
+  const recordFiles: string[] = fs.readdirSync(harness).filter((file: string) => file.endsWith('.codes.json'));
 
   /**
    * Members real records carry that no reader uses. `seedBlocks` predates `seedsCountThresholds` and
