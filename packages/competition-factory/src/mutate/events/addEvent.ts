@@ -36,10 +36,10 @@ type AddEventArgs = {
   event: Partial<Event> & { tieFormatName?: string };
 };
 export function addEvent({ suppressNotifications, tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
-  context?: { [key: string]: any };
+  context?: Record<string, unknown>;
   error?: ErrorType;
   event?: Event;
-  info?: any;
+  info?: unknown;
 } {
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT_ATTR]);
   if (paramsCheck.error) return paramsCheck;

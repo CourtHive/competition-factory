@@ -8,9 +8,10 @@ import { COMPETITIVE, DECISIVE, RETIRED, ROUTINE, WALKOVER } from '@Constants/st
 import { DEFAULTED, WALKOVER as WALKOVER_STATUS } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_COMPETITIVE_BANDS } from '@Constants/policyConstants';
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
-import { SUCCESS } from '@Constants/resultConstants';
+import type { CompetitiveBandsPolicy } from '@Types/policyShapes';
 import type { Tournament } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { SUCCESS } from '@Constants/resultConstants';
 
 type GetMatchUpsStatsArgs = {
   profileBands?: { [band: string]: number };
@@ -30,7 +31,7 @@ export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: G
   const bandProfiles =
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- falsy profileBands fall back to the next source too
     profileBands ||
-    policy?.profileBands ||
+    (policy as CompetitiveBandsPolicy | undefined)?.profileBands || // false reads as no policy
     POLICY_COMPETITIVE_BANDS_DEFAULT[POLICY_TYPE_COMPETITIVE_BANDS].profileBands;
 
   const relevantMatchUps = matchUps.filter(({ winningSide }) => winningSide);

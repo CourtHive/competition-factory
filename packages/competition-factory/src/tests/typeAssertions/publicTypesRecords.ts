@@ -3,13 +3,13 @@ import type { CreateTournamentRecordResult } from '@Generators/tournamentRecords
 import type { ReportCell, ReportContext, ReportParameters, ReportResult } from '@Types/reportTypes';
 import type { DerivedDrawInfo, DerivedEventInfo } from '@Query/participants/getParticipantEntries';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
+import type { Participant, TimeItem, Tournament } from '@Types/tournamentTypes';
 import type { ComplianceItem, ProposalChange } from '@Types/sanctioningTypes';
 import type { ConflictEvaluationInputs } from '@Types/officiatingTypes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { ScaleType } from '@Query/participant/getScaleValues';
 import type { DevContextType } from '@Global/state/globalState';
 import type { RankingListAward } from '@Types/rankingTypes';
-import type { Tournament } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type {
   AddressProps,
@@ -86,4 +86,22 @@ export type RecordModelTypes = [
   Assert<Equal<IsAny<RankingListAward['points']>, false>>,
   Assert<Equal<RankingListAward[string], unknown>>,
   Assert<Equal<IsAny<ScaleType['scaleValue']>, false>>,
+];
+
+// 8.0.0: results whose keys were `any`
+export type RecordResultKeys = [
+  Assert<Equal<IsAny<NonNullable<Result<'addEvent'>['info']>>, false>>,
+  Assert<Equal<IsAny<NonNullable<Result<'createGroupParticipant'>['info']>>, false>>,
+  Assert<Equal<NonNullable<Result<'getTimeItem'>['previousItems']>, TimeItem[]>>,
+  Assert<Equal<NonNullable<Result<'copyTournamentRecord'>['tournamentRecord']>, Tournament>>,
+  Assert<
+    Equal<
+      NonNullable<
+        Extract<Result<'createTeamsFromParticipantAttributes'>, { newParticipants: unknown }>['newParticipants']
+      >,
+      Participant[]
+    >
+  >,
+  Assert<Equal<IsAny<NonNullable<Result<'findPolicy'>['policy']>>, false>>,
+  Assert<Equal<IsAny<Result<'findParticipant'>['stack']>, false>>,
 ];

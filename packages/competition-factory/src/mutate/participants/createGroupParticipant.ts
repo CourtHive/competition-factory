@@ -34,7 +34,7 @@ export function createGroupParticipant({
   participantId?: string;
   success?: boolean;
   error?: ErrorType;
-  info?: any;
+  info?: unknown;
 } {
   const paramsCheck = requireParams({ tournamentRecord }, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;
