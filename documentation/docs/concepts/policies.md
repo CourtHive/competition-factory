@@ -53,7 +53,7 @@ Mutation-time policies: `MATCHUP_ACTIONS`, `POSITION_ACTIONS`, `AVOIDANCE`, `SEE
 `RANKING_POINTS` and other display-only policies (`ROUND_NAMING`, `DISPLAY`, `PRIVACY`, `PRINT`) are read at query time and don't drive mutations. They can be served via the in-process `policyRegistry`:
 
 ```js
-import { policyRegistry, scaleEngine } from 'tods-competition-factory';
+import { policyRegistry, scaleEngine } from 'competition-factory';
 
 // Consumer registers — usually at boot from a GET /policies/catalog response
 policyRegistry.register({

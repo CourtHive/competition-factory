@@ -65,7 +65,7 @@ tournamentEngine.dryRun([
 `registerPreviewMethod(engine, liveMethod, privateImplementation)` associates a method supplied to `importMethods` with the code that models it in preview. Register the raw function you import. Both its identity and the engine matter. Replacing a function under the same method name requires a new registration.
 
 ```ts
-import { registerPreviewMethod, tournamentEngine } from 'tods-competition-factory';
+import { registerPreviewMethod, tournamentEngine } from 'competition-factory';
 
 const rename = (name: string) => [{ method: 'setTournamentName', params: { tournamentName: name } }];
 const renameForLeague = ({ name }: { name: string }) => tournamentEngine.executionQueue(rename(name));

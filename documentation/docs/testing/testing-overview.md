@@ -13,7 +13,7 @@ The **[mocksEngine](./mocks-engine-overview.md)** is the primary tool for genera
 **Quick Start:**
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32 }],
@@ -40,7 +40,7 @@ The **[factory-server](./factory-server.md)** provides a lightweight test server
 Test individual factory methods in isolation:
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 test('can add participant to tournament', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord();

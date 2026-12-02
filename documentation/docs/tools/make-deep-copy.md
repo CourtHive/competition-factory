@@ -5,7 +5,7 @@ title: makeDeepCopy
 Makes a deep copy of a JSON object; used internally by default to ensure that objects returns by factory query methods are immutable.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.makeDeepCopy(element, convertExtensions, internalUse);
 ```
@@ -29,7 +29,7 @@ This is useful for inContext representations of elements such as participants wh
 In server environments where it is desireable for objects originating in back end storage (such as Mongo) to be modified directly, it is possible to disable `makeDeepCopy` several ways:
 
 ```js
-import { globalState } from 'tods-competition-factory';
+import { globalState } from 'competition-factory';
 const { setDeepCopy } = globalState;
 
 engine.setState(tournamentRecord, false, deepCopyOptions);

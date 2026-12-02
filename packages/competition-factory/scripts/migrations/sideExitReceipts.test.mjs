@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { matchUpGovernor } from 'tods-competition-factory/governors';
+import { matchUpGovernor } from 'competition-factory/governors';
 import { migrateFile } from './migrateSideExitReceipts.mjs';
 import { migrateRecord } from './sideExitReceipts.mjs';
 

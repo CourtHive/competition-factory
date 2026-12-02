@@ -145,7 +145,7 @@ Per-day, no times, in v1 — matching the reference collection UX. Time-of-day w
 A pure function (no engine, no persistence) mapping a person's availability to the scheduler's existing negative vocabulary, windowed to a tournament's scheduled dates:
 
 ```ts
-import { translateAvailabilityToPersonRequests } from 'tods-competition-factory';
+import { translateAvailabilityToPersonRequests } from 'competition-factory';
 
 const { requests, ifNeededDates } = translateAvailabilityToPersonRequests({
   availability, // AvailabilityPayload

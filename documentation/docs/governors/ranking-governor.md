@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { rankingGovernor } from 'tods-competition-factory';
+import { rankingGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools

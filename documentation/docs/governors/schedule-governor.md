@@ -11,7 +11,7 @@ Some methods on this page are candidates for removal from production engine expo
 The **Schedule Governor** provides methods for assigning dates, times, venues, and courts to tournament matchUps. It supports manual assignment, automated scheduling, and hybrid approaches for tournaments ranging from simple club events to complex multi-day professional circuits.
 
 ```js
-import { scheduleGovernor } from 'tods-competition-factory';
+import { scheduleGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -863,7 +863,7 @@ engine.clearMatchUpSchedule({
 **Clear Specific Attributes**:
 
 ```js
-import { timeItemConstants } from 'tods-competition-factory';
+import { timeItemConstants } from 'competition-factory';
 
 // clears the time and keeps the date
 engine.clearMatchUpSchedule({
@@ -923,7 +923,7 @@ engine.clearScheduledMatchUps({
 **Skip Completed MatchUps**:
 
 ```js
-import { matchUpStatusConstants } from 'tods-competition-factory';
+import { matchUpStatusConstants } from 'competition-factory';
 
 engine.clearScheduledMatchUps({
   scheduledDates: ['2024-06-15'],

@@ -576,7 +576,7 @@ export interface ValidationResult {
 /**
  * Internal format structure (from matchUpFormatCode.parse)
  *
- * Matches the full ParsedFormat from tods-competition-factory grammar:
+ * Matches the full ParsedFormat from competition-factory grammar:
  * SET3-S:6/TB7, SET7XA-S:T10P, HAL2A-S:T45, SET3-S:TB11@RALLY, SET5-S:5-G:3C, etc.
  */
 export interface FormatStructure {

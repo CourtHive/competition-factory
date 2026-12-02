@@ -31,7 +31,7 @@ Open the browser console (F12 or Cmd+Option+I) while running TMX:
 console.log(Object.keys(dev));
 
 dev.tournamentEngine; // the engine holding the loaded tournament
-dev.factory; // the whole tods-competition-factory package: competitionEngine, mocksGovernor, tools, …
+dev.factory; // the whole competition-factory package: competitionEngine, mocksGovernor, tools, …
 dev.getTournament(); // a copy of the loaded tournament record
 dev.context({ params: true, result: true }); // log factory calls (see Method Logging)
 dev.modifyTournament([{ method, params }]); // run mutations the way the UI does

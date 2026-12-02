@@ -1,5 +1,5 @@
-import { matchUpStatusConstants, homeParticipantConstants } from 'tods-competition-factory/constants';
-import type { HomeParticipantBasis } from 'tods-competition-factory/constants';
+import { matchUpStatusConstants, homeParticipantConstants } from 'competition-factory/constants';
+import type { HomeParticipantBasis } from 'competition-factory/constants';
 
 const completed: 'COMPLETED' = matchUpStatusConstants.COMPLETED;
 const basis: HomeParticipantBasis = homeParticipantConstants.EXPLICIT;

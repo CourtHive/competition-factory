@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -50,7 +50,7 @@ engine.addDrawDefinitionTimeItem({
 
 ## addFinishingRounds
 
-Use [`addFinishingRounds` from `tods-competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
+Use [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
 
 ---
 
@@ -960,7 +960,7 @@ const isAdHoc = engine.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> 
 Also callable directly, which is how the factory's own generators use it:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 drawsGovernor.isAdHocType(drawType); // a bare string is accepted too
 ```
 

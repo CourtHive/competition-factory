@@ -45,7 +45,7 @@ The **Progression Policy** (`POLICY_TYPE_PROGRESSION`) controls automated behavi
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_PROGRESSION_DEFAULT } = fixtures.policies;
 
 // Defaults:
@@ -120,7 +120,7 @@ which turns exit propagation on:
 
 ```js
 import { TEMPLATE_PROGRESSION_USTA, TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 tournamentEngine.attachPolicies({
   policyDefinitions: { ...TEMPLATE_SCORING_USTA, ...TEMPLATE_PROGRESSION_USTA },
@@ -241,7 +241,7 @@ tournamentEngine.attachPolicies({
 ### ITF Event With BYE Propagation
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_PROGRESSION } = policyConstants;
 
 // ITF rules: first-round walkovers don't award ranking points

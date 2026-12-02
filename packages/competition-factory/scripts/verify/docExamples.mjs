@@ -228,7 +228,7 @@ try {
       throw new Error(`${example.page}: expected exactly one selected fence, got ${fences.length}`);
     example.code = `${example.setup ?? ''}\n${fences[0]}\n${example.check}`;
     const body = example.code
-      .replaceAll("from 'tods-competition-factory'", `from ${JSON.stringify(packageTypes)}`)
+      .replaceAll("from 'competition-factory'", `from ${JSON.stringify(packageTypes)}`)
       .replaceAll(`from '${CATALOGUE}'`, `from ${JSON.stringify(join(catalogueRoot, 'index.mjs'))}`);
     const file = join(workdir, `example-${index}.ts`);
     const imports = `import { scoreGovernor, tournamentEngine, mocksEngine, tournamentGovernor, matchUpGovernor, scaleEngine, fixtures, tools } from ${JSON.stringify(packageTypes)};\n`;

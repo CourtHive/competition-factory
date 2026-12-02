@@ -38,8 +38,8 @@ The governor architecture provides:
 - Execute governor methods against managed state
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
-import { scheduleGovernor, publishingGovernor } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { scheduleGovernor, publishingGovernor } from 'competition-factory';
 
 // Engine approach (stateful, convenient)
 tournamentEngine.setState(tournamentRecord);
@@ -370,7 +370,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps();
 
 ```js
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
@@ -449,7 +449,7 @@ if (result.error) {
 Many governor methods trigger subscription notifications:
 
 ```js
-import { topicConstants } from 'tods-competition-factory';
+import { topicConstants } from 'competition-factory';
 
 tournamentEngine.devContext({
   subscriptions: {
@@ -472,11 +472,11 @@ tournamentEngine.devContext({
 ### Import All Governors
 
 This reads every governor. Use it for a full engine; anything narrower should import governors by name,
-or read them off the `tods-competition-factory/governors` subpath imported with `import * as`
+or read them off the `competition-factory/governors` subpath imported with `import * as`
 (see [Bundle Size](/docs/engines/custom-engines#bundle-size)).
 
 ```js
-import { governors } from 'tods-competition-factory';
+import { governors } from 'competition-factory';
 
 const {
   competitionGovernor,
@@ -503,13 +503,13 @@ const {
 ### Import Individual Governors
 
 ```js
-import { scheduleGovernor, publishingGovernor, matchUpGovernor } from 'tods-competition-factory';
+import { scheduleGovernor, publishingGovernor, matchUpGovernor } from 'competition-factory';
 ```
 
 ### Use in Custom Engines
 
 ```js
-import { syncEngine, matchUpGovernor, scheduleGovernor, tournamentGovernor } from 'tods-competition-factory';
+import { syncEngine, matchUpGovernor, scheduleGovernor, tournamentGovernor } from 'competition-factory';
 
 // An engine imports the governors it needs; there is no separate engine factory.
 syncEngine.importMethods(tournamentGovernor);
@@ -594,7 +594,7 @@ Engines provide state management and subscriptions. Use them unless you need fin
 
 ```js
 // ✓ GOOD - Use engine for application code
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 tournamentEngine.publishEvent({ eventId });
@@ -606,7 +606,7 @@ Use governors directly when building custom engines or specialized processors:
 
 ```js
 // ✓ GOOD - Use governors for custom processing
-import { publishingGovernor, queryGovernor } from 'tods-competition-factory';
+import { publishingGovernor, queryGovernor } from 'competition-factory';
 
 function customPublisher(tournamentRecord, eventId) {
   const { eventData } = queryGovernor.getEventData({

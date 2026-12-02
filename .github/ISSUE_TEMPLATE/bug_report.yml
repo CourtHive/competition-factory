@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: The `tods-competition-factory` version you are on.
-      placeholder: 6.38.0
+      description: The `competition-factory` version you are on (`tods-competition-factory` for 7.x and earlier).
+      placeholder: 8.0.0
     validations:
       required: true
 

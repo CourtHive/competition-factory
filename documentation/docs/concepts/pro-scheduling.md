@@ -116,7 +116,7 @@ follow-by court is a `courtOrder` per matchUp plus **time modifiers** on its sch
 "not before" start.
 
 ```js
-import { timeItemConstants } from 'tods-competition-factory';
+import { timeItemConstants } from 'competition-factory';
 const { FOLLOWED_BY, NOT_BEFORE } = timeItemConstants;
 
 const centreCourt = { venueId, courtId, scheduledDate: '2024-06-15' };
@@ -170,7 +170,7 @@ This ensures:
 ### Basic Grid Scheduling
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Define grid parameters
 const gridConfig = {

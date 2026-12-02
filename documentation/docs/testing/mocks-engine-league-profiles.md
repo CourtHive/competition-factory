@@ -201,7 +201,7 @@ mocksEngine.generateTournamentRecord({
 ## Complete Example
 
 ```js
-import { participantConstants, tournamentEngine, genderConstants, mocksEngine } from 'tods-competition-factory';
+import { participantConstants, tournamentEngine, genderConstants, mocksEngine } from 'competition-factory';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 
 const { TEAM } = participantConstants;

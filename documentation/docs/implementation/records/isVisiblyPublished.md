@@ -39,7 +39,7 @@ An external publishing integration uses this predicate with a fixed instant.
 Returns `true` if a publishing detail is both published **and** not currently embargoed. Combines the `published` flag check with the embargo expiry check.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 

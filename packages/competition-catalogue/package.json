@@ -1,7 +1,7 @@
 {
   "name": "@courthive/competition-catalogue",
   "version": "0.0.0",
-  "description": "Starting templates for tods-competition-factory: tie formats, policies and competition formats modelled on published sources. Copy one and own it. CourtHive does not maintain them against their sources, and the bodies they are modelled on have not endorsed them.",
+  "description": "Starting templates for competition-factory: tie formats, policies and competition formats modelled on published sources. Copy one and own it. CourtHive does not maintain them against their sources, and the bodies they are modelled on have not endorsed them.",
   "keywords": [
     "TODS",
     "CODES",

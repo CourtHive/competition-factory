@@ -112,7 +112,7 @@ The factory holds the generic policy. The organisation policies below are publis
 Basic 3-tier policy for any sport. Draw sizes 8-128, qualifying at Level 2+, prize money floors at Level 2+.
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_SANCTIONING_GENERIC } = fixtures.policies;
 ```

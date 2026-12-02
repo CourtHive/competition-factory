@@ -37,11 +37,11 @@ fixture more than +15 % past its size at the last release, and that anchor moves
 
 ## Project Overview
 
-`tods-competition-factory` is the shared business-logic engine for the CourtHive ecosystem. It is published as an npm package with no runtime dependencies and is consumed by TMX (client PWA), competition-factory-server (NestJS backend), courthive-components, scoring-visualizations, and epixodic.
+`competition-factory` is the shared business-logic engine for the CourtHive ecosystem. It is published as an npm package with no runtime dependencies and is consumed by TMX (client PWA), competition-factory-server (NestJS backend), courthive-components, scoring-visualizations, and epixodic.
 
 ## Repository Layout
 
-The repository is a pnpm workspace. The package, `tods-competition-factory`, lives in
+The repository is a pnpm workspace. The package, `competition-factory`, lives in
 `packages/competition-factory`: its `src/`, `scripts/`, `corpus/`, configs, `package.json`, `README.md` and
 `CHANGELOG.md`. The root holds the workspace tooling (Husky, lint-staged, commitlint, Prettier, markdownlint), the
 lockfile, the release-please files, `.github/` and `documentation/` (its own install root). The `src/` and `scripts/`

@@ -53,7 +53,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Factory 8.0.0 example
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const resolved = tools.entries.resolveEntryFee(fee);
 ```

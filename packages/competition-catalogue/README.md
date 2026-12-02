@@ -1,6 +1,6 @@
 # @courthive/competition-catalogue
 
-Starting templates for [tods-competition-factory](https://www.npmjs.com/package/tods-competition-factory): tie
+Starting templates for [competition-factory](https://www.npmjs.com/package/competition-factory): tie
 formats, policies and competition formats modelled on published sources, as plain data. Copy one and own it.
 
 **These are templates, not authorities.** Each is modelled on a source such as a governing body's regulations, a
@@ -53,7 +53,7 @@ const competitionFormat = { ratingsPolicy: ratingsPresets.TEMPLATE_RATINGS_ELO_5
 | `provenance`                                       | each entry's provenance by name                                                                                   |
 
 The factory's own defaults (the policies the engine falls back to, and the provider-neutral presets) stay in
-`tods-competition-factory` under `fixtures.policies`, named `POLICY_*`. CourtHive maintains those. A `TEMPLATE_*` name
+`competition-factory` under `fixtures.policies`, named `POLICY_*`. CourtHive maintains those. A `TEMPLATE_*` name
 is always one of this package's templates.
 
 ## Provenance

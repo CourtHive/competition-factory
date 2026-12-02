@@ -1,5 +1,5 @@
-import { asyncEngine, competitionEngineAsync, tournamentEngineAsync } from 'tods-competition-factory';
-import type { AsyncFactoryEngine, AsyncEngineFactory } from 'tods-competition-factory';
+import { asyncEngine, competitionEngineAsync, tournamentEngineAsync } from 'competition-factory';
+import type { AsyncFactoryEngine, AsyncEngineFactory } from 'competition-factory';
 
 const factory: AsyncEngineFactory = asyncEngine;
 const engine: AsyncFactoryEngine = tournamentEngineAsync;

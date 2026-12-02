@@ -212,7 +212,7 @@ engine.resetDrawDefinition({ drawId });
 ## Complete Workflow Example
 
 ```js
-import { tournamentEngine, drawDefinitionConstants } from 'tods-competition-factory';
+import { tournamentEngine, drawDefinitionConstants } from 'competition-factory';
 
 const { SINGLE_ELIMINATION } = drawDefinitionConstants;
 

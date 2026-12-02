@@ -9,7 +9,7 @@ shows as a strike-through with its message, on:
 
 - each method leaving the engines and governors, and each positional governor function moving to `tools` or
   `availability`: on the governor member (`drawsGovernor.addGoesTo`, `drawsGovernor.query.addGoesTo`,
-  `governors.drawsGovernor.addGoesTo` and the `tods-competition-factory/governors` subpath) and on the
+  `governors.drawsGovernor.addGoesTo` and the `competition-factory/governors` subpath) and on the
   `tournamentEngine` / `competitionEngine` method where the engine types it;
 - `utilities`;
 - `getNotices` and the `notices` field of `CallListenerArgs`, `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants`

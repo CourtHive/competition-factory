@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import * as esm from 'tods-competition-factory';
-import * as esmGovernors from 'tods-competition-factory/governors';
+import * as esm from 'competition-factory';
+import * as esmGovernors from 'competition-factory/governors';
 import * as bareEsm from './bareAsyncEngine.mjs';
 
 const require = createRequire(import.meta.url);
-const cjs = require('tods-competition-factory');
-const cjsGovernors = require('tods-competition-factory/governors');
+const cjs = require('competition-factory');
+const cjsGovernors = require('competition-factory/governors');
 const owners = [esmGovernors.availabilityGovernor, cjsGovernors.availabilityGovernor];
 const engines = [esm, cjs, bareEsm, require('./bareAsyncEngine.cjs')];
 const name = 'hhmmToMinutes';

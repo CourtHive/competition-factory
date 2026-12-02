@@ -3,7 +3,7 @@ title: Practice Governor
 ---
 
 ```js
-import { practiceGovernor } from 'tods-competition-factory';
+import { practiceGovernor } from 'competition-factory';
 ```
 
 The **practiceGovernor** manages participant registrations for time windows

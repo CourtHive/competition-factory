@@ -49,7 +49,7 @@
  * Presentation: which panel is open, where focus goes next, which set the operator clicked back into, and text an
  * approach holds while it cannot yet be read as sets (Free Score's half-typed `6-4 re`). A model that owns
  * `otherMenuOpen` is a store, not an engine. courthive-components' score-entry dialog renders this model in all three
- * approaches; it moved here from that package (`tods-competition-factory/score-entry-state`) so a host with no DOM can
+ * approaches; it moved here from that package (`competition-factory/score-entry-state`) so a host with no DOM can
  * hold the same score state.
  */
 

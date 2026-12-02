@@ -229,7 +229,7 @@ This validation is applied in all publishing methods that accept embargo values:
 The `isValidEmbargoDate` utility function is available for pre-validating embargo strings before passing them to publishing methods:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00Z'); // true
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00'); // false
@@ -240,7 +240,7 @@ tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00'); // false
 When a tournament operates in a specific timezone (set via `localTimeZone` on the tournament record), use `toEmbargoUTC` to convert a local wall-clock time to a valid UTC embargo string:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // Convert "8:00 AM Eastern" on June 15 to a UTC embargo string
 const embargo = tools.timeZone.toEmbargoUTC('2024-06-15', '08:00', 'America/New_York');
@@ -272,7 +272,7 @@ Embargoes are evaluated at query time — there is no background process. When c
 A typical tournament workflow using embargoes:
 
 ```js
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 
 // 1. Monday: Publish qualifying draw immediately, embargo main draw until Wednesday 9am
 engine.publishEvent({

@@ -5,7 +5,7 @@ title: Unwrap (engine.q's loud companion)
 `unwrap(result)` turns a factory result envelope into either its success payload or a thrown `FactoryError` subclass. Companion to `engine.q.*`: where `q.*` does **silent** fallback (returns `[]` or `undefined` when a query errors), `unwrap()` makes errors **loud** — lifting the legacy `{ error: { code, message, info? } }` envelope into a typed exception that catch sites can pattern-match via `instanceof`.
 
 ```ts
-import { unwrap } from 'tods-competition-factory';
+import { unwrap } from 'competition-factory';
 
 const { events } = unwrap(tournamentEngine.getEvents());
 // throws InvalidValuesError / MissingTournamentRecordError / ...
@@ -36,7 +36,7 @@ const { event } = unwrap(tournamentEngine.getEvent({ eventId }));
 The thrown error is a `FactoryError` subclass. Catch sites match by class for routing logic and read the rich fields (`code`, `suggestions`, `cause`, `methodName`, `context`) for UX:
 
 ```ts
-import { unwrap, EventNotFoundError, InvalidValuesError } from 'tods-competition-factory';
+import { unwrap, EventNotFoundError, InvalidValuesError } from 'competition-factory';
 
 try {
   const { drawDefinition } = unwrap(tournamentEngine.getEvent({ eventId }));
@@ -59,7 +59,7 @@ See [Factory errors](./factory-errors.md) for the full class hierarchy and the s
 The error-tolerant variant. Useful in render paths where a missing entity should fall back to a safe default rather than blow up:
 
 ```ts
-import { unwrapOr } from 'tods-competition-factory';
+import { unwrapOr } from 'competition-factory';
 
 const { events = [] } = unwrapOr(tournamentEngine.getEvents(), { events: [] });
 // errors silently → returns `{ events: [] }`

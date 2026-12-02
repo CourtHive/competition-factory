@@ -3,7 +3,7 @@ title: Simulation Governor
 ---
 
 ```js
-import { simulationGovernor } from 'tods-competition-factory';
+import { simulationGovernor } from 'competition-factory';
 ```
 
 The **Simulation Governor** holds the methods that play a draw out or set one up: completing a draw's matchUps,

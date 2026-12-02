@@ -21,7 +21,7 @@ that major.
 
 ## Scope
 
-`tods-competition-factory` is a **library with zero runtime dependencies**. It performs no network
+`competition-factory` is a **library with zero runtime dependencies**. It performs no network
 I/O, opens no sockets, reads no filesystem, and holds no credentials — it transforms tournament
 records it is handed. That shape rules out whole vulnerability classes, and it means the realistic
 issues are these:

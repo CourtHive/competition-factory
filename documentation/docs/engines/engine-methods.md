@@ -10,7 +10,7 @@ Their argument and result types reuse the generated method signatures. An unreso
 returns `Promise<unknown>` rather than `any`, so a missing `await` remains visible to type-aware linting.
 
 ```ts
-import { tournamentEngineAsync } from 'tods-competition-factory';
+import { tournamentEngineAsync } from 'competition-factory';
 
 // Setup and state snapshots are synchronous.
 tournamentEngineAsync.setState(tournamentRecord);
@@ -36,7 +36,7 @@ request context, as in [Custom Engines](./custom-engines.md). Handle initializat
 importing methods:
 
 ```ts
-import { asyncEngine, governors } from 'tods-competition-factory';
+import { asyncEngine, governors } from 'competition-factory';
 
 const engine = asyncEngine();
 if (!('importMethods' in engine)) {

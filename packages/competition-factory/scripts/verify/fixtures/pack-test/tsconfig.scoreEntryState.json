@@ -1,5 +1,5 @@
 {
-  // `tods-competition-factory/score-entry-state` under Node's own resolution (nodenext), both formats, with no DOM
+  // `competition-factory/score-entry-state` under Node's own resolution (nodenext), both formats, with no DOM
   // lib: a declaration that reached a DOM type or the root's types would fail here.
   "compilerOptions": {
     "target": "ES2022",

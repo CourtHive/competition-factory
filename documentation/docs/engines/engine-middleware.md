@@ -21,7 +21,7 @@ Middleware resolves complex objects from simple identifiers:
 ### Resolving Events from Draw IDs
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -57,7 +57,7 @@ When multiple tournaments are loaded, middleware requires tournament identificat
 ### Explicit Tournament ID
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 // Load multiple tournaments
 await competitionEngine.setState([tournament1, tournament2, tournament3]);
@@ -75,7 +75,7 @@ Avoid repeating `tournamentId` by setting an active tournament:
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
 ```js
-import { tournamentEngine, globalState } from 'tods-competition-factory';
+import { tournamentEngine, globalState } from 'competition-factory';
 
 // Method 1: Via globalState
 globalState.setTournamentId('tournament-1');
@@ -97,7 +97,7 @@ When only one tournament is in state, middleware automatically uses it:
 **API Reference:** [getEvents](/docs/governors/query-governor#getevents)
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Load single tournament
 tournamentEngine.setState(singleTournament);
