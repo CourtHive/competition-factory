@@ -10,16 +10,17 @@ import { setClock } from '@Tools/clock';
 
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
-import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { WALKOVER } from '@Constants/matchUpStatusConstants';
-import { SINGLES, TEAM } from '@Constants/eventConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import tournamentEngine from '@Engines/syncEngine';
-// constants and types
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it } from 'vitest';
 import { setRandomSource } from '@Tools/prng';
+
+// constants and types
+import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { WALKOVER } from '@Constants/matchUpStatusConstants';
+import { SINGLES, TEAM } from '@Constants/eventConstants';
 
 const { COLLEGE_DEFAULT } = tieFormatConstants;
 const drawId = 'external-cost';
