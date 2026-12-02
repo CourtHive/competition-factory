@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const NOW = new Date('2025-06-15T12:00:00Z').getTime();
 const FUTURE_EMBARGO = '2025-06-20T12:00:00Z';
 const PAST_EMBARGO = '2025-06-10T12:00:00Z';
+const AS_OF = new Date(NOW);
 
 describe('getTournamentPublishStatus', () => {
   it('returns empty object when nothing has been published', () => {
@@ -52,23 +53,23 @@ describe('isEmbargoed', () => {
   });
 
   it('returns false when detail is undefined', () => {
-    expect(isEmbargoed()).toBe(false);
+    expect(isEmbargoed(undefined, AS_OF)).toBe(false);
   });
 
   it('returns false when detail has no embargo', () => {
-    expect(isEmbargoed({ published: true })).toBe(false);
+    expect(isEmbargoed({ published: true }, AS_OF)).toBe(false);
   });
 
   it('returns true when embargo is in the future', () => {
-    expect(isEmbargoed({ published: true, embargo: FUTURE_EMBARGO })).toBe(true);
+    expect(isEmbargoed({ published: true, embargo: FUTURE_EMBARGO }, AS_OF)).toBe(true);
   });
 
   it('returns false when embargo is in the past', () => {
-    expect(isEmbargoed({ published: true, embargo: PAST_EMBARGO })).toBe(false);
+    expect(isEmbargoed({ published: true, embargo: PAST_EMBARGO }, AS_OF)).toBe(false);
   });
 
   it('returns false when embargo is an invalid date string', () => {
-    expect(isEmbargoed({ published: true, embargo: 'not-a-date' })).toBe(false);
+    expect(isEmbargoed({ published: true, embargo: 'not-a-date' }, AS_OF)).toBe(false);
   });
 });
 
@@ -83,22 +84,22 @@ describe('isVisiblyPublished', () => {
   });
 
   it('returns false when detail is undefined', () => {
-    expect(isVisiblyPublished()).toBe(false);
+    expect(isVisiblyPublished(undefined, AS_OF)).toBe(false);
   });
 
   it('returns false when not published', () => {
-    expect(isVisiblyPublished({ published: false })).toBe(false);
+    expect(isVisiblyPublished({ published: false }, AS_OF)).toBe(false);
   });
 
   it('returns true when published with no embargo', () => {
-    expect(isVisiblyPublished({ published: true })).toBe(true);
+    expect(isVisiblyPublished({ published: true }, AS_OF)).toBe(true);
   });
 
   it('returns false when published with future embargo', () => {
-    expect(isVisiblyPublished({ published: true, embargo: FUTURE_EMBARGO })).toBe(false);
+    expect(isVisiblyPublished({ published: true, embargo: FUTURE_EMBARGO }, AS_OF)).toBe(false);
   });
 
   it('returns true when published with past embargo', () => {
-    expect(isVisiblyPublished({ published: true, embargo: PAST_EMBARGO })).toBe(true);
+    expect(isVisiblyPublished({ published: true, embargo: PAST_EMBARGO }, AS_OF)).toBe(true);
   });
 });
