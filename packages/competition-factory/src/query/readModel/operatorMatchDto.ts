@@ -1,3 +1,4 @@
+import { timeZoneFromVenues } from '@Query/tournaments/getTournamentTimeZone';
 import { recordedStatusCode } from '../../scoreEntryState/statusCodes';
 import { resultEntryContext } from '@Query/matchUp/resultEntryContext';
 
@@ -6,6 +7,7 @@ import type { MatchUpAction } from '@Query/drawDefinition/positionActions/action
 import { INVALID_VALUES, NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE, SCORE } from '@Constants/matchUpActionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { Venue } from '@Types/tournamentTypes';
 
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
@@ -16,6 +18,7 @@ export function operatorMatchDto(
   match: HydratedMatchUp | undefined,
   actions: MatchUpAction[],
   drawMatches: HydratedMatchUp[],
+  venues: Venue[] | undefined,
 ) {
   if (audience !== 'recorder' && audience !== 'director') return { error: INVALID_VALUES };
   if (
@@ -25,6 +28,8 @@ export function operatorMatchDto(
     !['SINGLES', 'DOUBLES'].includes(match.matchUpType ?? '')
   )
     return { error: NOT_IMPLEMENTED };
+  const venueId = match.schedule?.venueId;
+  const venue = venueId && venues?.find((item) => item.venueId === venueId);
   const scoreAction = actions.find((action) => action.type === SCORE);
   let resultIntent: 'correct-result' | 'record-initial-result' | undefined;
   if (scoreAction) resultIntent = resultEntryContext(match).requiresReview ? 'correct-result' : 'record-initial-result';
@@ -33,6 +38,7 @@ export function operatorMatchDto(
   return {
     operatorMatch: {
       audience,
+      venueTimeZone: venue ? timeZoneFromVenues([venue]).timeZone : undefined,
       matchUpId: text(match.matchUpId),
       matchUpFormat: text(match.matchUpFormat),
       matchUpStatus: text(match.matchUpStatus),
