@@ -111,7 +111,7 @@ export interface BuildFromSourcesResult {
    * Empty when nothing needed repair. Never silent: a caller that would rather refuse than repair
    * can inspect this and decide.
    */
-  inferredLinks: { drawId?: string; inferred: InferredLink[]; issues: string[] }[];
+  inferredLinks: { drawId?: string; inferred: InferredLink[]; incomplete?: true; issues: string[] }[];
   /**
    * matchUps that named a structure the draw does not contain. Empty in the ordinary case. Reported
    * rather than dropped: a shorter draw with no complaint is the hardest loss to notice.
@@ -1073,10 +1073,10 @@ export function repairDrawLinks(record: Partial<Tournament>): BuildFromSourcesRe
   const report: BuildFromSourcesResult['inferredLinks'] = [];
   for (const event of record?.events ?? []) {
     for (const drawDefinition of event?.drawDefinitions ?? []) {
-      const { links, inferred, alreadyLinked, issues } = inferDrawLinks({ drawDefinition });
-      if (alreadyLinked || !links.length) continue;
-      drawDefinition.links = [...(drawDefinition.links ?? []), ...links];
-      report.push({ drawId: drawDefinition.drawId, inferred, issues });
+      const { links, inferred, alreadyLinked, incomplete, issues } = inferDrawLinks({ drawDefinition });
+      if (alreadyLinked) continue;
+      if (links.length) drawDefinition.links = [...(drawDefinition.links ?? []), ...links];
+      report.push({ drawId: drawDefinition.drawId, inferred, issues, ...(incomplete && { incomplete }) });
     }
   }
   return report;

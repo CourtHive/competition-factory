@@ -2,6 +2,7 @@
 
 ### Types and schema
 
+- **Pending qualifying links reserve a known number of places.** (#6800) A pending `POSITION` link carries `source.roundNumber: 0`, a non-negative integer `source.qualifyingPositions`, and `target.feedProfile: 'DRAW'`. Before validating older draws, run `migrateTournamentRecord` to clear redundant empty fields. Inspect `DRAW_SHAPE_CONFLICT` warnings for data requiring review. When import cannot recover a position link, `buildFromSources` returns the draw with an `inferredLinks` entry marked `incomplete: true`; its issues identify the omitted link.
 - **Parsed set formats use `SetFormat`.** (#6731) TypeScript callers that assign to `setFormat` or `finalSetFormat` must use the declared field types. For example, pass a number for `tiebreakAt`.
 - **`Structure` and `DrawLink` become hard unions.** Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. `tournament.schema.json` gains the matching `oneOf`/`if`.
 - **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold: the report is `TallyReportEntry[]`, `conflicts` is `{ qualifierConflicts?, unseededConflicts? }` (counts), and `lineUps` is `LineUp[]`, one `TeamCompetitor[]` per side. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/c17d104f7a0ad543064aad941fc7c2edb58eb517).
