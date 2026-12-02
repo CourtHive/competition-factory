@@ -43,6 +43,9 @@ const ISOLATED_FILES = [
   // asserts a bare engine reports METHOD_NOT_FOUND for a governor method: any file in a shared worker that registers a
   // governor installs the method-name table for the whole worker
   'src/tests/engines/methodNotLoadedBare.test.ts',
+  // asserts what engines answer for a method they do not carry: in a shared worker another file's tournamentEngine has
+  // already imported every governor into the shared sync provider, and the ask and async engines' state is not fresh
+  'src/tests/engines/methodNotLoaded.test.ts',
   // asserts the async provider's process-wide count of implicit-context warnings ("1 so far")
   'src/tests/engines/asyncGlobalStateIsolation.test.ts',
   // installs every GLOBAL notice subscription; those registrations survive the public per-file reset and
