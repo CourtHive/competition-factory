@@ -1,6 +1,5 @@
 import { kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
-import { writeRatingBatch } from './addDynamicRatings';
 import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleItem';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
@@ -9,15 +8,17 @@ import { getRatingConvertedToELO } from '@Helpers/ratings/eloConversions';
 import { ratedResultOf, RatedResult } from '@Query/scales/ratedResult';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
+import { writeRatingBatch } from './addDynamicRatings';
 import { findStructure } from '@Acquire/findStructure';
 import { plainRecord } from '@Tools/plainRecord';
 import { findPolicy } from '@Acquire/findPolicy';
 
 // constants, fixtures and types
+import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ARRAY, ERROR, OF_TYPE, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
-import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_RATINGS_DEFAULT } from '@Fixtures/policies/POLICY_RATINGS_DEFAULT';
+import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import type { ExpectationRule } from '@Helpers/ratings/ratingUpdate';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import type { competitionFormat } from '@Types/competitionFormat';
@@ -29,7 +30,6 @@ import { ResultType, ScaleItem } from '@Types/factoryTypes';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ELO } from '@Constants/ratingConstants';
-import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/errorConditionConstants';
 
 /**
  * Rates `matchUps` (or those named by `matchUpIds`) in draw order — stage, structure sequence, round, position (see

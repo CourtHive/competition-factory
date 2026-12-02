@@ -1,5 +1,5 @@
-import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { drawMaticRound, retiredRatingOption, DrawMaticRoundResult } from './generateDrawMaticRound';
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { getAdHocRatings } from '@Query/participants/getAdHocRatings';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { getParticipantIds } from './getParticipantIds';
@@ -8,8 +8,8 @@ import { generateRange } from '@Tools/arrays';
 
 // constants and types
 import { INVALID_DRAW_DEFINITION, INVALID_VALUES, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { stageOrder } from '@Constants/drawDefinitionConstants';
 import { DrawMaticArgs, ResultType, ScaleItem } from '@Types/factoryTypes';
+import { stageOrder } from '@Constants/drawDefinitionConstants';
 import { Structure, MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 

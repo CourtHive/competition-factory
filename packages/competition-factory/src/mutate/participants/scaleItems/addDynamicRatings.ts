@@ -1,13 +1,13 @@
-import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
+import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { recordMethod } from '@Mutate/simulation/scenarioRecorder';
 import { planEligibleScaleItem } from './addScaleItems';
 
 // constants
 import { OBJECT, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
-import type { ResultType, ScaleItem } from '@Types/factoryTypes';
 import { PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { Participant, Tournament } from '@Types/tournamentTypes';
+import type { ResultType, ScaleItem } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type AddDynamicRatingsArgs = {
