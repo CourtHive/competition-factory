@@ -10,6 +10,7 @@ import { retiredAvailabilityMethods } from './availabilityGovernor/retiredMethod
 import { participantRetirements } from './participantGovernor/retiredMethods.ts';
 import { scoreRetirements } from './scoreGovernor/retiredMethods.ts';
 import { publishingRetirements } from './publishingGovernor/retiredMethods.ts';
+import { drawRetirements } from './drawsGovernor/retiredMethods.ts';
 import { matchUpRetirements } from './matchUpGovernor/retiredMethods.ts';
 import { retiredQueryMethods } from './queryGovernor/retiredMethods.ts';
 import { entryRetirements } from './entriesGovernor/retiredMethods.ts';
@@ -20,7 +21,7 @@ import * as namespaces from './namespaces.ts';
 // Keep this boundary in native ESM so consumer bundlers receive its purity annotations.
 // An unused governor needs no registration. A used governor must register its raw functions.
 export const competitionGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.competitionGovernor);
-export const drawsGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.drawsGovernor);
+export const drawsGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(namespaces.drawsGovernor, drawRetirements);
 export const entriesGovernor = /* @__PURE__ */ registerBuiltinPreviewMethods(
   namespaces.entriesGovernor,
   entryRetirements,

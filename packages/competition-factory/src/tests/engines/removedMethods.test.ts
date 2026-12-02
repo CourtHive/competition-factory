@@ -155,6 +155,9 @@ const toolsHomeOf = (method: string) =>
 // publishing predicates that left publishingGovernor and queryGovernor at 8.0.0: tools.publishing, taking asOf
 const positionalPublishingMethods = ['getRoundVisibilityState', 'isEmbargoed'] as const;
 
+// draw-type predicates that left drawsGovernor and queryGovernor at 8.0.0: tools.draws
+const positionalDrawMethods = ['isAdHocType', 'isLadder'] as const;
+
 // the rest of the retired matchUpFormat governor: positional functions, on tools.formats alone
 const retiredFormatMethods = ['aggregateDeciderSetNumber', 'finalSetGoverns', 'parse', 'stringify'] as const;
 
@@ -197,6 +200,7 @@ const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const
 const scopedGovernorMethods = [
   ...positionalScoreMethods,
   ...positionalPublishingMethods,
+  ...positionalDrawMethods,
   ...retiredMatchUpMethods,
   ...retiredParticipantMethods,
   ...retiredEntryMethods,
@@ -317,6 +321,17 @@ describe('the sync engine', () => {
     expect(tools.publishing.getRoundVisibilityState(structureDetail, matchUps, '2026-11-07T11:00:00.000Z')).toEqual({
       2: { embargoed: true },
     });
+  });
+
+  it.each(positionalDrawMethods)('refuses the draw-type predicate %s; tools.draws answers it', (method) => {
+    const { unchanged } = loaded();
+    expect(tournamentEngine[method]({ drawType: 'LADDER' })).toMatchObject(removal(method));
+    expect(unchanged()).toBe(true);
+    for (const receiver of [governors.drawsGovernor, governors.drawsGovernor.query, governors.queryGovernor]) {
+      expect(receiver).not.toHaveProperty(method);
+    }
+    expect(tools.draws[method]({ drawType: 'LADDER' })).toBe(true);
+    expect(tools.draws[method]('ROUND_ROBIN')).toBe(false);
   });
 
   it.each(retiredScoreMethods)('omits %s from the score governor', (method) => {
@@ -483,6 +498,9 @@ describe('a manually assembled engine', () => {
     { label: 'score helpers', namespace: governors.scoreGovernor.helpers, methods: positionalScoreHelpers },
     { label: 'publishing', namespace: governors.publishingGovernor, methods: positionalPublishingMethods },
     { label: 'publishing query', namespace: governors.publishingGovernor.query, methods: positionalPublishingMethods },
+    { label: 'draws', namespace: governors.drawsGovernor, methods: positionalDrawMethods },
+    { label: 'draws query', namespace: governors.drawsGovernor.query, methods: positionalDrawMethods },
+    { label: 'draws mutate', namespace: governors.drawsGovernor.mutate, methods: [] },
     { label: 'match-up', namespace: governors.matchUpGovernor, methods: retiredMatchUpMethods },
     { label: 'participant query', namespace: governors.participantGovernor.query, methods: retiredParticipantMethods },
     { label: 'entry query', namespace: governors.entriesGovernor.query, methods: retiredEntryMethods },
@@ -499,6 +517,7 @@ describe('a manually assembled engine', () => {
         ...retiredEntryMethods,
         ...retiredEventQueries,
         ...positionalPublishingMethods,
+        ...positionalDrawMethods,
       ],
     },
   ])(

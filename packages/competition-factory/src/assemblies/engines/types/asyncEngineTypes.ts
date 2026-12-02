@@ -228,6 +228,10 @@ export interface AsyncEngineSetup
   getRoundVisibilityState(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Use `tools.publishing.isEmbargoed`. Returns `METHOD_REMOVED`. */
   isEmbargoed(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.draws.isAdHocType`. Returns `METHOD_REMOVED`. */
+  isAdHocType(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Use `tools.draws.isLadder`. Returns `METHOD_REMOVED`. */
+  isLadder(...removed: unknown[]): MethodRemovedResult;
 }
 
 type GovernorNames = Exclude<FactoryEngineMethod, AsyncEngineDirectMethod | 'execute' | 'executionQueue'>;

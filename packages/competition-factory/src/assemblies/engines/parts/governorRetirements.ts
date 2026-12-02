@@ -11,6 +11,7 @@ import type { retiredMatchUpQueries } from '@Assemblies/governors/matchUpGoverno
 import type { retiredParticipantQueries } from '@Assemblies/governors/participantGovernor/retiredMethods';
 import type { retiredScorePositionalMethods } from '@Assemblies/governors/scoreGovernor/retiredMethods';
 import type { retiredPublishingQueries } from '@Assemblies/governors/publishingGovernor/retiredMethods';
+import type { retiredDrawTypePredicates } from '@Assemblies/governors/drawsGovernor/retiredMethods';
 import type { FactoryEngine } from '@Types/factoryTypes';
 import type { RegisteredMethod } from '@Tools/ownMethod';
 
@@ -43,7 +44,8 @@ type RetiredGovernorMethod =
   | (typeof retiredMatchUpQueries)[number]
   | (typeof retiredParticipantQueries)[number]
   | (typeof retiredScorePositionalMethods)[number]
-  | (typeof retiredPublishingQueries)[number];
+  | (typeof retiredPublishingQueries)[number]
+  | (typeof retiredDrawTypePredicates)[number];
 type RetiredMethods = readonly RetiredGovernorMethod[];
 type RetiredSections = {
   methods: RetiredMethods;

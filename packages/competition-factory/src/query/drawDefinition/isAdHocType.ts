@@ -18,11 +18,12 @@ const AD_HOC_TYPES = new Set([AD_HOC, LADDER, SWISS]);
 export type DrawTypeArg = string | { drawType?: string };
 
 /**
- * Accepts either a bare `drawType` or the engine's object param, because it is reachable both ways
- * and answering the wrong question silently is the failure this release exists to remove.
+ * Accepts either a bare `drawType` or `{ drawType }`, because it is reached both ways and answering the
+ * wrong question silently is the failure this release exists to remove.
  *
- * Every engine method takes an object, so `engine.isAdHocType({ drawType })` arrives here as an object
- * while an internal caller passes the string directly. Before this accepted both, the engine path
+ * Through 7.x every engine method took an object, so `engine.isAdHocType({ drawType })` arrived here as an object
+ * while an internal caller passes the string directly. The engine route was removed in 8.0.0; a caller moving
+ * that call to `tools.draws.isAdHocType` may keep passing the object. Before this accepted both, the engine path
  * resolved `drawType` to `undefined` and returned **false** — a confident wrong answer on a boolean
  * callers branch on, which is precisely the §5 fail-open class 7.0.0 closed for
  * `checkMatchUpIsComplete`.
