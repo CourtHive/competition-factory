@@ -378,7 +378,7 @@ import * as governors from 'competition-factory/governors';
 syncEngine.importMethods(governors.queryGovernor); // retains queryGovernor only
 ```
 
-The subpath carries the same 26 governors as the package root, in ESM and CommonJS, with types.
+The subpath carries the same 24 governors as the package root, in ESM and CommonJS, with types.
 `pnpm verify:consumer-bundle` measures this form and holds it under half of `tournamentEngine`.
 
 **Recommendation:** Start with named governor imports and add methods as needed.

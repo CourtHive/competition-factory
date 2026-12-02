@@ -191,7 +191,8 @@ governor is retired in 8.0.0)
 - Court availability and bookings
 - Venue extensions and metadata
 
-**[Availability Governor](./availability-governor.md)** - Court availability utilities
+**[Availability Tools](./availability-governor.md)** - Court availability utilities on the standalone `availability`
+export (the availability governor is retired in 8.0.0)
 
 - The pure layer under the Availability Engine: rail derivation, capacity curves, collision detection
 - Conflict evaluators, time granularity and the scheduling-plan validation pipeline

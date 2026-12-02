@@ -4,11 +4,31 @@
 
 #### availabilityGovernor
 
+`availabilityGovernor` is removed in 8.0.0, from the package root and from `competition-factory/governors`
+([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/f7bb0f8257f408ad3d45d9794785c4f19e8d51a9)).
+It mounted no engine method by then. Everything it still exported is on the standalone `availability` export: replace
+`availabilityGovernor.` with `availability.`.
+
+```js
+import { availability } from 'competition-factory';
+const registry = new availability.EvaluatorRegistry();
+for (const evaluator of availability.defaultEvaluators) registry.register(evaluator);
+```
+
+| Former export                                                                                                                                                                                       | Home                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `availabilityGovernor.defaultEvaluators`                                                                                                                                                            | `availability.defaultEvaluators`                                    |
+| `availabilityGovernor.adjacentBlockEvaluator`, `blockDurationEvaluator`, `courtOverlapEvaluator`, `dayBoundaryEvaluator`, `lightingEvaluator`, `maintenanceWindowEvaluator`, `matchWindowEvaluator` | `availability.` with the same name                                  |
+| `availabilityGovernor.BLOCK_TYPES`                                                                                                                                                                  | `availability.BLOCK_TYPES` (or `BLOCK_TYPES` from the package root) |
+| the governor's types (`Block`, `CourtRef`, `CapacityStats`, `DayPlan`, `PlanItem`, `RuleResult`, `SchedulingProfile`, `VenueDateAvailability` and the rest)                                         | `availability.` with the same name                                  |
+
+Engine calls to the former governor routes listed below keep returning `ERR_METHOD_REMOVED`, now on every engine,
+whether or not it imports the governors.
+
 The last five positional helpers followed the retired routes below off `availabilityGovernor` in 8.0.0
 ([#6781](https://github.com/CourtHive/competition-factory/pull/6781/commits/4824eff5ae83e66f9099b3e0c807478424ff860a)): `calculateCapacityStats`, `courtKey`, `formatConflicts`, `getHighestSeverity` and `resolveStatus`.
 Call them on the standalone `availability` namespace with the same positional arguments, for example
 `availability.calculateCapacityStats(curve)`. An engine call to any of these names returns `ERR_METHOD_REMOVED`.
-`availabilityGovernor` now carries only the evaluator definitions and the types, so it mounts no engine method.
 
 | Former call                                   | Replacement                           |
 | --------------------------------------------- | ------------------------------------- |
