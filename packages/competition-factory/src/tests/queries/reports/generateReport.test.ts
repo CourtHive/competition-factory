@@ -3,6 +3,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   COMPETITIVENESS_REPORT,
@@ -105,6 +106,14 @@ describe('generateReport', () => {
 
     let result: any = tournamentEngine.generateReport({ reportId: 'nonexistent.report' });
     expect(result.error).toBeTruthy();
+  });
+
+  it('refuses an unknown reportId with an ErrorType and the reportId as context', () => {
+    mocksEngine.generateTournamentRecord({ setState: true });
+
+    const result: any = tournamentEngine.generateReport({ reportId: 'nonexistent.report' });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.context).toEqual({ reportId: 'nonexistent.report' });
   });
 
   it('returns error when no tournamentRecord', () => {
