@@ -1021,6 +1021,13 @@ export const METHOD_NOT_FOUND = {
   code: 'ERR_NOT_FOUND_METHOD' as const,
 } satisfies ErrorType;
 
+// A governor method the engine does not carry: its governor was not imported into this bundle. The result names the
+// method (methodName) and the governors that provide it (governors); importing any one of them loads it.
+export const METHOD_NOT_LOADED = {
+  message: 'Method not loaded on this engine; import a governor that provides it',
+  code: 'ERR_METHOD_NOT_LOADED' as const,
+} satisfies ErrorType;
+
 // a method or option removed in 8.0.0: the context names it, and the guide says what replaces it
 export const METHOD_REMOVED = {
   message: 'Method removed in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0',
@@ -1207,6 +1214,7 @@ export const errorConditionConstants = {
   MATCHUP_HAS_SCHEDULING,
   MATCHUP_NOT_FOUND,
   METHOD_NOT_FOUND,
+  METHOD_NOT_LOADED,
   METHOD_REMOVED,
   ROLLBACK_UNAVAILABLE,
   UNREGISTERED_PREVIEW_METHOD,

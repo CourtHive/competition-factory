@@ -1,6 +1,8 @@
+import { installGovernorMethodNames } from '@Assemblies/engines/parts/governorMethodLookup';
 import { withGovernorRetirements } from '@Assemblies/engines/parts/governorRetirements';
-import { runPrivatePreview } from './privateRuntime';
+import { GOVERNOR_METHOD_NAMES } from '@Assemblies/engines/parts/governorMethodNames';
 import { installPreviewRunner } from './previewRunner';
+import { runPrivatePreview } from './privateRuntime';
 import {
   setBuiltinPreviewMethods,
   setPreviewMethod,
@@ -16,6 +18,8 @@ export function registerBuiltinPreviewMethods<T extends object>(
 ): T {
   installPreviewRunner(runPrivatePreview);
   setBuiltinPreviewMethods(namespace);
+  // a registered governor brings the method-name table, so an engine can name the governor a missing method needs
+  installGovernorMethodNames(GOVERNOR_METHOD_NAMES);
   return retired ? withGovernorRetirements(namespace, retired) : namespace;
 }
 

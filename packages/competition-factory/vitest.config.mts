@@ -40,6 +40,9 @@ const ISOLATED_FILES = [
   // asserts a bare syncEngine reports METHOD_NOT_FOUND; the test harness's tournamentEngine imports every governor's
   // methods into the shared sync provider, whose setMethods only merges
   'src/tests/engines/workshop/enginesWarmup.test.ts',
+  // asserts a bare engine reports METHOD_NOT_FOUND for a governor method: any file in a shared worker that registers a
+  // governor installs the method-name table for the whole worker
+  'src/tests/engines/methodNotLoadedBare.test.ts',
   // asserts the async provider's process-wide count of implicit-context warnings ("1 so far")
   'src/tests/engines/asyncGlobalStateIsolation.test.ts',
   // installs every GLOBAL notice subscription; those registrations survive the public per-file reset and

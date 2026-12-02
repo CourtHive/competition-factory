@@ -5,9 +5,9 @@ import { factoryVersion as version } from '@Functions/global/factoryVersion';
 import { deleteDrawDefinitions } from '@Mutate/events/deleteDrawDefinitions';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getParticipants } from '@Query/participants/getParticipants';
-import { tournamentGovernor } from '@Assemblies/governors';
 import * as eventGovernor from '@Assemblies/governors/eventGovernor';
 import * as query from '@Assemblies/governors/queryGovernor';
+import { tournamentGovernor } from '@Assemblies/governors';
 import { getMethods } from '@Global/state/syncGlobalState';
 import asyncEngine from '@Assemblies/engines/async';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -20,6 +20,7 @@ import { MUTATE } from '@Constants/methodConstants';
 import {
   INVALID_VALUES,
   METHOD_NOT_FOUND,
+  METHOD_NOT_LOADED,
   METHOD_REMOVED,
   MISSING_ASYNC_STATE_PROVIDER,
   SCORES_PRESENT,
@@ -114,7 +115,7 @@ test('sync syncEngine can set state and execute methods', () => {
   const allCompleted = matchUps?.every(checkScoreHasValue);
   expect(allCompleted).toEqual(true);
 
-  // syncEngine will throw error if method is not found
+  // a governor method the engine does not carry is refused, naming the governor that provides it
   executionResult = syncEngine.executionQueue([
     {
       method: 'deleteDrawDefinitions',
@@ -122,7 +123,8 @@ test('sync syncEngine can set state and execute methods', () => {
     },
   ]);
 
-  expect(executionResult.error).toEqual(METHOD_NOT_FOUND);
+  expect(executionResult.error).toEqual(METHOD_NOT_LOADED);
+  expect(executionResult.governors).toEqual(['eventGovernor']);
 
   // methods can be set in global state
   setMethods({ deleteDrawDefinitions });

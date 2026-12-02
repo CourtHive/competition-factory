@@ -49,7 +49,7 @@ default provider. Under the async provider, each fresh request state starts with
 
 Direct calls (`tournamentEngineAsync.addEvent(...)`) and `execute({ method })` find the method on the engine.
 `executionQueue` resolves each directive **only** from the registry: the global methods plus the current state's
-methods. Without a global registration it refuses the queue with `METHOD_NOT_FOUND`. Register the governors globally
+methods. Without a global registration it refuses the queue with `METHOD_NOT_LOADED` (`METHOD_NOT_FOUND` before 8.0.0). Register the governors globally
 once, at startup, as the reference server does:
 
 ```js
@@ -220,15 +220,34 @@ import { scaleEngine } from 'competition-factory';
 // a direct property call throws: TypeError: scaleEngine.getMutationLocks is not a function
 scaleEngine.getMutationLocks();
 
-// by name, the engine returns an error instead of throwing
+// by name, the engine returns an error instead of throwing, naming the governors that provide the method
 scaleEngine.execute({ method: 'getMutationLocks', params: {} });
-// { error: METHOD_NOT_FOUND, methodName: 'getMutationLocks' }
+// {
+//   error: METHOD_NOT_LOADED,
+//   methodName: 'getMutationLocks',
+//   governors: ['queryGovernor', 'tournamentGovernor'],
+//   message: 'getMutationLocks is not loaded on this engine: import queryGovernor or tournamentGovernor and add it with importMethods',
+// }
 
 scaleEngine.executionQueue([{ method: 'getMutationLocks', params: {} }]);
-// { error: METHOD_NOT_FOUND, methodName: 'getMutationLocks' }, and no directive has run
+// the same result, and no directive has run
 ```
 
-`METHOD_NOT_FOUND` is `errorConditionConstants.METHOD_NOT_FOUND` (code `ERR_NOT_FOUND_METHOD`).
+By name, an engine tells three cases apart, checked in this order:
+
+| Error               | Code                    | When                                                                                                                                                                                                                                       |
+| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `METHOD_REMOVED`    | `ERR_METHOD_REMOVED`    | The name was removed in 8.0.0. `context` names it and links the migration guide.                                                                                                                                                           |
+| `METHOD_NOT_LOADED` | `ERR_METHOD_NOT_LOADED` | The name is a governor method this engine does not carry, and the bundle has loaded at least one governor. `governors` lists every governor that provides it, in name order; import any one and add it with `importMethods`. New in 8.0.0. |
+| `METHOD_NOT_FOUND`  | `ERR_NOT_FOUND_METHOD`  | No governor has the name (a misspelling, or a method you attach yourself that is not attached yet), or the bundle has loaded no governor at all.                                                                                           |
+
+Each is a member of `errorConditionConstants`. `METHOD_NOT_LOADED` and `METHOD_NOT_FOUND` carry `methodName`. Before
+8.0.0 a governor method the engine did not carry returned `METHOD_NOT_FOUND`, the same as a misspelled name.
+
+The governor names come from a generated list of names only. Registering a governor installs it, so it is in a bundle
+only when that bundle imports at least one governor, and an engine with no governor in its bundle, such as `syncEngine`
+imported alone, keeps the smaller bundle and answers `METHOD_NOT_FOUND`. In Node without a bundler, loading the package
+registers every governor, so every engine gets `METHOD_NOT_LOADED`.
 
 ### Avoiding it
 
