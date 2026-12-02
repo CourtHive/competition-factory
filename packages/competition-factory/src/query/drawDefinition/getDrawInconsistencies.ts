@@ -2,16 +2,18 @@ import { getStructureInconsistencies } from '@Query/drawDefinition/getStructureI
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { finalize, hasErrorSeverity, Inconsistency } from '@Query/integrity/inconsistency';
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
+import { findReservationSeats } from '@Query/drawDefinition/consolationReservations';
 import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
 import { traversesByRound } from '@Helpers/drawTopology/linkTraversal';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 
 // constants and types
 import { DrawDefinition, DrawLink, Event, Structure, Tournament } from '@Types/tournamentTypes';
-import { LOSER, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCHUP, LOSER, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -47,6 +49,21 @@ import { SUCCESS } from '@Constants/resultConstants';
 //    target structure yet appears in its positionAssignments. Only a FIRST_MATCHUP loser link can
 //    produce this, because `isFedLoserEligible` returns true unconditionally for every other link.
 //    (error)
+//  - CONSOLATION_RESERVATION_MISMATCH: a consolation seat fed over a FIRST_MATCHUP link whose
+//    reservation disagrees with the feeding round. Once both first-round feeders of an undecided
+//    matchUp hold a scored win, whoever loses it cannot enter the consolation, so its fed seat is
+//    reserved with a propagated BYE (`byeFromPropagation`). `expected: 'BYE'` — the reservation is
+//    owed and the seat holds no BYE; `expected: 'OPEN'` — the seat holds a propagated BYE that is no
+//    longer owed (a correction took a feeder's scored win back). structureId / matchUpId name the
+//    feeding matchUp; targetStructureId / targetDrawPosition / targetMatchUpId name the seat. The
+//    rule is the settle pass's own (`findReservationSeats`, consolationReservations.ts, the detector
+//    `reconcileConsolationReservations` runs on), so the report and the repair cannot diverge; the
+//    engine re-settles the seat on every result write, so it is a record the engine did not write (an
+//    import, an older record, a hand edit) that carries one; a write that is not a result can too
+//    (resetDrawDefinition leaves the reservation BYEs standing). Report only: nothing is repaired.
+//    Only a draw with a FIRST_MATCHUP link does any work for it. (warning) A warning because the draw is
+//    recoverable as it stands — the next result written to it settles the seat — and so that `valid`
+//    (no ERROR finding), which callers gate on, reads every existing record exactly as before.
 //
 // The scan was ABSENCE-ONLY until 2026-09-14, and the gap was not academic. `swapWinnerLoser` wrote
 // the new loser of a flipped result into the consolation without asking whether the feed rule admits
@@ -70,6 +87,7 @@ export const INVALID_LINK = 'INVALID_LINK';
 export const SCAN_ERROR = 'SCAN_ERROR';
 export const DROPPED_PROGRESSION = 'DROPPED_PROGRESSION';
 export const INELIGIBLE_PROGRESSION = 'INELIGIBLE_PROGRESSION';
+export const CONSOLATION_RESERVATION_MISMATCH = 'CONSOLATION_RESERVATION_MISMATCH';
 
 type GetDrawInconsistenciesArgs = {
   drawDefinition: DrawDefinition;
@@ -307,6 +325,36 @@ function getProgressionInconsistencies(
   });
 }
 
+// CONSOLATION_RESERVATION_MISMATCH — the settle pass's own detector, asked of the stored draw. A draw with no
+// FIRST_MATCHUP link returns before anything is built. Like the other checks, it never crashes the scan.
+function getReservationInconsistencies(
+  drawDefinition: DrawDefinition,
+  inContextDrawMatchUps: HydratedMatchUp[],
+  matchUpsMap: MatchUpsMap | undefined,
+): Partial<Inconsistency>[] {
+  if (!inContextDrawMatchUps.length) return [];
+  if (!(drawDefinition.links ?? []).some((link) => link.linkCondition === FIRST_MATCHUP)) return [];
+  try {
+    const seats = findReservationSeats({
+      matchUpsMap: matchUpsMap ?? getMatchUpsMap({ drawDefinition }),
+      inContextDrawMatchUps,
+      drawDefinition,
+    });
+    return seats.map(({ key: _key, expected, ...seat }) => ({
+      ...seat,
+      issueType: CONSOLATION_RESERVATION_MISMATCH,
+      message:
+        expected === 'BYE'
+          ? 'a consolation seat fed over a FIRST_MATCHUP link is owed a reservation BYE and holds none'
+          : 'a consolation seat fed over a FIRST_MATCHUP link holds a reservation BYE that is no longer owed',
+      severity: 'warning',
+      expected,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function withoutInvalidLinks(drawDefinition: DrawDefinition): DrawDefinition {
   const links: unknown[] | undefined = drawDefinition.links;
   if (!Array.isArray(links) || links.every(isLinkObject)) return drawDefinition;
@@ -344,7 +392,14 @@ export function getDrawInconsistencies(
     structureById,
   );
 
-  const combined = [...structureInconsistencies, ...linkInconsistencies, ...progressionInconsistencies];
+  const reservationInconsistencies = getReservationInconsistencies(drawDefinition, inContextDrawMatchUps, matchUpsMap);
+
+  const combined = [
+    ...structureInconsistencies,
+    ...linkInconsistencies,
+    ...progressionInconsistencies,
+    ...reservationInconsistencies,
+  ];
   const finalized = finalize(combined, { scope: 'DRAW', drawId });
   return { ...SUCCESS, valid: !hasErrorSeverity(finalized), inconsistencies: finalized };
 }
