@@ -163,7 +163,7 @@ function ineligibleTeamScale(participant: Participant, scaleItem: ScaleItem) {
 
 // Public single-item eligibility also applies to each destination of a ratings run.
 export function planEligibleScaleItem(params: ScaleItemWriteArgs, appends?: PlannedAppends) {
-  if (ineligibleTeamScale(params.participant, params.scaleItem)) {
+  if (!params.scaleItem || ineligibleTeamScale(params.participant, params.scaleItem)) {
     return { error: INVALID_SCALE_ITEM };
   }
   return planParticipantScaleItem(params, appends);
