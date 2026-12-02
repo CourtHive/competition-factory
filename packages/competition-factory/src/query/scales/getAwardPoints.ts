@@ -39,7 +39,7 @@ export function getAwardPoints({
   };
 
   let awardPoints = 0;
-  let requireWin;
+  let requireWin: boolean | undefined;
   let s, t, d;
 
   const winAccessor = (participantWon && 'won') || (participantWon === false && 'lost') || undefined;

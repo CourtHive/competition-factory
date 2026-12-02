@@ -775,7 +775,17 @@ export interface PointAward {
  *
  * Prefer {@link PointAward} anywhere an award is being *produced*.
  */
-export type RankingListAward = Record<string, any>;
+export type RankingListAward = Partial<PointAward> & {
+  /** set on an award a `categoryAggregation` rule carried in: the rule's name */
+  carriedFromRule?: string;
+  /** set on a carried award: false when the rule's awards count beside the bucket limits */
+  subjectToBucketLimits?: boolean;
+  /** an award a consumer stored flat: read when `category.gender` is absent */
+  gender?: string;
+  eventTier?: string;
+  /** a point component named in the policy's `pointComponents`, or a key of the consumer's own storage */
+  [key: string]: unknown;
+};
 
 /**
  * A policy rule `generateRankingList` could not apply as written, reported

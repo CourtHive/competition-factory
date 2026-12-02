@@ -13,10 +13,19 @@ type QualityWin = {
   points: number;
 };
 
+/** what a quality win reads of a won matchUp: an in-context matchUp has all of it */
+export type QualityWinMatchUp = {
+  matchUpStatus?: string;
+  winningSide?: number;
+  sides?: { sideNumber?: number; participantId?: string }[];
+  endDate?: string;
+  schedule?: { scheduledDate?: string };
+};
+
 type GetQualityWinPointsArgs = {
   qualityWinProfiles: any[];
   wonMatchUpIds: string[];
-  mappedMatchUps: Record<string, any>;
+  mappedMatchUps: { [matchUpId: string]: QualityWinMatchUp };
   participantId?: string;
   participantSideMap: Record<string, number>; // matchUpId → sideNumber
   tournamentParticipants: Participant[];
@@ -155,7 +164,7 @@ function resolveRanking({
 
 type EvaluateMatchUpArgs = {
   matchUpId: string;
-  mappedMatchUps: Record<string, any>;
+  mappedMatchUps: { [matchUpId: string]: QualityWinMatchUp };
   participantSideMap: Record<string, number>;
   participantById: Record<string, any>;
   includeWalkovers: boolean;

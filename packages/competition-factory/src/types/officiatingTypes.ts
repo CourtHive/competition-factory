@@ -1,5 +1,6 @@
 import type { Extension, Participant, TimeItem } from './tournamentTypes';
 import type { DocumentReference } from './sanctioningTypes';
+import type { PolicyDefinitions } from './factoryTypes';
 
 // ---------------------------------------------------------------------------
 // Status & State Machine
@@ -190,7 +191,7 @@ export interface ConflictRule {
  * derived from the matchUp's sides on the other).
  */
 export interface ConflictEvaluationInputs {
-  policyDefinitions?: { [key: string]: any };
+  policyDefinitions?: PolicyDefinitions;
   /** Durable registry declarations (courthive-ams). */
   officialRecord?: OfficialRecord;
   /** The official's participantId in this tournament — enables SHARED_GROUPING. */

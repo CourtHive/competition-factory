@@ -14,6 +14,7 @@ import {
 } from '@Constants/officiatingConstants';
 
 // types
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import type { Participant } from '@Types/tournamentTypes';
 import type {
   OfficialConflictDeclaration,
@@ -38,7 +39,7 @@ type GetOfficialConflictsArgs = {
   nationalityCode?: string;
   /** Organisations the official is affiliated with, beyond any declared ones. */
   organisationIds?: string[];
-  policyDefinitions?: { [key: string]: any };
+  policyDefinitions?: PolicyDefinitions;
 };
 
 type GetOfficialConflictsResult = {

@@ -441,17 +441,37 @@ export type StructureSortConfig = {
   mode?: 'finishingPositions' | 'aggregateEventStructures';
 };
 
+/**
+ * One person the mocks generators use in place of a generated one (`participantsProfile.personData`). A person
+ * without a firstName or lastName, or with a sex other than MALE or FEMALE, or an unknown nationalityCode, is refused.
+ * The names become the person's `standardGivenName` and `standardFamilyName`; `participantExtensions` and
+ * `participantTimeItems` go on the person's INDIVIDUAL participant.
+ */
 export type PersonData = {
+  firstName?: string;
+  lastName?: string;
+  /** a string as a profile held in a variable carries it; only MALE and FEMALE are accepted */
+  sex?: SexUnion | (string & Record<never, never>);
+  nationalityCode?: string;
+  birthDate?: string;
+  personId?: string;
+  extensions?: Extension[];
   participantExtensions?: Extension[];
   participantTimeItems?: TimeItem[];
-  [key: string]: any;
 };
 
+/** How the mocks generators fill participants' addresses: the values given, values weighted by participants, or a count of generated values. */
 export type AddressProps = {
   postalCodesCount?: number;
   citiesCount?: number;
   statesCount?: number;
-  [key: string]: any;
+  /** each value with the number of participants that take it */
+  postalCodesProfile?: { [postalCode: string]: number };
+  citiesProfile?: { [city: string]: number };
+  statesProfile?: { [state: string]: number };
+  postalCodes?: string[];
+  cities?: string[];
+  states?: string[];
 };
 
 export type TeamKey = {
@@ -485,7 +505,7 @@ export type ParticipantsProfile = {
   personAttribute?: string;
   consideredDate?: string;
   withGroupings?: boolean;
-  personData?: PersonData;
+  personData?: PersonData[];
   personIds?: string[];
   inContext?: boolean;
   category?: Category;
@@ -562,6 +582,12 @@ export type StructureParticipation = {
   groupSize?: number;
 };
 
+type ParticipantStatistic = NonNullable<HydratedParticipant['statistics']>[number];
+type ParticipantOpponent = NonNullable<HydratedParticipant['opponents']>[number];
+type ParticipantMatchUp = NonNullable<HydratedParticipant['matchUps']>[number];
+type ParticipantEvent = NonNullable<HydratedParticipant['events']>[number];
+type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
+
 export type MappedParticipant = {
   structureParticipation: { [key: string]: StructureParticipation } | StructureParticipation[];
   potentialMatchUps: {
@@ -581,12 +607,13 @@ export type MappedParticipant = {
       >
     >;
   // NOTE: for the following an Object is used for the aggregation step and the reuslt is returned as an array
-  statistics: { [key: string]: any } | any[];
-  opponents: { [key: string]: any } | any[];
-  pairIdMap: { [key: string]: any } | any[];
-  matchUps: { [key: string]: any } | any[];
-  events: { [key: string]: any } | any[];
-  draws: { [key: string]: any } | any[];
+  statistics: { [statCode: string]: ParticipantStatistic } | ParticipantStatistic[];
+  opponents: { [participantId: string]: ParticipantOpponent } | ParticipantOpponent[];
+  /** an individual's partner in each PAIR it belongs to: partner participantId by pair participantId, and back */
+  pairIdMap: { [participantId: string]: string };
+  matchUps: { [matchUpId: string]: ParticipantMatchUp } | ParticipantMatchUp[];
+  events: { [eventId: string]: ParticipantEvent } | ParticipantEvent[];
+  draws: { [drawId: string]: ParticipantDraw } | ParticipantDraw[];
   counters: Counters & {
     [DOUBLES_EVENT]: Counters;
     [SINGLES_EVENT]: Counters;

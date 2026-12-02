@@ -44,7 +44,7 @@ export function getParticipantPoints(params?: Partial<GetParticipantPointsArgs>)
 
       let bucketAwards = awards;
       if (eventTypes?.length) {
-        bucketAwards = bucketAwards.filter((a) => a.eventType && eventTypes.includes(a.eventType));
+        bucketAwards = bucketAwards.filter((a) => a.eventType && (eventTypes as string[]).includes(a.eventType));
       }
 
       const { counting, dropped, bucketTotal } = processBucketResults({

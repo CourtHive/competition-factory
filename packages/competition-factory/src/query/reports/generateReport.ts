@@ -13,8 +13,8 @@ import { wrapVenuesReport } from './wrappers/wrapVenuesReport';
 
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { ReportParameters, ReportResult } from '@Types/reportTypes';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 
 // constants
 import {
@@ -37,10 +37,10 @@ const INVALID_REPORT_ID = { error: 'Invalid reportId' };
 type GenerateReportArgs = {
   tournamentRecord: Tournament;
   reportId: string;
-  parameters?: Record<string, any>;
+  parameters?: ReportParameters;
 };
 
-type WrapperArgs = { tournamentRecord: Tournament; parameters?: Record<string, any> };
+type WrapperArgs = { tournamentRecord: Tournament; parameters?: ReportParameters };
 
 const wrapperMap: Record<string, (args: WrapperArgs) => ReportResult | { error: ErrorType | string }> = {
   [ENTRY_STATUS_REPORT]: wrapEntryStatusReport,

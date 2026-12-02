@@ -1,10 +1,23 @@
 /** Compiler assertions for the 8.0.0 record, participant, event and dev-mount types; imported by nothing. */
 import type { CreateTournamentRecordResult } from '@Generators/tournamentRecords/createTournamentRecord';
+import type { ReportCell, ReportContext, ReportParameters, ReportResult } from '@Types/reportTypes';
 import type { DerivedDrawInfo, DerivedEventInfo } from '@Query/participants/getParticipantEntries';
 import type { FactoryEngineTyped } from '@Assemblies/engines/types/engineTypes';
+import type { ComplianceItem, ProposalChange } from '@Types/sanctioningTypes';
+import type { ConflictEvaluationInputs } from '@Types/officiatingTypes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
+import type { ScaleType } from '@Query/participant/getScaleValues';
 import type { DevContextType } from '@Global/state/globalState';
+import type { RankingListAward } from '@Types/rankingTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type {
+  AddressProps,
+  MappedParticipant,
+  ParticipantsProfile,
+  PersonData,
+  PolicyDefinitions,
+} from '@Types/factoryTypes';
 
 type Assert<T extends true> = T;
 type IsAny<T> = 0 extends 1 & T ? true : false;
@@ -55,4 +68,22 @@ export type RecordResults = [
   Assert<Equal<IsAny<Result<'inspect'>['devContext']>, false>>,
   Assert<Equal<Result<'inspect'>['devContext'], DevContextType>>,
   Assert<Equal<IsAny<Result<'dryRun'>['results'][number]>, false>>,
+];
+
+// 8.0.0: the record model types that reached `any` are typed
+export type RecordModelTypes = [
+  Assert<Equal<IsAny<NonNullable<PersonData['sex']>>, false>>,
+  Assert<Equal<NonNullable<ParticipantsProfile['personData']>, PersonData[]>>,
+  Assert<Equal<AddressProps['cities'], string[] | undefined>>,
+  Assert<Equal<MappedParticipant['pairIdMap'], { [participantId: string]: string }>>,
+  Assert<Equal<IsAny<Extract<MappedParticipant['draws'], unknown[]>[number]>, false>>,
+  Assert<Equal<ComplianceItem['value'], unknown>>,
+  Assert<Equal<ProposalChange['proposedValue'], unknown>>,
+  Assert<Equal<ConflictEvaluationInputs['policyDefinitions'], PolicyDefinitions | undefined>>,
+  Assert<Equal<ReportContext['tournamentRecord'], Tournament>>,
+  Assert<Equal<ReportResult['rows'][number][string], ReportCell>>,
+  Assert<Equal<ReportResult['parameters'], ReportParameters | undefined>>,
+  Assert<Equal<IsAny<RankingListAward['points']>, false>>,
+  Assert<Equal<RankingListAward[string], unknown>>,
+  Assert<Equal<IsAny<ScaleType['scaleValue']>, false>>,
 ];

@@ -434,7 +434,7 @@ function computePersonEntry({
 
       let bucketAwards = awards;
       if (eventTypes?.length) {
-        bucketAwards = bucketAwards.filter((a) => a.eventType && eventTypes.includes(a.eventType));
+        bucketAwards = bucketAwards.filter((a) => a.eventType && (eventTypes as string[]).includes(a.eventType));
       }
 
       // processBucketResults owns the bucket-limited vs additive split.
@@ -575,7 +575,9 @@ function levelPointsCountback(criterion: LevelPointsCountback, a: RankingListEnt
   const { levelPoints = [], eventTypes } = criterion;
   const pointsAt = (entry: RankingListEntry, level: number) =>
     entry.countingResults
-      .filter((r) => r.level === level && (!eventTypes?.length || eventTypes.includes(r.eventType)))
+      .filter(
+        (r) => r.level === level && (!eventTypes?.length || (eventTypes as string[]).includes(r.eventType as string)),
+      )
       .reduce((sum, r) => sum + (r.points || 0), 0);
 
   for (const level of levelPoints) {

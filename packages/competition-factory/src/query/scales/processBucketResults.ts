@@ -106,7 +106,7 @@ function bestOfEachSeries(
   const dropped: ScoredAward[] = [];
   for (const sa of scoredAwards) {
     const { tournamentSeriesId: series, level } = sa.award;
-    const applies = series && (!levels || levels.includes(level));
+    const applies = series && (!levels || levels.includes(level as number));
     if (applies && seen.has(series)) {
       dropped.push(sa);
     } else {
