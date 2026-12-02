@@ -1,12 +1,12 @@
 import { generateEventsFromTieFormat } from '@Generators/events/generateEventsFromTieFormat';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { deepCopyEnabled, setDeepCopy } from '@Global/state/globalState';
+import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import { addGeneratedEvents } from '@Mutate/events/addEvent';
 import type { Tournament } from '@Types/tournamentTypes';
-import { defined } from '@Tests/helpers/defined';
-import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // Constants

@@ -8,11 +8,18 @@ import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { normalizeGender } from '@Helpers/coercedGender';
-import { cloneData } from '@Tools/cloneState';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { cloneData } from '@Tools/cloneState';
 import { UUID } from '@Tools/UUID';
 
 // Constants and types
+import { TOURNAMENT_RECORD, EVENT as EVENT_ATTR } from '@Constants/attributeConstants';
+import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import { VALID_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { INDIVIDUAL } from '@Constants/participantConstants';
+import { Event, Tournament } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
+import { SUCCESS } from '@Constants/resultConstants';
 import {
   EVENT_EXISTS,
   ErrorType,
@@ -20,13 +27,6 @@ import {
   INVALID_PARTICIPANT_IDS,
   MISSING_TOURNAMENT_RECORD,
 } from '@Constants/errorConditionConstants';
-import { TOURNAMENT_RECORD, EVENT as EVENT_ATTR } from '@Constants/attributeConstants';
-import { VALID_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
-import { INDIVIDUAL } from '@Constants/participantConstants';
-import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
-import { Event, Tournament } from '@Types/tournamentTypes';
-import type { ResultType } from '@Types/factoryTypes';
-import { SUCCESS } from '@Constants/resultConstants';
 
 const TIE_FORMAT_REQUIRED = 'tieFormatName names no tie format: pass a tieFormat';
 

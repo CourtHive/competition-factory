@@ -11,12 +11,12 @@ import { takeUUID } from '@Tools/UUID';
 import { EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { ONE_OF, TIE_FORMAT, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { DIRECT_ACCEPTANCE, UNGROUPED } from '@Constants/entryStatusConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { ResultType } from '@Types/factoryTypes';
+import { SUCCESS } from '@Constants/resultConstants';
 
 type GenerateEventsFromTieFormatArgs = {
   entryStatus?: EntryStatusUnion; // default to DIRECT_ACCEPTANCE
