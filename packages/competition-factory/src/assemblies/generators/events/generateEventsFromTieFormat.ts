@@ -3,7 +3,7 @@ import { addEventEntries } from '@Mutate/entries/addEventEntries';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { cloneData } from '@Tools/cloneState';
 import { isMixed } from '@Validators/isMixed';
 import { takeUUID } from '@Tools/UUID';
 
@@ -53,7 +53,7 @@ export function generateEventsFromTieFormat(
     const event: Event = {
       matchUpFormat: collectionDefinition.matchUpFormat,
       eventName: collectionDefinition.collectionName,
-      category: makeDeepCopy(collectionDefinition.category, false, true),
+      category: cloneData(collectionDefinition.category),
       gender: collectionDefinition.gender,
       eventType: collectionDefinition.matchUpType,
       eventId: id.uuid!,

@@ -1,3 +1,8 @@
+import { generateEventsFromTieFormat } from '@Generators/events/generateEventsFromTieFormat';
+import { deepCopyEnabled, setDeepCopy } from '@Global/state/globalState';
+import { addGeneratedEvents } from '@Mutate/events/addEvent';
+import type { Tournament } from '@Types/tournamentTypes';
+import { defined } from '@Tests/helpers/defined';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -103,4 +108,25 @@ it('refuses a tieFormatName without a tieFormat: the factory resolves no names',
     expect(result.error).toEqual(INVALID_VALUES);
   }
   expect(tournamentEngine.getEvents().events.length).toEqual(eventsBefore);
+});
+
+it('keeps a preview and its stored copy independent under shallow projection settings', () => {
+  const tournamentRecord: Tournament = { tournamentId: 'event-ownership' };
+  const tieFormat = namedTieFormat(USTA_GOLD_TEAM_CHALLENGE);
+  const collection = defined(tieFormat.collectionDefinitions?.[0]);
+  const extensions = [{ name: 'eligibility', value: 'original' }];
+  collection.category = { extensions };
+  const before = deepCopyEnabled();
+  try {
+    setDeepCopy(true, { threshold: 1 });
+    const generated = defined(generateEventsFromTieFormat({ tournamentRecord, tieFormat }).events);
+    const preview = defined(generated[0].category?.extensions?.[0]);
+    expect(preview).not.toBe(extensions[0]);
+    expect(addGeneratedEvents({ tournamentRecord, events: generated }).success).toBe(true);
+    preview.value = 'edited preview';
+    expect(extensions[0].value).toBe('original');
+    expect(tournamentRecord.events?.[0].category?.extensions?.[0].value).toBe('original');
+  } finally {
+    setDeepCopy(before.enabled, { threshold: before.threshold });
+  }
 });

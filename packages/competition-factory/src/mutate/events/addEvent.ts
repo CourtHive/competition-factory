@@ -8,6 +8,7 @@ import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { normalizeGender } from '@Helpers/coercedGender';
+import { cloneData } from '@Tools/cloneState';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { UUID } from '@Tools/UUID';
 
@@ -187,7 +188,8 @@ export function addGeneratedEvents({
     if (
       !event?.eventId ||
       (event.eventType !== SINGLES_EVENT && event.eventType !== DOUBLES_EVENT) ||
-      event.drawDefinitions?.length ||
+      (event.drawDefinitions !== undefined &&
+        (!Array.isArray(event.drawDefinitions) || event.drawDefinitions.length)) ||
       (event.entries !== undefined && !Array.isArray(event.entries))
     )
       return { error: INVALID_VALUES };
@@ -200,7 +202,7 @@ export function addGeneratedEvents({
         return { error: INVALID_PARTICIPANT_IDS };
       participants.add(entry.participantId);
     }
-    const result = prepareEvent({ tournamentRecord, event: makeDeepCopy(event, false, true), internalUse: true });
+    const result = prepareEvent({ tournamentRecord, event: cloneData(event), internalUse: true });
     if (!result.event) return result;
     prepared.push(result.event);
   }
