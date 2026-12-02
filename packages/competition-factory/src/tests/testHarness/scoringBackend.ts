@@ -1,5 +1,6 @@
-import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { engineObservable, REFUSED } from './corpus/scoringScenarios';
+import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
+import { checkAnswer, versioned } from './backendProtocol';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { canonicalObject } from './corpus/hash';
 import { differingPaths } from './backendDiff';
@@ -17,7 +18,9 @@ import fs from 'node:fs';
  * scoring corpus's observable), or the refusal's message. A call that replaces the instance's state re-opens its
  * session at the next routed call.
  *
- * Only the outermost call on an instance is routed: a method another method calls is part of that call.
+ * Only the outermost call on an instance is routed: a method another method calls is part of that call. Every request
+ * carries the protocol's version and every answer is checked against it (backendProtocol.ts); a refused answer throws.
+ * Returns a function that puts the class's methods back.
  */
 type Bridge = { call: (request: unknown) => any };
 
@@ -99,10 +102,12 @@ export function routeScoringEngine({
   // so each is graded on every state a write leaves; called through the routed wrappers, past any spy on the instance
   const views = VIEWS.filter((view) => methods.includes(view));
   const routed: Record<string, (...args: any[]) => unknown> = {};
+  const originals: Record<string, unknown> = {};
 
   for (const name of RESYNC) {
     const original = prototype[name];
     if (typeof original !== 'function') continue;
+    originals[name] ??= original;
     prototype[name] = function (this: object, ...args: unknown[]) {
       sessions.delete(this);
       return original.apply(this, args);
@@ -113,6 +118,7 @@ export function routeScoringEngine({
     const original = prototype[name];
     const paramsOf = PARAMS[name];
     if (typeof original !== 'function' || !paramsOf) continue;
+    originals[name] ??= original;
     prototype[name] = function (this: any, ...args: any[]) {
       if (depth > 0) return original.apply(this, args);
       const params = canonicalObject(paramsOf(args)) as Record<string, unknown>;
@@ -144,10 +150,9 @@ export function routeScoringEngine({
         depth -= 1;
       }
 
-      const request = { session, create, method: name, params, clock: new Date().toISOString() };
+      const request = versioned({ session, create, method: name, params, clock: new Date().toISOString() });
       counted(name);
-      const answer = bridge.call(request);
-      if (answer?.failure) throw new Error(`scoring ${name}: ${answer.failure}`);
+      const answer = checkAnswer(bridge.call(request), `scoring ${name}`);
       const ours = comparable(
         name,
         refused
@@ -171,4 +176,8 @@ export function routeScoringEngine({
     };
     routed[name] = prototype[name];
   }
+
+  return () => {
+    for (const [name, original] of Object.entries(originals)) prototype[name] = original;
+  };
 }

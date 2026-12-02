@@ -1,0 +1,7 @@
+{
+  "protocolVersion": 1,
+  "codes": {
+    "missing": "ERR_BACKEND_PROTOCOL_VERSION_MISSING",
+    "mismatch": "ERR_BACKEND_PROTOCOL_VERSION_MISMATCH"
+  }
+}

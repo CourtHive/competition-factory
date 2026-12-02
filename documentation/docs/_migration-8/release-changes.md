@@ -61,6 +61,18 @@ and earlier carry no tags at all.
 
 ### Removed options, constants and fields
 
+- **The second-backend hook is no longer exported** (#PR_NUMBER). Four `globalState` members are removed, from the
+  CommonJS and ESM bundles and from every declaration file:
+  - `globalState.setFactoryBackend`;
+  - `globalState.getFactoryBackend`;
+  - the `FactoryBackend` type;
+  - the `FactoryBackendCall` type.
+
+  They existed for the repository's own test harness, which runs the suite against a second implementation of the
+  engine's methods. Nothing replaces them in the package: remove any call or type reference. The hook is now internal,
+  and the protocol a second implementation speaks is versioned; an implementation written against 7.x must state that
+  version before 8.0.0's harness will run it (see [A Second Backend](/docs/testing/second-backend)).
+
 - `scheduleCompletedMatchUps` on `scheduleProfileRounds`, `scheduleProfileGrid`, `proAutoSchedule` and mocks `generateTournamentRecord`; and the ignored `pro` and `useGarman` params on `scheduleProfileRounds`. The manual schedule-write methods keep their own correction flag. Mocks `generateTournamentRecord` refuses the removed key with `INVALID_VALUES`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/3db86834b8433ac24bf5847b7c0d98b2ea0b8557).
 - `availabilityConstants` (use `dayStateConstants`; [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/62a0b7153470f66774e96ea227000d328ba6d0c0)), `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
