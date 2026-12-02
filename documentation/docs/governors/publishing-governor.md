@@ -410,7 +410,7 @@ if (roundVisibility) {
 | ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `structureDetail` | `PublishingDetail`           | Structure-level publishing detail from `getPublishState()`. Contains optional `roundLimit` and `scheduledRounds`. |
 | `matchUps`        | `{ roundNumber?: number }[]` | Array of matchUp objects for the structure. Only `roundNumber` is read to determine the maximum round.            |
-| `asOf`            | `Date \| string`             | The instant to judge a round's schedule embargo against.                                                          |
+| `asOf`            | `Date \| string`             | Required. The instant to judge a round's schedule embargo against, e.g. `tools.competitionNow()`.                 |
 
 **Returns:**
 
@@ -436,6 +436,12 @@ A round can be both `hidden` and `embargoed` simultaneously — for example, whe
 - Drive UI indicators for schedule embargo status per round
 
 **See**: [Publishing Events](../concepts/publishing/publishing-events.md) for `roundLimit` usage, [Embargo](../concepts/publishing/publishing-embargo.md) for embargo concepts.
+
+:::warning `asOf` is required (8.0.0)
+When `asOf` is missing or unreadable, every round with an embargo in `scheduledRounds` is marked `embargoed`, as
+though its embargo were still in force; rounds without one are unaffected, and `roundLimit` applies as usual. It never
+throws. In 7.x it fell back to the competition clock.
+:::
 
 ---
 
@@ -505,22 +511,31 @@ if (tools.publishing.isEmbargoed(roundDetail, asOf)) {
 
 **Parameters:**
 
-| Parameter | Type                            | Description                                                       |
-| --------- | ------------------------------- | ----------------------------------------------------------------- |
-| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object that may contain an `embargo` field. |
-| `asOf`    | `Date \| string`                | The instant to judge the embargo against.                         |
+| Parameter | Type                            | Description                                                                        |
+| --------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object that may contain an `embargo` field.                  |
+| `asOf`    | `Date \| string`                | Required. The instant to judge the embargo against, e.g. `tools.competitionNow()`. |
 
 **Returns:** `boolean` — `true` when `detail.embargo` is a valid ISO date string after `asOf`.
 
 :::note
-Returns `false` for `undefined`, missing `embargo` field, or expired/invalid embargo dates. Validates ISO format before comparing.
+With a readable `asOf`, returns `false` for `undefined`, missing `embargo` field, or expired/invalid embargo dates. Validates ISO format before comparing.
+:::
+
+:::warning `asOf` is required (8.0.0)
+When `asOf` is missing or unreadable (`undefined`, an invalid `Date`, a string that is not an ISO date) the check
+withholds where an embargo exists: a detail with an embargo returns `true`, as though the embargo were still in force,
+and a detail without one returns `false`. So `isVisiblyPublished` is `false` for an embargoed detail and `true` for a
+published one without an embargo. It never throws. In 7.x it fell back to the competition clock.
 :::
 
 ---
 
 ## isVisiblyPublished
 
-Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. See [the migration reference](/docs/implementation/records/isVisiblyPublished).
+Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. `asOf` is required: when it is
+missing or unreadable the check withholds and returns `false` (nothing visible); it never throws. See
+[the migration reference](/docs/implementation/records/isVisiblyPublished).
 
 ## getVenueData
 

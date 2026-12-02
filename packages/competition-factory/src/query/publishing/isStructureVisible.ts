@@ -1,4 +1,5 @@
 import { isVisiblyPublished } from '@Query/publishing/isEmbargoed';
+import { competitionNow } from '@Tools/clock';
 
 // types
 import type { DrawPublishingDetails } from '@Types/publishingTypes';
@@ -32,10 +33,14 @@ function keyed(details?: object): boolean {
  */
 export function isStructureVisible({ drawDetail, structureId, stage }: IsStructureVisibleArgs): boolean {
   const stageDetails = drawDetail?.stageDetails;
-  if (keyed(stageDetails) && !isVisiblyPublished(stage ? stageDetails?.[stage] : undefined)) return false;
+  if (keyed(stageDetails) && !isVisiblyPublished(stage ? stageDetails?.[stage] : undefined, competitionNow()))
+    return false;
 
   const structureDetails = drawDetail?.structureDetails;
-  if (keyed(structureDetails) && !isVisiblyPublished(structureId ? structureDetails?.[structureId] : undefined))
+  if (
+    keyed(structureDetails) &&
+    !isVisiblyPublished(structureId ? structureDetails?.[structureId] : undefined, competitionNow())
+  )
     return false;
 
   return true;

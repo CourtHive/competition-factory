@@ -1,5 +1,6 @@
 import { generateTimeSlots } from '@Helpers/scheduling/generateTimeSlots';
 import { minutesDifference, timeToDate } from '@Tools/dateTime';
+import { now } from '@Tools/clock';
 
 export function getEnoughTime({ averageMatchUpMinutes, includeBookingTypes, periodStartTime, periodEndTime }) {
   const enoughTime = (courtDate) => {
@@ -12,8 +13,8 @@ export function getEnoughTime({ averageMatchUpMinutes, includeBookingTypes, peri
   };
 
   function validTimeSlot(timeSlot) {
-    const slotStartTime = timeToDate(timeSlot.startTime);
-    const slotEndTime = timeToDate(timeSlot.endTime);
+    const slotStartTime = timeToDate(timeSlot.startTime, now());
+    const slotEndTime = timeToDate(timeSlot.endTime, now());
     if (slotStartTime > periodStartTime) return false;
     if (slotEndTime < periodEndTime) return false;
 

@@ -263,9 +263,15 @@ describe('tools.publishing takes the instant as an input', () => {
     expect(isVisiblyPublished({ published: true, embargo }, after)).toEqual(true);
   });
 
-  it('falls back to the competition clock without asOf (7.x)', () => {
-    expect(isEmbargoed({ embargo: '2000-01-01T00:00:00.000Z' })).toEqual(false);
-    expect(isEmbargoed({ embargo: '2999-01-01T00:00:00.000Z' })).toEqual(true);
+  it('withholds without asOf only where an embargo exists', () => {
+    // an embargo counts as still in force, even one whose date has passed
+    expect(isEmbargoed({ embargo: '2000-01-01T00:00:00.000Z' }, undefined as any)).toEqual(true);
+    expect(isVisiblyPublished({ published: true, embargo: '2000-01-01T00:00:00.000Z' }, undefined as any)).toEqual(
+      false,
+    );
+    // without an embargo there is nothing to withhold
+    expect(isEmbargoed({ published: true }, undefined as any)).toEqual(false);
+    expect(isVisiblyPublished({ published: true }, undefined as any)).toEqual(true);
   });
 
   it('applies asOf to every round', () => {

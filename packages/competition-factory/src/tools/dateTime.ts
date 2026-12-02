@@ -14,7 +14,7 @@
 
 import { dateValidation, timeValidation, validDateString } from '@Tools/dateTimePatterns';
 import { isDateObject, zeroPad, isDate } from '@Tools/dateTimeInternals';
-import { now } from '@Tools/clock';
+import { asOfRequiredError, requiredAsOf } from '@Tools/asOfDate';
 import {
   dateStringDaysChange,
   generateDateRange,
@@ -97,29 +97,38 @@ export function DateHHMM(date: string | number | Date): string {
   return HHMMSS(secs, { displaySeconds: false });
 }
 
-/** Get the UTC calendar date. The implicit current date is a 7.x default. Supply the date for 8.0.0. */
-export const getUTCdateString = (date?: unknown): string => {
-  const dateDate = isDate(date) || isISODateString(date) ? new Date(date as string) : now();
+/**
+ * The UTC calendar date of `date` (the asOf instant: a `Date`, epoch milliseconds or an ISO date string). Required: a
+ * missing or unreadable date throws a `RangeError`.
+ */
+export const getUTCdateString = (date: unknown): string => {
+  const dateDate = readableDate('getUTCdateString', date);
   const monthNumber = dateDate.getUTCMonth() + 1;
   const utcMonth = monthNumber < 10 ? `0${monthNumber}` : `${monthNumber}`;
   return `${dateDate.getUTCFullYear()}-${zeroPad(utcMonth)}-${zeroPad(dateDate.getUTCDate())}`;
 };
 
-/** Return UTC midnight for the local calendar date. The implicit current date is a 7.x default. Supply the date for 8.0.0. */
-export function timeUTC(date?: unknown): number {
-  const dateDate = isDate(date) || isISODateString(date) ? new Date(date as string) : now();
+/** UTC midnight for the local calendar date of `date` (the asOf instant). Required: missing or unreadable throws a `RangeError`. */
+export function timeUTC(date: unknown): number {
+  const dateDate = readableDate('timeUTC', date);
   return Date.UTC(dateDate.getFullYear(), dateDate.getMonth(), dateDate.getDate());
 }
 
-/** Offset the supplied date to local time. The implicit current date is a 7.x default. Supply the date for 8.0.0. */
-export function offsetDate(date?: string | number | Date | null): Date {
-  const targetTime = date ? new Date(date) : now();
+function readableDate(helper: string, date: unknown): Date {
+  if (!isDate(date) && !isISODateString(date)) throw asOfRequiredError(helper, 'date');
+  return requiredAsOf(helper, date, 'date');
+}
+
+/** Offset `date` (the asOf instant) to local time. Required: missing or unreadable throws a `RangeError`. */
+export function offsetDate(date: string | number | Date): Date {
+  const targetTime = requiredAsOf('offsetDate', date, 'date');
   const tzDifference = targetTime.getTimezoneOffset();
   return new Date(targetTime.getTime() - tzDifference * 60 * 1000);
 }
 
-/** Return the offset local timestamp. The implicit current date is a 7.x default. Supply the date for 8.0.0. */
-export function offsetTime(date?: string | number | Date | null): number {
+/** The offset local timestamp of `date` (the asOf instant). Required: missing or unreadable throws a `RangeError`. */
+export function offsetTime(date: string | number | Date): number {
+  requiredAsOf('offsetTime', date, 'date');
   return offsetDate(date).getTime();
 }
 
@@ -130,11 +139,13 @@ export function isValidEmbargoDate(value: unknown): boolean {
   return /([zZ]|[+-]\d{2}:?\d{2})$/.test(value);
 }
 
-/** Combine the time of day with the supplied date. The implicit current date is a 7.x default. Supply the date for 8.0.0. */
-export function timeToDate(timeString?: string | null, date?: string): Date;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function timeToDate(timeString, date: string | undefined = undefined): Date {
-  const [hours, minutes] = (timeString || '00:00').split(':').map(zeroPad);
+/**
+ * Combine the time of day with `date` (the asOf instant). Required: a missing or unreadable date throws a `RangeError`.
+ * Inside an engine, pass the call's instant.
+ */
+export function timeToDate(timeString: string | null | undefined, date: string | number | Date): Date {
+  requiredAsOf('timeToDate', date, 'date');
+  const [hours, minutes] = (timeString || '00:00').split(':').map((part) => Number(zeroPad(part)));
   const milliseconds = offsetDate(date).setHours(hours, minutes, 0, 0);
   return offsetDate(milliseconds);
 }
