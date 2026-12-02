@@ -307,7 +307,7 @@
     "verify:engine-governors": "node scripts/generateEngineGovernors.mjs --check",
     "gen:migration-governors": "node scripts/generateMigrationByGovernor.mjs",
     "check:migration-governors": "node scripts/generateMigrationByGovernor.mjs --check",
-    "verify:generated": "pnpm check:enum-constants && pnpm check:defaults-hash && pnpm check:enum-exports && pnpm check:governors && pnpm check:engine-methods && pnpm check:method-signatures && pnpm check:request-shapes:self-test && pnpm check:request-shapes && pnpm verify:any-count --self-test && pnpm verify:any-count && pnpm verify:constant-names && pnpm verify:docs-model && pnpm verify:engine-api-transition && pnpm check:migration-governors",
+    "verify:generated": "pnpm check:enum-constants && pnpm check:defaults-hash && pnpm check:enum-exports && pnpm check:governors && pnpm check:engine-methods && pnpm check:method-signatures && pnpm check:request-shapes:self-test && pnpm check:request-shapes && pnpm verify:any-count --self-test && pnpm verify:any-count && pnpm verify:constant-names && pnpm verify:docs-model && pnpm verify:engine-api-transition && pnpm check:migration-governors && pnpm verify:engine-governors",
     "verify:lockfile": "node scripts/verify/lockfile.mjs",
     "verify:catalogue": "pnpm --dir ../competition-catalogue verify",
     "verify:leaf-closure": "node scripts/verify/leafClosure.mjs",
