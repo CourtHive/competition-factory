@@ -107,13 +107,9 @@ export function planUnit<T extends PlacementRecords>({
   // run again on the stored record: with the copy's draws and instants, its settle passes counted once
   const rehearsed = (): PlannedUnit => {
     tally.rehearsed += 1;
-    return {
-      rehearsed: true,
-      run: () =>
-        withOutcomeWriterNotices(records, matchUpId, () =>
-          draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records)))),
-        ),
-    };
+    const replay = () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records))));
+    // A hand-placed BYE also rehearses a writer. Only an outcome unit has a source matchUp.
+    return { rehearsed: true, run: matchUpId ? () => withOutcomeWriterNotices(records, matchUpId, replay) : replay };
   };
   stampCopies(drawDefinition, stampedBefore);
   let threw = false;
