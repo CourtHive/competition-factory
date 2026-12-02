@@ -24,6 +24,13 @@ setMatchUpStatus                 validate params, resolve the draw, read policy,
   └─ progressExitStatus (≤10 levels) · reconcileStaleExitOrigins · settleDraw
 ```
 
+## Walkovers and defaults
+
+A walkover or double walkover records an unplayed match and clears the score. A default preserves the score
+already played. For example, changing a completed 6-1 6-1 result to a double default retains both sets.
+Entering a double default during play currently clears the partial score. This distinction concerns the stored
+result, which subscribers receive with the matchUp.
+
 ## 1. The inputs
 
 An **outcome** carries at most `score`, `matchUpStatus`, `winningSide`, the reasons (`sideStatusCodes`,

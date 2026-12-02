@@ -167,6 +167,19 @@ the draw, event or tournament it removes from; `setTournamentStatus` sends `MODI
 existing `drawId` changes nothing until `addDrawDefinition({ allowReplacement: true })` commits it.
 `addEventEntryPairs` sends `ADD_PARTICIPANTS` once, from `addParticipants`, with the `tournamentId`.
 
+## Reading outcome notices
+
+An engine call delivers one notice per topic and entity key. When a key is written more than once, its notice
+carries the final payload and retains any identity fields an earlier write supplied and the last write omitted.
+Within a topic, delivery order is unspecified. Index notices by their topic and entity key when replaying a batch.
+
+A satisfied outcome call leaves the record as it was. It sends no notice and advances neither an entity's
+`updatedAt` nor the factory stamp. An entity’s `updatedAt` advances once per engine call that stamps it,
+using the captured clock. If its previous `updatedAt` is equal to or later than that instant, Factory adds one
+millisecond to the previous value. Use this strictly increasing value to order writes to the same entity.
+For a matchUp, the enclosing draw and its top-level structure are stamped. In a round robin that structure is
+the container. Stamping the matchUp also removes legacy positional codes and stale status reasons.
+
 ## The MODIFY_MATCHUP envelope
 
 `tournamentId`, `eventId`, `drawId` and `structureId` ride the notice **envelope**, alongside the `matchUp` itself:
