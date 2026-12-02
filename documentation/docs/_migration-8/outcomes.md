@@ -27,7 +27,7 @@ audit build loads.
 
 ### Route outcome notices by entity identity
 
-Outcome notices identify the tournament, event, draw and affected structure (#PR_NUMBER). Route a change using
+Outcome notices identify the tournament, event, draw and affected structure (#6810). Route a change using
 these envelope fields. A diagnostic `context` label may change between versions. With the default stamp scope,
 scoring one tournament leaves the factory stamp of a separately loaded tournament untouched.
 
