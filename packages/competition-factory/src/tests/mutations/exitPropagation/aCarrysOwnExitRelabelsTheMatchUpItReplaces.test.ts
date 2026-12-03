@@ -17,6 +17,13 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * the defaulted carrier comes through the BYEs and their own default replaces the produced exit's entry in `South|3|1`.
  * The entry was replaced and the label was not: `South|3|1` read WALKOVER beside a DEFAULTED record in the six orders
  * with `East|1|9` last, and DEFAULTED in the other eighteen. The label is the record's.
+ *
+ * Under the pending-exit rule a carried exit waits where the seat opposite is empty: `East|1|12`'s defaulted carrier
+ * waits in `West|1|6` (no winningSide, nobody sent on) for `East|1|11`'s loser, and `East|1|10`'s carrier waits in
+ * `West|1|5` for `East|1|9`'s, whose double walkover puts a BYE there instead. So the four results alone send nobody
+ * into South, and the convergence in `South|1|3` is no longer reached. With `East|1|11` played the arrival takes
+ * `West|1|6`, and the defaulted carrier goes on through South's BYEs into `South|3|1`, where their default waits
+ * pending for the seat opposite: every order of the five results leaves that one draw.
  */
 
 const CONFIG = { drawType: COMPASS, propagateExitStatus: true, participantsCount: 30, drawSize: 32, seed: 20715025 };
@@ -26,6 +33,8 @@ const SCHEDULE = [
   { at: 'East|1|12', outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } },
   { at: 'East|1|9', outcome: { matchUpStatus: DOUBLE_WALKOVER } },
   { at: 'East|1|13', outcome: { matchUpStatus: DOUBLE_WALKOVER } },
+  // the loser the defaulted carrier in `West|1|6` awaits
+  { at: 'East|1|11', outcome: { winningSide: 1 } },
 ];
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 
@@ -64,12 +73,25 @@ function play(order: number[]) {
   return { issueTypes, draw };
 }
 
-it("every order of the four results leaves one draw, South|3|1 the carrier's default", () => {
-  const reference = play([3, 2, 1, 0]);
+it('without the arrival the defaulted carrier waits in West, pending, and nothing reaches South|3|1', () => {
+  const { issueTypes, draw } = play([3, 2, 1, 0]);
+  expect(issueTypes).toEqual([]);
+  expect(draw['West|1|6'].matchUpStatus).toEqual(DEFAULTED);
+  expect(draw['West|1|6'].winningSide).toBeUndefined();
+  expect(draw['West|1|6'].occupants[0]).toBeUndefined();
+  expect(draw['South|3|1'].occupants.filter((occupant: any) => occupant && occupant !== BYE)).toEqual([]);
+});
+
+it("every order of the five results leaves one draw, South|3|1 the carrier's default, pending", () => {
+  const reference = play([3, 2, 1, 0, 4]);
+  const carrier = reference.draw['West|1|6'].occupants[1];
+  expect(reference.draw['West|1|6'].winningSide).toEqual(1);
   expect(reference.draw['South|3|1'].matchUpStatus).toEqual(DEFAULTED);
-  for (const order of permutations([0, 1, 2, 3])) {
+  expect(reference.draw['South|3|1'].winningSide).toBeUndefined();
+  expect(reference.draw['South|3|1'].occupants).toEqual([undefined, carrier]);
+  for (const order of permutations([0, 1, 2, 3, 4])) {
     const { issueTypes, draw } = play(order);
     expect(issueTypes, order.join('')).toEqual([]);
     expect(draw, order.join('')).toEqual(reference.draw);
   }
-}, 120_000);
+}, 300_000);

@@ -110,8 +110,8 @@ describe('C18 the loser arriving where a carried exit stands awarded to their se
 
     expect(compared.v1Writes).toEqual(0);
   });
-  // the title is historical (the ledger keys calls by it): under the policy off the produced exit already stands
-  // awarded to the loser's seat, and C30 owns the arrival (`awardedProducedArrival`)
+  // the title is historical (the ledger keys calls by it): under the policy off the produced exit once stood awarded
+  // to the loser's seat (`awardedProducedArrival`, removed: a produced exit now waits on that seat, pending)
   it.each(PRODUCED_PENDING)('%s: a produced exit pending is not a standing award, v1s', (_label, scenario) => {
     expectOwnedArrival(scenario);
   });
@@ -137,8 +137,9 @@ describe('C19 controls: the loser also meets a pending produced exit', () => {
   it.each(PENDING_WINNERS.filter(([, scenario]) => !pendingWinnerIsOwned(scenario) && !!scenario.policyDefinitions))(
     '%s stays v1s',
     (_label, scenario) => {
-      // the title is historical (the ledger keys calls by it): the loser's arrival at the produced exit awarded to
-      // their seat is C30's (`awardedProducedArrival`), except where the onward matchUp is a BYE v1 relays through
+      // the title is historical (the ledger keys calls by it): the produced exit once stood awarded to the loser's
+      // seat (`awardedProducedArrival`, removed: it now waits there, pending), except where the onward matchUp is a BYE
+      // v1 relays through
       if (scenario.drawProfile.drawType !== FIRST_MATCH_LOSER_CONSOLATION) return expectOwnedArrival(scenario);
       const v1 = play(scenario);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);

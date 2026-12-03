@@ -10,18 +10,20 @@ import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
- * A LOSER-LINK AWARD SURVIVES ITS BYE'S WITHDRAWAL (census run 19 MONOTONIC_DECISION, COMPASS 32/32 under
+ * A LOSER-LINK EXIT SURVIVES ITS BYE'S WITHDRAWAL, PENDING (census run 19 MONOTONIC_DECISION, COMPASS 32/32 under
  * `doubleExitPropagateBye: false`, seed 20834212).
  *
- * `South|1|4`'s double walkover sends its produced walkover straight down the loser link into `Southeast|1|2`, which
- * entered directly is awarded to the seat that will receive the next arrival (`exitStatusClearing` 2.3). Here it first
- * arrived beside a BYE that `East|1|9`'s double walkover had placed on that seat; correcting `East|1|9` to a played win
- * withdrew the BYE, and the removal's re-derivation took the award back as for an exit relayed past a BYE, leaving it
- * pending. The removal read every exit naming a double exit as its source as relayed; this one came straight down its
- * link. Pending, it read to the held exit in `Southeast|1|1` as a feeder that delivers nobody, so when the probe's
- * convergence in `South|1|2` sent that exit there it stayed held, and `Southeast|2|1`, decided before, read TO_BE_PLAYED.
+ * `South|1|4`'s double walkover sends its produced walkover straight down the loser link into `Southeast|1|2`. A
+ * winningSide is set only where a seat is held, so with the other seat still awaiting `South|1|3`'s loser the walkover
+ * is PENDING there: no winningSide, and nobody advances from it. Here it first arrived beside a BYE that `East|1|9`'s
+ * double walkover had placed on that seat; correcting `East|1|9` to a played win withdraws the BYE, and the walkover
+ * must stand pending on the seat, as entered directly, rather than be dropped. When `South|1|3` is played its loser
+ * arrives, and the walkover is decided for them; they advance to `Southeast|2|1`.
+ *
+ * The carried walkovers in `West|1|7` and `West|1|8` reach `South|1|4` only once `East|1|14` and `East|1|16` deliver
+ * the participants they await, so the census schedule includes those two arrivals. The census probes once left
+ * `Southeast|2|1`, decided before, reading TO_BE_PLAYED.
  */
-
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
 const at = (key: string, outcome: any): Step => {
   const [structureName, roundNumber, roundPosition] = key.split('|');
@@ -40,7 +42,20 @@ const SCHEDULE = [
   at('East|1|13', { matchUpStatus: WALKOVER, winningSide: 1 }),
   at('East|1|2', { matchUpStatus: DOUBLE_DEFAULT }),
   at('East|1|15', { matchUpStatus: WALKOVER, winningSide: 1 }),
+  // the arrivals the carried walkovers in `West|1|7` and `West|1|8` await, which send both carriers on to `South|1|4`
+  at('East|1|14', { winningSide: 1 }),
+  at('East|1|16', { winningSide: 1 }),
   at('East|1|9', { winningSide: 1 }),
+];
+// the participant `Southeast|1|2` awaits opposite the produced walkover: `South|1|3`'s loser, once its West feeders
+// are played
+const ARRIVAL = [
+  at('East|1|10', { winningSide: 1 }),
+  at('East|1|11', { winningSide: 1 }),
+  at('East|1|12', { winningSide: 1 }),
+  at('West|1|5', { winningSide: 1 }),
+  at('West|1|6', { winningSide: 1 }),
+  at('South|1|3', { winningSide: 1 }),
 ];
 // the census probes, in the order it applied them; the last reported the un-decided matchUp
 const PROBES = [
@@ -110,11 +125,23 @@ it('the census schedule un-decides nothing', () => {
   expect(replay(CONFIG, SCHEDULE, 'loser-link-award', POLICY_OFF)).toBeNull();
 });
 
-it('the BYE withdrawn from the seat leaves the loser-link walkover awarded to it, as entered directly', () => {
+it('the BYE withdrawn from the seat leaves the loser-link walkover pending there, as entered directly', () => {
   const { find } = play(SCHEDULE, 'loser-link-award-schedule');
   const target = find('Southeast|1|2');
   expect(target.matchUpStatus).toEqual(WALKOVER);
-  expect(target.winningSide).toEqual(1);
+  expect(target.winningSide).toBeUndefined();
+  expect(target.sides.filter((side: any) => side?.participantId)).toEqual([]);
+  expect(find('Southeast|2|1').sides.filter((side: any) => side?.participantId)).toEqual([]);
+});
+
+it('the participant the walkover awaits arrives: it is decided for them, and they advance', () => {
+  const { find } = play([...SCHEDULE, ...ARRIVAL], 'loser-link-award-arrived');
+  const target = find('Southeast|1|2');
+  const arrival = target.sides.find((side: any) => side?.participantId);
+  expect(arrival).toBeDefined();
+  expect(target.matchUpStatus).toEqual(WALKOVER);
+  expect(target.winningSide).toEqual(arrival.sideNumber);
+  expect(find('Southeast|2|1').sides.map((side: any) => side?.participantId)).toContain(arrival.participantId);
 });
 
 it('the probes leave the matchUp it fed decided', () => {

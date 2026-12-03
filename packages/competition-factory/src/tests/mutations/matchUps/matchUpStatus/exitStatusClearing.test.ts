@@ -515,26 +515,42 @@ describe('Phase 2: FMLC cross-structure exit status clearing', () => {
 
     // Post-check: ONE of the two origins was withdrawn, so ONE remains — Main R1P2 is still a
     // DOUBLE_WALKOVER — and the consolation matchUp is re-derived from what remains: the single
-    // exit that origin carries, awarded to the side still waiting for R1P1's loser.
+    // exit that origin carries, PENDING for the side still waiting for R1P1's loser. A winner is set
+    // only where a seat is held, so it has its status, no winningSide, and nobody advances from it.
     //
-    // ASSERTION CHANGED, 2026-09-19. It read `TO_BE_PLAYED`, and its own comment
-    // called that "actual engine behavior" while flagging it as surprising. The play-out is the
-    // oracle and it disagrees. Measured on this exact scenario, at `25c0d3466` and with the fix:
-    //
-    //   |                        | before | after |
-    //   |------------------------|--------|-------|
-    //   | matchUps played out    | 6      | 7     |
-    //   | left undecided         | 2      | 0     |
-    //
-    // The `TO_BE_PLAYED` state STRANDS a participant: `Consolation|1|1` ends holding one player at
-    // dp3 with dp4 permanently empty, because the opponent could only arrive from a Main R1P2 that
-    // is still a double walkover — and `Consolation|3|1` stalls behind it. The draw cannot be
-    // completed. See `removeDoubleExit`'s `getUnwoundState`.
+    // ASSERTION CHANGED, 2026-09-19, from `TO_BE_PLAYED`: that state STRANDED the R1P1 loser, whose
+    // opponent could only arrive from a Main R1P2 that is still a double walkover (6 of 8 matchUps
+    // played out, 2 undecided; see `removeDoubleExit`'s `getUnwoundState`). CHANGED AGAIN with the
+    // pending-exit rule, from `winningSide: 1` — an award to the empty side waiting for R1P1's loser —
+    // to the pending exit that the arrival below resolves.
     matchUps = tournamentEngine.allTournamentMatchUps().matchUps;
     consolR1P1 = getTarget({ matchUps, roundNumber: 1, roundPosition: 1, stage: CONSOLATION });
     expect(consolR1P1.matchUpStatus).toEqual(WALKOVER);
-    // the side WITHOUT the exit wins it — the slot that will receive R1P1's loser
-    expect(consolR1P1.winningSide).toEqual(1);
+    expect(consolR1P1.winningSide).toBeUndefined();
+    expect(consolR1P1.sideExitProvenance?.[2]?.matchUpStatus).toEqual(WALKOVER);
+    expect(consolR1P1.sides.filter((side) => side.participantId)).toEqual([]);
+
+    // R1P1 is played: its loser arrives on side 1, the exit is decided for them, and they advance
+    targetMatchUp = getTarget({ matchUps, roundNumber: 1, roundPosition: 1, stage: MAIN });
+    result = tournamentEngine.setMatchUpStatus({
+      matchUpId: targetMatchUp.matchUpId,
+      outcome: { winningSide: 1 },
+      drawId,
+    });
+    expect(result.success).toEqual(true);
+    matchUps = tournamentEngine.allTournamentMatchUps().matchUps;
+    const arrivalId = getTarget({ matchUps, roundNumber: 1, roundPosition: 1, stage: MAIN }).sides[1].participantId;
+    consolR1P1 = getTarget({ matchUps, roundNumber: 1, roundPosition: 1, stage: CONSOLATION });
+    expect(consolR1P1).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+    expect(consolR1P1.sides.find((side) => side.sideNumber === 1).participantId).toEqual(arrivalId);
+    const advanced = matchUps.filter(
+      (matchUp) =>
+        matchUp.stage === CONSOLATION &&
+        matchUp.roundNumber > 1 &&
+        matchUp.sides?.some((side) => side.participantId === arrivalId),
+    );
+    // into round 2, and past the BYE there when the draw puts one beside them
+    expect(advanced.map((matchUp) => matchUp.roundNumber)).toContain(2);
   });
 
   test('2.4 Clear both adjacent WOWOs sequentially', () => {
