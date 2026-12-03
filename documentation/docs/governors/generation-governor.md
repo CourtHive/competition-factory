@@ -30,7 +30,7 @@ Inspired by the work of the Constantine who runs spectacular D3 College Tennis e
 :::
 
 ```js
-const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedScaleValues } = engine.drawMatic({
+const { matchUps, roundResults } = engine.drawMatic({
   restrictRoundsCount, // optional boolean defaults to true; set to false for unlimited roundsCount
   restrictEntryStatus, // optional - only allow STRUCTURE_SELECTED_STATUSES
   enableDoubleRobin, // optional - allows roundsCount <= (drawSize - 1) * 2
@@ -42,7 +42,6 @@ const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedSc
   matchUpIds, // optional array of uuids to be used when generating matchUps
   eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
 
-  updateParticipantRatings, // optional boolean; attach modifiedScaleValues to participants
   dynamicRatings, // optional boolean - generate dynamic ratings from previous round results
   refreshDynamic, // optional boolean - ignore previously generated dynamic values
   scaleAccessor, // optional - string to access value within scaleValue, e.g. 'wtnRating'
@@ -51,6 +50,9 @@ const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedSc
   roundsCount, // REQUIRED - number of rounds to generate; limited to (1 - drawSize) unless { enableDoubleRobin: true }
   drawId, // REQUIRED - drawId for which matchUps will be generated
 });
+for (const { ratingChanges } of roundResults ?? []) {
+  if (ratingChanges) engine.addDynamicRatings({ modifiedScaleValues: ratingChanges, removePriorValues: true });
+}
 ```
 
 ---

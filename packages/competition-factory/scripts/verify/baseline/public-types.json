@@ -172,7 +172,7 @@
     },
     "drawMatic": {
       "param:index": 1,
-      "ret:index": 4
+      "ret:index": 5
     },
     "dryRun": {
       "param:index": 3
@@ -241,7 +241,7 @@
     },
     "generateDrawMaticRound": {
       "param:index": 1,
-      "ret:index": 4
+      "ret:index": 5
     },
     "generateDrawTypeAndModifyDrawDefinition": {
       "param:index": 1,

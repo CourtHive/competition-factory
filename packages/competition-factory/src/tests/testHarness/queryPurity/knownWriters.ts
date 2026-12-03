@@ -19,16 +19,18 @@ export type KnownWriter = {
   disposition: string;
 };
 
-const OPT_IN = 'generates, and also attaches when the caller asks: that call is a mutation (CA 2026-11-05)';
+export const OPT_IN = 'generates, and also attaches when the caller asks: that call is a mutation (CA 2026-11-05)';
 
-export const KNOWN_WRITERS: Record<string, KnownWriter | KnownWriter[]> = {
-  drawMatic: { when: { updateParticipantRatings: true }, disposition: OPT_IN },
-};
+export const KNOWN_WRITERS: Record<string, KnownWriter | KnownWriter[]> = {};
 
 /** Whether a write by `methodName`, on a call with these boolean `options`, is one this table allows. */
 export function isKnownWrite(methodName: string, options: Record<string, boolean>): boolean {
   const known = KNOWN_WRITERS[methodName];
   if (!known) return false;
+  return matchesWriterGate(known, options);
+}
+
+export function matchesWriterGate(known: KnownWriter | KnownWriter[], options: Record<string, boolean>): boolean {
   const gateOpen = ({ when }: KnownWriter) =>
     Object.entries(when ?? {}).every(([option, wanted]) =>
       wanted === undefined ? options[option] !== false : options[option] === wanted,
