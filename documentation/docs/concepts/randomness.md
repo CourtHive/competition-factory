@@ -85,7 +85,7 @@ derive the second stream from.
 
 ## Process-wide, not per request
 
-The configured source is a run configuration, like `schemaWriteMode`: one setting covers every tournament and request
+The configured source is a run configuration: one setting covers every tournament and request
 the process holds. That is the right scope for a test run, a corpus generator or a single-user client.
 
 A server handling concurrent requests should know two things:
