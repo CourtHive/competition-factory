@@ -20,6 +20,7 @@ import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
@@ -211,6 +212,9 @@ export function planDrawPositionBye(
   | { unplanned: string; seatHydration?: HydratedMatchUp[] } {
   const { drawDefinition, tournamentRecord } = params;
   if (!drawDefinition) return { result: { error: MISSING_DRAW_DEFINITION } };
+  // an assignment is never written without a drawPosition
+  if (!isDrawPosition(params.drawPosition))
+    return { result: decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: STACK }) };
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   // a BYE placed by hand on a seat a matchUp not yet decided still owes, where its arrival would then be refused
   const reserved =
