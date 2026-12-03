@@ -165,7 +165,12 @@ export function deleteMatchUpsNotice({
   return { ...SUCCESS };
 }
 
-type WriterIdentity = { tournamentId?: string; event?: Event; structureId?: string };
+type WriterIdentity = {
+  tournamentId?: string;
+  event?: Event;
+  structureId?: string;
+  announcedAssignments?: Set<string>;
+};
 const writerIdentities = new WeakMap<DrawDefinition, WriterIdentity>();
 
 /** Only live writes to this draw inherit the outcome's owner. A draft or another loaded draw has its own identity. */
@@ -509,7 +514,13 @@ export function modifySeedAssignmentsNotice({ drawDefinition, tournamentId, stru
   return { ...SUCCESS };
 }
 
-export function modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, structure, event }) {
+export function modifyPositionAssignmentsNotice({
+  drawDefinition,
+  tournamentId,
+  structure,
+  event,
+  stampOwner = false,
+}) {
   const paramsCheck = requireParams({ drawDefinition, structure }, [DRAW_DEFINITION, STRUCTURE]);
   if (paramsCheck.error) return paramsCheck;
 
@@ -518,6 +529,9 @@ export function modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, 
   const structureId = structure.structureId;
   const drawId = drawDefinition.drawId;
   const owner = outcomeWriterIdentity(drawDefinition);
+  owner?.announcedAssignments?.add(structureId);
+  // A group owns its assignments. modifyDrawNotice stamps the draw and its top-level structures.
+  if ((stampOwner || owner) && !drawDefinition.structures?.includes(structure)) stampUpdatedAt(structure);
   tournamentId ??= owner?.tournamentId;
   const eventId = event?.eventId ?? owner?.event?.eventId;
 

@@ -1,3 +1,4 @@
+import { announceChangedAssignments, announcesAssignments, plannedAssignmentSnapshot } from './assignmentNotices';
 import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { UNANNOUNCED_WRITE, UNNAMED_TOURNAMENT } from '@Global/state/noticeIdentity';
 import { applyOutcomeOps, RECORDED_ENTITY, splitScoredTimeCleanup } from './ops';
@@ -201,6 +202,8 @@ export function applyOwnedPlan({
   const before = getTopics().topics.includes(UPDATE_INCONTEXT_MATCHUP)
     ? resultSnapshots(completedOps, stored)
     : undefined;
+  // A recorded manual placement uses this reducer too. The scoring contract belongs to outcome calls.
+  const assignments = args.request?.matchUpId ? plannedAssignmentSnapshot(drawDefinition, completedOps) : undefined;
   const applied = applyOutcomeOps(drawDefinition, completedOps, undefined, {
     bindResultInputs: true,
     refuseUnmigrated: args.force !== true,
@@ -295,6 +298,7 @@ export function applyOwnedPlan({
     });
   }
   announceRecorded(ops, args, stored);
+  if (assignments) announceChangedAssignments(assignments, args);
   announceScoredTimeCleanup(cleanupTargets, args);
   if (before) for (const id of before.keys()) deferChangedResult(id);
   return planResult(shape, ops, route);
@@ -689,18 +693,6 @@ function releasedNotices(ops: OutcomeOp[]): Set<string> {
 }
 
 /**
- * an op whose structure's assignments v1 announces: a placement, and a seat an unwind visits but for a BYE the round-1
- * loser cascade takes back, which v1 announces no assignments for (S6 tail). The writer and the differential's planned
- * notices share this one rule
- */
-export const announcesAssignments = (
-  op: OutcomeOp,
-): op is Extract<OutcomeOp, { op: 'assignPosition' | 'assignBye' | 'withdrawBye' | 'announcePositionAssignments' }> =>
-  op.op === 'announcePositionAssignments' ||
-  ((op.op === 'assignPosition' || op.op === 'assignBye' || op.op === 'withdrawBye') &&
-    op.announcesAssignments !== false);
-
-/**
  * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`, S7): the
  * dual's score and the winner it decides, if it decides one; no winner removed, no tieFormat removed
  */
@@ -730,6 +722,7 @@ function announceAssignmentBoundary(
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return;
   modifyPositionAssignmentsNotice({
+    stampOwner: true,
     drawDefinition,
     structure,
     tournamentId: tournamentRecord?.tournamentId,

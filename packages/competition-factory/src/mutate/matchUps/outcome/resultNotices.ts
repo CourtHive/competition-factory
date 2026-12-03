@@ -1,3 +1,4 @@
+import { announceChangedAssignments, assignmentSnapshot } from './assignmentNotices';
 import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { getTopics } from '@Global/state/globalState';
@@ -13,8 +14,8 @@ import {
 
 // constants and types
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
-import type { ResultType } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import type { BuildViewArgs } from './types';
 
 type OutcomeNoticeOwner = Pick<BuildViewArgs, 'drawDefinition' | 'event' | 'tournamentRecord'>;
@@ -57,7 +58,9 @@ export function withOutcomeWriterNotices<T extends ResultType>(
   const { drawDefinition, tournamentRecord } = args;
   if (!drawDefinition || outcomeWriterIdentity(drawDefinition)) return write();
   const event = noticeEvent(args);
+  const assignments = assignmentSnapshot(drawDefinition);
   const identity = {
+    announcedAssignments: new Set<string>(),
     event,
     tournamentId: tournamentRecord?.tournamentId,
     structureId: resolveStructureId(drawDefinition, matchUpId),
@@ -66,6 +69,7 @@ export function withOutcomeWriterNotices<T extends ResultType>(
     ? new Map(getMatchUpsMap({ drawDefinition }).drawMatchUps.map((m) => [m.matchUpId, resultValue(m)]))
     : undefined;
   const result = withOutcomeWriterIdentity(drawDefinition, identity, write);
+  if (!result.error) announceChangedAssignments(assignments, { ...args, event }, identity.announcedAssignments);
   if (!result.error && before) {
     for (const matchUp of getMatchUpsMap({ drawDefinition }).drawMatchUps) {
       if (before.get(matchUp.matchUpId) !== resultValue(matchUp))
