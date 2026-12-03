@@ -1,6 +1,3 @@
-import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
-import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
-import { receiptView } from '@Query/matchUps/structuralIndex';
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
 import { arrivedByResult, getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { releaseHoldersByeFromTarget } from '@Mutate/drawDefinitions/positionGovernor/releaseHoldersByeFromTarget';
@@ -9,9 +6,12 @@ import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/no
 import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -22,6 +22,7 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { normalizeDrawPositions } from './normalizeDrawPositions';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { receiptView } from '@Query/matchUps/structuralIndex';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { isDrawPosition } from '@Validators/isDrawPosition';
 import { drawPositionFilled } from './drawPositionFilled';
@@ -53,6 +54,7 @@ import { TEAM } from '@Constants/matchUpTypes';
 import {
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
+  INVALID_DRAW_POSITION,
   INVALID_MATCHUP,
   LUCKY_DRAW_BYE_LIMIT,
   MATCHUP_HAS_SCHEDULING,
@@ -153,9 +155,13 @@ export function assignDrawPositionBye({
   if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
-  if (!structureId) ({ structureId } = structure);
+  structureId ??= structure.structureId;
 
   const stack = 'assignDrawPositionBye';
+  // a seat the structure does not have is refused, not added (`isStructureDrawPosition`)
+  if (!isStructureDrawPosition({ structure, drawPosition })) {
+    return decorateResult({ result: { error: INVALID_DRAW_POSITION }, context: { drawPosition }, stack });
+  }
   pushGlobalLog({ method: stack, color: 'cyan', drawPosition });
 
   matchUpsMap ??= getMatchUpsMap({ drawDefinition });
@@ -1970,10 +1976,19 @@ function arrivalOppositePendingExit({
   return side;
 }
 
-/** a BYE needs a draw to write into and a drawPosition to write it at: an assignment is never written without one */
+/**
+ * a BYE needs a draw to write into and a drawPosition to write it at: an assignment is never written without one. An
+ * absent drawPosition is missing; one given that is not a positive integer is a seat no structure has.
+ */
 function entryRefusal(drawDefinition: DrawDefinition | undefined, drawPosition: unknown): ResultType | undefined {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  if (!isDrawPosition(drawPosition))
+  if (drawPosition === undefined || drawPosition === null)
     return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'assignDrawPositionBye' });
+  if (!isDrawPosition(drawPosition))
+    return decorateResult({
+      result: { error: INVALID_DRAW_POSITION },
+      context: { drawPosition },
+      stack: 'assignDrawPositionBye',
+    });
   return undefined;
 }

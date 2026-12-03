@@ -47,6 +47,12 @@
 - Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 - Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
+<!-- part: bye-seats -->
+
+### BYEs on a drawPosition the structure does not have
+
+- Handle `INVALID_DRAW_POSITION` from `assignDrawPositionBye`, and from `assignDrawPosition` with `bye: true`, for a drawPosition the structure does not have (including `0`); 8.0.0 writes nothing where 7.x added a stray assignment. A drawPosition one of the structure's matchUps lists still takes a BYE. [#6811](https://github.com/CourtHive/competition-factory/pull/6811)
+
 <!-- part: records -->
 
 ### Records written before 8.0.0

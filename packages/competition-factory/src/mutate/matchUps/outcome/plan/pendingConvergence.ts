@@ -57,6 +57,9 @@ export function pendingConvergence(
   // the empty exit (DEA:163): a single exit with nobody in it, produced by a double exit beside this one
   const empty = !pending.sides?.some((side) => side.participantId || side.participant);
   if ((pending.matchUpStatus !== WALKOVER && pending.matchUpStatus !== DEFAULTED) || !empty) return undefined;
+  // the pending exit is the source's own, re-scored: v1 restamps it (`ownPendingExit`) rather than converging
+  const standing = Object.values(pending.sideExitProvenance ?? {});
+  if (standing.length && standing.every((entry) => entry?.sourceMatchUpId === source.matchUpId)) return undefined;
   // the request's spread (F6): a format, or a stored default's process codes, are not written here
   if (request.matchUpFormat || pending.processCodes?.length) return undefined;
   // reasons v1 attributes from what it retains: only none is certified
