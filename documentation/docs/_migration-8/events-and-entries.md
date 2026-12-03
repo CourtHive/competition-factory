@@ -4,13 +4,8 @@
 
 #### Entry routes retired in 8.0.0
 
-The five entry retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/a282dfb8d135b4216a95087905a532e4cfac5298).
-
-- `entriesGovernor.getEffectiveRegistrationProfile` and `queryGovernor.getEffectiveRegistrationProfile` retired. Factory still resolves event and tournament registration fields internally.
-- Replace `entriesGovernor.getEntryFeeRange` or `queryGovernor.getEntryFeeRange` with `tools.entries.getEntryFeeRange(fees)`. Pass the fee array directly.
-- `entriesGovernor.getEventEntryFees` and `queryGovernor.getEventEntryFees` retired without a public replacement.
-- Use `tools.entries.isIndeterminateFee(resolvedFee)` in place of `entriesGovernor.isIndeterminateFee` or `queryGovernor.isIndeterminateFee`.
-- Use `tools.entries.resolveEntryFee(fee)` in place of `entriesGovernor.resolveEntryFee` or `queryGovernor.resolveEntryFee`. Supply the stored fee object.
+- Move `getEntryFeeRange(fees)`, `isIndeterminateFee(resolvedFee)` and `resolveEntryFee(fee)` to `tools.entries` with their positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
+- Remove `getEffectiveRegistrationProfile` and `getEventEntryFees` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
 <!-- part: eventGovernor -->
 
@@ -18,9 +13,16 @@ The five entry retirements are documented in [#6775](https://github.com/CourtHiv
 
 #### Event routes retired in 8.0.0
 
-The four event retirements are documented in [#6775](https://github.com/CourtHive/competition-factory/pull/6775/commits/1fc0dc8cb5bacd8bdad661f9e62b21517a6e39e8).
+- Replace `getEligibleEvents` with `getParticipantEligibility` for each candidate event. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
+- Remove `getEventCompleteness`, `removeScaleValues` and `validateCategory` governor calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
-- `eventGovernor.getEligibleEvents` and `queryGovernor.getEligibleEvents` retired. The [entry eligibility guide](/docs/concepts/events/entry-eligibility) shows how to check each event with the supported `getParticipantEligibility` query.
-- `eventGovernor.getEventCompleteness` and `queryGovernor.getEventCompleteness` retired without a public replacement.
-- `eventGovernor.removeScaleValues` retired without a public replacement.
-- `eventGovernor.validateCategory` retired without a public replacement. Factory continues to validate categories internally.
+##### Generated events and flights
+
+- Omit `addEvents` from `generateEventsFromTieFormat` even when false. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- To store populated events together, generate with `addEntriesFromTeams: true` and pass the returned batch to `addGeneratedEvents({ events })`. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Replace `tournamentEngine.generateTournamentRecord` with `modifyTournamentRecord` when extending a loaded tournament. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Use `mocksEngine.generateTournamentRecord({ setState: true })` to load a generated fixture. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Omit `attachFlightProfile` from `generateFlightProfile` even when false. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- Store or replace a generated flight profile with `attachFlightProfile({ eventId, flightProfile, deleteExisting })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- To extend a profile, generate with `appendFlights: true` and pass the returned `newFlights` to `appendGeneratedFlights({ eventId, flights: newFlights })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- Handle `EXISTING_FLIGHT` from `addFlight` or pass `force: true` to place a participant in an additional flight. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
