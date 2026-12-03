@@ -13,7 +13,6 @@ import {
   directedBothSides,
   directsElsewhere,
   producedLoserArrival,
-  awardedProducedArrival,
   storedLoserId,
   unreachedWinner,
   linkedWinnerPosition,
@@ -60,9 +59,9 @@ export function plainLoserReason(
   // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet
   if (loser.participantId && targets.seededParticipantIds?.includes(loser.participantId)) return 'loser';
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
-    // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`);
-    // C30: one already awarded to the free seat, its position already sent on, takes the arrival (`awardedProducedArrival`)
-    return producedLoserArrival(view, loser) || awardedProducedArrival(view, loser) ? undefined : 'cascade';
+    // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`).
+    // A produced exit is never awarded to a free seat before its arrival: it waits there, pending
+    return producedLoserArrival(view, loser) ? undefined : 'cascade';
   // opposite a BYE the loser goes on at once: planned when the matchUp they go on into is clean (`loserThroughBye`), or a
   // carried exit's loser goes on through the BYE-held matchUps past it (`loserByePassage`, S6 tail)
   if (
