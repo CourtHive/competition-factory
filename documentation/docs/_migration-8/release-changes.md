@@ -14,6 +14,7 @@
 - Expect a WALKOVER or DEFAULTED to an empty side to wait for its opponent: it is stored with no `winningSide`, nothing advances until a participant arrives, and an arriving exit converges with it into a double exit. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
 - Identify the exiting side of a pending exit from its `sideExitProvenance` entry, not `winningSide`. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
 - Clear and re-enter a 7.x exit awarded to an empty side, which `getDrawInconsistencies` reports as `WINNING_SIDE_WITHOUT_PARTICIPANT`. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
+- Implement `getPayloads` on a custom state provider; a 7.x provider adds `getPayloads: getNotices`. `setStateProvider` refuses a provider without it and names each missing member, and `GetNoticesArgs` is renamed `GetPayloadsArgs`. [#6826](https://github.com/CourtHive/competition-factory/pull/6826)
 
 <!-- part: options -->
 
@@ -26,7 +27,7 @@
 - Replace the `EntryFee` type alias with `RegistrationEntryFee`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
 - Read `availablePlayoffProfiles` instead of `availablePlayoffRounds` from `getAvailablePlayoffProfiles` called without a `structureId`. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
 - Remove references to `UNSUPPORTED_IN_LEGACY_MODE`; writes are native only, so nothing returns it. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
-- Replace `getNotices` with `getPayloads` and `CallListenerArgs.notices` with `payloads`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Replace `getNotices` with `getPayloads` and `CallListenerArgs.notices` with `payloads`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816) [#6826](https://github.com/CourtHive/competition-factory/pull/6826)
 - Move display settings from `POLICY_TYPE_DISPLAY` or the `display` policy slot to a `DISPLAY` extension on the tournament, event or draw. [#6727](https://github.com/CourtHive/competition-factory/pull/6727)
 - Remove `POLICY_PRINT_DEFAULT` from policy imports and fixture lookups. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 - Supply display labels for competition-format fixture penalties and point results in the application. [#6559](https://github.com/CourtHive/competition-factory/pull/6559)

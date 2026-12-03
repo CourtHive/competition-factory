@@ -128,7 +128,7 @@ const requiredStateProviderMethods: ReadonlyArray<keyof RequiredStateProviderMem
   'disableNotifications',
   'enableNotifications',
   'getMethods',
-  'getNotices',
+  'getPayloads',
   'getTopics',
   'getTournamentId',
   'getTournamentRecord',
@@ -140,15 +140,22 @@ const requiredStateProviderMethods: ReadonlyArray<keyof RequiredStateProviderMem
   'setTournamentRecords',
 ];
 
+// Names each missing member. A 7.x provider carries `getNotices`, which 8.0.0 reads as `getPayloads`.
+function missingMembersMessage(provider: StateProvider, missing: string[]) {
+  const message = `Global state provider is missing required methods: ${missing.join(', ')}`;
+  const renamed = missing.includes('getPayloads') && 'getNotices' in provider;
+  return renamed ? `${message}. Rename its getNotices member to getPayloads (getPayloads: getNotices)` : message;
+}
+
 export function setStateProvider(globalStateProvider?: StateProvider) {
   // isObject, not `typeof === 'object'`: null passed that test and then threw an incidental TypeError
   if (!globalStateProvider || !isObject(globalStateProvider)) {
     throw new Error(`Global state provider can not be undefined or null`);
   } else {
     // presence, not callability: a provider that never calls a method it stubs has always installed
-    const providerMethods = requiredStateProviderMethods.filter((name) => name in globalStateProvider);
-    if (providerMethods.length !== requiredStateProviderMethods.length) {
-      throw new Error('Global state provider is missing required methods');
+    const missing = requiredStateProviderMethods.filter((name) => !(name in globalStateProvider));
+    if (missing.length) {
+      throw new Error(missingMembersMessage(globalStateProvider, missing));
     } else {
       _globalStateProvider = globalStateProvider;
       installCallRuntime(_globalStateProvider);
@@ -560,7 +567,7 @@ export function addNotice(notice: Notice) {
   return _globalStateProvider.addNotice(notice, isGlobalSubscription);
 }
 
-export type GetNoticesArgs = {
+export type GetPayloadsArgs = {
   topic: string;
 };
 
@@ -571,15 +578,9 @@ export function getMethods(): { [key: string]: any } {
 /**
  * Returns the buffered payloads for `topic`. Each entry is the `payload` field
  * from a Notice that `addNotice` accumulated since the last `deleteNotices`.
- *
- * Falls back to the provider's `getNotices` member when the provider has no
- * `getPayloads` (a provider is required to carry `getNotices`).
  */
-export function getPayloads(params: GetNoticesArgs): any[] {
-  const payloads =
-    typeof _globalStateProvider.getPayloads === 'function'
-      ? _globalStateProvider.getPayloads(params)
-      : _globalStateProvider.getNotices(params);
+export function getPayloads(params: GetPayloadsArgs): any[] {
+  const payloads = _globalStateProvider.getPayloads(params);
   return Array.isArray(payloads) ? resolveDeferred(payloads) : payloads;
 }
 

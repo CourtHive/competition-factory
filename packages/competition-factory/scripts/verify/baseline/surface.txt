@@ -388,8 +388,9 @@ GenderEnum
 GenderInput
 GenderUnion
 GenerateDrawDefinitionArgs
+GeneratedPair
 GetMatchUpsArgs
-GetNoticesArgs
+GetPayloadsArgs
 GetScoreOptions
 GetScoreboardOptions
 GroupInfo
@@ -747,6 +748,7 @@ PenaltyProfile
 PenaltyTypeDefinition
 PenaltyTypeEnum
 PenaltyTypeUnion
+PendingQualifyingDrawLink
 PerWinPointsDef
 Person
 PersonData
@@ -1252,6 +1254,7 @@ addEventProposal
 addEventTimeItem
 addExtension
 addFlight
+addGeneratedEvents
 addIndividualParticipantIds
 addLadderParticipant
 addLinkedConsolationStructure
@@ -1309,7 +1312,9 @@ analyzeSequence
 analyzeSet
 analyzeTournament
 anonymizeTournamentRecord
+appendGeneratedFlights
 applyAvailabilityToTournamentRecord
+applyGeneratedDrawTopology
 applyLadderMovement
 applyLineUps
 applyOutcomes
@@ -1331,6 +1336,7 @@ assignTieMatchUpParticipantId
 asyncEngine
 attachConsolationStructures
 attachFlightProfile
+attachGeneratedLineUps
 attachPlayoffStructures
 attachPolicies
 attachQualifyingStructure

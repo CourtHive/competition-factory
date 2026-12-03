@@ -534,19 +534,39 @@ describe('globalState', () => {
     }
   });
 
-  it('reads buffered payloads from an older provider and drops deferred payloads that resolve to nothing', () => {
+  it("reads a provider's buffered payloads and drops deferred payloads that resolve to nothing", () => {
     const previous = getProvider();
     const value = { matchUpId: 'm' };
     const build = vi.fn(() => undefined);
     const getBuffered = vi.fn(() => [value, { [DEFERRED_PAYLOAD]: build }]);
     try {
-      setStateProvider({ ...previous, getPayloads: undefined, getNotices: getBuffered });
+      setStateProvider({ ...previous, getPayloads: getBuffered });
       expect(getPayloads({ topic: 'fixture' })).toEqual([value]);
       expect(getBuffered).toHaveBeenCalledWith({ topic: 'fixture' });
       expect(build).toHaveBeenCalledOnce();
     } finally {
       setStateProvider(previous);
     }
+  });
+
+  it('refuses a provider without getPayloads and names the missing members', () => {
+    const previous = getProvider();
+    const { getPayloads: _getPayloads, getTopics: _getTopics, ...rest } = previous;
+    expect(() => setStateProvider(rest)).toThrow(
+      'Global state provider is missing required methods: getPayloads, getTopics',
+    );
+    expect(() => setStateProvider(rest)).not.toThrow(/getNotices/);
+    expect(getProvider()).toBe(previous);
+  });
+
+  it('points a provider that still carries getNotices at the rename', () => {
+    const previous = getProvider();
+    const { getPayloads: getBuffered, ...rest } = previous;
+    expect(() => setStateProvider({ ...rest, getNotices: getBuffered })).toThrow(
+      'Global state provider is missing required methods: getPayloads. ' +
+        'Rename its getNotices member to getPayloads (getPayloads: getNotices)',
+    );
+    expect(getProvider()).toBe(previous);
   });
 
   it('reports an instance-creation failure and refuses method registration on a provider without a setter', () => {
