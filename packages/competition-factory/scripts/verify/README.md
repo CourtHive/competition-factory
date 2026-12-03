@@ -131,7 +131,7 @@ with `dev` says nothing about the release.
 
 `.github/workflows/verify.yml` runs the `verify` chain on every PR + push to master, across the Node version matrix declared in `package.json#engines.node`. The job is skipped on release-please merge commits (CHANGELOG/version-only changes that don't need re-verification). The surface and bundle-size baselines participate in the same diff so updates are reviewable.
 
-`.github/workflows/npm-publish.yml` runs `lint` + `check-types` + `build` at tag-time, then `npm publish` triggers `prepublishOnly` (= `pinst --disable && pnpm verify`) which re-runs the `verify` chain against the exact tagged commit before anything ships to npm.
+`.github/workflows/npm-publish.yml` installs the workspace with `pnpm install --frozen-lockfile` at the root, runs `lint` + `check-types` + `build` at tag-time, proves the tag's tree was verified (`verify:verified-release`), runs `verify:release`, then publishes with `pnpm publish --ignore-scripts`. pnpm rewrites the `workspace:` ranges in the packed manifest; `prepublishOnly` (= `pinst --disable && pnpm verify`) guards only a manual local publish.
 
 ## Adding a new check
 

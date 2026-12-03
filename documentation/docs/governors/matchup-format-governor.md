@@ -215,14 +215,14 @@ const parsed = tools.formats.parse('INVALID');
 
 **Notes:**
 
-- Returns `undefined` for a code that is not well-formed, including every code that does not round-trip through `stringify` (since 7.5.0; see [Validation Logic](#isvalid--isvalidmatchupformat)). It reads two well-formed kinds that `isValidMatchUpFormat` refuses for new use, so a stored format of either kind still parses and scores
+- Returns `undefined` for a code that is not well-formed, including every code that does not round-trip through `stringify` (see [Validation Logic](#isvalid--isvalidmatchupformat)). It reads two well-formed kinds that `isValidMatchUpFormat` refuses for new use, so a stored format of either kind still parses and scores
 - Supports standard sets, timed sets, and tiebreak sets
 - Handles special cases like no-advantage (NoAD) games and tiebreaks
 - Timed sets can be games-based (G) or points-based (P); aggregate scoring is signaled by the match-level `A` modifier
 - `matchRoot` is only included when the root is not `SET` (backward compatibility)
 - `aggregate` is only included when `true`
-- Sections must appear in the canonical order (`-S:`, `-G:`, `-F:`, `-M:`); a code with sections out of order is refused (since 7.5.0)
-- Any best-of count parses, for every root (since 7.5.0); an even implicit best-of count is refused for new use (since 7.28.0, see [validateMatchUpFormat](#validatematchupformat))
+- Sections must appear in the canonical order (`-S:`, `-G:`, `-F:`, `-M:`); a code with sections out of order is refused
+- Any best-of count parses, for every root; an even implicit best-of count is refused for new use (see [validateMatchUpFormat](#validatematchupformat))
 - Format grammar: `{ROOT}{count}[X][A]-S:{setSpec}[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]`
 - Outs-based set format (`-S:O3`) is for innings-based sports (baseball, wiffle ball)
 - Match constraint (`-M:T50`) sets a match-level time cap that applies across all segments

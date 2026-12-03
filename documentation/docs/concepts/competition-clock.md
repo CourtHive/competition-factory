@@ -104,7 +104,7 @@ A fixed instant is copied when it is set. Every `Date` the clocks hand out is a 
 
 A matchUp's duration is reported as `schedule.time` (`HH:MM:SS`) and `schedule.milliseconds`. Both appear on hydrated matchUps and in the result of [`getMatchUpScheduleDetails`](/docs/governors/query-governor#getmatchupscheduledetails). The duration totals the intervals between `START_TIME`, `STOP_TIME`, `RESUME_TIME` and `END_TIME` time items. A matchUp that is still in play adds the interval from its last start or resume up to "now".
 
-Time items often carry a bare wall-clock value such as `10:00` with no date, so the factory anchors them to a reference day. The reference day and the "now" it subtracts from come from **one** competition-clock read. Before 7.13.0 the reference day came from the record clock while the subtraction used the competition clock, so a record clock on a different date added whole days to a live match's duration.
+Time items often carry a bare wall-clock value such as `10:00` with no date, so the factory anchors them to a reference day. The reference day and the "now" it subtracts from come from **one** competition-clock read. A record clock on a different date therefore cannot add whole days to a live match's duration.
 
 ```js
 engine.setClock('2026-05-10T12:00:00Z'); // record clock a week earlier

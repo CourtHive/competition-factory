@@ -4,7 +4,15 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 
 ## Installation
 
+The site's demos import `competition-factory` and `@courthive/competition-catalogue` from this repository
+(`link:` dependencies), so they run the code being documented. Both resolve through their built `dist`: build them
+from the repository root before starting or building the site, and again after changing their sources.
+
 ```console
+pnpm install
+pnpm --dir packages/competition-factory build
+pnpm --dir packages/competition-catalogue build
+cd documentation
 pnpm install
 ```
 

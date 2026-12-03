@@ -125,8 +125,13 @@ jobs:
           build=true
           # Build on a manual run or when a multi-commit push exceeds the checkout depth.
           if [[ "$EVENT_NAME" != workflow_dispatch ]] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            # The site builds against the workspace packages, so their sources and build inputs count.
             if git diff --quiet "$base" HEAD -- documentation/ \
               packages/competition-factory/scripts/verify/engineApiTransition.mjs \
+              packages/competition-factory/src packages/competition-factory/package.json \
+              packages/competition-factory/rollup.config.mjs packages/competition-factory/postbuild.mjs \
+              packages/competition-catalogue/src packages/competition-catalogue/package.json \
+              packages/competition-catalogue/build.mjs \
               .github/workflows/docs.yml .github/workflows/verify.yml; then
               build=false
             fi

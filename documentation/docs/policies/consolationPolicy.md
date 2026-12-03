@@ -38,7 +38,7 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
 **Attributes:**
 
 - **winsLimit**: the most main-draw wins an eligible participant may have; `0` admits only participants with no wins.
-  Unset is no limit. (Up to 7.42.0, `0` was treated as no limit.)
+  Unset is no limit.
 - **matchUpsLimit**: the most main-draw matchUps an eligible participant may have played.
 - **requireLoss** / **requirePlay**: both default to `true`, so a participant still in the draw, or one who has not
   played, is not eligible.
@@ -47,8 +47,7 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
   opposite ends. `finishingRound` counts back from the final (final = 1, semifinal = 2, quarterfinal = 3), so
   `finishingRoundLimit: 3` considers the quarterfinals and earlier: a semifinal or final loser has no considered loss
   and is not eligible. `roundNumberLimit: 2` considers rounds 1 and 2 only. In a completed 32 draw,
-  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24. (Up to 7.42.0 the first
-  compared the wrong way and the second read `finishingRound`.)
+  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24.
 
 ---
 

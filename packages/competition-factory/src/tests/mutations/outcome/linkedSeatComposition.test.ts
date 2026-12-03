@@ -187,7 +187,7 @@ const recipes: [string, Recipe][] = [
     { drawType: OLYMPIC, size: 8, count: 8, setup: 1, target: 2, seed: 20053188, structureName: 'East', carried: true },
   ],
   [
-    'a displaced TEAM carrier leaves its linked seat',
+    'a pending TEAM carrier meets the BYE its linked seat becomes',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -219,7 +219,7 @@ const recipes: [string, Recipe][] = [
     { drawType: OLYMPIC, size: 16, count: 16, setup: 2, target: 1, seed: 1, structureName: 'East', carried: true },
   ],
   [
-    'a displaced child drops its paired BYE origin and both reason representations',
+    'a child BYE drops a paired BYE origin and both reason representations',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -247,7 +247,7 @@ const recipes: [string, Recipe][] = [
     },
   ],
   [
-    'a displaced child preserves unrelated opposite provenance',
+    'a child BYE preserves unrelated opposite provenance',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -349,11 +349,15 @@ function prepare(recipe: Recipe) {
     expect(result.success).toBe(true);
   }
   const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  // A carried exit waits, pending, opposite the seat still to be reached: the TEAM carrier holds its West seat, line-up
+  // and all, and the double exit's call composes the BYE it meets there and the BYE its linked South seat becomes
   if (recipe.team) {
-    const south = record.events![0].drawDefinitions![0].structures!.find(
-      (structure) => structure.structureName === 'South',
+    const west = record.events![0].drawDefinitions![0].structures!.find(
+      (structure) => structure.structureName === 'West',
     )!;
-    expect(matchUpsOf(south)![0].sides?.some((side) => side.lineUp?.length)).toBe(true);
+    const pending = matchUpsOf(west)!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1)!;
+    expect([pending.matchUpStatus, pending.winningSide]).toEqual([WALKOVER, undefined]);
+    expect(pending.sides?.some((side) => side.lineUp?.length)).toBe(true);
   }
   if (recipe.reverseHolders) {
     const south = record.events![0].drawDefinitions![0].structures!.find(
@@ -386,11 +390,11 @@ function addChildEvidence(draw: DrawDefinition, matchUpId: string, evidence: Rec
     .filter((m) => m.structureName === 'West' && m.loserMatchUpId === child.matchUpId)
     .sort((a, b) => a.roundPosition! - b.roundPosition!);
   expect(donors.map((m) => m.roundPosition)).toEqual([1, 2]);
-  const [firstKey, secondKey] = donors.map((m) => JSON.stringify(['loser', m.structureId, m.matchUpId]));
-  const view = matches.find((m) => m.matchUpId === child.matchUpId)!;
-  expect(view.sideExitProvenance?.[1]).toBeDefined();
-  expect(child.sideExitProvenance).toEqual({ [firstKey]: view.sideExitProvenance![1] });
-  child.sideExitProvenance![secondKey] =
+  const secondKey = JSON.stringify(['loser', donors[1].structureId, donors[1].matchUpId]);
+  // the carrier waits, pending, in `West|1|1` and has sent nothing on: the child holds only the stale evidence planted
+  expect(child.sideExitProvenance).toBeUndefined();
+  child.sideExitProvenance = {};
+  child.sideExitProvenance[secondKey] =
     evidence === 'arrival'
       ? { previousMatchUpStatus: WALKOVER, sourceMatchUpId: matchUpId }
       : {

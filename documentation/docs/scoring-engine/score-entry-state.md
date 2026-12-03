@@ -105,7 +105,7 @@ scoreEntry.endingRefusal('RETIRED', view); // 'ENDING_NEEDS_SCORE'
 
 This subpath additionally exports `parseMatchUpFormat`, `stringifyMatchUpFormat` and
 `retainScoreForFormat`, `finalSetGoverns`, `aggregateDeciderSetNumber` and `checkSetIsComplete` from this subpath. They are the existing canonical functions, exported directly; the
-format picker needs no root factory import or governor. These additions are not part of published 7.43.0 or 7.44.0.
+format picker needs no root factory import or governor.
 `RetainScoreArgs` and `RetainedScore` describe the retention input and report.
 
 Use `changeFormat(model, nextCode)` to change the score state. Use `retainScoreForFormat` only to explain which

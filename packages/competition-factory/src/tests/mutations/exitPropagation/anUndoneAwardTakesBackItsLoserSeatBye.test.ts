@@ -6,20 +6,21 @@ import { setSubscriptions } from '@Global/state/globalState';
 import { expect, it } from 'vitest';
 
 /**
- * AN UNDONE AWARD TAKES BACK THE BYE ITS LOSER SEAT WAS GIVEN (census A1 wave 4, R12b; COMPASS under
+ * AN UNDONE AWARD LEAVES ITS LOSER SEAT AS THE PENDING EXIT FOUND IT (census A1 wave 4, R12b; COMPASS under
  * `doubleExitPropagateBye: false`).
  *
- * A produced exit awarded to the participant who arrives opposite it has nobody for a loser, so its loser seat is given
- * a BYE (`propagateUnfillableLoserBye`). When that participant leaves again, because the result that sent them is
- * cleared, the award goes and the exit stands pending; a pending exit sends nothing over its loser link, so the BYE
- * goes with the award, as it does where a double exit is unwound. It stood, and the loser seat read BYE in a draw where
- * no rebuild of the standing results places one. Two paths take an award back: the loser direction
- * (`withdrawAwardsToEmptiedSeats`, 32/27 seed 21081040) and the winner direction (`removeSubsequentRoundsParticipant`,
- * 16/14 seed 21086952).
+ * A double exit's produced walkover, relayed a round on past the matchUp its loser link feeds, waits, pending, in a
+ * matchUp neither of whose seats is filled: it has no winningSide, and a pending exit relayed that far sends nothing yet,
+ * so `feederSendsNobody` gives no reason and its loser seat holds no BYE. The participant who arrives opposite it is
+ * the awaited arrival: the exit is decided for them, and, its loser being nobody (`NOBODY_LOST`), its loser seat is
+ * given a BYE (`propagateUnfillableLoserBye`). When that participant leaves again, because the result that sent them is
+ * cleared, the award goes and the exit stands pending once more, read as it was, and the draw is the one the
+ * schedule left before the arrival: the loser seat holds what it held then. Two paths take an award back: the loser
+ * direction (`withdrawAwardsToEmptiedSeats`, 32/27 seed 21081040) and the winner direction
+ * (`removeSubsequentRoundsParticipant`, 16/14 seed 21086952).
  *
- * The award once recorded a claim on the BYE (`byeClaims`); the ledger is retired, so the
- * seat carries no provenance and the BYE stands on what the claim stood for, read from the draw: the award's loser is
- * nobody (`feederSendsNobody`: `NOBODY_LOST`). Once the award is taken back its feeder no longer reads that way.
+ * The award once recorded a claim on the BYE (`byeClaims`); the ledger is retired, so the seat carries no provenance and
+ * the BYE stands on what the claim stood for, read from the draw.
  */
 
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
@@ -67,7 +68,7 @@ function view(drawId: string, watch: string[]) {
   return result;
 }
 
-/** plays the census schedule (a matchUp is scored only once both its participants are there), then the probe and its clear */
+/** plays the census schedule (a matchUp is scored only once both its participants are there), then the arrival and its clear */
 function roundTrip(row: any, drawId: string) {
   setSubscriptions({});
   expect(prepareDraw(row.config, drawId, row.policyDefinitions ?? undefined)).toEqual(true);
@@ -78,6 +79,7 @@ function roundTrip(row: any, drawId: string) {
     observeMutation({ propagateExitStatus, matchUpId: target.matchUpId, outcome: step.outcome, drawId });
   }
   const before = view(drawId, row.watch);
+  const beforeReason = feederReason(drawId, row.feeder);
   const probe = getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === coordinate(row.probe));
   const applied = observeMutation({
     propagateExitStatus,
@@ -91,6 +93,7 @@ function roundTrip(row: any, drawId: string) {
   const cleared = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: CLEAR, drawId });
   expect(cleared.error).toBeUndefined();
   return {
+    beforeReason,
     before,
     forward,
     forwardReason,
@@ -189,31 +192,27 @@ const ANUNDONEAWARDTAKESBACKITSLOSERSEATBYE_A = {
   ],
 };
 
-it('a loser taken back from the seat opposite a produced exit takes back the BYE the award sent on', () => {
-  const { before, forward, forwardReason, after, afterReason } = roundTrip(
+it('a loser taken back from the seat opposite a pending produced exit leaves the draw the schedule left', () => {
+  const { before, beforeReason, forward, forwardReason, after, afterReason } = roundTrip(
     ANUNDONEAWARDTAKESBACKITSLOSERSEATBYE_A,
     'anUndoneAwardTakesBackItsLoserSeatBye_a',
   );
-  // the scheduled draw, as every entry order of its standing results leaves it
-  expect(before['Southwest|1|1']).toEqual({
-    matchUpStatus: 'TO_BE_PLAYED',
-    winningSide: null,
-    sides: ['-', '-'],
-    provenance: null,
-  });
-  // what the probe changed there
+  // the scheduled draw: West|2|2 holds East|1|8's produced walkover, pending over two empty seats
+  expect(before['West|2|2']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', '-'] });
+  // relayed past the matchUp its loser link feeds, so its loser seat is owed nothing until an arrival decides it
+  expect(beforeReason).toBeUndefined();
+  // the arrival is decided for; the award has nobody for a loser, so its loser seat holds the BYE
+  expect(forward['West|2|2']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['P', '-'] });
   expect(forward['Southwest|1|1']).toEqual({
     matchUpStatus: 'BYE',
     winningSide: null,
     sides: ['-', 'BYE'],
     provenance: null,
   });
-  // the award at West|2|2 has nobody for a loser, so its loser seat holds the BYE
   expect(forwardReason).toEqual('NOBODY_LOST');
-  // and the clear puts it back
-  expect(after).toEqual(before);
-  // with the award taken back the exit stands pending, and it is no longer read as sending nobody
+  // the clear takes the arrival back: the exit stands pending again, read as it was, and the draw is the one before
   expect(afterReason).toBeUndefined();
+  expect(after).toEqual(before);
 });
 
 const ANUNDONEAWARDTAKESBACKITSLOSERSEATBYE_B = {
@@ -281,29 +280,25 @@ const ANUNDONEAWARDTAKESBACKITSLOSERSEATBYE_B = {
   ],
 };
 
-it('a winner taken back from the seat opposite a produced exit takes back the BYE the award sent on', () => {
-  const { before, forward, forwardReason, after, afterReason } = roundTrip(
+it('a winner taken back from the seat opposite a pending produced exit leaves the draw the schedule left', () => {
+  const { before, beforeReason, forward, forwardReason, after, afterReason } = roundTrip(
     ANUNDONEAWARDTAKESBACKITSLOSERSEATBYE_B,
     'anUndoneAwardTakesBackItsLoserSeatBye_b',
   );
-  // the scheduled draw, as every entry order of its standing results leaves it
-  expect(before['Southwest|1|1']).toEqual({
-    matchUpStatus: 'TO_BE_PLAYED',
-    winningSide: null,
-    sides: ['-', '-'],
-    provenance: null,
-  });
-  // what the probe changed there
+  // the scheduled draw: West|2|1 holds East|1|2's produced walkover, pending over two empty seats
+  expect(before['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', '-'] });
+  // relayed past the matchUp its loser link feeds, so its loser seat is owed nothing until an arrival decides it
+  expect(beforeReason).toBeUndefined();
+  // the arrival is decided for; the award has nobody for a loser, so its loser seat holds the BYE
+  expect(forward['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2, sides: ['-', 'P'] });
   expect(forward['Southwest|1|1']).toEqual({
     matchUpStatus: 'BYE',
     winningSide: null,
     sides: ['BYE', '-'],
     provenance: null,
   });
-  // the award at West|2|1 has nobody for a loser, so its loser seat holds the BYE
   expect(forwardReason).toEqual('NOBODY_LOST');
-  // and the clear puts it back
-  expect(after).toEqual(before);
-  // with the award taken back the exit stands pending, and it is no longer read as sending nobody
+  // the clear takes the arrival back: the exit stands pending again, read as it was, and the draw is the one before
   expect(afterReason).toBeUndefined();
+  expect(after).toEqual(before);
 });

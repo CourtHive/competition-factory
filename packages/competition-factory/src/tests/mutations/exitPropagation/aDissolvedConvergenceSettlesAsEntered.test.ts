@@ -7,8 +7,15 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, CURTIS_CONSOLATION, OLYMPIC } from '@Constants/drawDefinitionConstants';
+import {
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  DEFAULTED,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 /**
  * A CONVERGENCE DISSOLVED BY A CORRECTION SETTLES WHERE ENTERING THE RESULT DIRECTLY PUTS IT (census carry-past
@@ -25,9 +32,12 @@ import { COMPASS, CURTIS_CONSOLATION, OLYMPIC } from '@Constants/drawDefinitionC
  *   its exit only in part, leaving one on the winner's side.
  * - **The held exit travels** (20500008 COMPASS 16/16): River's carried default had taken the seat a BYE's held
  *   walkover was owed. Withdrawn, it left nothing there, and the BYE's exit never travelled: a single WALKOVER where
- *   direct entry converges to a DOUBLE_WALKOVER. Since census S6 a loser seat already holding a BYE is settled and
- *   nothing is produced onto it, in every order: both routes leave `South|2|1` a WALKOVER won by the participant who
- *   reaches it (the DOUBLE_WALKOVER this pinned was reached by only part of the schedule's orders).
+ *   direct entry converges to a DOUBLE_WALKOVER. The walkover and the default entered at `East|1|2` and `East|1|4` now
+ *   wait, pending, in `West|1|1` and `West|1|2` for the losers of `East|1|1` and `East|1|3`, so after the correction
+ *   `South|2|1` holds only the participant who reaches it, TO_BE_PLAYED, by both routes. When those two arrive, each
+ *   exit is decided for its arrival, both carriers go on over the loser links into `South|1|1` and converge, and the
+ *   walkover that double exit produces travels on: both routes leave `South|2|1` a WALKOVER won by the participant who
+ *   reaches it.
  *
  * Falsified: without `settleProducedExit` the pending and codes cases fail; without the relay to a passed occupant the
  * held-exit case does.
@@ -42,6 +52,8 @@ const CASES: {
   steps: Step[];
   at: string;
   expected: { matchUpStatus: string; winnerStands: boolean };
+  /** the participants an exit in `steps` still awaits, entered after it; `at` before they arrive */
+  arrivals?: { steps: Step[]; matchUpStatus: string };
 }[] = [
   {
     name: 'pending: COMPASS 32/27 (20466254)',
@@ -104,6 +116,13 @@ const CASES: {
       ['West|1|4', { winningSide: 1 }],
       ['East|2|4', { matchUpStatus: RETIRED, winningSide: 1, score: { sets: [{ side1Score: 6, side2Score: 3 }] } }],
     ],
+    arrivals: {
+      matchUpStatus: TO_BE_PLAYED,
+      steps: [
+        ['East|1|1', { winningSide: 1 }],
+        ['East|1|3', { winningSide: 1 }],
+      ],
+    },
   },
 ];
 
@@ -143,9 +162,19 @@ function play({ config, steps, drawId, at }: { config: any; steps: Step[]; drawI
   return { matchUp, participants, winner, codes, inconsistencies };
 }
 
-it.each(CASES)('$name', ({ config, steps, at, expected }) => {
-  const entered = play({ config, steps: direct(steps), drawId: 'entered', at });
-  const corrected = play({ config, steps, drawId: 'corrected', at });
+it.each(CASES)('$name', ({ config, steps, at, expected, arrivals }) => {
+  if (arrivals) {
+    // before the awaited participants arrive, both routes leave `at` alike, with no winner
+    const awaiting = play({ config, steps, drawId: 'awaiting', at });
+    const awaitingEntered = play({ config, steps: direct(steps), drawId: 'awaiting-entered', at });
+    expect(awaiting.matchUp.matchUpStatus).toEqual(arrivals.matchUpStatus);
+    expect(awaiting.matchUp.winningSide).toBeUndefined();
+    expect(awaiting.participants).toEqual(awaitingEntered.participants);
+    expect(awaiting.inconsistencies).toEqual([]);
+  }
+  const arrived = arrivals?.steps ?? [];
+  const entered = play({ config, steps: [...direct(steps), ...arrived], drawId: 'entered', at });
+  const corrected = play({ config, steps: [...steps, ...arrived], drawId: 'corrected', at });
 
   expect(corrected.matchUp.matchUpStatus).toEqual(expected.matchUpStatus);
   expect(!!corrected.winner).toEqual(expected.winnerStands);

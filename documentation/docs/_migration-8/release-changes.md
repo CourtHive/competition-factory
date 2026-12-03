@@ -11,6 +11,9 @@
 - Pass the reference instant to `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and `timeToDate(time, date)` in `tools.dateTime`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
 - Supply the date or `asOf` to `tools.plainDate.weekdays`, `tools.plainDate.isDateInPast`, `tools.generateTimeCode` and `tools.timeZone.getTimeZoneOffsetMinutes`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
 - Submit canonical `PenaltyTypeEnum` codes such as `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN`, using `context.code` to correct rejected legacy spellings. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
+- Expect a WALKOVER or DEFAULTED to an empty side to wait for its opponent: it is stored with no `winningSide`, nothing advances until a participant arrives, and an arriving exit converges with it into a double exit. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
+- Identify the exiting side of a pending exit from its `sideExitProvenance` entry, not `winningSide`. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
+- Clear and re-enter a 7.x exit awarded to an empty side, which `getDrawInconsistencies` reports as `WINNING_SIDE_WITHOUT_PARTICIPANT`. [#6814](https://github.com/CourtHive/competition-factory/pull/6814)
 
 <!-- part: options -->
 

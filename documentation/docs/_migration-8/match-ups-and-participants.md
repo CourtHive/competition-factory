@@ -35,6 +35,7 @@
 
 - Read the immediate feeder from the stored receipt key and the originating matchUp from `sourceMatchUpId`. [#6737](https://github.com/CourtHive/competition-factory/pull/6737)
 - Read side 1 or 2 from an in-context matchUp and preserve string feeder keys when copying stored `sideExitProvenance`. [#6739](https://github.com/CourtHive/competition-factory/pull/6739)
+- Correct the draw links or stored positions when a scoring write refuses with `ERR_INVALID_VALUES` because it cannot tie the receiving side to the feeder that sends the participant there; `force: true` does not bypass it. [#6737](https://github.com/CourtHive/competition-factory/pull/6737) [#6823](https://github.com/CourtHive/competition-factory/pull/6823)
 
 ### Migrate stored side exit receipts offline
 
