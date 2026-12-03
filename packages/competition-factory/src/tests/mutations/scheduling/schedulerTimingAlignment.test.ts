@@ -1,5 +1,5 @@
 import { getMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
-import { generateBookings } from '@Query/scheduling/generateBookings';
+import { eventBookingTiming, generateBookings } from '@Query/scheduling/generateBookings';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { timeStringMinutes } from '@Tools/dateTime';
 import tournamentEngine from '@Engines/syncEngine';
@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 // constants and fixtures
 import { POLICY_SCHEDULING_DEFAULT } from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
+import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 
 /**
  * CAPABILITY-001 (2026-11-13 ecosystem review): what a matchUp is shown to take must be what the scheduler books.
@@ -61,6 +62,21 @@ describe('a draw-level scheduling policy is what the scheduler books', () => {
     });
     return scheduledRound(matchUps);
   }
+
+  it('lists only directly attached draw policies, including legacy attachments equal to the event policy', () => {
+    const appliedPolicies = { [POLICY_TYPE_SCHEDULING]: { defaultPeriodLength: 30 } };
+    const event = {
+      eventId: 'event',
+      appliedPolicies,
+      drawDefinitions: [
+        { drawId: 'inherited', structures: [] },
+        { drawId: 'attached', structures: [], appliedPolicies },
+        { drawId: 'legacy', structures: [], extensions: [{ name: APPLIED_POLICIES, value: appliedPolicies }] },
+      ],
+    };
+    const timing = eventBookingTiming({ tournamentId: 'tournament' }, event);
+    expect(timing.drawScheduleTimings).toEqual({ attached: timing.scheduleTiming, legacy: timing.scheduleTiming });
+  });
 
   it('spaces the round by the tournament policy when the draw has none', () => {
     const round = scheduleFirstRound();

@@ -19,6 +19,7 @@
 
 #### scheduleGovernor
 
+- Read the event’s `scheduleTiming` when a draw has no entry in `drawScheduleTimings`. [#6831](https://github.com/CourtHive/competition-factory/pull/6831)
 - Remove `validateScheduleScenario` calls. [#6774](https://github.com/CourtHive/competition-factory/pull/6774)
 - Omit `scheduleCompletedMatchUps` from profile schedulers and mock tournament generation, and omit `pro` and `useGarman` from `scheduleProfileRounds`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 
