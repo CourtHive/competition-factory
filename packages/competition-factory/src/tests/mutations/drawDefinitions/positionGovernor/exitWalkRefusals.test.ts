@@ -1,20 +1,20 @@
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   CONTRADICTORY_POSITION_ACTION,
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
 /**
  * THE DOMAIN THE PLANNER LEAVES TO THE WRITER. A public BYE placement whose walk meets an exit (a produced exit
@@ -72,8 +72,8 @@ function exitWalk() {
   return { drawId, main, consolation, ids };
 }
 
-describe('the exit walk keeps the writer, and its one well-formed late refusal', () => {
-  it('5. a loser seat filled through the public API is refused after the main writes', () => {
+describe('the exit walk keeps the writer, and asks its late refusals before writing', () => {
+  it('5. a loser seat filled through the public API is refused before any write', () => {
     const { drawId, main, consolation, ids } = exitWalk();
     const placed = tournamentEngine.assignDrawPosition({
       structureId: consolation.structureId,
@@ -120,7 +120,6 @@ describe('the exit walk keeps the writer, and its one well-formed late refusal',
     const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
     const seat = matchUps.find((m: any) => m.structureId === consolation.structureId && m.drawPositions?.includes(3));
     const outcome = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
-    // setup on the written record, scored under v2: differential compares v1's stamps on a seat v1 never wrote itself
 
     expect(tournamentEngine.setMatchUpStatus({ matchUpId: seat.matchUpId, outcome, drawId }).success).toBe(true);
 
@@ -134,7 +133,7 @@ describe('the exit walk keeps the writer, and its one well-formed late refusal',
     expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
   });
 
-  it('1. a repeated matchUpId past a resolved exit: the diagnostic, after the writes, on a malformed record only', () => {
+  it('1. a repeated matchUpId past a resolved exit: the diagnostic, before any write, on a malformed record only', () => {
     const { drawId, main, ids } = exitWalk();
     // a participant on 2 takes main 2/1's produced exit as they arrive past the BYE, and goes on to the final
     expect(

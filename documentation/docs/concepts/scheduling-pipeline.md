@@ -33,8 +33,8 @@ robin's rounds are profiled on the round robin's containing structure: they cove
 
 **The call** takes `scheduleDates` (the profile's dates to schedule; all of them when absent), `clearScheduleDates`,
 `courtIds` (a court filter), `periodLength` (minutes per scheduling period; see **The period** below) and `dryRun`. A completed
-matchUp is never scheduled again, and there is no override: `scheduleCompletedMatchUps` is accepted
-and ignored by the schedulers until the next major. mocksEngine, auto-scheduling a generated tournament, schedules it
+matchUp is never scheduled again, and there is no override: 8.0.0 removed `scheduleCompletedMatchUps` from the
+profile schedulers. mocksEngine, auto-scheduling a generated tournament, schedules it
 first and applies its results after, as a real tournament is played.
 
 **The period.** Each profiled round is planned with the first of these that is stated, a statement

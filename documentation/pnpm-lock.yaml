@@ -203,6 +203,9 @@ importers:
       '@cmfcmf/docusaurus-search-local':
         specifier: ^2.0.1
         version: 2.0.1(@docusaurus/core@3.10.2(@mdx-js/react@3.1.1(@types/react@19.3.3)(react@19.3.1))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.33))(csso@5.0.5)(debug@4.4.3(supports-color@8.1.1))(html-minifier-terser@7.2.0)(postcss@8.5.33)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(svgo@4.1.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)
+      '@courthive/competition-catalogue':
+        specifier: link:../packages/competition-catalogue
+        version: link:../packages/competition-catalogue
       '@docusaurus/core':
         specifier: 3.10.2
         version: 3.10.2(@mdx-js/react@3.1.1(@types/react@19.3.3)(react@19.3.1))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.33))(csso@5.0.5)(debug@4.4.3(supports-color@8.1.1))(html-minifier-terser@7.2.0)(postcss@8.5.33)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(svgo@4.1.0)
@@ -218,6 +221,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      competition-factory:
+        specifier: link:../packages/competition-factory
+        version: link:../packages/competition-factory
       courthive-components:
         specifier: 7.24.1
         version: 7.24.1(@tiptap/pm@3.35.0)(leaflet@1.9.4)(tods-competition-factory@7.51.0)
@@ -230,9 +236,6 @@ importers:
       react-dom:
         specifier: ^19.2.6
         version: 19.3.1(react@19.3.1)
-      tods-competition-factory:
-        specifier: 7.51.0
-        version: 7.51.0
 
 packages:
 

@@ -46,7 +46,7 @@ export interface EventBus {
 }
 
 // Each entry in `payloads` is the unwrapped payload from one buffered notice
-// (the `Notice.payload` field). `getNotices` / `getPayloads` already map each
+// (the `Notice.payload` field). `getPayloads` already maps each
 // stored Notice down to its `payload` before this array is built.
 function dispatchPayloads(topic: string, handlers: AnyHandler[], payloads: any[]): void {
   for (const payload of payloads) {

@@ -3,7 +3,7 @@ import { appendNotice, UNANNOUNCED_WRITE, UNNAMED_TOURNAMENT } from './noticeIde
 import {
   CallListenerArgs,
   DeleteNoticeArgs,
-  GetNoticesArgs,
+  GetPayloadsArgs,
   HandleCaughtErrorArgs,
   ImplemtationGlobalStateTypes,
   Notice,
@@ -79,8 +79,7 @@ export default {
   getMethods,
   getNoticeBuffer,
   getNoticeState,
-  getNotices,
-  getPayloads: getNotices, // canonical alias for the deprecated `getNotices`
+  getPayloads,
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -241,7 +240,7 @@ export function getMethods() {
   return syncGlobalState.methods ?? {};
 }
 
-export function getNotices({ topic }: GetNoticesArgs) {
+export function getPayloads({ topic }: GetPayloadsArgs) {
   return syncGlobalState.notices.filter((notice) => notice.topic === topic).map((notice) => notice.payload);
 }
 
@@ -276,9 +275,8 @@ export function getTopics(): { topics: string[] } {
   return { topics };
 }
 
-export function callListener({ topic, payloads, notices }: CallListenerArgs, globalSubscriptions?: any) {
-  // back-compat: accept either `payloads` (canonical) or `notices` (deprecated alias).
-  const data = payloads ?? notices ?? [];
+export function callListener({ topic, payloads }: CallListenerArgs, globalSubscriptions?: any) {
+  const data = payloads ?? [];
   const method = syncGlobalState.subscriptions[topic];
   if (method && typeof method === 'function') method(data);
   const globalMethod = globalSubscriptions?.[topic];

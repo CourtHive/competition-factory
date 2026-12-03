@@ -167,7 +167,7 @@ interface TournamentProposal {
 
   // Financial
   totalPrizeMoney?: PrizeMoney[];
-  entryFees?: EntryFee[];
+  entryFees?: RegistrationEntryFee[];
   sanctionFee?: PrizeMoney;
 
   // Personnel

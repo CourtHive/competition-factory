@@ -1,4 +1,4 @@
-import { setSubscriptions, addNotice, getNotices, deleteNotices } from '@Global/state/globalState';
+import { setSubscriptions, addNotice, getPayloads, deleteNotices } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it, describe } from 'vitest';
@@ -34,7 +34,7 @@ describe('keyed notice de-dup preserves identity', () => {
       key: 'd1',
     });
 
-    const notices = getNotices({ topic: MODIFY_DRAW_DEFINITION });
+    const notices = getPayloads({ topic: MODIFY_DRAW_DEFINITION });
     expect(notices.length).toEqual(1); // coalescing still happens
     expect(notices[0].drawDefinition.v).toEqual(2); // last writer still wins for the ENTITY
     expect(notices[0].eventId).toEqual('e1'); // ...but identity survives
@@ -52,7 +52,7 @@ describe('keyed notice de-dup preserves identity', () => {
     addNotice({ topic: MODIFY_DRAW_DEFINITION, payload: { eventId: 'OLD', drawDefinition: {} }, key: 'd1' });
     addNotice({ topic: MODIFY_DRAW_DEFINITION, payload: { eventId: 'NEW', drawDefinition: {} }, key: 'd1' });
 
-    expect(getNotices({ topic: MODIFY_DRAW_DEFINITION })[0].eventId).toEqual('NEW');
+    expect(getPayloads({ topic: MODIFY_DRAW_DEFINITION })[0].eventId).toEqual('NEW');
 
     deleteNotices();
     setSubscriptions({ subscriptions: {} });
@@ -65,7 +65,7 @@ describe('keyed notice de-dup preserves identity', () => {
     addNotice({ topic: MODIFY_DRAW_DEFINITION, payload: { eventId: 'e1', drawDefinition: {} }, key: 'd1' });
     addNotice({ topic: MODIFY_DRAW_DEFINITION, payload: { drawDefinition: {} }, key: 'd2' });
 
-    const notices = getNotices({ topic: MODIFY_DRAW_DEFINITION });
+    const notices = getPayloads({ topic: MODIFY_DRAW_DEFINITION });
     expect(notices.length).toEqual(2);
     expect(notices.find((n: any) => n.eventId === 'e1')).toBeDefined();
     // d2 never had an eventId and must not acquire d1's

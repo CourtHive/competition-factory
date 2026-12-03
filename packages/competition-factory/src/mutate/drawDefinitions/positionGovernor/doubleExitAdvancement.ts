@@ -33,6 +33,7 @@ import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { findStructure } from '@Acquire/findStructure';
 import { overlap } from '@Tools/arrays';
 import {
@@ -58,6 +59,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 import {
   DRAW_POSITION_ASSIGNED,
   ErrorType,
+  MISSING_DRAW_POSITION,
   MISSING_MATCHUP,
   MISSING_STRUCTURE,
   SETTLE_BOUND_REACHED,
@@ -518,7 +520,7 @@ function handleLoserMatchUp({
     return { ...SUCCESS };
   }
 
-  if (loserMatchUpIsEmptyExit) {
+  if (loserMatchUpIsEmptyExit && !ownPendingExit(loserMatchUp, sourceMatchUp, matchUpsMap)) {
     return handleEmptyExitLoser(
       {
         loserTargetDrawPosition,
@@ -656,6 +658,26 @@ function stampExitOnByeHeldLoserTarget(
 
   mergeSideExitProvenance({ matchUp: noContextLoserMatchUp, provenance });
   return { ...SUCCESS, stamped: true };
+}
+
+/**
+ * The pending exit on the loser matchUp is this source's own: every side it records came from `sourceMatchUp`. A double
+ * exit re-scored as another double exit (DOUBLE_WALKOVER to DOUBLE_DEFAULT) sends its loser to the seat it already holds,
+ * so the exit is restamped there rather than converged with itself into a double exit that sends a produced exit on
+ * (COMPASS 32/24 policy off 200696: `West|2|1`'s re-score made `Southwest|1|1` a DOUBLE_WALKOVER with one side).
+ */
+function ownPendingExit(
+  loserMatchUp: HydratedMatchUp,
+  sourceMatchUp: HydratedMatchUp | undefined,
+  matchUpsMap: MatchUpsMap,
+): boolean {
+  const stored = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === loserMatchUp.matchUpId);
+  const entries = Object.values(getSideExitProvenance({ matchUp: stored }) ?? {});
+  return (
+    !!sourceMatchUp?.matchUpId &&
+    entries.length > 0 &&
+    entries.every((entry) => entry?.sourceMatchUpId === sourceMatchUp.matchUpId)
+  );
 }
 
 function handleEmptyExitLoser(
@@ -3367,6 +3389,10 @@ function advanceByeToLoserMatchUp(params) {
   const structureId = loserTargetLink?.target?.structureId;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return { error: MISSING_STRUCTURE };
+  // a loser matchUp that lists no seat for this side (a record that stores fewer drawPositions than the matchUp has
+  // sides) gives the BYE nowhere to go: refuse rather than write an assignment without a drawPosition
+  if (!isDrawPosition(loserTargetDrawPosition))
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
 
   // writes go to the RAW matchUp: the in-context copy is detached from `drawDefinition.structures` (#4816)
   const noContextLoserMatchUp = (matchUpsMap?.drawMatchUps ?? []).find(
