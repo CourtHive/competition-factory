@@ -1,20 +1,20 @@
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   CONTRADICTORY_POSITION_ACTION,
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
 /**
  * THE DOMAIN THE PLANNER LEAVES TO THE WRITER. A public BYE placement whose walk meets an exit (a produced exit

@@ -1,5 +1,5 @@
-import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';
