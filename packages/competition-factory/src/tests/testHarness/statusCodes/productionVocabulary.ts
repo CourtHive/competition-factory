@@ -212,10 +212,3 @@ export const PRODUCTION_STATUS_CODES: ProductionStatusCode[] = [
     label: 'Double withdrawal',
   },
 ];
-
-/** Codes grouped by the category the scoring modal files them under. */
-export const PRODUCTION_STATUS_CODES_BY_CATEGORY: Record<string, ProductionStatusCode[]> =
-  PRODUCTION_STATUS_CODES.reduce((grouped: Record<string, ProductionStatusCode[]>, entry) => {
-    (grouped[entry.category] ??= []).push(entry);
-    return grouped;
-  }, {});
