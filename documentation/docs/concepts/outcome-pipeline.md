@@ -605,13 +605,13 @@ A double exit or an exit carried across a loser link that the plan does not hold
 
 ## 7. Write mode
 
-In NATIVE mode (the default since 5.0.0), schedule stamps such as `scoredTime` use first-class
-`matchUp.schedule` attributes. LEGACY uses the corresponding timeItems; BRIDGE writes both via
-`setFirstClassOrTimeItem`. Result, status and scoring codes remain first-class.
+Writes are native only from 8.0.0. Schedule stamps such as `scoredTime` use first-class
+`matchUp.schedule` attributes, and result, status and scoring codes are first-class. Records written
+by the retired LEGACY write mode (the corresponding timeItems) or BRIDGE write mode (both) are still
+read.
 
-This storage mapping is not evidence that exit behavior is identical across modes. Provenance writes
-are mode-gated and propagation decisions read provenance; a NATIVE census result must not be reported
-as LEGACY/BRIDGE validation. Cross-mode compatibility requires its own fixtures and replay evidence.
+Census results are measured on native writes. They are not evidence of how an earlier engine
+behaved in the LEGACY or BRIDGE write modes, which wrote provenance differently.
 See [harness measurement limits](../testing/exit-propagation-harness.md#measurement-limits).
 
 ## 7.1 Two implementations (S2)
@@ -1875,7 +1875,7 @@ not (`tools/composeThenWrite.ts`).
 
 **Recorded calls (batch 4a).** The whole-call recording answers five more of the planners' abstentions: a route or a
 link they do not plan (`route`, `link`), the client's positional codes (`status-codes`), provenance on the call's
-matchUp (`provenance`), and LEGACY or BRIDGE write mode (`write-mode`). It is asked for and made as above, under the
+matchUp (`provenance`), and LEGACY or BRIDGE write mode (`write-mode`, a reason retired with those modes in 8.0.0). It is asked for and made as above, under the
 same refusals. `team`, `edges`, `clock`, `competition`, `no-record`, `notes`, `schedule` and `tallied` are not answered:
 a call the planners abstain from for one of them stays v1's (batch 4b, below, answers `tallied` and `team`; `clock` and
 `edges` are answered since: § 7.2, and below). The
@@ -1883,8 +1883,8 @@ planners name the first reason that holds, so a call recorded for one of the fiv
 held too: LEGACY or BRIDGE is asked ahead of a draw stored without its edges, a schedule, notes and a competition
 policy, and what v1 does for those on the copy is recorded with the rest of its write, or the recording is discarded by
 the recorder's own rules. The scored time those rules read (a matchUp with no result left holding one) is
-`schedule.scoredTime`, where v1 stamps it in every write mode (measured 2026-11-17: LEGACY and BRIDGE write no timeItem
-for it, whatever the `write-mode` row below says).
+`schedule.scoredTime`, where v1 stamps it in every write mode (measured 2026-11-17: LEGACY and BRIDGE wrote no timeItem
+for it).
 
 A call whose PLANNED ops leave settle work is recorded too. `recordedWhole` asks `settles` of the ops the planners
 return: where a settle predicate finds work on the working view they leave (or they cannot be folded, or they leave a
@@ -2056,7 +2056,6 @@ the slices that follow:
 | `edges`        | is on a draw that stores no winner and loser edges, which v1 writes first (`ensureGoesTo`)                                                                               | S2 (`setEdges`); until then read off v1's whole write (`recordedWhole`): the edges are among what the copy's run changed                                                                                                                                                 |
 | `clock`        | has no existing captured instant; direct source reads, advancing values and throwing-write prefixes must remain ordered as in v1                                         | the ordered temporal executor, for the programs it certifies; every other is read off v1's whole write, with the instants it read (`recordedWhole`, below)                                                                                                               |
 | `settle`       | leaves a settle pass work on the working view (S2's has-work predicates, `settleWork.ts`), leftover state included                                                       | batch 4a: read off v1's whole write where it can be (`recordedWhole`); otherwise none: S2 owns only a call no pass has work for                                                                                                                                          |
-| `write-mode`   | is made in LEGACY or BRIDGE write mode, where v1 writes `scoredTime` as a timeItem, which the reducer does not                                                           | a later slice (F6: BRIDGE in with its evidence)                                                                                                                                                                                                                          |
 | `competition`  | names a winner where a per-matchUp competition policy applies: v1 updates ratings on the result (`processCompetitionMatchUp`)                                            | a later slice; read off v1's whole write (`recordedWhole`): the competition state is the draw's own field                                                                                                                                                                |
 
 **Draw scope** (D): a supplied draw can be owned with an existing captured instant even when no tournament record

@@ -17,7 +17,7 @@ import { SUCCESS } from '@Constants/resultConstants';
  * route through here. Record stamps do, and so do some reads that compare against "now"
  * (mutation-lock expiry, publication windows, report generatedAt); those are not writes.
  *
- * Process-wide on purpose, like `schemaWriteMode`: it is a run configuration, not request state.
+ * Process-wide on purpose: it is a run configuration, not request state.
  *
  * ONE INSTANT PER ENGINE CALL. An engine entry point (invoke, executionQueue, their async twins, ask,
  * dry run, the mocks and declaration engines) captures the source ONCE, before any method runs, via

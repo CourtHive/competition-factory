@@ -179,9 +179,9 @@ still stands requires knowing _which_ entry belongs to the exit being removed, a
 what a boolean cannot say.
 
 The dangling risk is answered by symmetry rather than by omission: provenance is cleared at every
-site that unwinds an exit, and that clear is deliberately **not** gated on the schema
-write mode. The write mode decides whether the field is written; it must never decide whether stale
-state is removed.
+site that unwinds an exit, and that clear is deliberately unconditional: it does not depend on how
+the record was stored. Whether the field was written must never decide whether stale state is
+removed.
 
 Consumers do not normally need to read it. It is documented because it is visible in stored
 tournament records.

@@ -570,7 +570,7 @@ the factory. A policy type the record does not pin follows the running factory's
 change. Every new tournament record (`newTournamentRecord`, `createTournamentRecord`, the mocks engine and
 `activateFromSanctioning`) is stamped with the defaults it relies on, and so is a record without a stamp when
 `attachPolicies` writes to it. The stamp is one build-time string on the record's `factory` attribute (or its
-`factory` extension in legacy write mode): `defaultsHash`, a content hash over the defaults. The factory keeps, for
+`factory` extension on a record stored in the legacy shape): `defaultsHash`, a content hash over the defaults. The factory keeps, for
 every default set a release has stamped, the hash of each policy type (`DEFAULTS_HISTORY`), so the record needs only the
 one string. A stamp is never replaced.
 

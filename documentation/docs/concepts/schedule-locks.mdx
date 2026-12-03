@@ -108,6 +108,6 @@ This is deliberate. Completed matchUps are already skipped by every bulk schedul
 
 The same inertness applies when a matchUp has **no placement**. A lock left behind by an overridden clear must not make the matchUp silently unschedulable — a failure that would present as "auto-schedule keeps ignoring this match" with nothing in the record to explain it.
 
-## Write-mode parity
+## Stored-shape parity
 
-`LEGACY` and `DUAL` records keep placement in `timeItems[]`; `NATIVE` keeps it in first-class `matchUp.schedule.*`. The lock predicate reads **both** surfaces, so a lock behaves identically in every `schemaWriteMode`. A first-class-only read would have made locks silently inert in `LEGACY` — the same divergence that once made unscheduling a no-op in `NATIVE`.
+Records written by the retired `LEGACY` and `BRIDGE` write modes keep placement in `timeItems[]`; native writes keep it in first-class `matchUp.schedule.*`. The lock predicate reads **both** surfaces, so a lock behaves identically on every stored record. A first-class-only read would have made locks silently inert on `LEGACY` records — the same divergence that once made unscheduling a no-op on native records.

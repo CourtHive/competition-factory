@@ -105,8 +105,8 @@ export function planSchedulingProfile({
   if (profileValidity.error) return profileValidity;
 
   // CODES: apply to every tournamentRecord (discover semantics) using the
-  // group-leaf helper so writes land on `scheduling.profile` and / or the
-  // legacy `schedulingProfile` extension based on schemaWriteMode.
+  // group-leaf helper so writes land on `scheduling.profile` and any stale
+  // legacy `schedulingProfile` extension is removed.
   const targets = tournamentRecord ? [tournamentRecord] : Object.values(written ?? tournamentRecords ?? {});
   const writes = targets.map((target) =>
     planGroupLeafOrExtension({
