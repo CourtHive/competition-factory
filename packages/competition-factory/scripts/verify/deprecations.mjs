@@ -162,19 +162,23 @@ export function checkPackage(packageDir, deprecations) {
 // The negative control on real packed text, and the synthetic self-test
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** One tag removed and one stray tag added must each fail `checkFile`. */
+/**
+ * One tag removed and one stray tag added must each fail `checkFile`. A package that deprecates nothing has no tag to
+ * remove: `removed` is then null (not applicable), and the stray tag must still fail. Tags expected but none found has
+ * already failed the count.
+ */
 function negativeControl(text, deprecations, options) {
-  const first = text.indexOf('/** @deprecated ');
-  if (first < 0) return { removed: false, stray: false }; // nothing injected: the count has already failed
-  const end = text.indexOf('*/', first) + 2;
-  const removed = text.slice(0, first) + text.slice(end);
   const anchor = text.indexOf('declare function ');
   const stray = `${text.slice(0, anchor)}/** @deprecated stray */\n${text.slice(anchor)}`;
-  const outcomes = {
+  const strayCaught = checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag'));
+  const first = text.indexOf('/** @deprecated ');
+  if (first < 0) return { removed: null, stray: strayCaught };
+  const end = text.indexOf('*/', first) + 2;
+  const removed = text.slice(0, first) + text.slice(end);
+  return {
     removed: checkFile(removed, deprecations, options).problems.some((p) => p.includes('missing 1 tag')),
-    stray: checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag')),
+    stray: strayCaught,
   };
-  return outcomes;
 }
 
 const SCOPED_FIXTURE = `declare function e(p: { id: string }): void;
@@ -436,12 +440,11 @@ function main() {
     if (root) {
       const text = readFileSync(join(packageDir, root.rel), 'utf8');
       const control = negativeControl(text, deprecations, { bundle: 'root', fileName: root.rel });
+      const removedLabel = control.removed === null ? 'n/a (no tags)' : control.removed ? 'caught' : 'MISSED';
       log(
-        `negative control on the packed root: removed tag ${control.removed ? 'caught' : 'MISSED'}, stray tag ${
-          control.stray ? 'caught' : 'MISSED'
-        }`,
+        `negative control on the packed root: removed tag ${removedLabel}, stray tag ${control.stray ? 'caught' : 'MISSED'}`,
       );
-      if (!control.removed || !control.stray) problems.push('the negative control did not fail the count');
+      if (control.removed === false || !control.stray) problems.push('the negative control did not fail the count');
     }
 
     if (!args.includes('--no-probe')) {
