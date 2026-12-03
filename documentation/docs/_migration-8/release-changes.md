@@ -14,8 +14,9 @@ shows as a strike-through with its message, on:
 - `utilities`;
 - `getNotices` and the `notices` field of `CallListenerArgs`, `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants`
   option, `getTournamentInfo`'s `eventInfo` and `EntryFee`.
-- from 8.0.0, `tournamentEngineUntyped`, `competitionEngineUntyped` and their `FactoryEngine` type. 8.0.0 keeps them
-  (the same engines, every method untyped); the message points at the typed `tournamentEngine` / `competitionEngine`.
+- `tournamentEngineUntyped`, `competitionEngineUntyped` and their `FactoryEngine` type; the message points at the typed
+  `tournamentEngine` / `competitionEngine`. 8.0.0 removes the two engines (see
+  [Removed options, constants and fields](#removed-options-constants-and-fields)) and keeps `FactoryEngine`, untagged.
 
 The message names the replacement where there is one, and otherwise links this guide. The asynchronous engines and the
 untyped `syncEngine` / `askEngine` show no tag, and the other symbols below are not tagged in the declarations; 7.48.0
@@ -78,6 +79,11 @@ and earlier carry no tags at all.
   and the protocol a second implementation speaks is versioned; an implementation written against 7.x must state that
   version before 8.0.0's harness will run it (see [A Second Backend](/docs/testing/second-backend)).
 
+- **`tournamentEngineUntyped` and `competitionEngineUntyped` are removed**. They were the same engines as
+  `tournamentEngine` / `competitionEngine`, typed as the open `FactoryEngine` (`{ [key: string]: any }`). Import the
+  typed `tournamentEngine` / `competitionEngine` instead: the runtime engine is the same, and a call the type check
+  now rejects names a method or a parameter the engine does not have. To keep a file on the open shape while you fix
+  its calls, give a local the `FactoryEngine` type, which 8.0.0 keeps: `const engine: FactoryEngine = tournamentEngine;`.
 - `scheduleCompletedMatchUps` on `scheduleProfileRounds`, `scheduleProfileGrid`, `proAutoSchedule` and mocks `generateTournamentRecord`; and the ignored `pro` and `useGarman` params on `scheduleProfileRounds`. The manual schedule-write methods keep their own correction flag. Mocks `generateTournamentRecord` refuses the removed key with `INVALID_VALUES`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/3db86834b8433ac24bf5847b7c0d98b2ea0b8557).
 - `availabilityConstants` (use `dayStateConstants`; [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/62a0b7153470f66774e96ea227000d328ba6d0c0)), `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
