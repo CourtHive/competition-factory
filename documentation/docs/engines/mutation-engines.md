@@ -401,7 +401,7 @@ requests it is not — every request would mutate the same records.
 For a server, supply a state provider that gives each request its own engine state.
 
 A provider is **not** a `getState`/`setState` pair. It implements the full internal
-state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`,
+state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`, `getPayloads`,
 `addNotice`, `callListener`, `getMethods`, and so on.
 
 The provider is **not exported from the package** — only `dist` is published, under a

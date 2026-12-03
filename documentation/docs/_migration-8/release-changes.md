@@ -59,6 +59,14 @@ and earlier carry no tags at all.
     embargo), and `getRoundVisibilityState(structureDetail, matchUps, asOf)` marks each round that has an embargo
     `embargoed`. In 7.x each fell back to the competition clock.
     [e2bed4d011](https://github.com/CourtHive/competition-factory/pull/6790/commits/e2bed4d011df42e48c587cd2b47f4b94e3047ece)
+- **A custom state provider implements `getPayloads`, not `getNotices`** (#PRNUM). `setStateProvider` requires a `getPayloads` member, which returns the buffered payloads for a
+  topic: the `payload` of each notice `addNotice` received since the last `deleteNotices`, as 7.x required of
+  `getNotices`. `getNotices` is no longer a provider member, and the engine never calls it. A 7.x provider needs one
+  line: add `getPayloads: getNotices`, or rename the function. `setStateProvider` now throws naming each missing member
+  (`Global state provider is missing required methods: getPayloads`); when the provider still carries `getNotices`, the
+  message says to rename it. The `StateProvider` type moves `getPayloads` from the optional members to the required ones,
+  so a provider typed with it fails at compile time as well. The `{ topic }` argument type `GetNoticesArgs` is renamed
+  `GetPayloadsArgs`, with the same shape.
 - **A policy can require every MAIN position to be assigned before scoring; the default does not.** (#6717) `requireAllPositionsAssigned` set under `scoring.stage[stage].stageSequence[n]` was never read in 7.x and now is: under a policy that sets it `true` for MAIN stage sequence 1, as the catalogue's `POLICY_SCORING_USTA` does, a MAIN matchUp is not `readyToScore` and `matchUpActions` does not offer `SCORE`, `EXIT` or `CLEAR_SCORE` for it until every position holds a participant, a BYE or a qualifier. `POLICY_SCORING_DEFAULT` now sets that flag `false`, so a draw still being positioned can be scored by default, as in 7.x. The top-level `requireAllPositionsAssigned` is unchanged.
 - **A swap or hand placement that would contradict the draw is refused** with `CONTRADICTORY_POSITION_ACTION`. `context.mustClear` names what to clear first, and `context.reservedFor` names the matchUps a seat is still owed to. See [Contradictory position swaps](#contradictory-position-swaps) and [Seats a pending result still owes](#seats-a-pending-result-still-owes).
 
@@ -90,7 +98,8 @@ and earlier carry no tags at all.
   raised it, and writes are native only, so nothing can return it (#6816).
 - `globalState.getNotices`. Use `globalState.getPayloads`, which returns the same payloads (#6816).
 - The `notices` field of `CallListenerArgs`. A state provider's `callListener` now receives `{ topic, payloads }` only;
-  read `payloads`. A provider still carries its own `getNotices` member, which `setStateProvider` requires (#6816).
+  read `payloads` (#6816). A provider's own `getNotices` member is renamed `getPayloads`; see "A custom state provider
+  implements `getPayloads`" under Behaviour changes.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/33b45e0f58314b9b658ab905a4e0a8253d7e23ad).
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`. A stored set that still carries `hardBoundaries` is read, and the next recorded action discards it. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/114b7229467fa89992eff2d27a91a8d2574e395a).

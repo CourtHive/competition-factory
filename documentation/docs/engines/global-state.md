@@ -149,6 +149,30 @@ is cleared instead.
 
 ---
 
+## setStateProvider
+
+Installs the state provider the engines read and write through. The built-in synchronous provider is installed by
+default; a server installs one that gives each request its own state (see
+[Asynchronous State Provider](./mutation-engines.md#asynchronous-state-provider)).
+
+```js
+globalState.setStateProvider(provider); // { success: true }
+```
+
+The exported `StateProvider` type lists the required and optional members. `setStateProvider` checks for each required
+member by name and throws when any is missing, naming them:
+
+```text
+Global state provider is missing required methods: getPayloads, getTopics
+```
+
+`getPayloads({ topic })` returns the buffered payloads for a topic: the `payload` of each notice `addNotice` received
+since the last `deleteNotices`. Through 7.x this member was named `getNotices`. A provider that still carries
+`getNotices` without `getPayloads` is refused with a message that says to rename it; the one-line fix is
+`getPayloads: getNotices`.
+
+---
+
 ## setTournamentRecord
 
 Adds a tournamentRecord to shared engine state, or overwrite/replace an existing `tournamentRecord` with the same `tournamentId`.
