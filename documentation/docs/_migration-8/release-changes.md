@@ -84,7 +84,9 @@ and earlier carry no tags at all.
 - The `restrictAdHocRoundParticipants` option of `positionActions` and `matchUpActions`, which had no effect. Remove it; a participant already in an AD_HOC round is never offered for it.
 - `getTournamentInfo`'s top-level `eventInfo` result field, which was never returned. The events are on `tournamentInfo.eventInfo`.
 - The `EntryFee` type alias. Use `RegistrationEntryFee`, the same type.
-- The long-deprecated `getNotices` / `notices`.
+- `globalState.getNotices`. Use `globalState.getPayloads`, which returns the same payloads.
+- The `notices` field of `CallListenerArgs`. A state provider's `callListener` now receives `{ topic, payloads }` only;
+  read `payloads`. A provider still carries its own `getNotices` member, which `setStateProvider` requires.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/33b45e0f58314b9b658ab905a4e0a8253d7e23ad).
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`. A stored set that still carries `hardBoundaries` is read, and the next recorded action discards it. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/114b7229467fa89992eff2d27a91a8d2574e395a).

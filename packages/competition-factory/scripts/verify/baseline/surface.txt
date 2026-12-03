@@ -1678,7 +1678,6 @@ getMutationFootprint
 getMutationLocks
 getNoticeBuffer
 getNoticeState
-getNotices
 getOfficialAssignments
 getOfficialCertifications
 getOfficialConflicts

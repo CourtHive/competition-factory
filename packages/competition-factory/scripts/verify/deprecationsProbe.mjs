@@ -11,7 +11,7 @@
  *
  * The samples come from the same plan the count uses, so the manifest and guard list choose them: one route per
  * governor, nested (`x.query.y`) and `governors.x.y` paths, the governors subpath, engine methods of each category,
- * every alias, the untyped engines and `FactoryEngine`, and controls that must NOT fire (the `tools` /
+ * every alias (none since 8.0.0), the untyped engines and `FactoryEngine`, and controls that must NOT fire (the `tools` /
  * `availability` homes of the same functions, a retained route, a live engine method, a live constant, the typed
  * engines and `FactoryEngineTyped`).
  */
@@ -51,12 +51,6 @@ export function samples(rootText, deprecations, retained) {
     }
   }
   out.push(
-    { group: 'alias', code: 'globalState.getNotices;', flag: 'getNotices' },
-    {
-      group: 'alias',
-      code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
-      flag: 'notices',
-    },
     { group: 'untyped', code: 'tournamentEngineUntyped.getParticipants;', flag: 'tournamentEngineUntyped' },
     { group: 'untyped', code: 'competitionEngineUntyped.getParticipants;', flag: 'competitionEngineUntyped' },
     { group: 'untyped', code: 'factory.tournamentEngineUntyped;', flag: 'tournamentEngineUntyped' },

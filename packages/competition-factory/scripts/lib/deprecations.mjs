@@ -12,7 +12,7 @@
  *   engine     the `MethodSignatures` entry, which types `tournamentEngine` / `competitionEngine` methods
  *   untyped    the root export specifiers of the untyped engines, and the declaration of the `FactoryEngine` type they
  *              carry (`UNTYPED` below): kept in 8.0.0, superseded by the typed `tournamentEngine` / `competitionEngine`
- *   alias      the five long-deprecated aliases tagged in source (`ALIASES` below)
+ *   alias      deprecated aliases (`ALIASES` below; none since 8.0.0)
  *
  * A tag on the export specifier, not on the declaration, so a function that is also exported elsewhere
  * (`tools.formats.parse`, the root `toStatObjects`) stays untagged there.
@@ -52,26 +52,11 @@ const GUARD_DESTINATIONS = {
 };
 
 /**
- * The five long-deprecated aliases (six names), as the built declarations hold them: `container` is the top-level
- * declaration (rollup may suffix it `$n`), `member` the property or namespace member inside it, or absent when the
- * container itself is the alias. `files` are the bundles that declare it. The messages repeat the source tags.
+ * Deprecated aliases, as the built declarations hold them: `container` is the top-level declaration (rollup may
+ * suffix it `$n`), `member` the property or namespace member inside it, or absent when the container itself is the
+ * alias. `files` are the bundles that declare it. 8.0.0 removed the five aliases 7.x tagged, so none remain.
  */
-export const ALIASES = [
-  {
-    alias: 'getNotices',
-    container: 'globalState',
-    member: 'getNotices',
-    files: ['root'],
-    message: `Use \`getPayloads\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'notices',
-    container: 'CallListenerArgs',
-    member: 'notices',
-    files: ['root'],
-    message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-];
+export const ALIASES = [];
 
 /**
  * The untyped opt-out, kept in 8.0.0: two engine exports (the same singletons as the typed engines), tagged on their

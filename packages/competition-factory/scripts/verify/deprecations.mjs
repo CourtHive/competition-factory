@@ -233,14 +233,6 @@ declare namespace scoring {
 declare namespace index$2 {
   export { formats, scoring, t_a as a };
 }
-type CallListenerArgs = {
-  payloads: any[];
-  notices?: any[];
-  topic: string;
-};
-declare namespace globalState {
-  export { a as getNotices };
-}
 declare const matchUpActionConstants: {
   readonly SCORE_METHOD: 'x';
 };
@@ -256,8 +248,8 @@ declare const tournamentEngine: FactoryEngineTyped;
 declare const competitionEngine: FactoryEngineTyped;
 declare const tournamentEngineUntyped: FactoryEngine;
 declare const competitionEngineUntyped: FactoryEngine;
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, globalState, matchUpActionConstants, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
-export type { CallListenerArgs, FactoryEngine, FactoryEngineTyped };
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, matchUpActionConstants, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
+export type { FactoryEngine, FactoryEngineTyped };
 `;
 
 function selfTest() {

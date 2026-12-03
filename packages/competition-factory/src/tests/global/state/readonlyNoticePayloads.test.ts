@@ -50,9 +50,8 @@ it.each(audit ? ['ordinary', 'testing'] : ['ordinary'])(
       },
       getTopics: () => ({ topics: ['deferred'] }),
       getPayloads: () => [enqueued.payload],
-      callListener: vi.fn(function (this: unknown, { payloads, notices }) {
+      callListener: vi.fn(function (this: unknown, { payloads }) {
         expect(this).toBe(provider);
-        expect(notices === payloads).toBe(true);
         const [first] = payloads;
         expect(first === built).toBe(mode === 'ordinary');
         expect(first.proto === Object.getPrototypeOf(first)).toBe(true);
@@ -163,21 +162,19 @@ it.runIf(audit)(
     });
     try {
       // a synchronous subscriber's write rejects the delivery, as any subscriber throw does in production
-      await expect(callListener({ topic: 'score', payloads: [payload], notices: [payload] })).rejects.toThrow(
-        violation,
-      );
+      await expect(callListener({ topic: 'score', payloads: [payload] })).rejects.toThrow(violation);
       await expect(notifySubscribersAsync()).rejects.toThrow(violation);
       setStateProvider({
         ...provider,
-        async callListener({ notices }: { notices: { missing?: unknown }[] }) {
+        async callListener({ payloads }: { payloads: { missing?: unknown }[] }) {
           await Promise.resolve();
-          delete notices[0].missing;
+          delete payloads[0].missing;
         },
       });
       await expect(notifySubscribersAsync()).rejects.toThrow(violation);
       expect(takeNoticePayloadViolations()).toHaveLength(5);
       noticePayloadTestMode.enabled = false;
-      await expect(callListener({ topic: 'score', notices: [payload] })).resolves.toBeUndefined();
+      await expect(callListener({ topic: 'score', payloads: [payload] })).resolves.toBeUndefined();
     } finally {
       syncGlobalState.setSubscriptions({ subscriptions: {} });
     }

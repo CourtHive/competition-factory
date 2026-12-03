@@ -9,7 +9,6 @@
   "allow": {
     "TransitionRecordStatusArgs.record": "Deliberately generic \u2014 the function transitions a status on ANY record in ANY collection, keyed by collectionKey/idKey. A narrower type would defeat its purpose.",
     "CallListenerArgs.payloads": "Subscription payloads are topic-shaped and provider-defined; the factory does not constrain what a subscriber receives.",
-    "CallListenerArgs.notices": "Deprecated back-compat alias for payloads, slated for removal in a future major. Typing a field on its way out is wasted motion.",
     "HandleCaughtErrorArgs.params": "The arbitrary argument object of whichever engine method threw.",
     "HandleCaughtErrorArgs.err": "A caught value. TypeScript types `catch` bindings as `unknown` or `any` by design and this is that value."
   },
