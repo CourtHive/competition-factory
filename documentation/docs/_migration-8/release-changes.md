@@ -86,6 +86,8 @@ and earlier carry no tags at all.
 - The `EntryFee` type alias. Use `RegistrationEntryFee`, the same type (#6816).
 - `availablePlayoffRounds` in the result of `getAvailablePlayoffProfiles` called without a `structureId`. It was a
   copy of `availablePlayoffProfiles`; read that instead (#6816).
+- `UNSUPPORTED_IN_LEGACY_MODE` (`ERR_UNSUPPORTED_IN_LEGACY_MODE`) in `errorConditionConstants`. Only a LEGACY-mode write
+  raised it, and writes are native only, so nothing can return it (#6816).
 - `globalState.getNotices`. Use `globalState.getPayloads`, which returns the same payloads (#6816).
 - The `notices` field of `CallListenerArgs`. A state provider's `callListener` now receives `{ topic, payloads }` only;
   read `payloads`. A provider still carries its own `getNotices` member, which `setStateProvider` requires (#6816).
