@@ -79,7 +79,12 @@ export function relabelLoserExit(args: RelabelArgs): ResultType & { carry?: bool
     drawDefinition,
     event: args.event,
   }).matchUps;
-  const standing = standingMatchUp(inContextDrawMatchUps, args.targetStructureId, loserParticipantId);
+  const standing = carriedPastStanding({
+    standing: standingMatchUp(inContextDrawMatchUps, args.targetStructureId, loserParticipantId),
+    matchUps: inContextDrawMatchUps,
+    loserParticipantId,
+    sourceMatchUpId,
+  });
   const carriedHere = standing?.sideExitProvenance
     ? Object.values(standing.sideExitProvenance).some((entry) => entry?.sourceMatchUpId === sourceMatchUpId)
     : false;
@@ -243,6 +248,39 @@ export function onlyThisCarry(standing: HydratedMatchUp, loserParticipantId: str
   const awaited =
     !standing.winningSide && !standing.sides?.some((side) => side?.sideNumber === opposite && side.participantId);
   return standing.matchUpStatus === own.matchUpStatus && (standing.winningSide === opposite || awaited);
+}
+
+/**
+ * Where a CARRIED-PAST loser's carry stands, on a record 7.x wrote. 7.x awarded an exit to the seat still awaiting its
+ * participant at once; when that participant then arrived carrying an exit of their own over a result recorded below,
+ * 7.x carried them past: they won the matchUp by the exit standing there and carried their own exit on from its winner
+ * matchUp, writing nothing of theirs on the matchUp they passed. 8.x never writes that shape (an exit to an empty side
+ * waits for the opponent), but it reads it: re-entering the origin as played withdraws the carry where it was written,
+ * not in the earliest matchUp holding the loser, which records nothing from this source.
+ */
+function carriedPastStanding({
+  loserParticipantId,
+  sourceMatchUpId,
+  standing,
+  matchUps,
+}: {
+  matchUps: HydratedMatchUp[] | undefined;
+  standing?: HydratedMatchUp;
+  loserParticipantId: string;
+  sourceMatchUpId: string;
+}): HydratedMatchUp | undefined {
+  if (!standing || !isExit(standing.matchUpStatus)) return standing;
+  const loserSide = standing.sides?.find((side) => side?.participantId === loserParticipantId)?.sideNumber;
+  // they won it by the exit standing there, and it records nothing from this source
+  if (!loserSide || loserSide !== standing.winningSide) return standing;
+  const recordsSource = Object.values(standing.sideExitProvenance ?? {}).some(
+    (entry) => entry?.sourceMatchUpId === sourceMatchUpId,
+  );
+  if (recordsSource) return standing;
+  const onward = (matchUps ?? []).find((matchUp) => matchUp.matchUpId === standing.winnerMatchUpId);
+  const onwardSide = onward?.sides?.find((side) => side?.participantId === loserParticipantId)?.sideNumber;
+  const entry = onwardSide ? onward?.sideExitProvenance?.[onwardSide] : undefined;
+  return entry?.sourceMatchUpId === sourceMatchUpId && carriedExitStatus(entry) ? onward : standing;
 }
 
 export function standingMatchUp(matchUps: HydratedMatchUp[] | undefined, structureId: string, participantId: string) {

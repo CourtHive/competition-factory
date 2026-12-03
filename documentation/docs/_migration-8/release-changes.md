@@ -75,6 +75,15 @@ and earlier carry no tags at all.
     opponent arrives.
   - `getDrawInconsistencies` reports `WINNING_SIDE_WITHOUT_PARTICIPANT` for an exit too: a stored record written by
     7.x with an exit awarded to an empty side is reported until the exit is cleared and entered again.
+  - On such a 7.x record, a participant who arrives on the awarded side carrying an exit of their own converges with
+    the exit standing there, as above. If a result was recorded below the award, the convergence would take it back,
+    so the write returns `ERR_INCOMPATIBLE_MATCHUP_STATUS` and changes nothing. 7.x carried the arriving participant
+    past the decided matchUp instead. Migrating the record's exit receipts does not change this. Clear the results
+    recorded below the award, then enter the exit.
+  - A walkover or default that 7.x carried past such a matchUp into its winner matchUp is withdrawn there when its
+    origin is re-entered as a played result, as in 7.x. If the carry's receipt is still keyed by side number, the write
+    is refused with `ERR_INVALID_VALUES` as unmigrated, like any write that would change a matchUp holding such a
+    receipt. A write with `force: true` does not read that receipt, so the carry stays as a recorded result.
 
 <!-- part: options -->
 
