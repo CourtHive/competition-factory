@@ -1976,10 +1976,19 @@ function arrivalOppositePendingExit({
   return side;
 }
 
-/** a BYE needs a draw to write into and a drawPosition to write it at: an assignment is never written without one */
+/**
+ * a BYE needs a draw to write into and a drawPosition to write it at: an assignment is never written without one. An
+ * absent drawPosition is missing; one given that is not a positive integer is a seat no structure has.
+ */
 function entryRefusal(drawDefinition: DrawDefinition | undefined, drawPosition: unknown): ResultType | undefined {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  if (!isDrawPosition(drawPosition))
+  if (drawPosition === undefined || drawPosition === null)
     return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'assignDrawPositionBye' });
+  if (!isDrawPosition(drawPosition))
+    return decorateResult({
+      result: { error: INVALID_DRAW_POSITION },
+      context: { drawPosition },
+      stack: 'assignDrawPositionBye',
+    });
   return undefined;
 }

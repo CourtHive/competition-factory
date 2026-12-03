@@ -214,9 +214,13 @@ export function planDrawPositionBye(
   | { unplanned: string; seatHydration?: HydratedMatchUp[] } {
   const { drawDefinition, tournamentRecord } = params;
   if (!drawDefinition) return { result: { error: MISSING_DRAW_DEFINITION } };
-  // an assignment is never written without a drawPosition
-  if (!isDrawPosition(params.drawPosition))
+  // an assignment is never written without a drawPosition, nor at one that is not a positive integer
+  if (params.drawPosition === undefined || params.drawPosition === null)
     return { result: decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: STACK }) };
+  if (!isDrawPosition(params.drawPosition)) {
+    const result = { error: INVALID_DRAW_POSITION };
+    return { result: decorateResult({ result, context: { drawPosition: params.drawPosition }, stack: STACK }) };
+  }
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   // a BYE placed by hand on a seat a matchUp not yet decided still owes, where its arrival would then be refused
   const reserved =
