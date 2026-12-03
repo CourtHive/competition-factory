@@ -1,16 +1,17 @@
 import { removeDirectedBye, removeDirectedWinner } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
-import { getSideDrawPosition, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
+import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
@@ -425,7 +426,6 @@ function withdrawExitFromByeChain({
     pairedPreviousDoubleExit: false,
     noContextTargetMatchUp,
     targetMatchUp: fromMatchUp,
-    inContextDrawMatchUps,
     withdrawnSourceIds,
     drawDefinition,
   });
@@ -784,7 +784,6 @@ export function conditionallyRemoveDrawPosition(params) {
   const unwound = getUnwoundState({
     pairedPreviousDoubleExit,
     noContextTargetMatchUp,
-    inContextDrawMatchUps,
     withdrawnSourceIds,
     drawDefinition,
     targetMatchUp,
@@ -934,12 +933,10 @@ function removeLinkedWinner({
 function getUnwoundState({
   pairedPreviousDoubleExit,
   noContextTargetMatchUp,
-  inContextDrawMatchUps,
   withdrawnSourceIds,
   drawDefinition,
   targetMatchUp,
 }: {
-  inContextDrawMatchUps: HydratedMatchUp[];
   pairedPreviousDoubleExit: boolean;
   withdrawnSourceIds: Set<string>;
   drawDefinition: DrawDefinition;
@@ -1010,21 +1007,11 @@ function getUnwoundState({
   // change exists for, the surviving origin's source IS the paired previous of the withdrawn
   // matchUp. What separates them is the shape being taken apart.
   if (isDoubleExit(noContextTargetMatchUp?.matchUpStatus)) {
-    const rederived = deriveExitStateFromProvenance(onCurrentSides);
-    if (rederived) {
-      // A PRODUCED exit has no winningSide until a participant arrives; a CARRIED exit keeps its
-      // award on an empty seat. The derivation awards the other side either way, so the award stands only for a
-      // carried exit, or where the winning seat holds somebody (as `positionClear`'s `awardStands`). Matrix FMLC 8/8,
-      // do/undo: a double exit undone left the pending WALKOVER it had converged with won by a seat nobody had reached.
-      const awarded = producedAwardStands({
-        inContextDrawMatchUps,
-        drawDefinition,
-        targetMatchUp,
-        rederived,
-        retained: onCurrentSides,
-      });
-      return { ...rederived, winningSide: awarded ? rederived.winningSide : undefined, provenance: retained };
-    }
+    const rederived = deriveExitStateFromProvenance(
+      onCurrentSides,
+      seatedIn({ drawDefinition, structureId: targetMatchUp.structureId, matchUp: noContextTargetMatchUp }),
+    );
+    if (rederived) return { ...rederived, provenance: retained };
   }
 
   return { matchUpStatus: TO_BE_PLAYED };
@@ -1054,74 +1041,6 @@ function retainByeOriginsBesideExits(
     if (key) delete kept[key];
   }
   return Object.keys(kept).length ? kept : undefined;
-}
-
-function producedAwardStands({
-  inContextDrawMatchUps,
-  drawDefinition,
-  targetMatchUp,
-  rederived,
-  retained,
-}: {
-  rederived: { matchUpStatus: MatchUpStatusUnion; winningSide?: number };
-  inContextDrawMatchUps: HydratedMatchUp[];
-  retained?: SideExitProvenance;
-  drawDefinition: DrawDefinition;
-  targetMatchUp: HydratedMatchUp;
-}): boolean {
-  const { winningSide } = rederived;
-  if (!winningSide) return false;
-  // Produced or carried is a question about the LINK, not the entry: an exit carried over a loser link from a
-  // double exit also records `previousMatchUpStatus: DOUBLE_WALKOVER`, and either kind may have been relayed on
-  // through a BYE holder before it got here, so the source's direct targets do not settle it either. What does is
-  // the exit's FIRST hop (`exitStatusClearing` 2.3: two adjacent WOWOs feed Consolation|1|1, and the one left after
-  // a clear keeps its award).
-  const sourceMatchUpId = retained?.[3 - winningSide]?.sourceMatchUpId;
-  if (!sourceMatchUpId) return true;
-  if (
-    !relayedPastBye({ inContextDrawMatchUps, targetMatchUp, sourceMatchUpId }) &&
-    arrivedOverLoserLink({
-      targetMatchUpId: targetMatchUp.matchUpId,
-      inContextDrawMatchUps,
-      sourceMatchUpId,
-      drawDefinition,
-    })
-  ) {
-    return true;
-  }
-  const { structure } = findStructure({ drawDefinition, structureId: targetMatchUp.structureId });
-  const drawPosition = getSideDrawPosition({
-    matchUp: { ...targetMatchUp, sides: undefined },
-    structureId: targetMatchUp.structureId,
-    sideNumber: winningSide,
-    drawDefinition,
-  });
-  const assignment = positionAssignmentsOf(structure)?.find((candidate) => candidate.drawPosition === drawPosition);
-  return !!(assignment?.participantId || assignment?.qualifier);
-}
-
-/**
- * A BYE feeding the target holds the exit's origin: it reached the target relayed past that BYE, not straight down its
- * link. Relayed, it lands pending on the direct path (`carryExitOnward` writes no winningSide), so the unwind leaves it
- * pending too unless somebody stands on the seat it would be awarded to (census S6 Class B 20641116,
- * COMPASS 32/27 policy-off: `East|1|13` corrected from DOUBLE_WALKOVER to WALKOVER left `West|2|4` awarded to its
- * empty side, and the loser arriving there took the award instead of converging with the exit).
- */
-function relayedPastBye({
-  inContextDrawMatchUps,
-  sourceMatchUpId,
-  targetMatchUp,
-}: {
-  inContextDrawMatchUps: HydratedMatchUp[];
-  targetMatchUp: HydratedMatchUp;
-  sourceMatchUpId: string;
-}): boolean {
-  return inContextDrawMatchUps.some(
-    (feeder) =>
-      feeder.winnerMatchUpId === targetMatchUp.matchUpId &&
-      feeder.matchUpStatus === BYE &&
-      Object.values(feeder.sideExitProvenance ?? {}).some((entry) => entry?.sourceMatchUpId === sourceMatchUpId),
-  );
 }
 
 /**

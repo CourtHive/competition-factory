@@ -179,7 +179,6 @@ external authorities at `0.5`) is **not** part of the policy. It belongs to the
 consuming rank list and is applied at aggregation time: pass it to
 `generateRankingList` as `authorityFilter` and `authorityWeights` (see
 [Multi-Tournament Aggregation](/docs/scale-engine/aggregation#authority-filter-and-weights)).
-_Since 7.33:_ this was previously applied outside factory, by the rankings service.
 
 ## Award Profiles
 

@@ -525,7 +525,7 @@ console.log('Would schedule:', result.scheduledMatchUpIds.length, 'matchUps');
 console.log('Request conflicts:', result.requestConflicts);
 ```
 
-**`pro` and `useGarman` are removed** (deprecated since 7.15.0; ignored from 2026-10-28, removed in 8.0.0): every call
+**`pro` and `useGarman` are removed** (ignored from 2026-10-28, removed in 8.0.0): every call
 takes the profile scheduler. Court grid positions (`courtOrder`) are placed by
 [`scheduleProfileGrid`](#scheduleprofilegrid), which can run after `scheduleProfileRounds`.
 
@@ -1087,7 +1087,7 @@ const { details } = engine.getScheduledRoundsDetails();
 
 ---
 
-Since 7.7.0 a round that cannot be detailed is listed in an additive `roundErrors` array and its position
+A round that cannot be detailed is listed in an additive `roundErrors` array and its position
 in the rounds holds `undefined`, so the other rounds still schedule.
 
 ### getSchedulingProfile
@@ -1950,7 +1950,7 @@ occupancy specifically.
 
 An exit the cascade produces — a `WALKOVER` or `DEFAULTED` stamped onto a side by an upstream double
 exit, with nobody arriving to contest it — will never be played either, and its placement is
-preserved for the same reason. Since 7.5.0 it is shown the same way: `courtByeMatchUps: true`
+preserved for the same reason. It is shown the same way: `courtByeMatchUps: true`
 includes a court-holding produced exit beside the byes, and `proConflicts` annotates it
 `CONFLICT_EXIT_SCHEDULED` at `SCHEDULE_WARNING` — a code of its own, so a client can offer
 "release" against a walkover and "re-seat" against a BYE. A walkover a director recorded between
@@ -2091,8 +2091,7 @@ Consequences worth knowing:
 ## Readiness and rest queries
 
 Two read-only queries answer, for **one** matchUp, what conflict reporting answers for a whole day.
-Both were built in TMX behind a relocation seam and moved here in 7.x, so the payload shapes are
-unchanged from the client analyses they replace.
+Their payload shapes match the TMX client analyses they replace.
 
 ### getMatchUpReadiness
 
@@ -2114,7 +2113,7 @@ Returns `{ readiness }`, either `{ evaluated: false, reason }` — `unknownMatch
 matchUps involved, and a `notBefore` clock when the blocker can be projected. Findings are ordered
 strongest-first.
 
-Since 7.7.0 a `dependency` finding also carries `readyAt`: the court-free `notBefore` plus the winner's
+A `dependency` finding also carries `readyAt`: the court-free `notBefore` plus the winner's
 recovery, omitted when recovery is zero ("finishes ~15:30 → ready ~16:30"). An overlap is dated by when
 the neighbour actually went on (`startTime`, then `scheduledTime`), and a neighbour nobody played (a
 `WALKOVER` or `DOUBLE_WALKOVER`) projects no recovery window. The payload types are exported by name —
@@ -2142,7 +2141,7 @@ above — or `{ evaluated: true, asOf, scheduledDate, rows }`, one row per indiv
 worst-first. Every row names the ladder rung its anchor came from, so an inferred figure never reads
 as a measured one.
 
-Since 7.7.0 the result adds one `pendingUpstream` row per undecided side, built from the feeder that
+The result adds one `pendingUpstream` row per undecided side, built from the feeder that
 decides it: `onCourt`, a projected `readyAt`, a `pending:<feederMatchUpId>` source and an all-zero
 load, so a UI can show who is still to come. Both sides undecided gives two rows. `nameFor` returns a
 doubles entrant's own name rather than the pair's. `RestResult` and `RestRow` are exported by name.

@@ -12,6 +12,14 @@ import { expect, it } from 'vitest';
  * when the pending exit arrives second. `advanceFromStandingExit` instead advanced from the standing exit as though it
  * were the double exit, recording nothing: re-forming `South|1|2`'s convergence on a clear left `South|3|1` a WALKOVER
  * where every entry order leaves a DOUBLE_WALKOVER.
+ *
+ * In the scheduled draw `South|1|2` holds only `West|1|4`'s carried default, waiting for `West|1|3`'s loser: `West|1|3`
+ * is itself a pending walkover until `East|1|5` is decided. So `South|1|2` has not converged, and `South|3|1` holds only
+ * `South|2|2`'s produced walkover, pending. The probe, a double walkover in `East|1|5`, turns `West|1|3` and `South|1|2`
+ * into BYE matchUps and carries the default past both BYEs into `South|3|1`, where it converges; its clear puts the
+ * scheduled draw back. Played instead, `East|1|5` sends its loser into `West|1|3`, who wins it; the walkover carrier goes
+ * on into `South|1|2` and converges with the waiting default, and that convergence's exit is carried past `South|2|1`'s
+ * BYE into `South|3|1`, which converges too.
  */
 
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
@@ -50,7 +58,10 @@ function view(drawId: string, watch: string[]) {
   return result;
 }
 
-/** plays the census schedule (a matchUp is scored only once both its participants are there), then the probe and its clear */
+/**
+ * plays the census schedule (a matchUp is scored only once both its participants are there), then the probe, its clear,
+ * and the probed matchUp played
+ */
 function roundTrip(row: any, drawId: string) {
   setSubscriptions({});
   expect(prepareDraw(row.config, drawId, row.policyDefinitions ?? undefined)).toEqual(true);
@@ -72,14 +83,23 @@ function roundTrip(row: any, drawId: string) {
   const forward = view(drawId, row.watch);
   const cleared = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: CLEAR, drawId });
   expect(cleared.error).toBeUndefined();
-  return { before, forward, after: view(drawId, row.watch) };
+  const after = view(drawId, row.watch);
+  // the arrival: East|1|5 played, its loser reaching West|1|3's empty seat
+  const played = observeMutation({
+    propagateExitStatus,
+    matchUpId: probe.matchUpId,
+    outcome: { winningSide: 1 },
+    drawId,
+  });
+  expect(played.error).toBeUndefined();
+  return { before, forward, after, arrived: view(drawId, row.watch) };
 }
 
 const ACARRYPASTABYEMEETSAPENDINGEXIT = {
   config: { participantsCount: 29, propagateExitStatus: true, drawSize: 32, drawType: 'COMPASS', seed: 21129718 },
   policyDefinitions: null,
   probe: { structureName: 'East', roundNumber: 1, roundPosition: 5, outcome: { matchUpStatus: 'DOUBLE_WALKOVER' } },
-  watch: ['South|2|1', 'South|3|1'],
+  watch: ['South|1|2', 'South|2|1', 'South|3|1'],
   steps: [
     { structureName: 'East', roundNumber: 1, roundPosition: 14, outcome: { winningSide: 2 } },
     { structureName: 'East', roundNumber: 1, roundPosition: 14, outcome: { winningSide: 2 } },
@@ -155,18 +175,29 @@ const ACARRYPASTABYEMEETSAPENDINGEXIT = {
 };
 
 it("a re-formed convergence's exit carried past a BYE converges with the pending exit beyond", () => {
-  const { before, forward, after } = roundTrip(ACARRYPASTABYEMEETSAPENDINGEXIT, 'aCarryPastAByeMeetsAPendingExit');
-  // the scheduled draw, as every entry order of its standing results leaves it
+  const { before, forward, after, arrived } = roundTrip(
+    ACARRYPASTABYEMEETSAPENDINGEXIT,
+    'aCarryPastAByeMeetsAPendingExit',
+  );
+  // the scheduled draw: the carried default waits in South|1|2 for West|1|3's loser, and South|3|1 holds only the
+  // walkover South|2|2 produced; both are pending
+  expect(before['South|1|2']).toEqual({
+    matchUpStatus: 'DEFAULTED',
+    winningSide: null,
+    sides: ['-', 'P'],
+    provenance: {
+      '2': {
+        matchUpStatus: 'DEFAULTED',
+        previousMatchUpStatus: 'DEFAULTED',
+        sourceMatchUpId: 'West|1|4',
+      },
+    },
+  });
   expect(before['South|3|1']).toEqual({
-    matchUpStatus: 'DOUBLE_WALKOVER',
+    matchUpStatus: 'WALKOVER',
     winningSide: null,
     sides: ['-', '-'],
     provenance: {
-      '1': {
-        matchUpStatus: 'WALKOVER',
-        previousMatchUpStatus: 'DOUBLE_WALKOVER',
-        sourceMatchUpId: 'South|1|2',
-      },
       '2': {
         matchUpStatus: 'WALKOVER',
         previousMatchUpStatus: 'DOUBLE_WALKOVER',
@@ -194,4 +225,23 @@ it("a re-formed convergence's exit carried past a BYE converges with the pending
   });
   // and the clear puts it back
   expect(after).toEqual(before);
+  // the arrival: South|1|2 converges, and its exit carried past South|2|1's BYE converges South|3|1
+  expect(arrived['South|1|2'].matchUpStatus).toEqual('DOUBLE_WALKOVER');
+  expect(arrived['South|3|1']).toEqual({
+    matchUpStatus: 'DOUBLE_WALKOVER',
+    winningSide: null,
+    sides: ['-', '-'],
+    provenance: {
+      '1': {
+        matchUpStatus: 'WALKOVER',
+        previousMatchUpStatus: 'DOUBLE_WALKOVER',
+        sourceMatchUpId: 'South|1|2',
+      },
+      '2': {
+        matchUpStatus: 'WALKOVER',
+        previousMatchUpStatus: 'DOUBLE_WALKOVER',
+        sourceMatchUpId: 'South|2|2',
+      },
+    },
+  });
 });

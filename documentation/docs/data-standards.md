@@ -192,7 +192,7 @@ A producer writing CODES records should treat `additionalProperties: false` as t
 - a record holding exit provenance and a propagated BYE validates;
 - a record written by one public method per newly declared field, sent as an `executionQueue` payload the way a client sends it, validates.
 
-Consumer action for 7.17.0 is in the [adoption notes](./whats-new-7.0.0.md#adoption-notes-7170).
+If you validate stored records against your own copy of the schema, update it to the published one. A validator that rejects a field the published schema declares rejects valid records.
 
 ## Related Documentation
 

@@ -53,7 +53,7 @@ const matchUp = tools.scoring.addPoint(
 **Purpose:** Track point-by-point scoring progression for detailed analytics.
 
 Use the return value: from 8.0.0 the matchUp given is not changed (in 7.x the point was written onto it). A point added
-after the matchUp is `COMPLETED` is ignored, not refused: an unchanged matchUp is returned (since 7.5.0). See [ScoringEngine addPoint](../scoring-engine/scoring-engine-api.md#addpoint)
+after the matchUp is `COMPLETED` is ignored, not refused: an unchanged matchUp is returned. See [ScoringEngine addPoint](../scoring-engine/scoring-engine-api.md#addpoint)
 for the full `AddPointOptions`.
 
 ---
@@ -212,7 +212,7 @@ A set decided by its tiebreak with no points recorded is complete: `7-6` under `
 under `S:6/TB7@12`. The games are the one score a tiebreak produces, and the record accepts them
 alone (`TIEBREAK_POINTS_NOT_RECORDED`). `6-6` is a tiebreak still being played and is not complete.
 A `0-0` pair in the tiebreak-point fields reads as no points. Points on one side only, or a pair the
-set winner did not win, leave the set incomplete. (Since 7.33.0.)
+set winner did not win, leave the set incomplete.
 
 ---
 
@@ -509,9 +509,9 @@ const { valid, warnings, error, info } = scoreGovernor.validateScore({
 **Returns:** `{ valid: true }`, or `{ valid: true, warnings }` (below), when the score is accepted;
 otherwise `{ error, info }`, where `info` names the reason. The refusals include:
 
-- `INVALID_MATCHUP_STATUS` when `matchUpStatus` is given and is not a known matchUpStatus (since 7.5.0).
+- `INVALID_MATCHUP_STATUS` when `matchUpStatus` is given and is not a known matchUpStatus.
 - `MISSING_MATCHUP_FORMAT` when any set holds a value and no `matchUpFormat` is given: a score cannot be
-  checked without a format (since 7.5.0). A score with no set values is valid without one.
+  checked without a format. A score with no set values is valid without one.
 - `INVALID_VALUES` for a malformed set (non-numeric scores, a score on one side only, duplicate
   `setNumber`s, a `winningSide` other than 1 or 2).
 - `INVALID_SCORE` when the score does not fit the format, its sets are not ones the format can finish,
@@ -564,7 +564,7 @@ const { isValid } = tools.scoring.validateSetScore(set, 'SET1-S:TB10');
 
 A `7-6` with no tiebreak points is valid, and so is one whose tiebreak-point fields both read `0`:
 a `0-0` pair is no points, the same empty default `setMatchUpStatus` drops before recording the
-set (since 7.33.0). Any other impossible pair (`0-3`, `7-7`, or points the set winner did not win)
+set. Any other impossible pair (`0-3`, `7-7`, or points the set winner did not win)
 is refused.
 
 ---
@@ -594,7 +594,7 @@ const { isValid, error } = tools.scoring.validateMatchUpScore(
 );
 ```
 
-An unknown `matchUpStatus` returns `{ isValid: false, error }` (since 7.5.0).
+An unknown `matchUpStatus` returns `{ isValid: false, error }`.
 
 **Best-of-3 TB10 example:**
 

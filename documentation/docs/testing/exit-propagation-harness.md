@@ -18,7 +18,7 @@ whether the result was right.
 | Suite                                    | What it does                                                                                                                                                                                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `exitPropagationMatrix.test.ts`          | 600 cells: ten draw types × drawSize × participantsCount × exit status × `propagateExitStatus`. Plants an exit through the real mutation path, then drives the draw forward deterministically.                                                                       |
-| `exitPropagationMatrixExtension.test.ts` | the same body over the seven draw types the 600 never exercised — round robin (with and without playoff), the FIC `TO_QF`/`TO_R16` variants, lucky draw, feed-in, playoff — 400 cells from a separate seed range. Added in 7.4.0; clean on first contact.            |
+| `exitPropagationMatrixExtension.test.ts` | the same body over the seven draw types the 600 never exercised — round robin (with and without playoff), the FIC `TO_QF`/`TO_R16` variants, lucky draw, feed-in, playoff — 400 cells from a separate seed range. It was clean on first contact.                     |
 | `correctionDivergence.test.ts`           | 192 cells: a first-round mistake corrected, against the direct entry of the right outcome.                                                                                                                                                                           |
 | `correctionDivergenceDeep.test.ts`       | 1,600 cells: the mistake is the deepest exit of a twelve-step prefix. Buckets each cell as identical / provenance-only / incomparable / refused / severe and ratchets the counts; the baseline is severe 0. Runs under `pnpm verify` (`DEEP_CORRECTIONS=1`), ~5 min. |
 | `stalledPositionBudget.test.ts`          | **Deleted 2026-10-10.** It replayed all 1,000 matrix cells and ratcheted `STALLED_POSITION` findings down to zero; at zero the rule was promoted to an `error` and, as its header instructed, the ordinary `valid` assertions became the guard.                      |
@@ -242,8 +242,8 @@ diffed by seed: `opened` must be zero. `STALLED_POSITION` shipped as a `warning`
 
 The TEAM arms (`pnpm verify:team-arms`) drive duals line by line. In the uneven-dual arm a double exit
 on one rubber can leave a DOMINANT_DUO dual at 1-1 with every rubber finished: no score can decide it.
-That is the director's decision (`setMatchUpStatus` with a `winningSide` on the dual), and since
-7.10.0 the driver takes it once nothing else is playable instead of abandoning the draw — the
+That is the director's decision (`setMatchUpStatus` with a `winningSide` on the dual), and the
+driver takes it once nothing else is playable instead of abandoning the draw — the
 promotion to `error` is what exposed that the arm had been auditing abandoned draws.
 
 ## Traps worth knowing before you extend this

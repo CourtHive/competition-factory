@@ -14,7 +14,13 @@ afterEach(() => {
   setSubscriptions({ subscriptions: {} });
 });
 
-it('a reserved final keeps the certified winner receipt and refuses a positional or mismatched award', () => {
+/**
+ * The final holds the carrier's exit, pending: a winner is set only where a seat is held, and the seat the produced
+ * exit reserved holds nobody yet. With nobody arriving there the retained carry writes nothing; the arrival who takes
+ * that seat is awarded the exit, under the certified winner receipt. A positional receipt, a second retained award, or
+ * an arrival other than the one seated is refused.
+ */
+it('a reserved final keeps the certified winner receipt and awards the exit only to the arrival seated there', () => {
   const [, scenario] = defined(
     OCCUPIED_FINAL_CLEARS.find(
       ([name]) => name === 'occupied final relay: WALKOVER/DOUBLE_WALKOVER/DOUBLE_WALKOVER/clear',
@@ -27,17 +33,16 @@ it('a reserved final keeps the certified winner receipt and refuses a positional
   const final = defined(
     engine
       .allDrawMatchUps({ drawId: draw.drawId, inContext: true })
-      .matchUps?.find(
-        (m) => m.structureName === 'Consolation' && !m.winnerMatchUpId && m.matchUpStatus === WALKOVER && m.winningSide,
-      ),
-    'awarded final',
+      .matchUps?.find((m) => m.structureName === 'Consolation' && !m.winnerMatchUpId && m.matchUpStatus === WALKOVER),
+    'pending final',
   );
+  expect(final.winningSide).toBeUndefined();
   const carrier = defined(
-    final.sides?.find((s) => s.sideNumber !== final.winningSide && s.participantId),
+    final.sides?.find((s) => s.participantId),
     'carrier',
   );
   const vacated = defined(
-    final.sides?.find((s) => s.sideNumber === final.winningSide),
+    final.sides?.find((s) => s.sideNumber !== carrier.sideNumber),
     'reserved side',
   );
   expect(vacated.participantId).toBeUndefined();
@@ -74,26 +79,54 @@ it('a reserved final keeps the certified winner receipt and refuses a positional
     drawPosition: reserved,
     retainedCarriedAward: award,
   } as const;
+  // the view once the arrival takes the reserved seat
+  const seated = {
+    ...args.view,
+    inContextDrawMatchUps: args.view.inContextDrawMatchUps?.map((m) =>
+      m.matchUpId === final.matchUpId
+        ? {
+            ...m,
+            sides: m.sides?.map((s) => (s.sideNumber === vacated.sideNumber ? { ...s, participantId: 'arriving' } : s)),
+          }
+        : m,
+    ),
+  };
   const rebuild = (ops: OutcomeOp[]) => {
     expect(ops.at(-1)).toEqual({
       op: 'setMatchUpDrawPositions',
       matchUpId: final.matchUpId,
       drawPositions: [carrierDrawPosition, reserved].sort((a, b) => a - b),
     });
-    return { view: args.view };
+    return { view: seated };
   };
   const plan = { ...args, rebuild };
-  expect(retainedCarriedAwardOps(plan, [op])).toContainEqual({
-    op: 'setSideExitProvenance',
-    matchUpId: final.matchUpId,
-    provenance,
-  });
-  expect(retainedCarriedAwardOps(plan, [op, op])).toBeUndefined();
+  const arriving = { ops: [], participantId: 'arriving' };
+
+  // nobody arrives: the carry waits, pending, and nothing is reserved or awarded
+  expect(retainedCarriedAwardOps(plan, [op])).toEqual([]);
+
+  // the arrival seated in the reserved seat wins the exit, the receipt kept
+  const awarded = defined(retainedCarriedAwardOps(plan, [op], arriving), 'awarded');
+  expect(awarded).toContainEqual({ op: 'setSideExitProvenance', matchUpId: final.matchUpId, provenance });
+  expect(awarded).toContainEqual(
+    expect.objectContaining({
+      op: 'setMatchUpResult',
+      matchUpId: final.matchUpId,
+      matchUpStatus: WALKOVER,
+      winningSide: vacated.sideNumber,
+    }),
+  );
+
+  expect(retainedCarriedAwardOps(plan, [op, op], arriving)).toBeUndefined();
   expect(
-    retainedCarriedAwardOps(plan, [{ ...op, retainedCarriedAward: { ...award, participantId: 'other' } }]),
+    retainedCarriedAwardOps(plan, [{ ...op, retainedCarriedAward: { ...award, participantId: 'other' } }], arriving),
   ).toBeUndefined();
   expect(retainedCarriedAwardOps(plan, [op], { ops: [], participantId: 'unexpected-arrival' })).toBeUndefined();
   expect(
-    retainedCarriedAwardOps(plan, [{ ...op, retainedCarriedAward: { ...award, provenance: { 1: provenance[key] } } }]),
+    retainedCarriedAwardOps(
+      plan,
+      [{ ...op, retainedCarriedAward: { ...award, provenance: { 1: provenance[key] } } }],
+      arriving,
+    ),
   ).toBeUndefined();
 });

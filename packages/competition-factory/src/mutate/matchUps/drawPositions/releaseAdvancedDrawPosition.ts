@@ -191,7 +191,6 @@ export function releaseAdvancedDrawPosition({
     const awardedPosition = getWinningSideDrawPosition({ drawDefinition, structureId, matchUp });
     const decidedByLeavingCarry =
       (passedByeReleased || (occupantLeaving && !awardedPosition)) &&
-      !!matchUp.winningSide &&
       !!carriesLeaving.get(matchUp.matchUpId) &&
       awardedPosition !== drawPosition;
     if (
@@ -255,10 +254,9 @@ export function releaseAdvancedDrawPosition({
       }
     }
 
-    // A PRODUCED exit has no winningSide until a participant arrives. Its award was read off the
-    // participant who stood in this seat, so with the seat empty again the award goes with them; the exit stands,
-    // pending. A CARRIED exit keeps its winningSide on an empty seat by design (exit-propagation.md).
-    if (heldOpenForArrival && awardedByProducedExit({ drawPosition, matchUps, matchUp })) {
+    // No exit has a winningSide until a participant arrives. Its award was read off the participant who stood in
+    // this seat, so with the seat empty again the award goes with them; the exit stands, pending.
+    if (heldOpenForArrival) {
       matchUp.winningSide = undefined;
       withdrawnAwards.push(matchUp.matchUpId);
     }
@@ -307,22 +305,13 @@ export function releaseAdvancedDrawPosition({
   return { ...SUCCESS, releasedRoundNumbers, vacatedByes };
 }
 
-/** the exit standing against this seat came from a double exit (produced), not with a participant (carried) */
-function awardedByProducedExit({ drawPosition, matchUps, matchUp }): boolean {
-  const delivered = latestFeeder({ drawPosition, matchUps, matchUp })?.matchUpId;
-  const against = Object.values(getSideExitProvenance({ matchUp }) ?? {}).filter(
-    (entry: any) => isExit(entry?.matchUpStatus) && !!entry?.sourceMatchUpId && entry.sourceMatchUpId !== delivered,
-  );
-  return against.length > 0 && against.every((entry: any) => isDoubleExit(entry?.previousMatchUpStatus));
-}
-
 /**
  * A matchUp whose winningSide is an exit's AWARD to the seat this position sits in, not a result of its own.
  *
  * Scope 2 keeps a decided matchUp's array, because a re-score that removes and re-adds a position inside one
  * mutation rewrote its winningSide. A matchUp decided ONLY by an exit carried in on the OTHER side is not that:
- * its winningSide names the seat, and "the side yet to arrive wins, even while still empty" (exit-propagation.md,
- * the pending exit). When a withdrawal takes back the exit that advanced this position into that seat, the seat
+ * its winningSide names the seat, and stands only while that seat is held: a winner is set only where a seat is held
+ * (exit-propagation.md, the pending exit). When a withdrawal takes back the exit that advanced this position into that seat, the seat
  * is empty again and the exit stands, pending, for whoever arrives there next.
  *
  * Measured 2026-10-04, census w2 9100343 (OLYMPIC 16/11): `East|1|4` WALKOVER carried its loser's exit into

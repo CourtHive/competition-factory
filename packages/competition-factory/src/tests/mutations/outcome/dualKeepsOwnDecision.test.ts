@@ -238,7 +238,9 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
           m.sides?.some((side: any) => side.participantId === loser),
       );
     const { matchUpId: carriedId } = carried();
-    expect([find(carriedId).matchUpStatus, !!find(carriedId).winningSide]).toEqual([DEFAULTED, true]);
+    // the seat opposite the carrier is still to be fed: the carried default waits there, pending, with no winner
+    expect(find(carriedId).sides.filter((side: any) => side.participantId).length).toEqual(1);
+    expect([find(carriedId).matchUpStatus, find(carriedId).winningSide]).toEqual([DEFAULTED, undefined]);
     const lines = matchUps().filter((m) => m.matchUpTieId === dual.matchUpId);
     const singles = lines.find((line) => line.matchUpFormat.startsWith('SET3'));
     const doubles = lines.find((line) => !line.matchUpFormat.startsWith('SET3'));

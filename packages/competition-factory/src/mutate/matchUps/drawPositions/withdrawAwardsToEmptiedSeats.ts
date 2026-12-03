@@ -8,7 +8,7 @@ import { awardStands } from './awardStands';
 import { isExit } from '@Validators/isExit';
 
 // types
-import type { DrawDefinition, Event, PositionAssignment, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 
 /**
@@ -18,6 +18,9 @@ import type { MatchUpsMap } from '@Types/factoryTypes';
  * `removeOnwardLoserPlacements` of each seat it empties a link further on (`aSeatEmptiedFurtherOnLeavesNoAwardBehind`).
  * A module of its own because `removeDirectedParticipants` imports `removeOnwardLoserPlacements`: kept in the first,
  * the second could reach it only through an import cycle.
+ *
+ * Returns the matchUps whose award it took back: each is a pending exit again, and the carrier it sent on comes back
+ * (`withdrawPendingCarrier`, asked by the caller, which owns the removal that takes a carrier back).
  */
 export function withdrawAwardsToEmptiedSeats({
   clearedDrawPositions,
@@ -35,7 +38,8 @@ export function withdrawAwardsToEmptiedSeats({
   matchUpsMap?: MatchUpsMap;
   structureId: string;
   event?: Event;
-}) {
+}): MatchUp[] {
+  const withdrawn: MatchUp[] = [];
   const resolvedMap = matchUpsMap ?? getMatchUpsMap({ drawDefinition });
   for (const matchUp of resolvedMap?.mappedMatchUps?.[structureId]?.matchUps ?? []) {
     const { winningSide, matchUpStatus } = matchUp;
@@ -57,6 +61,7 @@ export function withdrawAwardsToEmptiedSeats({
     });
     if (stands) continue;
     matchUp.winningSide = undefined;
+    withdrawn.push(matchUp);
     // ...and so does the BYE the award sent over its loser link for a loser who is nobody: a pending exit sends
     // nothing there (census A1 wave 4, COMPASS 32/27 21081040: `anUndoneAwardTakesBackItsLoserSeatBye`)
     if (resolvedMap)
@@ -77,4 +82,5 @@ export function withdrawAwardsToEmptiedSeats({
       event,
     });
   }
+  return withdrawn;
 }

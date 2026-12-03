@@ -36,9 +36,13 @@ function beforeLast(config: ScenarioConfig, drawId: string, steps: Step[], polic
   });
 }
 
-// Published forecast control 0148c068: the arriving loser wins a foreign default beyond a structural BYE.
+// Published forecast control 0148c068: the arriving loser wins a foreign default beyond a structural BYE. A winner is
+// set only where a seat is held, so `Main|2|1`'s default stands (and sends its defaulted loser on into
+// `Consolation|2|2`) only once `Main|1|2` has seated its winner opposite; entered against the empty side it waits, and
+// nothing reaches the consolation receiver.
 export function oneReceiver() {
   return beforeLast(randomConfig(9700086), 'early-census-9700086', [
+    ['Main|1|2', { winningSide: 1 }],
     ['Main|2|1', { matchUpStatus: DEFAULTED, winningSide: 2 }],
     ['Main|1|3', { winningSide: 2 }],
   ]);

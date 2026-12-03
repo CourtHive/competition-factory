@@ -105,7 +105,7 @@ flightProfile.flights.forEach((flight) => {
 
 ## The shape of a flight profile
 
-A flight profile lives on the event, never on a draw: a draw's flight is the entry whose `drawId` matches it. Since 7.10.0 it is typed and schema-validated:
+A flight profile lives on the event, never on a draw: a draw's flight is the entry whose `drawId` matches it. It is typed and schema-validated:
 
 ```ts
 type FlightProfile = {

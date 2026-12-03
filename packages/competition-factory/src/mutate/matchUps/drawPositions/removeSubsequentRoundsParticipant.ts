@@ -1,17 +1,17 @@
-import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
 import { rekeySideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { releaseLinkedWinnerAdvancement } from './releaseLinkedWinnerAdvancement';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
-import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
-import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
+import { withdrawPendingCarrier } from './withdrawPendingCarrier';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { isDoubleExit, isExit } from '@Validators/isExit';
+import { removeDirectedLoser } from './removeDirectedLoser';
 import { findStructure } from '@Acquire/findStructure';
+import { isExit } from '@Validators/isExit';
 import {
   deriveExitStateFromProvenance,
   participatesInExitCascade,
@@ -221,18 +221,13 @@ function removeDrawPosition({
    * score goes for the same reason — a set score over a contest that no longer has two sides is the
    * same residue wearing a different field.
    */
-  //
-  // EXCEPT the award of a CARRIED exit to the seat that just emptied. A carried exit points `winningSide` at its
-  // opponent's side even while that side is empty: the outcome is known, and whoever arrives wins it
-  // (exit-propagation.md, "The pending propagated exit"; only a PRODUCED exit waits for an arrival). Clearing it
-  // here left a carry that no relabel or withdrawal at its source could recognise as its own (`onlyThisCarry`
-  // asks for exactly that award), so the source's change never reached it (census w2 9100478, FICSF 8/5).
+  // ...including a carried exit's: it awards nobody until a participant arrives, so with the seat empty it waits again.
   const wasAwarded = !!matchUp.winningSide;
-  matchUp.winningSide = carriedAwardToEmptySeat({ matchUp, positionAssignments, drawDefinition, structureId });
+  matchUp.winningSide = undefined;
   matchUp.score = undefined;
   // An award taken back sends nothing over the loser link: the BYE it claimed for a loser who is nobody goes with it
   // (census A1 wave 4, COMPASS 16/14 21086952: `anUndoneAwardTakesBackItsLoserSeatBye`)
-  if (wasAwarded && !matchUp.winningSide && matchUp.matchUpStatus !== BYE)
+  if (wasAwarded && !matchUp.winningSide && matchUp.matchUpStatus !== BYE) {
     withdrawByeSeats({
       clearDrawPosition,
       claimantMatchUpId: matchUp.matchUpId,
@@ -241,6 +236,16 @@ function removeDrawPosition({
       matchUpsMap,
       event,
     });
+    // ...and a carrier it sent on: the exit is pending again, and its carrier goes on only when it is decided
+    withdrawPendingCarrier({
+      removeLoser: removeDirectedLoser,
+      tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      matchUp,
+      event,
+    });
+  }
 
   // A LEGACY-ARRAY GATE ON A NATIVE WRITE. Kept: removing it is measured wrong — see the long note at the
   // twin site in `drawPositionPlacement`, where the pair of removals costs 58 tests across 5 files and the
@@ -274,22 +279,4 @@ function removeDrawPosition({
   });
 
   return { ...SUCCESS };
-}
-
-/** the side a carried exit standing here awards, when the participant who stays is the one who carried it in */
-function carriedAwardToEmptySeat({ matchUp, positionAssignments, drawDefinition, structureId }): number | undefined {
-  if (!isExit(matchUp.matchUpStatus)) return undefined;
-  const occupied = (matchUp.drawPositions ?? []).filter((drawPosition) =>
-    positionAssignments.some((assignment) => assignment.drawPosition === drawPosition && assignment.participantId),
-  );
-  if (occupied.length !== 1) return undefined;
-  const carrierSide = getDrawPositionSideNumber({
-    matchUp: { ...matchUp, sides: undefined },
-    drawPosition: occupied[0],
-    drawDefinition,
-    structureId,
-  });
-  const entry = carrierSide ? storedSideReceipts(matchUp, structureId, drawDefinition)?.[carrierSide] : undefined;
-  if (!carriedExitStatus(entry) || isDoubleExit(entry?.previousMatchUpStatus)) return undefined;
-  return carrierSide === 1 ? 2 : 1;
 }

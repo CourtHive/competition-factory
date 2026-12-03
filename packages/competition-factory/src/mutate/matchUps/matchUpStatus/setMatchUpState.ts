@@ -1,18 +1,19 @@
-import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { missingDrawPositionsRefusal, isUndirectedDrawnOutcome } from '@Query/matchUp/missingDrawPositionsRefusal';
 import { addMatchUpScheduleItems, scheduleRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
+import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
-import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
-import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
@@ -28,15 +29,14 @@ import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
-import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
-import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
+import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
@@ -54,6 +54,11 @@ import { findStructure } from '@Acquire/findStructure';
 import { isObject } from '@Tools/objects';
 import { nowIso } from '@Tools/clock';
 import {
+  buildCarriedExitProvenance,
+  mergeSideExitProvenance,
+  rewritesCarriedExit,
+} from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import {
   noDownstreamDependencies,
   refusesStatusRoute,
   removesDirected,
@@ -61,7 +66,6 @@ import {
 
 // constants and types
 import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { MatchUpsMap, PolicyDefinitions, MatchUpOutcome, MatchUpScheduleRequest } from '@Types/factoryTypes';
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -82,6 +86,13 @@ import {
   NO_VALID_ACTIONS,
   PROPAGATED_EXITS_DOWNSTREAM,
 } from '@Constants/errorConditionConstants';
+import {
+  MatchUpsMap,
+  PolicyDefinitions,
+  MatchUpOutcome,
+  MatchUpScheduleRequest,
+  ResultType,
+} from '@Types/factoryTypes';
 import {
   ABANDONED,
   AWAITING_RESULT,
@@ -142,6 +153,8 @@ type SetMatchUpStateArgs = {
   edgesHeld?: boolean;
   /** set ONLY by `progressExitStatus` — see `checkParticipants` */
   propagatingExit?: boolean;
+  /** a director's single exit beside an unreached seat, written pending (`recordedPendingExit`) */
+  recordsPendingExit?: boolean;
   propagateRetirementAsExit?: boolean;
   /** the call's own reasons, set by `setMatchUpStatus` (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
@@ -290,7 +303,8 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
 
   // A carried or produced exit is changed at its ORIGIN, never here; the cascade's own
   // writes are not direct. See `rewritesCarriedExit`.
-  const carriedExit = !params.propagatingExit && isPropagatedExit({ matchUp });
+  // a director's own pending exit (recorded HERE, `recordedPendingExit`) is not a carried one: it is changed here
+  const carriedExit = carriedInto(params, matchUp);
   const rewrite = rewritesCarriedExit({
     existingWinningSide: matchUp.winningSide,
     existingStatus: matchUp.matchUpStatus,
@@ -412,6 +426,10 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   });
   if (participantCheck?.error) return participantCheck;
 
+  // a single exit a director records beside a seat nobody holds yet waits for that seat, as
+  // a carried or produced exit does. The exiting side is recorded on the matchUp itself; the arrival resolves it.
+  const recordedExitSide = recordedPendingExit({ params, inContextMatchUp, matchUpTieId });
+
   const { qualifierAdvancing, qualifierChanging, removingQualifier } = resolveQualifyingContext({
     inContextMatchUp,
     winningSide,
@@ -488,7 +506,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   });
   if (downstreamError) return downstreamError;
 
-  return resolveAndApplyOutcome({
+  const applied = resolveAndApplyOutcome({
     dualWinningSideChange,
     activeDownstream,
     teamPlan,
@@ -497,6 +515,72 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     isTeam,
     stack,
   });
+  return recordExitHere(applied, drawDefinition, matchUpId, matchUpStatus, recordedExitSide);
+}
+
+/** the director's pending exit, recorded on its exiting side with this matchUp as its own source */
+function recordExitHere(
+  applied: ResultType,
+  drawDefinition: DrawDefinition,
+  matchUpId: string,
+  matchUpStatus?: MatchUpStatusUnion,
+  exitingSideNumber?: number,
+): ResultType {
+  if (!exitingSideNumber || applied?.error) return applied;
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const stored = matchUpsMap?.drawMatchUps?.find((m) => m.matchUpId === matchUpId);
+  const provenance = buildCarriedExitProvenance({
+    previousMatchUpStatus: matchUpStatus,
+    sourceMatchUpId: matchUpId,
+    exitingSideNumber,
+    matchUpStatus,
+  });
+  const entry = provenance?.[exitingSideNumber];
+  if (!stored || !entry) return applied;
+  // keyed by the feeder that delivered the exiting participant, as every receipt is; a first-round seat has none
+  const inContext = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
+  const view = inContext.find((m) => m.matchUpId === matchUpId);
+  const exitingPosition = view?.sides?.find((side) => side.sideNumber === exitingSideNumber)?.drawPosition;
+  const winnerFeeder = inContext.find(
+    (m) =>
+      m.winnerMatchUpId === matchUpId &&
+      m.structureId === view?.structureId &&
+      !!exitingPosition &&
+      m.drawPositions?.includes(exitingPosition),
+  );
+  const loserFeeder = winnerFeeder ? undefined : inContext.find((m) => m.loserMatchUpId === matchUpId);
+  const feeder = winnerFeeder ?? loserFeeder;
+  const key = feeder
+    ? feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId)
+    : String(exitingSideNumber);
+  mergeSideExitProvenance({ provenance: { [key]: entry }, matchUp: stored });
+  return applied;
+}
+
+/** the side a director's single exit names as exiting, when the seat it would award holds nobody yet */
+function recordedPendingExit({
+  inContextMatchUp,
+  matchUpTieId,
+  params,
+}: {
+  inContextMatchUp?: HydratedMatchUp;
+  params: SetMatchUpStateArgs;
+  matchUpTieId?: string;
+}): number | undefined {
+  const { matchUpStatus, winningSide, propagatingExit } = params;
+  if (propagatingExit || matchUpTieId || !winningSide) return undefined;
+  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) return undefined;
+  const sides = inContextMatchUp?.sides ?? [];
+  const winner = sides.find((side) => side?.sideNumber === winningSide);
+  const exiting = sides.find((side) => side?.sideNumber === 3 - winningSide);
+  if (winner?.participantId || winner?.qualifier || winner?.bye || !exiting?.participantId) return undefined;
+  params.winningSide = undefined;
+  params.recordsPendingExit = true;
+  return 3 - winningSide;
+}
+
+function carriedInto(params: SetMatchUpStateArgs, matchUp: MatchUp): boolean {
+  return !params.propagatingExit && isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 }
 
 // Refuse to revert a COMPLETED matchUp that carries a *validated* winning score
@@ -987,6 +1071,8 @@ function resolveAndApplyOutcome({
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
 function refusedAtTheStatusRoute(params: Parameters<typeof swapWinnerLoser>[0], activeDownstream: boolean): boolean {
   const { matchUp, matchUpStatus, winningSide, score } = params;
+  // a TEAM dual's exit beside an unreached seat lands pending, as a singles matchUp's does (`recordedPendingExit`)
+  if (params.recordsPendingExit) return false;
   if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return false;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return false;
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);

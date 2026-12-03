@@ -13,16 +13,17 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * `doubleExitPropagateBye: false`, the census schedule of `aLoserSeatHoldingAByeIsNotConverged`).
  *
  * `South|1|3` holds the DEFAULTED `West|1|5`'s double default produced into it, and neither of its seats is filled: the
- * exit is pending, or awarded to the seat awaiting `West|1|6`'s loser, and either way it has sent nobody on. When
- * `South|1|4`'s produced walkover reached `South|2|2` side 2, the side `South|1|3` feeds was recorded as an arrival
- * from it (`{ previousMatchUpStatus: DEFAULTED }` on side 1), as though someone had won the DEFAULTED and were waiting
- * there. "A side that has not been decided has no origin" (exit-propagation.md): a single exit delivers its winner
- * only once someone holds the winning seat, as a BYE matchUp awaiting its other side delivers nobody (F3,
+ * exit is pending, awaiting `West|1|6`'s loser, with no winningSide, and it has sent nobody on. When `South|1|4`'s
+ * produced walkover reached `South|2|2` side 2, the side `South|1|3` feeds was recorded as an arrival from it
+ * (`{ previousMatchUpStatus: DEFAULTED }` on side 1), as though someone had won the DEFAULTED and were waiting there.
+ * "A side that has not been decided has no origin" (exit-propagation.md): a single exit delivers its winner only once
+ * someone holds the winning seat, as a BYE matchUp awaiting its other side delivers nobody (F3,
  * `aByeOriginWaitsForItsFeederToDeliver`). The entry was written in the census order, the probe `East|1|14` last, and
- * in the round-by-round order, and not when the results were entered last to first. In every order the exit is awarded
- * to the empty seat it came straight down its loser link to: in the census order it once stood pending, because
- * correcting `East|1|11` dissolved a convergence there and the award was taken back (census A1 R9,
- * `aDissolvedConvergenceKeepsItsLoserLinkAward`).
+ * in the round-by-round order, and not when the results were entered last to first. In every order the exit now stands
+ * pending.
+ *
+ * When `West|1|6` is played its loser arrives: the DEFAULTED is decided for them, and they go on into `South|2|2`, where
+ * the produced walkover waiting opposite is decided for them in turn, and on into `South|3|1`.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -77,14 +78,14 @@ function play(steps: Step[], drawId: string) {
     expect(observed.error).toBeUndefined();
   }
   const find = (key: string) => getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === key);
-  return { pending: find('South|1|3'), fed: find('South|2|2') };
+  return { pending: find('South|1|3'), fed: find('South|2|2'), find };
 }
 
-it('the side an exit awarded to nobody feeds records no arrival from it', () => {
+it('the side a pending exit feeds records no arrival from it', () => {
   const { pending, fed } = play(CENSUS_SCHEDULE, 'delivered-nobody-census');
   expect(pending.matchUpStatus).toEqual(DEFAULTED);
-  // awarded, as direct entry awards it, to the seat awaiting `West|1|6`'s loser, which nobody has reached
-  expect(pending.winningSide).toEqual(2);
+  // pending, as direct entry leaves it, for the seat awaiting `West|1|6`'s loser, which nobody has reached
+  expect(pending.winningSide).toBeUndefined();
   expect(pending.sides.map((side: any) => side.participantId)).toEqual([undefined, undefined]);
 
   // side 2 is `South|1|4`'s produced walkover; side 1, fed by the undelivered DEFAULTED, has no origin
@@ -97,16 +98,28 @@ it('the side an exit awarded to nobody feeds records no arrival from it', () => 
   expect(named).toEqual([]);
 });
 
-it('an exit awarded to a seat nobody has reached is no origin either, in every order', () => {
+it('a pending exit is no origin, in every order', () => {
   const forward = play(FORWARD_ORDER, 'delivered-nobody-forward-order');
   const reverse = play(REVERSE_ORDER, 'delivered-nobody-reverse-order');
   for (const { pending, fed } of [forward, reverse]) {
-    // entered directly, the produced DEFAULTED keeps its award to the seat awaiting `West|1|6`'s loser
+    // entered directly, the produced DEFAULTED waits, pending, for `West|1|6`'s loser
     expect(pending.matchUpStatus).toEqual(DEFAULTED);
-    expect(pending.winningSide).toEqual(2);
+    expect(pending.winningSide).toBeUndefined();
     expect(pending.sides.map((side: any) => side.participantId)).toEqual([undefined, undefined]);
     expect(fed.sideExitProvenance?.[1]).toBeUndefined();
     expect(fed.sideExitProvenance?.[2]?.matchUpStatus).toEqual(WALKOVER);
   }
   expect(forward.fed.sideExitProvenance).toEqual(reverse.fed.sideExitProvenance);
+});
+
+it('the awaited loser arrives, is decided for, and goes on past the walkover waiting opposite', () => {
+  const { pending, fed, find } = play([...CENSUS_SCHEDULE, at('West|1|6', { winningSide: 1 })], 'delivered-arrival');
+  const arrival = find('West|1|6').sides.find((side: any) => side.sideNumber === 2).participantId;
+  expect(pending.matchUpStatus).toEqual(DEFAULTED);
+  expect(pending.winningSide).toEqual(2);
+  expect(pending.sides.map((side: any) => side.participantId)).toEqual([undefined, arrival]);
+  expect(fed.matchUpStatus).toEqual(WALKOVER);
+  expect(fed.winningSide).toEqual(1);
+  expect(fed.sides.find((side: any) => side.sideNumber === 1).participantId).toEqual(arrival);
+  expect(find('South|3|1').sides.map((side: any) => side.participantId)).toContain(arrival);
 });
