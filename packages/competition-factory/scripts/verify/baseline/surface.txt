@@ -364,8 +364,6 @@ ExplainResult
 Extension
 FOOTPRINT_NOT_LOADED
 FacilityTransitProposal
-FactoryBackend
-FactoryBackendCall
 FactoryEngine
 FactoryEngineMethod
 FactoryEngineTyped
@@ -1639,7 +1637,6 @@ getEventRankingPoints
 getEventStructures
 getEventTimeItem
 getEvents
-getFactoryBackend
 getFeedInQualifyingPositions
 getFlightProfile
 getHighestSeverity
@@ -2157,7 +2154,6 @@ setEventDates
 setEventDisplay
 setEventEndDate
 setEventStartDate
-setFactoryBackend
 setGlobalLog
 setGlobalMethods
 setGlobalSubscriptions

@@ -1,3 +1,4 @@
+import { structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getSwapOptions } from '@Query/drawDefinition/avoidance/getSwapOptions';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -74,8 +75,8 @@ describe('round robin avoidance swaps', () => {
         defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
         'structures',
       )[0];
-      for (const group of container.structures ?? []) {
-        const codes = (group.positionAssignments ?? [])
+      for (const group of structuresOf(container) ?? []) {
+        const codes = (positionAssignmentsOf(group) ?? [])
           .map(({ participantId }) => participantId && nationality[participantId])
           .filter(Boolean);
         sameNationalityGroupMates += codes.length - new Set(codes).size;

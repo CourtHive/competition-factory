@@ -1,3 +1,4 @@
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -73,14 +74,16 @@ function playGroup(emptyArrays: boolean) {
     ],
   });
   const group = defined(
-    defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].structures,
+    structuresOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
     'structures',
   )[0];
   if (emptyArrays)
-    for (const matchUp of defined(group.matchUps, 'matchUps')) Object.assign(matchUp, { tieMatchUps: [] });
+    for (const matchUp of defined(matchUpsOf(group), 'matchUps')) Object.assign(matchUp, { tieMatchUps: [] });
   tournamentEngine.setState(tournamentRecord);
   expect(tournamentEngine.attachPolicies({ policyDefinitions: GROUP_TOTALS }).success).toEqual(true);
 

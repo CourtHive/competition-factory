@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -25,8 +26,7 @@ it('can create and return flighProfiles', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  ({ flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  ({ flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   }));
@@ -35,16 +35,14 @@ it('can create and return flighProfiles', () => {
   expect(flightProfile.flights.map(({ drawName }) => drawName)).toEqual(['Flight 1', 'Flight 2', 'Flight 3']);
   expect(flightProfile.flights.every(({ drawId }) => drawId));
 
-  result = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  result = generateAndAttachFlights({
     flightsCount: 4,
     eventId,
   });
 
   expect(result.error).toEqual(EXISTING_PROFILE);
 
-  result = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  result = generateAndAttachFlights({
     deleteExisting: true,
     flightsCount: 4,
     eventId,
@@ -111,8 +109,7 @@ it('can create and return flighProfiles with drawDefinitions', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  ({ flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  ({ flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   }));
@@ -180,8 +177,7 @@ it('deleteFlightProfileAndFlightDraws deletes flights with generated drawDefinit
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 2,
     eventId,
   });

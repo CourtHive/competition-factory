@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -104,10 +105,12 @@ it('can disable deepCopy without compromising source document', () => {
   ({ tournamentRecord } = tournamentEngine.getTournament());
   expect(
     defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0].sides,
   ).toBeUndefined();
@@ -121,10 +124,12 @@ it('can disable deepCopy without compromising source document', () => {
 
   expect(
     defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     )[0].sides,
   ).toBeUndefined();

@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -26,20 +27,20 @@ it.each([true, false])('reassigns a winner passing through a BYE with a draw lin
   const stored = structuredClone(current());
   const draw = stored.events![0].drawDefinitions![0];
   const bracket = draw.structures![0];
-  const source = bracket.matchUps!.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
-  const through = bracket.matchUps!.find((m) => m.matchUpId === source.winnerMatchUpId)!;
-  const onward = bracket.matchUps!.find((m) => m.matchUpId === through.winnerMatchUpId)!;
+  const source = matchUpsOf(bracket)!.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
+  const through = matchUpsOf(bracket)!.find((m) => m.matchUpId === source.winnerMatchUpId)!;
+  const onward = matchUpsOf(bracket)!.find((m) => m.matchUpId === through.winnerMatchUpId)!;
   const winner = source.drawPositions![0];
-  const bye = bracket.positionAssignments!.find((a) => a.bye)!.drawPosition;
+  const bye = positionAssignmentsOf(bracket)!.find((a) => a.bye)!.drawPosition;
   Object.assign(source.tieMatchUps![1], { matchUpStatus: 'DEFAULTED', winningSide: 1 });
   Object.assign(through, { matchUpStatus: 'BYE', drawPositions: [bye, winner] });
   onward.drawPositions = [winner];
-  const teamId = bracket.positionAssignments!.find((a) => a.drawPosition === winner)!.participantId!;
+  const teamId = positionAssignmentsOf(bracket)!.find((a) => a.drawPosition === winner)!.participantId!;
   const expected = hasLineUp ? draw.lineUps![teamId] : undefined;
   if (!hasLineUp) {
     // Keep the source lines scoreable while removing the draw's fallback at the destination.
     source.sides = source.drawPositions!.map((position, index) => {
-      const team = bracket.positionAssignments!.find((side) => side.drawPosition === position)!.participantId!;
+      const team = positionAssignmentsOf(bracket)!.find((side) => side.drawPosition === position)!.participantId!;
       return { sideNumber: index + 1, lineUp: structuredClone(draw.lineUps![team]) };
     });
     delete draw.lineUps;
@@ -54,7 +55,7 @@ it.each([true, false])('reassigns a winner passing through a BYE with a draw lin
       outcome: { winningSide: 1 },
     });
     expect(result.success).toBe(true);
-    const target = current().events![0].drawDefinitions![0].structures![0].matchUps!.find(
+    const target = matchUpsOf(current().events![0].drawDefinitions![0].structures![0])!.find(
       (m) => m.matchUpId === onward.matchUpId,
     )!;
     expect(target.drawPositions).toContain(winner);

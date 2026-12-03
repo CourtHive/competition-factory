@@ -1,3 +1,4 @@
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -43,7 +44,7 @@ describe('outcome pipeline', () => {
     drawDefinition.matchUpFormat = 'SET3-S:6/TB7';
     defined(drawDefinition.structures, 'structures')[0].matchUpFormat = 'SET3-S:6/TB7-F:TB10';
     for (const matchUp of defined(
-      defined(defined(drawDefinition.structures, 'structures')[0].structures, 'structures')[0].matchUps,
+      matchUpsOf(defined(structuresOf(defined(drawDefinition.structures, 'structures')[0]), 'structures')[0]),
       'matchUps',
     ))
       delete matchUp.matchUpFormat;

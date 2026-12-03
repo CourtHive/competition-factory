@@ -1,4 +1,6 @@
 import { getEliminationDrawSize } from '@Query/participants/getEliminationDrawSize';
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -49,7 +51,7 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
     expect(result.success).toEqual(true);
   });
 
-  const scaleAttributes = {
+  const scaleAttributes: ScaleAttributes = {
     scaleType: SEEDING,
     eventType: SINGLES,
     scaleName: 'U18',
@@ -71,9 +73,8 @@ it('can sort entries by scaleAttributes when generatingflighProfiles', () => {
     if (scaleValues[index]) expect(result.scaleItem.scaleValue).toEqual(scaleValues[index]);
   });
 
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
+  const { flightProfile } = generateAndAttachFlights({
     splitMethod: SPLIT_WATERFALL,
-    attachFlightProfile: true,
     scaleAttributes,
     flightsCount: 2,
     eventId,

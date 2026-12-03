@@ -323,7 +323,7 @@ it.each(['matchUp', 'structure', 'draw', 'event'] as const)('locks applied round
   const after = tournamentEngine.getTournament().tournamentRecord;
   expect(after.events).toEqual(before.events);
   expect(after.participants).toEqual(before.participants);
-  context.drawDefinition.structures![0].matchUps![0].matchUpFormat = 'SET3-S:6/TB7';
+  matchUpsOf(context.drawDefinition.structures![0])![0].matchUpFormat = 'SET3-S:6/TB7';
   expect(getRotatingPartnerRoundPreview({ ...context, roundNumber: 2 }).error).toBeTruthy();
 });
 
@@ -333,7 +333,7 @@ it('irrelevant scheduling and unrelated pairs do not invalidate approved pairing
   context.roundNumber = 2;
   const approved = request(context);
   first.matchUps![0].timeItems = [{ itemType: 'SCHEDULE.DATE', itemValue: '2026-10-12' }];
-  context.drawDefinition.structures![0].matchUps![0].timeItems = first.matchUps![0].timeItems;
+  matchUpsOf(context.drawDefinition.structures![0])![0].timeItems = first.matchUps![0].timeItems;
   context.tournamentRecord.participants!.push({
     participantId: 'other-pair',
     participantType: PAIR,

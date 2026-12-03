@@ -4,11 +4,17 @@ import { participantScaleItem } from '@Query/participant/participantScaleItem';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { ladderStandingNotice } from '@Mutate/ladder/ladderNotices';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
+import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isObject } from '@Tools/objects';
 
 // constants and types
 import { EXISTING_PARTICIPANT, INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { DYNAMIC, RATING as RATING_SCALE } from '@Constants/scaleConstants';
+import { SINGLES_EVENT } from '@Constants/eventConstants';
+import { BOTTOM, RANK } from '@Constants/ladderConstants';
+import { SUCCESS } from '@Constants/resultConstants';
+import { ResultType } from '@Types/factoryTypes';
 import type {
   DrawDefinition,
   Event,
@@ -18,11 +24,6 @@ import type {
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
-import { DYNAMIC, RATING as RATING_SCALE } from '@Constants/scaleConstants';
-import { SINGLES_EVENT } from '@Constants/eventConstants';
-import { BOTTOM, RANK } from '@Constants/ladderConstants';
-import { SUCCESS } from '@Constants/resultConstants';
-import { ResultType } from '@Types/factoryTypes';
 
 type AddArgs = {
   /** The instant of joining — the scaleDate of any positions this shifts. */
@@ -80,6 +81,8 @@ export function addLadderParticipant(params: AddArgs): ResultType & { drawPositi
   const structureId = params.structureId ?? drawDefinition.structures?.[0]?.structureId;
   const structures: Structure[] | undefined = drawDefinition.structures;
   const structure = structures?.find((s) => s.structureId === structureId);
+  if (structure?.structureType === CONTAINER)
+    return { error: INVALID_VALUES, info: 'ladder requires an item structure' };
   if (!structure) return { error: INVALID_VALUES, info: 'structure not found' };
 
   structure.positionAssignments ??= [];

@@ -24,7 +24,6 @@ import { flightConstants, tournamentEngine } from 'competition-factory';
 const { flightProfile } = tournamentEngine.generateFlightProfile({
   eventId,
   flightsCount: 3, // Create 3 separate flights
-  attachFlightProfile: true, // Attach profile to event immediately
   scaleAttributes: {
     scaleType: 'RATING', // or 'RANKING'
     eventType: 'SINGLES',
@@ -33,6 +32,7 @@ const { flightProfile } = tournamentEngine.generateFlightProfile({
   },
   splitMethod: flightConstants.SPLIT_WATERFALL, // Distribution method; omit for level-based
 });
+tournamentEngine.attachFlightProfile({ eventId, flightProfile });
 ```
 
 ## Split Methods
@@ -160,12 +160,12 @@ tournamentEngine.deleteFlightProfileAndFlightDraws({ eventId });
 **API Reference:** [deleteFlightProfileAndFlightDraws](/docs/governors/event-governor#deleteflightprofileandflightdraws)
 
 ```js
-// Generate new profile with deleteExisting flag
+// Prepare a replacement for the existing profile.
 const { flightProfile } = tournamentEngine.generateFlightProfile({
-  deleteExisting: true, // Remove previous profile
   flightsCount: 4, // Change number of flights
   eventId,
 });
+tournamentEngine.attachFlightProfile({ eventId, flightProfile, deleteExisting: true });
 ```
 
 ## Complete Example
@@ -198,7 +198,6 @@ tournamentEngine.addEventEntries({
 
 // 3. Generate flight profile based on ratings
 const { flightProfile } = tournamentEngine.generateFlightProfile({
-  attachFlightProfile: true, // Attach immediately
   flightsCount: 3, // Championship, First Flight, Second Flight
   splitMethod: flightConstants.SPLIT_LEVEL_BASED, // Top players in first flight
   scaleAttributes: {
@@ -208,6 +207,8 @@ const { flightProfile } = tournamentEngine.generateFlightProfile({
   },
   eventId,
 });
+
+tournamentEngine.attachFlightProfile({ eventId, flightProfile });
 
 // 4. Generate draws for each flight
 flightProfile.flights.forEach((flight) => {

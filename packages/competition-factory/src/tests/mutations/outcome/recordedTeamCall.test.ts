@@ -1,5 +1,6 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -189,7 +190,7 @@ describe('a recorded line tells the ledger of its own stamp', () => {
 describe("a recorded line's result holds its dual's stored score, the very object", () => {
   // the stored dual itself, not the copy a query returns
   const storedDual = (matchUpId: string) =>
-    storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0].matchUps?.find(
+    matchUpsOf(storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0])?.find(
       (matchUp) => matchUp.matchUpId === matchUpId,
     ) as MatchUp;
 
@@ -202,7 +203,7 @@ describe("a recorded line's result holds its dual's stored score, the very objec
       tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: first.matchUpId, outcome: won(1) }).success,
     ).toEqual(true);
     const prepared = stored();
-    const reported = prepared.events?.[0].drawDefinitions?.[0].structures?.[0].matchUps?.find(
+    const reported = matchUpsOf(prepared.events?.[0].drawDefinitions?.[0].structures?.[0])?.find(
       (matchUp) => matchUp.matchUpId === matchUpId,
     );
     // CONTROL: the dual stores its own tieFormat (copied on at its first line), which now declares a reported score
@@ -504,7 +505,7 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
       it.each([true, false])(`on a ${matchUpType} line with side ${winningSide} winning, decisive=%s`, (decisive) => {
         generate({ drawSize: 2, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
         const prepared = stored();
-        const dual = prepared.events![0].drawDefinitions![0].structures![0].matchUps![0];
+        const dual = matchUpsOf(prepared.events![0].drawDefinitions![0].structures![0])![0];
         const line = dual.tieMatchUps!.find((m) => m.matchUpType === matchUpType)!;
         const oldWinner = 3 - winningSide;
         Object.assign(line, { matchUpStatus, winningSide: oldWinner });

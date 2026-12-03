@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -246,7 +247,7 @@ describe('promoteAlternates by stage and flight', () => {
       participantsProfile: { participantsCount: 10 },
       setState: true,
     });
-    let result: any = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 1, attachFlightProfile: true });
+    let result: any = generateAndAttachFlights({ eventId, flightsCount: 1 });
     expect(result.success).toEqual(true);
     const [flight] = tournamentEngine.getFlightProfile({ eventId }).flightProfile.flights;
 

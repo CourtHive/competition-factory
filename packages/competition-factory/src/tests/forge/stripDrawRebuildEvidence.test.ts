@@ -1,3 +1,4 @@
+import { structuresOf, matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { stripDrawRebuildEvidence } from '../../../scripts/migrations/stripDrawRebuildEvidence.mjs';
 import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
 import { expect, it } from 'vitest';
@@ -40,8 +41,8 @@ it('masks provenance and writer clocks independently across nested structures, r
   };
   const before = structuredClone(source);
   const masked = stripDrawRebuildEvidence(source);
-  const inner = masked.structures![0].structures![0];
-  const line = inner.matchUps![0].tieMatchUps![0];
+  const inner = structuresOf(masked.structures![0])![0];
+  const line = matchUpsOf(inner)![0].tieMatchUps![0];
   expect(line).toEqual(masked.matchUps![0]);
   expect(line).toEqual({
     matchUpId: 'm',
@@ -50,7 +51,7 @@ it('masks provenance and writer clocks independently across nested structures, r
     extensions: [{ name: 'vendor', value: { updatedAt: 'provider metadata' } }],
     matchUpStatusCodes: [{ sideNumber: 1, code: 'illness' }, 'reason'],
   });
-  expect(inner.positionAssignments).toEqual([{ drawPosition: 1, bye: true }]);
+  expect(positionAssignmentsOf(inner)).toEqual([{ drawPosition: 1, bye: true }]);
   expect(stripDrawRebuildEvidence(source, { provenance: false }).matchUps![0].sideExitProvenance).toEqual(
     match.sideExitProvenance,
   );

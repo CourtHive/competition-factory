@@ -1,12 +1,14 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { describe, expect, it, test } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
@@ -21,7 +23,7 @@ import { DrawDefinition } from '@Types/tournamentTypes';
 describe('ADAPTIVE draw structure generation', () => {
   it('generates correct structures for drawSize 11', () => {
     const drawDefinition: DrawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 11 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 11 });
 
     const stages = [MAIN, PLAY_OFF];
     const { structures } = getDrawStructures({ drawDefinition, stages });
@@ -49,7 +51,7 @@ describe('ADAPTIVE draw structure generation', () => {
 
   it('generates correct structures for drawSize 16 (power-of-2)', () => {
     const drawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 16 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 16 });
 
     const stages = [MAIN, PLAY_OFF];
     const { structures } = getDrawStructures({ drawDefinition, stages });
@@ -68,7 +70,7 @@ describe('ADAPTIVE draw structure generation', () => {
 
   it('generates correct structures for drawSize 8', () => {
     const drawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 8 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 8 });
 
     const stages = [MAIN, PLAY_OFF];
     const { structures } = getDrawStructures({ drawDefinition, stages });
@@ -105,14 +107,14 @@ describe('ADAPTIVE draw structure generation', () => {
 
   it('suppresses structures with fewer than 2 participants', () => {
     const drawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 5 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 5 });
 
     const stages = [MAIN, PLAY_OFF];
     const { structures } = getDrawStructures({ drawDefinition, stages });
 
     // All structures should have at least 2 draw positions
     structures.forEach((s) => {
-      const positionCount = s.positionAssignments?.length ?? 0;
+      const positionCount = positionAssignmentsOf(s)?.length ?? 0;
       expect(positionCount).toBeGreaterThanOrEqual(2);
     });
   });
@@ -180,7 +182,7 @@ describe('ADAPTIVE draw positioning', () => {
   it('can position participants in drawSize 11', () => {
     const stage = MAIN;
     const drawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 11 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 11 });
 
     const {
       structures: [structure],
@@ -199,14 +201,14 @@ describe('ADAPTIVE draw positioning', () => {
     expect(result?.error).toBeUndefined();
 
     // All participants should be positioned
-    const assignments = structure.positionAssignments?.filter((a) => a.participantId);
+    const assignments = positionAssignmentsOf(structure)?.filter((a) => a.participantId);
     expect(assignments?.length).toEqual(11);
   });
 
   it('can position participants with BYE in drawSize 7', () => {
     const stage = MAIN;
     const drawDefinition = newDrawDefinition();
-    generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 8 });
+    populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 8 });
 
     const {
       structures: [structure],

@@ -35,6 +35,7 @@ export type FactoryEngineMethod =
   | 'addExtension'
   | 'addFinishingRounds'
   | 'addFlight'
+  | 'addGeneratedEvents'
   | 'addGoesTo'
   | 'addIndividualParticipantIds'
   | 'addLadderParticipant'
@@ -92,8 +93,10 @@ export type FactoryEngineMethod =
   | 'analyzeSet'
   | 'analyzeTournament'
   | 'anonymizeTournamentRecord'
+  | 'appendGeneratedFlights'
   | 'applyAvailabilityToTournamentRecord'
   | 'applyDerivedRankings'
+  | 'applyGeneratedDrawTopology'
   | 'applyLadderMovement'
   | 'applyLineUps'
   | 'applyOutcomes'
@@ -852,6 +855,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'addExtension',
   'addFinishingRounds',
   'addFlight',
+  'addGeneratedEvents',
   'addGoesTo',
   'addIndividualParticipantIds',
   'addLadderParticipant',
@@ -909,8 +913,10 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'analyzeSet',
   'analyzeTournament',
   'anonymizeTournamentRecord',
+  'appendGeneratedFlights',
   'applyAvailabilityToTournamentRecord',
   'applyDerivedRankings',
+  'applyGeneratedDrawTopology',
   'applyLadderMovement',
   'applyLineUps',
   'applyOutcomes',

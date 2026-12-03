@@ -88,13 +88,8 @@ it('allows a known writer only inside its gate', () => {
   // opt-in: only when the caller asked to attach
   expect(isKnownWrite('generateLineUps', { attach: true })).toEqual(false);
   expect(isKnownWrite('generateLineUps', {})).toEqual(false);
-  // opt-out: attaches by default, so only `addEvents: false` makes a write an offense
-  expect(isKnownWrite('generateEventsFromTieFormat', {})).toEqual(true);
-  expect(isKnownWrite('generateEventsFromTieFormat', { addEvents: false })).toEqual(false);
-  // with `addEvents: false` nothing is attached, so any write is an offense (its draft entries announce nothing)
-  expect(isKnownWrite('generateEventsFromTieFormat', { addEvents: false, addEntriesFromTeams: true })).toEqual(false);
-  // ungated, and unlisted
-  expect(isKnownWrite('generateTournamentRecord', {})).toEqual(true);
+  expect(isKnownWrite('generateEventsFromTieFormat', {})).toEqual(false);
+  expect(isKnownWrite('generateTournamentRecord', {})).toEqual(false);
   // a generator whose draft writes are discarded is not listed at all
   expect(isKnownWrite('generateDrawDefinition', {})).toEqual(false);
   expect(isKnownWrite('getParticipants', {})).toEqual(false);

@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { completeMatchUp } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
@@ -28,7 +29,7 @@ it('can support ITF Consolation BYE placement', () => {
   const roundPositionReadyToScore =
     Math.max(
       ...defined(
-        chunkArray(mainStructure.positionAssignments, 2).find((pair) =>
+        chunkArray(positionAssignmentsOf(mainStructure), 2).find((pair) =>
           pair.every((assignment) => assignment.participantId),
         ),
       ).map((pair) => pair.drawPosition),
@@ -36,7 +37,7 @@ it('can support ITF Consolation BYE placement', () => {
 
   const testingSideIndex = roundPositionReadyToScore < 8 ? 0 : 1;
   const secondRoundPositionsReadyToScore = testingSideIndex ? [1, 2] : [7, 8];
-  const secondRoundDrawPositions = mainStructure.matchUps
+  const secondRoundDrawPositions = matchUpsOf(mainStructure)
     ?.filter(
       (matchUp) =>
         matchUp.roundPosition &&
@@ -44,7 +45,7 @@ it('can support ITF Consolation BYE placement', () => {
         secondRoundPositionsReadyToScore.includes(matchUp.roundPosition),
     )
     .flatMap((matchUp) => matchUp.drawPositions);
-  const participantIds = mainStructure.positionAssignments
+  const participantIds = positionAssignmentsOf(mainStructure)
     ?.filter((assignment) => secondRoundDrawPositions?.includes(assignment.drawPosition))
     .map((assignment) => assignment.participantId);
 
@@ -77,10 +78,10 @@ it('can support ITF Consolation BYE placement', () => {
     stageSequence: 1,
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const assignedParticipantIds = consolationStructure.positionAssignments
+  const assignedParticipantIds = positionAssignmentsOf(consolationStructure)
     ?.filter((assignment) => !!assignment.participantId)
     .map((assignment) => assignment.participantId);
   losingParticipantIds?.forEach((participantId) => {
@@ -108,7 +109,7 @@ it('can support USTA Consolation BYE placement', () => {
   const roundPositionReadyToScore =
     Math.max(
       ...defined(
-        chunkArray(mainStructure.positionAssignments, 2).find((pair) =>
+        chunkArray(positionAssignmentsOf(mainStructure), 2).find((pair) =>
           pair.every((assignment) => assignment.participantId),
         ),
       ).map((pair) => pair.drawPosition),
@@ -117,7 +118,7 @@ it('can support USTA Consolation BYE placement', () => {
   const testingSideIndex = roundPositionReadyToScore < 8 ? 0 : 1;
   const secondRoundPositionsReadyToScore = testingSideIndex ? [1, 2] : [7, 8];
 
-  const secondRoundDrawPositions = mainStructure.matchUps
+  const secondRoundDrawPositions = matchUpsOf(mainStructure)
     ?.filter(
       (matchUp) =>
         matchUp.roundPosition &&
@@ -125,7 +126,7 @@ it('can support USTA Consolation BYE placement', () => {
         secondRoundPositionsReadyToScore.includes(matchUp.roundPosition),
     )
     .flatMap((matchUp) => matchUp.drawPositions);
-  const participantIds = mainStructure.positionAssignments
+  const participantIds = positionAssignmentsOf(mainStructure)
     ?.filter((assignment) => secondRoundDrawPositions?.includes(assignment.drawPosition))
     .map((assignment) => assignment.participantId);
 
@@ -157,10 +158,10 @@ it('can support USTA Consolation BYE placement', () => {
     stageSequence: 1,
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const assignedParticipantIds = consolationStructure.positionAssignments
+  const assignedParticipantIds = positionAssignmentsOf(consolationStructure)
     ?.filter((assignment) => !!assignment.participantId)
     .map((assignment) => assignment.participantId);
 

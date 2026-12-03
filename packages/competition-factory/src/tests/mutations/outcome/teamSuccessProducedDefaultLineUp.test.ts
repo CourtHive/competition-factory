@@ -1,4 +1,5 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -38,7 +39,7 @@ function fixture(setup: Setup) {
       expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     }
     const structures = () => getRecord().events![0].drawDefinitions![0].structures!;
-    const previous = structures()[0].matchUps!.find((m) => m.roundNumber === 1 && m.roundPosition === 3)!;
+    const previous = matchUpsOf(structures()[0])!.find((m) => m.roundNumber === 1 && m.roundPosition === 3)!;
     expect(
       engine.setMatchUpStatus({
         drawId,
@@ -49,8 +50,8 @@ function fixture(setup: Setup) {
     ).toBe(true);
     const stored = structuredClone(getRecord());
     const [main, consolation] = stored.events![0].drawDefinitions![0].structures!;
-    const source = main.matchUps!.find((m) => m.roundNumber === 1 && m.roundPosition === 4)!;
-    const recipient = consolation.matchUps!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+    const source = matchUpsOf(main)!.find((m) => m.roundNumber === 1 && m.roundPosition === 4)!;
+    const recipient = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
     if (setup !== 'no landing sides') {
       const storedSides = [
         { sideNumber: 1, drawPosition: 3, displaySideNumber: 1 },
@@ -78,7 +79,7 @@ it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no d
       const params = { drawId, matchUpId, propagateExitStatus: true, outcome: { winningSide: 2 } };
       expect(engine.setMatchUpStatus(params).success).toBe(true);
       const draw = getRecord().events![0].drawDefinitions![0];
-      const next = draw.structures![1].matchUps!.find((m) => m.matchUpId === recipientId)!;
+      const next = matchUpsOf(draw.structures![1])!.find((m) => m.matchUpId === recipientId)!;
       const members = next.sides?.find((side) => side.sideNumber === 2)?.lineUp?.length ?? 0;
       expect(!!next.drawPositions?.includes(7)).toBe(setup !== 'ordinary feeder');
       expect(members).toBe(setup === 'produced default' ? 6 : 0);

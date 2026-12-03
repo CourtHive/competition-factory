@@ -1,16 +1,17 @@
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
+import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { planWinnerArrivals } from '@Mutate/matchUps/outcome/plan/directionOps';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { planWrite } from '@Mutate/matchUps/outcome/write';
-import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -93,7 +94,7 @@ const oneFailures: [string, (ctx: Input) => void][] = [
     'a qualifier on the free linked assignment',
     ({ args }) => {
       const structure = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
-      structure.positionAssignments!.find((a) => a.drawPosition === 6)!.qualifier = true;
+      positionAssignmentsOf(structure)!.find((a) => a.drawPosition === 6)!.qualifier = true;
     },
   ],
   [
@@ -148,7 +149,7 @@ it('leaves a protected placement untouched when the participant assignment no lo
     const source = at('Main', 1, 4);
     const winner = source.sides!.find((side) => side.sideNumber === args.request.winningSide)!;
     const structure = args.drawDefinition.structures!.find((s) => s.structureId === source.structureId)!;
-    const assigned = structure.positionAssignments!.find((a) => a.drawPosition === winner.drawPosition)!;
+    const assigned = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === winner.drawPosition)!;
     expect(assigned.participantId).toBe(winner.participantId);
     assigned.participantId = 'someone-else';
   }));
