@@ -47,6 +47,22 @@
 - Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 - Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
+<!-- part: bye-seats -->
+
+### BYEs on a drawPosition the structure does not have
+
+Before 8.0.0, `assignDrawPositionBye`, and `assignDrawPosition` with `bye: true`, accepted any drawPosition. Given one
+the structure does not have, they added a position assignment for it and returned success. For example, a COMPASS
+draw's Southwest structure of two positions accepted a BYE on drawPosition 4, and was left with three assignments.
+`assignDrawPositionBye` also accepted drawPosition `0`. A participant, qualifier, alternate or lucky loser placed on
+such a drawPosition was already refused.
+
+8.0.0 refuses the BYE with `INVALID_DRAW_POSITION` (`ERR_INVALID_DRAW_POSITION`) and writes nothing. A drawPosition
+belongs to a structure when the structure holds a position assignment for it, or one of its matchUps lists it. A
+drawPosition listed by a matchUp whose assignment is missing still takes a BYE, and the assignment is added, as before.
+
+_Shipped in #6811._
+
 <!-- part: records -->
 
 ### Records written before 8.0.0
