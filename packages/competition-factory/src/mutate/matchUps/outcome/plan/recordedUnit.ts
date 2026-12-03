@@ -1,9 +1,10 @@
 import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { refusedOnStored, returnedOnStored } from './recordedCall';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { changedProvenanceRefusal } from '../provenanceWrite';
+import { withAssignmentWrites } from '../assignmentNotices';
 import { withOutcomeWriterNotices } from '../resultNotices';
 import { replayedInstants } from '@Tools/replayedInstants';
 import { replayedDraws } from '@Tools/replayedDraws';
@@ -104,10 +105,12 @@ export function planUnit<T extends PlacementRecords>({
     JSON.stringify({ tournamentRecord, event, tournamentRecords: copy.tournamentRecords }, (_key, value) =>
       value === drawDefinition ? 0 : value,
     );
+  // A manual placement shares the recorder. Only a scoring unit publishes assignment changes.
+  const write = (roots: T) => (matchUpId ? withAssignmentWrites(roots, () => run(roots)) : run(roots));
   // run again on the stored record: with the copy's draws and instants, its settle passes counted once
   const rehearsed = (): PlannedUnit => {
     tally.rehearsed += 1;
-    const replay = () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records))));
+    const replay = () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => write(records))));
     // A hand-placed BYE also rehearses a writer. Only an outcome unit has a source matchUp.
     return { rehearsed: true, run: matchUpId ? () => withOutcomeWriterNotices(records, matchUpId, replay) : replay };
   };
@@ -119,7 +122,7 @@ export function planUnit<T extends PlacementRecords>({
       const before = { ...readBefore(drawDefinition), placed: placed(drawDefinition), outside: outside() };
       let ran: ResultType | undefined;
       try {
-        ran = draws.record(() => instants.record(() => run(copy)));
+        ran = draws.record(() => instants.record(() => write(copy)));
       } catch {
         threw = true;
         return undefined;
@@ -149,7 +152,7 @@ export function planUnit<T extends PlacementRecords>({
       return { ops, result: ran, records, matchUpId };
     }),
   );
-  if (threw) return { rehearsed: true, run: () => run(records) } as PlannedUnit;
+  if (threw) return { rehearsed: true, run: () => write(records) } as PlannedUnit;
   if (!planned) return rehearsed();
   if ('refused' in planned) tally.refused += 1;
   else tally.owned += 1;

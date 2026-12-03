@@ -11,6 +11,7 @@ import { positionTargets } from '@Query/matchUp/positionTargets';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { applyOutcomeOps, stampedInThisCall } from '../ops';
+import { withAssignmentWrites } from '../assignmentNotices';
 import { findStructure } from '@Acquire/findStructure';
 import { isDoubleExit } from '@Validators/isExit';
 import { cloneState } from '@Tools/cloneState';
@@ -99,33 +100,38 @@ function recordOnCopy(args: BuildViewArgs, prefix: OutcomeOp[]): OutcomeOp[] | u
         // where every object of the copy stands as the module is about to find it (`recording.ts`)
         const recording = new Recording(drawDefinition);
         const before = { ...readBefore(drawDefinition), outside: outside() };
-        const result = doubleExitAdvancement({
-          // the outcome as the call entered it, then its flags, as `attemptToSetMatchUpStatus` hands v1's parameters on
-          ...request,
-          flags: undefined,
-          carries: undefined,
-          ...request.flags,
-          policyDefinitions: args.policyDefinitions,
-          inContextDrawMatchUps,
-          inContextMatchUp,
-          appliedPolicies,
-          tournamentRecord,
-          drawDefinition,
-          matchUpsMap,
-          targetData,
-          structure,
-          matchUpId,
-          matchUp,
-          event,
-        });
-        if (result?.error) return undefined;
-        // then everything v1 settles after the write, on the copy (`settleAfterWrite`: the one sequence both run)
-        const settled = settleAfterWrite({
-          params: { tournamentRecord, drawDefinition, matchUpId, event },
-          propagateExitStatus: request.flags.propagateExitStatus,
-          ...settleBefore,
-          matchUpsMap,
-        });
+        const settled = withAssignmentWrites(
+          { drawDefinition, tournamentRecord, event },
+          (): ReturnType<typeof settleAfterWrite> => {
+            const result = doubleExitAdvancement({
+              // the outcome as the call entered it, then its flags, as `attemptToSetMatchUpStatus` hands v1's parameters on
+              ...request,
+              flags: undefined,
+              carries: undefined,
+              ...request.flags,
+              policyDefinitions: args.policyDefinitions,
+              inContextDrawMatchUps,
+              inContextMatchUp,
+              appliedPolicies,
+              tournamentRecord,
+              drawDefinition,
+              matchUpsMap,
+              targetData,
+              structure,
+              matchUpId,
+              matchUp,
+              event,
+            });
+            if (result?.error) return result;
+            // then everything v1 settles after the write, on the copy (`settleAfterWrite`: the one sequence both run)
+            return settleAfterWrite({
+              params: { tournamentRecord, drawDefinition, matchUpId, event },
+              propagateExitStatus: request.flags.propagateExitStatus,
+              ...settleBefore,
+              matchUpsMap,
+            });
+          },
+        );
         if (settled.error || settled.exhausted || outside() !== before.outside) return undefined;
         return recordedOps({ drawDefinition, recording, before, marks: readMarks() });
       }),

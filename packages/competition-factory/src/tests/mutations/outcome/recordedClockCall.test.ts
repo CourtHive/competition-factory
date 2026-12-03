@@ -9,14 +9,14 @@ import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatu
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { createSeededRandom, withRandomSource } from '@Tools/prng';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { nowMs, setClock, withCapturedClock } from '@Tools/clock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayedInstants } from '@Tools/replayedInstants';
 import { canonicalJson } from '@Tools/canonicalJson';
-import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 
 // constants and types
@@ -205,7 +205,12 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
  */
 function direct(
   { prepared, matchUpId, step }: ReturnType<typeof prepare>,
-  { scope = 'held', failAt, invalid }: { scope?: Scope; failAt?: number; invalid?: boolean } = {},
+  {
+    scope = 'held',
+    failAt,
+    invalid,
+    subscribed = true,
+  }: { scope?: Scope; failAt?: number; invalid?: boolean; subscribed?: boolean } = {},
 ) {
   const roots: Tournament = structuredClone(prepared);
   const event = roots.events?.[0] as NonNullable<Tournament['events']>[number];
@@ -214,7 +219,7 @@ function direct(
   const notices: string[] = [];
   setSubscriptions({
     subscriptions: Object.fromEntries(
-      TOPICS.map((topic) => [
+      (subscribed ? TOPICS : []).map((topic) => [
         topic,
         (payloads: any[]) => payloads.forEach((payload) => notices.push(`${topic} ${canonicalJson(payload)}`)),
       ]),
@@ -301,6 +306,16 @@ describe('a call with no captured instant that abstained `clock` is recorded who
       expect(actual.notices).toEqual(v1.notices);
     }
   });
+});
+
+it('records the same group assignment stamps with and without subscribers', () => {
+  const fixture = prepare(ROWS[0][1]);
+  const subscribed = direct(fixture);
+  const silent = direct(fixture, { subscribed: false });
+  expect(silent.result.success).toBe(true);
+  expect(silent.reads).toBe(subscribed.reads);
+  expect(silent.record).toBe(subscribed.record);
+  expect(silent.notices).toEqual([]);
 });
 
 describe('a source that fails leaves, in every mode, what v1 leaves: the writes before the read, and the error', () => {
