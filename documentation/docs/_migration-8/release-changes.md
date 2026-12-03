@@ -79,7 +79,7 @@ and earlier carry no tags at all.
   and the protocol a second implementation speaks is versioned; an implementation written against 7.x must state that
   version before 8.0.0's harness will run it (see [A Second Backend](/docs/testing/second-backend)).
 
-- **`tournamentEngineUntyped` and `competitionEngineUntyped` are removed**. They were the same engines as
+- **`tournamentEngineUntyped` and `competitionEngineUntyped` are removed** ([#6825](https://github.com/CourtHive/competition-factory/pull/6825/commits/5bb632c3e15648254307a79804bf37c13d75d1df)). They were the same engines as
   `tournamentEngine` / `competitionEngine`, typed as the open `FactoryEngine` (`{ [key: string]: any }`). Import the
   typed `tournamentEngine` / `competitionEngine` instead: the runtime engine is the same, and a call the type check
   now rejects names a method or a parameter the engine does not have. To keep a file on the open shape while you fix
