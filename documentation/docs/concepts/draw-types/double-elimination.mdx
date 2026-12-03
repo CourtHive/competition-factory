@@ -118,7 +118,7 @@ The Decider is **played only if it is needed, and says so when it is not**:
 A Decider that is not needed may still be played. Clearing its `DEAD_RUBBER` and entering a result, or entering a result directly, is a change to the Decider itself; it is never undone by the settlement above, which reacts only to the championship matchUp's winner and to the cascade from other matchUps. Only a change to the championship matchUp's winner takes it back.
 
 :::note TEAM events
-In a TEAM event the Decider is a dual, played through its lines. A line of the Decider's dual is a change to the Decider itself, so a Decider played through its lines keeps the result they give it (7.8.0).
+In a TEAM event the Decider is a dual, played through its lines. A line of the Decider's dual is a change to the Decider itself, so a Decider played through its lines keeps the result they give it.
 
 `DEAD_RUBBER` here means "not needed", which is not the same as a dead rubber inside a dual — a line whose result cannot matter because its dual is already decided. In a TEAM double elimination both can appear: the Decider dual can be `DEAD_RUBBER`, and so can lines of any decided dual.
 :::

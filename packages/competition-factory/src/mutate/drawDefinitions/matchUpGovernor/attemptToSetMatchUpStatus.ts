@@ -138,7 +138,7 @@ export function attemptToSetMatchUpStatus(params) {
     (!directing && 'notDirecting_error') ||
     (isDoubleExit && 'isDoubleExit_modifyAndAdvance') ||
     (teamRoundRobinContext && 'teamRoundRobinContext') ||
-    (params.propagateExitStatus && 'propagateExitStatus') ||
+    ((params.propagateExitStatus || params.recordsPendingExit) && 'propagateExitStatus') ||
     'fallthrough_error';
 
   pushGlobalLog({
@@ -168,7 +168,8 @@ export function attemptToSetMatchUpStatus(params) {
     (!directing && { error: UNRECOGNIZED_MATCHUP_STATUS }) ||
     (isDoubleExit && modifyScoreAndAdvanceDoubleExit(params)) ||
     (teamRoundRobinContext && scoreModification(params)) ||
-    (params.propagateExitStatus && scoreModification(params)) ||
+    // a single exit recorded or carried beside a seat nobody holds yet is written pending: no winner, nothing directed
+    ((params.propagateExitStatus || params.recordsPendingExit) && scoreModification(params)) ||
     decorateResult({
       result: { error: INVALID_MATCHUP_STATUS, info: 'matchUpStatus: ' + matchUpStatus },
       stack,

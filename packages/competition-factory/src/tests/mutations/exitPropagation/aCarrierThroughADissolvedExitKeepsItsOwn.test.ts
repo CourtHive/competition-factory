@@ -12,14 +12,15 @@ import { OLYMPIC } from '@Constants/drawDefinitionConstants';
  * A CARRIER WHOSE DOUBLE EXIT DISSOLVES KEEPS THEIR OWN EXIT, AND MEETS THE EXIT PRODUCED OPPOSITE (census run 17 F3
  * MONOTONIC_DECISION, OLYMPIC 16/16 seed 20738091, `doubleExitPropagateBye: false`).
  *
- * `South|1|1` holds two defaulted participants and is a DOUBLE_DEFAULT, whose produced exit decides `South|2|1` for the
- * participant opposite. `East|1|4`'s double walkover then converges `West|1|2`, and `South|1|1` loses that matchUp's
+ * `South|1|1` holds two defaulted participants and is a DOUBLE_DEFAULT, whose produced exit goes on into `South|2|1`. `East|1|4`'s double walkover then converges `West|1|2`, and `South|1|1` loses that matchUp's
  * loser. Under the policy off a double exit's loser seat shows the exit it produced, never a BYE, so
  * the double default dissolves into a new convergence: the defaulted participant from `West|1|1` stays,
  * opposite `West|1|2`'s produced walkover, and `South|1|1` is a DOUBLE_WALKOVER (a mixture takes the weaker label).
- * Its produced walkover decides `South|2|1` for the participant opposite, as the double default did. Before the ruling
- * the seat took a BYE, the carrier passed it onto the side the double default had decided, and the census found
- * `South|2|1` re-opened beneath them when settle voided that side's stale entry.
+ * Its produced walkover goes on into `South|2|1`, as the double default's did. The seat opposite it there awaits
+ * `South|1|2`'s winner, so it is PENDING: no winningSide, and nobody advances from it. When `East|1|7` is played, its
+ * loser takes `West|1|4` and the carrier there goes on into `South|1|2`, whose winner arrives in `South|2|1` and takes
+ * the walkover. Before the ruling the seat took a BYE, the carrier passed it onto the side the double default had
+ * decided, and the census found `South|2|1` re-opened beneath them when settle voided that side's stale entry.
  *
  * Replayed through the census's own `replay`: every per-step property, then the forward monotonic check. The draw
  * itself is then read with the double walkover entered last and first, without the census probe.
@@ -48,10 +49,18 @@ it('scoring the matchUp that dissolves the double exit un-decides nothing', () =
   expect(replay(config, setup, 'carrier-dissolved-exit', POLICY_OFF)).toBeNull();
 });
 
+// the participant `South|2|1` awaits opposite the produced walkover: `South|1|2`'s winner, once `East|1|7`'s loser has
+// taken `West|1|4` and sent its carrier on into `South|1|2`
+const ARRIVAL = [at('East|1|7', { winningSide: 1 })];
+const DOUBLE_WALKOVER_LAST = [...setup, at('East|1|4', { matchUpStatus: DOUBLE_WALKOVER })];
+const DOUBLE_WALKOVER_FIRST = [...setup.slice(0, 6), at('East|1|4', { matchUpStatus: DOUBLE_WALKOVER }), setup[6]];
+
 it('the carrier keeps its own exit and converges with the exit produced opposite, in either order', () => {
-  for (const [label, steps] of [
-    ['double walkover last', [...setup, at('East|1|4', { matchUpStatus: DOUBLE_WALKOVER })]],
-    ['double walkover first', [...setup.slice(0, 6), at('East|1|4', { matchUpStatus: DOUBLE_WALKOVER }), setup[6]]],
+  for (const [label, steps, arrived] of [
+    ['double walkover last', DOUBLE_WALKOVER_LAST, false],
+    ['double walkover first', DOUBLE_WALKOVER_FIRST, false],
+    ['double walkover last, then the arrival', [...DOUBLE_WALKOVER_LAST, ...ARRIVAL], true],
+    ['double walkover first, then the arrival', [...DOUBLE_WALKOVER_FIRST, ...ARRIVAL], true],
   ] as const) {
     setSubscriptions({});
     const drawId = `carrier-dissolved-exit-${label.split(' ').join('-')}`;
@@ -72,11 +81,26 @@ it('the carrier keeps its own exit and converges with the exit produced opposite
     expect(named(converged.sideExitProvenance?.[1]), label).toEqual('West|1|1');
     expect(converged.sideExitProvenance?.[2]?.matchUpStatus, label).toEqual(WALKOVER);
     expect(named(converged.sideExitProvenance?.[2]), label).toEqual('West|1|2');
-    // ...and `South|2|1` is decided by the walkover `South|1|1` produces, for the side the double default decided
+    // ...and `South|2|1` holds the walkover `South|1|1` produces: pending until `South|1|2`'s winner arrives opposite
+    // it, then decided for them
     const onward = find('South|2|1');
     expect(onward.matchUpStatus, label).toEqual(WALKOVER);
-    expect(onward.winningSide, label).toEqual(2);
     expect(onward.sideExitProvenance?.[1]?.matchUpStatus, label).toEqual(WALKOVER);
     expect(named(onward.sideExitProvenance?.[1]), label).toEqual('South|1|1');
+    const feeder = find('South|1|2');
+    if (!arrived) {
+      expect(onward.winningSide, label).toBeUndefined();
+      expect(
+        onward.sides.some((side: any) => side.participantId),
+        label,
+      ).toEqual(false);
+    } else {
+      const arrival = feeder.sides.find((side: any) => side.sideNumber === feeder.winningSide)?.participantId;
+      expect(arrival, label).toBeDefined();
+      expect(onward.winningSide, label).toEqual(2);
+      expect(onward.sides.find((side: any) => side.sideNumber === 2)?.participantId, label).toEqual(arrival);
+      // `South|1|2` was decided against the carrier `West|1|4`'s arrival sent on, carrying their default
+      expect(feeder.matchUpStatus, label).toEqual(DEFAULTED);
+    }
   }
 });

@@ -12,10 +12,7 @@ import {
   heldByeLoser,
   directedBothSides,
   directsElsewhere,
-  standingAwardArrival,
   producedLoserArrival,
-  awardedProducedArrival,
-  standingWinnerAward,
   storedLoserId,
   unreachedWinner,
   linkedWinnerPosition,
@@ -61,13 +58,10 @@ export function plainLoserReason(
   if (!targets.loserStructureId || !targets.loserTargetDrawPosition || !targets.loserTargetSeat?.free) return 'loser';
   // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet
   if (loser.participantId && targets.seededParticipantIds?.includes(loser.participantId)) return 'loser';
-  // a carried exit standing there, awarded to the seat the loser takes: they take it and go on (C18)
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
-    // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`);
-    // C30: one already awarded to the free seat, its position already sent on, takes the arrival (`awardedProducedArrival`)
-    return standingAwardArrival(view, loser) || producedLoserArrival(view, loser) || awardedProducedArrival(view, loser)
-      ? undefined
-      : 'cascade';
+    // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`).
+    // A produced exit is never awarded to a free seat before its arrival: it waits there, pending
+    return producedLoserArrival(view, loser) ? undefined : 'cascade';
   // opposite a BYE the loser goes on at once: planned when the matchUp they go on into is clean (`loserThroughBye`), or a
   // carried exit's loser goes on through the BYE-held matchUps past it (`loserByePassage`, S6 tail)
   if (
@@ -324,9 +318,9 @@ export function directionReason(args: {
   const target = targets.winner;
   if (!target || target.structureId !== targets.source.structureId) return linkedWinnerReason(view, write);
   if (reservationReason(view, write.winningSide as 1 | 2)) return 'cascade';
-  // C19: the produced exit pending in this winner's target is awarded as the winner arrives; C20: the carried exit
-  // standing there, awarded to their seat, is theirs as they arrive
-  if (!unwound && (pendingProducedArrival(view, write) || standingWinnerAward(view, write))) return undefined;
+  // C19: the produced exit pending in this winner's target is awarded as the winner arrives (a carried exit standing
+  // there waits, pending, with no award to take: a winner is set only where a seat is held)
+  if (!unwound && pendingProducedArrival(view, write)) return undefined;
   // a target holding a BYE sends the winner on past it: planned when where they go is clean (`winnerThroughBye`)
   const through = target.hasBye ? targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;
   // an unwound call's next matchUp is on the unwind's path, written back to be played before the winner arrives: a

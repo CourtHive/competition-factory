@@ -17,8 +17,13 @@ import { expect, it } from 'vitest';
  *
  * The `byeClaims` ledger is retired, so there is no claim to withdraw and the seat carries
  * no provenance. What the shared claim stood for is read from the draw: the seat's feeder `West|1|2` sends nobody
- * across its loser link (`feederSendsNobody`: `NOBODY_LOST`), and the seat is among those `East|1|3` is the reason for
- * (`byeSeatsOwedTo`), before the probe and after its clear alike.
+ * across its loser link, and the seat is among those `East|1|3` is the reason for (`byeSeatsOwedTo`), before the probe
+ * and after its clear alike.
+ *
+ * `West|1|2` holds the exit `East|1|3`'s double walkover produced, PENDING: no winningSide while the seat opposite
+ * awaits `East|1|4`'s loser. A produced exit standing alone owes its loser seat the BYE at once, so the reason is
+ * `EXIT_PENDING`. When `East|1|4` is played its loser arrives, `West|1|2` is decided for them, and the reason becomes
+ * `NOBODY_LOST` (won against the produced exit); the BYE in `South|1|1` is still owed to `East|1|3`.
  */
 
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
@@ -93,7 +98,21 @@ function roundTrip(row: any, drawId: string) {
   const forward = view(drawId, row.watch);
   const cleared = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: CLEAR, drawId });
   expect(cleared.error).toBeUndefined();
-  return { before, forward, after: view(drawId, row.watch), readBefore, readAfter: reading(drawId, row.derived) };
+  const arrive = (step: any) => {
+    const target = getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === coordinate(step));
+    expect(
+      observeMutation({ propagateExitStatus, matchUpId: target.matchUpId, outcome: step.outcome, drawId }).error,
+    ).toBeUndefined();
+    return { view: view(drawId, row.watch), read: reading(drawId, row.derived) };
+  };
+  return {
+    before,
+    forward,
+    after: view(drawId, row.watch),
+    readBefore,
+    readAfter: reading(drawId, row.derived),
+    arrive,
+  };
 }
 
 const ADISSOLVEDCONVERGENCELEAVESASHAREDBYECLAIM = {
@@ -197,7 +216,7 @@ const ADISSOLVEDCONVERGENCELEAVESASHAREDBYECLAIM = {
 };
 
 it('a convergence dissolved to a single exit leaves the BYE another double exit is owed', () => {
-  const { before, forward, after, readBefore, readAfter } = roundTrip(
+  const { before, forward, after, readBefore, readAfter, arrive } = roundTrip(
     ADISSOLVEDCONVERGENCELEAVESASHAREDBYECLAIM,
     'aDissolvedConvergenceLeavesASharedByeClaim',
   );
@@ -208,8 +227,11 @@ it('a convergence dissolved to a single exit leaves the BYE another double exit 
     sides: ['BYE', 'BYE'],
     provenance: null,
   });
-  // its side 2 BYE is owed to East|1|3: the seat's feeder West|1|2 has nobody for a loser
-  expect(readBefore.reason).toEqual('NOBODY_LOST');
+  // the seat's feeder holds the produced walkover pending: its status, no winner, nobody opposite it yet
+  expect(before['West|1|2']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null });
+  expect(before['West|1|2'].sides).not.toContain('P');
+  // its side 2 BYE is owed to East|1|3: the seat's feeder West|1|2 holds the pending exit, and will lose nobody
+  expect(readBefore.reason).toEqual('EXIT_PENDING');
   expect(readBefore.owed).toContain('South|1|1');
   // what the probe changed there
   expect(forward['South|1|1']).toEqual({
@@ -227,4 +249,13 @@ it('a convergence dissolved to a single exit leaves the BYE another double exit 
   // and the clear puts it back
   expect(after).toEqual(before);
   expect(readAfter).toEqual(readBefore);
+
+  // `East|1|4`'s loser arrives: `West|1|2` is decided for them over the produced walkover, and the BYE stays owed
+  const resolved = arrive({ structureName: 'East', roundNumber: 1, roundPosition: 4, outcome: { winningSide: 1 } });
+  expect(resolved.view['West|1|2'].matchUpStatus).toEqual('WALKOVER');
+  expect(resolved.view['West|1|2'].winningSide).not.toBeNull();
+  expect(resolved.view['West|1|2'].sides[resolved.view['West|1|2'].winningSide - 1]).toEqual('P');
+  expect(resolved.read.reason).toEqual('NOBODY_LOST');
+  expect(resolved.read.owed).toContain('South|1|1');
+  expect(resolved.view['South|1|1']).toEqual(before['South|1|1']);
 });

@@ -83,7 +83,7 @@ class FactoryError extends Error {
 `ErrorCode` is the closed union of every error code the factory can return: the `code` of each error exported by
 `errorConditionConstants`, `sanctioningConstants` and `officiatingConstants`. Across a socket an error arrives as JSON,
 so its `code` is the only thing a consumer can recognise it by. Typed as `string`, a misspelled code compiles and never
-matches; typed as `ErrorCode`, it does not compile. Added in 7.5.0.
+matches; typed as `ErrorCode`, it does not compile.
 
 ```ts
 import type { ErrorCode } from 'competition-factory';

@@ -687,7 +687,7 @@ tournamentEngine.scheduleProfileRounds({ periodLength: 30 });
 
 ### `pro: true` (removed)
 
-`pro: true` selected an older court-and-time scheduler, deprecated since 7.15.0 and removed on 2026-10-28. The flag is
+`pro: true` selected an older court-and-time scheduler. It was removed on 2026-10-28. The flag is
 accepted and ignored until the next major: every call takes the profile scheduler. To place matchUps on court grid
 positions (`courtOrder`), use [`scheduleProfileGrid`](/docs/governors/schedule-governor#scheduleprofilegrid), which can
 run after `scheduleProfileRounds` has set dates and times.

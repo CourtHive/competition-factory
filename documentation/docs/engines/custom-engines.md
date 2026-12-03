@@ -344,9 +344,8 @@ KB below means 1,024 bytes. Exact fixture bodies and growth budgets are in
 | `syncEngine` + `governors.queryGovernor` | 523.0 KB (535,550 bytes) |
 | `tournamentEngine`                       | 523.0 KB (535,528 bytes) |
 
-The older 7.14 table's bare-engine figure was about 27 KB. In 7.15, #5471 recorded
-27.1 → 15.7 KB; the current measurement above includes subsequent changes. It is an import-scenario
-measurement, not the size of an entire application. See [7.x performance](../concepts/performance.md).
+It is an import-scenario measurement, not the size of an entire application. See
+[performance](../concepts/performance.md).
 
 The third row is the trap. `governors` is a namespace holding every governor, and whether a
 bundler can drop the governors you do not read depends on the bundler and on how you read it:

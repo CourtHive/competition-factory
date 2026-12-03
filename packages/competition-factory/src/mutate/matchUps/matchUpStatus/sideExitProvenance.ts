@@ -1,10 +1,10 @@
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { arrivedByResult, carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideDrawPosition, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { cameDownLoserLink } from '@Mutate/matchUps/drawPositions/cameDownLoserLink';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -435,7 +435,8 @@ export function sideRecordOf(matchUp?: MatchUp): string {
  */
 export function deriveExitStateFromProvenance(
   provenance?: SideExitProvenance,
-): { matchUpStatus: MatchUpStatusUnion; winningSide?: number } | undefined {
+  seated?: (sideNumber: number) => boolean,
+): { matchUpStatus: MatchUpStatusUnion; winningSide?: number; exitingSide?: number } | undefined {
   if (!provenance) return undefined;
 
   const exitingSides = ([1, 2] as const).filter((sideNumber) => carriedExitStatus(provenance[sideNumber]));
@@ -445,10 +446,13 @@ export function deriveExitStateFromProvenance(
     return { matchUpStatus: collapseDoubleExitStatus(exitingSides.map((s) => carriedExitStatus(provenance[s]))) };
   }
 
+  // a single exit is awarded only to a side somebody holds; otherwise it waits
   const exitingSideNumber = exitingSides[0];
+  const otherSide = exitingSideNumber === 1 ? 2 : 1;
   return {
     matchUpStatus: carriedExitStatus(provenance[exitingSideNumber]) as MatchUpStatusUnion,
-    winningSide: exitingSideNumber === 1 ? 2 : 1,
+    ...(seated?.(otherSide) ? { winningSide: otherSide } : {}),
+    exitingSide: exitingSideNumber,
   };
 }
 
@@ -612,38 +616,6 @@ export type WithdrawnExit = {
   structureId: string;
   matchUpId: string;
 };
-
-/** The single exit a re-derivation leaves was PRODUCED by a double exit, and the seat it would award holds nobody. */
-function awardsEmptySeat({
-  drawDefinition,
-  exitsRetained,
-  structureId,
-  derived,
-  matchUp,
-}: {
-  derived: { winningSide?: number };
-  exitsRetained: SideExitProvenance;
-  drawDefinition?: DrawDefinition;
-  structureId: string;
-  matchUp: MatchUp;
-}): boolean {
-  const winningSide = derived.winningSide as 1 | 2;
-  const exitEntry = exitsRetained[(3 - winningSide) as 1 | 2];
-  if (!isDoubleExit(exitEntry?.previousMatchUpStatus)) return false;
-  // ...but one that came straight down its source's LOSER link keeps its award to the seat that will receive the next
-  // arrival, as direct entry writes it and as `positionClear`'s `awardStands` keeps it ("A convergence a correction
-  // dissolves settles as the kept exit alone would leave it", exit-propagation.md). Taken back here, a dissolved
-  // convergence left that exit pending and its reservation unmade, where entering the same results once each, in any
-  // order, awards it (census A1 R9, COMPASS 32/31 policy-off 20551581: `South|1|3`, and `South|2|2`'s dp 6)
-  if (
-    drawDefinition &&
-    cameDownLoserLink({ drawDefinition, targetMatchUp: matchUp, sourceMatchUpId: exitEntry?.sourceMatchUpId })
-  )
-    return false;
-  const structure = drawDefinition?.structures?.find((candidate) => candidate.structureId === structureId);
-  const seat = getSideDrawPosition({ drawDefinition, structureId, matchUp, sideNumber: winningSide });
-  return !positionAssignmentsOf(structure)?.find((assignment) => assignment.drawPosition === seat)?.participantId;
-}
 
 /** Does a BYE hold one of this matchUp's drawPositions? Read from the structure's assignments. */
 function holdsBye({
@@ -844,12 +816,14 @@ function withdrawFromMatchUp(
     // STAGE 1 EXPERIMENT: re-derive, and report that the matchUp is no longer a double exit
     //
     // ...or that the same exit now goes to the OTHER side. A WALKOVER awarded to a participant standing opposite a
-    // produced exit re-derives, once that exit is withdrawn, to a WALKOVER awarded to the empty seat (RULE 2): the
+    // produced exit re-derives, once that exit is withdrawn, to a WALKOVER pending against the empty seat: the
     // status is unchanged and the winner is not. Compared on status alone, the stale award stood and the participant
     // it had advanced stayed one round on (census S4 run 16, DOUBLE_ELIMINATION 16/14 seed 20617910 `on`:
     // `Backdraw|3|2` kept ws 2 when `Backdraw|2|3`'s double walkover dissolved, and the arrival forward play sends
     // into `Backdraw|4|2` was refused ERR_EXISTING_POSITION_ASSIGNMENT after the correction had written).
-    const derived = deriveExitStateFromProvenance(exitsRetained);
+    const derived = drawDefinition
+      ? deriveExitStateFromProvenance(exitsRetained, seatedIn({ drawDefinition, structureId, matchUp }))
+      : deriveExitStateFromProvenance(exitsRetained);
     // Only an award that STOOD is re-read: a pending exit (no winningSide) is left pending, as forward play leaves it;
     // whether one waiting exit should have two representations is not this function's to settle.
     //
@@ -867,8 +841,7 @@ function withdrawFromMatchUp(
       // ...and a PRODUCED exit left alone awards no empty seat: it stands pending, as forward play lands it (census S8
       // policy-off, FEED_IN_CHAMPIONSHIP 16/11 21123326: `Consolation|5|1`, a double walkover dissolved to the walkover
       // `Consolation|3|1` produced, was awarded to the side nobody had reached)
-      if (derived.winningSide && !awardsEmptySeat({ derived, exitsRetained, drawDefinition, structureId, matchUp }))
-        matchUp.winningSide = derived.winningSide;
+      if (derived.winningSide) matchUp.winningSide = derived.winningSide;
       else delete matchUp.winningSide;
       // the withdrawn exit's reason goes with it (`dropWithdrawnExitReasons`): an award re-derived to the other side
       // leaves it on the winner, a double exit reduced to one on the withdrawn side; a pending exit keeps the reason of the
@@ -924,10 +897,13 @@ export function withdrawProducedExits({
   mappedMatchUps,
   sourceMatchUpId,
   drawDefinition,
+  firstStructureIds,
 }: {
   mappedMatchUps?: MappedMatchUps;
   sourceMatchUpId?: string;
   drawDefinition?: DrawDefinition;
+  /** the structures the source's own entries are withdrawn from; the cascade beyond them is not limited */
+  firstStructureIds?: string[];
 }): WithdrawnExit[] {
   if (!sourceMatchUpId || !mappedMatchUps) return [];
 
@@ -940,11 +916,15 @@ export function withdrawProducedExits({
   // than a `while (true)` that trusts the data to terminate
   let guard = matchUpCount + 1;
 
+  let firstWave = true;
   while (frontier.length && guard-- > 0) {
     const sources = new Set(frontier);
+    const scope = firstWave && firstStructureIds ? new Set(firstStructureIds) : undefined;
+    firstWave = false;
     frontier = [];
 
     for (const [structureId, structureMatchUps] of structureEntries) {
+      if (scope && !scope.has(structureId)) continue;
       for (const matchUp of structureMatchUps?.matchUps ?? []) {
         const record = withdrawFromMatchUp(matchUp, sources, structureId, drawDefinition);
         if (!record) continue;

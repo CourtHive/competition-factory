@@ -102,6 +102,15 @@ export function carriedExitStatus(entry?: SideExitProvenanceEntry): MatchUpStatu
  * When the question is narrower — "was it produced by THIS matchUp", which is what an undo has to
  * ask — use {@link exitCarriedFrom}, which additionally requires a carried exit to name that source.
  */
+/**
+ * A single exit a director RECORDED here before the opponent arrived names this
+ * matchUp as its own source. It is pending like a carried one, but it is the director's to change, not an origin's.
+ */
+export function isRecordedHere(matchUp?: MatchUp): boolean {
+  const entries = Object.values(matchUp?.sideExitProvenance ?? {}).filter(Boolean);
+  return !!entries.length && entries.every((entry) => entry.sourceMatchUpId === matchUp?.matchUpId);
+}
+
 export function isPropagatedExit({ matchUp }: { matchUp?: MatchUp }): boolean {
   return Object.values(matchUp?.sideExitProvenance ?? {}).some((entry) => !!carriedExitStatus(entry));
 }

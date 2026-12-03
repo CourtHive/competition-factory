@@ -8,6 +8,7 @@ import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides'
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { seatedIn } from './awardStands';
 import {
   deriveExitStateFromProvenance,
   mergeSideExitProvenance,
@@ -158,12 +159,15 @@ export function bringCarryHome({
         drawDefinition,
       });
   mergeSideExitProvenance({ matchUp: home, provenance: keyed });
-  // and the state the carrier's arrival would have written had the BYE never stood here: RULE 2, the exit pending,
-  // the side without it winning even while empty. `progressExitStatus` reads the STATUS to tell RULE 4 from RULE 2
+  // and the state the carrier's arrival would have written had the BYE never stood here: the exit pending until somebody
+  // holds the side without it. `progressExitStatus` reads the STATUS to tell RULE 4 from RULE 2
   // (the provenance read re-routes convergences it has nothing to do with), so an undecided home with a carried
   // exit on record would meet the next arrival as a played match. A BYE-held or decided home is left as it stands.
   if (home.matchUpStatus === TO_BE_PLAYED) {
-    const derived = deriveExitStateFromProvenance(storedSideReceipts(home, structureId, drawDefinition));
+    const derived = deriveExitStateFromProvenance(
+      storedSideReceipts(home, structureId, drawDefinition),
+      seatedIn({ drawDefinition, structureId, matchUp: home }),
+    );
     if (derived) {
       home.matchUpStatus = derived.matchUpStatus;
       home.winningSide = derived.winningSide;
