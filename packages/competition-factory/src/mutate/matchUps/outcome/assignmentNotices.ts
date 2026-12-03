@@ -1,9 +1,10 @@
+import { modifyPositionAssignmentsNotice, withAssignmentReports } from '@Mutate/notifications/drawNotifications';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 
 // constants and types
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
+import type { ResultType } from '@Types/factoryTypes';
 import type { BuildViewArgs } from './types';
 import type { OutcomeOp } from './ops';
 
@@ -29,7 +30,7 @@ export function plannedAssignmentSnapshot(draw: DrawDefinition, ops: OutcomeOp[]
     } else if (
       ('structureId' in op && 'drawPosition' in op) ||
       op.op === 'setParticipantResults' ||
-      op.op === 'replaceStructureState'
+      (op.op === 'replaceStructureState' && !op.recording)
     ) {
       candidates.add(op.structureId);
     }
@@ -66,4 +67,17 @@ export function announceChangedAssignments(
       event,
     });
   }
+}
+
+/** Observe the writer inside its clock scope so its rehearsal and its live run take the same stamps. */
+export function withAssignmentWrites<T extends ResultType>(owner: Owner, write: () => T): T {
+  const { drawDefinition } = owner;
+  if (!drawDefinition) return write();
+  return withAssignmentReports(drawDefinition, (reports) => {
+    if (!reports) return write();
+    const before = assignmentSnapshot(drawDefinition);
+    const result = write();
+    if (!result.error) announceChangedAssignments(before, owner, reports);
+    return result;
+  });
 }

@@ -165,12 +165,21 @@ export function deleteMatchUpsNotice({
   return { ...SUCCESS };
 }
 
-type WriterIdentity = {
-  tournamentId?: string;
-  event?: Event;
-  structureId?: string;
-  announcedAssignments?: Set<string>;
-};
+type WriterIdentity = { tournamentId?: string; event?: Event; structureId?: string };
+const assignmentReports = new WeakMap<DrawDefinition, Set<string>>();
+
+/** Only the outer scoring writer has to compare a draw's assignments. Nested writers share its observations. */
+export function withAssignmentReports<T>(draw: DrawDefinition, write: (reports?: Set<string>) => T): T {
+  if (assignmentReports.has(draw)) return write();
+  const reports = new Set<string>();
+  assignmentReports.set(draw, reports);
+  try {
+    return write(reports);
+  } finally {
+    assignmentReports.delete(draw);
+  }
+}
+
 const writerIdentities = new WeakMap<DrawDefinition, WriterIdentity>();
 
 /** Only live writes to this draw inherit the outcome's owner. A draft or another loaded draw has its own identity. */
@@ -529,9 +538,10 @@ export function modifyPositionAssignmentsNotice({
   const structureId = structure.structureId;
   const drawId = drawDefinition.drawId;
   const owner = outcomeWriterIdentity(drawDefinition);
-  owner?.announcedAssignments?.add(structureId);
+  const reports = assignmentReports.get(drawDefinition);
+  reports?.add(structureId);
   // A group owns its assignments. modifyDrawNotice stamps the draw and its top-level structures.
-  if ((stampOwner || owner) && !drawDefinition.structures?.includes(structure)) stampUpdatedAt(structure);
+  if ((stampOwner || reports) && !drawDefinition.structures?.includes(structure)) stampUpdatedAt(structure);
   tournamentId ??= owner?.tournamentId;
   const eventId = event?.eventId ?? owner?.event?.eventId;
 
