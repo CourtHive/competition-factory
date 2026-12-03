@@ -167,13 +167,19 @@ maintainer approves it. That is normal; the run will start once approved.
 Prose documentation is a Docusaurus site under `documentation/`, which is **its own pnpm install
 root** — a root `pnpm install` does not install it.
 
+The site's demos import `competition-factory` and `@courthive/competition-catalogue` from this repository
+(`link:` dependencies), so build both before starting the site:
+
 ```bash
+pnpm --dir packages/competition-factory build
+pnpm --dir packages/competition-catalogue build
 cd documentation
 pnpm install
 pnpm start          # local docs server on :3030
 ```
 
-`docs.yml` builds the site on PRs that touch `documentation/`, with broken links treated as errors.
+`docs.yml` builds the site on PRs that touch `documentation/` or either package's sources, with broken links treated
+as errors.
 
 ## Code style
 

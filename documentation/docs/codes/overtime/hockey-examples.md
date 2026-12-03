@@ -9,7 +9,7 @@ Hockey distinguishes repeated playoff overtime from a finite regular-season over
 regular-season ties also show that reaching an overtime ceiling need not produce a winner.
 
 :::note Availability
-Overtime codes the scoring engine scores are valid for tournament use in Factory releases after 7.29.0; a match clock with overtime, and untimed or tiebreak-bearing periods, are not.
+Overtime codes the scoring engine scores are valid for tournament use; a match clock with overtime, and untimed or tiebreak-bearing periods, are not.
 :::
 
 ## Repeated playoff overtime: sudden death without a ceiling

@@ -17,13 +17,17 @@ import { OLYMPIC } from '@Constants/drawDefinitionConstants';
 /**
  * A WITHDRAWN BYE SENDS THE RE-DERIVED LOSER ON (census A1 case 28, DO_UNDO_IDENTITY, OLYMPIC 32/29: 9100068).
  *
- * `West|1|2` stands DEFAULTED, awarded to the seat nobody has reached, over Tyrone Bukowski, who carries the default
- * into `South|1|1`, past its BYE, and into `South|2|1`, where it converges with a carried walkover. The probe makes
- * `East|1|3` a double walkover, whose BYE takes `West|1|2`'s empty seat: Bukowski goes on in `West` past it and is
- * taken back out of `South`. Clearing the probe withdraws the BYE and re-derives `West|1|2` to the default it held, and
- * the re-derivation stopped there: the loser it decides was never directed again and had left the draw, and
- * `South|2|1` read a single walkover. Forward play directs them, and so does the settle now
- * (`settleForwardConsequences`, question 2).
+ * `West|1|2` stands DEFAULTED over Tyrone Bukowski, PENDING: the seat opposite awaits `East|1|3`'s loser, so the default
+ * has no winningSide and Bukowski goes nowhere yet. `West|1|4` likewise holds a pending carried walkover awaiting
+ * `East|1|8`'s loser. The probe makes `East|1|3` a double walkover, whose BYE takes `West|1|2`'s empty seat: Bukowski
+ * goes on in `West` past it. Clearing the probe withdraws the BYE and re-derives `West|1|2` to the pending default it
+ * held, and the draw is as it was.
+ *
+ * Then the awaited participants arrive. `East|1|3`'s loser takes `West|1|2`, which is decided for them, and the
+ * re-derived default's loser is directed on: Bukowski carries it into `South|1|1`, past its BYE, and into `South|2|1`.
+ * `East|1|8`'s loser takes `West|1|4`, whose carrier goes on past `South|1|2`'s BYE into the same matchUp carrying a
+ * walkover, and the two exits converge. Before the fix the re-derivation stopped at `West|1|2`: the loser it decides
+ * was never directed again (`settleForwardConsequences`, question 2).
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -46,6 +50,8 @@ const SCHEDULE: Step[] = [
   at('East|1|4', { matchUpStatus: DEFAULTED, winningSide: 1 }),
 ];
 const PROBE = at('East|1|3', { matchUpStatus: DOUBLE_WALKOVER });
+// the participants the two pending exits in West await
+const ARRIVALS: Step[] = [at('East|1|3', { winningSide: 1 }), at('East|1|8', { winningSide: 1 })];
 
 /** the schedule as the census replayed it (a step at a matchUp not ready to be scored is skipped), then the probe and its clear */
 function roundTrip(drawId: string) {
@@ -66,7 +72,14 @@ function roundTrip(drawId: string) {
   expect(cleared.error).toBeUndefined();
   const after = getDrawMatchUps(drawId);
   const restored = normalize(projectDraw(getDrawDefinition(drawId)));
-  return { scheduled, after, before, restored };
+  const arrive = () => {
+    for (const step of ARRIVALS) {
+      const target = find(getDrawMatchUps(drawId), coordinate(step));
+      expect(observeMutation({ ...mutation(target, step.outcome), drawId }).error).toBeUndefined();
+    }
+    return getDrawMatchUps(drawId);
+  };
+  return { scheduled, after, before, restored, arrive };
 }
 const mutation = (matchUp: any, outcome: any) => ({
   propagateExitStatus: CONFIG.propagateExitStatus,
@@ -74,11 +87,29 @@ const mutation = (matchUp: any, outcome: any) => ({
   outcome,
 });
 
-it('the probe and its clear leave the scheduled draw', () => {
-  const { scheduled, after, before, restored } = roundTrip('re-derived-loser');
+it('the probe and its clear leave the scheduled draw, the default pending; the arrivals send its loser on', () => {
+  const { scheduled, after, before, restored, arrive } = roundTrip('re-derived-loser');
   expect(restored).toEqual(before);
   const loser = find(scheduled, 'West|1|2').sides.find((side: any) => side.sideNumber === 2).participantId;
   expect(loser).toBeDefined();
-  expect(occupants(find(after, 'South|2|1'))).toContain(loser);
-  expect(find(after, 'South|2|1').matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  // pending, before and after the round trip: no winner, nobody opposite, and nobody sent on into South
+  for (const matchUps of [scheduled, after]) {
+    const pending = find(matchUps, 'West|1|2');
+    expect(pending.matchUpStatus).toEqual(DEFAULTED);
+    expect(pending.winningSide).toBeUndefined();
+    expect(occupants(pending)).toEqual([undefined, loser]);
+    expect(occupants(find(matchUps, 'South|2|1'))).toEqual([undefined, undefined]);
+  }
+
+  // the arrivals: `West|1|2` is decided for the arrival, and the two carriers converge in `South|2|1`
+  const resolved = arrive();
+  expect(find(resolved, 'West|1|2')).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect(find(resolved, 'West|1|4')).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  const final = find(resolved, 'South|2|1');
+  expect(occupants(final)).toContain(loser);
+  expect(final.matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(final.winningSide).toBeUndefined();
+  const sources = Object.values(final.sideExitProvenance ?? {}).map((entry: any) => entry.sourceMatchUpId);
+  const westIds = ['West|1|2', 'West|1|4'].map((key) => find(resolved, key).matchUpId);
+  expect(sources.toSorted()).toEqual(westIds.toSorted());
 });

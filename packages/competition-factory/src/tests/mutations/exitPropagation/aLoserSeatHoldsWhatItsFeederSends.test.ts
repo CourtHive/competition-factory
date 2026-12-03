@@ -73,12 +73,13 @@ describe('feederSendsNobody reads the feeder as it stands', () => {
     expect(reasonFor('derived-won', 'East|2|1')).toEqual('NOBODY_LOST');
   });
 
-  it('an exit that came over a loser link waits for the award: it is not the winner path a double exit owes at once', () => {
+  it('a produced exit standing alone owes its loser seat at once, along a winner path or straight over a loser link', () => {
     const drawDefinition: any = { drawId: 'synthetic', structures: [] };
-    const doubleExit = (structureId: string): any => ({
+    const doubleExit = (structureId: string, loserMatchUpId = 'feeder'): any => ({
       matchUpId: 'origin',
-      structureId,
       matchUpStatus: DOUBLE_WALKOVER,
+      loserMatchUpId,
+      structureId,
     });
     const pending = (structureId: string): any => ({
       matchUpId: 'feeder',
@@ -89,12 +90,24 @@ describe('feederSendsNobody reads the feeder as it stands', () => {
         1: { matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER, sourceMatchUpId: 'origin' },
       },
     });
+    // the arrival on side 2 wins it, and the losing side holds nobody
+    const decided = (structureId: string): any => ({
+      ...pending(structureId),
+      sides: [{ sideNumber: 1 }, { sideNumber: 2, participantId: 'arrival' }],
+      winningSide: 2,
+    });
     const reason = (feeder: any, origin: any) =>
       feederSendsNobody({ inContextDrawMatchUps: [feeder, origin], drawDefinition, feeder });
-    // the double exit's own structure: its produced exit came along the winner path, and its loser is nobody
+    // pending: nobody will ever stand on the exit's side, so its loser is nobody, in its own structure (the winner path)
+    // and in the matchUp the double exit's loser link feeds alike; the exit itself still waits for the arrival
     expect(reason(pending('East'), doubleExit('East'))).toEqual('EXIT_PENDING');
-    // another structure: it came over a loser link, and only the unfillable-loser award owes the seat a BYE
-    expect(reason(pending('West'), doubleExit('East'))).toBeUndefined();
+    expect(reason(pending('West'), doubleExit('East'))).toEqual('EXIT_PENDING');
+    // relayed a round on in the other structure (the reservation of the matchUp its loser link feeds), it waits for the
+    // award, and its loser seat is owed nothing until then (`anUndoneAwardTakesBackItsLoserSeatBye`)
+    expect(reason(pending('West'), doubleExit('East', 'elsewhere'))).toBeUndefined();
+    // resolved: once the arrival wins it, the feeder still sends nobody, because nobody lost
+    expect(reason(decided('East'), doubleExit('East'))).toEqual('NOBODY_LOST');
+    expect(reason(decided('West'), doubleExit('East'))).toEqual('NOBODY_LOST');
   });
   it('a first-match-loser link that carries none of the matchUp’s possible losers', () => {
     draw('derived-link', { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 8 }, [

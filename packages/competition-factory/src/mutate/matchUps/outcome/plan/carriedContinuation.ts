@@ -106,7 +106,8 @@ export function carriedContinuation(
     if (frame.assignment)
       landing.push({ op: 'announcePositionAssignments', structureId: frame.assignment.structureId }, ...relays);
     landing.push(...carryLanding(view, status, frame, previousRelayId));
-    if (!at.carriesOn) return { relay, landing };
+    // a pending landing decides nothing, so its carrier is sent on only when an arrival resolves it
+    if (!at.carriesOn || (!at.opponentHeld && !frame.convergence && !at.ends)) return { relay, landing };
     frame = next?.(frame);
   }
   return undefined;
@@ -168,7 +169,8 @@ function carryLanding(
       op: 'setMatchUpResult',
       matchUpId: at.matchUpId,
       matchUpStatus: status,
-      winningSide: (3 - at.sideNumber) as 1 | 2,
+      // awarded only to a participant standing opposite; otherwise it waits for the arrival
+      ...(at.opponentHeld ? { winningSide: (3 - at.sideNumber) as 1 | 2 } : {}),
       ...(status === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
       ...('ensuredSides' in at ? { ensuredSides: at.ensuredSides } : {}),
     },

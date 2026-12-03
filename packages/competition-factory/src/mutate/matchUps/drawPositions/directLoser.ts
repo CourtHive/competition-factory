@@ -174,7 +174,14 @@ export function directLoser(params): ResultType {
       const holdsPropagatedBye = !!assignment.bye && !!assignment.byeFromPropagation;
       return inTarget && (unfilled || holdsPropagatedBye);
     })
-    .map((assignment) => assignment.drawPosition);
+    .map((assignment) => assignment.drawPosition)
+    // a seat the target lists with no stored assignment is unfilled: the placement adds its assignment
+    .concat(
+      targetMatchUpDrawPositions.filter(
+        (drawPosition: number | undefined) =>
+          drawPosition && !targetPositionAssignments?.some((assignment) => assignment.drawPosition === drawPosition),
+      ),
+    );
 
   const targetDrawPositionIsUnfilled =
     !!targetMatchUpDrawPosition && availableTargetMatchUpDrawPositions?.includes(targetMatchUpDrawPosition);

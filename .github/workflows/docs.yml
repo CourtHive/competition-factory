@@ -34,15 +34,27 @@ jobs:
       - name: Resolve pnpm store path
         run: echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
 
-      # Keyed on documentation/pnpm-lock.yaml specifically: the docs tree is a
-      # different dependency graph from the root, and sharing the root's key would
-      # thrash both caches.
+      # Keyed on both lockfiles: this job installs the workspace and the docs tree,
+      # and its own key prefix keeps it from thrashing the verify jobs' cache.
       - uses: actions/cache@v6
         with:
           path: ${{ env.PNPM_STORE_PATH }}
-          key: ${{ runner.os }}-docs-pnpm-${{ hashFiles('documentation/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-docs-pnpm-${{ hashFiles('documentation/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-docs-pnpm-
+
+      # The site imports competition-factory and @courthive/competition-catalogue from this
+      # repository (`link:` dependencies in documentation/package.json), so the demos run the code
+      # being documented. Both packages resolve through their built dist, so the workspace is
+      # installed and both are built before the docs tree.
+      - name: install (workspace)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: build competition-factory
+        run: pnpm --dir packages/competition-factory build
+
+      - name: build @courthive/competition-catalogue
+        run: pnpm --dir packages/competition-catalogue build
 
       - name: install (documentation)
         working-directory: documentation

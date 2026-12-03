@@ -221,7 +221,7 @@ engine.assignDrawPositionBye({
 
 A placement is checked against the record as it stands before anything is written. One refused because its walk meets
 an exit (a loser seat downstream already filled, active, missing, or in a structure the draw does not hold), or because
-the record's matchUpIds repeat, leaves the record untouched and announces nothing (7.51.0). The same holds for
+the record's matchUpIds repeat, leaves the record untouched and announces nothing. The same holds for
 `assignDrawPosition` with `bye: true`.
 
 ---
@@ -236,7 +236,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` (7.8.0) when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
 
 ---
 
@@ -265,7 +265,7 @@ See [Policies](../concepts/policies.md).
 engine.automatedPositioning({ drawId, structureId });
 ```
 
-Since 7.7.0 anything positioning refuses is returned as a real `{ error }` — `INSUFFICIENT_DRAW_POSITIONS`,
+Anything positioning refuses is returned as a real `{ error }` — `INSUFFICIENT_DRAW_POSITIONS`,
 `NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS`, `LUCKY_DRAW_BYE_LIMIT`, … — where it used to be decorated
 into a success. Re-running on a positioned structure succeeds and returns the existing assignments;
 `automatedPlayoffPositioning` returns no entry for AD_HOC playoff structures. Qualifiers are placed in
@@ -434,7 +434,7 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 **Purpose:** Core draw generation method.
 
-Since 7.7.0 a draw whose direct entries and reserved qualifiers exceed its `drawSize` is refused with
+A draw whose direct entries and reserved qualifiers exceed its `drawSize` is refused with
 `{ error: INSUFFICIENT_DRAW_POSITIONS, context }` (it used to return a draw with nobody positioned), a
 draw's `qualifiersCount` reserves no positions in the qualifying structure, and a round link that cannot
 be read is reported as an error rather than thrown. A malformed `drawName` is refused by `modifyDrawDefinition`
@@ -551,7 +551,7 @@ engine.luckyLoserDrawPositionAssignment({
 
 Whether an event's entries fit a draw, structure by structure — **without making it**. Takes the same parameters as
 [generateDrawDefinition](#generatedrawdefinition) and runs the generator, attaching nothing, so every count is the
-generator's own placement. Nothing is written to the record. Since 7.33.0.
+generator's own placement. Nothing is written to the record.
 
 ```js
 const { ledger, structures, notPlaced, drawSize } = tournamentEngine.getDrawFit({
@@ -708,7 +708,7 @@ const { positionsPlayedOff, playoffRounds, playoffRoundsRanges } = engine.getAva
 
 **Purpose:** Get playoff options for structure.
 
-In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round, structure and drawPositions, and are never counted as the round's matchUps (7.8.0; a FIRST_MATCH_LOSER_CONSOLATION round 2 was offered with a finishing range inflated by the rubbers, or not offered at all).
+In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round, structure and drawPositions, and are never counted as the round's matchUps.
 
 ---
 
@@ -947,8 +947,8 @@ ask about a **drawType** string. Reach for the one whose input you actually hold
 ## isAdHocType
 
 Whether a `drawType` has the **AD_HOC structure shape**: matchUps carrying neither `roundPosition`
-nor `drawPosition`, so nothing is derived from bracket geometry. `AD_HOC`, `SWISS` and — since
-7.0.0 — `LADDER`.
+nor `drawPosition`, so nothing is derived from bracket geometry. `AD_HOC`, `SWISS` and
+`LADDER`.
 
 On `tools.draws` in 8.0.0: the draws governor and the engines no longer carry it, and an engine call returns
 `ERR_METHOD_REMOVED`.
@@ -1103,7 +1103,7 @@ engine.pruneDrawDefinition({
 
 **Purpose:** Clean up draw by removing unused structures.
 
-A round robin draw is never listed as prunable by `analyzeDraws` and is returned unchanged here (7.7.0).
+A round robin draw is never listed as prunable by `analyzeDraws` and is returned unchanged here.
 
 ---
 
@@ -1211,7 +1211,7 @@ const {
 });
 ```
 
-AD_HOC structures only. For an elimination or round robin structure the result is `NOT_IMPLEMENTED` (it was `success` with nothing removed before 7.8.0); a round of an elimination structure is part of its shape, see `pruneDrawDefinition`.
+AD_HOC structures only. For an elimination or round robin structure the result is `NOT_IMPLEMENTED`; a round of an elimination structure is part of its shape, see `pruneDrawDefinition`.
 
 ---
 
@@ -1317,7 +1317,7 @@ The selection must match exactly one malformed link (`INVALID_VALUES` otherwise)
 Resets a drawDefinition to its initial state. For all matchUps: removes scores, extensions, and notes; restores drawPositions for rounds beyond round 1 (removes progressed positions). For structures that are not QUALIFYING or MAIN stageSequence 1: clears participant positionAssignments (preserving byes) and seed assignments. Optionally removes scheduling timeItems.
 
 A consolation or playoff seat that still holds a BYE placed by hand keeps its `disableLinks` marker through the reset,
-so a seat a director closed stays closed and no loser is sent to it. A seat the reset empties is fed again (7.51.0).
+so a seat a director closed stays closed and no loser is sent to it. A seat the reset empties is fed again.
 The same holds for `resetStructure`.
 
 A BYE a result placed (marked `byeFromPropagation`) goes with its result: a consolation seat reserved once both
@@ -1339,7 +1339,7 @@ engine.resetDrawDefinition({
 engine.resetQualifyingStructure({ structureId, drawId });
 ```
 
-A round robin qualifying structure is read through its groups (7.7.0): the reset is refused when a group
+A round robin qualifying structure is read through its groups: the reset is refused when a group
 matchUp holds a score, every group matchUp is notified, and the container is emptied. The same reading
 applies to `removeStructure`, `getTournamentInfo`, `generateVoluntaryConsolation` and draw generation
 after a round robin qualifying-only draw, which no longer deletes the qualifying structure.
@@ -1453,7 +1453,7 @@ result = engine.setPositionAssignments({
 });
 ```
 
-Since 7.7.0 a qualifier in the submitted assignments is placed in the **structure's** assignments (the
+A qualifier in the submitted assignments is placed in the **structure's** assignments (the
 caller's array is left as given); before, the qualifier branch marked the submitted array and the engine
 reported success with no qualifier in the structure.
 

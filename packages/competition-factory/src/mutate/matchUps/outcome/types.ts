@@ -134,7 +134,7 @@ export type OutcomeView = {
   participants: {
     required: boolean;
     count: number;
-    /** an exit with one participant may be awarded to the empty side (§ 2.1) */
+    /** an exit with one participant may be recorded against the empty side, pending its arrival (§ 2.1) */
     exitAwardable: boolean;
     requireForScoring: boolean;
   };
@@ -588,10 +588,7 @@ export type ThroughBye = {
 export type ByeWalk = {
   assigns: { structureId: string; drawPosition: number; matchUpId: string; named: boolean }[];
   writes: (
-    | { kind: 'bye'; matchUpId: string; named: boolean }
-    | { kind: 'advance'; matchUpId: string; drawPositions: number[] }
-    /** a carrier the BYE displaces: their carry withdrawn from the matchUp they landed in (`withdrawDisplacedCarry`) */
-    | { kind: 'displaced'; matchUpId: string }
+    { kind: 'bye'; matchUpId: string; named: boolean } | { kind: 'advance'; matchUpId: string; drawPositions: number[] }
   )[];
   /** every matchUp the walk touched */
   matchUpIds: string[];

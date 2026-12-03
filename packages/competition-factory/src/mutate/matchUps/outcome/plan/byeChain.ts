@@ -518,7 +518,9 @@ type ProducedLoser = {
   structureId: string;
   /** the side the loser seat is on, which the exit's origin is recorded on; the exit is awarded to the other */
   seatSide: 1 | 2;
-  /** the empty position opposite, advanced ahead of the arrival it awaits (a reservation); none from a final (S7) */
+  /** the participant opposite, who wins the exit; nobody there leaves it pending until somebody arrives */
+  opponentHeld: boolean;
+  /** the participant opposite advanced into the next matchUp; none from a final (S7) or with nobody opposite */
   onward?: { matchUpId: string; drawPositions: number[] };
   /** the loser matchUp's own loser seat, which nobody will lose into: a BYE placed with no event, and its chain */
   beyond?: ByeChain;
@@ -729,25 +731,8 @@ function walkChainProgram(walk: ByeWalk): ByeChain {
       matchUpId,
       ...quiet(named),
     })),
-    writes: walk.writes.flatMap((write, index): OutcomeOp[] => {
+    writes: walk.writes.flatMap((write): OutcomeOp[] => {
       if (write.kind === 'advance') return throughByeOps(write);
-      // a displaced carrier's landing: the carry withdrawn, the matchUp a BYE, its `scoredTime` taken by the pass that
-      // announces it (`withdrawDisplacedCarry`, `setMatchUpStatusBYE`, `reconcileScoredTimes`)
-      if (write.kind === 'displaced') {
-        const bye = walk.writes[index + 1];
-        return [
-          { op: 'setSideExitProvenance', matchUpId: write.matchUpId },
-          { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...(bye?.kind === 'bye' ? quiet(bye.named) : {}) },
-          {
-            op: 'setMatchUpResult',
-            matchUpId: write.matchUpId,
-            matchUpStatus: BYE,
-            announcedAs: 'reconcileScoredTimes',
-          },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },
-        ];
-      }
-      if (walk.writes[index - 1]?.kind === 'displaced') return [];
       return [
         { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...quiet(write.named) },
         { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },
@@ -1114,9 +1099,9 @@ export const producedLoserMatchUpIds = (produced?: ProducedLoser) =>
 
 /**
  * Under `doubleExitPropagateBye: false` nobody loses the double exit, and its loser matchUp takes a produced exit
- * (`handleLoserMatchUp` → `conditionallyAdvanceDrawPosition`): the double exit's flavour, awarded to the side opposite the
- * seat, its origin recorded on the seat's side, and the position opposite advanced into the next matchUp: a participant
- * standing there goes on, an empty position goes ahead of the arrival it awaits (a reservation). Planned only in a first
+ * (`handleLoserMatchUp` → `conditionallyAdvanceDrawPosition`): the double exit's flavour, its origin recorded on the
+ * seat's side. A participant standing opposite is awarded it and goes on into the next matchUp; an empty position
+ * opposite is awarded nothing, and the exit waits there, pending, for its arrival. Planned only in a first
  * round, not fed (a fed seat takes a BYE whatever the policy), behind a link with no condition: the seat free with no
  * BYE opposite, the matchUp to be played holding no result, exit, codes or provenance, and the advance into a clean
  * matchUp with room. A loser matchUp that links its own loser on (COMPASS, OLYMPIC) leaves that seat to nobody: a BYE,
@@ -1136,14 +1121,17 @@ export function producedLoser(view: OutcomeView): ProducedLoser | undefined {
   if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
   const seatSide = sideOf(loserMatchUp, loserTargetDrawPosition);
   const opposite = (targets.loserMatchUpDrawPositions ?? []).filter((position) => position !== loserTargetDrawPosition);
-  const onward = opposite.length === 1 ? onwardFrom(view, loserMatchUp, opposite[0]) : undefined;
+  const opponentHeld = !!loserMatchUp.sides?.find((side) => side.sideNumber === 3 - (seatSide ?? 0))?.participantId;
+  const onward = opponentHeld && opposite.length === 1 ? onwardFrom(view, loserMatchUp, opposite[0]) : undefined;
   // the loser matchUp its structure's final (a one-round structure, COMPASS's North): the exit is written there and
-  // nothing advances (S7)
-  if (!seatSide || (!onward && (loserMatchUp.winnerMatchUpId || opposite.length !== 1))) return undefined;
+  // nothing advances (S7); with nobody opposite it waits there, pending, and nothing advances either
+  if (!seatSide || (opponentHeld && !onward && (loserMatchUp.winnerMatchUpId || opposite.length !== 1)))
+    return undefined;
   const produced: ProducedLoser = {
     directLoserSeat: targets.directLoserSeat,
     matchUpId: loserMatchUp.matchUpId,
     structureId: loserMatchUp.structureId,
+    opponentHeld,
     seatSide,
     onward,
   };
@@ -1180,7 +1168,7 @@ export function producedLoserOps(
       op: 'setMatchUpResult',
       matchUpId: produced.matchUpId,
       matchUpStatus,
-      winningSide: (3 - produced.seatSide) as 1 | 2,
+      ...(produced.opponentHeld ? { winningSide: (3 - produced.seatSide) as 1 | 2 } : {}),
       stampsScoredTime: false,
       ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },

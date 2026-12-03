@@ -117,7 +117,8 @@ export function readStatusReasonsInput(outcome?: {
 /**
  * The reasons `reasons` holds that describe a result with this status and winner: the match-level reason
  * for a status that attributes to the match, the side reasons of the sides that exited for one that
- * attributes to a side (both sides of a double exit, the side that did not win a single exit).
+ * attributes to a side (both sides of a double exit, the side that did not win a single exit, the side a pending
+ * single exit holds).
  *
  * `gate`: a status that takes no reason keeps none (a result corrected to COMPLETED, or removed). The
  * engine's own propagation writes pass no gate, and keep the match-level reason a non-directing status
@@ -133,9 +134,9 @@ function attributable(
   if (!reasonAttributesToSide(matchUpStatus))
     return reasons.matchUpStatusCode ? { matchUpStatusCode: reasons.matchUpStatusCode } : {};
 
-  let exitingSides: number[] = [];
-  if (isDoubleExit(matchUpStatus)) exitingSides = [1, 2];
-  else if (winningSide) exitingSides = [3 - winningSide];
+  // a single exit pending over an empty seat has no winner yet: the reason it holds names the side that exited, and the
+  // arrival's write, which decides it, keeps only that side's
+  const exitingSides = isDoubleExit(matchUpStatus) || !winningSide ? [1, 2] : [3 - winningSide];
   const sideStatusCodes: Record<number, string> = {};
   for (const sideNumber of exitingSides) {
     const code = reasons.sideStatusCodes?.[sideNumber];
@@ -303,9 +304,15 @@ export function attributeRetainedStatusCodes({
   winningSide?: number;
   matchUp?: MatchUp;
 }): StatusReasons {
+  const held: Record<number, string> = { ...matchUp?.sideStatusCodes };
+  // a pending single exit: a side's held reason stands only while that side's provenance still holds its exit
+  if (matchUp && !winningSide && !isDoubleExit(matchUpStatus) && reasonAttributesToSide(matchUpStatus)) {
+    const provenance = storedSideReceipts(matchUp, undefined);
+    for (const sideNumber of [1, 2]) if (!carriedExitStatus(provenance?.[sideNumber])) delete held[sideNumber];
+  }
   const reasons = {
     matchUpStatusCode: matchUp?.matchUpStatusCode,
-    sideStatusCodes: { ...matchUp?.sideStatusCodes, ...carried },
+    sideStatusCodes: { ...held, ...carried },
   };
   return attributable(reasons, matchUpStatus, winningSide, false);
 }

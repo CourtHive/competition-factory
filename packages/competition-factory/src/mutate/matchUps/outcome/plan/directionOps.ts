@@ -1,6 +1,9 @@
-import type { HydratedMatchUp } from '@Types/hydrated';
-import { plannedWinnerReceipt } from './producedTarget';
+import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
+import { withPendingCarry, type CarrySource } from './pendingCarry';
+import { plannedWinnerReceipt } from './producedTarget';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   accountsForAssignment,
   claimAssignment,
@@ -9,9 +12,6 @@ import {
   placementPath,
   type PlacementClaim,
 } from './placementClaims';
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { withPendingCarry, type CarrySource } from './pendingCarry';
-import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
   APPLY_VALUES,
   bareResultRequest,
@@ -20,14 +20,10 @@ import {
   changesWinner,
   linkedWinnerPosition,
   deciderSeats,
-  positionsOf,
   pendingProducedArrival,
   reentersWinner,
   removesDirection,
-  standingAwardArrival,
   producedLoserArrival,
-  awardedProducedArrival,
-  standingWinnerAward,
   storedLoserId,
 } from './planShared';
 
@@ -57,8 +53,6 @@ export function winnerPlacementOps(
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
   const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
   if (award) return pendingProducedArrivalOps(view, write, award);
-  const standing = route === 'winner' ? standingWinnerAward(view, write) : undefined;
-  if (standing) return standingWinnerAwardOps(standing);
   const replaced = changesWinner(view, route, write)
     ? view.targets.sideDrawPositions[view.existing.winningSide as 1 | 2]
     : undefined;
@@ -204,72 +198,6 @@ export const arrivalReturnOps = (arrival: OutcomeOp[]): OutcomeOp[] =>
     op.op === 'assignPosition' ? [{ op: 'announcePositionAssignments', structureId: op.structureId }] : [],
   );
 
-/**
- * C18: the loser placed on a seat whose matchUp holds a carried exit awarded to it takes the award: v1's
- * `assignDrawPosition` writes the matchUp back as it stands with its codes re-derived and announces it as the
- * assignment (`applyPositionToMatchUp`, `participantArrivesAtExit`), then sends the position on into the next matchUp
- * (`advanceIntoWinnerMatchUp`), announced and stamped as any placement; from the structure's last round nobody goes
- * on. Nothing where the seat's matchUp holds no such award (the plain arrival, `arrivalOps`, is all there is).
- */
-export function awardedArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
-  const award = standingAwardArrival(view, loser);
-  if (!award) return [];
-  const { entry, drawPosition, onward } = award;
-  return [
-    {
-      op: 'setMatchUpDrawPositions',
-      matchUpId: entry.matchUpId,
-      drawPositions: positionsOf(entry),
-      placedDrawPosition: drawPosition,
-    },
-    { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
-      ? ([
-          {
-            op: 'setMatchUpDrawPositions',
-            matchUpId: onward.matchUpId,
-            drawPositions: onward.drawPositions,
-            placedDrawPosition: drawPosition,
-          },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
-        ] as OutcomeOp[])
-      : []),
-  ];
-}
-
-/**
- * C20: the winner's position added to the next matchUp, whose standing award is theirs: written back as it stands with
- * its codes re-derived and announced as the assignment (`applyPositionToMatchUp`), then the position sent on
- * (`advanceIntoWinnerMatchUp`), announced and stamped as any placement; from the structure's last round nobody goes on
- */
-function standingWinnerAwardOps({
-  entry,
-  drawPosition,
-  drawPositions,
-  onward,
-}: NonNullable<ReturnType<typeof standingWinnerAward>>): OutcomeOp[] {
-  return [
-    {
-      op: 'setMatchUpDrawPositions',
-      matchUpId: entry.matchUpId,
-      drawPositions,
-      placedDrawPosition: drawPosition,
-    },
-    { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
-      ? ([
-          {
-            op: 'setMatchUpDrawPositions',
-            matchUpId: onward.matchUpId,
-            drawPositions: onward.drawPositions,
-            placedDrawPosition: drawPosition,
-          },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
-        ] as OutcomeOp[])
-      : []),
-  ];
-}
-
 /** C19: applyPositionToMatchUp's award, source origin, placement and advanceIntoWinnerMatchUp. */
 function pendingProducedArrivalOps(
   view: OutcomeView,
@@ -330,36 +258,6 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
     ...(onward
       ? ([
           { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
-        ] as OutcomeOp[])
-      : []),
-  ];
-}
-
-/**
- * C30: `awardedProducedArrival`'s placement: both matchUps written back as they stand, announced as the assignment
- * (C18's ops), the award's codes re-derived
- */
-export function awardedProducedArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
-  const award = awardedProducedArrival(view, loser);
-  if (!award) return [];
-  const { entry, drawPosition, onward } = award;
-  return [
-    {
-      op: 'setMatchUpDrawPositions',
-      matchUpId: entry.matchUpId,
-      drawPositions: positionsOf(entry),
-      placedDrawPosition: drawPosition,
-    },
-    { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
-      ? ([
-          {
-            op: 'setMatchUpDrawPositions',
-            matchUpId: onward.matchUpId,
-            drawPositions: onward.drawPositions,
-            placedDrawPosition: drawPosition,
-          },
           { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
         ] as OutcomeOp[])
       : []),

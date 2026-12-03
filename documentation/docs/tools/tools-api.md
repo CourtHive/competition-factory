@@ -462,7 +462,7 @@ const dates = tools.generateDateRange('2024-01-01', '2024-01-05');
 
 The engine's current instant as a `Date`: the configured clock if [`setClock`](#setclock) has fixed one, otherwise the
 wall clock. Inside an engine call it is the instant that call captured as it began. Always a fresh `Date`. Outside an
-engine call, a configured clock that throws or returns an invalid instant makes `now` throw. Added in 7.5.0.
+engine call, a configured clock that throws or returns an invalid instant makes `now` throw.
 
 ```js
 const instant = tools.now();
@@ -474,16 +474,16 @@ const instant = tools.now();
 [`setCompetitionClock`](#setcompetitionclock) has installed one (captured once per engine call), otherwise
 exactly [`now`](#now). Used by the reads that decide against "now"; record stamps use `now`. Outside an engine call, a
 provider that throws or returns an unusable instant makes `competitionNow` throw. See
-[Clocks and Competition Time](/docs/concepts/competition-clock). Added in 7.13.0.
+[Clocks and Competition Time](/docs/concepts/competition-clock).
 
 ### setCompetitionClock
 
 Installs the competition clock, `{ nowMs: () => number }`; no argument removes it. Process-wide. The same as
-[`engine.setCompetitionClock`](../engines/engine-methods.md#setcompetitionclock). Added in 7.13.0.
+[`engine.setCompetitionClock`](../engines/engine-methods.md#setcompetitionclock).
 
 ### nowIso
 
-The engine's current instant as an ISO 8601 string, the form every record timestamp takes. Added in 7.5.0.
+The engine's current instant as an ISO 8601 string, the form every record timestamp takes.
 
 ```js
 const stamp = tools.nowIso(); // '2026-10-01T12:00:00.000Z'
@@ -494,7 +494,7 @@ const stamp = tools.nowIso(); // '2026-10-01T12:00:00.000Z'
 Fixes the clock that [`now`](#now) and [`nowIso`](#nowiso) read, and that every timestamp a mutation writes into a
 record reads. Process-wide. Pass an ISO string, epoch milliseconds, a `Date`, or a function returning any of those; no
 argument restores the wall clock. Returns `{ success }`, or `{ error: INVALID_DATE }` for an unparseable instant. The
-same as [`engine.setClock`](../engines/engine-methods.md#setclock). Added in 7.5.0.
+same as [`engine.setClock`](../engines/engine-methods.md#setclock).
 
 ```js
 tools.setClock('2026-10-01T12:00:00.000Z'); // frozen
@@ -738,7 +738,7 @@ const indexedCode = tools.generateTimeCode(5, asOf);
 
 Create a seeded random function (mulberry32) returning numbers in `[0, 1)`. The same seed always yields the same
 stream. The function carries its `seed`, and `state()` returns its current internal state, so
-`createSeededRandom(rng.state())` continues the stream. Added in 7.5.0.
+`createSeededRandom(rng.state())` continues the stream.
 
 ```js
 const rng = tools.createSeededRandom(7);
@@ -748,7 +748,7 @@ const value = rng(); // same value for seed 7, every run
 ### randomSource
 
 The function the engine draws randomness from right now: the configured source if [`setRandomSource`](#setrandomsource)
-has set one, otherwise `Math.random`. Added in 7.5.0.
+has set one, otherwise `Math.random`.
 
 ```js
 const random = tools.randomSource();
@@ -761,7 +761,7 @@ Sets the engine's process-wide source of randomness, which `UUID` and every plac
 seed (a finite number, for a seeded mulberry32) or a `() => number`; no argument restores `Math.random`. A function is
 checked at every draw, and a value outside `[0, 1)` throws `DEGENERATE_RANDOM_SOURCE`. A call's own
 `random` parameter still takes precedence. Returns `{ success }`, or `{ error: INVALID_VALUES }` for anything else. The
-same as [`engine.setRandomSource`](../engines/engine-methods.md#setrandomsource). Added in 7.5.0.
+same as [`engine.setRandomSource`](../engines/engine-methods.md#setrandomsource).
 
 ```js
 tools.setRandomSource(7);
@@ -871,7 +871,7 @@ const completed = matchUps.filter(filter);
 The canonical JSON text of a value per RFC 8785 (JSON Canonicalization Scheme): object keys sorted, no whitespace,
 numbers and strings serialised as `JSON.stringify` does. Two values with the same content produce the same bytes. An
 `undefined` property is omitted and `toJSON` is honoured, as with `JSON.stringify`. Throws for a value with no JSON form
-at the top level (`undefined`, a function, a symbol), and for a non-finite number or a bigint anywhere. Added in 7.5.0.
+at the top level (`undefined`, a function, a symbol), and for a non-finite number or a bigint anywhere.
 
 ```js
 const text = tools.canonicalJson({ b: 1, a: [true, null] });
@@ -880,8 +880,7 @@ const text = tools.canonicalJson({ b: 1, a: [true, null] });
 
 ### canonicalizeJsonText
 
-Parse JSON text and re-serialise it with [`canonicalJson`](#canonicaljson): the canonical form of any JSON text. Added
-in 7.5.0.
+Parse JSON text and re-serialise it with [`canonicalJson`](#canonicaljson): the canonical form of any JSON text.
 
 ```js
 const text = tools.canonicalizeJsonText('{ "b": 1, "a": 2 }');

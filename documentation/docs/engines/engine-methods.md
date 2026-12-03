@@ -373,8 +373,8 @@ development behaviour.
 
 **Cost.** A call's params are deep-copied before the method runs, so the log shows them as the caller passed them,
 only when something will read the copy: a context that prints this method's params (`params`) or its errors
-(`errors`), or an attached invoke observer. With logging off, or with `{ perf }` / `{ result }` only, no copy is taken
-(since 7.10.0; the copy had been most of the cost of queries handed large hydrated arrays).
+(`errors`), or an attached invoke observer. With logging off, or with `{ perf }` / `{ result }` only, no copy is taken.
+The copy is most of the cost of a query handed a large hydrated array.
 
 **Examples:**
 
@@ -901,7 +901,7 @@ engine.setClock(); // default
 
 ## setCompetitionClock
 
-Installs a **competition clock**: the source of "now" for the reads that decide something against it, such as whether an embargo has lifted, the live duration of a matchUp, and "today" for age-category and certification eligibility. Record stamps are not affected; they stay on [`setClock`](#setclock). [Clocks and Competition Time](/docs/concepts/competition-clock) lists every read that uses it and explains the roles. Added in 7.13.0.
+Installs a **competition clock**: the source of "now" for the reads that decide something against it, such as whether an embargo has lifted, the live duration of a matchUp, and "today" for age-category and certification eligibility. Record stamps are not affected; they stay on [`setClock`](#setclock). [Clocks and Competition Time](/docs/concepts/competition-clock) lists every read that uses it and explains the roles.
 
 Pass `{ nowMs: () => number }`; no argument removes it. Anything without a `nowMs` function is refused with `INVALID_VALUES`. With none installed, competition time **is** record time, so nothing changes until a host installs one. A demo binds both to one source. Process-wide: one provider covers every tournament the process holds, so a simulated day needs its own process.
 

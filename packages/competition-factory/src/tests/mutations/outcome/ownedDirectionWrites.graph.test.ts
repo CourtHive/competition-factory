@@ -952,16 +952,43 @@ it('gives a carried loser onward placement an own undefined winner', () => {
 it('places a carrier beyond a BYE before the exit writer inserts its winner key', () => {
   const { drawId, record } = fresh({ drawType: COMPASS, drawSize: 32, participantsCount: 30 }, {}, 20715025);
   const structures = record.events![0].drawDefinitions![0].structures!;
-  const source = matchUpsOf(structures.find((structure) => structure.structureName === 'East')!)!.find(
-    (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 12,
-  )!;
-  writeNative(drawId, source.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }, { propagateExitStatus: true });
-  const target = matchUpsOf(structures.find((structure) => structure.structureName === 'Southeast')!)!.find(
-    (matchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 1,
-  )!;
+  const at = (structureName: string, roundNumber: number, roundPosition: number) =>
+    matchUpsOf(structures.find((structure) => structure.structureName === structureName)!)!.find(
+      (matchUp) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition,
+    )!;
+  // A carried exit goes on only once decided, so every seat it meets on the way holds somebody: East 1/12's carry is
+  // decided in West 1/6 (East 1/11's loser) and South 1/3 (West 1/5's loser), passes Southeast 1/2's BYE, and lands in
+  // Southeast 2/1, whose other seat is still to be reached
+  for (const [structureName, position] of [
+    ['East', 11],
+    ['East', 9],
+    ['East', 10],
+    ['West', 5],
+  ] as const)
+    write(drawId, at(structureName, 1, position).matchUpId, won());
+  writeNative(
+    drawId,
+    at('East', 1, 12).matchUpId,
+    { matchUpStatus: DEFAULTED, winningSide: 1 },
+    { propagateExitStatus: true },
+  );
+  const target = at('Southeast', 2, 1);
   expect(target.matchUpStatus).toBe(DEFAULTED);
-  expect(target.winningSide).toBe(1);
+  expect(target.winningSide).toBeUndefined();
   expect(Object.hasOwn(target, 'matchUpStatusCodes')).toBe(false);
+  // the arrival on side 1 (South 1/2's loser, past Southeast 1/1's BYE) decides it
+  for (const [structureName, position] of [
+    ['East', 5],
+    ['East', 6],
+    ['East', 7],
+    ['East', 8],
+    ['West', 3],
+    ['West', 4],
+    ['South', 2],
+  ] as const)
+    write(drawId, at(structureName, 1, position).matchUpId, won());
+  const decided = at('Southeast', 2, 1);
+  expect([decided.matchUpStatus, decided.winningSide]).toEqual([DEFAULTED, 1]);
 });
 
 it('keeps the format identifier absent when the initial line tally already holds an exit status', () => {
@@ -992,8 +1019,16 @@ it('the placement and its superseding BYE both identify the affected tournament'
     if (counter.active && ids?.size) observed.push([...ids]);
     return ids;
   });
+  // the produced exit is decided at once for the winner already standing opposite it, who is placed a round on (the
+  // unnamed placement) before the BYE the double default's loser seat becomes. Opposite an empty seat the produced exit
+  // waits, pending, and places nobody
+  const paired = matchUps.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 2)!;
+  write(drawId, paired.matchUpId, won());
+  observed.length = 0;
   writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
   expect(observed.at(-1)).toEqual([record.tournamentId]);
+  const produced = matchUps.find((matchUp) => matchUp.matchUpId === source.winnerMatchUpId)!;
+  expect([produced.matchUpStatus, produced.winningSide]).toEqual([DEFAULTED, 2]);
 });
 
 it('announces the winner withdrawal before resetting the produced relay', () => {
@@ -1071,7 +1106,8 @@ it.each([3, 4] as const)('removes the round %s winner key when a foreign produce
   expect(Object.hasOwn(at(round), 'winningSide')).toBe(false);
 });
 
-it('restores the retained carrier provenance before replaying its winner', () => {
+// the carrier's DEFAULTED stays, pending: its fed side 1 (dp 7) holds nobody, so no winner is set until somebody arrives
+it('restores the retained carrier provenance and leaves its exit pending', () => {
   const scenario = CONVERGED_PRODUCED_RELAYS.find(
     ([label]) => label === 'produced relay convergence: DOUBLE_DEFAULT/DEFAULTED/DOUBLE_DEFAULT/cleared',
   )![1];
@@ -1083,10 +1119,9 @@ it('restores the retained carrier provenance before replaying its winner', () =>
     record.events![0].drawDefinitions![0].structures!.find((entry) => entry.structureName === 'Consolation')!,
   )!.find((entry) => entry.roundNumber === 1 && entry.roundPosition === 2)!;
   expect(target.matchUpStatus).toBe(DEFAULTED);
-  expect(target.winningSide).toBe(1);
+  expect(target.winningSide).toBeUndefined();
   const keys = Object.keys(target);
   expect(keys.indexOf('matchUpFormat')).toBeLessThan(keys.indexOf('sideExitProvenance'));
-  expect(keys.indexOf('winningSide')).toBeGreaterThan(keys.indexOf('sideExitProvenance'));
 });
 
 it('ensures the BYE relay team sides before recording the carried exit', () => {
@@ -1229,11 +1264,18 @@ it('restamps the occupied-final carrier before replaying its result', () => {
   )![1];
   prepareDirection({ ...scenario, steps: [] });
   const step = scenario.steps[0];
-  writeNative('d', findTarget(step.target), step.outcome, step.params);
   const record = Object.values(getTournamentRecords())[0] as Tournament;
   const target = matchUpsOf(
     record.events![0].drawDefinitions![0].structures!.find((entry) => entry.structureName === 'Consolation')!,
   )!.find((entry) => entry.roundNumber === 3 && entry.roundPosition === 1)!;
+  // the carrier's DEFAULTED meets the produced one in the final, a double default held by its one participant
+  expect([target.matchUpStatus, target.winningSide]).toEqual([DOUBLE_DEFAULT, undefined]);
+  // Cleared, the source's double default dissolves and the final keeps the carrier's DEFAULTED, pending. v2 plans the
+  // clear, and reads the seats the dissolved double default leaves off the double-exit module run on a copy
+  // (`recordedCascade`): v1's writer is called there, never on the stored record
+  write('d', findTarget(step.target), step.outcome, step.params);
+  expect(counter.calls).toBeGreaterThan(0);
+  expect(target.winningSide).toBeUndefined();
   expect(target.matchUpStatus).toBe(DEFAULTED);
   const keys = Object.keys(target);
   expect(keys.indexOf('matchUpFormat')).toBeLessThan(keys.indexOf('sideExitProvenance'));
@@ -1382,10 +1424,17 @@ it('retains the released carrier winner key before its existing codes', () => {
       position === 6 ? { matchUpStatus: DEFAULTED, winningSide: 1 } : { matchUpStatus: DOUBLE_WALKOVER },
       { propagateExitStatus: true },
     );
-  writeNative(drawId, at(5).matchUpId, { winningSide: 2 }, { propagateExitStatus: true });
-  const target = matchUpsOf(structures.find((entry) => entry.structureName === 'Consolation')!)!.find(
-    (entry) => entry.roundNumber === 3 && entry.roundPosition === 2,
-  )!;
+  const consolation = structures.find((entry) => entry.structureName === 'Consolation')!;
+  const target = matchUpsOf(consolation)!.find((entry) => entry.roundNumber === 3 && entry.roundPosition === 2)!;
+  // Main 1/6's carried default waits, pending, in Consolation 3/2 with nobody opposite
+  expect([target.matchUpStatus, target.winningSide]).toEqual([DEFAULTED, undefined]);
+  // Given a winner, Main 1/5's loser reaches Consolation 1/3 opposite the carrier and decides the carry there, which
+  // releases it from Consolation 3/2. The unwind re-derives that pending exit, so the call is v1's, recorded whole
+  // (`givenWinnerReason`): v1's writer runs on the copy, and the stored record carries what it wrote
+  write(drawId, at(5).matchUpId, { winningSide: 2 }, { propagateExitStatus: true });
+  expect(counter.calls).toBeGreaterThan(0);
+  const decided = matchUpsOf(consolation)!.find((entry) => entry.roundNumber === 1 && entry.roundPosition === 3)!;
+  expect([decided.matchUpStatus, decided.winningSide]).toEqual([DEFAULTED, 1]);
   expect(target.matchUpStatus).toBe(TO_BE_PLAYED);
   expect(Object.hasOwn(target, 'winningSide')).toBe(true);
   expect(target.winningSide).toBeUndefined();
@@ -1416,10 +1465,13 @@ it('announces the earlier BYE withdrawal before a later segment supersedes its p
   expect(topics.at(-1)?.[0]).toBe(MODIFY_DRAW_DEFINITION);
 });
 
+// The carried case: the carrier passed Main 1/1's BYE and waits, pending, one round on with nobody opposite. Given a
+// winner, Main 1/1's loser comes home beside the carrier, and the unwind re-derives that pending exit, so the call is
+// v1's, recorded whole (`givenWinnerReason`); the notice boundary is the recorded write's
 it.each([
-  { kind: 'produced', expected: MODIFY_POSITION_ASSIGNMENTS },
-  { kind: 'carried', expected: MODIFY_MATCHUP },
-])('retains the final $kind assignment-return notice boundary', ({ kind, expected }) => {
+  { kind: 'produced', expected: MODIFY_POSITION_ASSIGNMENTS, native: true },
+  { kind: 'carried', expected: MODIFY_MATCHUP, native: false },
+])('retains the final $kind assignment-return notice boundary', ({ kind, expected, native }) => {
   const scenario =
     kind === 'produced'
       ? AWARDED_PRODUCED_RELAY.find(
@@ -1433,7 +1485,11 @@ it.each([
   prepareDirection({ ...scenario, steps: [] });
   const topics = observeNoticeTopics();
   const step = scenario.steps[0];
-  writeNative('d', findTarget(step.target), step.outcome, step.params);
+  if (native) writeNative('d', findTarget(step.target), step.outcome, step.params);
+  else {
+    write('d', findTarget(step.target), step.outcome, step.params);
+    expect(counter.calls).toBeGreaterThan(0);
+  }
   expect(topics.at(-1)).toBe(expected);
 });
 
@@ -1443,6 +1499,12 @@ it('withdraws the existing carried exit before relabeling its result and provena
   const source = matchUpsOf(structures.find((entry) => entry.structureName === 'Main')!)!.find(
     (entry) => entry.roundNumber === 1 && entry.roundPosition === 1,
   )!;
+  // the loser seat opposite holds Main 1/2's loser, so the carried walkover is decided there at once; opposite an empty
+  // seat it would wait, pending, with no winner to relabel
+  const paired = matchUpsOf(structures.find((entry) => entry.structureName === 'Main')!)!.find(
+    (entry) => entry.roundNumber === 1 && entry.roundPosition === 2,
+  )!;
+  write(drawId, paired.matchUpId, won());
   write(drawId, source.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus: true });
   writeNative(drawId, source.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }, { propagateExitStatus: true });
   const target = matchUpsOf(structures.find((entry) => entry.structureName === 'Consolation')!)!.find(
