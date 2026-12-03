@@ -25,8 +25,6 @@ import {
  * production (schedule filters/reports returning nothing). This mode-independent spec constructs
  * each representation directly and asserts the contract: prefer first-class, fall back to the
  * legacy timeItem, first-class wins when both are present (BRIDGE).
- *
- * See planning/NATIVE_WRITEMODE_COVERAGE.md.
  */
 
 const readers = [

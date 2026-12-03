@@ -4,16 +4,15 @@ import courtTemplate from '@Helpers/scheduling/courtTemplate';
 import { planCourtAvailability } from './courtAvailability';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { INVALID_OBJECT, MISSING_TOURNAMENT_RECORDS, NO_VALID_ATTRIBUTES } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD, COURT_ID } from '@Constants/attributeConstants';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { Court, Tournament, Venue } from '@Types/tournamentTypes';
-import { HydratedMatchUp, HydratedCourt } from '@Types/hydrated';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import { HydratedMatchUp } from '@Types/hydrated';
 
 type ModifyCourtArgs = {
   tournamentRecords?: TournamentRecords;
@@ -47,13 +46,6 @@ export function modifyCourt(params: ModifyCourtArgs) {
   for (const commit of commits) commit();
 
   return { ...SUCCESS };
-}
-
-export function courtModification(params: ModifyCourtArgs): ResultType & { court?: HydratedCourt } {
-  const plan = planCourtModification(params);
-  if (!('commit' in plan)) return plan;
-  plan.commit();
-  return { ...SUCCESS, court: makeDeepCopy(plan.court) as HydratedCourt | undefined };
 }
 
 /**

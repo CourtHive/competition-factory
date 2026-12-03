@@ -4,13 +4,8 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 /**
- * NATIVE-writeMode counterpart of the legacyMode-scoped schedule specs (scheduleMatchUps /
- * scheduleMatchUps2 assertions on `matchUp.timeItems[]`). Runs under the default NATIVE writeMode
- * (the default since the 2026-07-03 flip). Asserts the first-class storage contract production
- * actually writes: schedule data lands on `matchUp.schedule.*` with NO `SCHEDULE.*` timeItem
- * mirror. The legacyMode-scoped originals keep asserting the timeItem shape.
- *
- * See planning/NATIVE_WRITEMODE_COVERAGE.md.
+ * The first-class storage contract every write follows: schedule data lands on `matchUp.schedule.*`
+ * with NO `SCHEDULE.*` timeItem mirror.
  */
 
 const scheduleTimeItemTypes = (matchUp: any) =>

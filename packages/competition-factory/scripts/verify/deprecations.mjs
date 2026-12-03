@@ -6,10 +6,10 @@
  * package as `pnpm pack` would publish it, reads every declaration file in the tarball and fails when:
  *
  *   - a tag the plan expects is missing, or its text differs (the plan is derived from the transition manifest's
- *     `scheduled-for-removal` routes, the positional guard list and the alias list, applied to the packed file);
+ *     `scheduled-for-removal` routes and the positional guard list, applied to the packed file);
  *   - a tag appears that the plan does not expect (on another node, or attached to none);
- *   - the plan itself has a problem (a scheduled route no listed governor holds, an alias that moved, a tag that
- *     would leak into `tools`), or a replacement it names does not resolve in the packed root declarations;
+ *   - the plan itself has a problem (a scheduled route no listed governor holds, a tag that would leak into
+ *     `tools`), or a replacement it names does not resolve in the packed root declarations;
  *   - the three per-format copies of a bundle differ, or a declaration file ships that the gate does not know.
  *
  * It then runs the editor probe (deprecationsProbe.mjs) on the same unpacked tarball, and a negative control on the
@@ -26,7 +26,6 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import ts from 'typescript';
 import {
-  ALIASES,
   findDeprecations,
   injectDeprecations,
   loadDeprecations,
@@ -303,10 +302,6 @@ function selfTest() {
       Object.keys(byAddress).some((a) => a.endsWith(`:${n}`)),
     ),
   );
-  expect(
-    'plan: aliases',
-    ALIASES.every((x) => byAddress[`alias:${x.container}.${x.member ?? x.alias}`]),
-  );
   expect('plan: no problems', injected.problems.length === 0);
   expect('plan: replacement text', byAddress['governor:alphaGovernor.query.c'].message.includes('`tools.a`'));
   expect(
@@ -431,7 +426,7 @@ function main() {
     const overlap = deprecations.positional.filter((n) => deprecations.routes.includes(n)).length;
     log(
       `manifest: ${routes} scheduled-for-removal routes; guard list: ${positional} positional names ` +
-        `(${overlap} also scheduled); ${deprecations.names.size} names; ${ALIASES.length} alias sites`,
+        `(${overlap} also scheduled); ${deprecations.names.size} names`,
     );
     for (const r of report)
       log(`${r.rel}: ${r.total} tags ${Object.keys(r.byCategory).length ? JSON.stringify(r.byCategory) : ''}`);
