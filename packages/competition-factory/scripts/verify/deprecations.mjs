@@ -244,10 +244,6 @@ declare namespace globalState {
 declare const matchUpActionConstants: {
   readonly SCORE_METHOD: 'x';
 };
-declare function getTournamentInfo(): {
-  tournamentInfo?: string;
-  eventInfo?: undefined;
-};
 type RegistrationEntryFee = { amount: number };
 type EntryFee = RegistrationEntryFee;
 interface MethodSignatures {
@@ -262,7 +258,7 @@ declare const tournamentEngine: FactoryEngineTyped;
 declare const competitionEngine: FactoryEngineTyped;
 declare const tournamentEngineUntyped: FactoryEngine;
 declare const competitionEngineUntyped: FactoryEngine;
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, globalState, matchUpActionConstants, getTournamentInfo, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, globalState, matchUpActionConstants, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
 export type { EntryFee, CallListenerArgs, FactoryEngine, FactoryEngineTyped };
 `;
 

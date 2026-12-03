@@ -72,13 +72,6 @@ export const ALIASES = [
     message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
   },
   {
-    alias: 'eventInfo',
-    container: 'getTournamentInfo',
-    member: 'eventInfo',
-    files: ['root'],
-    message: `Never returned: the events are listed on \`tournamentInfo.eventInfo\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
     alias: 'EntryFee',
     container: 'EntryFee',
     files: ['root'],
