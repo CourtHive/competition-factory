@@ -71,13 +71,6 @@ export const ALIASES = [
     files: ['root'],
     message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
   },
-  ...['PositionActionsArgs', 'MatchUpActionsArgs'].map((container) => ({
-    alias: 'restrictAdHocRoundParticipants',
-    container,
-    member: 'restrictAdHocRoundParticipants',
-    files: ['root'],
-    message: `No effect: a participant already in an AD_HOC round is never offered for it; removed in 8.0.0 (${ANCHORS.aliases})`,
-  })),
   {
     alias: 'eventInfo',
     container: 'getTournamentInfo',

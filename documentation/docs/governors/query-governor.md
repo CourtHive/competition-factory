@@ -2787,7 +2787,6 @@ const {
   structureIsComplete, // boolean; true if structure is ready for positioning
   validActions, // array of possible actions given current matchUpStatus
 } = engine.matchUpActions({
-  restrictAdHocRoundParticipants, // deprecated, no effect - AD_HOC: a participant already in the round is never offered
   sideNumber, // optional - select side to which action should apply; applies to AD_HOC position assignments
   matchUpId, // required - reference to targeted matchUp
   drawId, // optional - not strictly required; method will find matchUp by brute force without it

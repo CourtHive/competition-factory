@@ -57,16 +57,6 @@ export function samples(rootText, deprecations, retained) {
       code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
       flag: 'notices',
     },
-    {
-      group: 'alias',
-      code: 'declare const pa: NonNullable<Parameters<typeof tournamentEngine.positionActions>[0]>; pa.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
-    {
-      group: 'alias',
-      code: 'declare const ma: NonNullable<Parameters<typeof tournamentEngine.matchUpActions>[0]>; ma.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
     { group: 'alias', code: 'tournamentEngine.getTournamentInfo().eventInfo;', flag: 'eventInfo' },
     { group: 'alias', code: 'export type Fee = EntryFee;', flag: 'EntryFee' },
     { group: 'untyped', code: 'tournamentEngineUntyped.getParticipants;', flag: 'tournamentEngineUntyped' },

@@ -843,7 +843,6 @@ const {
   sideNumber, // optional — restrict actions to a specific side (1 or 2)
   participantId, // optional — scope actions to a specific participant
   enforceGender, // optional boolean — enforce gender restrictions for tie matchUp assignments
-  restrictAdHocRoundParticipants, // deprecated, no effect — a participant (or a PAIR sharing one of its individuals) already in the round is never offered
   tournamentParticipants, // optional — pre-fetched participants (optimization)
   inContextDrawMatchUps, // optional — pre-fetched inContext matchUps (optimization)
   matchUpsMap, // optional — pre-fetched matchUps map (optimization)
