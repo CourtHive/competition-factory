@@ -77,6 +77,8 @@ then change the package name.
 
 <!-- include: draws/pending -->
 
+<!-- include: draws/bye-seats -->
+
 <!-- include: draws/records -->
 
 <!-- include: match-ups-and-participants/status -->
