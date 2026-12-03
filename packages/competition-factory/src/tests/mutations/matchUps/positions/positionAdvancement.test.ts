@@ -1,7 +1,7 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -21,7 +21,7 @@ const targetsOf = (args: Parameters<typeof positionTargets>[0]) => {
 it('can direct participants in First Match Consolation (FIRST_MATCH_LOSER_CONSOLATION)', () => {
   const drawSize = 32;
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawDefinition,
     drawSize,
@@ -212,7 +212,7 @@ it('can direct participants in FEED_IN_CHAMPIONSHIP structure', () => {
 
 it('can direct participants in COMPASS', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition() ?? {};
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawType: COMPASS,
     drawDefinition,
     drawSize: 32,

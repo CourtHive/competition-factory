@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -35,7 +36,7 @@ function fixture(setup: Setup) {
       setState: true,
     });
     if (setup !== 'no draw line-ups') {
-      expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     }
     const structures = () => getRecord().events![0].drawDefinitions![0].structures!;
     const previous = matchUpsOf(structures()[0])!.find((m) => m.roundNumber === 1 && m.roundPosition === 3)!;

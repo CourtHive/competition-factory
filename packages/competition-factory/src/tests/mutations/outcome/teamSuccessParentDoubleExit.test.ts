@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawTypes, setupTimedPlayoff, timedScore } from './timedTeamPlayoff';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 
@@ -16,7 +17,7 @@ it('an explicit TEAM double exit withdraws the line-projected winner', () => {
         nonRandom: 1,
         setState: true,
       });
-      expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
       const matches = () => engine.getEvent({ drawId }).drawDefinition!.structures[0].matchUps!;
       const parent = () => matches().find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
       const final = () => matches().find((m) => m.matchUpId === parent().winnerMatchUpId)!;

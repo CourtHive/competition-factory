@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -25,8 +26,7 @@ it('can modify flightNames and drawNames', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });
@@ -76,8 +76,7 @@ it('can modify flightNames when no drawDefinitions generated', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });

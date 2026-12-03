@@ -1,4 +1,5 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -22,10 +23,9 @@ function decideOnSingles({ skipLastDual = false } = {}) {
     drawProfiles: [{ eventType: TEAM_EVENT, tieFormat: resolveTieFormat(DOMINANT_DUO), drawSize: 4 }],
     setState: true,
   });
-  const result = tournamentEngine.generateLineUps({
+  const result = generateAndAttachLineUps(tournamentEngine, {
     scaleAccessor: { scaleType: RANKING, scaleName: 'U18' },
     useDefaultEventRanking: true,
-    attach: true,
     eventId,
     drawId,
   });

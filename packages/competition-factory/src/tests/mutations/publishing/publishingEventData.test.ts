@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -484,8 +485,7 @@ it('can filter out unPublished draws when publishing event', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });

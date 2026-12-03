@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -248,7 +249,7 @@ function prepare(
     nonRandom: 1,
     setState: true,
   });
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toEqual(
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
     true,
   );
   for (const { target, winningSide } of setup) {

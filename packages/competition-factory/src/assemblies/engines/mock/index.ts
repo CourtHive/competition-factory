@@ -10,7 +10,10 @@ import { withCapturedClock } from '@Tools/clock';
 import { setState } from '@Assemblies/engines/parts/stateMethods';
 import { FactoryEngine } from '@Types/factoryTypes';
 import type { completeDrawMatchUps } from '@Generators/simulation/completeDrawMatchUps';
-import type { GenerateTournamentRecordResult } from '@Generators/mocks/generateTournamentRecord';
+import {
+  generateTournamentFixture,
+  type GenerateTournamentRecordResult,
+} from '@Generators/mocks/generateTournamentRecord';
 import type { ModifyTournamentRecordResult } from '@Generators/mocks/modifyTournamentRecord';
 import type { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import type { generateEventWithDraw } from '@Generators/mocks/generateEventWithDraw';
@@ -118,7 +121,8 @@ export const mocksEngine: MocksEngine = (() => {
       // read before invoking: the invocation resets an invocation-scoped devContext
       const rethrow = getDevContext();
       try {
-        const invocationResult = engineInvoke(governor[method], params, unthreadedSource);
+        const fixtureMethod = method === 'generateTournamentRecord' ? generateTournamentFixture : governor[method];
+        const invocationResult = engineInvoke(fixtureMethod, params, unthreadedSource);
         if (!invocationResult?.error && params?.setState && invocationResult?.tournamentRecord) {
           // a refused install is the caller's failure too: the record they asked for is not in state
           const installed = setState(invocationResult.tournamentRecord);

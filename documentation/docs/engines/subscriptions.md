@@ -196,6 +196,16 @@ A subscriber that only needs to know _which_ event or structure changed — cach
 
 `eventId` and `structureId` are populated best-effort rather than being required of every call site. A stored matchUp carries no `structureId` (only an inContext one does), so a notice emitted from a mutation that holds only a `drawDefinition` resolves it from the draw. Likewise a caller that supplies `event` rather than `eventId` still produces a populated `eventId`. Both are also populated for **propagated** matchUps — the downstream matchUps a result advances into — so a subscriber sees the same attribution on the matchUp a winner moves to as on the one that was scored.
 
+For an outcome change on a tournament record, including a propagated result or assignment, all four ids are
+present. A team line names the structure holding its dual, and a round-robin match names its group.
+A draw notice is keyed by draw and carries the structure of its last contributing notice. Use matchUp and
+assignment notices to identify each affected structure when a call crosses a draw link.
+`context` is diagnostic information. Its wording and the writer it names can change between versions.
+
+A subscriber to `UPDATE_INCONTEXT_MATCHUP` receives one fully hydrated matchUp per changed result, built from
+the tournament record at delivery. A result that a call awards or withdraws downstream is included. A position
+change alone sends a matchUp modification and does not request another result hydration.
+
 Notices additionally carry a flattened sanctioning origin — `originOrganisationId`, `originTournamentId`, `originEventId`, `originDrawId` — absent in the ordinary single-sanction case. The most specific grain wins: an origin declared on the draw takes precedence over one declared on the event, so a flight that models a draw but no event still carries attribution.
 
 ## Typed event bus (`engine.on / once / off / waitFor`)

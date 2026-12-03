@@ -1037,8 +1037,6 @@ export type DrawMaticArgs = {
   eventType?: EventTypeUnion;
   salted?: number | boolean;
   participantIds?: string[];
-  /** @deprecated in 8.0.0 drawMatic never writes ratings; store them with `setParticipantScaleItems` (see the 8.0.0 migration guide) */
-  updateParticipantRatings?: boolean;
   dynamicRatings?: boolean;
   convertToELO?: boolean;
   refreshDynamic?: boolean;
@@ -1120,4 +1118,12 @@ export type ScheduledMatchUpArgs = {
   timeStamp?: string;
   schedule?: MatchUpSchedule;
   matchUp?: MatchUp;
+};
+
+/** A prepared doubles pair, including the id used when its generation is replayed. */
+export type GeneratedPair = {
+  participantId: string;
+  individualParticipantIds: string[];
+  participantRole: 'COMPETITOR';
+  participantType: 'PAIR';
 };

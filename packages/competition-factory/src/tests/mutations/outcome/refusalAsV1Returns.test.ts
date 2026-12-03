@@ -1,4 +1,5 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 
@@ -46,9 +47,9 @@ function generate(drawProfile: Record<string, unknown>) {
     nonRandom: 1,
   });
   if (drawProfile.eventType === TEAM)
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
 }
 
 const stored = () => structuredClone(tournamentEngine.getTournament().tournamentRecord);

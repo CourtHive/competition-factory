@@ -1,5 +1,6 @@
 import { getProvider, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 
 import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/producedExitPolicy';
 import { playForward as prepareForward } from '@Tests/testHarness/exitPropagation/driver';
@@ -115,7 +116,7 @@ function fresh(drawProfile = {}, policyDefinitions = {}, nonRandom = 1, hasLineU
   expect(generated.success).toBe(true);
   if (hasLineUps && 'eventType' in drawProfile && drawProfile.eventType === TEAM)
     expect(
-      tournamentEngine.generateLineUps({ drawId: generated.drawIds![0], useDefaultEventRanking: true, attach: true })
+      generateAndAttachLineUps(tournamentEngine, { drawId: generated.drawIds![0], useDefaultEventRanking: true })
         .success,
     ).toBe(true);
   const record = Object.values(getTournamentRecords())[0] as Tournament;
@@ -216,7 +217,7 @@ it('records an unplayed double exit with the reset fixture keys', () => {
   expect(Object.keys(source.score!)).toEqual(['scoreStringSide1', 'scoreStringSide2', 'sets']);
 });
 
-it('includes the unnamed tally modification before its named result', () => {
+it('attributes both the group tally and the result to their tournament', () => {
   const { drawId, matchUps, record } = fresh({ drawSize: 4, drawType: ROUND_ROBIN });
   const observed: string[][] = [];
   const provider = getProvider();
@@ -227,7 +228,7 @@ it('includes the unnamed tally modification before its named result', () => {
     return ids;
   });
   writeNative(drawId, matchUps[0].matchUpId, won());
-  expect(observed.at(-1)).toEqual(['*', record.tournamentId]);
+  expect(observed.at(-1)).toEqual([record.tournamentId]);
 });
 
 it('returns the undecided dual tally with explicit undefined fields', () => {
@@ -351,7 +352,7 @@ it('a plain loser advanced through a BYE preserves an absent winner key', () => 
   expect(Object.hasOwn(landing, 'winningSide')).toBe(false);
 });
 
-it('a dual line-up notice marks its tournament before the unnamed group tally', () => {
+it('the dual line-up and group tally mark their tournament', () => {
   const { drawId, matchUps, record } = fresh({
     drawSize: 4,
     drawType: ROUND_ROBIN,
@@ -368,7 +369,7 @@ it('a dual line-up notice marks its tournament before the unnamed group tally', 
     return ids;
   });
   writeNative(drawId, dual.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
-  expect(observed.at(-1)).toEqual([record.tournamentId, '*']);
+  expect(observed.at(-1)).toEqual([record.tournamentId]);
 });
 
 it('a carry correction preserves raw notice interleaving and the landing reset key order', () => {
@@ -566,7 +567,7 @@ it('repeats the named line-up notice when a manual dual keeps value-equal sides'
   });
   writeNative(drawId, dual.matchUpId, { winningSide: 1 }, { disableAutoCalc: true });
   expect(dual.sides).toEqual(before);
-  expect(observed.at(-1)).toEqual([record.tournamentId, '*']);
+  expect(observed.at(-1)).toEqual([record.tournamentId]);
 });
 
 it('announces its result before withdrawing directed positions', () => {
@@ -977,7 +978,7 @@ it('keeps the format identifier absent when the initial line tally already holds
   expect(Object.hasOwn(dual, 'tieFormatId')).toBe(false);
 });
 
-it('retains the unnamed placement before a later BYE supersedes its notice', () => {
+it('the placement and its superseding BYE both identify the affected tournament', () => {
   const { drawId, record, matchUps } = fresh(
     { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 32 },
     PRODUCED_EXIT_POLICY,
@@ -992,7 +993,7 @@ it('retains the unnamed placement before a later BYE supersedes its notice', () 
     return ids;
   });
   writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
-  expect(observed.at(-1)).toEqual([record.tournamentId, '*']);
+  expect(observed.at(-1)).toEqual([record.tournamentId]);
 });
 
 it('announces the winner withdrawal before resetting the produced relay', () => {

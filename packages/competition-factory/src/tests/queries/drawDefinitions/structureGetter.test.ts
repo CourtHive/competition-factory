@@ -1,6 +1,6 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { feedInChampionship } from '@Tests/mutations/drawDefinitions/primitives/feedIn';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { findStructure, getDrawStructures } from '@Acquire/findStructure';
 import { constantToString } from '@Tools/strings';
 import { expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { ERROR } from '@Constants/resultConstants';
 
 it('can find structures by structureId', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawDefinition,
     drawType: COMPASS,
     drawSize: 32,
@@ -32,7 +32,7 @@ it('can find structures by structureId', () => {
 
 it('can find structures by stage and stageSequence', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     drawType: COMPASS,
     drawDefinition,
     drawSize: 32,

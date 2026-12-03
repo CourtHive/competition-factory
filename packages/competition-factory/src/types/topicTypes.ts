@@ -19,6 +19,8 @@
  */
 
 // constants and types
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { EventData } from '@Types/viewTypes';
 import type {
   DrawDefinition,
   Entry,
@@ -29,7 +31,6 @@ import type {
   PositionAssignment,
   SeedAssignment,
 } from '@Types/tournamentTypes';
-import type { EventData } from '@Types/viewTypes';
 
 // ============================================================================
 // Identity envelope
@@ -82,7 +83,7 @@ export interface AddDrawDefinitionPayload {
   drawDefinition: DrawDefinition;
 }
 
-export interface ModifyDrawDefinitionPayload {
+export interface ModifyDrawDefinitionPayload extends NoticeIdentity {
   tournamentId: string;
   eventId: string;
   drawDefinition: DrawDefinition;
@@ -105,7 +106,7 @@ export interface ModifyMatchUpPayload extends NoticeIdentity {
   matchUp: MatchUp;
   /** `drawDefinition` is optional at the emit site, so this is best-effort. */
   drawId?: string;
-  /** What the mutation passed to describe itself: a label, or a stack of labels. */
+  /** Diagnostic writer information. Route changes by topic and entity identity. */
   context?: unknown;
 }
 
@@ -230,6 +231,7 @@ export interface TopicPayloadMap {
   deletedDrawIds: DeletedDrawIdsPayload;
   addMatchUps: AddMatchUpsPayload;
   modifyMatchUp: ModifyMatchUpPayload;
+  updateInContextMatchUp: NoticeIdentity & { inContextMatchUp: HydratedMatchUp };
   deletedMatchUpIds: DeletedMatchUpIdsPayload;
   addParticipants: AddParticipantsPayload;
   modifyParticipants: ModifyParticipantsPayload;

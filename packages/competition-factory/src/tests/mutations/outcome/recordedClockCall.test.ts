@@ -1,4 +1,5 @@
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
@@ -175,9 +176,9 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   });
   expect(generated.success, JSON.stringify(generated)).toEqual(true);
   if (lineUps)
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', attach: true, useDefaultEventRanking: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   for (const { target, outcome, params } of setup) {
     const result = tournamentEngine.setMatchUpStatus({
       outcome: structuredClone(outcome),

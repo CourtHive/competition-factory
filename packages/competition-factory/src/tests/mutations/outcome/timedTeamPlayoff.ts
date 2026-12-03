@@ -1,5 +1,6 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import mocks from '@Assemblies/engines/mock';
@@ -86,6 +87,6 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
     .map((seat) => seat.participantId)
     .filter(Boolean);
   expect(new Set(occupied).size).toBe(4);
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   return { drawId, matches };
 }

@@ -10,6 +10,10 @@ rules a second implementation has to reproduce: the inputs, every refusal by its
 routes, what a write does, the side effects in order, and the guarantees. Where the engine's
 behaviour is a question rather than a decision it is marked **OPEN**.
 
+For 8.0, the [subscription contract](/docs/engines/subscriptions#the-modify_matchup-envelope) governs notice
+identity and in-context delivery. The writer names, omitted identity fields and callback counts in the historical
+examples below describe the earlier implementation.
+
 First version, 2026-10-01, written from the source and from the golden corpus's measurements. The
 pipeline is 6,548 lines across twelve files; 281 test files touch it; the corpus records 50,559
 `setMatchUpStatus` steps and has observed eighteen distinct refusal codes from it.
