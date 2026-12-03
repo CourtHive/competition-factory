@@ -20,4 +20,4 @@
 
 ### Scored times on automatic results
 
-- Include automatically awarded results when calculating rest from `schedule.scoredTime`. [#PR_NUMBER](https://github.com/CourtHive/competition-factory/pull/PR_NUMBER 'Implementation commit ef8e2220d')
+- Include automatically awarded results when calculating rest from `schedule.scoredTime`. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)
