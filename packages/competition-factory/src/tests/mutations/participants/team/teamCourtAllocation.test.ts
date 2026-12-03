@@ -11,8 +11,6 @@ import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
  * is first-class `schedule.allocatedCourts` with no ALLOCATE_COURTS timeItem mirror.
  * removeMatchUpCourtAssignment previously read + wrote the allocation via timeItems only, so in
  * NATIVE it crashed on `undefined.filter` (courtId path) and never updated the first-class value.
- *
- * See planning/NATIVE_WRITEMODE_COVERAGE.md.
  */
 
 it('allocate + remove team-matchUp courts operates on first-class allocatedCourts', () => {

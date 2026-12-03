@@ -29,6 +29,7 @@
 - Replace the `EntryFee` type alias with `RegistrationEntryFee`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
 - Read `availablePlayoffProfiles` instead of `availablePlayoffRounds` from `getAvailablePlayoffProfiles` called without a `structureId`. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
 - Remove references to `UNSUPPORTED_IN_LEGACY_MODE`; writes are native only, so nothing returns it. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Remove calls to `globalState.writeNativeEnabled` and `globalState.writeLegacyEnabled` and reads of `inspect().schemaWriteMode`; writes are native only. [#6836](https://github.com/CourtHive/competition-factory/pull/6836)
 - Replace `getNotices` with `getPayloads` and `CallListenerArgs.notices` with `payloads`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816) [#6826](https://github.com/CourtHive/competition-factory/pull/6826)
 - Move display settings from `POLICY_TYPE_DISPLAY` or the `display` policy slot to a `DISPLAY` extension on the tournament, event or draw. [#6727](https://github.com/CourtHive/competition-factory/pull/6727)
 - Remove `POLICY_PRINT_DEFAULT` from policy imports and fixture lookups. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)

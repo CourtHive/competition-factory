@@ -315,9 +315,9 @@ accepted-call gates are listed below and in `fieldProjections.ts`'s `PROJECT_DRA
 | Every other stored field, including future fields and other draws              | Sample only; no dedicated semantic gate                                                      |
 
 The full-record check does not cover global or subscriber state.
-Empty/absent normalization also limits accepted-transition differences. Record the revision, settings, mode,
-seed range, replay disposition and projection when reporting a zero. Native-mode evidence does not
-establish LEGACY/BRIDGE behavior. A frozen zero describes those fixtures; new seeds can find failures.
+Empty/absent normalization also limits accepted-transition differences. Record the revision, settings,
+seed range, replay disposition and projection when reporting a zero. The evidence is of native writes,
+the only shape 8.0.0 writes. A frozen zero describes those fixtures; new seeds can find failures.
 
 `DO_UNDO_IDENTITY` compares a projection, and leaves out by design what forward play records in some entry orders and
 not others: arrival entries (F4) and the `{ BYE, BYE }` origin pair (F5), the legacy `matchUpStatusCodes` array, which 8.x

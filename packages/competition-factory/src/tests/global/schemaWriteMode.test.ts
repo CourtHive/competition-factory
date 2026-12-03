@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
+import tournamentEngine from '@Engines/syncEngine';
 import asyncEngine from '@Engines/asyncEngine';
 import {
   getProvider,
-  setMethods,
-  setStateProvider,
-  setSchemaWriteMode,
   getSchemaWriteMode,
-  writeNativeEnabled,
-  writeLegacyEnabled,
+  setMethods,
+  setSchemaWriteMode,
+  setStateProvider,
 } from '@Global/state/globalState';
-import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
-import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
 import { INVALID_VALUES, METHOD_REMOVED } from '@Constants/errorConditionConstants';
+import { BRIDGE, LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
 
 const TALLY_NAME = 'tally';
 const TALLY_VALUE = { wins: 2, losses: 1 };
@@ -33,9 +31,7 @@ it.each([NATIVE, BRIDGE, LEGACY, undefined, 'bogus'])('refuses mode selection wi
   expect(setSchemaWriteMode(mode)).toMatchObject(removed('setSchemaWriteMode'));
   expect(tournamentEngine.getSchemaWriteMode()).toMatchObject(removed('getSchemaWriteMode'));
   expect(getSchemaWriteMode()).toMatchObject(removed('getSchemaWriteMode'));
-  expect(tournamentEngine.inspect().schemaWriteMode).toBe(NATIVE);
-  expect(writeNativeEnabled()).toBe(true);
-  expect(writeLegacyEnabled()).toBe(false);
+  expect(tournamentEngine.inspect()).not.toHaveProperty('schemaWriteMode');
 });
 
 it.each(['schemaWriteMode', 'getSchemaWriteMode'])('refuses named dispatch of %s', (method) => {
@@ -52,7 +48,7 @@ it('refuses mode selection when the provider cannot install local methods', () =
       info: 'provider has no setMethods',
     });
     expect(tournamentEngine.schemaWriteMode(LEGACY)).toMatchObject(removed('schemaWriteMode'));
-    expect(tournamentEngine.inspect().schemaWriteMode).toBe(NATIVE);
+    expect(tournamentEngine.inspect()).not.toHaveProperty('schemaWriteMode');
   } finally {
     setStateProvider(previous);
   }

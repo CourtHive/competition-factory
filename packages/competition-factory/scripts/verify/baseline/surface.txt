@@ -2313,6 +2313,4 @@ waiveComplianceItem
 weekdayConstants
 withdrawApplication
 withdrawParticipantAtDrawPosition
-writeLegacyEnabled
-writeNativeEnabled
 zonedDateTime

@@ -69,7 +69,6 @@ it('can sign participants in and out', () => {
   expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
 
   // CODES 7.0.0 — the history is the first-class `presence` log, not SIGN_IN_STATUS timeItems.
-  // The legacy storage shape is asserted in the legacyMode block below rather than dropped.
   let presence: any = tournamentEngine.getParticipantPresenceHistory({ participantId }).presence;
   expect(presence.length).toEqual(1);
   expect(presence.at(-1).state).toEqual(SIGNED_IN);

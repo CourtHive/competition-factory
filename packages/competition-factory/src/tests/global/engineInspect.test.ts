@@ -10,11 +10,11 @@ import {
 } from '@Global/state/globalState';
 
 // constants
-import { LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
 import { AUDIT, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { LEGACY } from '@Constants/schemaWriteModeConstants';
 
 describe('engine.inspect — live state snapshot', () => {
-  it('reports the factory version + write-mode flags', () => {
+  it('reports the factory version + audit flags', () => {
     tournamentEngine.reset();
     setSaveDrawDeletions(false);
     setAuditAuthorityServer(false);
@@ -22,14 +22,14 @@ describe('engine.inspect — live state snapshot', () => {
     const snap = tournamentEngine.inspect();
     expect(typeof snap.version).toEqual('string');
     expect(snap.version.length).toBeGreaterThan(0);
-    expect(snap.schemaWriteMode).toEqual(NATIVE);
+    expect(snap).not.toHaveProperty('schemaWriteMode');
     expect(snap.saveDrawDeletions).toEqual(false);
     expect(snap.auditAuthorityServer).toEqual(false);
   });
 
-  it('reports native storage after a retired mode is requested', () => {
+  it('reports no write mode after a retired mode is requested', () => {
     expect(setSchemaWriteMode(LEGACY).error.code).toBe('ERR_METHOD_REMOVED');
-    expect(tournamentEngine.inspect().schemaWriteMode).toEqual(NATIVE);
+    expect(tournamentEngine.inspect()).not.toHaveProperty('schemaWriteMode');
   });
 
   it('reports empty loaded state when nothing is set', () => {

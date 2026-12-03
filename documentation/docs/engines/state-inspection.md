@@ -2,14 +2,13 @@
 title: State Inspection (engine.inspect)
 ---
 
-`engine.inspect()` returns a single, typed snapshot of "what's loaded right now": factory version, write-mode flags, tournament IDs in state, lightweight counts of the major collections, active subscription topics, and the current `devContext`. It's intended for `console.log(engine.inspect())` during debugging, paste-into-bug-report scenarios, and devtools panels.
+`engine.inspect()` returns a single, typed snapshot of "what's loaded right now": factory version, audit flags, tournament IDs in state, lightweight counts of the major collections, active subscription topics, and the current `devContext`. It's intended for `console.log(engine.inspect())` during debugging, paste-into-bug-report scenarios, and devtools panels.
 
 ```ts
 const snap = tournamentEngine.inspect();
 console.log(snap);
 // {
 //   version: '5.0.0-alpha.0',
-//   schemaWriteMode: 'NATIVE',
 //   saveDrawDeletions: false,
 //   auditAuthorityServer: false,
 //   loaded: {
@@ -30,7 +29,6 @@ console.log(snap);
 ```ts
 interface EngineInspection {
   version: string;
-  schemaWriteMode: string;
   saveDrawDeletions: boolean;
   auditAuthorityServer: boolean;
   loaded: {

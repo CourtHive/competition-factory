@@ -15,10 +15,10 @@ import { injectDeprecations, loadDeprecations } from './scripts/lib/deprecations
 import { PACKAGE_ROOT, REPO_ROOT } from './scripts/lib/repoRoot.mjs';
 
 // The `@deprecated` tags a consumer's editor shows. `removeComments` strips every doc comment from the bundled
-// declarations, so the tags for the routes leaving the engines at 8.0.0 (transition manifest + positional guard list),
-// and for the long-deprecated aliases are injected here, before the per-format copies below, into
-// every declaration bundle rollup writes. See scripts/lib/deprecations.mjs; `verify:deprecations` counts them in the
-// packed tarball. A plan problem (a scheduled route no governor holds, an alias that moved) fails the build.
+// declarations, so the tags for the routes leaving the engines at 8.0.0 (transition manifest + positional guard list)
+// are injected here, before the per-format copies below, into every declaration bundle rollup writes. See
+// scripts/lib/deprecations.mjs; `verify:deprecations` counts them in the packed tarball. A plan problem (a scheduled
+// route no governor holds) fails the build.
 const deprecations = loadDeprecations({ REPO_ROOT, PACKAGE_ROOT });
 for (const [bundle, file] of [
   ['root', './dist/tods-competition-factory.d.ts'],
