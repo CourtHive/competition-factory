@@ -45,8 +45,8 @@ import {
 // constants and types
 import { DrawDefinition, Event, MatchUp, SideExitProvenance, Structure, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
+import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
