@@ -6,11 +6,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  DRAW_POSITION_ASSIGNED,
-  DRAW_POSITION_OCCUPIED,
-  INVALID_DRAW_POSITION,
-} from '@Constants/errorConditionConstants';
+import { DRAW_POSITION_ASSIGNED, DRAW_POSITION_OCCUPIED } from '@Constants/errorConditionConstants';
 import {
   COMPASS,
   CONSOLATION,
@@ -36,8 +32,10 @@ import {
  *    awarded to its other side, and they are sent across that matchUp's own loser link, where both seats are taken
  *    (`ERR_OCCUPIED_DRAW_POSITION`, 13 calls on COMPASS draws of arm (b): refused after the source was written and its
  *    loser seated);
- *  - A FIRST-MATCH FEED'S: the consolation holds no assignment for the fed position (`ERR_INVALID_DRAW_POSITION`,
- *    arm (b), a consolation stored with some of its positionAssignments missing).
+ *
+ * A first-match feed whose consolation stores no assignment for the fed position (a consolation stored with some of
+ * its positionAssignments missing) was refused here too. A seat its matchUp lists is the structure's own, assignment or
+ * not, so the loser now takes it and the assignment is added.
  *
  * v1 returned each error over a matchUp it had already written (and, for the loser, over the winner it had already
  * placed). v2 planned no refusal: under `v2` the call fell to v1 and wrote the same, and `differential` raised
@@ -131,7 +129,7 @@ function fedSeatUnassigned() {
   const fed = Math.min(...target.drawPositions.filter(Boolean));
   consolation.positionAssignments = consolation.positionAssignments.filter((a) => a.drawPosition !== fed);
   const outcome = { matchUpStatus: COMPLETED, winningSide: 1 };
-  return { tournamentRecord, drawId: drawIds[0], matchUpId: source.matchUpId, outcome, error: INVALID_DRAW_POSITION };
+  return { tournamentRecord, drawId: drawIds[0], matchUpId: source.matchUpId, outcome, fed, consolation };
 }
 
 /** a COMPASS: East's first matchUp unplayed, a West seat free for its loser, and both South seats beyond it taken */
@@ -191,7 +189,6 @@ const SHAPES: [string, () => Shape][] = [
   ['the next matchUp is full and does not hold the winner', winnerSeatHeld],
   ['both seats of the loser link matchUp are taken', loserSeatHeld],
   ['they are taken and the matchUp stores a double exit', loserSeatHeldOverDoubleExit],
-  ['a first-match feed has no assignment for its seat', fedSeatUnassigned],
   ['a carried exit meets taken seats a level on', () => carriedExitSeatHeld()],
   [
     'a result relabelled as an exit, its winner played on, would carry into taken seats',
@@ -208,6 +205,19 @@ describe('outcome pipeline', () => {
     let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
     expect(result.error?.code).toEqual(error.code);
     expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
+  });
+
+  // a seat its matchUp lists is the structure's own, stored assignment or not: the loser takes it and it is assigned
+  it('where a first-match feed has no assignment for its seat, the loser takes that seat', () => {
+    const { tournamentRecord, drawId, matchUpId, outcome, fed, consolation } = fedSeatUnassigned();
+    tournamentEngine.setState(tournamentRecord);
+
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const stored = structureOf(drawDefinition, CONSOLATION);
+    expect(stored.structureId).toEqual(consolation.structureId);
+    const seat = stored.positionAssignments.find((assignment) => assignment.drawPosition === fed);
+    expect(seat?.participantId).toBeDefined();
   });
 
   it('CONTROL: the loser is seated and the call accepted where the seat is free', () => {
