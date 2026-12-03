@@ -1,5 +1,11 @@
 <!-- part: pipeline -->
 
+### Read keyed notices independently of delivery order
+
+Within a subscription topic, index the final payload by entity key. The order of different keys in a batch is
+unspecified (#6809). A repeated outcome that changes nothing sends no notice and advances no stamp.
+See [Reading outcome notices](/docs/engines/subscriptions#reading-outcome-notices) for coalescing and stamp semantics.
+
 ### The outcome pipeline selector is removed
 
 8.0.0 has one outcome pipeline (#6719). v2 has been the default since 7.44.0; `v1` and `differential` stay selectable to the
