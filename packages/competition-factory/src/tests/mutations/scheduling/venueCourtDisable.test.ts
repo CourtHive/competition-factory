@@ -5,8 +5,6 @@ import { expect, it } from 'vitest';
 /**
  * The disabled flag is written first-class, `venue.disabled` / `court.disabled`, with no `DISABLED`
  * extension mirror.
- *
- * See planning/NATIVE_WRITEMODE_COVERAGE.md.
  */
 
 it('disable/enable venues writes first-class venue.disabled (no DISABLED extension)', () => {

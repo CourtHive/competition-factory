@@ -6,8 +6,6 @@ import { expect, it } from 'vitest';
 /**
  * The first-class storage contract every write follows: schedule data lands on `matchUp.schedule.*`
  * with NO `SCHEDULE.*` timeItem mirror.
- *
- * See planning/NATIVE_WRITEMODE_COVERAGE.md.
  */
 
 const scheduleTimeItemTypes = (matchUp: any) =>
