@@ -180,7 +180,7 @@ such a drawPosition was already refused.
 belongs to a structure when the structure holds a position assignment for it, or one of its matchUps lists it. A
 drawPosition listed by a matchUp whose assignment is missing still takes a BYE, and the assignment is added, as before.
 
-_Shipped in #PR_NUMBER._
+_Shipped in [#6811](https://github.com/CourtHive/competition-factory/pull/6811)._
 
 <!-- part: records -->
 
