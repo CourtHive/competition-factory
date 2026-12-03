@@ -24,6 +24,7 @@ import { unique } from '@Tools/arrays';
 import { TEAM } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
+  INVALID_VALUES,
   MISSING_DRAW_DEFINITION,
   MISSING_PARTICIPANT_IDS,
   MISSING_STRUCTURE,
@@ -50,8 +51,6 @@ export type DrawMaticRatings = Record<string, number | ScaleItem>;
 
 type GenerateDrawMaticRoundArgs = {
   adHocRatings?: DrawMaticRatings;
-  /** @deprecated in 8.0.0 drawMatic never writes ratings; store them with `setParticipantScaleItems` (see the 8.0.0 migration guide) */
-  updateParticipantRatings?: boolean;
   ignoreLastRoundNumber?: boolean;
   restrictEntryStatus?: boolean;
   iterationMatchUps?: MatchUp[];
@@ -81,6 +80,8 @@ type GenerateDrawMaticRoundArgs = {
 };
 
 export type DrawMaticRoundResult = {
+  /** Persistable dynamic ratings for this round. Competition form values are only used for pairing. */
+  ratingChanges?: Record<string, ScaleItem>;
   modifiedScaleValues?: DrawMaticRatings;
   participantIdPairings?: { participantIds: string[]; value: number }[];
   sourceRatingType?: string;
@@ -97,6 +98,26 @@ export type DrawMaticRoundResult = {
 };
 
 export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): ResultType & DrawMaticRoundResult {
+  return drawMaticRound(params);
+}
+
+export function retiredRatingOption(params: object) {
+  if (Object.hasOwn(params, 'updateParticipantRatings')) {
+    return {
+      error: INVALID_VALUES,
+      info: 'updateParticipantRatings was retired. Store ratingChanges with addDynamicRatings',
+    };
+  }
+  return undefined;
+}
+
+/** The multi-round generator carries its private calculation forward without writing the tournament. */
+export function drawMaticRound(
+  params: GenerateDrawMaticRoundArgs,
+  priorRatings?: Readonly<Record<string, ScaleItem>>,
+): ResultType & DrawMaticRoundResult {
+  const refusal = retiredRatingOption(params);
+  if (refusal) return refusal;
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return storedRefusal;
@@ -104,14 +125,11 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
     encounterValue = ENCOUNTER_VALUE,
     sameTeamValue = SAME_TEAM_VALUE,
     maxIterations = MAX_ITERATIONS,
-    updateParticipantRatings,
     generateMatchUps = true,
     ignoreLastRoundNumber,
     iterationMatchUps, // necessary when called iteratively and matchUps are not yet added to structure
     tournamentRecord,
     dynamicRatings,
-    convertToELO,
-    refreshDynamic,
     participantIds,
     drawDefinition,
     roundNumber,
@@ -128,7 +146,7 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!params.structure && !structureId) return { error: STRUCTURE_NOT_FOUND };
   const structure = params.structure ?? findStructure({ drawDefinition, structureId }).structure;
-  if (!isObject(structure)) return { error: MISSING_STRUCTURE };
+  if (!structure || !isObject(structure)) return { error: MISSING_STRUCTURE };
 
   if (!participantIds?.length) return { error: MISSING_PARTICIPANT_IDS };
 
@@ -137,7 +155,8 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
   const { encounters } = getEncounters({ matchUps: consideredMatchUps });
 
   const tournamentParticipants = tournamentRecord?.participants ?? [];
-  let modifiedScaleValues: DrawMaticRatings = {};
+  let modifiedScaleValues: DrawMaticRatings = Object.create(null);
+  let ratingChanges: Record<string, ScaleItem> | undefined;
   let sourceRatingType: string | undefined;
 
   // Competition policy overrides legacy dynamicRatings
@@ -157,27 +176,13 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
       modifiedScaleValues[pid] = pState.dynamicFormRating;
     }
   } else if (dynamicRatings) {
-    const roundNumbers = unique(matchUpsOf(structure)?.map(({ roundNumber }) => roundNumber) ?? []) as number[];
-    const lastRoundNumber = Math.max(...roundNumbers, 0);
-    if (lastRoundNumber) {
-      // generate dynamic ratings from results of prior round matchUps
-      const matchUpIds = matchUpsOf(structure)
-        ?.filter(({ roundNumber }) => roundNumber === lastRoundNumber)
-        .map(({ matchUpId }) => matchUpId);
-      const result = generateDynamicRatings({
-        ratingType: scaleName ?? event?.category?.ratingType,
-        updateParticipantRatings,
-        tournamentRecord,
-        asDynamic: true,
-        convertToELO,
-        refreshDynamic,
-        drawDefinition,
-        matchUpIds,
-      });
-      if (result.error) return result;
-
-      if (result.modifiedScaleValues) modifiedScaleValues = result.modifiedScaleValues;
-      if (result.sourceRatingType) sourceRatingType = result.sourceRatingType;
+    const result = priorRoundRatings(params, structure, priorRatings);
+    if (result?.error) return result;
+    sourceRatingType = result?.sourceRatingType;
+    const ratings = result?.modifiedScaleValues;
+    if (ratings && Object.keys(ratings).length) {
+      ratingChanges = ratings;
+      modifiedScaleValues = ratings;
     }
   }
 
@@ -251,6 +256,7 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
   return {
     roundNumber: generatedRoundNumber,
     participantIdPairings,
+    ...(ratingChanges && { ratingChanges }),
     modifiedScaleValues,
     sourceRatingType,
     candidatesCount,
@@ -261,6 +267,31 @@ export function generateDrawMaticRound(params: GenerateDrawMaticRoundArgs): Resu
     maxDelta,
     maxDiff,
   };
+}
+
+function priorRoundRatings(
+  params: GenerateDrawMaticRoundArgs,
+  structure: Structure,
+  priorRatings?: Readonly<Record<string, ScaleItem>>,
+) {
+  const matchUps = matchUpsOf(structure) ?? [];
+  const lastRoundNumber = Math.max(...(unique(matchUps.map(({ roundNumber }) => roundNumber)) as number[]), 0);
+  if (!lastRoundNumber) return;
+  const matchUpIds = matchUps
+    .filter(({ roundNumber }) => roundNumber === lastRoundNumber)
+    .map(({ matchUpId }) => matchUpId);
+  return generateDynamicRatings(
+    {
+      ratingType: params.scaleName ?? params.event?.category?.ratingType,
+      tournamentRecord: params.tournamentRecord,
+      drawDefinition: params.drawDefinition,
+      convertToELO: params.convertToELO,
+      refreshDynamic: params.refreshDynamic,
+      asDynamic: true,
+      matchUpIds,
+    },
+    priorRatings,
+  );
 }
 
 function getValueObjects({ encounters, tournamentParticipants, encounterValue, sameTeamValue }) {

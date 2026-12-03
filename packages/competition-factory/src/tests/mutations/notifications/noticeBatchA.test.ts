@@ -296,18 +296,19 @@ describe('TEAM draws', () => {
     return { drawId, scaleAccessor: { scaleName: categoryName, scaleType: RANKING, sortOrder: ASC } };
   }
 
-  test('generateLineUps announces the draw only when it attaches the lineUps', () => {
+  test('attaching generated line-ups announces the whole draw once', () => {
     const { drawId, scaleAccessor } = teamDraw();
 
     const generated = capture(() => tournamentEngine.generateLineUps({ drawId, scaleAccessor, singlesOnly: true }));
     expect(generated.result.success).toEqual(true);
     expect(generated.of(MODIFY_DRAW_DEFINITION)).toEqual([]);
 
-    const attached = capture(() =>
-      tournamentEngine.generateLineUps({ drawId, scaleAccessor, singlesOnly: true, attach: true }),
-    );
+    const { lineUps, participantsToAdd } = generated.result;
+    const args = { drawId, lineUps, participantsToAdd };
+    const attached = capture(() => tournamentEngine.attachGeneratedLineUps(args));
     expect(attached.result.success).toEqual(true);
     expect(drawIdsOf(attached.of(MODIFY_DRAW_DEFINITION))).toEqual([drawId]);
+    expect(capture(() => tournamentEngine.attachGeneratedLineUps(args)).total).toEqual(0);
   });
 
   test('disableTieAutoCalc announces the matchUp, and nothing when it is already disabled', () => {

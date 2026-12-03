@@ -1,4 +1,5 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -20,7 +21,7 @@ function fixture(creditByCall: boolean, explicitLineUp: boolean) {
       setState: true,
       nonRandom: 1,
     });
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(
       true,
     );
     const current = () => Object.values(getTournamentRecords())[0] as Tournament;

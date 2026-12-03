@@ -1,12 +1,13 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
+import { addDynamicRatings } from '@Mutate/participants/scaleItems/addDynamicRatings';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { completeDrawMatchUps } from '@Generators/simulation/completeDrawMatchUps';
 import { getQualifyingEntryPlan } from '@Helpers/entries/getQualifyingEntryPlan';
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { resolveCompletionOptions } from './resolveCompletionOptions';
-import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { addEventTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { applyOutcomes } from '@Mutate/simulation/applyOutcomes';
 import { getParticipantId } from '@Functions/global/extractors';
@@ -51,9 +52,9 @@ import { ALTERNATE } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
+import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nameMocks } from './nameMocks';
-import type { ResultType } from '@Types/factoryTypes';
 
 /** A TEAM draw's team size, and the individuals it needs, by gender (written into `gendersCount`). */
 function teamParticipantsShape({
@@ -515,7 +516,6 @@ function processIterativeAdHoc({
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
       eventType: drawProfile.drawMatic?.eventType ?? drawProfile.matchUpType,
-      updateParticipantRatings: !!scaleName,
       dynamicRatings: !!scaleName,
       generateMatchUps: true,
       tournamentRecord,
@@ -526,6 +526,15 @@ function processIterativeAdHoc({
       event,
     });
     if (drawMaticResult.error) return drawMaticResult;
+    for (const { ratingChanges } of drawMaticResult.roundResults ?? []) {
+      if (!ratingChanges) continue;
+      const applied = addDynamicRatings({
+        tournamentRecord,
+        modifiedScaleValues: ratingChanges,
+        removePriorValues: true,
+      });
+      if (applied.error) return applied;
+    }
 
     if (drawMaticResult.matchUps?.length) {
       const addResult = addAdHocMatchUpsRecorded({

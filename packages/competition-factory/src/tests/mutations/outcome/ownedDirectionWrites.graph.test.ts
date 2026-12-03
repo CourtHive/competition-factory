@@ -1,5 +1,6 @@
 import { getProvider, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 
 import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/producedExitPolicy';
 import { playForward as prepareForward } from '@Tests/testHarness/exitPropagation/driver';
@@ -115,7 +116,7 @@ function fresh(drawProfile = {}, policyDefinitions = {}, nonRandom = 1, hasLineU
   expect(generated.success).toBe(true);
   if (hasLineUps && 'eventType' in drawProfile && drawProfile.eventType === TEAM)
     expect(
-      tournamentEngine.generateLineUps({ drawId: generated.drawIds![0], useDefaultEventRanking: true, attach: true })
+      generateAndAttachLineUps(tournamentEngine, { drawId: generated.drawIds![0], useDefaultEventRanking: true })
         .success,
     ).toBe(true);
   const record = Object.values(getTournamentRecords())[0] as Tournament;

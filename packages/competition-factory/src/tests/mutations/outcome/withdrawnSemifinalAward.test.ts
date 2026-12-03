@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import type { MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
@@ -39,7 +40,7 @@ function setup(scoredLine: boolean) {
     nonRandom: 326,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const [paired, source, opposite, , semi, other, final] = matches();
   const set = (...args: Parameters<typeof outcome>) =>
     expect(engine.setMatchUpStatus(outcome(...args)).success).toBe(true);

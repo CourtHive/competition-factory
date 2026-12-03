@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { addNotice, deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -182,7 +183,7 @@ function walkoverDualLine() {
     setState: true,
   });
   expect(
-    tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd', eventId }).success,
+    generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd', eventId }).success,
   ).toEqual(true);
   const duals = (stage: string, roundNumber: number) =>
     matchUps().filter((m) => m.matchUpType === TEAM_MATCHUP && m.stage === stage && m.roundNumber === roundNumber);

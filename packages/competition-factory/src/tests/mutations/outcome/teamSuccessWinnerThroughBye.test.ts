@@ -1,4 +1,5 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -21,7 +22,7 @@ it.each([true, false])('reassigns a winner passing through a BYE with a draw lin
     nonRandom: 1,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId: 'd', useDefaultEventRanking: true, attach: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId: 'd', useDefaultEventRanking: true }).success).toBe(true);
   const current = () => Object.values(getTournamentRecords())[0] as Tournament;
   const stored = structuredClone(current());
   const draw = stored.events![0].drawDefinitions![0];

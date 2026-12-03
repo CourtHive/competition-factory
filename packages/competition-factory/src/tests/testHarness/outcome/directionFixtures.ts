@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -6223,9 +6224,9 @@ export function prepareUnreachedWinner(
   });
   if (policyDefinitions) tournamentEngine.attachPolicies({ policyDefinitions });
   if (team)
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   expect(
     tournamentEngine.setMatchUpStatus({
       drawId: 'd',
@@ -6472,9 +6473,9 @@ export function prepareTeamAwardNotice(recipe: TeamAwardNoticeCase) {
     setState: true,
   });
   if (recipe.lineUps)
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   for (const step of recipe.setup)
     expect(
       tournamentEngine.setMatchUpStatus({
@@ -6701,9 +6702,9 @@ export function prepareHeldCarryCorrection(
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (profile.eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const matches = () =>
     (tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps ?? []).filter(
       (matchUp: HydratedMatchUp) =>
@@ -6823,9 +6824,9 @@ export function assignmentViewFixture(drawType: string, eventType: string, polic
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const seen = new Set<string>();
   const sources = tournamentEngine
     .allDrawMatchUps({ drawId: 'd', inContext: true })
@@ -6892,9 +6893,9 @@ export function prepareNamedByeAdvance(
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const ready = () =>
     tournamentEngine
       .allDrawMatchUps({ drawId: 'd', inContext: true })
@@ -7050,9 +7051,9 @@ export function prepareC26Seat(recipe: C26SeatRecipe) {
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const all = directionMatchUps;
   const ready = all().filter(
     (m: HydratedMatchUp) =>
@@ -7281,9 +7282,9 @@ export function prepareC26EarlierBye(eventType: string, carrierStatus: string, r
     setState: true,
   });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', useDefaultEventRanking: true, attach: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   const originId = findTarget(R1(eventType === 'SINGLES' ? 3 : 2, 'Main'));
   expect(
     tournamentEngine.setMatchUpStatus({

@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -32,7 +33,7 @@ function prepare() {
       nonRandom: 187,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const dual = (name: string, round: number, position: number) =>
       engine
         .allDrawMatchUps({ drawId, inContext: true })

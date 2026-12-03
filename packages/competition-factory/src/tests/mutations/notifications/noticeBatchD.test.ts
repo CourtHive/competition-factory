@@ -1,3 +1,4 @@
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -290,14 +291,30 @@ describe('draw generation', () => {
     });
     tournamentEngine.setState(tournamentRecord);
 
-    const copy = capture(() =>
-      tournamentEngine.generateDrawTypeAndModifyDrawDefinition({ modifyOriginal: false, drawSize: 32, drawId }),
-    );
+    const copy = capture(() => tournamentEngine.generateDrawTypeAndModifyDrawDefinition({ drawSize: 32, drawId }));
     expect(copy.result.success).toEqual(true);
+    for (const modifyOriginal of [false, true]) {
+      expect(
+        tournamentEngine.generateDrawTypeAndModifyDrawDefinition({ drawSize: 32, drawId, modifyOriginal }).error,
+      ).toEqual(INVALID_VALUES);
+    }
     expect(copy.total).toEqual(0);
 
+    const fresh = tournamentEngine.generateDrawTypeAndModifyDrawDefinition({ drawSize: 16, drawId });
+    const apply = (preview) =>
+      tournamentEngine.applyGeneratedDrawTopology({
+        drawId,
+        links: preview.links,
+        structures: preview.structures,
+        baseTopology: preview.baseTopology,
+      });
     const modified = capture(() =>
-      tournamentEngine.generateDrawTypeAndModifyDrawDefinition({ modifyOriginal: true, drawSize: 32, drawId }),
+      tournamentEngine.applyGeneratedDrawTopology({
+        drawId,
+        links: copy.result.links,
+        structures: copy.result.structures,
+        baseTopology: copy.result.baseTopology,
+      }),
     );
     expect(modified.result.success).toEqual(true);
     const main = tournamentEngine
@@ -307,6 +324,12 @@ describe('draw generation', () => {
     const addedIds = modified.of(ADD_MATCHUPS).flatMap(({ matchUps }) => matchUps.map((m: any) => m.matchUpId));
     expect(addedIds.sort(byString)).toEqual(main.matchUps.map((m: any) => m.matchUpId).sort(byString));
     expect(drawIdsOf(modified.of(MODIFY_DRAW_DEFINITION))).toEqual([drawId]);
+    const repeated = capture(() => apply(copy.result));
+    expect(repeated.result.success).toBe(true);
+    expect(repeated.total).toEqual(0);
+    const stale = capture(() => apply(fresh));
+    expect(stale.result.error).toEqual(INVALID_VALUES);
+    expect(stale.total).toEqual(0);
   });
 });
 

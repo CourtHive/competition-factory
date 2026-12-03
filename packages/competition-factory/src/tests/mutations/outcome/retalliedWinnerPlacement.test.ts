@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat as namedTieFormat } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -27,7 +28,7 @@ for (const prior of [
       nonRandom: 1,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const [semi, other] = matches();
     const [fresh, ...singles] = semi.tieMatchUps!;
     const award = (matchUpId: string, matchUpStatus: MatchUpStatusUnion, winningSide?: number) =>

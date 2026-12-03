@@ -1,3 +1,4 @@
+import { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 /**
  * Statement-coverage gap tests — batch 3
  * Targets ~229 uncovered statements across 20 files to push past 95%.
@@ -846,7 +847,7 @@ describe('generateLineUps paths', () => {
     expect(Object.keys(result.lineUps!).length).toBeGreaterThan(0);
   });
 
-  it('exercises lineUp generation with attach option', () => {
+  it('stores generated line-ups on the draw', () => {
     const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT }],
     });
@@ -858,9 +859,17 @@ describe('generateLineUps paths', () => {
       drawDefinition,
       event,
       scaleAccessor: { scaleType: RANKING },
-      attach: true,
     });
     expect(result.success).toBe(true);
+    expect(
+      attachGeneratedLineUps({
+        tournamentRecord,
+        event,
+        drawDefinition,
+        lineUps: result.lineUps!,
+        participantsToAdd: result.participantsToAdd!,
+      }).success,
+    ).toBe(true);
     // lineUps is first-class in NATIVE, a legacy extension in LEGACY
     const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: 'lineUps' });
     expect(lineUps).toBeDefined();
