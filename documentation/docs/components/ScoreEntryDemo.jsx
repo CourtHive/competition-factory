@@ -14,9 +14,8 @@ const DEFAULT_FORMAT = 'SET3-S:6/TB7';
  * shows the outcome the dialog reports through `onSubmit`. Nothing here builds or edits that outcome:
  * it is the object a host hands to `tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome })`.
  *
- * The reason codes offered for a status come from the USTA scoring policy, the same vocabulary a tournament gets by
- * attaching it. The site builds against tods-competition-factory 7.50.0, which still holds it as
- * `fixtures.policies.POLICY_SCORING_USTA`; from 8.0 it is the catalogue's `TEMPLATE_SCORING_USTA`.
+ * The reason codes offered for a status come from the USTA scoring template, the same vocabulary a tournament gets by
+ * attaching it: `TEMPLATE_SCORING_USTA` from `@courthive/competition-catalogue`.
  */
 export default function ScoreEntryDemo() {
   const libraryRef = useRef(null);
@@ -28,11 +27,15 @@ export default function ScoreEntryDemo() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([import('courthive-components'), import('tods-competition-factory')])
-      .then(([components, factory]) => {
+    Promise.all([
+      import('courthive-components'),
+      import('competition-factory'),
+      import('@courthive/competition-catalogue'),
+    ])
+      .then(([components, factory, catalogue]) => {
         if (!active) return;
-        const { fixtures, policyConstants } = factory;
-        const scoringPolicy = fixtures.policies.POLICY_SCORING_USTA[policyConstants.POLICY_TYPE_SCORING];
+        const { POLICY_TYPE_SCORING } = factory.policyConstants;
+        const scoringPolicy = catalogue.TEMPLATE_SCORING_USTA[POLICY_TYPE_SCORING];
         libraryRef.current = {
           openScoreEntryDialog: components.openScoreEntryDialog,
           statusCodeGroups: scoringPolicy.matchUpStatusCodes,
