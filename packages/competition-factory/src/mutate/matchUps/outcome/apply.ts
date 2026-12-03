@@ -14,6 +14,7 @@ import {
   modifyMatchUpNotice,
   modifyDrawNotice,
   modifyPositionAssignmentsNotice,
+  recordAssignmentNotice,
 } from '@Mutate/notifications/drawNotifications';
 
 // constants and types
@@ -342,6 +343,7 @@ function announceRecorded(ops: OutcomeOp[], args: BuildViewArgs, stored: Map<str
         entity = drawDefinition;
         structureId ??= resolveStructureId(drawDefinition, args.request?.matchUpId);
       } else {
+        recordAssignmentNotice(drawDefinition, key);
         const { structure } = findStructure({ drawDefinition, structureId: key });
         entity = getPositionAssignments({ structure }).positionAssignments;
         structureId = key;
