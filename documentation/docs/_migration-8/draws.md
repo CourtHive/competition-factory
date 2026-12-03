@@ -51,17 +51,7 @@
 
 ### BYEs on a drawPosition the structure does not have
 
-Before 8.0.0, `assignDrawPositionBye`, and `assignDrawPosition` with `bye: true`, accepted any drawPosition. Given one
-the structure does not have, they added a position assignment for it and returned success. For example, a COMPASS
-draw's Southwest structure of two positions accepted a BYE on drawPosition 4, and was left with three assignments.
-`assignDrawPositionBye` also accepted drawPosition `0`. A participant, qualifier, alternate or lucky loser placed on
-such a drawPosition was already refused.
-
-8.0.0 refuses the BYE with `INVALID_DRAW_POSITION` (`ERR_INVALID_DRAW_POSITION`) and writes nothing. A drawPosition
-belongs to a structure when the structure holds a position assignment for it, or one of its matchUps lists it. A
-drawPosition listed by a matchUp whose assignment is missing still takes a BYE, and the assignment is added, as before.
-
-_Shipped in #6811._
+- Handle `INVALID_DRAW_POSITION` from `assignDrawPositionBye`, and from `assignDrawPosition` with `bye: true`, for a drawPosition the structure does not have (including `0`); 8.0.0 writes nothing where 7.x added a stray assignment. A drawPosition one of the structure's matchUps lists still takes a BYE. [#6811](https://github.com/CourtHive/competition-factory/pull/6811)
 
 <!-- part: records -->
 
