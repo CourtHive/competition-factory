@@ -44,7 +44,7 @@ Common seams:
 
 - **Import / ingestion paths** — a legacy export, a federation feed, a backup restore. Run migration before handing the record to the engine.
 - **Storage upgrade scripts** — walk the historical record store once, write back the migrated shape.
-- **Mode transitions** — if a server flips `schemaWriteMode` from `legacy` to `native`, migrate previously-saved records before the new mode reads them.
+- **Records saved under the retired write modes** — 8.0.0 writes only the native shape. Records a 7.x server saved in `legacy` or `bridge` mode are still read, and a value moves to its native home when it is next written; migrate them to move every value at once.
 
 ## What it promotes
 
@@ -95,10 +95,10 @@ type MigrateTournamentRecordArgs = {
 };
 ```
 
-| Value            | Behavior                                                                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `true` (default) | After promoting an entry, the legacy extension / timeItem is **removed**, so the promoted entries no longer have a legacy copy.                                                                                                              |
-| `false`          | Promoted values are copied to their new home; legacy entries are kept. Useful when you want to migrate readers but defer dropping the legacy envelope (e.g., to keep an in-flight `schemaWriteMode: 'bridge'` deployment safe to roll back). |
+| Value            | Behavior                                                                                                                                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true` (default) | After promoting an entry, the legacy extension / timeItem is **removed**, so the promoted entries no longer have a legacy copy.                                                                                                               |
+| `false`          | Promoted values are copied to their new home; legacy entries are kept. Useful when you want to migrate readers but defer dropping the legacy envelope (e.g., while a 7.x deployment that reads the extensions still shares the record store). |
 
 Existing first-class values are never overwritten — the helper only fills `element[attribute] === undefined`. Running migration twice is a no-op on the second pass.
 
@@ -144,7 +144,7 @@ The walker is defensive: missing intermediate collections (`events`, `extensions
 ## See also
 
 - The [4.x to 5.0.0 migration guide](../migration-5.0.0) — full context on the CODES schema initiative and the typed engine default.
-- [`schemaWriteMode`](../migration-5.0.0#engine-write-mode-flags) — the engine flag this helper coordinates with.
-- [`getTally`](./get-tally.md) — example of a mode-agnostic reader that works against both pre- and post-migration shapes.
+- The [8.0.0 migration guide](../migration-8.0.0) — 8.0.0 writes only the native shape; records written in the retired `legacy` and `bridge` modes are still read.
+- [`getTally`](./get-tally.md) — example of a shape-agnostic reader that works against both pre- and post-migration shapes.
 
-Current accepted mode names and read precedence are listed in the [shared write-mode reference](./get-tally.md#supported-write-mode-names).
+The stored shapes and their read precedence are listed in the [stored-shape reference](./get-tally.md#stored-shapes).
