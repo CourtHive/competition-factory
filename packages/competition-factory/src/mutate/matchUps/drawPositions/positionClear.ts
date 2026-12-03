@@ -6,13 +6,13 @@ import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureD
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { bringCarryHome, carriedEntryAt } from '@Mutate/matchUps/drawPositions/carryHome';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { awardStands } from '@Mutate/matchUps/drawPositions/awardStands';
-import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
-import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
+import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -958,19 +958,16 @@ function updateMatchUpStatusAfterRemoval({
    */
   const exitsRetained =
     retained && withoutWinnersOrigins({ provenance: retained, matchUp: targetMatchUp, structureId, drawDefinition });
-  const rederived = !matchUpContainsBye && exitsRetained ? deriveExitStateFromProvenance(exitsRetained) : undefined;
+  const rederived =
+    !matchUpContainsBye && exitsRetained
+      ? deriveExitStateFromProvenance(
+          exitsRetained,
+          seatedIn({ positionAssignments, drawDefinition, structureId, matchUp: targetMatchUp }),
+        )
+      : undefined;
   if (rederived) {
     targetMatchUp.matchUpStatus = rederived.matchUpStatus;
-    targetMatchUp.winningSide = awardStands({
-      rederived,
-      retained: currentSideReceipts(targetMatchUp, view, drawDefinition),
-      positionAssignments,
-      targetMatchUp,
-      drawDefinition,
-      structureId,
-    })
-      ? rederived.winningSide
-      : undefined;
+    targetMatchUp.winningSide = rederived.winningSide;
   } else if (!matchUpContainsBye && retained) {
     // Undecided, so no origin stands on it either; a winner's origin rides only on a matchUp that is an exit or a
     // BYE (ORIGIN_ON_UNDECIDED_MATCHUP). `removeDoubleExit`'s withdrawal clears it the same way.

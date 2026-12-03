@@ -172,14 +172,14 @@ const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:T10P' });
 A non-aggregate exactly format is decided on sets won, but only once all N sets are recorded:
 
 - Reaching `setsToWin` before the last set is a lead, not a win. Five sets to side 1 in
-  `SET9X-S:T10` names no winner while four remain to play (since 7.6.0).
+  `SET9X-S:T10` names no winner while four remain to play.
 - Once every set is played, the side with more sets wins, however many it took: a 3-0 sweep of
   `SET3X-S:T10` is a win. A level count (2-2 in `SET4X-S:T10`) names no winner, so a score that names
-  one is refused (since 7.5.0).
-- No set beyond N is recorded; a score with an extra set is refused (since 7.5.0).
+  one is refused.
+- No set beyond N is recorded; a score with an extra set is refused.
 
 An aggregate exactly format (`XA`) may record one set more than N: a level total goes to a
-sudden-death decider (`-F:`), which is set N + 1 and not one of the N sets (since 7.5.0).
+sudden-death decider (`-F:`), which is set N + 1 and not one of the N sets.
 
 ## Input Levels
 
@@ -269,6 +269,6 @@ score validation is disabled. A tied result uses `COMPLETED` without `winningSid
 Live completion fires `onMatchTie` for a tie and `onMatchComplete` for a winner.
 Individual standings and separate deciding-phase records are subsequent work.
 
-## Later 7.x adoption
+## Exact contracts
 
-See the [7.16.0 adoption notes](../whats-new-7.0.0.md#adoption-notes-7160) for input levels, validation errors, replay/configuration, service metadata, substitution results and refreshed tallies. These changes shipped in 7.16.0.
+The [scoring API](./scoring-engine-api.md) and [event handlers](./event-handlers.md) pages give the exact contracts for input levels, validation errors, replay and configuration, service metadata, substitution results and refreshed tallies.

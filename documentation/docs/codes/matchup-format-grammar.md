@@ -11,7 +11,7 @@ writing codes; where the two differ, this page is the rule.
 
 The [overtime and extra-time extension](./overtime/index.md) has its own short pages for repeated overtime,
 exact extra-time halves, finite ceilings, golden goals, silver goals and shootout handoffs. Overtime codes the scoring
-engine scores are valid for tournament use in Factory releases after 7.29.0 (§ 9).
+engine scores are valid for tournament use (§ 9).
 
 First version, 2026-10-25, written from the parser's rules (`parse` refuses what `isValid` refuses, since 2026-10-02;
 the refusals for new use, since 2026-10-18), the existing tests (`parseIsStrict.test.ts`, `matchUpFormatCode.test.ts`,
@@ -199,7 +199,7 @@ since 2026-10-18 and 2026-11-03):
 2. **An aggregate of standard sets.** With `A`, a standard `-S:` segment, or a standard `-F:` segment when the code
    has no `X` (with `X` the final segment is the decider, set N + 1, which is not summed): `SET3A-S:6/TB7` and
    `SET3A-S:T10-F:6` are refused; `SET3XA-S:T10-F:6` is valid.
-3. **An even implicit best-of count** (since 7.28.0). Best of N needs an odd N: `SET2-S:6/TB7`, `SET6-S:6/TB7` and
+3. **An even implicit best-of count**. Best of N needs an odd N: `SET2-S:6/TB7`, `SET6-S:6/TB7` and
    `SET2-S:6/TB7-F:TB10` are refused. Use `X` for exactly N segments (`SET2X-S:6/TB7` may finish level), `A` for
    aggregate scoring, or `SET3-S:6/TB7-F:TB10` for two sets plus a deciding match tiebreak.
    `validateMatchUpFormat` returns the explanation.

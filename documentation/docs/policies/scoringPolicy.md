@@ -558,7 +558,7 @@ const propagationPolicy = {
 // 5. Without propagation: Manual repositioning required
 
 // WARNING: Can cause unexpected changes in large structures
-// Recommended: Keep false for manual control. Since 7.5.0 a `false` in the policy also overrides
+// Recommended: Keep false for manual control. A `false` in the policy also overrides
 // a per-call `allowChangePropagation: true`; leave the key out to let each call decide.
 ```
 

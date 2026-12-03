@@ -57,11 +57,14 @@ function signatures(drawType: string, drawSize: number, steps: Step[], drawId: s
   return Object.fromEntries(signature);
 }
 
-it('a seat advanced by a produced exit survives the removal of whoever later sat in it', () => {
+it('a pending produced exit survives the removal of whoever later sat opposite it, and resolves on arrival', () => {
   // NOT a re-score: the matchUp being corrected never holds a double exit. Score it, clear it, and
   // the draw must be where it was.
   for (const drawType of [FIRST_ROUND_LOSER_CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION]) {
     const untouched = signatures(drawType, 8, [at('Main', 1, asDouble)], 'untouched');
+    const pendingAt = 'Consolation|1|1';
+    // the next matchUp the pending exit's winner would reach: past the BYE in FIRST_MATCH_LOSER_CONSOLATION
+    const onward = drawType === FIRST_ROUND_LOSER_CONSOLATION ? 'Consolation|2|1' : 'Consolation|3|1';
     const scoredAndCleared = signatures(
       drawType,
       8,
@@ -69,11 +72,16 @@ it('a seat advanced by a produced exit survives the removal of whoever later sat
       'scored-and-cleared',
     );
 
-    // CONTROL: the advancement under test exists — the produced exit advanced the seat beside it
-    expect(untouched['Consolation|2|1'], `${drawType}: the pending winner's seat advanced`).toMatch(/dp=(BYE\.)?\d+/);
-    expect(untouched['Consolation|1|1']).toMatch(/^WALKOVER ws=2 /);
+    // CONTROL: the produced exit is pending — its status and origin, no winner, and no seat advanced ahead of its arrival
+    expect(untouched[pendingAt]).toMatch(/^WALKOVER ws=- dp=\d\.\d prov=1:DOUBLE_WALKOVER->WALKOVER$/);
+    expect(untouched[onward], `${drawType}: nobody advances from the pending exit`).toMatch(/^TO_BE_PLAYED ws=- dp=- /);
 
     expect(scoredAndCleared, `${drawType}: a cleared result leaves no trace`).toEqual(untouched);
+
+    // the awaited participant arrives (a played result in Main|1|2): the exit is decided for them, and they advance
+    const resolved = signatures(drawType, 8, [at('Main', 1, asDouble), at('Main', 2, { winningSide: 1 })], 'resolved');
+    expect(resolved[pendingAt]).toMatch(/^WALKOVER ws=2 dp=\d\.\d prov=1:DOUBLE_WALKOVER->WALKOVER$/);
+    expect(resolved[onward], `${drawType}: the arrival advanced`).toMatch(/^TO_BE_PLAYED ws=- dp=(BYE\.)?\d+ /);
   }
 });
 
@@ -138,14 +146,36 @@ it('a convergence serves its own loser link once, the same draw on either route'
   );
 
   // CONTROL: the convergence is in West, and South is what its loser link feeds. Under the policy off its loser seat
-  // shows the walkover it produced, not the BYE its first exit left there; that walkover
-  // awaits whoever West|1|2 sends, and goes no further
+  // shows the walkover it produced, not the BYE its first exit left there; that walkover is pending — no winner while
+  // it awaits whoever West|1|2 sends — and goes no further
   expect(direct['West|1|1']).toMatch(/^DOUBLE_WALKOVER /);
-  expect(direct['South|1|1']).toEqual('WALKOVER ws=2 dp=1.2 prov=1:DOUBLE_WALKOVER->WALKOVER');
+  expect(direct['South|1|1']).toEqual('WALKOVER ws=- dp=1.2 prov=1:DOUBLE_WALKOVER->WALKOVER');
 
-  // South|2|1 side 1 is the seat the winner of South|1|1 arrives into: nobody delivered an exit there
-  expect(rescored['South|2|1']).toMatch(/^TO_BE_PLAYED .*prov=-$/);
+  // South|2|1 side 1 is the seat the winner of South|1|1 arrives into: nobody delivered an exit there, nor advanced
+  expect(rescored['South|2|1']).toEqual('TO_BE_PLAYED ws=- dp=- prov=-');
   expect(rescored).toEqual(direct);
+
+  // the awaited participant arrives (West|1|2's loser): South|1|1 is decided for them, and they advance into South|2|1
+  const arrival = [
+    at('East', 3, { winningSide: 1 }),
+    at('East', 4, { winningSide: 1 }),
+    at('West', 2, { winningSide: 1 }),
+  ];
+  const directResolved = signatures(
+    COMPASS,
+    16,
+    [at('East', 1, asDouble), at('East', 2, asDouble), ...arrival],
+    'direct-resolved',
+  );
+  const rescoredResolved = signatures(
+    COMPASS,
+    16,
+    [at('East', 2, asSingle), at('East', 1, asDouble), at('East', 2, asDouble), ...arrival],
+    'rescored-resolved',
+  );
+  expect(directResolved['South|1|1']).toEqual('WALKOVER ws=2 dp=1.2 prov=1:DOUBLE_WALKOVER->WALKOVER');
+  expect(directResolved['South|2|1']).toEqual('TO_BE_PLAYED ws=- dp=2 prov=-');
+  expect(rescoredResolved).toEqual(directResolved);
 });
 
 it('a pending exit is awarded when its opponent arrives, to the side that arrived', () => {

@@ -6,39 +6,29 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { OLYMPIC } from '@Constants/drawDefinitionConstants';
 
 /**
- * AN EXIT ARRIVING AT A SEAT ALREADY DECIDED FOR IT IS CARRIED PAST (census F2, group 2).
+ * AN EXIT INTO A SEAT STILL AWAITING ITS PARTICIPANT WAITS FOR THE ARRIVAL (census F2, group 2).
  *
  * OLYMPIC 16/16, `allowChangePropagation`, census seed 20496362. Italo walks over in `East|1|7` and carries the
- * walkover into `West|1|4`, which is decided for the seat still awaiting its second participant (RULE 2). His loss
- * there sends him on to `South|1|2`, where Uhura is awarded his walkover, and Uhura then beats Nicole in `South|2|1`:
- * a result somebody recorded.
+ * walkover into `West|1|4`, whose other seat awaits the loser of `East|1|8`. The exit is pending: `West|1|4` holds a
+ * WALKOVER with no winningSide, nobody advances to `West|2|2`, and Italo is not yet sent on to `South|1|2`.
  *
- * Then America walks over in `East|1|8` and arrives at `West|1|4` carrying a walkover of her own. RULE 4 would
- * converge the two into a double exit, taking back the award below and the result recorded on from it, so it was
- * refused, after the draw had been written (`ERR_INCOMPATIBLE_MATCHUP_STATUS`). The rule: a participant carrying an
- * exit into an exit that was awaiting the second participant is carried past. America takes the seat that was awaiting
- * her, advances, and carries her walkover on from `West|2|2`; `West|1|4` and the South results stand.
+ * When the awaited participant arrives the exit resolves. America, losing `East|1|8` as played, takes the seat, is
+ * awarded Italo's walkover and advances to `West|2|2`; Italo goes on over the loser link to `South|1|2`, where Uhura is
+ * awarded his walkover, and Uhura then beats Nicole in `South|2|1`. If America instead arrives carrying a walkover of
+ * her own, the two converge into a DOUBLE_WALKOVER (RULE 4): Nikola is awarded the produced walkover in `West|2|2`, and
+ * `South|1|2` is owed a BYE.
  *
- * Behind it, the rule that a correction keeps the kind a recorded result fixed (`correctionKindChange`) missed that
- * recorded result. Relabelling `East|1|7`'s walkover as a played win withdraws Italo's carry, which takes back Uhura's
- * award, and Uhura was left in the recorded `South|2|1` over an undecided `South|1|2`. The result recorded by the
- * winner of the loser's carried award, one structure on, blocks a change of kind exactly as one recorded where the
- * loser stands does: refused, over an untouched draw.
+ * A correction keeps the kind a recorded result fixed (`correctionKindChange`). Once Uhura has played on from the
+ * award, relabelling `East|1|7`'s walkover as a played win would take back that award and leave Uhura in the recorded
+ * `South|2|1` over an undecided `South|1|2`: refused, over an untouched draw.
  *
- * And the carry past comes back with its origin. Re-entering America's `East|1|8` walkover as a played loss withdraws
- * her carry, and it was written where she carried it, in `West|2|2`, not in `West|1|4`, which she passed. Looked for
- * only in the earliest matchUp holding her, it was never withdrawn: `West|2|2` stayed a WALKOVER for Nikola, who stood
- * on in `West|3|1`, though America no longer walked over anything. The corrected draw is now the one the played loss
- * entered first leaves (`carriedPastStanding`).
- *
- * Falsified: without `carryPastDecidedMatchUp` the walkover is refused after writing; without `carryPlayedOn` the
- * relabel is accepted and leaves Uhura advanced from an undecided matchUp; without `carriedPastStanding` the carry
- * stays in `West|2|2`.
+ * And the convergence comes apart with its origin. Re-entering America's `East|1|8` walkover as a played loss dissolves
+ * the double walkover: the corrected draw is the one the played loss entered first leaves.
  */
 const key = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 const CONFIG = { drawType: OLYMPIC, propagateExitStatus: true, participantsCount: 16, drawSize: 16, seed: 20496362 };
@@ -55,7 +45,6 @@ const SETUP: Step[] = [
   ['East|1|3', { winningSide: 2 }],
   ['West|1|2', { matchUpStatus: WALKOVER, winningSide: 2 }],
   ['West|1|3', { winningSide: 2 }],
-  ['South|2|1', { winningSide: 2 }],
 ];
 
 const at = (drawId: string, coordinates: string) =>
@@ -85,33 +74,66 @@ const participantIds = (matchUp: any) => (matchUp.sides ?? []).map((side: any) =
 const consistent = (drawId: string) =>
   expect(getDrawInconsistencies({ drawDefinition: getDrawDefinition(drawId) }).inconsistencies ?? []).toEqual([]);
 
-it('a walkover arriving at a seat its matchUp was already decided for is carried past', () => {
-  play('carried');
-  const america = at('carried', 'East|1|8').sides.find((side: any) => side.sideNumber === 2).participantId;
-  const southFinal = at('carried', 'South|2|1');
-  expect(southFinal.matchUpStatus).toEqual(COMPLETED);
+const participantIn = (matchUp: any, sideNumber: number) =>
+  matchUp.sides.find((side: any) => side.sideNumber === sideNumber)?.participantId;
 
-  expect(apply('carried', ['East|1|8', { matchUpStatus: WALKOVER, winningSide: 1 }]).error).toBeUndefined();
+it('an exit into a seat awaiting its participant is pending until the arrival, which it is decided for', () => {
+  play('arrival');
+  const italo = participantIn(at('arrival', 'East|1|7'), 2);
+  const america = participantIn(at('arrival', 'East|1|8'), 2);
 
-  const decided = at('carried', 'West|1|4');
+  const pending = at('arrival', 'West|1|4');
+  expect(pending.matchUpStatus).toEqual(WALKOVER);
+  expect(pending.winningSide).toBeUndefined();
+  expect(participantIds(pending)).toEqual([italo]);
+  expect(participantIds(at('arrival', 'West|2|2'))).not.toContain(italo);
+  expect(participantIds(at('arrival', 'South|1|2'))).not.toContain(italo);
+  consistent('arrival');
+
+  expect(apply('arrival', ['East|1|8', { winningSide: 1 }]).error).toBeUndefined();
+
+  const decided = at('arrival', 'West|1|4');
   expect(decided.matchUpStatus).toEqual(WALKOVER);
-  expect(decided.sides.find((side: any) => side.sideNumber === decided.winningSide)?.participantId).toEqual(america);
-  expect(participantIds(at('carried', 'West|2|2'))).toContain(america);
-  expect(at('carried', 'South|2|1')).toMatchObject({ matchUpStatus: COMPLETED, winningSide: southFinal.winningSide });
-  consistent('carried');
+  expect(participantIn(decided, decided.winningSide)).toEqual(america);
+  expect(participantIds(at('arrival', 'West|2|2'))).toContain(america);
+  const carried = at('arrival', 'South|1|2');
+  expect(carried.matchUpStatus).toEqual(WALKOVER);
+  expect(participantIds(carried)).toContain(italo);
+  expect(participantIn(carried, carried.winningSide)).not.toEqual(italo);
+  consistent('arrival');
+});
+
+it('an arrival carrying a walkover of its own converges with the pending exit into a double walkover', () => {
+  play('converged');
+  const nikola = participantIn(at('converged', 'West|1|3'), 2);
+
+  expect(apply('converged', ['East|1|8', { matchUpStatus: WALKOVER, winningSide: 1 }]).error).toBeUndefined();
+
+  const converged = at('converged', 'West|1|4');
+  expect(converged.matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(converged.winningSide).toBeUndefined();
+  const produced = at('converged', 'West|2|2');
+  expect(produced.matchUpStatus).toEqual(WALKOVER);
+  expect(participantIn(produced, produced.winningSide)).toEqual(nikola);
+  expect(at('converged', 'South|1|2').matchUpStatus).toEqual(BYE);
+  consistent('converged');
 });
 
 it('a relabel that would take back an award whose winner played on is refused over an untouched draw', () => {
   play('relabel');
+  expect(apply('relabel', ['East|1|8', { winningSide: 1 }]).error).toBeUndefined();
+  expect(apply('relabel', ['South|2|1', { winningSide: 2 }]).error).toBeUndefined();
+  expect(at('relabel', 'South|2|1').matchUpStatus).toEqual(COMPLETED);
+
   const refused = apply('relabel', ['East|1|7', { winningSide: 1 }]);
   expect(refused.error).toEqual(CANNOT_CHANGE_OUTCOME);
   expect(refused.mutated).toEqual(false);
   consistent('relabel');
 });
 
-it('a carry past a decided seat is withdrawn where it was written when its origin is played', () => {
+it('a convergence is dissolved when its arrival is re-entered as played, leaving the draw the played loss enters', () => {
   const summary = (drawId: string) =>
-    ['West|1|4', 'West|2|2', 'West|3|1'].map((coordinates) => {
+    ['West|1|4', 'West|2|2', 'West|3|1', 'South|1|2'].map((coordinates) => {
       const matchUp = at(drawId, coordinates);
       return [matchUp.matchUpStatus, matchUp.winningSide, participantIds(matchUp)];
     });
@@ -122,7 +144,7 @@ it('a carry past a decided seat is withdrawn where it was written when its origi
 
   play('withdrawn');
   expect(apply('withdrawn', ['East|1|8', { matchUpStatus: WALKOVER, winningSide: 1 }]).error).toBeUndefined();
-  expect(at('withdrawn', 'West|2|2').matchUpStatus).toEqual(WALKOVER);
+  expect(at('withdrawn', 'West|1|4').matchUpStatus).toEqual(DOUBLE_WALKOVER);
   const relabelled = apply('withdrawn', ['East|1|8', { winningSide: 1 }]);
   expect(relabelled.error).toBeUndefined();
 

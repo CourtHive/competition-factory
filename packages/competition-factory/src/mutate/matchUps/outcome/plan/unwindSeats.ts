@@ -235,24 +235,25 @@ export type UnwindRelay = { sourceId: string; cleared: Set<string>; reset: Set<s
  * A participant's carried exit standing beside the BYE in the structure's last round (S7): the one provenance entry, on
  * the side opposite the BYE's, a carried exit a participant brought (not a double exit's produced one), the matchUp a
  * BYE with no winner, score or codes, and no next matchUp (the carrier passed nothing on). Once the BYE goes, v1
- * re-derives the matchUp to that exit, awarded to the side without it, as `updateMatchUpStatusAfterRemoval` does;
+ * re-derives the matchUp to that exit, pending over the seat the BYE leaves, as `updateMatchUpStatusAfterRemoval` does;
  * a BYE matchUp with a next matchUp sent the carrier on, and taking them back is v1's. Returns the re-derived state.
  */
 function carriedBesideBye(
   byeMatchUp: HydratedMatchUp,
   drawPosition: number,
-): { matchUpStatus: MatchUpStatusUnion; winningSide: 1 | 2 } | undefined {
+): { matchUpStatus: MatchUpStatusUnion } | undefined {
   return byeMatchUp.winnerMatchUpId ? undefined : carriedOpposite(byeMatchUp, drawPosition);
 }
 
 /**
  * A participant's carried exit on the side opposite `drawPosition` in a BYE matchUp holding nothing else of a result
- * (`carriedBesideBye`, `carrierSentOn`): the exit's status, and the side holding `drawPosition`, which wins it
+ * (`carriedBesideBye`, `carrierSentOn`): the exit's status, which waits, pending, on the side holding `drawPosition` for
+ * whoever arrives there
  */
 function carriedOpposite(
   byeMatchUp: HydratedMatchUp,
   drawPosition: number,
-): { matchUpStatus: MatchUpStatusUnion; winningSide: 1 | 2 } | undefined {
+): { matchUpStatus: MatchUpStatusUnion } | undefined {
   if (byeMatchUp.matchUpStatus !== BYE || byeMatchUp.winningSide) return undefined;
   if (!scoreless(byeMatchUp) || holdsReasons(byeMatchUp)) return undefined;
   const byeSide = byeMatchUp.sides?.find((side) => side.drawPosition === drawPosition)?.sideNumber;
@@ -262,7 +263,8 @@ function carriedOpposite(
   if (!kept || more.length || Number(kept[0]) !== 3 - byeSide) return undefined;
   const matchUpStatus = carriedExitStatus(kept[1]);
   if (!matchUpStatus || isDoubleExit(kept[1]?.previousMatchUpStatus)) return undefined;
-  return { matchUpStatus, winningSide: byeSide };
+  // the seat the BYE leaves is empty: the carry waits there, pending, for whoever arrives
+  return { matchUpStatus };
 }
 
 /**
@@ -315,6 +317,7 @@ function carrierSentOn(
   }
   const carrierSide = at ? sideOfCarrier(at) : undefined;
   if (!at || (carrierSide !== 1 && carrierSide !== 2) || !carries(at)) return undefined;
+  // a landing pending over an empty seat is v1's: this program takes back an award the carry made there
   if (at.matchUpStatus !== rederived.matchUpStatus || at.winningSide !== 3 - carrierSide) return undefined;
   const awardee = at.sides?.find((candidate) => candidate.sideNumber !== carrierSide);
   if (awardee?.bye) return undefined;
@@ -345,7 +348,7 @@ function carrierSentOn(
 }
 
 type CarrierSentOn = {
-  rederived: { matchUpStatus: MatchUpStatusUnion; winningSide: 1 | 2 };
+  rederived: { matchUpStatus: MatchUpStatusUnion };
   carrier: number;
   relays: HydratedMatchUp[];
   landing: HydratedMatchUp;
@@ -711,7 +714,6 @@ function occupiedFinalRelaySeatOps(
       op: 'setMatchUpResult',
       matchUpId: next.matchUpId,
       matchUpStatus: carried,
-      winningSide: (3 - side) as 1 | 2,
       resetsScore: true,
       score: blankScore(),
       stampsScoredTime: false,

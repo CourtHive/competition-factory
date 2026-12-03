@@ -155,9 +155,33 @@ it('delivers the winner through two independently produced walkovers', () => {
   }
   expect(at(record, 'Main', 4, 1).drawPositions).toEqual([7]);
 });
-it('distinguishes two occurrences of the same COMPASS call by the reservation on its footprint', () => {
+// Two occurrences of the same public call. With `East|1|13` entered first a propagated BYE stands on the footprint and
+// the call is recorded. Without it the call was planned natively while `East|1|2`'s walkover stood awarded to the empty
+// seat of `West|2|1` and its carrier had already gone on to `Southwest|2|1`. A winner is set only where a seat is held,
+// so that walkover now waits, pending, with its carrier still in `West|2|1`: the arrival decides it and sends the
+// carrier on over `West|2|1`'s loser link, an onward carry v2 does not plan, so this occurrence is recorded too.
+it('records both occurrences of the same COMPASS call, the second because its arrival decides a pending exit', () => {
   compare(compassArrival(true), false);
-  compare(compassArrival(false), true);
+  const call = compassArrival(false);
+  const receiver = at(call.prepared, 'West', 2, 1);
+  expect(receiver).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [2] });
+  expect(receiver.winningSide).toBeUndefined();
+  const structures = call.prepared.events![0].drawDefinitions![0].structures!;
+  const west = structures.find((s) => s.structureName === 'West')!;
+  const carrier = positionAssignmentsOf(west)!.find((a) => a.drawPosition === 2)!.participantId;
+  expect(carrier).toBeDefined();
+  const southwest = structures.find((s) => s.structureName === 'Southwest')!;
+  expect(positionAssignmentsOf(southwest)!.some((a) => a.participantId === carrier)).toBe(false);
+
+  const { record } = compare(call, false);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [2, 3] });
+  expect(at(record, 'West', 3, 1).drawPositions).toContain(3);
+  const landing = at(record, 'Southwest', 2, 1);
+  expect(landing.matchUpStatus).toBe(WALKOVER);
+  expect(landing.winningSide).toBeUndefined();
+  const landed = record.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Southwest')!;
+  const seat = positionAssignmentsOf(landed)!.find((a) => a.participantId === carrier)!;
+  expect(landing.drawPositions).toContain(seat.drawPosition);
 });
 
 it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
@@ -240,12 +264,28 @@ it('keeps a terminal awarded exit recorded when neither stored sides nor an onwa
   expect(at(record, 'Consolation', 3, 1)).toMatchObject({ winningSide: 2, drawPositions: terminal.drawPositions });
 });
 
+// The carried walkover waits, pending, on the protected receiver: side 1 is still empty, so no winner is set. The
+// `Main|2|1` result seats its loser there, and that arrival decides the walkover for them.
 it('plans a CURTIS arrival on its protected receiver natively, with no positional codes to create', () => {
   const call = curtisAward();
   const receiver = at(call.prepared, 'Consolation 1', 2, 4);
-  expect(receiver).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1, drawPositions: [4, 11] });
+  expect(receiver).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [4, 11] });
+  expect(receiver.winningSide).toBeUndefined();
   const { record } = compare(call, true);
   const after = at(record, 'Consolation 1', 2, 4);
+  expect(after).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1, drawPositions: [4, 11] });
+  const consolation = record.events![0].drawDefinitions![0].structures!.find(
+    (s) => s.structureName === 'Consolation 1',
+  )!;
+  const arrived = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 4)!.participantId;
+  const decider = at(record, 'Main', 2, 1);
+  const deciderLoser = positionAssignmentsOf(
+    record.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Main')!,
+  )!.find(
+    (a) => a.drawPosition === decider.drawPositions!.find((_, index) => index + 1 !== decider.winningSide),
+  )!.participantId;
+  expect(arrived).toBeDefined();
+  expect(arrived).toBe(deciderLoser);
   expect(Object.hasOwn(after, 'matchUpStatusCodes')).toBe(false);
   expect(after.sideExitProvenance).toStrictEqual(receiver.sideExitProvenance);
 });

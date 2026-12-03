@@ -419,7 +419,10 @@ export function assignDrawPositionBye({
         event,
       });
   });
-  matchUp && setMatchUpStatusBYE({ preserveScheduling, tournamentRecord, drawDefinition, matchUp, event });
+  if (matchUp) {
+    setMatchUpStatusBYE({ preserveScheduling, tournamentRecord, drawDefinition, matchUp, event });
+    withdrawArrivalLeftOnward({ inContextDrawMatchUps, tournamentRecord, drawDefinition, matchUpsMap, matchUp, event });
+  }
 
   correctResultsAwardedToTheBye({
     inContextDrawMatchUps,
@@ -732,6 +735,52 @@ export function withdrawArrivalsByResult(matchUp: MatchUp): void {
   const kept = { ...provenance };
   for (const key of arrivals) delete kept[key];
   setSideExitProvenance({ matchUp, provenance: kept });
+}
+
+/**
+ * A matchUp that becomes a BYE sends its other position on through the BYE, and a BYE records no arrival by result: the
+ * arrival its earlier result left in its winner target goes too. Left there, it named a BYE matchUp with no winner
+ * (census hunt COMPASS 32/25 105740: `Southwest|1|2`'s walkover winner had gone on into `Southwest|2|1`; the
+ * walkover's loser seat then became a BYE when the exit that sent its carrier converged, and `Southwest|2|1` still
+ * recorded the walkover win). Only arrivals by result from this matchUp are taken; a carried exit naming it stays.
+ */
+function withdrawArrivalLeftOnward({
+  inContextDrawMatchUps,
+  tournamentRecord,
+  drawDefinition,
+  matchUpsMap,
+  matchUp,
+  event,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  matchUp: MatchUp;
+  event?: Event;
+}): void {
+  const winnerMatchUpId = inContextDrawMatchUps?.find(
+    (candidate) => candidate.matchUpId === matchUp.matchUpId,
+  )?.winnerMatchUpId;
+  const target =
+    winnerMatchUpId && matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === winnerMatchUpId);
+  const provenance = target ? target.sideExitProvenance : undefined;
+  if (!target || !provenance) return;
+  const stale = Object.keys(provenance).filter(
+    (key) => provenance[key]?.sourceMatchUpId === matchUp.matchUpId && arrivedByResult(provenance[key]),
+  );
+  if (!stale.length) return;
+  const kept = { ...provenance };
+  for (const key of stale) delete kept[key];
+  setSideExitProvenance({ matchUp: target, provenance: kept });
+  modifyMatchUpNotice({
+    tournamentId: tournamentRecord?.tournamentId,
+    context: 'withdrawArrivalLeftOnward',
+    eventId: event?.eventId,
+    matchUp: target,
+    drawDefinition,
+    event,
+  });
 }
 
 type SetMatchUpStatusByeArgs = {
@@ -1061,11 +1110,6 @@ function stampCarriedExitOnArrival({
   const replacesStanding =
     noContextWinnerMatchUp.matchUpStatus === BYE || isDoubleExit(noContextWinnerMatchUp.matchUpStatus);
   if (!isExit(noContextWinnerMatchUp.matchUpStatus) && !replacesStanding) return false;
-  // A single exit already awarded to the seat this carrier arrives on awaited exactly this arrival: the carrier brings
-  // an exit of their own, and two exits meeting converge (RULE 4), as when the carrier's exit was recorded first. Taken
-  // as the award, the carry went unrecorded and the carrier won on the exit they brought (census A1 wave 3 G5, COMPASS
-  // 32/27 21028022: `South|3|1`; `aCarrierArrivingAtTheSeatAnExitAwaitsConverges`). Returned, so the caller converges.
-  const awardedToArrival = !ontoExitingSide && !replacesStanding && !!noContextWinnerMatchUp.winningSide;
   const isFeeder = (candidate: {
     roundNumber?: number;
     roundPosition?: number;
@@ -1125,7 +1169,6 @@ function stampCarriedExitOnArrival({
       ? 3 - arrivalSide
       : arrivalSide);
   const standingReceipts = currentSideReceipts(noContextWinnerMatchUp, winnerMatchUp, drawDefinition);
-  if (awardedToArrival && !awardAwaitsCarrier(noContextWinnerMatchUp, standingReceipts, recordSide)) return false;
   if (ontoExitingSide || replacesStanding) {
     if (ontoExitingSide && recordSide === noContextWinnerMatchUp.winningSide) return false;
     const standing = standingReceipts?.[recordSide as 1 | 2];
@@ -1189,17 +1232,7 @@ function stampCarriedExitOnArrival({
       matchUpsMap,
       structureId,
     });
-  return awardedToArrival;
-}
-
-/** the single exit standing opposite `recordSide` is awarded to it: the seat the carrier arrives on */
-function awardAwaitsCarrier(
-  matchUp: MatchUp,
-  provenance: SideExitProvenance | undefined,
-  recordSide?: number,
-): boolean {
-  if (!recordSide || recordSide !== matchUp.winningSide) return false;
-  return !!carriedExitStatus(provenance?.[3 - recordSide]);
+  return false;
 }
 
 /**
@@ -1227,8 +1260,8 @@ function supersedesDissolvedProducedExit({
 /**
  * A pending produced exit's reservation goes with it (exit propagation, "A pending exit's reservation goes with it").
  * The produced exit advanced the empty seat opposite it a round on, held for the arrival it awaited. A carrier passing
- * a BYE replaces that exit with their own when its double exit has dissolved, and their exit is awarded to the seat
- * nobody has reached: an award to an empty seat advances nobody, so the reservation is released, as it is when the
+ * a BYE replaces that exit with their own when its double exit has dissolved, and their exit waits, pending, for the seat
+ * nobody has reached: a pending exit advances nobody, so the reservation is released, as it is when the
  * produced exit is withdrawn (census run 18, COMPASS 32/30, 20715025: `South|1|3`'s convergence produced into
  * `South|2|2` and reserved its dp 7 in `South|3|1`; `East|1|9`'s double walkover dissolved it, the defaulted carrier
  * came through `South|1|3`'s BYE, and dp 7 stood in `South|3|1`, where the carrier later met it as a BYE —
@@ -1674,8 +1707,9 @@ function assignByeToLoserTarget({
  * its own walkover (DE window 9303412).
  *
  *  - nobody arrives (a reservation): the exit stays pending and records the position;
- *  - the exiting side's own participant arrives: it stays pending, awarded to the side still to
- *    arrive — the `progressExitStatus` RULE 2 shape, so that arrival resolves it the ordinary way;
+ *  - the exiting side's own participant arrives: it stays pending, with no winner, until the side
+ *    still to arrive is held; that arrival resolves it the ordinary way (a winner is set only where a
+ *    seat is held: census COMPASS 32/27 21047075, `Southwest|2|1` awarded to its empty side 2);
  *  - a participant arrives on the other side: they take it and advance.
  */
 function arrivalIntoProvenanceOnlyExit({
@@ -1723,7 +1757,6 @@ function arrivalIntoProvenanceOnlyExit({
   }
 
   matchUp.drawPositions = normalizeDrawPositions(positional);
-  if (holdsParticipant) matchUp.winningSide = side === 1 ? 2 : 1;
   modifyMatchUpNotice({
     tournamentId: context.tournamentRecord?.tournamentId,
     eventId: context.event?.eventId,
@@ -1875,7 +1908,7 @@ function standingExitStatus({
 }) {
   const standingExit = deriveExitStateFromProvenance(provenance);
   if (!standingExit) return undefined;
-  if (!standingExit.winningSide) return standingExit.matchUpStatus;
+  if (!standingExit.exitingSide) return standingExit.matchUpStatus;
   return advancesNobody ? standingExit.matchUpStatus : undefined;
 }
 
@@ -1912,12 +1945,13 @@ function arrivalOppositePendingExit({
   if (!assignment?.participantId || drawPositionIsBye || pairedDrawPositionIsBye) return undefined;
   if (!isExit(matchUp.matchUpStatus) || matchUp.winningSide) return undefined;
   const standingExit = deriveExitStateFromProvenance(currentSideReceipts(matchUp, winnerMatchUp, drawDefinition));
-  if (!standingExit?.winningSide) return undefined;
+  if (!standingExit?.exitingSide) return undefined;
+  const awaitedSide = 3 - standingExit.exitingSide;
   // the exit is recorded on the side its position held BEFORE this arrival; with both positions present the sides
   // re-sort (`draw-positions.md` rule 3), so the exiting POSITION is compared, never a side number across the two frames
   const structureId = winnerMatchUp?.structureId;
   const exitPosition = getSideDrawPosition({
-    sideNumber: 3 - standingExit.winningSide,
+    sideNumber: standingExit.exitingSide,
     drawDefinition,
     structureId,
     matchUp,
@@ -1930,6 +1964,6 @@ function arrivalOppositePendingExit({
     structureId,
   });
   // an exit whose side holds no position yet: the arrival takes it only from the other bracket side
-  if (!exitPosition && side !== standingExit.winningSide) return undefined;
+  if (!exitPosition && side !== awaitedSide) return undefined;
   return side;
 }

@@ -25,6 +25,7 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
  */
 
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
+import { isPropagatedExit as sharedIsPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { removeSubsequentRoundsParticipant } from '@Mutate/matchUps/drawPositions/removeSubsequentRoundsParticipant';
 import { rekeySideFacts, setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
@@ -34,7 +35,6 @@ import { structureAssignedDrawPositions, getPositionAssignments } from '@Query/d
 import { getPairedPreviousMatchUpIsDoubleExit } from '@Query/matchUps/getPairedPreviousMatchUpIsDoubleExit';
 import { getUpdatedDrawPositions } from '@Mutate/drawDefinitions/matchUpGovernor/getUpdatedDrawPositions';
 import { firstRoundFeedersWon as indexedFirstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
-import { isPropagatedExit as sharedIsPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
@@ -341,13 +341,14 @@ export function assignMatchUpDrawPosition({
    * stall in the matrix that carried a single exit status.
    */
   // A correction can replace the team at a seat that has already played this dual. A director's
-  // recorded award stays with its seat. Only an actual pending exit is resolved on arrival.
+  // recorded award stays with its seat, whether it was decided at once or waited for the seat opposite to be filled
+  // (`isRecordedHere`). Only an actual pending exit is resolved on arrival.
   const replacesTeamAtRecordedExit =
     matchUp?.matchUpType === TEAM &&
     !!matchUp.winningSide &&
     !!previousSideParticipantId &&
     inContextMatchUp?.sides?.filter((side) => side.participantId).length === 2 &&
-    !sharedIsPropagatedExit({ matchUp });
+    (!sharedIsPropagatedExit({ matchUp }) || isRecordedHere(matchUp));
   const resolvesPendingExit =
     !positionAdded && participantArrivesAtExit && slotFilledByParticipant && !replacesTeamAtRecordedExit;
 
