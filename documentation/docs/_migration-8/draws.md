@@ -166,6 +166,22 @@ structure. Any other hand-placed BYE is closed before play: a reset keeps it and
 
 A client should present `reservedFor` as "this seat is reserved for the loser of …", and not offer to clear anything.
 
+<!-- part: bye-seats -->
+
+### BYEs on a drawPosition the structure does not have
+
+Before 8.0.0, `assignDrawPositionBye`, and `assignDrawPosition` with `bye: true`, accepted any drawPosition. Given one
+the structure does not have, they added a position assignment for it and returned success. For example, a COMPASS
+draw's Southwest structure of two positions accepted a BYE on drawPosition 4, and was left with three assignments.
+`assignDrawPositionBye` also accepted drawPosition `0`. A participant, qualifier, alternate or lucky loser placed on
+such a drawPosition was already refused.
+
+8.0.0 refuses the BYE with `INVALID_DRAW_POSITION` (`ERR_INVALID_DRAW_POSITION`) and writes nothing. A drawPosition
+belongs to a structure when the structure holds a position assignment for it, or one of its matchUps lists it. A
+drawPosition listed by a matchUp whose assignment is missing still takes a BYE, and the assignment is added, as before.
+
+_Shipped in #PR_NUMBER._
+
 <!-- part: records -->
 
 ### Records written before 8.0.0

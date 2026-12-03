@@ -6,7 +6,9 @@ import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTo
 import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
@@ -16,7 +18,6 @@ import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { normalizeDrawPositions } from './normalizeDrawPositions';
-import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { pushGlobalLog } from '@Functions/global/globalLog';
@@ -43,6 +44,7 @@ import {
 import {
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
+  INVALID_DRAW_POSITION,
   LUCKY_DRAW_BYE_LIMIT,
   MATCHUP_HAS_SCHEDULING,
   MISSING_DRAW_DEFINITION,
@@ -351,6 +353,12 @@ function seatRefusal(
 } {
   const { drawDefinition, drawPosition, structureId } = params;
   const { positionAssignments } = getPositionAssignments({ structure: workingStructure });
+
+  // a seat the structure does not have is refused, not appended (`isStructureDrawPosition`)
+  if (!isStructureDrawPosition({ structure: workingStructure, drawPosition })) {
+    const result = { error: INVALID_DRAW_POSITION };
+    return { done: decorateResult({ result, context: { drawPosition }, stack: STACK }), positionAssignments };
+  }
 
   const currentAssignment = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
   if (currentAssignment?.bye) return { done: { ...SUCCESS }, positionAssignments };
