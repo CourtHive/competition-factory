@@ -79,7 +79,9 @@ and earlier carry no tags at all.
   version before 8.0.0's harness will run it (see [A Second Backend](/docs/testing/second-backend)).
 
 - `scheduleCompletedMatchUps` on `scheduleProfileRounds`, `scheduleProfileGrid`, `proAutoSchedule` and mocks `generateTournamentRecord`; and the ignored `pro` and `useGarman` params on `scheduleProfileRounds`. The manual schedule-write methods keep their own correction flag. Mocks `generateTournamentRecord` refuses the removed key with `INVALID_VALUES`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/3db86834b8433ac24bf5847b7c0d98b2ea0b8557).
-- `availabilityConstants` (use `dayStateConstants`; [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/62a0b7153470f66774e96ea227000d328ba6d0c0)), `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
+- `availabilityConstants` (use `dayStateConstants`; [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/62a0b7153470f66774e96ea227000d328ba6d0c0)).
+- `SCHEDULE_METHOD` in `matchUpActionConstants` and `actionMethodConstants`. Use `SCORE_METHOD`, the same value.
+- The `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/33b45e0f58314b9b658ab905a4e0a8253d7e23ad).
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`. A stored set that still carries `hardBoundaries` is read, and the next recorded action discards it. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/114b7229467fa89992eff2d27a91a8d2574e395a).

@@ -71,13 +71,6 @@ export const ALIASES = [
     files: ['root'],
     message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
   },
-  {
-    alias: 'SCHEDULE_METHOD',
-    container: 'matchUpActionConstants',
-    member: 'SCHEDULE_METHOD',
-    files: ['root', 'constants'],
-    message: `The method of SCORE, CLEAR_SCORE and EXIT, misnamed: use \`SCORE_METHOD\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
   ...['PositionActionsArgs', 'MatchUpActionsArgs'].map((container) => ({
     alias: 'restrictAdHocRoundParticipants',
     container,

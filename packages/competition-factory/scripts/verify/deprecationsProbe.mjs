@@ -57,14 +57,6 @@ export function samples(rootText, deprecations, retained) {
       code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
       flag: 'notices',
     },
-    { group: 'alias', code: 'matchUpActionConstants.SCHEDULE_METHOD;', flag: 'SCHEDULE_METHOD' },
-    // node10 resolves no `constants` subpath types (`typesVersions` maps none), so that run skips this line
-    {
-      group: 'alias',
-      code: 'constantsSubpath.matchUpActionConstants.SCHEDULE_METHOD;',
-      flag: 'SCHEDULE_METHOD',
-      skip: ['node10'],
-    },
     {
       group: 'alias',
       code: 'declare const pa: NonNullable<Parameters<typeof tournamentEngine.positionActions>[0]>; pa.restrictAdHocRoundParticipants;',

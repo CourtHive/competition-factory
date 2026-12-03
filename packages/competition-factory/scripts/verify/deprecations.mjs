@@ -243,7 +243,6 @@ declare namespace globalState {
 }
 declare const matchUpActionConstants: {
   readonly SCORE_METHOD: 'x';
-  readonly SCHEDULE_METHOD: 'x';
 };
 type PositionActionsArgs = {
   restrictAdHocRoundParticipants?: boolean;
