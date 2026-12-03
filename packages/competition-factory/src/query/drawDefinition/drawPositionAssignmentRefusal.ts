@@ -1,6 +1,7 @@
 import { getValidSeedBlocks, isValidSeedPosition, SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
@@ -92,8 +93,11 @@ export function drawPositionAssignmentRefusal({
       return decorateResult({ result: { error: INVALID_DRAW_POSITION_FOR_SEEDING }, context: { drawPosition }, stack });
   }
 
+  // a seat a matchUp of the structure lists is the structure's own even where no assignment was stored for it: the
+  // placement adds the assignment (`isStructureDrawPosition`). A drawPosition that is neither is refused.
   const positionAssignments = seats ?? structureAssignedDrawPositions({ structure }).positionAssignments ?? [];
-  if (!positionAssignments.some((assignment) => assignment.drawPosition === drawPosition))
+  const assigned = positionAssignments.some((assignment) => assignment.drawPosition === drawPosition);
+  if (!assigned && !isStructureDrawPosition({ structure, drawPosition }))
     return decorateResult({ result: { error: INVALID_DRAW_POSITION }, context: { drawPosition }, stack });
 
   const emptied = [drawPosition, ...vacatedDrawPositions];
