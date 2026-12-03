@@ -59,7 +59,7 @@ and earlier carry no tags at all.
     embargo), and `getRoundVisibilityState(structureDetail, matchUps, asOf)` marks each round that has an embargo
     `embargoed`. In 7.x each fell back to the competition clock.
     [e2bed4d011](https://github.com/CourtHive/competition-factory/pull/6790/commits/e2bed4d011df42e48c587cd2b47f4b94e3047ece)
-- **A custom state provider implements `getPayloads`, not `getNotices`** (#PRNUM). `setStateProvider` requires a `getPayloads` member, which returns the buffered payloads for a
+- **A custom state provider implements `getPayloads`, not `getNotices`** (#6826). `setStateProvider` requires a `getPayloads` member, which returns the buffered payloads for a
   topic: the `payload` of each notice `addNotice` received since the last `deleteNotices`, as 7.x required of
   `getNotices`. `getNotices` is no longer a provider member, and the engine never calls it. A 7.x provider needs one
   line: add `getPayloads: getNotices`, or rename the function. `setStateProvider` now throws naming each missing member
