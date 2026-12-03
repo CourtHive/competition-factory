@@ -357,7 +357,8 @@ function heldLoserSeat({
 /**
  * A FIRST-MATCH FEED seats the loser on the feed's lower position if this was their first match, and a BYE there
  * otherwise. The seat's own refusals (`drawPositionAssignmentRefusal`, which `assignDrawPosition` asks first: a position
- * the structure holds no assignment for, a participant seated elsewhere in it) were met after the result was written.
+ * the structure neither assigns nor lists in a matchUp, a participant seated elsewhere in it) were met after the result
+ * was written.
  * The wins are counted only where one of them would be raised.
  */
 function fedSeatRefusal({
