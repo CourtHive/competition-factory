@@ -34,7 +34,7 @@ import {
  * resolves presence.
  *
  * `attributedTo` — who attested it. A desk operator, or a declared name and number for somebody not in
- * the record at all. ⚠️ Refused under `schemaWriteMode: 'legacy'`, which has nowhere to put it.
+ * the record at all.
  */
 export function modifyParticipantsSignInStatus({
   tournamentRecord,

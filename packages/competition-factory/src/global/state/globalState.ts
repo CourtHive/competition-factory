@@ -394,14 +394,6 @@ export function getStampScope(): StampScope {
   return globalState.stampScope;
 }
 
-export function writeNativeEnabled(): boolean {
-  return true;
-}
-
-export function writeLegacyEnabled(): boolean {
-  return false;
-}
-
 export function setSaveDrawDeletions(flag?: boolean): { success?: boolean; error?: ErrorType } {
   if (flag === undefined) {
     globalState.saveDrawDeletions = false;
