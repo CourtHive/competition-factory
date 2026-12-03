@@ -202,6 +202,8 @@ function scoreModification(params) {
   }
   const isCollectionMatchUp = Boolean(params.matchUp.collectionId);
   const result = modifyMatchUpScore({ ...params, context: stack });
+  // a failed line write is the answer: the dual is not retallied over it
+  if (result.error) return decorateResult({ result, stack });
 
   // recalculate dualMatchUp score if isCollectionMatchUp
   if (isCollectionMatchUp) {

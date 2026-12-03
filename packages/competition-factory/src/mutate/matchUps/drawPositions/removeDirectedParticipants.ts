@@ -74,6 +74,8 @@ export function removeDirectedParticipants(params): {
       matchUpsMap,
       event,
     });
+    // the dual's retally can fail; the removal is then that failure, and nothing further is withdrawn
+    if (tieMatchUpResult.error) return tieMatchUpResult;
     if (!dualWinningSideChange && !tieMatchUpResult.removeWinningSide) return { ...SUCCESS };
   }
 

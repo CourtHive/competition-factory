@@ -226,6 +226,8 @@ function scoreModification(params) {
   // mode, 2026-10-02; pinned by `lineWithAWinnerIsCompleted.test.ts`.
   const matchUpStatus = params.matchUpStatus ?? (params.winningSide ? COMPLETED : undefined);
   const result = modifyMatchUpScore({ ...params, matchUpStatus, context: stack });
+  // a failed line write is the answer: the dual is not retallied over it
+  if (result.error) return decorateResult({ result, stack });
 
   // recalculate dualMatchUp score if isCollectionMatchUp
   if (params.isCollectionMatchUp) {
