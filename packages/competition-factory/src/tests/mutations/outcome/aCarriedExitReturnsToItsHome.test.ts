@@ -130,7 +130,7 @@ function returnedLoser() {
   return { drawDefinition, matchUpsMap, inContextDrawMatchUps, drawPosition, source, structure, stored, key, side };
 }
 
-it('a returning loser restores the carried walkover at the linked seat and awards its opponent', () => {
+it('a returning loser restores the carried walkover at the linked seat, pending until its opponent is seated', () => {
   const { drawDefinition, drawPosition, source, structure, stored, key, side } = returnedLoser();
   const carry = {
     sourceMatchUpId: source.matchUpId,
@@ -145,13 +145,33 @@ it('a returning loser restores the carried walkover at the linked seat and award
     carry,
     from: { matchUpId: 'later', roundNumber: (stored.roundNumber ?? 0) + 1 },
   };
+  // the seat opposite is fed by `Main|1|2`, not yet played: nobody holds it, so the walkover waits with no winner
+  const opposite = defined(
+    stored.drawPositions?.find((position) => position && position !== drawPosition),
+    'opposite position',
+  );
+  const oppositeAssignment = defined(
+    structure.positionAssignments?.find((assignment) => assignment.drawPosition === opposite),
+    'opposite assignment',
+  );
+  expect(oppositeAssignment.participantId).toBeUndefined();
+  bringCarryHome(args);
+  expect(stored.sideExitProvenance).toEqual({ [key]: carry });
+  expect(stored.matchUpStatus).toBe(WALKOVER);
+  expect(stored.winningSide).toBeUndefined();
+  const before = structuredClone(drawDefinition);
+  bringCarryHome(args);
+  expect(drawDefinition).toEqual(before);
+
+  // with the opponent seated, the carrier coming home awards them the walkover
+  delete stored.sideExitProvenance;
+  delete stored.winningSide;
+  stored.matchUpStatus = TO_BE_PLAYED;
+  oppositeAssignment.participantId = 'arrived-opponent';
   bringCarryHome(args);
   expect(stored.sideExitProvenance).toEqual({ [key]: carry });
   expect(stored.matchUpStatus).toBe(WALKOVER);
   expect(stored.winningSide).toBe(3 - side);
-  const before = structuredClone(drawDefinition);
-  bringCarryHome(args);
-  expect(drawDefinition).toEqual(before);
 });
 
 it('records a new arrival on the certified loser edge when the draw positions have already been stored', () => {

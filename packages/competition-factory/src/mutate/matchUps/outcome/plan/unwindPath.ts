@@ -728,7 +728,9 @@ function unwoundOwnConvergence(view: OutcomeView, seat: WinnerLoserSeat, relay?:
       op: 'setMatchUpResult',
       matchUpId: start.matchUpId,
       matchUpStatus: status,
-      winningSide: fedSide,
+      // the kept exit is awarded only to a fed side somebody holds; otherwise it waits, pending, for the arrival there
+      // (census FIRST_MATCH_LOSER_CONSOLATION policy off 21089733: `Consolation|1|2` awarded to its emptied side 1)
+      ...(start.sides?.find((side) => side.sideNumber === fedSide)?.participantId ? { winningSide: fedSide } : {}),
       retainedExitPlanned: true,
       resetsScore: true,
       score: blankScore(),
@@ -1007,6 +1009,9 @@ export function producedRelayAfterOps(
       ];
     }
     const arrived = loser?.arrives && !loser.exit && !loser.converged && view.targets.loserMatchUpId === home.matchUpId;
+    // a carried single exit the BYE's withdrawal leaves pending moves nothing until its empty seat is held: its carrier
+    // (a participant beside an undecided exit is only ever its carrier) stays, and the empty seat does not advance
+    if (!arrived && home.sides?.some((side) => side?.participantId)) return [];
     const award: OutcomeOp[] = arrived
       ? [
           {

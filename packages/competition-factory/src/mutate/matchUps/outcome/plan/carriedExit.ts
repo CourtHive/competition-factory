@@ -46,7 +46,7 @@ import type {
 /**
  * S5: an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
  * opposite, or a participant who goes on into a clean next matchUp (RULE 3). v1's `progressExitStatus` then takes RULE 2: the loser's matchUp is written the carried status (a retirement
- * as a WALKOVER), awarded to the empty side, its codes derived from provenance (`[]`, no reason recorded), and the
+ * as a WALKOVER), pending with no winningSide, its codes derived from provenance (`[]`, no reason recorded), and the
  * carrier's side given the carried entry. Its winner is nobody, so nothing advances (`directParticipants`'
  * `winnerSlotEmpty`). Abstained: a BYE opposite (RULE 1), a participant opposite with nowhere clean to go on to, a matchUp holding a result, an exit, codes
  * or provenance (RULE 4 and the convergences), client codes on the call (the reason would ride with the side), and a
@@ -226,7 +226,10 @@ function heldCarryAt(
   const held =
     entry.matchUpStatus === BYE
       ? opposite?.bye && !entry.winningSide
-      : entry.matchUpStatus === origin.matchUpStatus && entry.winningSide === 3 - sideNumber && !opposite?.bye;
+      : entry.matchUpStatus === origin.matchUpStatus &&
+        // decided for the participant opposite, or pending over an empty seat
+        entry.winningSide === (opposite?.participantId ? 3 - sideNumber : undefined) &&
+        !opposite?.bye;
   return held ? { entry, sideNumber } : undefined;
 }
 
@@ -410,7 +413,8 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
       matchUpStatus: relabel ? entered : TO_BE_PLAYED,
       ...(relabel
         ? {
-            winningSide: (3 - landing.sideNumber) as 1 | 2,
+            // a relabel keeps a pending carry pending: a winner only where the seat opposite is held
+            ...(opposedAt(landing) ? { winningSide: (3 - landing.sideNumber) as 1 | 2 } : {}),
             ...(entered === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
           }
         : { announcedAs: 'reconcileScoredTimes' as const }),
@@ -651,4 +655,10 @@ export function carriedFor(
       ? [{ op: 'stampUpdatedAt', entity: 'structure', id: structureId }]
       : [];
   return { relay: carried.relay, landing: [...landing, ...stamp] };
+}
+
+/** the seat opposite the carry holds somebody */
+function opposedAt({ entry, sideNumber }: HeldCarryAt): boolean {
+  const opposite = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber);
+  return !!(opposite?.participantId || opposite?.qualifier);
 }

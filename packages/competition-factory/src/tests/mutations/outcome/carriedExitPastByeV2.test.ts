@@ -48,9 +48,30 @@ it('sends a carried exit on past a BYE: the holder stays a BYE and the next roun
   expect(holder.matchUpStatus).toEqual(BYE);
   expect(holder.winningSide).toBeUndefined();
   const onward = at(CONSOLATION, 2, 1);
-  const loserSide = onward.sides.find((side: any) => side.participantId)?.sideNumber;
+  const carrierSide = onward.sides.find((side: any) => side.participantId)?.sideNumber;
+  const carrier = onward.sides.find((side: any) => side.participantId)?.participantId;
+  // the seat opposite the carrier is still empty: the exit waits there, pending, with no winner
   expect(onward.matchUpStatus).toEqual(WALKOVER);
-  expect(onward.winningSide).toEqual(3 - loserSide);
+  expect(onward.winningSide).toBeUndefined();
+
+  // the seat opposite is fed by `Main|2|1`'s loser, whose first match it is (a BYE in round one): they arrive, win the
+  // walkover and go on
+  const main = at(MAIN, 2, 1);
+  const firstMatch = main.sides.find((side: any) => side.sideNumber === 1)?.participantId;
+  const played = tournamentEngine.setMatchUpStatus({
+    outcome: mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 }).outcome,
+    matchUpId: main.matchUpId,
+    drawId: DRAW_ID,
+  });
+  expect(played.success).toEqual(true);
+  const resolved = at(CONSOLATION, 2, 1);
+  expect(resolved.matchUpStatus).toEqual(WALKOVER);
+  expect(resolved.winningSide).toEqual(3 - carrierSide);
+  expect(resolved.sides.find((side: any) => side.sideNumber === 3 - carrierSide)?.participantId).toEqual(firstMatch);
+  const final = at(CONSOLATION, 3, 1);
+  const finalists = final.sides.map((side: any) => side.participantId);
+  expect(finalists).toContain(firstMatch);
+  expect(finalists).not.toContain(carrier);
 });
 
 it('a completed result relabelled as a WALKOVER carries the exit to the loser already directed', () => {

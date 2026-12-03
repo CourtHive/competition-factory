@@ -14,19 +14,20 @@ import { expect, it } from 'vitest';
 import { DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 /**
- * A RESULT THAT STANDS KEEPS WHAT IT SENT OVER ITS LOSER LINK (census A1 int2, provenance set: 36 COMPASS rows under
- * `doubleExitPropagateBye: false`; COMPASS 16/14, `propagateExitStatus: true`, seed 21027146).
+ * A PENDING EXIT SENDS ITS CARRIER OVER ITS LOSER LINK ONLY WHILE AN ARRIVAL DECIDES IT (census A1 int2, provenance
+ * set: 36 COMPASS rows under `doubleExitPropagateBye: false`; COMPASS 16/14, `propagateExitStatus: true`, seed
+ * 21027146).
  *
- * `East|1|2`'s walkover loser carries the walkover past `West|1|1`'s BYE into `West|2|1`, which is decided for the seat
- * opposite before anyone reaches it (a carried exit awards its opponent's side). The carrier is that matchUp's loser, so
- * they go on over its loser link into `Southwest|1|1`, carrying the walkover there too. A double walkover at
- * `East|1|3` then produces a walkover in `West|1|2`, whose winner reaches `West|2|1`'s empty seat and goes on.
+ * `East|1|2`'s walkover loser carries the walkover past `West|1|1`'s BYE into `West|2|1`, whose other seat still awaits
+ * the winner of `West|1|2`. The exit is pending: `West|2|1` holds a WALKOVER with no winningSide, and the carrier, who
+ * is that matchUp's loser, is not yet sent on over its loser link into `Southwest|1|1`.
  *
- * Clearing the double walkover walks the unwind into `West|2|1` to take that winner back (`sentOnThrough`). `West|2|1`'s
- * own walkover is not this unwind's (its origin is `East|1|2`) and it stands, yet `removeDoubleExit` went on to its
- * loser target as if its result were being withdrawn: `Southwest|1|1` was reset to TO_BE_PLAYED, its carry gone, while
- * the carrier still stood there. In every entry order `Southwest|1|1` holds the carry (14 of 14 on the census case,
- * COMPASS 32/31 21134894).
+ * A double walkover at `East|1|3` then produces a walkover in `West|1|2`, decided for the participant already seated
+ * there, who arrives at `West|2|1`. The pending exit resolves: it is decided for the arrival, who advances, and the
+ * carrier goes on over the loser link into `Southwest|1|1`, carrying the walkover there too, pending in turn.
+ *
+ * Clearing the double walkover takes the arrival back (`sentOnThrough`). `West|2|1` returns to pending and what its
+ * resolution sent over the loser link must come back with it: the draw is the one the two entries left.
  */
 
 const CLEAR = {
@@ -58,7 +59,7 @@ const STEPS = [
 ];
 const PROBE = at('East|1|3', { matchUpStatus: DOUBLE_WALKOVER });
 
-it('clearing a double walkover leaves the carry a standing result sent over its loser link', () => {
+it('clearing a double walkover returns the carry its arrival sent over the loser link', () => {
   const drawId = 'standing-loser-link';
   setSubscriptions({});
   expect(prepareDraw(CONFIG, drawId, POLICY)).toEqual(true);
@@ -68,19 +69,28 @@ it('clearing a double walkover leaves the carry a standing result sent over its 
       observeMutation({ propagateExitStatus: true, matchUpId, outcome: step.outcome, drawId }).error,
     ).toBeUndefined();
   }
-  const carried = view(find(drawId, 'Southwest|1|1'));
-  expect(carried.matchUpStatus).toEqual(WALKOVER);
-  expect(carried.winningSide).toEqual(2);
-  expect(carried.sideExitProvenance?.[1]?.sourceMatchUpId).toEqual(find(drawId, 'West|2|1').matchUpId);
+  const pending = view(find(drawId, 'West|2|1'));
+  expect(pending).toMatchObject({ matchUpStatus: WALKOVER, winningSide: undefined, drawPositions: [2] });
+  const unsent = view(find(drawId, 'Southwest|1|1'));
+  expect(unsent).toMatchObject({ matchUpStatus: TO_BE_PLAYED, sideExitProvenance: undefined });
   const before = projectDraw(getDrawDefinition(drawId));
 
   const { matchUpId } = find(drawId, coordinate(PROBE));
   const forward = observeMutation({ propagateExitStatus: true, matchUpId, outcome: PROBE.outcome, drawId });
   expect(forward.error).toBeUndefined();
-  expect(find(drawId, 'West|2|1').drawPositions.filter(Boolean)).toHaveLength(2);
+  expect(forward.invariantViolations ?? []).toEqual([]);
+  const decided = view(find(drawId, 'West|2|1'));
+  expect(decided).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [2, 4] });
+  expect(find(drawId, 'West|3|1').drawPositions.filter(Boolean)).toEqual([4]);
+  const carried = view(find(drawId, 'Southwest|1|1'));
+  expect(carried.matchUpStatus).toEqual(WALKOVER);
+  expect(carried.winningSide).toBeUndefined();
+  expect(carried.sideExitProvenance?.[1]?.sourceMatchUpId).toEqual(find(drawId, 'West|2|1').matchUpId);
+
   const cleared = observeMutation({ propagateExitStatus: true, matchUpId, outcome: CLEAR, drawId });
   expect(cleared.error).toBeUndefined();
 
-  expect(view(find(drawId, 'Southwest|1|1'))).toEqual(carried);
+  expect(view(find(drawId, 'West|2|1'))).toEqual(pending);
+  expect(view(find(drawId, 'Southwest|1|1'))).toEqual(unsent);
   expect(projectDraw(getDrawDefinition(drawId))).toEqual(before);
 });

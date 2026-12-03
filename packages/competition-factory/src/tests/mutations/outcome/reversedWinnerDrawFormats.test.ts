@@ -1,6 +1,6 @@
 import { CURTIS_CONSOLATION, DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
-import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { defined } from '@Tests/helpers/defined';
@@ -53,25 +53,28 @@ const fixtures: Fixture[] = [
     seats: [3, 8],
     arrivingSide: 2,
   },
+  // Re-pinned for the pending exit (a winner is set only where a seat is held): the early-census schedules no longer
+  // seated both reversed arrivals before the deciding score. Found with `generateSchedule` (seeds from 9700000,
+  // propagation on) and shrunk to the steps that keep both reversed seats, both feeder-keyed receipts and every refusal.
   {
-    drawId: 'early-census-9700015',
+    drawId: 'sweep-9700212-curtis',
     config: {
       drawType: CURTIS_CONSOLATION,
-      seed: 9700015,
+      seed: 9700212,
       drawSize: 32,
       participantsCount: 32,
       propagateExitStatus: true,
     },
     steps: [
-      ['Main', 1, 11, 2, DEFAULTED],
-      ['Main', 1, 9, 2],
-      ['Main', 1, 12, 2, DEFAULTED],
-      ['Main', 1, 8, 1],
-      ['Main', 2, 4, 1, WALKOVER],
-      ['Main', 1, 10, 1],
+      ['Main', 1, 9, 1, WALKOVER],
+      ['Main', 1, 11, 1],
+      ['Main', 1, 12, 1],
+      ['Main', 1, 6, 2],
+      ['Main', 1, 10, 2],
       ['Main', 1, 5, 1],
-      ['Consolation 1', 1, 5, 1, WALKOVER],
-      ['Main', 2, 3, 2, WALKOVER],
+      ['Main', 1, 7, undefined, DOUBLE_WALKOVER],
+      ['Consolation 1', 1, 6, undefined, DOUBLE_WALKOVER],
+      ['Main', 2, 3, 1, WALKOVER],
     ],
     structure: 'Consolation 1',
     receiver: [3, 3],
@@ -79,33 +82,36 @@ const fixtures: Fixture[] = [
       [2, 6],
       [2, 5],
     ],
-    seats: [6, 17],
+    seats: [6, 18],
     arrivingSide: 2,
   },
   {
-    drawId: 'early-census-9700032',
+    drawId: 'sweep-9700212-feed-in',
     config: {
       drawType: FEED_IN_CHAMPIONSHIP_TO_SF,
-      seed: 9700032,
+      seed: 9700212,
       drawSize: 32,
-      participantsCount: 29,
+      participantsCount: 32,
       propagateExitStatus: true,
     },
     steps: [
-      ['Main', 2, 8, 1, WALKOVER],
-      ['Main', 1, 4, 1, WALKOVER],
-      ['Main', 1, 13, 1, WALKOVER],
-      ['Main', 1, 2, 1],
-      ['Main', 1, 3, 2, DEFAULTED],
-      ['Main', 2, 7, 2, DEFAULTED],
+      ['Main', 1, 9, 1, WALKOVER],
+      ['Main', 1, 11, 1],
+      ['Main', 1, 12, 1],
+      ['Main', 1, 6, 2],
+      ['Main', 1, 10, 2],
+      ['Main', 1, 5, 1],
+      ['Main', 1, 7, undefined, DOUBLE_WALKOVER],
+      ['Consolation', 1, 6, undefined, DOUBLE_WALKOVER],
+      ['Main', 2, 3, 1, WALKOVER],
     ],
     structure: 'Consolation',
-    receiver: [3, 1],
+    receiver: [3, 3],
     donors: [
-      [2, 2],
-      [2, 1],
+      [2, 6],
+      [2, 5],
     ],
-    seats: [8, 16],
+    seats: [12, 24],
     arrivingSide: 2,
   },
 ];

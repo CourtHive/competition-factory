@@ -9,16 +9,20 @@ import { expect, it } from 'vitest';
  * A DISSOLVED CONVERGENCE SENDS ITS SINGLE EXIT'S BYE (census A1 wave 4, R12c; COMPASS 32/27 seed 21034527 under
  * `doubleExitPropagateBye: false`).
  *
- * A single exit awarded to a seat, with the exit on its losing side, has nobody for a loser and gives its loser seat a
- * BYE. When a double exit converged with it and is cleared, the unwind re-derives the matchUp to that single exit,
- * and took its loser-seat BYE away with the convergence's claim. The re-derived exit now sends its BYE over its loser
- * link as forward play does (`propagateUnfillableLoserBye`), and the BYE-vs-BYE matchUp there and the rounds after it
- * stand as they did.
+ * `East|1|8`'s double walkover produces a walkover in `West|1|4`, pending over two empty seats while side 1 awaits the
+ * loser of `East|1|7`. A produced exit has nobody for a loser, so its loser seat, `South|1|2`, is owed a BYE at once:
+ * the seat's feeder sends nobody across its loser link because its exit is pending (`feederSendsNobody`:
+ * `EXIT_PENDING`), and the seat is among those `East|1|8` is the reason for (`byeSeatsOwedTo`). When a double exit at
+ * `East|1|7` converged with it and is cleared, the unwind re-derives `West|1|4` to that pending single exit, and once
+ * took its loser-seat BYE away with the convergence's claim. The re-derived exit now sends its BYE over its loser link
+ * as forward play does (`propagateUnfillableLoserBye`), and the BYE-vs-BYE matchUp there and the rounds after it stand
+ * as they did.
  *
- * The scheduled draw once recorded `East|1|8`'s claim on that BYE (`byeClaims`); the ledger is retired, so
- * the seat carries no provenance, and what the claim stood for is read from the draw: the seat's feeder
- * `West|1|4` sends nobody across its loser link (`feederSendsNobody`: `NOBODY_LOST`), and the seat is among those
- * `East|1|8` is the reason for (`byeSeatsOwedTo`), before the probe and after its clear alike.
+ * The awaited participant then arrives: `East|1|7` played sends its loser to `West|1|4`, which is decided for them,
+ * and `South|1|2` keeps its BYE, now because the decided exit's loser is nobody (`NOBODY_LOST`).
+ *
+ * The scheduled draw once recorded `East|1|8`'s claim on that BYE (`byeClaims`); the ledger is retired, so the seat
+ * carries no provenance, and what the claim stood for is read from the draw.
  */
 
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
@@ -70,7 +74,10 @@ function view(drawId: string, watch: string[]) {
   return result;
 }
 
-/** plays the census schedule (a matchUp is scored only once both its participants are there), then the probe and its clear */
+/**
+ * plays the census schedule (a matchUp is scored only once both its participants are there), then the probe, its clear,
+ * and the arrival the probe matchUp sends
+ */
 function roundTrip(row: any, drawId: string) {
   setSubscriptions({});
   expect(prepareDraw(row.config, drawId, row.policyDefinitions ?? undefined)).toEqual(true);
@@ -93,7 +100,14 @@ function roundTrip(row: any, drawId: string) {
   const forward = view(drawId, row.watch);
   const cleared = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: CLEAR, drawId });
   expect(cleared.error).toBeUndefined();
-  return { before, forward, after: view(drawId, row.watch), readBefore, readAfter: reading(drawId, row.derived) };
+  const after = view(drawId, row.watch);
+  const readAfter = reading(drawId, row.derived);
+  const arrival = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: row.arrival, drawId });
+  expect(arrival.error).toBeUndefined();
+  expect(arrival.invariantViolations ?? []).toEqual([]);
+  const arrived = view(drawId, [...row.watch, 'West|2|2']);
+  const readArrived = reading(drawId, row.derived);
+  return { before, forward, after, readBefore, readAfter, arrived, readArrived };
 }
 
 const ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE = {
@@ -101,6 +115,7 @@ const ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE = {
   policyDefinitions: { progression: { doubleExitPropagateBye: false } },
   probe: { structureName: 'East', roundNumber: 1, roundPosition: 7, outcome: { matchUpStatus: 'DOUBLE_WALKOVER' } },
   watch: ['South|1|2', 'South|2|1', 'South|3|1', 'West|1|4'],
+  arrival: { winningSide: 1 },
   derived: { feeder: 'West|1|4', owner: 'East|1|8' },
   steps: [
     { structureName: 'East', roundNumber: 1, roundPosition: 11, outcome: { winningSide: 1 } },
@@ -171,8 +186,8 @@ const ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE = {
   ],
 };
 
-it('an unwound convergence re-derived to an awarded single exit keeps its loser seat a BYE', () => {
-  const { before, forward, after, readBefore, readAfter } = roundTrip(
+it('an unwound convergence re-derived to a pending single exit keeps its loser seat a BYE until the arrival and after', () => {
+  const { before, forward, after, readBefore, readAfter, arrived, readArrived } = roundTrip(
     ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE,
     'aDissolvedConvergenceSendsItsSingleExitsBye',
   );
@@ -183,8 +198,10 @@ it('an unwound convergence re-derived to an awarded single exit keeps its loser 
     sides: ['BYE', 'BYE'],
     provenance: null,
   });
-  // its side 2 BYE is owed to East|1|8: the seat's feeder West|1|4 has nobody for a loser
-  expect(readBefore.reason).toEqual('NOBODY_LOST');
+  // the produced exit in West|1|4 is pending: no winningSide, nobody seated
+  expect(before['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', '-'] });
+  // its side 2 BYE is owed to East|1|8: the seat's feeder West|1|4 is a pending exit with nobody for a loser
+  expect(readBefore.reason).toEqual('EXIT_PENDING');
   expect(readBefore.owed).toContain('South|1|2');
   // what the probe changed there
   expect(forward['South|1|2']).toEqual({
@@ -202,4 +219,9 @@ it('an unwound convergence re-derived to an awarded single exit keeps its loser 
   // and the clear puts it back
   expect(after).toEqual(before);
   expect(readAfter).toEqual(readBefore);
+  // the arrival is decided for and goes on; the loser seat keeps its BYE
+  expect(arrived['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['P', '-'] });
+  expect(arrived['West|2|2'].sides).toEqual(['P', 'P']);
+  expect(arrived['South|1|2']).toEqual(before['South|1|2']);
+  expect(readArrived).toEqual({ ...readBefore, reason: 'NOBODY_LOST' });
 });

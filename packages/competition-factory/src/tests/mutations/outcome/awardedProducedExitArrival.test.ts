@@ -33,6 +33,9 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
  * is then decided: v1's `assignDrawPosition` places its loser on the awarded seat, re-derives the award's codes and
  * announces both matchUps as the assignment (`awardedProducedArrival`, C18's ops with the produced exit as carrier).
  * FIRST_MATCH_LOSER_CONSOLATION's onward matchUp is a BYE, and v1 relays the position through it: that stays v1's.
+ *
+ * The title is historical: a produced exit no longer stands awarded to a free seat, it waits there pending, so
+ * `awardedProducedArrival` is removed and these schedules hold the planned and v1 draws equal without it.
  */
 
 const MAIN_R1 = (roundPosition: number) => ({ structureName: 'Main', roundNumber: 1, roundPosition });
