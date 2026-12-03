@@ -55,7 +55,7 @@ interface GenerateTournamentRecordOptions {
   schedulingProfile?: array; // Scheduling directives
   autoSchedule?: boolean; // Auto-schedule using profile; results (below) are then applied after scheduling,
   // so completed matchUps carry the schedule they were played to. The schedulers never place a completed
-  // matchUp, and `scheduleCompletedMatchUps` is accepted and ignored
+  // matchUp, and `scheduleCompletedMatchUps` is refused as an unknown key (INVALID_VALUES)
   scenarioProfile?: object; // Anchor the schedule to a moment (see below)
 
   // Match Completion (each may also be set on a single drawProfile, which takes precedence)

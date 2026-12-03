@@ -166,7 +166,7 @@ type SetMatchUpStateArgs = {
 };
 
 /**
- * @deprecated on the engine surface since 7.5.0; removed at the next major. This is the INTERNAL
+ * Removed from the engine surface in 8.0.0 (a call through an engine returns `METHOD_REMOVED`). This is the INTERNAL
  * state writer behind `setMatchUpStatus`: it skips the policy resolution of the three propagation
  * flags, the score-string derivation, the format validation and the exit-propagation cascade that
  * the public entry performs, so a consumer calling it directly gets a result the draw may not

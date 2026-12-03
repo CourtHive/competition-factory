@@ -20,8 +20,8 @@ import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 /**
- * The profile scheduler end to end: view → plan → write. `scheduleProfileRounds` routes every call here but the
- * deprecated `pro` one. It replaced v1's timed scheduler after a differential held its records and its result to v1's,
+ * The profile scheduler end to end: view → plan → write. `scheduleProfileRounds` routes every call here. It
+ * replaced v1's timed scheduler after a differential held its records and its result to v1's,
  * call for call; the corpus manifest now pins them (SCHEDULING_PIPELINE_VNEXT.md § 7).
  */
 type ScheduleProfileVNextArgs = {
