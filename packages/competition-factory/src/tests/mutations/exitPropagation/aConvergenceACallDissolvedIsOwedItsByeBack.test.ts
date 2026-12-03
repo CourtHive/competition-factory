@@ -26,15 +26,20 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * walkover, which under the policy off takes back the BYE its single exit claimed (`reclaimSingleExitBye`) and sends a
  * produced walkover into dp 4 instead. Clearing the probe withdraws that exit, and `West|1|4` is re-derived to the single
  * walkover it was, through `applyWithdrawnExits`, with nobody to lose again. That path, unlike `settleRederivedDoubleExit`
- * (#5519) and `removeDoubleExit`, never gave the BYE back: dp 4 stood empty, `South|1|2` read DEFAULTED won by an empty
- * side, and `South|2|1` and `South|3|1` followed it. The BYE is now owed once the call has settled
+ * (#5519) and `removeDoubleExit`, never gave the BYE back: dp 4 stood empty, and `South|1|2` read DEFAULTED with
+ * `South|2|1` and `South|3|1` following it. The BYE is now owed once the call has settled
  * (`oweDissolvedConvergencesTheirByes`), so a convergence that dissolves and converges again within one call is left
  * alone (`aLoserSeatHoldingAByeIsNotConverged`).
  *
  * The scheduled draw once recorded the BYE as `East|1|8`'s claim (`byeClaims`); the ledger is retired, so
  * what the claim stood for is read from the draw: `West|1|4` sends nobody across its loser link
- * (`feederSendsNobody`: `NOBODY_LOST`), and `South|1|2` is among the seats `East|1|8` is the reason for
+ * (`feederSendsNobody`: `EXIT_PENDING` while it waits, `NOBODY_LOST` once decided), and `South|1|2` is among the seats `East|1|8` is the reason for
  * (`byeSeatsOwedTo`). The round trip holds that reading too.
+ *
+ * `West|1|4`'s single walkover sets no winningSide: its side 1 awaits `East|1|7`'s loser, and a winningSide is set only
+ * where a seat is held. It is PENDING, and nobody advances from it. When `East|1|7` is played, its loser arrives in
+ * side 1 and the walkover is decided for them; they advance to `West|2|2`, and since side 2 held nobody, the BYE at
+ * dp 4 stays owed.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -56,6 +61,8 @@ const SCHEDULE = [
   at('East|1|2', { matchUpStatus: RETIRED, winningSide: 1, score: { sets: [{ side1Score: 6, side2Score: 3 }] } }),
 ];
 const PROBE = at('East|1|7', { matchUpStatus: WALKOVER, winningSide: 1 });
+// the participant West|1|4 awaits: East|1|7's loser, from a played result
+const ARRIVAL = at('East|1|7', { winningSide: 1 });
 const WATCH = ['West|1|4', 'South|1|2', 'South|2|1', 'South|3|1'];
 
 function enter(drawId: string, step: Step) {
@@ -113,15 +120,35 @@ function scheduled(drawId: string) {
   return view(drawId);
 }
 
-it("the scheduled draw holds South dp 4's BYE, owed to East|1|8 because West|1|4 has nobody to lose", () => {
+it("the scheduled draw holds South dp 4's BYE, owed to East|1|8 because West|1|4's exit is pending with nobody to lose", () => {
   const { watched, dp4, derived } = scheduled('owed-bye-scheduled');
   expect(dp4).toEqual({ drawPosition: 4, bye: true, byeFromPropagation: true });
-  expect(watched['West|1|4']).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  // PENDING: West|1|4's produced walkover waits for East|1|7's loser in side 1, with no winningSide
+  expect(watched['West|1|4']).toMatchObject({ matchUpStatus: WALKOVER, winningSide: null });
   expect(watched['South|1|2']).toMatchObject({ matchUpStatus: BYE, winningSide: null });
   expect(watched['South|1|2'].provenance?.['2']).toBeUndefined();
-  expect(derived.reason).toEqual('NOBODY_LOST');
+  // a produced exit standing alone owes its loser seat a BYE at once, while it is still pending
+  expect(derived.reason).toEqual('EXIT_PENDING');
   expect(derived.owed).toContain('South|1|2');
-  expect(watched['South|2|1'].matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  // nothing of West|1|4's reaches South|2|1, which holds only the exit West|1|3's double default sent on
+  expect(watched['South|2|1']).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: null });
+});
+
+it('the participant West|1|4 awaits arrives: it is decided for them, and the BYE stays owed', () => {
+  scheduled('owed-bye-arrival');
+  enter('owed-bye-arrival', ARRIVAL);
+  const { watched, dp4, derived } = view('owed-bye-arrival');
+  expect(watched['West|1|4']).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  const arrivalId = getDrawMatchUps('owed-bye-arrival')
+    .find((matchUp: any) => coordinate(matchUp) === 'West|1|4')
+    .sides.find((side: any) => side.sideNumber === 1)?.participantId;
+  expect(arrivalId).toBeDefined();
+  const advancedTo = getDrawMatchUps('owed-bye-arrival').find((matchUp: any) => coordinate(matchUp) === 'West|2|2');
+  expect(advancedTo.sides.map((side: any) => side.participantId)).toContain(arrivalId);
+  // the side opposite the arrival held nobody, so there is still nobody to lose: the BYE stays
+  expect(dp4).toEqual({ drawPosition: 4, bye: true, byeFromPropagation: true });
+  expect(derived.reason).toEqual('NOBODY_LOST');
+  expect(watched['South|1|2']).toMatchObject({ matchUpStatus: BYE, winningSide: null });
 });
 
 it('the probe converges West|1|4 and takes the BYE back', () => {
@@ -141,5 +168,7 @@ it("clearing the probe gives the dissolved convergence's loser seat its BYE back
   expect(after.dp4).toEqual(before.dp4);
   expect(after.watched).toEqual(before.watched);
   expect(after.derived).toEqual(before.derived);
-  expect(after.watched['South|3|1'].matchUpStatus).not.toEqual(TO_BE_PLAYED);
+  expect(after.watched['South|1|2'].matchUpStatus).toEqual(BYE);
+  // nothing reaches South|3|1 while West|1|4 and South|2|1 await their participants
+  expect(after.watched['South|3|1'].matchUpStatus).toEqual(TO_BE_PLAYED);
 });

@@ -32,9 +32,9 @@ import {
 
 // A decided matchUp asserts three invariants that the FMLC propagated-exit bugs kept
 // violating (each is a distinct issueType so callers can filter):
-//  - WINNING_SIDE_WITHOUT_PARTICIPANT: a non-exit decided matchUp whose winning side
-//    holds no participant. (A PENDING propagated exit legitimately has an empty winner
-//    slot, so exit statuses are excluded here — the advancement check covers them.)
+//  - WINNING_SIDE_WITHOUT_PARTICIPANT: a decided matchUp whose winning side holds no
+//    participant and no BYE. Exits included: an exit to an empty side is PENDING, with
+//    no winningSide, until the opponent arrives.
 //  - WINNING_SIDE_ADVANCEMENT_MISMATCH: the participant that advanced into this
 //    matchUp's winnerMatchUp is the LOSER, not the participant on the winning side —
 //    the exact drawPositions-sort-vs-winningSide drift (factory 97fc07b12).
@@ -955,8 +955,8 @@ export function getStructureInconsistencies(
     const singleExit = exit && (!matchUpStatus || ![DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUpStatus));
     const base = { matchUpId, structureId: matchUp.structureId, winningSide };
 
-    // WINNING_SIDE_WITHOUT_PARTICIPANT (non-exit only — pending exits may be empty)
-    if (!exit && !winnerSide?.participantId && !winnerSide?.bye) {
+    // WINNING_SIDE_WITHOUT_PARTICIPANT: a winner is set only where a seat is held, exits included
+    if (!winnerSide?.participantId && !winnerSide?.bye && !winnerSide?.qualifier) {
       inconsistencies.push({
         ...base,
         issueType: WINNING_SIDE_WITHOUT_PARTICIPANT,

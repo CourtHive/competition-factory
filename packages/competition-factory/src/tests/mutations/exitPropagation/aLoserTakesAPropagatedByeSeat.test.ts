@@ -25,9 +25,14 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * `West|2|1` had arrived past the `West|1|1` BYE carrying `East|1|2`'s walkover, and the `West|1|2` double walkover's
  * convergence stamp replaced that carried exit with `{ BYE }` from its paired previous matchUp (fixed in
  * `keepCarriedExitOnPairedSide`). Forward play — the same results without the `East|1|3` detour — leaves the carried
- * exit in place, decides `West|2|1` for side 2, and sends the walked-over occupant on to Southwest drawPosition 1. The
- * corrected path now does the same, so the seat holds that participant, not a BYE. The `holdsPropagatedBye` clause is
- * still reached, and is pinned by `carriedExitProvenance.test.ts`'s seed 6141627 case, which fails without it.
+ * exit in place and the corrected path now does the same, so the seat is never a BYE. The `holdsPropagatedBye` clause
+ * is still reached, and is pinned by `carriedExitProvenance.test.ts`'s seed 6141627 case, which fails without it.
+ *
+ * **Pending exits.** A winner is set only where a seat is held: after the clear, `West|1|2` holds `East|1|4`'s carrier
+ * pending for `East|1|3`'s loser, and `West|2|1` holds the occupant's carried walkover pending for `West|1|2`'s winner,
+ * so nobody reaches Southwest. Playing `East|1|3` brings the awaited participants: `West|1|2` is decided for its
+ * arrival, who goes on into `West|2|1`, which is decided for them, and the walked-over occupant goes on over the loser
+ * link to Southwest drawPosition 1. The relabel then runs over that state, as before.
  */
 const drawId = 'loser-takes-propagated-bye';
 const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`;
@@ -54,12 +59,27 @@ it('relabelling a walkover as a default after a cleared convergence keeps the se
   score('East|1|4', { matchUpStatus: WALKOVER, winningSide: 1 });
   score('East|1|3', { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: TO_BE_PLAYED });
 
-  // CONTROL: Southwest's drawPosition 1 holds the occupant who carried `East|1|2`'s walkover — as forward play leaves it
   const southwestSeat = () =>
     getDrawDefinition(drawId)
       .structures.find((structure: any) => structure.structureName === 'Southwest')
       .positionAssignments.find((assignment: any) => assignment.drawPosition === 1);
-  expect(southwestSeat().participantId).toBeDefined();
+  // pending: the occupant's carried walkover awaits `West|1|2`'s winner, and nobody reaches Southwest
+  const occupant = find('West|2|1').sides.find((side: any) => side.sideNumber === 1).participantId;
+  expect(occupant).toBeDefined();
+  for (const k of ['West|1|2', 'West|2|1']) {
+    expect(find(k).matchUpStatus, k).toEqual(WALKOVER);
+    expect(find(k).winningSide, k).toBeUndefined();
+  }
+  expect(southwestSeat().participantId).toBeUndefined();
+  expect(southwestSeat().bye).toBeFalsy();
+
+  // the awaited participants arrive: `West|2|1` is decided for the arrival, and the occupant goes on
+  score('East|1|3', { winningSide: 1 });
+  expect(find('West|1|2')).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  expect(find('West|2|1')).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+
+  // CONTROL: Southwest's drawPosition 1 holds the occupant who carried `East|1|2`'s walkover — as forward play leaves it
+  expect(southwestSeat().participantId).toEqual(occupant);
   expect(southwestSeat().bye).toBeFalsy();
 
   // the relabel to a default succeeds over that state, and the draw stays valid

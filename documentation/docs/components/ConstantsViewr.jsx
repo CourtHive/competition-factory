@@ -1,4 +1,4 @@
-import { factoryConstants } from 'tods-competition-factory';
+import { factoryConstants } from 'competition-factory';
 import React from 'react';
 
 export const ConstantsViewer = ({ grouping }) => {

@@ -947,7 +947,7 @@ tournamentEngine.generateDrawDefinition({
 
 ## Composing a variant {#composing-a-variant}
 
-`POLICY_SEEDING_NATIONAL` used to sit here. It was removed in 7.x: it was `TEMPLATE_SEEDING_ITF` with
+`POLICY_SEEDING_NATIONAL` used to sit here. It was removed because it was `TEMPLATE_SEEDING_ITF` with
 two keys omitted, one of which (`duplicateSeedNumbers`) does nothing when omitted, so its entire
 distinguishing content was a single absent key. It was never exported, so nothing could import it.
 
@@ -1583,7 +1583,7 @@ tournamentEngine.generateDrawDefinition({
 ### Query Methods
 
 :::info `isValidSeedPosition` is public; the seed-block helpers are not
-`isValidSeedPosition` is on the engine surface as of 7.x — see
+`isValidSeedPosition` is on the engine surface — see
 [below](#isvalidseedposition). `getSeedBlocks` and `getValidSeedBlocks` remain **internal**:
 reachable by module path inside this repository, but exported neither as root names nor through a
 governor. They are described here because they explain how seed blocks are derived, not as an API.
