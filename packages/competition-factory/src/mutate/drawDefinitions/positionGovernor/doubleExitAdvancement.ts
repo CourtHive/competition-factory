@@ -24,6 +24,7 @@ import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { removedByStamp } from '@Helpers/drawTopology/legacyStatusCodes';
 import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
 import { seatHeld } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
@@ -3696,7 +3697,10 @@ function productionMoves({
   return withDraftWrites(() => {
     const copy: DrawDefinition = structuredClone(drawDefinition);
     const matchUpsMap = getMatchUpsMap({ drawDefinition: copy });
-    const read = () => JSON.stringify(copy, (key, value) => (key === 'updatedAt' ? undefined : value));
+    // stamps apart: a stamp also removes a matchUp's pre-8.0.0 positional codes (`dropLegacyStatusCodes`), which no
+    // decision reads, so on an older record that removal alone is not a move
+    const read = () =>
+      JSON.stringify(copy, (key, value) => (key === 'updatedAt' || removedByStamp(key) ? undefined : value));
     const before = read();
     const inContextDrawMatchUps =
       getAllDrawMatchUps({ inContext: true, drawDefinition: copy, matchUpsMap })?.matchUps ?? [];
