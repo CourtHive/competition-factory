@@ -12,12 +12,13 @@ export type FilteredAttributes<T> = T extends (infer E)[]
 
 export type AttributeFilterArgs<T> = { source?: T; template?: AttributeFilterTemplate };
 
-/** A copy of `source` holding only the attributes `template` names; `source` itself without a template, `{}` for `null`. */
-export function attributeFilter<T>(params: AttributeFilterArgs<T>): FilteredAttributes<T>;
-// eslint-disable-next-line no-redeclare -- overload
+// The primary signature is the last overload: `ReturnType<typeof attributeFilter>` resolves against it.
 export function attributeFilter(params: null): Record<string, never>;
 // eslint-disable-next-line no-redeclare -- overload
 export function attributeFilter(params?: undefined): undefined;
+/** A copy of `source` holding only the attributes `template` names; `source` itself without a template, `{}` for `null`. */
+// eslint-disable-next-line no-redeclare -- overload
+export function attributeFilter<T>(params: AttributeFilterArgs<T>): FilteredAttributes<T>;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function attributeFilter(params?: any): any {
   if (params === null) return {};

@@ -826,7 +826,7 @@
   },
   "tools": {
     "attributeFilter": {
-      "param:index": 1
+      "ret:index": 1
     },
     "buildTournamentRecord": {
       "ret:index": 5

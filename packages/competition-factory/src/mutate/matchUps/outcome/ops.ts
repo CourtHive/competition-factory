@@ -4,8 +4,8 @@ import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTo
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -174,10 +174,7 @@ export type OutcomeOp =
        * awarded to, sent on by `doubleExitAdvancement` (S5). The write is the same; only the notice's ids differ
        */
       announcesContext?: false;
-      /**
-       * a position advanced through a BYE a double exit placed (`doubleExitAdvancement`'s advance, S5): announced as
-       * `advanceWinner`, with no event, and the matchUp it joins written with no score
-       */
+      /** A position advanced through a BYE, announced as `advanceWinner`. */
       advancesThroughBye?: true;
       /**
        * with `advancesThroughBye`: the advance is a settle pass's (`reconcileByeAdvancements`, a seat an unwind freed
@@ -731,9 +728,6 @@ function foldMatchUpWrite(
   if (op.op === 'setMatchUpResult') setMatchUpResult(matchUp, op, context);
   // through the one writer, which normalises the positions and re-keys a side's facts if an occupant changes side
   else {
-    // v1's advance through a BYE (`assignDrawPositionBye`) writes the matchUp it advances into with no score, as a
-    // removal does: a blank one a cleared result left there goes with it
-    // The position writer assigns score below, after its own winner write.
     // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
     // from, and an earlier write in the same call can already have taken another position out of the matchUp: written
     // as read, the release restored it (census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 21070468: clearing `Main|1|4`'s double
@@ -765,8 +759,6 @@ function foldMatchUpWrite(
     // the arrival that decides the matchUp by the carried exit beside it: its codes re-derived (`progressExitStatus`)
     if (op.placementOrigin) mergeSideExitProvenance({ matchUp, provenance: structuredClone(op.placementOrigin) });
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
-    // The ordinary arrival writes this own key, observable before its notice reads the caller's clock.
-    if (op.advancesThroughBye) matchUp.score = undefined;
     // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner.
     if (!op.preservesWinningSide && !op.releasedDrawPosition && !matchUp.winningSide) matchUp.winningSide = undefined;
     if (op.removedDrawPosition || op.clearsScore) matchUp.score = undefined;
