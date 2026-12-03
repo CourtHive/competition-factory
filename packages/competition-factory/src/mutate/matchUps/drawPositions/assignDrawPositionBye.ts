@@ -23,6 +23,7 @@ import { normalizeDrawPositions } from './normalizeDrawPositions';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { drawPositionFilled } from './drawPositionFilled';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { ensureGoesTo } from '@Query/matchUps/addGoesTo';
@@ -44,9 +45,9 @@ import {
 // constants and types
 import { DrawDefinition, Event, MatchUp, SideExitProvenance, Structure, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { MatchUpsMap } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
@@ -147,7 +148,8 @@ export function assignDrawPositionBye({
   event,
   ...params
 }: AssignDrawPositionByeArgs) {
-  if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  const refused = entryRefusal(drawDefinition, drawPosition);
+  if (refused) return refused;
   if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
@@ -1932,4 +1934,12 @@ function arrivalOppositePendingExit({
   // an exit whose side holds no position yet: the arrival takes it only from the other bracket side
   if (!exitPosition && side !== standingExit.winningSide) return undefined;
   return side;
+}
+
+/** a BYE needs a draw to write into and a drawPosition to write it at: an assignment is never written without one */
+function entryRefusal(drawDefinition: DrawDefinition | undefined, drawPosition: unknown): ResultType | undefined {
+  if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  if (!isDrawPosition(drawPosition))
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'assignDrawPositionBye' });
+  return undefined;
 }
