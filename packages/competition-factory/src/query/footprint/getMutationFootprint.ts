@@ -9,6 +9,12 @@ type GetMutationFootprintArgs = FootprintContext & {
   methods: { method: string; params?: Record<string, any> }[];
 };
 
+// The removed option's overload comes first and the primary signature last: `ReturnType<typeof getMutationFootprint>`
+// resolves against the last overload, so the order is what a consumer naming the result sees.
+/** @deprecated the `outcomePipeline` option is removed in 8.0.0 and returns `METHOD_REMOVED` */
+export function getMutationFootprint(
+  args: GetMutationFootprintArgs & { outcomePipeline: NonNullable<unknown> | null },
+): MethodRemovedResult;
 /**
  * The footprint of an executionQueue: the union of its methods' footprints (`mutationFootprints.ts`). A storage
  * layer that keeps a tournament in parts loads this much before running the queue and refuses nothing it did not
@@ -25,11 +31,9 @@ type GetMutationFootprintArgs = FootprintContext & {
  *
  * The `outcomePipeline` option is removed in 8.0.0 (one outcome pipeline): given a value, it returns `METHOD_REMOVED`.
  */
-export function getMutationFootprint(args: GetMutationFootprintArgs): MutationFootprint;
-/** @deprecated the `outcomePipeline` option is removed in 8.0.0 and returns `METHOD_REMOVED` */
 export function getMutationFootprint(
-  args: GetMutationFootprintArgs & { outcomePipeline: unknown },
-): MethodRemovedResult;
+  args: GetMutationFootprintArgs & { outcomePipeline?: undefined },
+): MutationFootprint;
 export function getMutationFootprint(
   args: GetMutationFootprintArgs & { outcomePipeline?: unknown },
 ): MutationFootprint | MethodRemovedResult {

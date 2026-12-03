@@ -46,6 +46,10 @@ import type {
   Venue,
   HydratedMatchUp,
   HydratedParticipant,
+  MethodRemovedResult,
+  MutationFootprint,
+  QueryFootprint,
+  RecordFootprint,
 } from 'competition-factory';
 
 // --- Cast to the typed engine surface ---
@@ -63,6 +67,22 @@ const queryPartial: Tournament = tools.reduceRecordToFootprint({
 });
 void eventScopes;
 void queryPartial;
+
+// --- an overloaded tool's ReturnType names its result, not a removed option's refusal ---
+// `ReturnType` resolves against the last overload of the published declaration, so this reads the order consumers get.
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type PlannedFootprint = ReturnType<typeof tools.getMutationFootprint>;
+const plannedIsMutationFootprint: Equal<PlannedFootprint, MutationFootprint> = true;
+const queriedIsQueryFootprint: Equal<ReturnType<typeof tools.getQueryFootprint>, QueryFootprint> = true;
+const footprintsShareOneShape: Equal<MutationFootprint, RecordFootprint> = true;
+const filteredIsNotUndefined: Equal<ReturnType<typeof tools.attributeFilter>, unknown> = true;
+const plannedDrawIds = (footprint: PlannedFootprint): string[] => footprint.drawIds;
+const refusal: MethodRemovedResult = tools.getMutationFootprint({ methods: [], outcomePipeline: 'v2' });
+// @ts-expect-error a removed option's refusal carries no footprint
+void refusal.shards;
+void [plannedIsMutationFootprint, queriedIsQueryFootprint, footprintsShareOneShape, filteredIsNotUndefined];
+void plannedDrawIds;
 
 // --- Engine method via the typed surface (typed param + return) ---
 
