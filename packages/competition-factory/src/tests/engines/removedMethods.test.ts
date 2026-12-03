@@ -608,7 +608,7 @@ describe('globalState and tools', () => {
     expect(tools.getMutationFootprint({ methods, outcomePipeline: 'v2' })).toMatchObject(
       removal('getMutationFootprint', 'outcomePipeline'),
     );
-    expect(tools.getMutationFootprint({ methods, outcomePipeline: undefined } as any).shards).toEqual([
+    expect(tools.getMutationFootprint({ methods, outcomePipeline: undefined }).shards).toEqual([
       'shell',
       'draw',
       'drawParticipants',

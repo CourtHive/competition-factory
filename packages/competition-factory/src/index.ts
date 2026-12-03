@@ -189,6 +189,13 @@ export type {
   RestSourceKind,
   RestStatus,
 } from './query/matchUps/scheduling/getParticipantRest';
+// The results of `tools.getMutationFootprint` and `tools.getQueryFootprint`, named so a storage layer can type the
+// load plan it receives; and the refusal a removed method or option answers with.
+export type { FootprintCall, RecordFootprint } from './query/footprint/collectFootprints';
+export type { MutationFootprint } from './query/footprint/getMutationFootprint';
+export type { QueryFootprint } from './query/footprint/getQueryFootprint';
+export type { MethodRemovedResult } from './global/state/methodRemoved';
+export type { FootprintShard } from './types/footprintTypes';
 export { toStatObjects } from './scoring/statistics/toStatObjects';
 export { calculateMatchStatistics } from './scoring/statistics/standalone';
 
