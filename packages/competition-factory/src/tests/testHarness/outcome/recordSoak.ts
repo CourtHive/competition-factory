@@ -377,6 +377,8 @@ function ownOutcomeArm(soak: Soak, context: DrawContext, matchUps: any[]) {
     give('reapply-after-clear', matchUp, stored);
     dirty = true;
   }
+  // arm (b) reads the draw as the engine holds it: it must find the record as loaded, not what the last call left
+  restore();
 }
 
 function baseline(drawId: string, matchUps: any[]): string[] {
