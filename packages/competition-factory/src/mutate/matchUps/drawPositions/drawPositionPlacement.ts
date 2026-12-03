@@ -61,6 +61,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { SUCCESS } from '@Constants/resultConstants';
 import { clearDrawPosition } from './positionClear';
 import { HydratedMatchUp } from '@Types/hydrated';
+import { structureSeat } from './structureSeat';
 import { TEAM } from '@Constants/matchUpTypes';
 import { isExit } from '@Validators/isExit';
 import {
@@ -1501,9 +1502,9 @@ export function assignDrawPosition({
   const structure = findStructure({ drawDefinition, structureId }).structure as Structure;
   const positionAssignments: PositionAssignment[] =
     structureAssignedDrawPositions({ structure }).positionAssignments ?? [];
-  const positionAssignment = positionAssignments.find(
-    (assignment) => assignment.drawPosition === drawPosition,
-  ) as PositionAssignment;
+  // a seat its matchUps list but the record stored no assignment for gets one (refused above if it is no seat at all)
+  const positionAssignment = (positionAssignments.find((assignment) => assignment.drawPosition === drawPosition) ??
+    structureSeat(structure, drawPosition)) as PositionAssignment;
 
   // Idempotent no-op: the participant is already assigned to exactly this
   // drawPosition. Re-asserting the same assignment (a bulk re-sync or a retry —

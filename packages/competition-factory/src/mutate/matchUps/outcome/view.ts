@@ -1257,7 +1257,7 @@ function inactiveStandingBye(
   return { opponentDrawPosition };
 }
 
-/** the stored assignment a loser link feeds: free (no participant, no BYE), or what holds it */
+/** the stored assignment a loser link feeds: free (no participant, no BYE, or no assignment stored), or what holds it */
 function loserTargetSeat(
   drawDefinition: DrawDefinition,
   structureId?: string,
@@ -1267,7 +1267,10 @@ function loserTargetSeat(
   if (!structureId || !drawPosition) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   const assignments = positionAssignmentsOf(structure) ?? [];
-  const assignment = assignments.find((a) => a.drawPosition === drawPosition);
+  // a seat the target matchUp lists with no stored assignment is free: the placement adds its assignment
+  const listed = matchUpDrawPositions.includes(drawPosition);
+  const assignment =
+    assignments.find((a) => a.drawPosition === drawPosition) ?? (listed ? { drawPosition } : undefined);
   if (!assignment) return undefined;
   const opponents = matchUpDrawPositions.filter((position) => position && position !== drawPosition);
   return {
