@@ -62,21 +62,20 @@ jobs:
 
       - run: corepack enable
 
-      # The package lives in packages/competition-factory: every step from the install to the
-      # publish runs there. npm ignores pnpm-workspace.yaml, and the root package.json is a private
-      # workspace root with no `workspaces` field, so this installs the package's own dependencies
-      # (layout move decision 3: keep `npm install`; the pinned pnpm setup is a separate change).
-      # A pre-move tag has no packages/ directory, so a workflow_dispatch backfill of one fails.
-      - run: npm install --legacy-peer-deps --ignore-scripts
+      # The workspace installs whole from the root, as the catalogue job below does. The factory
+      # declares `@courthive/competition-catalogue` as a `workspace:*` devDependency, a protocol npm
+      # rejects (EUNSUPPORTEDPROTOCOL), so the install is pnpm's against the committed lockfile.
+      # Every later step runs in packages/competition-factory. A pre-move tag has no packages/
+      # directory, so a workflow_dispatch backfill of one fails.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - run: pnpm lint
         working-directory: packages/competition-factory
 
-      - run: npm run lint
+      - run: pnpm check-types
         working-directory: packages/competition-factory
 
-      - run: npm run check-types
-        working-directory: packages/competition-factory
-
-      - run: npm run build
+      - run: pnpm build
         working-directory: packages/competition-factory
 
       # The tag-time gate PROVES the tree was verified instead of re-testing it.
@@ -109,10 +108,14 @@ jobs:
             echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: npx pinst --disable
+      - run: pnpm exec pinst --disable
         working-directory: packages/competition-factory
 
-      - run: npm publish --ignore-scripts --provenance --access public --tag ${{ steps.distTag.outputs.tag }}
+      # `pnpm publish`, not `npm publish`: pnpm rewrites `workspace:` ranges in the packed manifest,
+      # where npm would ship `workspace:*` verbatim. `--no-git-checks` because the job runs on a
+      # detached tag checkout, which pnpm's branch check refuses, and pinst has just edited
+      # package.json, which its clean-tree check refuses.
+      - run: pnpm publish --ignore-scripts --no-git-checks --provenance --access public --tag ${{ steps.distTag.outputs.tag }}
         working-directory: packages/competition-factory
 
   publish-catalogue:
