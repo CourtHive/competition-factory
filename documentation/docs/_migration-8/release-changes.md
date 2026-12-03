@@ -84,6 +84,8 @@ and earlier carry no tags at all.
 - The `restrictAdHocRoundParticipants` option of `positionActions` and `matchUpActions`, which had no effect. Remove it; a participant already in an AD_HOC round is never offered for it.
 - `getTournamentInfo`'s top-level `eventInfo` result field, which was never returned. The events are on `tournamentInfo.eventInfo`.
 - The `EntryFee` type alias. Use `RegistrationEntryFee`, the same type.
+- `availablePlayoffRounds` in the result of `getAvailablePlayoffProfiles` called without a `structureId`. It was a
+  copy of `availablePlayoffProfiles`; read that instead.
 - `globalState.getNotices`. Use `globalState.getPayloads`, which returns the same payloads.
 - The `notices` field of `CallListenerArgs`. A state provider's `callListener` now receives `{ topic, payloads }` only;
   read `payloads`. A provider still carries its own `getNotices` member, which `setStateProvider` requires.

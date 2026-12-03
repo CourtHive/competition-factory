@@ -26,7 +26,6 @@ type PlayoffProfileArgs = {
 type ProfilesResult = ResultType &
   Partial<AvailablePlayoffProfile> & {
     availablePlayoffProfiles?: AvailablePlayoffProfile[];
-    availablePlayoffRounds?: AvailablePlayoffProfile[];
   };
 
 export function getAvailablePlayoffProfiles({ drawDefinition, structureId }: PlayoffProfileArgs): ProfilesResult {
@@ -81,7 +80,6 @@ export function getAvailablePlayoffProfiles({ drawDefinition, structureId }: Pla
   } else {
     return {
       availablePlayoffProfiles: Object.values(available),
-      availablePlayoffRounds: Object.values(available), // to be deprecated
       positionsPlayedOff,
     };
   }
