@@ -545,7 +545,7 @@ export interface DrawLinkBase {
 /** A link that moves the winners or losers of one round of an ELIMINATION source structure, match by match. */
 export interface RoundDrawLink extends DrawLinkBase {
   linkType: `${LinkTypeEnum.LOSER}` | `${LinkTypeEnum.WINNER}`;
-  source: DrawLinkSource & { roundNumber: number; finishingPositions?: never };
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: number };
 }
 
 /**
@@ -559,11 +559,18 @@ export interface PositionDrawLink extends DrawLinkBase {
   source: DrawLinkSource & { finishingPositions: number[]; roundNumber?: number };
 }
 
+/** Reserved qualifying places before the source has been generated. */
+export interface PendingQualifyingDrawLink extends DrawLinkBase {
+  linkType: `${LinkTypeEnum.POSITION}`;
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: 0; qualifyingPositions: number };
+  target: DrawLinkTarget & { feedProfile: 'DRAW' };
+}
+
 /**
  * A round link names a source `roundNumber`; a position link names `finishingPositions`. `WINNER` labels both, so the
  * label alone does not discriminate: the source structure does (linkTraversal.ts).
  */
-export type DrawLink = RoundDrawLink | PositionDrawLink;
+export type DrawLink = RoundDrawLink | PositionDrawLink | PendingQualifyingDrawLink;
 
 export enum LinkTypeEnum {
   LOSER = 'LOSER',
@@ -1441,29 +1448,23 @@ export interface StructureBase {
 /**
  * A structure that holds matchUps: an elimination bracket, a round robin group, an AD_HOC or Swiss round set.
  *
- * `structureType` is optional because stored records mostly omit it: only the groups nested in a round robin
- * container say `ITEM`. The CONTAINER fields are typed `never`, so reading them on an un-narrowed `Structure`
- * still compiles (as `undefined`) while writing them onto an ITEM does not.
+ * `structureType` is optional because stored records mostly omit it: a missing tag denotes an item.
  */
 export interface ItemStructure extends StructureBase {
   structureType?: `${StructureTypeEnum.ITEM}`;
   matchUps?: MatchUp[];
   positionAssignments?: PositionAssignment[];
-  structures?: never;
 }
 
 /** A structure that holds other structures: a round robin's groups. It carries no matchUps or assignments itself. */
 export interface ContainerStructure extends StructureBase {
   structureType: `${StructureTypeEnum.CONTAINER}`;
   structures: Structure[];
-  matchUps?: never;
-  positionAssignments?: never;
 }
 
 /**
  * Discriminated by `structureType`: test `structureType === CONTAINER` to reach `structures`, anything else to
- * reach `matchUps` and `positionAssignments`. This is the soft form; the 8.0.0 form drops the `never` fields so
- * that a read must narrow first.
+ * reach `matchUps` and `positionAssignments`. A missing tag denotes an item.
  */
 export type Structure = ItemStructure | ContainerStructure;
 

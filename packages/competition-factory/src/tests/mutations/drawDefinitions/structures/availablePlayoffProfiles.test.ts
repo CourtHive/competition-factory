@@ -1,4 +1,4 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { defined } from '@Tests/helpers/defined';
 import { getAvailablePlayoffProfiles } from '@Query/drawDefinition/getAvailablePlayoffProfiles';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
@@ -28,7 +28,7 @@ tournamentEngine.devContext(true);
 
 it('can correctly determine positions playedOff for STANDARD_ELIMINATION', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawSize: 16 });
+  const result = populateDrawTopology({ drawDefinition, drawSize: 16 });
   expect(result.success).toEqual(true);
 
   const structureId = drawDefinition.structures?.[0].structureId;
@@ -100,7 +100,7 @@ it('can correctly determine positions played off for FMLC', () => {
 
 it('can correctly determine positions playedOff for FIRST_MATCH_LOSER_CONSOLATION', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawDefinition,
     drawSize: 16,

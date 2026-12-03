@@ -13,7 +13,6 @@
     "docs:publish": "pnpm --dir packages/competition-factory docs:publish",
     "verify:generated": "pnpm --dir packages/competition-factory verify:generated",
     "verify:implicit-any": "pnpm --dir packages/competition-factory verify:implicit-any",
-    "verify:hard-union": "pnpm --dir packages/competition-factory verify:hard-union",
     "verify:exit-tenant": "pnpm --dir packages/competition-factory verify:exit-tenant",
     "verify:layers": "pnpm --dir packages/competition-factory verify:layers",
     "format": "prettier --write \"packages/competition-factory/src/**/*.{ts,mts,cts,js,mjs,cjs,json}\" \"packages/competition-catalogue/{src,scripts}/**/*.{ts,mjs,json}\" \"packages/competition-catalogue/*.{mjs,json}\" \"documentation/**/*.{md,mdx,ts,tsx,js,jsx,mjs,cjs,css,json}\"",

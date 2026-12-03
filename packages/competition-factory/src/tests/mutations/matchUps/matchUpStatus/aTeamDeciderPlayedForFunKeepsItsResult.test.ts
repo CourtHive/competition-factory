@@ -1,4 +1,5 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -64,7 +65,7 @@ it('a TEAM decider cleared from DEAD_RUBBER and played through its lines keeps i
     ],
     setState: true,
   });
-  const result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+  const result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
   expect(result.success).toEqual(true);
 
   for (const [structureName, roundNumber] of [

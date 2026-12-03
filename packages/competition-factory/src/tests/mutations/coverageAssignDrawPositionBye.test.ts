@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Coverage tests for assignDrawPositionBye.ts
  * Targets uncovered lines: 92, 95, 96, 130, 136, 137, 141, 179,
@@ -124,7 +125,7 @@ describe('assignDrawPositionBye position assignment edge cases', () => {
       drawProfile: { drawSize: 4, participantsCount: 3 },
     });
     const structure = defined(defined(drawDefinition, 'drawDefinition').structures, 'structures')[0];
-    const byeAssignment = structure.positionAssignments?.find((a: any) => a.bye);
+    const byeAssignment = positionAssignmentsOf(structure)?.find((a: any) => a.bye);
     expect(byeAssignment).toBeDefined();
 
     // Assign BYE again to a position that already has bye — line 141 early return
@@ -144,12 +145,12 @@ describe('assignDrawPositionBye position assignment edge cases', () => {
     const structureId = structure.structureId;
 
     // Manually remove a positionAssignment to force the missing-assignment branch
-    const originalLength = structure.positionAssignments?.length || 0;
-    const removedAssignment = structure.positionAssignments?.pop();
+    const originalLength = positionAssignmentsOf(structure)?.length || 0;
+    const removedAssignment = positionAssignmentsOf(structure)?.pop();
     expect(removedAssignment).toBeDefined();
 
     const drawPosition = removedAssignment!.drawPosition;
-    expect(structure.positionAssignments?.find((a: any) => a.drawPosition === drawPosition)).toBeUndefined();
+    expect(positionAssignmentsOf(structure)?.find((a: any) => a.drawPosition === drawPosition)).toBeUndefined();
 
     // Now assign BYE — should create the missing positionAssignment (lines 136-137)
     let result: any = assignDrawPositionBye({
@@ -160,10 +161,10 @@ describe('assignDrawPositionBye position assignment edge cases', () => {
     expect(result.success).toEqual(true);
 
     // Verify the assignment was created
-    const newAssignment = structure.positionAssignments?.find((a: any) => a.drawPosition === drawPosition);
+    const newAssignment = positionAssignmentsOf(structure)?.find((a: any) => a.drawPosition === drawPosition);
     expect(newAssignment).toBeDefined();
     expect(newAssignment?.bye).toEqual(true);
-    expect(structure.positionAssignments?.length).toEqual(originalLength);
+    expect(positionAssignmentsOf(structure)?.length).toEqual(originalLength);
   });
 });
 
@@ -386,7 +387,7 @@ describe('advanceWinner edge cases', () => {
     expect(result.success).toEqual(true);
 
     // Verify the R2 matchUp has bye propagation
-    const r2MatchUps = structure.matchUps?.filter((m: any) => m.roundNumber === 2);
+    const r2MatchUps = matchUpsOf(structure)?.filter((m: any) => m.roundNumber === 2);
     expect(r2MatchUps?.length).toBeGreaterThan(0);
   });
 

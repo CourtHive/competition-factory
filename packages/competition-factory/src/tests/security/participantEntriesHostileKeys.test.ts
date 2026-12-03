@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import * as tools from '@Assemblies/tools';
 import { defined } from '@Tests/helpers/defined';
@@ -119,10 +120,12 @@ describe('a scheduled date that reads as present on a plain object', () => {
     it(`"${reserved}"`, () => {
       const record = structuredClone(seededDraw());
       const matchUps = defined(
-        defined(
-          defined(defined(record.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-          'structures',
-        )[0].matchUps,
+        matchUpsOf(
+          defined(
+            defined(defined(record.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+            'structures',
+          )[0],
+        ),
         'matchUps',
       ).slice(0, 2);
       matchUps.forEach((matchUp: any) => {

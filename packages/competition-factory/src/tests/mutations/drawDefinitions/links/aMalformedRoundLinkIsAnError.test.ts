@@ -1,9 +1,10 @@
 import { getDrawDefinition, hash } from '@Tests/testHarness/exitPropagation/transitions';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
@@ -164,7 +165,7 @@ it('a links entry that is not a link is refused by setMatchUpStatus before any w
   const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   const main = defined(drawDefinition.structures, 'structures').find((structure) => structure.stage === 'MAIN');
   const matchUpId = defined(
-    defined(defined(main, 'main').matchUps, 'matchUps').find((m) => m.roundNumber === 1 && m.roundPosition === 1),
+    defined(matchUpsOf(defined(main, 'main')), 'matchUps').find((m) => m.roundNumber === 1 && m.roundPosition === 1),
     'value',
   ).matchUpId;
   const links: any[] = defined(drawDefinition.links, 'links');

@@ -1,5 +1,6 @@
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { mocksEngine } from '@Assemblies/engines/mock';
@@ -84,7 +85,7 @@ it('supports multi-sequence qualifying structures', () => {
   const q1positioned = q1pa?.filter((q) => q.participantId);
   expect(q1positioned?.length).toEqual(32);
 
-  let { roundMatchUps } = getRoundMatchUps({ matchUps: q1.matchUps ?? [] });
+  let { roundMatchUps } = getRoundMatchUps({ matchUps: matchUpsOf(q1) ?? [] });
   let roundNumbers = roundMatchUps ? Object.keys(roundMatchUps).map((r) => Number.parseInt(r)) : [];
   let qualifyingRoundNumber = Math.max(...roundNumbers);
   expect(qualifyingRoundNumber).toEqual(3);
@@ -105,7 +106,7 @@ it('supports multi-sequence qualifying structures', () => {
   // entries, so q1's 32 filled the stage and q2's entries were dropped: 0 (fixed 2026-11-17)
   expect(q2positioned?.length).toEqual(12);
 
-  ({ roundMatchUps } = getRoundMatchUps({ matchUps: q2.matchUps ?? [] }));
+  ({ roundMatchUps } = getRoundMatchUps({ matchUps: matchUpsOf(q2) ?? [] }));
   roundNumbers = roundMatchUps ? Object.keys(roundMatchUps).map((r) => Number.parseInt(r)) : [];
   qualifyingRoundNumber = Math.max(...roundNumbers);
   expect(qualifyingRoundNumber).toEqual(2);

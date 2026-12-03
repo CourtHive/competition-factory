@@ -1,20 +1,22 @@
 import { plannerIndexCounts, selectPlannerIndex, tracePlannerDecisions } from '@Tests/testHarness/outcomePlannerIndex';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstPlayable, nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import { canonicalHash } from '@Tests/testHarness/corpus/hash';
-import { setClock } from '@Tools/clock';
-import { createHash } from 'node:crypto';
 import { setSubscriptions } from '@Global/state/globalState';
+import { createHash } from 'node:crypto';
+import { setClock } from '@Tools/clock';
 
-import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { setRandomSource } from '@Tools/prng';
+import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
 import type { Tournament } from '@Types/tournamentTypes';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it } from 'vitest';
+import { setRandomSource } from '@Tools/prng';
+
 // constants and types
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -302,9 +304,9 @@ it.skipIf(!process.env.PLANNER_PAIRED_OUTPUT)(
           });
           expect(created.drawIds).toEqual([drawId]);
           if (field === TEAM)
-            expect(
-              tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success,
-            ).toBe(true);
+            expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toBe(
+              true,
+            );
           const initial = structuredClone(tournamentEngine.getTournament().tournamentRecord);
           const arms = (cell + i) % 2 ? [true, false] : [false, true];
           for (const audit of i === 0 ? [true, false] : [false]) {

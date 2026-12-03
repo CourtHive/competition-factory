@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { reduceRecordToFootprint } from '@Query/footprint/reduceRecordToFootprint';
 import { getMutationFootprint } from '@Query/footprint/getMutationFootprint';
 import methodKinds from '@Tests/testHarness/queryPurity/methodKinds.json';
@@ -56,7 +57,7 @@ function fixture() {
   });
   // collection lines with players on them: without line-ups a TEAM line has no sides to score
   tournamentEngine.setState(tournamentRecord);
-  let result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'D4' });
+  let result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'D4' });
   expect(result.success).toEqual(true);
   // an official, grouped with a player of D1's first matchUp: the conflict-of-interest gate reads that grouping
   result = tournamentEngine.addParticipant({

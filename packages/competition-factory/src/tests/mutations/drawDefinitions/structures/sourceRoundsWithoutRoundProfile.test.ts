@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
@@ -16,7 +17,7 @@ it('a structure with no round profile has no playoff rounds and does not throw',
   const { structureId } = structure;
   // a malformed matchUp (more than two drawPositions) leaves the structure without a round profile
   defined(
-    defined(structure.matchUps, 'matchUps').find((matchUp) => matchUp.roundNumber === 4),
+    defined(matchUpsOf(structure), 'matchUps').find((matchUp) => matchUp.roundNumber === 4),
     'value',
   ).drawPositions = [1, 2, 3];
   tournamentEngine.setState(tournamentRecord);

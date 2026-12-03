@@ -118,9 +118,9 @@ it.each(scenarios.slice(1))('can aggregate team scores across SINGLES/DOUBLES ev
   const result = tournamentEngine.generateEventsFromTieFormat({
     uuids: ['e-1', 'e-2', 'e-3'], // used for eventIds to facilitate testing
     addEntriesFromTeams: true,
-    addEvents: true,
     tieFormat: minted,
   });
+  expect(tournamentEngine.addGeneratedEvents({ events: defined(result.events, 'events') }).success).toBe(true);
   expect(defined(result.events, 'events').length).toBe(3);
 
   const teamParticipants = defined(

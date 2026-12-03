@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
@@ -306,7 +307,7 @@ function prepare(recipe: Recipe) {
     setState: true,
   });
   if (recipe.team)
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(
       true,
     );
   if (recipe.policyOff)

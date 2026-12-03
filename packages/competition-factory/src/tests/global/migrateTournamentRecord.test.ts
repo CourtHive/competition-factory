@@ -304,3 +304,50 @@ describe('migrateTournamentRecord — promotion coverage', () => {
     expect(matchUp.timeItems).toEqual([]);
   });
 });
+
+it('normalizes empty opposite fields once and preserves populated or ambiguous shapes with a warning', () => {
+  const leaf = { structureId: 's', structureType: 'ITEM', matchUps: [], structures: [] };
+  const parent = {
+    structureId: 'g',
+    structureType: 'CONTAINER',
+    structures: [leaf],
+    positionAssignments: [],
+    matchUps: [],
+  };
+  const ambiguous = { structureId: 'untagged', structures: [] };
+  const target = { structureId: 's', roundNumber: 1, feedProfile: 'DRAW' };
+  const legacy = { linkType: 'LOSER', source: { structureId: 's', roundNumber: 1, finishingPositions: [] }, target };
+  const historical = {
+    linkType: 'WINNER',
+    source: { structureId: 'g', roundNumber: 3, finishingPositions: [1] },
+    target,
+  };
+  const conflict = { ...legacy, source: { ...legacy.source, finishingPositions: [2] } };
+  const draw = {
+    drawId: 'draw',
+    structures: [parent, ambiguous, { ...leaf, structureId: 'elimination' }],
+    links: [legacy, historical, conflict],
+  };
+  legacy.source.structureId = 'elimination';
+  conflict.source.structureId = 'elimination';
+  const serialized = JSON.stringify({ events: [{ eventId: 'event', drawDefinitions: [draw] }] });
+  const tournamentRecord = JSON.parse(serialized);
+  const [stored] = tournamentRecord.events[0].drawDefinitions;
+  const result = migrateTournamentRecord({ tournamentRecord });
+  expect(result.promoted?.drawShapeFields).toBe(5);
+  expect(result.warnings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: 'DRAW_SHAPE_CONFLICT',
+        drawId: 'draw',
+        info: expect.stringContaining('untagged'),
+      }),
+      expect.objectContaining({ code: 'DRAW_SHAPE_CONFLICT', info: expect.stringContaining('elimination -> s') }),
+    ]),
+  );
+  expect(stored.links[0].source).not.toHaveProperty('finishingPositions');
+  expect(stored.links.slice(1)).toEqual([historical, conflict]);
+  expect(stored.structures[1]).toEqual(ambiguous);
+  expect(stored.structures[0]).not.toHaveProperty('matchUps');
+  expect(migrateTournamentRecord({ tournamentRecord }).promoted?.drawShapeFields).toBe(0);
+});

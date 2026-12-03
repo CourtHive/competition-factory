@@ -1,4 +1,4 @@
-import { traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
+import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
@@ -153,7 +153,8 @@ function getPlayoffEntries({ provisionalPositioning, drawDefinition, structureId
   if (inboundLink) {
     // links from round robins include an array of finishing positions
     // which qualify participants to travel across a link to a playoff structure
-    const { finishingPositions, structureId, bestOf, rankBy } = inboundLink.source;
+    const { structureId, bestOf, rankBy } = inboundLink.source;
+    const finishingPositions = finishingPositionsOf(inboundLink.source);
 
     const { structure: sourceStructure } = findStructure({
       drawDefinition,

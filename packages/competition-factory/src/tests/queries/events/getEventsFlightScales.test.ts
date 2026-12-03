@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -34,8 +35,7 @@ function eventWithTwoFlights(scaleName?: string, valueOf?: (index: number) => un
     expect(result.success).toBe(true);
   });
 
-  const { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const { flightProfile } = generateAndAttachFlights({
     flightsCount: 2,
     eventId,
   });

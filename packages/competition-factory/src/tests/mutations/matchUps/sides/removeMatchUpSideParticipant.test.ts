@@ -1,7 +1,8 @@
 import { removeMatchUpSideParticipant } from '@Mutate/matchUps/sides/removeMatchUpSideParticipant';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -127,7 +128,7 @@ describe('removeMatchUpSideParticipant', () => {
 
     tournamentEngine.setState(tournamentRecord);
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const matchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = removeMatchUpSideParticipant({
       tournamentRecord,

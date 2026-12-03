@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import type { MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
@@ -43,7 +44,7 @@ for (const hasCollectionId of [true, false]) {
       nonRandom: 1,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const [semi, other, final] = duals();
     const [line, ...remaining] = semi.tieMatchUps!;
     // Stored tournament records can carry the enclosing dual's bracket coordinates on a collection line.

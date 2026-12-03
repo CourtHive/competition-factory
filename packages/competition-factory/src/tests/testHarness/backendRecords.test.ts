@@ -1,4 +1,5 @@
-import { getTournamentRecords, setFactoryBackend } from '@Global/state/globalState';
+import { getTournamentRecords } from '@Global/state/globalState';
+import { setFactoryBackend } from '@Global/state/factoryBackend';
 import { afterEach, describe, expect, test } from 'vitest';
 import { adoptBackendRecords } from './backendRecords';
 import mocksEngine from '@Assemblies/engines/mock';

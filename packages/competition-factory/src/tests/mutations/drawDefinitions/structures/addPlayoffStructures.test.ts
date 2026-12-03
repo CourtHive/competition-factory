@@ -1,6 +1,6 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
@@ -92,7 +92,7 @@ function drawEngineAddStructuresTest(params) {
   const { playoffPositions, roundNumbers, drawSize, drawType } = params;
 
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  let result = generateDrawTypeAndModifyDrawDefinition({
+  let result = populateDrawTopology({
     drawDefinition,
     drawSize,
     drawType,

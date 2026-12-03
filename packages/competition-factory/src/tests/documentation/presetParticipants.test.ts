@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { tournamentEngine } from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -93,9 +94,9 @@ describe('mocksEngine.generateTournamentRecord — preset participants', () => {
     expect(defined(drawDef.structures, 'structures').length).toEqual(1);
     const structure = defined(drawDef.structures, 'structures')[0];
     expect(structure.stage).toEqual(MAIN);
-    expect(defined(structure.matchUps, 'matchUps').length).toEqual(7); // 8-draw SE = 7 matchUps
+    expect(defined(matchUpsOf(structure), 'matchUps').length).toEqual(7); // 8-draw SE = 7 matchUps
     // Deterministic matchUpIds from idPrefix
-    const ids01 = defined(structure.matchUps, 'matchUps').map((m) => m.matchUpId);
+    const ids01 = defined(matchUpsOf(structure), 'matchUps').map((m) => m.matchUpId);
     expect(ids01).toContain('m-1-1');
   });
 
@@ -151,7 +152,7 @@ describe('mocksEngine.generateTournamentRecord — preset participants', () => {
       expect(r.success).toEqual(true);
     }
 
-    const matchUps = defined(mainStructure().matchUps, 'matchUps');
+    const matchUps = defined(matchUpsOf(mainStructure()), 'matchUps');
     const r1 = matchUps
       .filter((m) => m.roundNumber === 1)
       .sort((a, b) => defined(a.roundPosition) - defined(b.roundPosition));
@@ -164,7 +165,7 @@ describe('mocksEngine.generateTournamentRecord — preset participants', () => {
       expect(r.success).toEqual(true);
     }
     // Winners of R1 land at correct positions in R2
-    const r2 = defined(mainStructure().matchUps, 'matchUps').filter((m) => m.roundNumber === 2);
+    const r2 = defined(matchUpsOf(mainStructure()), 'matchUps').filter((m) => m.roundNumber === 2);
     expect(r2.length).toEqual(1);
     expect(r2[0].drawPositions).toEqual([1, 3]);
   });

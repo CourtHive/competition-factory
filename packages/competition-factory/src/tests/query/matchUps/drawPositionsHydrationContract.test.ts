@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -156,7 +157,7 @@ it('a LEADING hole keeps its index through hydration — it is what holds the su
     defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
     'structures',
   )[0];
-  const target: any = defined(structure.matchUps, 'matchUps').find(
+  const target: any = defined(matchUpsOf(structure), 'matchUps').find(
     (matchUp: any) =>
       matchUp.roundNumber === 2 && matchUp.roundPosition === 2 && matchUp.drawPositions?.filter(Boolean).length === 1,
   );

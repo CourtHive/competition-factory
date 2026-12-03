@@ -22,6 +22,7 @@ import type {
   PersonData,
   PolicyDefinitions,
   ScaledEntry,
+  LineUp,
   ScaleItem,
 } from '@Types/factoryTypes';
 
@@ -117,6 +118,7 @@ export type RecordResultKeysMore = [
   Assert<Equal<NonNullable<Result<'getPairedParticipant'>['duplicatedPairParticipants']>, Participant[]>>,
   Assert<Equal<IsAny<Result<'getTournamentCalendarEntry'>['tournament']>, false>>,
   Assert<Equal<NonNullable<Result<'getScaledEntries'>['scaledEntries']>, ScaledEntry[]>>,
+  Assert<Equal<NonNullable<Params<'attachGeneratedLineUps'>['lineUps']>, Record<string, LineUp>>>,
   Assert<Equal<NonNullable<Result<'generateDrawMaticRound'>['ratingChanges']>, Record<string, ScaleItem>>>,
   Assert<
     Equal<

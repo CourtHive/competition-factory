@@ -1,11 +1,12 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
-import { defined } from '@Tests/helpers/defined';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { setClock } from '@Tools/clock';
 
 // constants
@@ -313,10 +314,12 @@ it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does
     });
     // a record the factory did not produce: a first-round matchUp stored without its drawPositions
     const matchUp = defined(
-      defined(
-        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-        'structures',
-      )[0].matchUps,
+      matchUpsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
       'matchUps',
     ).find((candidate: any) => candidate.roundNumber === 1 && candidate.roundPosition === 1);
     Reflect.deleteProperty(defined(matchUp, 'matchUp'), 'drawPositions');
