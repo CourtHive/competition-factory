@@ -1,6 +1,6 @@
 import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
-import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
@@ -9,33 +9,34 @@ import { lapsingDeclines, type DeclinedSeat } from '@Query/drawDefinition/positi
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
 import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
-import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
+import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
-import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
-import { matchUpHoldsScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
-import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
+import { withAssignmentWrites } from '@Mutate/matchUps/outcome/assignmentNotices';
+import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
+import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
+import { matchUpHoldsScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
-import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
+import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { replayedInstants } from '@Tools/replayedInstants';
-import { matchUpScore } from '@Scoring/views/matchUpScore';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { matchUpScore } from '@Scoring/views/matchUpScore';
+import { replayedInstants } from '@Tools/replayedInstants';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { holdGoesTo } from '@Query/matchUps/addGoesTo';
 import { replayedDraws } from '@Tools/replayedDraws';
@@ -476,6 +477,10 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   }
 
   function runV1(target: V1Target): ResultType {
+    return withAssignmentWrites(target.params, () => writeOutcome(target));
+  }
+
+  function writeOutcome(target: V1Target): ResultType {
     const { params, tournamentRecords, matchUpsMap, finalsBefore, deciderSnapshotBefore, doubleExitsBefore } = target;
     const { tournamentRecord, drawDefinition, event } = params;
     // A REFUSED CALL STORES NONE OF THE MISSING EDGES: a refused call does not store a draw's missing edges, in v1

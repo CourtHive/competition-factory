@@ -13,8 +13,8 @@ import {
 
 // constants and types
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
-import type { ResultType } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import type { BuildViewArgs } from './types';
 
 type OutcomeNoticeOwner = Pick<BuildViewArgs, 'drawDefinition' | 'event' | 'tournamentRecord'>;

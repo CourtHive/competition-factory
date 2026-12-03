@@ -18,6 +18,7 @@
 
 - Route outcome notices by `tournamentId`, `eventId`, `drawId` and `structureId`, using `context` only for diagnostics. [#6810](https://github.com/CourtHive/competition-factory/pull/6810)
 - Subscribe to `UPDATE_INCONTEXT_MATCHUP` for one final hydrated matchUp per changed result, including downstream awards and withdrawals. [#6810](https://github.com/CourtHive/competition-factory/pull/6810)
+- Refresh the named structure’s assignments on `MODIFY_POSITION_ASSIGNMENTS`, including winner swaps, BYE withdrawals and group tallies. [#6838](https://github.com/CourtHive/competition-factory/pull/6838)
 - Track factory stamps per tournament when several tournaments are loaded together. [#6810](https://github.com/CourtHive/competition-factory/pull/6810)
 - Read both draw and tournament `factory` stamps for the last write, or restore the tournament-wide stamp with `engine.stampScope('tournament')`. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
 - Implement `cycleModifiedTopics` in custom state providers to support draw-only stamps. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
