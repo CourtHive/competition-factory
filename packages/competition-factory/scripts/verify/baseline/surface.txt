@@ -316,7 +316,6 @@ EngineWarning
 EntriesNotPlacedWarning
 EntriesOpts
 Entry
-EntryFee
 EntryNotPlaced
 EntryPlacement
 EntryQualifyingProfile
@@ -391,7 +390,7 @@ GenderUnion
 GenerateDrawDefinitionArgs
 GeneratedPair
 GetMatchUpsArgs
-GetNoticesArgs
+GetPayloadsArgs
 GetScoreOptions
 GetScoreboardOptions
 GroupInfo
@@ -1173,7 +1172,6 @@ UNRECOGNIZED_EVENT_TYPE
 UNRECOGNIZED_MATCHUP_FORMAT
 UNRECOGNIZED_MATCHUP_STATUS
 UNREGISTERED_PREVIEW_METHOD
-UNSUPPORTED_IN_LEGACY_MODE
 UNWRITABLE_SCHEDULE_ATTRIBUTES
 UUID
 UUIDS
@@ -1684,7 +1682,6 @@ getMutationFootprint
 getMutationLocks
 getNoticeBuffer
 getNoticeState
-getNotices
 getOfficialAssignments
 getOfficialCertifications
 getOfficialConflicts

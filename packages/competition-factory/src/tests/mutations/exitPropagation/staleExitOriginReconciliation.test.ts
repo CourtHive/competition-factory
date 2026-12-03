@@ -123,11 +123,12 @@ describe('a carried exit is withdrawn when its origin stops being a double exit 
   });
 
   // DE window seed 9303412, the counter-case. `Backdraw|2|2` also drops one origin and also re-derives
-  // to a single exit with a winningSide — but its winning seat becomes a BYE later in the same
-  // mutation, so it is a PENDING exit, not an advancement, and the walkover it stamped on
-  // `Backdraw|3|1` is STILL TRUE. Asking occupancy before the mutation settles withdraws it and leaves
-  // the semifinal undecided with both sides filled.
-  it('a re-derived origin whose winning seat becomes a BYE keeps the exit it stamped', () => {
+  // to a single exit — but its winning seat becomes a BYE later in the same mutation, so the walkover it
+  // carried on is still the walkover its loser carries, and the exit it stamped on `Backdraw|3|1` is STILL
+  // TRUE: pending there, with no winningSide, while side 1 awaits `Backdraw|2|1`'s winner. Asking occupancy
+  // before the mutation settles withdraws it and leaves the semifinal undecided with both sides filled.
+  // When the awaited winner arrives (`Main|2|1`'s loser, through `Backdraw|2|1`) the walkover is decided for them.
+  it('a re-derived origin whose winning seat becomes a BYE keeps the exit it stamped, pending until the arrival', () => {
     play(
       [
         ['Main|1|3', { winningSide: 2 }],
@@ -140,8 +141,27 @@ describe('a carried exit is withdrawn when its origin stops being a double exit 
 
     const semi: any = find('Backdraw|3|1');
     // the exit is retained, and it is on the side the cascade delivered it to
+    expect(semi.matchUpStatus).toEqual('WALKOVER');
     expect(Object.keys(semi.sideExitProvenance ?? {})).toEqual(['2']);
-    expect(semi.winningSide).toEqual(1);
+    expect(semi.winningSide).toBeUndefined();
+    expect(semi.sides.find((side: any) => side.sideNumber === 1)?.participantId).toBeUndefined();
+    expect((tournamentEngine.getDrawInconsistencies({ drawId }) as any).inconsistencies ?? []).toEqual([]);
+
+    for (const k of ['Main|2|1', 'Backdraw|2|1']) {
+      const result: any = tournamentEngine.setMatchUpStatus({
+        matchUpId: find(k).matchUpId,
+        outcome: { winningSide: 1 },
+        propagateExitStatus: true,
+        drawId,
+      });
+      expect(result.error, k).toBeUndefined();
+    }
+    const decided: any = find('Backdraw|3|1');
+    const arrival = find('Backdraw|2|1').sides.find((side: any) => side.sideNumber === 1)?.participantId;
+    expect(decided.matchUpStatus).toEqual('WALKOVER');
+    expect(decided.winningSide).toEqual(1);
+    expect(decided.sides.find((side: any) => side.sideNumber === 1)?.participantId).toEqual(arrival);
+    expect(Object.keys(decided.sideExitProvenance ?? {})).toEqual(['2']);
     expect((tournamentEngine.getDrawInconsistencies({ drawId }) as any).inconsistencies ?? []).toEqual([]);
   });
 });

@@ -1,14 +1,12 @@
-import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { currentReceiptKey, directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
-import { positionTargets } from '@Query/matchUp/positionTargets';
-import { assignMatchUpDrawPosition, directWinner } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { isAnyExit, isExit } from '@Validators/isExit';
@@ -19,11 +17,8 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
-import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // After a participant advances through a BYE, find the matchUp they advanced
@@ -305,33 +300,18 @@ export function progressExitStatus({
      */
     const opponentProvenance = targetProvenance?.[opponentSideNumber];
     const opponentEmpty = participantsCount === 1 && !carriedExitStatus(opponentProvenance);
-    if (opponentEmpty || !isAnyExit(updatedLoserMatchUp.matchUpStatus)) {
-      // RULE 2 — opponent slot empty/pending: WALKOVER, the side WITHOUT the exit
-      //          (the empty side that will receive the eventual opponent) wins.
+    if (opponentEmpty) {
+      // PENDING — opponent slot empty: the carried exit waits, with no winningSide, until somebody arrives opposite it
+      // and the arrival resolves it (`assignMatchUpDrawPosition`), as a produced exit waits. Nothing is directed yet.
+      winningSide = undefined;
+    } else if (!isAnyExit(updatedLoserMatchUp.matchUpStatus)) {
       // RULE 3 — opponent is a present, non-exited participant: WALKOVER to them.
-      // Both resolve identically: the non-exit (opponent) side is the winner and
-      // the carried reason sits on the exiting participant's side.
       winningSide = opponentSideNumber;
     } else {
-      // RULE 4, CARRIED PAST: see `carryPastDecidedMatchUp`
-      const carried = carryPastDecidedMatchUp({
-        arrivingSideNumber: loserParticipantSide.sideNumber,
-        matchUp: updatedLoserMatchUp,
-        inContextMatchUps,
-        loserParticipantId,
-        tournamentRecord,
-        drawDefinition,
-        matchUpsMap,
-        event,
-      });
-      if (carried) return carried;
-
       // RULE 4 — the opponent has itself already exited: the two exits MEET and this matchUp
       // becomes a double exit. Nobody wins it. The carried reason goes to the ARRIVING participant's side,
       // and the opponent's reason stays where the earlier propagation put it.
-      // WHICH double exit is derived from what each side carried, not hardcoded. This always wrote
-      // DOUBLE_WALKOVER, which relabelled a default-on-default convergence as a walkover and so
-      // propagated a WALKOVER where a DEFAULTED belonged. A mixture still collapses to
+      // WHICH double exit is derived from what each side carried, not hardcoded. A mixture still collapses to
       // DOUBLE_WALKOVER — see collapseDoubleExitStatus for why the weaker claim wins there.
       loserMatchUpStatus = collapseDoubleExitStatus([carryOverMatchUpStatus, updatedLoserMatchUp.matchUpStatus]);
       winningSide = undefined;
@@ -391,94 +371,4 @@ export function progressExitStatus({
   }
 
   return decorateResult({ result, stack, context: { progressExitStatus: true } });
-}
-
-/**
- * RULE 4, CARRIED PAST (census F2).
- *
- * An exit decided this matchUp while it awaited its second participant: the seat still to be filled was awarded it.
- * The awaited participant now arrives carrying an exit of their own. RULE 4 would collapse the two into a double
- * exit — but where a match recorded with two participants stands below this matchUp, that convergence would take
- * back a result somebody played, and it is refused. The 'carried exit' here is a participant carrying an exit
- * into an exit that was awaiting the 2nd participant, and in that case carrying it past makes sense.
- *
- * So the arrival takes what was awaiting them: they win this matchUp by the exit already decided here, advance
- * into its winner target, and carry their own exit on from there — as an exit is carried past a BYE (RULE 1). The
- * decided matchUp is left as it was; nothing is stamped on it for the arrival, whose exit is not met here. The
- * result below stands. Returned as RULE 1's context, so the cascade carries the exit on from where they landed.
- *
- * Only this shape: a single exit with the ARRIVAL's seat as its winning side, and something played below it
- * (asked as a convergence asks it: `getTargetsDownstream({ convergence: true })`). Anything else converges.
- */
-function carryPastDecidedMatchUp({
-  arrivingSideNumber,
-  loserParticipantId,
-  inContextMatchUps,
-  tournamentRecord,
-  drawDefinition,
-  matchUpsMap,
-  matchUp,
-  event,
-}: {
-  inContextMatchUps?: HydratedMatchUp[];
-  tournamentRecord?: Tournament;
-  drawDefinition: DrawDefinition;
-  arrivingSideNumber: number;
-  matchUpsMap?: MatchUpsMap;
-  loserParticipantId?: string;
-  matchUp: HydratedMatchUp;
-  event?: Event;
-}): ResultType | undefined {
-  if (!isExit(matchUp.matchUpStatus) || matchUp.winningSide !== arrivingSideNumber) return undefined;
-
-  const downstream = getTargetsDownstream({
-    inContextDrawMatchUps: inContextMatchUps,
-    matchUpId: matchUp.matchUpId,
-    convergence: true,
-    drawDefinition,
-  });
-  if (downstream.error) return decorateResult({ result: downstream, stack: 'progressExitStatus' });
-  if (!downstream.activeDownstream) return undefined;
-
-  const targetData = downstream.targetData;
-  const winnerMatchUp = targetData?.targetMatchUps?.winnerMatchUp;
-  const drawPosition = matchUp.sides?.find((side) => side.sideNumber === arrivingSideNumber)?.drawPosition;
-  if (!winnerMatchUp || !drawPosition) return undefined;
-
-  const advanced =
-    winnerMatchUp.structureId === matchUp.structureId
-      ? assignMatchUpDrawPosition({
-          matchUpId: winnerMatchUp.matchUpId,
-          inContextDrawMatchUps: inContextMatchUps ?? [],
-          arrivesWithExit: true,
-          tournamentRecord,
-          drawDefinition,
-          drawPosition,
-          matchUpsMap,
-          event,
-        })
-      : directWinner({
-          winnerMatchUpDrawPositionIndex: targetData?.targetMatchUps?.winnerMatchUpDrawPositionIndex,
-          winnerTargetLink: targetData?.targetLinks?.winnerTargetLink,
-          inContextDrawMatchUps: inContextMatchUps,
-          sourceMatchUpId: matchUp.matchUpId,
-          winningDrawPosition: drawPosition,
-          projectedWinningSide: undefined,
-          sourceMatchUpStatus: undefined,
-          dualMatchUp: undefined,
-          tournamentRecord,
-          drawDefinition,
-          winnerMatchUp,
-          matchUpsMap,
-          event,
-        });
-  if (advanced?.error) return decorateResult({ result: advanced, stack: 'progressExitStatus' });
-
-  const landed = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps?.find(
-    (candidate) => candidate.matchUpId === winnerMatchUp.matchUpId,
-  );
-  const context = landed
-    ? { progressExitStatus: true, loserMatchUp: landed, loserParticipantId }
-    : { progressExitStatus: true };
-  return decorateResult({ result: { ...SUCCESS }, stack: 'progressExitStatus', context });
 }

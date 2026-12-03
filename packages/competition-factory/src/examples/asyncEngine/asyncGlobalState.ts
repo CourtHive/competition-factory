@@ -8,7 +8,7 @@ import {
 } from '@Global/state/noticeIdentity';
 import {
   CallListenerArgs,
-  GetNoticesArgs,
+  GetPayloadsArgs,
   HandleCaughtErrorArgs,
   ImplemtationGlobalStateTypes,
   Notice,
@@ -139,8 +139,7 @@ export default {
   getNoticeBuffer,
   getDeliveryScope: getInstanceState,
   notificationsDisabled: () => getInstanceState().disableNotifications,
-  getNotices,
-  getPayloads: getNotices, // canonical alias for the deprecated `getNotices`
+  getPayloads,
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -366,7 +365,7 @@ function getMethods() {
   return instanceState.methods ?? {};
 }
 
-function getNotices({ topic }: GetNoticesArgs) {
+function getPayloads({ topic }: GetPayloadsArgs) {
   const instanceState = getInstanceState();
   return instanceState.notices.filter((notice) => notice.topic === topic).map((notice) => notice.payload);
 }
@@ -403,9 +402,8 @@ function getTopics() {
   return { topics };
 }
 
-async function callListener({ topic, payloads, notices }: CallListenerArgs, globalSubscriptions?: any) {
-  // back-compat: accept either `payloads` (canonical) or `notices` (deprecated alias).
-  const data = payloads ?? notices ?? [];
+async function callListener({ topic, payloads }: CallListenerArgs, globalSubscriptions?: any) {
+  const data = payloads ?? [];
   const instanceState = getInstanceState();
   const method = instanceState.subscriptions[topic];
   if (method && typeof method === 'function') await method(data);

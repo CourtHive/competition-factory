@@ -6,34 +6,29 @@ import { setSubscriptions } from '@Global/state/globalState';
 import { expect, it } from 'vitest';
 
 /**
- * A CARRIER WHO WENT ON ONLY AS A CARRIER IS RELEASED WITH THE CARRY, WHOEVER CARRIED THE EXIT OPPOSITE THEM (census A1
- * wave 5, fix B; COMPASS 32/27 seed 21155795, the schedule of `aCarrierPastAByeIsReleasedWhenItsExitConverges` with the
- * other half of `Southwest` re-entered).
+ * A CARRIER WAITS WITH THE CARRY UNTIL THE PARTICIPANT OPPOSITE ARRIVES, AND AN ARRIVAL CARRYING AN EXIT CONVERGES WITH
+ * IT (census A1 wave 5, fix B; COMPASS 32/27 seed 21155795, the schedule of `aCarrierPastAByeIsReleasedWhenItsExitConverges`
+ * with the other half of `Southwest` re-entered).
  *
- * `East|1|15`'s walkover sends its loser past `West|1|8`'s BYE into `West|2|4`, which their carried exit decides for the
- * empty seat (RULE 2). They go on as its loser into `Southwest|1|2`, past the BYE that `West|2|3` sends there, and into
- * `Southwest|2|1`, carrying the walkover. In the existing pin the exit opposite them there is the one a double walkover
- * in `Southwest|1|1` produced. Here it is another participant's OWN carry: `East|1|2`'s walkover goes past `West|1|1`'s
- * BYE, loses `West|2|1` to it, and goes past the BYE that `West|2|2` sends into `Southwest|1|1`. The two carries converge
- * in `Southwest|2|1`.
+ * `East|1|15`'s walkover sends its loser past `West|1|8`'s BYE into `West|2|4`, whose other seat awaits `West|1|7`'s
+ * winner. A winningSide is set only where a seat is held, so the carried walkover is PENDING there: no winningSide, and
+ * the carrier goes no further. Meanwhile `East|1|2`'s walkover goes past `West|1|1`'s BYE, loses `West|2|1` to the
+ * participant there, and goes past the BYE that `West|2|2` sends into `Southwest|1|1`, on to `Southwest|2|1`, where it
+ * waits, pending, opposite the seat the first carrier would take.
  *
- * `East|1|13`'s double walkover then converges at `West|2|4`, and the first carrier is taken back out of `Southwest`.
- * Withdrawing `West|2|4`'s single exit leaves `Southwest|2|1` awarded to the first carrier by the walkover carried in
- * opposite them, so their position is active and the position clear would refuse it. Nothing was played anywhere they
- * went, so the release takes the carry with them (`carriedOnByExitsOnly`). The draw is the one the double walkover
- * entered first leaves.
+ * Two ways the awaited participant reaches `West|2|4`:
+ * - `East|1|13` played: its loser takes `West|1|7` from `East|1|14`'s carried default and advances into `West|2|4`, where
+ *   the walkover is decided for them. The first carrier goes on over the loser link, past `Southwest|1|2`'s BYE, into
+ *   `Southwest|2|1`, and the two carries converge there.
+ * - `East|1|13` a double walkover: its BYE carries `East|1|14`'s loser past `West|1|7` into `West|2|4` carrying their
+ *   default, and the two exits converge there. A double exit has no loser, so the first carrier never goes on: their
+ *   seat in `Southwest|1|2` is served as a double exit's loser seat (`feederSendsNobody`: `DOUBLE_EXIT`), and
+ *   `Southwest|2|1` holds the second carrier beside the BYE it sends. The draw is the one the double walkover entered
+ *   first leaves.
  *
- * What this does NOT pin, because no entry reaches it: a carrier who went on from the seat and then played, or a seat
- * or onward matchUp with a score or a direct exit. The release is reached only where the converging exit met a CARRIED
- * one (`convergesAtTarget`), so the first carrier always carries. A carried exit decides every matchUp its carrier
- * stands in, even with nobody opposite yet, and it is changed only at its origin (`CANNOT_CHANGE_OUTCOME`). So a carrier
- * goes on only past BYEs, and every onward matchUp is a BYE, waiting on the carry, or decided by it.
- *
- * The first carrier's seat once recorded `West|2|4`'s claim on its BYE (`byeClaims`); the ledger is
- * retired, so the seat holds no provenance, and what the claim stood for is read from the draw: `West|2|4`
- * is a double exit and sends nobody across its loser link (`feederSendsNobody`: `DOUBLE_EXIT`).
+ * Under the old rule `West|2|4` was decided for its empty seat, the first carrier had already gone on into `Southwest`,
+ * and the convergence had to release them, carry and all (`carriedOnByExitsOnly`). Pending, they have nothing to release.
  */
-
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 
 function occupant(side: any) {
@@ -116,19 +111,40 @@ const SCHEDULE = [
   { at: 'West|1|2', outcome: { winningSide: 1 } },
 ];
 
-it('a carrier past a BYE is released, carry and all, where another carry decided the matchUp opposite them', () => {
-  const drawId = 'aCarrierWhoWentOnOnlyAsACarrierIsReleasedWithTheCarry';
+it('pending: the first carrier waits in West|2|4, and the second carry waits in the Southwest final', () => {
+  const drawId = 'aCarrierWaitsWithTheCarry';
   play(SCHEDULE, drawId);
   const before = view(drawId);
   const carrier = before['West|2|4'].sides[1];
   const other = before['Southwest|1|1'].sides[0];
-  // each carrier went past a BYE, and the two carries converged in the Southwest final; nothing has a score
-  expect(before['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['-', carrier] });
+  expect(before['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', carrier] });
   expect(before['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2, score: null });
   expect(before['West|2|1'].sides[0]).toEqual(other);
   expect(before['Southwest|1|1']).toMatchObject({ matchUpStatus: 'BYE', winningSide: null, sides: [other, 'BYE'] });
-  expect(before['Southwest|1|2']).toMatchObject({ matchUpStatus: 'BYE', winningSide: null, sides: ['BYE', carrier] });
+  expect(before['Southwest|1|2']).toMatchObject({ matchUpStatus: 'BYE', winningSide: null, sides: ['BYE', '-'] });
   expect(before['Southwest|2|1']).toEqual({
+    matchUpStatus: 'WALKOVER',
+    winningSide: null,
+    sides: [other, '-'],
+    score: null,
+    provenance: {
+      '1': { matchUpStatus: 'WALKOVER', previousMatchUpStatus: 'WALKOVER', sourceMatchUpId: 'West|2|1' },
+    },
+  });
+});
+
+it('a played arrival decides West|2|4 and sends the first carrier on, where the two carries converge', () => {
+  const drawId = 'aCarrierGoesOnWithTheArrival';
+  play([...SCHEDULE, { at: 'East|1|13', outcome: { winningSide: 1 } }], drawId);
+  const arrived = view(drawId);
+  const carrier = arrived['West|2|4'].sides[1];
+  const arrival = arrived['West|2|4'].sides[0];
+  const other = arrived['Southwest|1|1'].sides[0];
+  expect(arrival).not.toEqual('-');
+  expect(arrived['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1 });
+  expect(arrived['West|3|2'].sides).toContain(arrival);
+  expect(arrived['Southwest|1|2']).toMatchObject({ matchUpStatus: 'BYE', winningSide: null, sides: ['BYE', carrier] });
+  expect(arrived['Southwest|2|1']).toEqual({
     matchUpStatus: 'DOUBLE_WALKOVER',
     winningSide: null,
     sides: [other, carrier],
@@ -138,6 +154,15 @@ it('a carrier past a BYE is released, carry and all, where another carry decided
       '2': { matchUpStatus: 'WALKOVER', previousMatchUpStatus: 'WALKOVER', sourceMatchUpId: 'West|2|4' },
     },
   });
+});
+
+it('an arrival carrying an exit converges with the pending carry, and the first carrier never goes on', () => {
+  const drawId = 'aCarrierWhoWentOnOnlyAsACarrierIsReleasedWithTheCarry';
+  play(SCHEDULE, drawId);
+  const before = view(drawId);
+  const carrier = before['West|2|4'].sides[1];
+  const other = before['Southwest|1|1'].sides[0];
+  expect(before['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', carrier] });
 
   const converged = enter(drawId, CONVERGENCE);
   expect(converged.error).toBeUndefined();
@@ -145,6 +170,7 @@ it('a carrier past a BYE is released, carry and all, where another carry decided
   const after = view(drawId);
   expect(after['West|2|4']).toMatchObject({ matchUpStatus: 'DOUBLE_WALKOVER', winningSide: null });
   expect(after['West|2|4'].sides[1]).toEqual(carrier);
+  expect(after['West|2|4'].sides[0]).not.toEqual('-');
   // the first carrier's seat is served as a double exit's loser seat
   expect(after['Southwest|1|2']).toEqual({
     matchUpStatus: 'BYE',

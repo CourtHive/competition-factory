@@ -26,7 +26,8 @@ import {
  * `Main|1|3`'s DOUBLE_WALKOVER as a DOUBLE_DEFAULT runs the advancement again, and `Consolation|1|2` already holds the
  * exit the first entry produced. It was read as a SECOND arrival and converged with itself: a DOUBLE_WALKOVER with one
  * origin and nobody in it, which the participant who later arrived opposite it could never leave. Entered directly, the
- * same result produces a DEFAULTED that whoever arrives wins.
+ * same result produces a DEFAULTED, PENDING — no winningSide, nobody advanced — until `Main|1|4`'s loser arrives
+ * opposite it, and then it is decided for them.
  */
 
 const DRAW_ID = 'double-exit-reentered';
@@ -77,13 +78,24 @@ function play(steps: [string, any][]) {
 }
 
 it('re-entered as the other double exit, the loser target holds one produced exit, as entered directly', () => {
-  const direct = play([['Main|1|3', { matchUpStatus: DOUBLE_DEFAULT }]]);
-  const reentered = play([
+  const directSteps: [string, any][] = [['Main|1|3', { matchUpStatus: DOUBLE_DEFAULT }]];
+  const reenteredSteps: [string, any][] = [
     ['Main|1|3', { matchUpStatus: DOUBLE_WALKOVER }],
     ['Main|1|3', { matchUpStatus: DOUBLE_DEFAULT }],
-  ]);
-  expect(direct.target).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 2 });
+  ];
+  const direct = play(directSteps);
+  const reentered = play(reenteredSteps);
+  // pending: the produced default, with nobody in it and no winner
+  expect(direct.target).toEqual({ participants: [null, null], matchUpStatus: DEFAULTED, winningSide: undefined });
   expect(reentered).toEqual(direct);
+
+  // `Main|1|4`'s loser arrives opposite it, and the default is decided for them on either route
+  const ARRIVAL: [string, any] = ['Main|1|4', { winningSide: 1 }];
+  const directResolved = play([...directSteps, ARRIVAL]);
+  const reenteredResolved = play([...reenteredSteps, ARRIVAL]);
+  expect(directResolved.target).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 2 });
+  expect(directResolved.target.participants[1]).toBeTruthy();
+  expect(reenteredResolved).toEqual(directResolved);
 });
 
 /**

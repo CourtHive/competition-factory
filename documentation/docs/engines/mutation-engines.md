@@ -376,7 +376,7 @@ otherwise, needs no snapshot either: the stored record is the rollback (see
 
 ## Global State Provider
 
-The 7.x read-only payload contract also applies to custom state providers. A provider may inspect the notice passed to `addNotice` and the payloads passed to `callListener`, including references to a draft draw. Writes through those references are unsupported. Keep provider bookkeeping in provider-owned state. See [Subscriptions](./subscriptions.md), which also describes the audit engine.
+The read-only payload contract also applies to custom state providers. A provider may inspect the notice passed to `addNotice` and the payloads passed to `callListener`, including references to a draft draw. Writes through those references are unsupported. Keep provider bookkeeping in provider-owned state. See [Subscriptions](./subscriptions.md), which also describes the audit engine.
 
 ### Synchronous State (Default)
 
@@ -401,7 +401,7 @@ requests it is not — every request would mutate the same records.
 For a server, supply a state provider that gives each request its own engine state.
 
 A provider is **not** a `getState`/`setState` pair. It implements the full internal
-state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`,
+state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`, `getPayloads`,
 `addNotice`, `callListener`, `getMethods`, and so on.
 
 The provider is **not exported from the package** — only `dist` is published, under a

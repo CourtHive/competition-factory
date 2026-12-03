@@ -11,8 +11,9 @@
  *
  * The samples come from the same plan the count uses, so the manifest and guard list choose them: one route per
  * governor, nested (`x.query.y`) and `governors.x.y` paths, the governors subpath, engine methods of each category,
- * every alias, and controls that must NOT fire (the `tools` / `availability` homes of the same functions, a retained
- * route, a live engine method, a live constant, the engines, `FactoryEngine` and `FactoryEngineTyped`).
+ * every alias (none since 8.0.0), and controls that must NOT fire (the `tools` / `availability` homes of the same
+ * functions, a retained route, a live engine method, a live constant, the engines, `FactoryEngine` and
+ * `FactoryEngineTyped`).
  */
 import { mkdtempSync, rmSync, symlinkSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,32 +51,6 @@ export function samples(rootText, deprecations, retained) {
     }
   }
   out.push(
-    { group: 'alias', code: 'globalState.getNotices;', flag: 'getNotices' },
-    {
-      group: 'alias',
-      code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
-      flag: 'notices',
-    },
-    { group: 'alias', code: 'matchUpActionConstants.SCHEDULE_METHOD;', flag: 'SCHEDULE_METHOD' },
-    // node10 resolves no `constants` subpath types (`typesVersions` maps none), so that run skips this line
-    {
-      group: 'alias',
-      code: 'constantsSubpath.matchUpActionConstants.SCHEDULE_METHOD;',
-      flag: 'SCHEDULE_METHOD',
-      skip: ['node10'],
-    },
-    {
-      group: 'alias',
-      code: 'declare const pa: NonNullable<Parameters<typeof tournamentEngine.positionActions>[0]>; pa.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
-    {
-      group: 'alias',
-      code: 'declare const ma: NonNullable<Parameters<typeof tournamentEngine.matchUpActions>[0]>; ma.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
-    { group: 'alias', code: 'tournamentEngine.getTournamentInfo().eventInfo;', flag: 'eventInfo' },
-    { group: 'alias', code: 'export type Fee = EntryFee;', flag: 'EntryFee' },
     // controls: none of these may be struck
     { group: 'control', code: 'tools.formats.parse;', flag: null },
     { group: 'control', code: 'tools.scoring.validateMatchUpScore;', flag: null },
@@ -126,7 +101,7 @@ export function probe(packageDir, deprecations) {
   ];
   const imports = [
     `import { ${named.join(', ')} } from 'competition-factory';`,
-    "import type { EntryFee, FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
+    "import type { FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
     ...HEADER.esm,
   ];
   const body = [...imports, ...list.map((s) => s.code), 'export {};', ''].join('\n');

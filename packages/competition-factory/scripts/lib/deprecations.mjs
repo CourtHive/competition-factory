@@ -10,7 +10,7 @@
  *   governor   the export specifier of a governor namespace member (`drawsGovernor.addGoesTo`,
  *              `drawsGovernor.query.addGoesTo`, `governors.drawsGovernor.addGoesTo`, the governors subpath)
  *   engine     the `MethodSignatures` entry, which types `tournamentEngine` / `competitionEngine` methods
- *   alias      the five long-deprecated aliases tagged in source (`ALIASES` below)
+ *   alias      deprecated aliases (`ALIASES` below; none since 8.0.0)
  *
  * A tag on the export specifier, not on the declaration, so a function that is also exported elsewhere
  * (`tools.formats.parse`, the root `toStatObjects`) stays untagged there.
@@ -49,53 +49,11 @@ const GUARD_DESTINATIONS = {
 };
 
 /**
- * The five long-deprecated aliases (six names), as the built declarations hold them: `container` is the top-level
- * declaration (rollup may suffix it `$n`), `member` the property or namespace member inside it, or absent when the
- * container itself is the alias. `files` are the bundles that declare it. The messages repeat the source tags.
+ * Deprecated aliases, as the built declarations hold them: `container` is the top-level declaration (rollup may
+ * suffix it `$n`), `member` the property or namespace member inside it, or absent when the container itself is the
+ * alias. `files` are the bundles that declare it. 8.0.0 removed the five aliases 7.x tagged, so none remain.
  */
-export const ALIASES = [
-  {
-    alias: 'getNotices',
-    container: 'globalState',
-    member: 'getNotices',
-    files: ['root'],
-    message: `Use \`getPayloads\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'notices',
-    container: 'CallListenerArgs',
-    member: 'notices',
-    files: ['root'],
-    message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'SCHEDULE_METHOD',
-    container: 'matchUpActionConstants',
-    member: 'SCHEDULE_METHOD',
-    files: ['root', 'constants'],
-    message: `The method of SCORE, CLEAR_SCORE and EXIT, misnamed: use \`SCORE_METHOD\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  ...['PositionActionsArgs', 'MatchUpActionsArgs'].map((container) => ({
-    alias: 'restrictAdHocRoundParticipants',
-    container,
-    member: 'restrictAdHocRoundParticipants',
-    files: ['root'],
-    message: `No effect: a participant already in an AD_HOC round is never offered for it; removed in 8.0.0 (${ANCHORS.aliases})`,
-  })),
-  {
-    alias: 'eventInfo',
-    container: 'getTournamentInfo',
-    member: 'eventInfo',
-    files: ['root'],
-    message: `Never returned: the events are listed on \`tournamentInfo.eventInfo\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'EntryFee',
-    container: 'EntryFee',
-    files: ['root'],
-    message: `Use \`RegistrationEntryFee\`, which this aliases; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-];
+export const ALIASES = [];
 
 const code = (path) => (/^[\w$.]+$/.test(path) ? `\`${path}\`` : path);
 

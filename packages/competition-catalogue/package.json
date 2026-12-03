@@ -48,11 +48,15 @@
   "engines": {
     "node": ">=24"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node build.mjs",
     "check-types": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
     "verify": "pnpm check-types && pnpm test && pnpm build && node scripts/verify-dist.mjs",
+    "prepack": "pnpm build",
     "prepublishOnly": "pnpm verify"
   },
   "devDependencies": {

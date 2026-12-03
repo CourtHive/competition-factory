@@ -1,4 +1,4 @@
-import { callListener, getNotices, getTopics } from './globalState';
+import { callListener, getPayloads, getTopics } from './globalState';
 
 // constants
 import {
@@ -40,17 +40,14 @@ export function notifySubscribers(params?: NotifySubscribersArgs) {
   const { topics } = getTopics();
 
   for (const topic of [...topics].sort(topicSort)) {
-    const payloads = getNotices({ topic });
-    // Pass both `payloads` (canonical) and `notices` (deprecated alias) so that
-    // legacy providers destructuring `notices` continue to work pre-removal.
-    if (payloads?.length) callListener({ topic, payloads, notices: payloads });
+    const payloads = getPayloads({ topic });
+    if (payloads?.length) callListener({ topic, payloads });
   }
 
   if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     callListener({
       payloads: mutationPayloads,
-      notices: mutationPayloads,
       topic: MUTATIONS,
     });
   }
@@ -63,16 +60,15 @@ export async function notifySubscribersAsync(params?: NotifySubscribersArgs) {
   for (const topic of [...topics].sort(topicSort)) {
     // only tested with packaged version of factory
     // won't show up in test coverage
-    const payloads = getNotices({ topic });
+    const payloads = getPayloads({ topic });
     // `.length`, as the sync dispatch checks: an empty array is truthy and was delivered
-    if (payloads?.length) await callListener({ topic, payloads, notices: payloads });
+    if (payloads?.length) await callListener({ topic, payloads });
   }
 
   if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     await callListener({
       payloads: mutationPayloads,
-      notices: mutationPayloads,
       topic: MUTATIONS,
     });
   }

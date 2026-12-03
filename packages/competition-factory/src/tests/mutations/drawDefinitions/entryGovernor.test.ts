@@ -1,6 +1,6 @@
 import { addDrawEntries, addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
-import { deleteNotices, getNotices, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
 import { removeEntry } from '@Mutate/drawDefinitions/entryGovernor/removeEntry';
 import { expect, it } from 'vitest';
 
@@ -38,7 +38,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject(SUCCESS);
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result).toMatchObject([]);
 
   result = addDrawEntry({
@@ -48,7 +48,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject({ error: DUPLICATE_ENTRY });
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result).toMatchObject([]);
 
   result = addDrawEntry({
@@ -57,7 +57,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject(SUCCESS);
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result.length).toEqual(1);
   deleteNotices();
 });
@@ -74,7 +74,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject(SUCCESS);
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result.length).toEqual(0);
 
   result = addDrawEntry({
@@ -84,7 +84,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject({ error: DUPLICATE_ENTRY });
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result.length).toEqual(0);
 
   // now test to ensure participant cannot be added to two stages
@@ -96,7 +96,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject({ error: DUPLICATE_ENTRY });
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result.length).toEqual(0);
 
   result = addDrawEntry({
@@ -105,7 +105,7 @@ it('will not allow duplicate entries', () => {
     drawDefinition,
   });
   expect(result).toMatchObject(SUCCESS);
-  result = getNotices({ topic: DATA_ISSUE });
+  result = getPayloads({ topic: DATA_ISSUE });
   expect(result.length).toEqual(1);
 
   deleteNotices();

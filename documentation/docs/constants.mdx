@@ -89,7 +89,7 @@ const { TIEBREAK_POINTS_NOT_RECORDED, INVALID_TIEBREAK_POINTS_DROPPED } = factor
 ```
 
 The score was recorded, and something about it is worth knowing. Each warning is `{ code, setNumbers }`, naming the
-sets it concerns. Added in 7.5.0.
+sets it concerns.
 
 - `TIEBREAK_POINTS_NOT_RECORDED` - a set decided by its tiebreak was recorded on games alone (`7-6` with no tiebreak
   points). Accepted; the points are simply unknown.
@@ -276,12 +276,12 @@ const {
 ```
 
 - `CONFLICT_EXIT_SCHEDULED` (`'exitScheduledOnCourt'`) - a matchUp the exit cascade decided (a produced `WALKOVER` or
-  `DEFAULTED`) is holding a court it can never use. Added in 7.5.0.
+  `DEFAULTED`) is holding a court it can never use.
 - `CONFLICT_COURT_TIME_ORDER` (`'courtTimeOrderConflict'`) - a court's times out of step with its order of play: a
   later `courtOrder` at a time equal to or earlier than the matchUp before it. A `SCHEDULE_WARNING`; a matchUp that
-  uses no court time (a walkover, cancellation or BYE) is left out. Added in the release after 7.10.0.
+  uses no court time (a walkover, cancellation or BYE) is left out.
 - `SCHEDULE_PRESERVED_ON_EXIT` - the mutation payload's warning that a BYE or a produced exit was left holding a court
-  or a time. Added in 7.5.0.
+  or a time.
 
 **timeItemConstants** - Time item types
 
@@ -397,7 +397,7 @@ Every action returned by `positionActions()` and `matchUpActions()` looks like
 `actionMethodConstants` enumerates those method names in one place.
 
 ```js
-const { ASSIGN_PARTICIPANT_METHOD, ASSIGN_BYE_METHOD, SUBSTITUTION_METHOD, SCHEDULE_METHOD } =
+const { ASSIGN_PARTICIPANT_METHOD, ASSIGN_BYE_METHOD, SUBSTITUTION_METHOD, SCORE_METHOD } =
   factoryConstants.actionMethodConstants;
 ```
 
@@ -422,13 +422,12 @@ Each value is its [`PenaltyTypeEnum`](./enums.mdx) code (`BALL_ABUSE = 'BALL_ABU
 stored as `penaltyType`: the same vocabulary as the `Penalty` type and the CODES schema. The factory keeps no display
 strings; render a code through `@courthive/i18n` with the `penalties.<CODE>` key (`penalties.BALL_ABUSE`).
 
-Before this 7.x release the values were display labels (`'Ball Abuse'`, `'Time Violation'`), and a label is what was
+Older records stored display labels (`'Ball Abuse'`, `'Time Violation'`), and a label is what was
 stored. From 8.0.0 `addPenalty` and `modifyPenalty` refuse a legacy label with `INVALID_VALUES` (`context.code` names
 the code to store). A label already stored in a record is still read as its code by `getTournamentPenalties`, and
 [`migrateTournamentRecord`](./engines/migrate-tournament-record.md) rewrites it.
 
-- `AUDIBLE_OBSCENITY`, `VISIBLE_OBSCENITY`, `TIME_VIOLATION`, `FAILURE_TO_SIGN_OUT` - added in 7.6.0.
-- `EQUIPMENT_VIOLATION`, `FAILURE_TO_SIGN_IN` - added in 7.5.0 as the correct spellings. The misspelled
+- `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN` are the correct spellings. The misspelled
   `EQUIMENT_VIOLATION` and `FAILUIRE_TO_SIGN_IN` were removed in 8.0.0.
 
 The misspelled values are refused on write and read from a stored record the same way: the codes

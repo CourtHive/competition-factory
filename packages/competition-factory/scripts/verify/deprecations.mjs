@@ -231,30 +231,9 @@ declare namespace scoring {
 declare namespace index$2 {
   export { formats, scoring, t_a as a };
 }
-type CallListenerArgs = {
-  payloads: any[];
-  notices?: any[];
-  topic: string;
-};
-declare namespace globalState {
-  export { a as getNotices };
-}
 declare const matchUpActionConstants: {
   readonly SCORE_METHOD: 'x';
-  readonly SCHEDULE_METHOD: 'x';
 };
-type PositionActionsArgs = {
-  restrictAdHocRoundParticipants?: boolean;
-};
-type MatchUpActionsArgs = {
-  restrictAdHocRoundParticipants?: boolean;
-};
-declare function getTournamentInfo(): {
-  tournamentInfo?: string;
-  eventInfo?: undefined;
-};
-type RegistrationEntryFee = { amount: number };
-type EntryFee = RegistrationEntryFee;
 interface MethodSignatures {
   a: typeof a;
   b: typeof b;
@@ -265,8 +244,8 @@ type FactoryEngine = { [key: string]: any };
 type FactoryEngineTyped = MethodSignatures;
 declare const tournamentEngine: FactoryEngineTyped;
 declare const competitionEngine: FactoryEngineTyped;
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, globalState, matchUpActionConstants, getTournamentInfo, tournamentEngine, competitionEngine };
-export type { EntryFee, CallListenerArgs, PositionActionsArgs, MatchUpActionsArgs, FactoryEngine, FactoryEngineTyped };
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, matchUpActionConstants, tournamentEngine, competitionEngine };
+export type { FactoryEngine, FactoryEngineTyped };
 `;
 
 function selfTest() {

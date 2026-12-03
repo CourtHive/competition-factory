@@ -2,7 +2,7 @@
 title: migrateTournamentRecord
 ---
 
-An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes the legacy envelopes listed below, and applies versioned repairs. The set of repairs evolves across releases, including 7.x native-record repairs. It mutates the supplied record; inspect `promoted` and `totalPromoted` before persisting the upgrade.
+An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes the legacy envelopes listed below, and applies versioned repairs. The set of repairs grows across releases. It mutates the supplied record; inspect `promoted` and `totalPromoted` before persisting the upgrade.
 
 ```ts
 import { tournamentGovernor } from 'competition-factory';
@@ -72,7 +72,7 @@ The walker visits the tournament record, every event, every draw definition, eve
 | `tournamentRecord.extensions[{name: 'SCHEDULE_TIMING'}].value`           | `tournamentRecord.scheduling.timing`                      | 5     |
 | `tournamentRecord.extensions[{name: 'LINKED_TOURNAMENTS'}]`              | `tournamentRecord.linkedTournamentIds` (shape-translated) | 7     |
 
-A `flightProfile` extension on a **draw definition** is not promoted (since 7.10.0): a flight profile belongs to the event, nothing ever wrote one on a draw, and a stray draw-level extension is left as an extension.
+A `flightProfile` extension on a **draw definition** is not promoted: a flight profile belongs to the event, nothing ever wrote one on a draw, and a stray draw-level extension is left as an extension.
 
 It also rewrites every legacy `participant.penalties[].penaltyType` to its `PenaltyTypeEnum` code, counted as `promoted.penaltyLabels`: a display label written by earlier releases (`'Ball Abuse'` becomes `BALL_ABUSE`) or a misspelled code (`EQUIMENT_VIOLATION`). It is the same reading `getTournamentPenalties` applies (from 8.0.0 `addPenalty` and `modifyPenalty` refuse a legacy value), and it does not depend on `clearLegacy`. A value it does not recognise is left as it is. See [penaltyConstants](../constants.mdx).
 
