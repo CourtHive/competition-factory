@@ -219,7 +219,7 @@ matchUp:
 
 | spelling         | written by                                                                                          |
 | ---------------- | --------------------------------------------------------------------------------------------------- |
-| `[5]`            | every writer since 7.7.0, through `normalizeDrawPositions`                                          |
+| `[5]`            | every writer, through `normalizeDrawPositions`                                                      |
 | `[undefined, 5]` | records written before 7.7.0 (`releaseAdvancedDrawPosition`, `positionClear`, BYE advancement)      |
 | `[]`             | `buildRound`, `resetDrawDefinition`, `luckyDrawAdvancement`, and any removal that empties a matchUp |
 | absent           | `pruneDrawDefinition`                                                                               |

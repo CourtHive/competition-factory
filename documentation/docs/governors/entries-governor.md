@@ -219,7 +219,7 @@ if (result.error) {
 }
 ```
 
-Since 7.5.0 a refusal is a single `error` rather than an array, and an empty or missing `participantIds` is refused
+A refusal is a single `error` rather than an array, and an empty or missing `participantIds` is refused
 with `MISSING_PARTICIPANT_IDS`.
 
 **What it does:**

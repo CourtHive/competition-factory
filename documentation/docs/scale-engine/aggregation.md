@@ -224,7 +224,7 @@ Awards are filtered by their `endDate`, as calendar days, inclusive at both ends
   concerned, so it does not count. That matters for a list dated in the past: a snapshot, a historical list, a re-run.
 - **It reaches back `rollingPeriodDays`.** A list that declares none (or a value that is not a positive number) gets
   **365 days**.
-- **`asOfDate` is an input.** In 7.x it falls back to the competition clock's date when omitted. Pass it to judge a
+- **`asOfDate` is an input.** It falls back to the competition clock's date when omitted. Pass it to judge a
   list at a known date.
 - **An award without an `endDate` is outside every window**, because it cannot be placed in time.
 
@@ -245,9 +245,6 @@ import { tools } from 'competition-factory';
 const { from, to } = tools.rankings.computeAwardWindow('2025-12-31', 365); // { from: '2024-12-31', to: '2025-12-31' }
 const days = tools.rankings.rollingPeriodDaysFrom(policy.aggregationRules); // the declared period, or 365
 ```
-
-_Changed in 7.33:_ the window had no upper bound and no default, and awards without an `endDate` were always included.
-Before 7.33 a list dated in the past counted results from after its date.
 
 ## Authority filter and weights
 

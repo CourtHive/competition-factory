@@ -314,7 +314,7 @@ Mutation locks are stored as a `mutationLocks` extension on the scoped element. 
         lockId: 'uuid-2',
         lockToken: 'scorer-token',
         scope: 'SCORING',
-        methods: ['setMatchUpStatus', 'setMatchUpState'], // setMatchUpState is deprecated since 7.5.0
+        methods: ['setMatchUpStatus', 'setMatchUpState'], // setMatchUpState is deprecated
         expiresAt: null,
         createdAt: '2026-02-27T10:00:00.000Z',
       }

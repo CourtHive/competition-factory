@@ -136,7 +136,7 @@ const { analysis } = engine.analyzeDraws();
 ```
 
 **Returns:** Analysis of draw structures, including sizes, stages, and completeness. A round robin draw is
-never listed in `canBePruned` (7.7.0).
+never listed in `canBePruned`.
 
 ---
 
@@ -306,7 +306,7 @@ const { startDate, endDate } = engine.getCompetitionDateRange({
 
 ## getCompetitionPenalties
 
-Returns all penalties across multiple tournaments in a competition. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns all penalties across multiple tournaments in a competition. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getCompetitionPenalties({
@@ -423,7 +423,7 @@ Only that last case admits a fallback. The factory's own reads, such as "today" 
 
 ## getTournamentPenalties
 
-Returns all penalties issued in the tournament. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns all penalties issued in the tournament. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getTournamentPenalties();
