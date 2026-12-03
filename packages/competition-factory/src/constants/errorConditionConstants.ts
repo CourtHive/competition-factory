@@ -711,16 +711,6 @@ export const INVALID_ATTRIBUTION = {
   code: 'ERR_INVALID_ATTRIBUTION' as const,
 } satisfies ErrorType;
 
-/**
- * The write would lose information that the LEGACY representation cannot carry. Raised when an
- * attestation carrying `attributedTo` is written under `schemaWriteMode: 'legacy'` — a timeItem has one
- * `itemValue` and no room for an attester, so the alternative is to discard it silently.
- */
-export const UNSUPPORTED_IN_LEGACY_MODE = {
-  message: 'Not supported in LEGACY schemaWriteMode',
-  code: 'ERR_UNSUPPORTED_IN_LEGACY_MODE' as const,
-} satisfies ErrorType;
-
 export const MISSING_PERSON_DETAILS = {
   message: 'Missing person details',
   code: 'ERR_MISSING_PERSON_DETAILS' as const,
@@ -1296,7 +1286,6 @@ export const errorConditionConstants = {
   PARTICIPANT_NOT_CHECKED_IN,
   INVALID_ATTESTATION_SUBJECT,
   INVALID_ATTRIBUTION,
-  UNSUPPORTED_IN_LEGACY_MODE,
   PARTICIPANT_NOT_FOUND,
   PARTICIPANT_PAIR_EXISTS,
   PENALTY_NOT_FOUND,

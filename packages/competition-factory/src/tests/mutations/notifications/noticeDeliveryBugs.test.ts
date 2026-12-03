@@ -1,4 +1,4 @@
-import { addNotice, deleteNotice, deleteNotices, getNotices, setSubscriptions } from '@Global/state/globalState';
+import { addNotice, deleteNotice, deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
 import { ADD_DRAW_DEFINITION, DELETED_DRAW_IDS, DELETED_MATCHUP_IDS } from '@Constants/topicConstants';
 import { deleteDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ describe('notice delivery bugs (Workstream 0)', () => {
 
     deleteDrawNotice({ drawId: 'd1', tournamentId: 't1' });
 
-    const delivered = getNotices({ topic: DELETED_DRAW_IDS });
+    const delivered = getPayloads({ topic: DELETED_DRAW_IDS });
     expect(delivered).toHaveLength(1);
     expect(delivered[0]).toMatchObject({ drawId: 'd1', tournamentId: 't1' });
   });
@@ -36,8 +36,8 @@ describe('notice delivery bugs (Workstream 0)', () => {
     addNotice({ topic: ADD_DRAW_DEFINITION, payload: { drawId: 'd1' }, key: 'd1' });
     deleteDrawNotice({ drawId: 'd1', tournamentId: 't1' });
 
-    expect(getNotices({ topic: ADD_DRAW_DEFINITION })).toHaveLength(0); // stale add purged
-    expect(getNotices({ topic: DELETED_DRAW_IDS })).toHaveLength(1); // delete still delivered
+    expect(getPayloads({ topic: ADD_DRAW_DEFINITION })).toHaveLength(0); // stale add purged
+    expect(getPayloads({ topic: DELETED_DRAW_IDS })).toHaveLength(1); // delete still delivered
   });
 
   it('0b: topic-scoped deleteNotice removes only that topic (was deleting others)', () => {
@@ -49,8 +49,8 @@ describe('notice delivery bugs (Workstream 0)', () => {
 
     deleteNotice({ topic: 'topicA', key: 'k1' });
 
-    expect(getNotices({ topic: 'topicA' })).toHaveLength(0); // A/k1 removed
-    expect(getNotices({ topic: 'topicB' })).toHaveLength(1); // B/k2 UNTOUCHED (pre-fix: wiped)
+    expect(getPayloads({ topic: 'topicA' })).toHaveLength(0); // A/k1 removed
+    expect(getPayloads({ topic: 'topicB' })).toHaveLength(1); // B/k2 UNTOUCHED (pre-fix: wiped)
   });
 
   it('0b: keyless deleteNotice still purges the key across all topics (unchanged)', () => {
@@ -62,7 +62,7 @@ describe('notice delivery bugs (Workstream 0)', () => {
 
     deleteNotice({ key: 'shared' }); // no topic → purge by key across all topics
 
-    expect(getNotices({ topic: 'topicA' })).toHaveLength(0);
-    expect(getNotices({ topic: 'topicB' })).toHaveLength(0);
+    expect(getPayloads({ topic: 'topicA' })).toHaveLength(0);
+    expect(getPayloads({ topic: 'topicB' })).toHaveLength(0);
   });
 });

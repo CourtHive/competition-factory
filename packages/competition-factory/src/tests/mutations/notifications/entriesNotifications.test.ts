@@ -1,5 +1,5 @@
 import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notifications/entriesNotifications';
-import { deleteNotices, getNotices, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
 import { MODIFY_DRAW_ENTRIES, MODIFY_EVENT_ENTRIES } from '@Constants/topicConstants';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -17,7 +17,7 @@ describe('entriesNotifications', () => {
     deleteNotices();
     const event = { eventId: 'e1', entries: [{ participantId: 'p1' }] } as any;
     modifyEventEntriesNotice({ event, tournamentId: 't1' });
-    const delivered = getNotices({ topic: MODIFY_EVENT_ENTRIES });
+    const delivered = getPayloads({ topic: MODIFY_EVENT_ENTRIES });
     expect(delivered).toHaveLength(1);
     expect(delivered[0]).toMatchObject({ tournamentId: 't1', eventId: 'e1' });
   });
@@ -32,7 +32,7 @@ describe('entriesNotifications', () => {
     deleteNotices();
     const drawDefinition = { drawId: 'd1', entries: [{ participantId: 'p1' }] } as any;
     modifyDrawEntriesNotice({ drawDefinition, tournamentId: 't1', eventId: 'e1' });
-    const delivered = getNotices({ topic: MODIFY_DRAW_ENTRIES });
+    const delivered = getPayloads({ topic: MODIFY_DRAW_ENTRIES });
     expect(delivered).toHaveLength(1);
     expect(delivered[0]).toMatchObject({ drawId: 'd1', eventId: 'e1' });
   });

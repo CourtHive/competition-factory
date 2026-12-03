@@ -9,7 +9,7 @@ import {
   addNotice,
   cycleMutationStatus,
   deleteNotices,
-  getNotices,
+  getPayloads,
   setDeepCopy,
   setGlobalSubscriptions,
   setStateProvider,
@@ -168,7 +168,7 @@ describe.each(engines)('%s queue: a refused queue with rollbackOnError restores 
 
   it('delivers nothing for the reverted write, and the next call stamps nothing', async () => {
     await engine.executionQueue([{ method: 'write', params: { name: 'reverted' } }, { method: 'refuse' }], true);
-    expect(getNotices({ topic: TOPIC })).toEqual([]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([]);
 
     const result: any = await engine.executionQueue([{ method: 'read' }]);
     expect(result.success).toEqual(true);
@@ -179,14 +179,14 @@ describe.each(engines)('%s queue: a refused queue with rollbackOnError restores 
   it('keeps the notices an enclosing operation buffered before it', async () => {
     let result: any = await engine.write({ name: 'delayed', delayNotify: true });
     expect(result.success).toEqual(true);
-    expect(getNotices({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
 
     result = await engine.executionQueue(
       [{ method: 'write', params: { name: 'reverted' } }, { method: 'refuse' }],
       true,
     );
     expect(result.rolledBack).toEqual(true);
-    expect(getNotices({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
 
     await engine.executionQueue([{ method: 'read' }]);
     expect(delivered).toEqual([{ name: 'delayed' }]);
@@ -200,7 +200,7 @@ describe.each(engines)('%s queue: a refused queue with rollbackOnError restores 
     engine.devContext(false);
     expect(nameOf(engine)).toEqual('original');
     expect(engine.getTournamentId()).toEqual('T');
-    expect(getNotices({ topic: TOPIC })).toEqual([]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([]);
   });
 
   it('refuses BEFORE any directive runs when the snapshot could not be restored', async () => {
@@ -219,7 +219,7 @@ describe.each(engines)('%s queue: a refused queue with rollbackOnError restores 
     expect(result.error).toEqual(ROLLBACK_UNAVAILABLE);
 
     expect(doc.tournamentName).toEqual('original');
-    expect(getNotices({ topic: TOPIC })).toEqual([]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([]);
   });
 
   it('copies a subtree listed in `ignore`, so a rollback restores it rather than dropping it', async () => {
@@ -255,7 +255,7 @@ describe.each(engines)('%s invoke: a refused call with rollbackOnError restores 
     expect(result.error.code).toEqual('ERR_REFUSED');
     expect(nameOf(engine)).toEqual('original');
     expect(engine.getTournamentId()).toEqual('T');
-    expect(getNotices({ topic: TOPIC })).toEqual([]);
+    expect(getPayloads({ topic: TOPIC })).toEqual([]);
 
     result = await engine.read();
     expect(result.success).toEqual(true);
@@ -326,7 +326,7 @@ describe('state provider installation', () => {
       );
       expect(result.rolledBack).toEqual(true);
       expect(nameOf(asyncEngine)).toEqual('delayed');
-      expect(getNotices({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
+      expect(getPayloads({ topic: TOPIC })).toEqual([{ name: 'delayed' }]);
     });
   });
 });

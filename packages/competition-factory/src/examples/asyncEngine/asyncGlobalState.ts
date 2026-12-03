@@ -140,7 +140,7 @@ export default {
   getDeliveryScope: getInstanceState,
   notificationsDisabled: () => getInstanceState().disableNotifications,
   getNotices,
-  getPayloads: getNotices, // canonical alias for the deprecated `getNotices`
+  getPayloads: getNotices, // the name the engine reads; `getNotices` is the required provider member
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -403,9 +403,8 @@ function getTopics() {
   return { topics };
 }
 
-async function callListener({ topic, payloads, notices }: CallListenerArgs, globalSubscriptions?: any) {
-  // back-compat: accept either `payloads` (canonical) or `notices` (deprecated alias).
-  const data = payloads ?? notices ?? [];
+async function callListener({ topic, payloads }: CallListenerArgs, globalSubscriptions?: any) {
+  const data = payloads ?? [];
   const instanceState = getInstanceState();
   const method = instanceState.subscriptions[topic];
   if (method && typeof method === 'function') await method(data);

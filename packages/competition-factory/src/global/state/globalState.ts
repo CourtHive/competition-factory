@@ -569,23 +569,11 @@ export function getMethods(): { [key: string]: any } {
 }
 
 /**
- * Returns the buffered payloads for `topic` (one per addNotice call since the
- * last `deleteNotices`). Despite the historic name, the returned array is NOT
- * `Notice[]` — each entry is the unwrapped `Notice.payload`. Prefer
- * `getPayloads` in new code.
- *
- * @deprecated Use `getPayloads`; removed in 8.0.0.
- */
-export function getNotices(params: GetNoticesArgs): any[] {
-  return getPayloads(params);
-}
-
-/**
  * Returns the buffered payloads for `topic`. Each entry is the `payload` field
  * from a Notice that `addNotice` accumulated since the last `deleteNotices`.
  *
- * Falls back to the provider's `getNotices` method when `getPayloads` is not
- * exposed (back-compat with pre-5.0.0 providers).
+ * Falls back to the provider's `getNotices` member when the provider has no
+ * `getPayloads` (a provider is required to carry `getNotices`).
  */
 export function getPayloads(params: GetNoticesArgs): any[] {
   const payloads =
@@ -682,16 +670,9 @@ export function hasTopic(topic) {
  * topic in this dispatch cycle) — NOT `Notice[]`. Each subscription callback
  * receives this array as its sole argument; see `callListener` in
  * `syncGlobalState.ts` for the actual fan-out.
- *
- * `notices` is a back-compat alias for `payloads`, retained because external
- * providers (e.g. competition-factory-server's local async provider) used to
- * destructure that name. New code should use `payloads`; the deprecated alias
- * will be removed in a future major.
  */
 export type CallListenerArgs = {
   payloads: any[];
-  /** @deprecated alias for `payloads`; kept for back-compat with pre-5.0.0 providers; removed in 8.0.0. */
-  notices?: any[];
   topic: string;
 };
 export async function callListener(payload) {

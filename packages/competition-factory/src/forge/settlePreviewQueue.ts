@@ -1,7 +1,7 @@
+import { deleteNotices, getPayloads, getTopics } from '@Global/state/globalState';
 import { getMutationStatus } from '@Assemblies/engines/parts/getMutationStatus';
 import { isThrownResult } from '@Assemblies/engines/parts/executeMethod';
 import { keepWrites } from '@Assemblies/engines/parts/keepWrites';
-import { deleteNotices, getNotices, getTopics } from '@Global/state/globalState';
 import { topicSort } from '@Global/state/notifySubscribers';
 import { PARTIAL_COMMIT } from '@Constants/resultConstants';
 import { MUTATIONS } from '@Constants/topicConstants';
@@ -42,7 +42,7 @@ function deliver(directives: Directives<string>, timeStamp: number, delivered: E
   const mutationStatus = getMutationStatus({ timeStamp });
   const { topics } = getTopics();
   for (const topic of [...topics].sort(topicSort)) {
-    const payloads = getNotices({ topic });
+    const payloads = getPayloads({ topic });
     if (payloads?.length) delivered.push({ topic, payloads: copyPreviewValue(payloads) });
   }
   if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {

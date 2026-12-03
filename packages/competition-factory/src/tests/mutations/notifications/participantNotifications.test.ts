@@ -1,5 +1,5 @@
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
-import { deleteNotices, getNotices, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, getPayloads, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MODIFY_PARTICIPANTS } from '@Constants/topicConstants';
 
@@ -19,7 +19,7 @@ describe('modifyParticipantsNotice (tournament-keyed union dedup)', () => {
   it('dispatches MODIFY_PARTICIPANTS keyed by tournamentId', () => {
     subscribe();
     modifyParticipantsNotice({ tournamentId: 't1', participants: [{ participantId: 'p1' } as any] });
-    const delivered = getNotices({ topic: MODIFY_PARTICIPANTS });
+    const delivered = getPayloads({ topic: MODIFY_PARTICIPANTS });
     expect(delivered).toHaveLength(1);
     expect(delivered[0].participants.map((p: any) => p.participantId)).toEqual(['p1']);
   });
@@ -31,7 +31,7 @@ describe('modifyParticipantsNotice (tournament-keyed union dedup)', () => {
       tournamentId: 't1',
       participants: [{ participantId: 'p2' } as any, { participantId: 'p1', v: 2 } as any],
     });
-    const delivered = getNotices({ topic: MODIFY_PARTICIPANTS });
+    const delivered = getPayloads({ topic: MODIFY_PARTICIPANTS });
     expect(delivered).toHaveLength(1); // collapsed by key=tournamentId
     const parts = delivered[0].participants;
     expect(parts.map((p: any) => p.participantId).toSorted((a: string, b: string) => a.localeCompare(b))).toEqual([
@@ -45,7 +45,7 @@ describe('modifyParticipantsNotice (tournament-keyed union dedup)', () => {
     subscribe();
     modifyParticipantsNotice({ tournamentId: 't1', participants: [{ participantId: 'p1' } as any] });
     modifyParticipantsNotice({ tournamentId: 't2', participants: [{ participantId: 'p2' } as any] });
-    expect(getNotices({ topic: MODIFY_PARTICIPANTS })).toHaveLength(2);
+    expect(getPayloads({ topic: MODIFY_PARTICIPANTS })).toHaveLength(2);
   });
 
   it('is a no-op (success) with empty participants', () => {
