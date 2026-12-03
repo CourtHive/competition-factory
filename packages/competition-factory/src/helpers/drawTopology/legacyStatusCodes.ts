@@ -10,3 +10,8 @@
 export function dropLegacyStatusCodes(matchUp?: { matchUpStatusCodes?: unknown } | null): void {
   if (matchUp?.matchUpStatusCodes !== undefined) delete matchUp.matchUpStatusCodes;
 }
+
+/** A stamp removes the array (`dropLegacyStatusCodes`), so a comparison that sets stamps apart sets it apart too. */
+export function removedByStamp(key: string): boolean {
+  return key === 'matchUpStatusCodes';
+}
