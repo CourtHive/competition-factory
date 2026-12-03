@@ -7,7 +7,7 @@
 
 ### Scores after a BYE advance
 
-- Treat a blank score and an absent score as equivalent when a position advances through a BYE. [#PR_NUMBER](https://github.com/CourtHive/competition-factory/pull/PR_NUMBER)
+- Treat a blank score and an absent score as equivalent when a position advances through a BYE. [#6835](https://github.com/CourtHive/competition-factory/pull/6835)
 
 ### The outcome pipeline selector is removed
 
