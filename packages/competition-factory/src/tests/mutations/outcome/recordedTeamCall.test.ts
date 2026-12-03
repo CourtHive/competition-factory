@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
@@ -94,7 +95,7 @@ function generate(
     nonRandom,
   });
   if (bare) return;
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toEqual(
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
     true,
   );
 }
@@ -541,7 +542,7 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
 
           // The same stored outcome and score correction, this time with both line-ups attached.
           expect(
-            tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
+            generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success,
           ).toBe(true);
           const accepted = tournamentEngine.executionQueue([structuredClone(directive)], false);
           expect(accepted.success).toBe(true);

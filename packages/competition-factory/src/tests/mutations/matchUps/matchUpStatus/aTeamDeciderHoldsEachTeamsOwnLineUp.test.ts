@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -62,7 +63,7 @@ function deciderHoldsEachTeamsOwnLineUp(finalWinningSide: number, deciderStatus:
     nonRandom: 7001,
     setState: true,
   });
-  let result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+  let result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
   expect(result.success).toEqual(true);
 
   for (const [structureName, roundNumber] of ROUNDS)

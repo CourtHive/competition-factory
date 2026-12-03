@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -61,9 +62,9 @@ describe('C24 a played result carries its relabel past the loser BYE already hel
       setState: true,
     });
     if (drawProfile.eventType === 'TEAM')
-      expect(
-        tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-      ).toEqual(true);
+      expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+        true,
+      );
     if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
     const matches = () =>
       (tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps ?? []).filter(

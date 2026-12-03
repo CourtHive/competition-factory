@@ -1,5 +1,6 @@
 import { createHydrationCache, getCachedParticipantLookup } from '@Query/matchUps/hydrationCache';
 import { buildParticipantLookup, pairMembersKey } from '@Query/participants/participantLookup';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { findPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
@@ -45,7 +46,7 @@ function generate(drawSize = 8, participantsCount = 6) {
     setState: true,
   } as any);
   expect(result.success).toEqual(true);
-  result = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, drawId: DRAW_ID, attach: true });
+  result = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
   expect(result.success).toEqual(true);
 }
 

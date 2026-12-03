@@ -1,4 +1,5 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 
 import { addNotice, setCapturedClock, setCapturedStamps, setDeepCopy } from '@Global/state/globalState';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -99,9 +100,9 @@ function prepare(recipe: Recipe) {
   });
   expect(generated.success, JSON.stringify(generated)).toEqual(true);
   if (recipe.eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', attach: true, useDefaultEventRanking: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   const matchUp = tournamentEngine
     .allDrawMatchUps({ drawId: 'd', inContext: true })
     .matchUps.find((m) => !m.collectionId);

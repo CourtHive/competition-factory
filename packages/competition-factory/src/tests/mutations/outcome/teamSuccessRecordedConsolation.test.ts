@@ -1,4 +1,5 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
@@ -50,7 +51,7 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
     nonRandom: 158,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const { source, adjacent, consolation } = draw();
   const apply = (
     matchUpId: string,

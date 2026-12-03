@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 
@@ -26,9 +27,7 @@ describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStat
           nonRandom: 1,
           setState: true,
         });
-        expect(engine.generateLineUps({ drawId, eventId, attach: true, useDefaultEventRanking: true }).success).toBe(
-          true,
-        );
+        expect(generateAndAttachLineUps(engine, { drawId, eventId, useDefaultEventRanking: true }).success).toBe(true);
 
         const firstDual = () =>
           engine

@@ -1121,3 +1121,11 @@ export type ScheduledMatchUpArgs = {
   schedule?: MatchUpSchedule;
   matchUp?: MatchUp;
 };
+
+/** A prepared doubles pair, including the id used when its generation is replayed. */
+export type GeneratedPair = {
+  participantId: string;
+  individualParticipantIds: string[];
+  participantRole: 'COMPETITOR';
+  participantType: 'PAIR';
+};

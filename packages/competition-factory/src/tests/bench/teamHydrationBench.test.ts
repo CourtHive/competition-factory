@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
 import { getDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import tournamentEngine from '@Engines/syncEngine';
@@ -69,7 +70,7 @@ it.skipIf(!process.env.TEAM_HYDRATION_BENCH)('TEAM hydration: participant scans 
       nonRandom: 1,
       setState: true,
     } as any);
-    let result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId });
+    let result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId });
     expect(result.success).toEqual(true);
 
     const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });

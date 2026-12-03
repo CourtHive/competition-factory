@@ -109,6 +109,7 @@
   "assignTieMatchUpParticipantId": "mutation",
   "attachConsolationStructures": "mutation",
   "attachFlightProfile": "mutation",
+  "attachGeneratedLineUps": "mutation",
   "attachPlayoffStructures": "mutation",
   "attachPolicies": "mutation",
   "attachQualifyingStructure": "mutation",

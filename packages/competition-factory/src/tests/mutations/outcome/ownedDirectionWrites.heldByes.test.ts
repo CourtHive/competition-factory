@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -65,9 +66,9 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
         nonRandom: 1,
         setState: true,
       });
-      expect(
-        tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-      ).toEqual(true);
+      expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+        true,
+      );
       expect(
         tournamentEngine.setMatchUpStatus({
           drawId: 'd',

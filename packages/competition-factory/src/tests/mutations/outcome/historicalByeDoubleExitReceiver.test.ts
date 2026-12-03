@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { deleteNotices, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -51,7 +52,7 @@ function generate(drawSize: number, participantsCount: number) {
     nonRandom: 289,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
 }
 
 function beforeHistoricalClinch() {
