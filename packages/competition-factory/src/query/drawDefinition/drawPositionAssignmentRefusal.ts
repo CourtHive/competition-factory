@@ -1,7 +1,7 @@
 import { getValidSeedBlocks, isValidSeedPosition, SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
-import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
