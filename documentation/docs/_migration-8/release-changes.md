@@ -31,4 +31,4 @@
 - Move display settings from `POLICY_TYPE_DISPLAY` or the `display` policy slot to a `DISPLAY` extension on the tournament, event or draw. [#6727](https://github.com/CourtHive/competition-factory/pull/6727)
 - Remove `POLICY_PRINT_DEFAULT` from policy imports and fixture lookups. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 - Supply display labels for competition-format fixture penalties and point results in the application. [#6559](https://github.com/CourtHive/competition-factory/pull/6559)
-- Replace `tournamentEngineUntyped` and `competitionEngineUntyped` with the typed `tournamentEngine` and `competitionEngine` when migrating away from `FactoryEngine`. [#6708](https://github.com/CourtHive/competition-factory/pull/6708)
+- Replace `tournamentEngineUntyped` and `competitionEngineUntyped`, which 8.0.0 removes, with the typed `tournamentEngine` and `competitionEngine`; to keep the open shape, type a local as `FactoryEngine`, which stays. [#6708](https://github.com/CourtHive/competition-factory/pull/6708) [#6825](https://github.com/CourtHive/competition-factory/pull/6825)
