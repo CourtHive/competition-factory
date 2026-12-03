@@ -1591,11 +1591,9 @@ const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes, overnightMin
 `category.ageCategoryCode`, else the event's `eventId`. This is the key `modifyEventMatchUpFormatTiming` writes an
 event's override under, so an event with no category reads its own override rather than the policy default.
 
-**TEAM events.** A TEAM event's override is keyed by the event's type, `TEAM`, but its collection (line) matchUps are
-`SINGLES` or `DOUBLES`. When `eventId` names a TEAM event and `eventType` is a line type, minutes keyed by the line's
-own type win, then minutes keyed by `TEAM`, then `default`. So an override set with `modifyEventMatchUpFormatTiming`
-on a TEAM event times its lines: `getMatchUpFormatTiming({ eventId, matchUpFormat, eventType: SINGLES })` returns it, as
-do hydrated `timeAfterRecovery` values and the auto-schedulers. A SINGLES or DOUBLES event is unaffected.
+**TEAM events.** Each line uses the minutes for its own match-up type (SINGLES or DOUBLES), then the default.
+`modifyEventMatchUpFormatTiming` stores a TEAM event’s format override as the event default. An older override
+stored under `TEAM` on that event still supplies its default for the format.
 
 `policyDefinitions` supplies a scheduling policy in place of whatever is attached to the tournamentRecord, following the same `policyDefinitions ?? appliedPolicies` precedence used across the query surface. It lets a caller ask "what would this look like under a different policy" without mutating the record. Omitted, resolution is exactly as before.
 
