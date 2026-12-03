@@ -26,7 +26,6 @@ import {
   cycleMutationStatus,
   addNotice,
   getMethods,
-  getNotices,
   deleteNotice,
   deleteNotices,
   getTopics,
@@ -245,7 +244,7 @@ describe('globalState', () => {
 
     it('adds notice', () => {
       addNotice({ topic: 'TEST_TOPIC', payload: { data: 'test' } });
-      const notices = getNotices({ topic: 'TEST_TOPIC' });
+      const notices = getPayloads({ topic: 'TEST_TOPIC' });
       expect(notices).toBeDefined();
     });
 

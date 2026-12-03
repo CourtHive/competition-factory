@@ -20,11 +20,13 @@
 ### Removed options, constants and fields
 
 - Remove references to `globalState.setFactoryBackend`, `globalState.getFactoryBackend`, `FactoryBackend` and `FactoryBackendCall`. [#6796](https://github.com/CourtHive/competition-factory/pull/6796)
-- Replace `SCHEDULE_METHOD` with `SCORE_METHOD`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560)
-- Omit `restrictAdHocRoundParticipants` from draw options. [#6560](https://github.com/CourtHive/competition-factory/pull/6560)
-- Read event information from `getTournamentInfo().tournamentInfo.eventInfo`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560)
-- Replace the `EntryFee` type alias with `RegistrationEntryFee`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560)
-- Replace `getNotices` with `getPayloads` and `CallListenerArgs.notices` with `payloads`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560)
+- Replace `SCHEDULE_METHOD` with `SCORE_METHOD`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Omit `restrictAdHocRoundParticipants` from draw options. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Read event information from `getTournamentInfo().tournamentInfo.eventInfo`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Replace the `EntryFee` type alias with `RegistrationEntryFee`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Read `availablePlayoffProfiles` instead of `availablePlayoffRounds` from `getAvailablePlayoffProfiles` called without a `structureId`. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Remove references to `UNSUPPORTED_IN_LEGACY_MODE`; writes are native only, so nothing returns it. [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
+- Replace `getNotices` with `getPayloads` and `CallListenerArgs.notices` with `payloads`. [#6560](https://github.com/CourtHive/competition-factory/pull/6560) [#6816](https://github.com/CourtHive/competition-factory/pull/6816)
 - Move display settings from `POLICY_TYPE_DISPLAY` or the `display` policy slot to a `DISPLAY` extension on the tournament, event or draw. [#6727](https://github.com/CourtHive/competition-factory/pull/6727)
 - Remove `POLICY_PRINT_DEFAULT` from policy imports and fixture lookups. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 - Supply display labels for competition-format fixture penalties and point results in the application. [#6559](https://github.com/CourtHive/competition-factory/pull/6559)

@@ -80,7 +80,7 @@ export default {
   getNoticeBuffer,
   getNoticeState,
   getNotices,
-  getPayloads: getNotices, // canonical alias for the deprecated `getNotices`
+  getPayloads: getNotices, // the name the engine reads; `getNotices` is the required provider member
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -276,9 +276,8 @@ export function getTopics(): { topics: string[] } {
   return { topics };
 }
 
-export function callListener({ topic, payloads, notices }: CallListenerArgs, globalSubscriptions?: any) {
-  // back-compat: accept either `payloads` (canonical) or `notices` (deprecated alias).
-  const data = payloads ?? notices ?? [];
+export function callListener({ topic, payloads }: CallListenerArgs, globalSubscriptions?: any) {
+  const data = payloads ?? [];
   const method = syncGlobalState.subscriptions[topic];
   if (method && typeof method === 'function') method(data);
   const globalMethod = globalSubscriptions?.[topic];
