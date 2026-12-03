@@ -11,6 +11,7 @@ import { getCapturedStamps } from '@Global/state/globalState';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -887,6 +888,8 @@ function foldSetProvenance(op: OpOf<'setSideExitProvenance'>, { matchUps }: Draw
 function foldAssignBye(op: OpOf<'assignBye'>, { structures, groups, matchUps }: DrawIndex): Folded {
   const positionAssignments = positionAssignmentsOf(structures.get(op.structureId) ?? groups.get(op.structureId));
   if (!positionAssignments) return { error: `assignBye: no structure ${op.structureId}` };
+  // an assignment is never written without a drawPosition: a seat the plan could not name is no seat
+  if (!isDrawPosition(op.drawPosition)) return { error: `assignBye: no drawPosition in structure ${op.structureId}` };
   let assignment = positionAssignments.find((candidate) => candidate.drawPosition === op.drawPosition);
   // as `assignDrawPositionBye`: a position the matchUps name but the assignments do not is added
   if (!assignment) {

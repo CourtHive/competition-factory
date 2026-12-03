@@ -33,6 +33,7 @@ import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { findStructure } from '@Acquire/findStructure';
 import { overlap } from '@Tools/arrays';
 import {
@@ -58,6 +59,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 import {
   DRAW_POSITION_ASSIGNED,
   ErrorType,
+  MISSING_DRAW_POSITION,
   MISSING_MATCHUP,
   MISSING_STRUCTURE,
   SETTLE_BOUND_REACHED,
@@ -3367,6 +3369,10 @@ function advanceByeToLoserMatchUp(params) {
   const structureId = loserTargetLink?.target?.structureId;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return { error: MISSING_STRUCTURE };
+  // a loser matchUp that lists no seat for this side (a record that stores fewer drawPositions than the matchUp has
+  // sides) gives the BYE nowhere to go: refuse rather than write an assignment without a drawPosition
+  if (!isDrawPosition(loserTargetDrawPosition))
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
 
   // writes go to the RAW matchUp: the in-context copy is detached from `drawDefinition.structures` (#4816)
   const noContextLoserMatchUp = (matchUpsMap?.drawMatchUps ?? []).find(
