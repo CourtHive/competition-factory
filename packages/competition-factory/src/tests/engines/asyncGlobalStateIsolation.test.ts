@@ -25,7 +25,7 @@ const {
   setTournamentRecord,
   setSubscriptions,
   setTournamentId,
-  getNotices,
+  getPayloads,
   addNotice,
 } = asyncGlobalState;
 
@@ -76,8 +76,8 @@ describe('asyncGlobalState per-context isolation', () => {
         setSubscriptions({ subscriptions: { modifyMatchUp: () => undefined } });
         addNotice({ topic: 'modifyMatchUp', payload: { tag } });
         await new Promise((resolve) => setTimeout(resolve, 5));
-        // getNotices returns the payloads directly, not a { notices } envelope
-        const payloads: any = getNotices({ topic: 'modifyMatchUp' });
+        // getPayloads returns the payloads directly, not a { notices } envelope
+        const payloads: any = getPayloads({ topic: 'modifyMatchUp' });
         return payloads.map((payload: any) => payload.tag);
       });
 

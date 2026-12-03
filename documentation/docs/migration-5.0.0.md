@@ -37,6 +37,12 @@ What you get for free:
 
 ### Opt-out: keep the open shape
 
+:::note
+8.0.0 removes `tournamentEngineUntyped` and `competitionEngineUntyped`. On 8.0.0, import the typed engines and give a
+local the `FactoryEngine` type where a file still needs the open shape; see the
+[8.0.0 migration guide](./migration-8.0.0.md#removed-options-constants-and-fields).
+:::
+
 If you're upgrading to 5.0.0 to get a non-type-related fix (CODES schema reads, new mutations, etc.) but can't take the typed lift at the same time — for example, your TypeScript build has `noImplicitAny: false` and your code accesses methods that haven't been added to `MethodSignatures` yet — import the `Untyped` variants instead:
 
 <!-- doc-methods:ignore — an illustrative placeholder -->

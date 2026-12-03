@@ -16,7 +16,7 @@ import syncGlobalState, {
   cycleMutationStatus,
   addNotice,
   getMethods,
-  getNotices,
+  getPayloads,
   deleteNotice,
   deleteNotices,
   getTopics,
@@ -39,7 +39,7 @@ describe('syncGlobalState', () => {
     it('disables notifications', () => {
       disableNotifications();
       addNotice({ topic: 'TEST', payload: { data: 'test' } });
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices.length).toEqual(0);
     });
   });
@@ -263,7 +263,7 @@ describe('syncGlobalState', () => {
       setSubscriptions({ subscriptions: { TEST: () => {} } });
       addNotice({ topic: 'TEST', payload: { data: 'first' }, key: 'key1' });
       addNotice({ topic: 'TEST', payload: { data: 'second' }, key: 'key1' });
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices).toHaveLength(1);
       expect(notices[0].data).toBe('second');
     });
@@ -272,7 +272,7 @@ describe('syncGlobalState', () => {
       setSubscriptions({ subscriptions: { TEST: () => {} } });
       addNotice({ topic: 'TEST', payload: { data: 'test1' } });
       addNotice({ topic: 'TEST', payload: { data: 'test2' } });
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices).toHaveLength(2);
     });
 
@@ -280,7 +280,7 @@ describe('syncGlobalState', () => {
       setSubscriptions({ subscriptions: { TEST: () => {} } });
       addNotice({ topic: 'TEST', payload: { data: 'test' }, key: 'key1' });
       deleteNotice({ key: 'key1' });
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices).toHaveLength(0);
     });
 
@@ -289,7 +289,7 @@ describe('syncGlobalState', () => {
       addNotice({ topic: 'TEST', payload: { data: 'test1' }, key: 'key1' });
       addNotice({ topic: 'TEST', payload: { data: 'test2' }, key: 'key2' });
       deleteNotice({ topic: 'TEST', key: 'key1' });
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices).toHaveLength(1);
     });
 
@@ -298,7 +298,7 @@ describe('syncGlobalState', () => {
       addNotice({ topic: 'TEST', payload: { data: 'test1' } });
       addNotice({ topic: 'TEST', payload: { data: 'test2' } });
       deleteNotices();
-      const notices = getNotices({ topic: 'TEST' });
+      const notices = getPayloads({ topic: 'TEST' });
       expect(notices).toHaveLength(0);
     });
   });
@@ -383,7 +383,7 @@ describe('syncGlobalState', () => {
       expect(syncGlobalState.deleteNotice).toBeDefined();
       expect(syncGlobalState.deleteNotices).toBeDefined();
       expect(syncGlobalState.getMethods).toBeDefined();
-      expect(syncGlobalState.getNotices).toBeDefined();
+      expect(syncGlobalState.getPayloads).toBeDefined();
       expect(syncGlobalState.getTopics).toBeDefined();
       expect(syncGlobalState.getTournamentId).toBeDefined();
       expect(syncGlobalState.getTournamentRecord).toBeDefined();

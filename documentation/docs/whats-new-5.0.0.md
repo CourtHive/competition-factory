@@ -24,7 +24,7 @@ Consumers who never read the legacy envelope directly see nothing change at runt
 
 Both singleton exports are now `FactoryEngineTyped` — closed-shape, autocomplete-rich, ~89% of the method surface carrying real param + return types lifted from the source declarations via `MethodSignatures`. Typoed method names are caught at compile time. The developer-JOY facades below (`engine.q.*`, `engine.dryRun`, `engine.explain`, `engine.inspect`, `engine.on/once/off/waitFor`, `engine.build.*`) all surface automatically with precise generics.
 
-Consumers that can't take the typed lift yet can import `tournamentEngineUntyped` / `competitionEngineUntyped` for the legacy open shape — same runtime singleton, different static type.
+Consumers that can't take the typed lift yet can import `tournamentEngineUntyped` / `competitionEngineUntyped` for the legacy open shape — same runtime singleton, different static type. (8.0.0 removes both; see the [8.0.0 migration guide](./migration-8.0.0.md#removed-options-constants-and-fields).)
 
 → Full details: [Typed Engine Surface](./engines/typed-engine.md).
 
