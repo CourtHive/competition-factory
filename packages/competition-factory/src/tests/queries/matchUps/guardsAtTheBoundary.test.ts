@@ -97,6 +97,16 @@ describe('validateSchedulingProfile', () => {
     expect(result.info).toEqual('rounds should be an array');
   });
 
+  it('refuses a profile date with no venues', () => {
+    const result = validateSchedulingProfile({
+      schedulingProfile: [{ scheduleDate }],
+      tournamentRecords: tournamentRecords(),
+    });
+    expect(result.valid).toEqual(false);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.info).toEqual('venues should be an array');
+  });
+
   it('refuses a venue the tournament does not have', () => {
     const result = validateSchedulingProfile({
       schedulingProfile: [{ scheduleDate, venues: [{ venueId: 'elsewhere', rounds: [] }] }],

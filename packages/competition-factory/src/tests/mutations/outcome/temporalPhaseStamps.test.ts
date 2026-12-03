@@ -1,9 +1,10 @@
 import { compileTemporalPhases } from '@Mutate/matchUps/outcome/apply';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 it('certifies the result and each stamp in order before an uncaptured write', () => {
@@ -11,7 +12,7 @@ it('certifies the result and each stamp in order before an uncaptured write', ()
   const event = defined(tournamentRecord.events, 'events')[0];
   const drawDefinition = defined(event.drawDefinitions, 'draws')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const { matchUpId } = defined(structure.matchUps, 'matchUps')[0];
+  const { matchUpId } = defined(matchUpsOf(structure), 'matchUps')[0];
   const request = {
     matchUpId,
     winningSide: 1,

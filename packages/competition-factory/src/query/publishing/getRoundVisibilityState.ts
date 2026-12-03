@@ -9,8 +9,9 @@
  *   Contains optional `roundLimit` and `scheduledRounds` with per-round embargo dates.
  * @param matchUps - Array of matchUp objects for the structure. Only `roundNumber` is read;
  *   used to determine the maximum round number.
- * @param asOf - The instant to judge embargoes against (a clock is an input). Defaults to the competition clock in
- *   7.x; required in 8.0.0.
+ * @param asOf - The instant to judge embargoes against (a clock is an input). Required: when it is missing or
+ *   unreadable, every round with an embargo is marked `embargoed` (the embargo counts as still in force); rounds
+ *   without one, and `roundLimit`, are unaffected.
  * @returns A map from round number to `{ hidden?, embargoed? }`, or `undefined` when
  *   no rounds have visibility restrictions.
  */
@@ -24,15 +25,15 @@ export interface RoundVisibility {
 }
 
 export function getRoundVisibilityState(
-  structureDetail?: PublishingDetail,
-  matchUps?: { roundNumber?: number }[],
-  asOf?: Date | string,
+  structureDetail: PublishingDetail | undefined,
+  matchUps: { roundNumber?: number }[] | undefined,
+  asOf: Date | string,
 ): Record<number, RoundVisibility> | undefined {
   if (!structureDetail || !matchUps?.length) return undefined;
 
   const roundLimit = structureDetail.roundLimit;
   const scheduledRounds = structureDetail.scheduledRounds ?? {};
-  const maxRound = matchUps.reduce((max, m) => Math.max(max, m.roundNumber || 0), 0);
+  const maxRound = maxRoundNumber(matchUps);
   if (maxRound === 0) return undefined;
 
   const state: Record<number, RoundVisibility> = {};
@@ -55,4 +56,8 @@ export function getRoundVisibilityState(
   }
 
   return hasState ? state : undefined;
+}
+
+function maxRoundNumber(matchUps: { roundNumber?: number }[]): number {
+  return matchUps.reduce((max, m) => Math.max(max, m.roundNumber || 0), 0);
 }

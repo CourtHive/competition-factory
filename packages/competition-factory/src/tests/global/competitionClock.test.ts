@@ -52,9 +52,9 @@ it('a provider moves the competition reads and leaves record stamps on setClock'
 
   // an embargo between the two instants: lifted on the competition clock, not on the record clock
   const embargo = new Date((RECORD + COMPETITION) / 2).toISOString();
-  expect(isEmbargoed({ published: true, embargo })).toEqual(false);
+  expect(isEmbargoed({ published: true, embargo }, competitionNow())).toEqual(false);
   setCompetitionClock();
-  expect(isEmbargoed({ published: true, embargo })).toEqual(true);
+  expect(isEmbargoed({ published: true, embargo }, competitionNow())).toEqual(true);
 
   setCompetitionClock({ nowMs: () => COMPETITION });
   expect(tournamentEngine.addTournamentTimeItem(note('a')).success).toEqual(true);

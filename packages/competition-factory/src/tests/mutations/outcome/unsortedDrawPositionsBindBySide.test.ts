@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -24,10 +25,12 @@ describe('outcome pipeline', () => {
       tournamentRecord,
       drawIds: [drawId],
     } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 4 }] });
-    const matchUps = defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0].matchUps;
+    const matchUps = matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    );
     const source = defined(matchUps, 'matchUps').find(
       (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
     );

@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -47,7 +48,7 @@ it('removing an entry from a flighted event announces the event, whose flight pr
   const { participants } = tournamentEngine.getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } });
   const participantIds = participants.map(({ participantId }) => participantId);
   expect(tournamentEngine.addEventEntries({ eventId, participantIds }).success).toEqual(true);
-  tournamentEngine.generateFlightProfile({ attachFlightProfile: true, flightsCount: 2, eventId });
+  generateAndAttachFlights({ flightsCount: 2, eventId });
 
   const modified = subscribe(MODIFY_EVENT);
   const result = tournamentEngine.removeEventEntries({ eventId, participantIds: [participantIds[0]] });

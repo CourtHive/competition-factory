@@ -2,6 +2,7 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { getCourtDateAvailability } from './getCourtDateAvailability';
 import { addMinutes, timeToDate } from '@Tools/dateTime';
 import { getEnoughTime } from './getEnoughTime';
+import { now } from '@Tools/clock';
 
 // constants and types
 import { ARRAY } from '@Constants/attributeConstants';
@@ -27,7 +28,7 @@ export function getCourtsAvailableAtPeriodStart(params: GetCourtsAvailableAtPeri
 
   const { averageMatchUpMinutes, includeBookingTypes, periodStart, date } = params;
   const courts = params.courts as Court[];
-  const periodStartTime = timeToDate(periodStart);
+  const periodStartTime = timeToDate(periodStart, now());
   const periodEndTime = addMinutes(periodStartTime, averageMatchUpMinutes);
 
   const { enoughTime } = getEnoughTime({

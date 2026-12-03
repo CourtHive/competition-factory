@@ -1,3 +1,4 @@
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, test, describe } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 
@@ -115,8 +116,8 @@ describe('engine methods refuse rather than answer when their object param is ab
     });
     const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const stored =
-      defined(draw.structures, 'structures')[0].structures?.[0]?.matchUps ??
-      defined(draw.structures, 'structures')[0].matchUps;
+      matchUpsOf(structuresOf(defined(draw.structures, 'structures')[0])?.[0]) ??
+      matchUpsOf(defined(draw.structures, 'structures')[0]);
     expect(defined(stored, 'stored').length).toBeGreaterThan(0);
     expect(defined(stored, 'stored').some((matchUp: any) => matchUp.winningSide)).toEqual(false); // the control
     expect(defined(stored, 'stored').some((matchUp: any) => matchUp.sides)).toEqual(false);

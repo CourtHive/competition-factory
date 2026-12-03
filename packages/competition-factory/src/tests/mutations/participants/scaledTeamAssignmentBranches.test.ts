@@ -265,3 +265,54 @@ test('scaledTeamAssignment with initialTeamIndex exceeding array length resets t
   });
   expect(result.success).toBe(true);
 });
+
+test('scaledTeamAssignment with clearExistingAssignments: false skips individuals already on a relevant team', () => {
+  mocksEngine.generateTournamentRecord({
+    participantsProfile: { participantsCount: 20 },
+    setState: true,
+  });
+
+  const { participants: individuals } = tournamentEngine.getParticipants({
+    participantFilters: { participantTypes: [INDIVIDUAL] },
+  });
+
+  const firstBatch = individuals.slice(0, 4).map((p, i) => ({ participantId: p.participantId, scaleValue: i + 1 }));
+  expect(tournamentEngine.scaledTeamAssignment({ scaledParticipants: firstBatch, teamsCount: 2 }).success).toBe(true);
+
+  const teamIds = tournamentEngine
+    .getParticipants({ participantFilters: { participantTypes: [TEAM_PARTICIPANT] } })
+    .participants.map((p) => p.participantId);
+
+  // the second batch repeats two already-assigned individuals alongside two new ones
+  const preAssignedIds = individuals.slice(0, 2).map((p) => p.participantId);
+  const newIds = individuals.slice(4, 6).map((p) => p.participantId);
+  const secondBatch = [...preAssignedIds, ...newIds].map((participantId, i) => ({ participantId, scaleValue: i + 5 }));
+
+  const result = tournamentEngine.scaledTeamAssignment({
+    clearExistingAssignments: false,
+    scaledParticipants: secondBatch,
+    teamParticipantIds: teamIds,
+  });
+  expect(result.success).toBe(true);
+  expect(result.scaledParticipants.map((p) => p.participantId)).toEqual(newIds);
+
+  const teams = tournamentEngine.getParticipants({ participantFilters: { participantIds: teamIds } }).participants;
+  const assigned = teams.flatMap((team) => team.individualParticipantIds);
+  expect(assigned.length).toEqual(6);
+  expect(new Set(assigned).size).toEqual(6);
+
+  // the same holds for individualParticipantIds
+  const thirdIds = [...individuals.slice(4, 5), ...individuals.slice(6, 7)].map((p) => p.participantId);
+  const third = tournamentEngine.scaledTeamAssignment({
+    scaleAttributes: { scaleName: WTN, scaleType: RANKING, eventType: SINGLES_EVENT },
+    individualParticipantIds: thirdIds,
+    clearExistingAssignments: false,
+    teamParticipantIds: teamIds,
+  });
+  expect(third.success).toBe(true);
+  const afterThird = tournamentEngine
+    .getParticipants({ participantFilters: { participantIds: teamIds } })
+    .participants.flatMap((team) => team.individualParticipantIds);
+  expect(afterThird.length).toEqual(7);
+  expect(new Set(afterThird).size).toEqual(7);
+});

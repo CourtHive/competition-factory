@@ -1,3 +1,5 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -19,11 +21,11 @@ function fixture(creditByCall: boolean, explicitLineUp: boolean) {
       setState: true,
       nonRandom: 1,
     });
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(
       true,
     );
     const current = () => Object.values(getTournamentRecords())[0] as Tournament;
-    const stored = current().events![0].drawDefinitions![0].structures![0].matchUps!;
+    const stored = matchUpsOf(current().events![0].drawDefinitions![0].structures![0])!;
     const semi = stored.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
     const credit = { matchUpStatus: 'WALKOVER', winningSide: 1 } as const;
     if (creditByCall) {
@@ -36,7 +38,9 @@ function fixture(creditByCall: boolean, explicitLineUp: boolean) {
       if (explicitLineUp) {
         const draw = current().events![0].drawDefinitions![0];
         const position = semi.drawPositions![0];
-        const team = draw.structures![0].positionAssignments!.find((a) => a.drawPosition === position)!.participantId!;
+        const team = positionAssignmentsOf(draw.structures![0])!.find(
+          (a) => a.drawPosition === position,
+        )!.participantId!;
         semi.sides ??= [{ sideNumber: 1 }, { sideNumber: 2 }];
         semi.sides.find((s) => s.sideNumber === 1)!.lineUp = structuredClone(draw.lineUps![team]);
       }

@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -25,7 +26,7 @@ it('a collection line cannot clinch for a BYE', () => {
         nonRandom: 80,
         setState: true,
       });
-      expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
       const structure = () => engine.getEvent({ drawId }).drawDefinition!.structures.find((s) => s.stage === 'MAIN')!;
       const [parent, adjacent] = structure().matchUps!;
       const byePosition = parent.drawPositions![1];

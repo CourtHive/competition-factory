@@ -474,20 +474,17 @@ engine.generateDrawMaticRound({
 
 ## generateDrawTypeAndModifyDrawDefinition
 
-Modifies an existing draw to change its type/structure.
+Previews the structures and links for a change of draw type or size.
 
 ```js
-engine.generateDrawTypeAndModifyDrawDefinition({
-  drawId, // required
-  drawType, // required - new draw type
-  drawSize, // optional
-});
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize });
+if (!preview.error) {
+  const { structures, links, baseTopology } = preview;
+  engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
+}
 ```
 
-**Purpose:** Convert draw to different format.
-
-On a draw stored in the event the matchUps it adds are announced as `ADD_MATCHUPS`, with `MODIFY_DRAW_DEFINITION`;
-`modifyOriginal: false` works on a copy and sends nothing.
+Applying to a stored draw announces the new, changed or removed match-ups and the changed draw.
 
 ---
 
@@ -1324,6 +1321,10 @@ A consolation or playoff seat that still holds a BYE placed by hand keeps its `d
 so a seat a director closed stays closed and no loser is sent to it. A seat the reset empties is fed again (7.51.0).
 The same holds for `resetStructure`.
 
+A BYE a result placed (marked `byeFromPropagation`) goes with its result: a consolation seat reserved once both
+first-round feeders of a `FIRST_MATCH_LOSER_CONSOLATION` matchUp were won, or the seat a double exit's loser feeds, is
+emptied, and replaying the results places it again.
+
 ```js
 engine.resetDrawDefinition({
   drawId, // required — resolved to drawDefinition by engine
@@ -1366,7 +1367,16 @@ Refused with `CANNOT_RESET_STRUCTURE`:
 - for the first `MAIN` structure while a link connects it to another structure, since its results position the
   structures it feeds: reset the draw instead;
 - for any structure that has already delivered a participant through one of its links, such as a qualifying structure
-  whose qualifiers are placed in the main draw. `context.delivered` lists them.
+  whose qualifiers are placed in the main draw. `context.delivered` lists them;
+- for any structure whose results placed a BYE in a structure that holds a participant. `context.occupied` lists those
+  structures.
+
+A BYE the structure's results placed (marked `byeFromPropagation`) goes with them: the BYE a double exit sent into the
+seat its loser feeds in another structure, and on from each BYE matchUp there that the removal returns to be played.
+Those structures' matchUps are reset too, so the positions the BYEs advanced go as well. A BYE placed by a result of
+another structure stays, such as a `FIRST_MATCH_LOSER_CONSOLATION` reservation when only the consolation is reset, as
+does a BYE placed by hand or by the draw's positioning. A position a played match delivered into a fed round's BYE
+matchUp, and the BYE advanced, is removed with that result.
 
 ---
 

@@ -1,5 +1,7 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -23,7 +25,7 @@ const retired = (winningSide: number) => ({
 function draw() {
   const [main, consolation] = record().events![0].drawDefinitions![0].structures!;
   const at = (structure: typeof main, round: number, position: number) =>
-    structure.matchUps!.find((m) => m.roundNumber === round && m.roundPosition === position)!;
+    matchUpsOf(structure)!.find((m) => m.roundNumber === round && m.roundPosition === position)!;
   return {
     source: at(main, 1, 4),
     adjacent: at(main, 1, 3),
@@ -49,7 +51,7 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
     nonRandom: 158,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const { source, adjacent, consolation } = draw();
   const apply = (
     matchUpId: string,

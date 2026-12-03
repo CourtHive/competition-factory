@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { defined } from '@Tests/helpers/defined';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -126,7 +127,7 @@ it.each(scenarios)('can generate and verify', (scenario) => {
     defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
     'structures',
   )[0];
-  const containedStructures = structure.structures;
+  const containedStructures = structuresOf(structure);
   expect(defined(containedStructures, 'containedStructures').length).toEqual(expectation.groups);
 
   const seedAssignments = structure.seedAssignments;
@@ -149,8 +150,8 @@ it.each(scenarios)('can generate and verify', (scenario) => {
   const roundMatchUpCounts = rmArr.map((value) => value.length);
   expect(roundMatchUpCounts).toEqual(expectation.roundMatchUpCounts);
 
-  const groupedDrawPositions = defined(structure.structures, 'structures').map(({ positionAssignments }) =>
-    defined(positionAssignments, 'positionAssignments').map(({ drawPosition }) => drawPosition),
+  const groupedDrawPositions = defined(structuresOf(structure), 'structures').map((group) =>
+    defined(positionAssignmentsOf(group), 'positionAssignments').map(({ drawPosition }) => drawPosition),
   );
   const seedMapping = defined(seedAssignments, 'seedAssignments').map((seedAssignment) => {
     const position = assignedPositions?.find((assignment) => assignment.participantId === seedAssignment.participantId);

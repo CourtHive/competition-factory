@@ -81,3 +81,12 @@ it('can reverse tiebreak sets and regenerate scoreStrings', () => {
     scoreStringSide2: '5-7 6-2 [12-10]',
   });
 });
+
+it('reverses a score without sets to the empty score rather than throwing', () => {
+  const result: any = reverseScore({ score: {} });
+  expect(result.success).toEqual(true);
+  expect(result.reversedScore).toEqual({ sets: [], scoreStringSide1: '', scoreStringSide2: '' });
+
+  const emptyScore = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
+  expect(reverseScore({ score: emptyScore }).reversedScore).toEqual(emptyScore);
+});

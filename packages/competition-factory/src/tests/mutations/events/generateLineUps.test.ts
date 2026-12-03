@@ -294,3 +294,29 @@ it('can generate lineUps for TEAM events', () => {
   }).participants;
   expect(pairParticipants.length).toEqual(64);
 }, 0);
+
+it('refuses both retired option values and validates the last pair before storing the draw defaults', () => {
+  const {
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT }],
+    setState: true,
+  });
+  for (const attach of [false, true]) {
+    const refused = tournamentEngine.generateLineUps({ drawId, attach, useDefaultEventRanking: true });
+    expect(refused.error).toEqual(INVALID_VALUES);
+    expect(refused.info).toContain('attachGeneratedLineUps');
+  }
+  const { lineUps, participantsToAdd } = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true });
+  const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  const invalid = { participantId: 'invalid-pair', participantType: PAIR, individualParticipantIds: ['missing'] };
+  expect(
+    tournamentEngine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd: [...participantsToAdd, invalid] })
+      .error,
+  ).toEqual(INVALID_VALUES);
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
+  expect(tournamentEngine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd }).success).toBe(true);
+  const saved = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  delete lineUps[Object.keys(lineUps)[0]];
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(saved);
+});

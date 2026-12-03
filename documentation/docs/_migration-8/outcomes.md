@@ -1,5 +1,11 @@
 <!-- part: pipeline -->
 
+### Read keyed notices independently of delivery order
+
+Within a subscription topic, index the final payload by entity key. The order of different keys in a batch is
+unspecified (#6809). A repeated outcome that changes nothing sends no notice and advances no stamp.
+See [Reading outcome notices](/docs/engines/subscriptions#reading-outcome-notices) for coalescing and stamp semantics.
+
 ### The outcome pipeline selector is removed
 
 8.0.0 has one outcome pipeline (#6719). v2 has been the default since 7.44.0; `v1` and `differential` stay selectable to the
@@ -24,3 +30,13 @@ record. In 8.0.0 it checks for refusals before writing, including when rollback 
 The notice-payload audit build (`pnpm build:notice-diagnostics`) turned its write check on with
 `setOutcomePipeline('differential', { checkNoticePayloadWrites: true })`. In 8.0.0 the check is on from the moment the
 audit build loads.
+
+### Route outcome notices by entity identity
+
+Outcome notices identify the tournament, event, draw and affected structure (#6810). Route a change using
+these envelope fields. A diagnostic `context` label may change between versions. With the default stamp scope,
+scoring one tournament leaves the factory stamp of a separately loaded tournament untouched.
+
+Subscribe to `UPDATE_INCONTEXT_MATCHUP` to receive the final hydrated matchUp for every result changed by a
+call, including a downstream result that was awarded or withdrawn. Each changed result appears once, hydrated
+from the tournament record when the batch is delivered.

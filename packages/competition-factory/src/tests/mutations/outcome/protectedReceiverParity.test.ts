@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
@@ -119,9 +120,9 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
 }
 
 function at(record: Tournament, name: string, round: number, position: number) {
-  return record
-    .events![0].drawDefinitions![0].structures!.find((s) => s.structureName === name)!
-    .matchUps!.find((match) => match.roundNumber === round && match.roundPosition === position)!;
+  return matchUpsOf(record.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === name)!)!.find(
+    (match) => match.roundNumber === round && match.roundPosition === position,
+  )!;
 }
 
 it('delivers the linked loser past a structural BYE to a standing foreign default', () => {
@@ -212,17 +213,17 @@ it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment']
     const changed = structuredClone(original);
     const structures = changed.prepared.events![0].drawDefinitions![0].structures!;
     const consolation = structures.find((s) => s.structureName === 'Consolation')!;
-    const target = consolation.matchUps!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+    const target = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
     const origin = target.sideExitProvenance![storedReceiptKey(changed.prepared, target, 1)];
-    const feeder = structures.flatMap((s) => s.matchUps ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
+    const feeder = structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
     if (condition === 'retagged origin') origin.sourceMatchUpId = 'unrelated-feeder';
     if (condition === 'wrong feeder outcome') feeder.matchUpStatus = COMPLETED;
     if (condition === 'occupied loser assignment') {
-      const assignment = consolation.positionAssignments!.find((a) => a.drawPosition === 6)!;
+      const assignment = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 6)!;
       expect(assignment.participantId).toBeUndefined();
-      assignment.participantId = structures
-        .find((s) => s.structureName === 'Main')!
-        .positionAssignments!.find((a) => a.drawPosition === 8)!.participantId;
+      assignment.participantId = positionAssignmentsOf(structures.find((s) => s.structureName === 'Main')!)!.find(
+        (a) => a.drawPosition === 8,
+      )!.participantId;
     }
     compare(changed, condition === 'occupied loser assignment' ? 'refused' : false);
     compare(original, true);

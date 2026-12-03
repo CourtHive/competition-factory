@@ -10,6 +10,10 @@ rules a second implementation has to reproduce: the inputs, every refusal by its
 routes, what a write does, the side effects in order, and the guarantees. Where the engine's
 behaviour is a question rather than a decision it is marked **OPEN**.
 
+For 8.0, the [subscription contract](/docs/engines/subscriptions#the-modify_matchup-envelope) governs notice
+identity and in-context delivery. The writer names, omitted identity fields and callback counts in the historical
+examples below describe the earlier implementation.
+
 First version, 2026-10-01, written from the source and from the golden corpus's measurements. The
 pipeline is 6,548 lines across twelve files; 281 test files touch it; the corpus records 50,559
 `setMatchUpStatus` steps and has observed eighteen distinct refusal codes from it.
@@ -23,6 +27,13 @@ setMatchUpStatus                 validate params, resolve the draw, read policy,
                                                      └─▶ direction, exit propagation, tally
   └─ progressExitStatus (≤10 levels) · reconcileStaleExitOrigins · settleDraw
 ```
+
+## Walkovers and defaults
+
+A walkover or double walkover records an unplayed match and clears the score. A default preserves the score
+already played. For example, changing a completed 6-1 6-1 result to a double default retains both sets.
+Entering a double default during play currently clears the partial score. This distinction concerns the stored
+result, which subscribers receive with the matchUp.
 
 ## 1. The inputs
 

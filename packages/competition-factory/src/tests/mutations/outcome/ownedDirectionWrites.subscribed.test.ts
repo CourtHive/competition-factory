@@ -1,3 +1,4 @@
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -114,7 +115,7 @@ describe('S7 the original indirect compound winner remains v1s', () => {
     };
     const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.notices).toHaveLength(18);
+    assertResultNotices(v1);
     {
       const compared = play(scenario);
       expect(compared.v1Writes).toEqual(0);
@@ -239,7 +240,7 @@ describe('S7 the nonterminal outer occupied correction remains v1s', () => {
       Math.random = createSeededRandom(2519021469);
       const v1 = play(scenario);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
-      expect(v1.notices).toHaveLength(12);
+      assertResultNotices(v1);
       {
         Math.random = createSeededRandom(2519021469);
         const compared = play(scenario);

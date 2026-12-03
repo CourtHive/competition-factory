@@ -1023,6 +1023,20 @@ Draw-level checks (in addition to every structure-level `issueType`):
   `removeDrawPositionAssignment` with `replaceWithBye` records a loser who declined a consolation,
   and the engine feeds nobody there. The scan asks `getTargetMatchUp`, the lookup progression itself
   uses. (error)
+- `CONSOLATION_RESERVATION_MISMATCH` — a consolation seat fed over a `FIRST_MATCHUP` link whose
+  reservation disagrees with the first round. Once both first-round feeders of an undecided matchUp
+  hold a scored win, whoever loses it cannot enter the consolation, so the engine reserves the seat
+  that loser would have taken with a BYE (`byeFromPropagation`). The `expected` field reads `'BYE'`
+  when the reservation is owed and the seat holds no BYE, and `'OPEN'` when the seat holds a
+  reservation BYE that is no longer owed (a correction took a feeder's scored win back).
+  `structureId` and `matchUpId` name the feeding matchUp; `targetStructureId`, `targetDrawPosition`
+  and `targetMatchUpId` name the consolation seat. (warning)
+
+  The engine settles these seats after every result it writes, with the same rule this check reads,
+  so the finding is expected in a record the engine did not write (an imported or older record, or
+  one edited by hand). The check repairs nothing: the next result
+  written to the draw settles the seat. It is a `warning`, so `valid` is unchanged by it. A draw
+  with no `FIRST_MATCHUP` link does no work for it.
 
 The three link findings (`DANGLING_LINK`, `LINK_MISSING_SOURCE_ROUND`, `INVALID_LINK`) are repaired, or
 removed and reported, by [`repairMalformedLinks`](/docs/governors/draws-governor#repairmalformedlinks).

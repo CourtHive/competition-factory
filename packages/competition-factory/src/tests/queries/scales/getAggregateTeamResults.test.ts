@@ -1,4 +1,5 @@
 import { tieFormatConstants } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -35,9 +36,9 @@ it('can aggregate team scores across SINGLES/DOUBLES events', () => {
   const result = tournamentEngine.generateEventsFromTieFormat({
     tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE),
     addEntriesFromTeams: true,
-    addEvents: true,
     entryStatus,
   });
+  expect(tournamentEngine.addGeneratedEvents({ events: defined(result.events, 'events') }).success).toBe(true);
   expect(result.success).toBe(true);
 
   for (const event of defined(result.events, 'events')) {
@@ -89,7 +90,7 @@ it.each([
     delete drawDefinition.matchUpFormat;
     for (const structure of defined(drawDefinition.structures, 'structures')) {
       delete structure.matchUpFormat;
-      for (const matchUp of defined(structure.matchUps, 'matchUps')) {
+      for (const matchUp of defined(matchUpsOf(structure), 'matchUps')) {
         if (matchUpFormat) matchUp.matchUpFormat = matchUpFormat;
         else delete matchUp.matchUpFormat;
       }

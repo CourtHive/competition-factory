@@ -1,10 +1,11 @@
-import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as outcomeApply from '@Mutate/matchUps/outcome/apply';
-import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import { setClock } from '@Tools/clock';
 
 afterEach(() => {
@@ -20,7 +21,7 @@ it('applies temporal phases without invoking value methods on caller-owned draw 
   const event = defined(tournamentRecord.events, 'events')[0];
   const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
   const structure = defined(drawDefinition.structures, 'structures')[0];
-  const matchUp = defined(structure.matchUps, 'matchUps')[0];
+  const matchUp = defined(matchUpsOf(structure), 'matchUps')[0];
   const date = new Date('2025-01-01T00:00:00Z');
   const set = new Set([date]);
   const map = new Map([['date', date]]);

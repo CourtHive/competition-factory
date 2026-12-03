@@ -1,5 +1,6 @@
 import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, it } from 'vitest';
 
 // constants and types
@@ -16,9 +17,9 @@ it('can generate Round Robin Main Draws', () => {
   }).structures?.[0];
   expect(structure?.structureType).toEqual(CONTAINER);
   expect(structure?.finishingPosition).toEqual(WIN_RATIO);
-  expect(structure?.structures?.length).toEqual(4);
-  expect(structure?.structures?.[0].structureType).toEqual(ITEM);
-  expect(structure?.structures?.[0].matchUps?.length).toEqual(6);
+  expect(structuresOf(structure)?.length).toEqual(4);
+  expect(structuresOf(structure)?.[0].structureType).toEqual(ITEM);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.length).toEqual(6);
 
   drawDefinition = newDrawDefinition();
   structure = generateDrawTypeAndModifyDrawDefinition({
@@ -26,7 +27,7 @@ it('can generate Round Robin Main Draws', () => {
     drawSize: 32,
     drawType,
   }).structures?.[0];
-  expect(structure?.structures?.length).toEqual(8);
+  expect(structuresOf(structure)?.length).toEqual(8);
 });
 
 it('can generate Round Robins with varying group sizes', () => {
@@ -38,8 +39,8 @@ it('can generate Round Robins with varying group sizes', () => {
     drawDefinition,
     drawSize: 30,
   }).structures?.[0];
-  expect(structure?.structures?.length).toEqual(6);
-  expect(structure?.structures?.[0].matchUps?.length).toEqual(10);
+  expect(structuresOf(structure)?.length).toEqual(6);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.length).toEqual(10);
 
   drawDefinition = newDrawDefinition();
   structureOptions = { groupSize: 3 };
@@ -49,11 +50,11 @@ it('can generate Round Robins with varying group sizes', () => {
     drawDefinition,
     drawSize: 30,
   }).structures?.[0];
-  expect(structure?.structures?.length).toEqual(10);
-  expect(structure?.structures?.[0].matchUps?.length).toEqual(3);
-  expect(structure?.structures?.[0].matchUps?.[0].roundNumber).toEqual(1);
-  expect(structure?.structures?.[0].matchUps?.[1].roundNumber).toEqual(2);
-  expect(structure?.structures?.[0].matchUps?.[0].drawPositions).toMatchObject([1, 2]);
-  expect(structure?.structures?.[0].matchUps?.[1].drawPositions).toMatchObject([1, 3]);
-  expect(structure?.structures?.[0].matchUps?.[2].drawPositions).toMatchObject([2, 3]);
+  expect(structuresOf(structure)?.length).toEqual(10);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.length).toEqual(3);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.[0].roundNumber).toEqual(1);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.[1].roundNumber).toEqual(2);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.[0].drawPositions).toMatchObject([1, 2]);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.[1].drawPositions).toMatchObject([1, 3]);
+  expect(matchUpsOf(structuresOf(structure)?.[0])?.[2].drawPositions).toMatchObject([2, 3]);
 });

@@ -22,6 +22,7 @@ import { attributeFilter } from '@Tools/attributeFilter';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isConvertableInteger } from '@Tools/math';
 import { extractDate } from '@Tools/dateTime';
+import { competitionNow } from '@Tools/clock';
 import { unique } from '@Tools/arrays';
 import { getSide } from './getSide';
 
@@ -106,7 +107,7 @@ function applyEmbargoFilter({ publishStatus, drawDefinition, structure, matchUp,
   if (!isConvertableInteger(rn)) return schedule;
 
   const roundDetail = structDetail.scheduledRounds?.[rn!];
-  if (roundDetail && isEmbargoed(roundDetail)) {
+  if (roundDetail && isEmbargoed(roundDetail, competitionNow())) {
     // Embargo hides the time/court but the match still appears on its date (its
     // existence-on-date is already implied by the date-grouped order of play).
     // Preserve ONLY the date so date filtering / grouping still works — in NATIVE

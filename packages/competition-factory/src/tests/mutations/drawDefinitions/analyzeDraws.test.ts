@@ -1,3 +1,4 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { globalState, mocksEngine } from '../../..';
@@ -47,7 +48,7 @@ test.each(range)('draw analysis can determine when draws are able to be pruned',
     stageSequence: 1,
   });
 
-  const placedParticipantIds = mainStructure.positionAssignments
+  const placedParticipantIds = positionAssignmentsOf(mainStructure)
     ?.map(({ participantId }) => participantId)
     .filter(Boolean);
   expect(placedParticipantIds?.length).toEqual(0);

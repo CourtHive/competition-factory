@@ -1,4 +1,4 @@
-import { asOfDate } from './asOfDate';
+import { asOfRequiredError, requiredAsOf } from './asOfDate';
 /**
  * `plainDate` — a calendar day, with no time and no zone.
  *
@@ -18,7 +18,6 @@ import { asOfDate } from './asOfDate';
 
 import { canonicalDate } from '@Tools/canonicalClock';
 import { isDate } from '@Tools/dateTimeInternals';
-import { now } from '@Tools/clock';
 
 // matches valid ISO date string
 const re =
@@ -133,9 +132,13 @@ export function dateStringDaysChange(dateString: string, daysChange: number): st
   return extractDate(date.toISOString());
 }
 
-/** Omitting the date selects the current week in 7.x. Supply a date for 8.0.0. */
-export function weekdays(date: unknown = now(), firstDayOfWeek = 0): string[] {
-  if (!isDate(date)) return [];
+/**
+ * The seven dates of the week containing `date` (the asOf instant). Required: a missing date, or one that is not a `Date`
+ * or epoch milliseconds, throws a `RangeError`.
+ */
+export function weekdays(date: Date | number, firstDayOfWeek = 0): string[] {
+  if (!isDate(date)) throw asOfRequiredError('weekdays', 'date');
+  requiredAsOf('weekdays', date, 'date');
   const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => dayOfWeek(date, i + firstDayOfWeek));
   return dates;
 
@@ -167,9 +170,9 @@ export function sameDay(date1, date2) {
   return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
 }
 
-/** Compare instants strictly. Omitting asOf reads the call clock in 7.x. Supply it for 8.0.0. */
-export function isDateInPast(dateString: string, asOf?: Date | string): boolean {
-  return new Date(dateString) < asOfDate(asOf);
+/** Whether `dateString` is strictly before `asOf`. `asOf` is required: missing or unreadable throws a `RangeError`. */
+export function isDateInPast(dateString: string, asOf: Date | string): boolean {
+  return new Date(dateString) < requiredAsOf('isDateInPast', asOf);
 }
 
 export function localizeDate(

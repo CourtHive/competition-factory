@@ -1,3 +1,4 @@
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -30,10 +31,12 @@ describe('outcome pipeline', () => {
     } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 4, completeAllMatchUps: true }],
     });
-    const structure = defined(
-      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-      'structures',
-    )[0];
+    const structure = requireItemStructure(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    );
     const byPosition = new Map(
       defined(structure.positionAssignments, 'positionAssignments').map((a) => [a.drawPosition, a.participantId]),
     );

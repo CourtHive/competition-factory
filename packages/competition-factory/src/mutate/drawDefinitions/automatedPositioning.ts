@@ -32,6 +32,7 @@ import {
   Event,
   PositionAssignment,
   SeedAssignment,
+  StageTypeUnion,
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -448,6 +449,18 @@ export type StagePositioningReport = { MAIN?: PositioningReportEntry[]; QUALIFYI
 
 /** The residual avoidance conflicts positioning could not repair, counted by the step that placed them. */
 export type AutomatedPositioningConflicts = { qualifierConflicts?: number; unseededConflicts?: number };
+
+/**
+ * One kind of residual conflict positioning counted in one structure: an entry of generateDrawDefinition's `conflicts`
+ * (the MAIN structure) or `qualifyingConflicts` (each qualifying structure). Only a non-zero count is an entry.
+ */
+export type PositioningConflict = {
+  conflictType: keyof AutomatedPositioningConflicts;
+  conflictsCount: number;
+  structureId: string;
+  stage?: StageTypeUnion;
+  stageSequence?: number;
+};
 
 type AutomatedPositioningResult = ResultType & {
   positionAssignments?: PositionAssignment[];

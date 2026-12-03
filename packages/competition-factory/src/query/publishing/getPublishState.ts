@@ -4,6 +4,7 @@ import { getEventPublishStatus } from '@Query/event/getEventPublishStatus';
 import { getDrawPublishStatus } from '@Query/event/getDrawPublishStatus';
 import { isEmbargoed } from '@Query/publishing/isEmbargoed';
 import { getDrawId } from '@Functions/global/extractors';
+import { competitionNow } from '@Tools/clock';
 
 // constants and types
 import { DRAW_DEFINITION_NOT_FOUND, EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -64,7 +65,8 @@ export function getPublishState(params?: GetPublishStateArgs): PublishStateResul
 
   if (eventId && !event) return { error: EVENT_NOT_FOUND };
 
-  if (Array.isArray(eventIds) && eventIds?.length) {
+  if (Array.isArray(eventIds)) {
+    // an empty list asks for no events: an empty state, not the whole tournament's
     const publishState: { [eventId: string]: EventPublishStateEntry } = {};
     for (const eventId of eventIds) {
       if (!isString(eventId)) return { error: INVALID_VALUES };
@@ -127,12 +129,12 @@ function getEventPublishState({ event, drawId, drawIds, drawDefinition, status }
   if (drawId) {
     if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
     return {
+      ...SUCCESS,
       publishState: {
         status: {
           published: !!pubStatus.status.publishedDrawIds?.includes(drawId),
           drawDetail: pubStatus.status.drawDetails?.[drawId],
         },
-        ...SUCCESS,
       },
     };
   }
@@ -216,14 +218,14 @@ function buildTournamentPublishState({
     embargoes.push({
       type: 'information',
       embargo: pubStatus.info.embargo,
-      embargoActive: isEmbargoed(pubStatus.info),
+      embargoActive: isEmbargoed(pubStatus.info, competitionNow()),
     });
   }
   if (pubStatus?.orderOfPlay?.embargo) {
     embargoes.push({
       type: 'orderOfPlay',
       embargo: pubStatus.orderOfPlay.embargo,
-      embargoActive: isEmbargoed(pubStatus.orderOfPlay),
+      embargoActive: isEmbargoed(pubStatus.orderOfPlay, competitionNow()),
     });
   }
   // one entry per date released on its own clock; `id` is the date
@@ -232,14 +234,14 @@ function buildTournamentPublishState({
       type: 'orderOfPlayDate',
       id: date,
       embargo: embargo as string,
-      embargoActive: isEmbargoed({ embargo: embargo as string }),
+      embargoActive: isEmbargoed({ embargo: embargo as string }, competitionNow()),
     });
   }
   if (pubStatus?.participants?.embargo) {
     embargoes.push({
       type: 'participants',
       embargo: pubStatus.participants.embargo,
-      embargoActive: isEmbargoed(pubStatus.participants),
+      embargoActive: isEmbargoed(pubStatus.participants, competitionNow()),
     });
   }
 
@@ -270,7 +272,7 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
       type: 'draw',
       id: drawId,
       embargo: detail.publishingDetail.embargo,
-      embargoActive: isEmbargoed(detail.publishingDetail),
+      embargoActive: isEmbargoed(detail.publishingDetail, competitionNow()),
     });
   }
   for (const [stage, stageDetail] of Object.entries(detail?.stageDetails ?? {}) as [string, any][]) {
@@ -279,7 +281,7 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
         type: 'stage',
         id: `${drawId}:${stage}`,
         embargo: stageDetail.embargo,
-        embargoActive: isEmbargoed(stageDetail),
+        embargoActive: isEmbargoed(stageDetail, competitionNow()),
       });
     }
   }
@@ -289,7 +291,7 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
         type: 'structure',
         id: structureId,
         embargo: structureDetail.embargo,
-        embargoActive: isEmbargoed(structureDetail),
+        embargoActive: isEmbargoed(structureDetail, competitionNow()),
       });
     }
     collectScheduledRoundEmbargoes({ structureId, structureDetail, embargoes });
@@ -305,7 +307,7 @@ function collectScheduledRoundEmbargoes({ structureId, structureDetail, embargoe
         type: 'scheduledRound',
         id: `${structureId}:round${roundNumber}`,
         embargo: roundDetail.embargo,
-        embargoActive: isEmbargoed(roundDetail),
+        embargoActive: isEmbargoed(roundDetail, competitionNow()),
       });
     }
   }

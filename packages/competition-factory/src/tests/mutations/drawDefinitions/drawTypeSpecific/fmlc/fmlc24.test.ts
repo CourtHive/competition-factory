@@ -1,6 +1,8 @@
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-catalogue';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -43,7 +45,7 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
 
-  let { roundMatchUps } = getRoundMatchUps(consolationStructure);
+  let { roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure));
   const matchUpStatuses = instanceCount(roundMatchUps?.[1].map(({ matchUpStatus }) => matchUpStatus));
   // all first round consolation matchUps are BYEs
   expect(matchUpStatuses.BYE).toEqual(8);
@@ -140,17 +142,17 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
     }
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
 
   expect(positionAssignmentByesCount).toEqual(16);
   expect(positionAssignmentParticipantidsCount).toEqual(8);
 
-  ({ roundMatchUps } = getRoundMatchUps(consolationStructure));
+  ({ roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure)));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });
@@ -185,7 +187,7 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
 
-  let { roundMatchUps } = getRoundMatchUps(consolationStructure);
+  let { roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure));
   const matchUpStatuses = instanceCount(roundMatchUps?.[1].map(({ matchUpStatus }) => matchUpStatus));
   // all first round consolation matchUps are BYEs
   expect(matchUpStatuses.BYE).toEqual(8);
@@ -282,16 +284,16 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
     }
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(8);
   expect(positionAssignmentParticipantidsCount).toEqual(16);
 
-  ({ roundMatchUps } = getRoundMatchUps(consolationStructure));
+  ({ roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure)));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });
@@ -326,7 +328,7 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
 
-  let { roundMatchUps } = getRoundMatchUps(consolationStructure);
+  let { roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });
@@ -410,10 +412,10 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
     expect(result.success).toEqual(success);
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(16);
@@ -421,7 +423,7 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
 
   // wne participants who advanced in the first-round of the main structure with a BYE win their second-round main structure matchUps,
   // matchUps in the first round of the consolation structure should have matchUpStatus: BYE
-  ({ roundMatchUps } = getRoundMatchUps(consolationStructure));
+  ({ roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure)));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });
@@ -456,7 +458,7 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
   expect(mainStructureId).toEqual(verifyMainStructureId);
   expect(consolationStructureId).toEqual(verifyConsolationStructureId);
 
-  let { roundMatchUps } = getRoundMatchUps(consolationStructure);
+  let { roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });
@@ -540,16 +542,16 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
     expect(result.success).toEqual(success);
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(8);
   expect(positionAssignmentParticipantidsCount).toEqual(16);
 
-  ({ roundMatchUps } = getRoundMatchUps(consolationStructure));
+  ({ roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure)));
   roundMatchUps?.[1].forEach((matchUp) => {
     expect(matchUp.matchUpStatus).toEqual(BYE);
   });

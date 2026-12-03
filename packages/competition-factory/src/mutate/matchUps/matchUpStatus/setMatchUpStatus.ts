@@ -1,25 +1,28 @@
-import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
-import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
-import { cloneState } from '@Tools/cloneState';
 import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
-import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { announceGoesTo, setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
-import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
-import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { lapsingDeclines, type DeclinedSeat } from '@Query/drawDefinition/positionActionRefusal';
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
+import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
+import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
+import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
+import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
+import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
 import { matchUpHoldsScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
+import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -27,18 +30,21 @@ import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
-import { replayedInstants } from '@Tools/replayedInstants';
-import { replayedDraws } from '@Tools/replayedDraws';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { replayedInstants } from '@Tools/replayedInstants';
 import { matchUpScore } from '@Scoring/views/matchUpScore';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { holdGoesTo } from '@Query/matchUps/addGoesTo';
-import { isDoubleExit } from '@Validators/isExit';
-import { lapsingDeclines, type DeclinedSeat } from '@Query/drawDefinition/positionActionRefusal';
-import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
+import { replayedDraws } from '@Tools/replayedDraws';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { isDoubleExit } from '@Validators/isExit';
+import { findPolicy } from '@Acquire/findPolicy';
+import { cloneState } from '@Tools/cloneState';
+import { findEvent } from '@Acquire/findEvent';
+import { isString } from '@Tools/objects';
 import {
   cycleModifiedTournamentIds,
   cycleModifiedTopics,
@@ -48,15 +54,16 @@ import {
   setNoticeBuffer,
   markModified,
 } from '@Global/state/globalState';
-import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
-import { findPolicy } from '@Acquire/findPolicy';
-import { findEvent } from '@Acquire/findEvent';
-import { isString } from '@Tools/objects';
-import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 
 // constants and types
+import { INVALID_VALUES, INVALID_WINNING_SIDE, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, MatchUp, Set as SetType, Tournament } from '@Types/tournamentTypes';
+import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
+import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
+import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
+import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 import {
   MatchUpOutcome,
   MatchUpsMap,
@@ -66,12 +73,6 @@ import {
   TournamentRecords,
   MatchUpScheduleRequest,
 } from '@Types/factoryTypes';
-import { INVALID_VALUES, INVALID_WINNING_SIDE, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
-import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
-import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { TEAM } from '@Constants/matchUpTypes';
 
 /**
  * Sets either matchUpStatus or score and winningSide; values to be set are passed in outcome object.
@@ -187,7 +188,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
   // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
   const lapsing = lapsingDeclines({ drawDefinition, matchUpsMap, matchUpId, winningSide: params.outcome?.winningSide });
-  if (lapsing.length) return lapseThenSet(params, lapsing);
+  if (lapsing.length) return withOutcomeWriterNotices(params, matchUpId, () => lapseThenSet(params, lapsing));
   const rotating = preflightOutcome(params, matchUpsMap);
   if (rotating.error) return rotating;
   params = { ...params, ...rotating, outcome: params.outcome && { ...params.outcome, ...rotating } };
@@ -374,7 +375,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   };
   const refusal = fallbackProvenanceRefusal();
   if (refusal) return decorateResult({ result: refusal, stack });
-  return draws.replay(() => instants.replay(() => runV1(stored)));
+  return withOutcomeWriterNotices(params, matchUpId, () => draws.replay(() => instants.replay(() => runV1(stored))));
 
   /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
    * A route that made no recording still needs one check before its first live write. */

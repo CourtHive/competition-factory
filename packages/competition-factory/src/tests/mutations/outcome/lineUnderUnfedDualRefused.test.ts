@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 
@@ -31,7 +32,7 @@ function teamDraw(drawSize: number, tieFormatName: string) {
     drawProfiles: [{ drawId: 'd', drawSize, eventType: TEAM, tieFormat: resolveTieFormat(tieFormatName) }],
     setState: true,
   });
-  tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' });
+  generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' });
 }
 
 const dual = (roundNumber: number, roundPosition: number) =>

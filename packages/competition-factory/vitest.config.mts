@@ -40,6 +40,12 @@ const ISOLATED_FILES = [
   // asserts a bare syncEngine reports METHOD_NOT_FOUND; the test harness's tournamentEngine imports every governor's
   // methods into the shared sync provider, whose setMethods only merges
   'src/tests/engines/workshop/enginesWarmup.test.ts',
+  // asserts a bare engine reports METHOD_NOT_FOUND for a governor method: any file in a shared worker that registers a
+  // governor installs the method-name table for the whole worker
+  'src/tests/engines/methodNotLoadedBare.test.ts',
+  // asserts what engines answer for a method they do not carry: in a shared worker another file's tournamentEngine has
+  // already imported every governor into the shared sync provider, and the ask and async engines' state is not fresh
+  'src/tests/engines/methodNotLoaded.test.ts',
   // asserts the async provider's process-wide count of implicit-context warnings ("1 so far")
   'src/tests/engines/asyncGlobalStateIsolation.test.ts',
   // installs every GLOBAL notice subscription; those registrations survive the public per-file reset and
@@ -144,7 +150,7 @@ export default defineConfig({
         // typed async engine fixtures: checked by tsc and by a lint regression, never executed
         'src/tests/engines/typedAsyncEngine.contract.ts',
         'src/tests/engines/typedAsyncEngine.lint.fixture.ts',
-        // compile-time type assertions: checked by tsc (and the hard-union ratchet), never executed
+        // compile-time type assertions: checked by tsc, never executed
         'src/tests/typeAssertions/**',
         'src/assemblies/governors/**',
         'src/assemblies/tools/**',

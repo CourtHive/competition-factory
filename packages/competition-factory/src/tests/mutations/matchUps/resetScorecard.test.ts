@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resetScorecard } from '@Mutate/matchUps/resetScorecard';
 import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -114,7 +115,7 @@ describe('resetScorecard', () => {
     tournamentEngine.setState(tournamentRecord);
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const matchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const matchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord,
@@ -135,7 +136,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     // Add a score first
     if (teamMatchUp.tieMatchUps?.length) {
@@ -166,7 +167,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     if (teamMatchUp.tieMatchUps?.length) {
       // Score multiple tie matchUps
@@ -188,7 +189,7 @@ describe('resetScorecard', () => {
       expect(result.success).toBe(true);
 
       // Verify scores are cleared
-      const updatedMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+      const updatedMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
         (m) => m.matchUpId === teamMatchUp.matchUpId,
       );
 
@@ -204,7 +205,7 @@ describe('resetScorecard', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     // Remove tieMatchUps
     delete teamMatchUp.tieMatchUps;
@@ -224,7 +225,7 @@ describe('resetScorecard', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     teamMatchUp.tieMatchUps = [];
 
@@ -246,7 +247,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const firstRoundMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+    const firstRoundMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
       (m) => m.roundNumber === 1,
     );
 
@@ -260,9 +261,10 @@ describe('resetScorecard', () => {
       });
 
       // Try to reset - should fail if downstream matchUp is active
-      const secondRoundMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
-        (m) => m.roundNumber === 2,
-      );
+      const secondRoundMatchUp = defined(
+        matchUpsOf(defined(drawDefinition.structures, 'structures')[0]),
+        'matchUps',
+      ).find((m) => m.roundNumber === 2);
 
       if (secondRoundMatchUp?.sides?.some((s) => s.participantId)) {
         const result = resetScorecard({
@@ -283,7 +285,7 @@ describe('resetScorecard', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord,
@@ -301,7 +303,7 @@ describe('resetScorecard', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord,
@@ -320,7 +322,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord,
@@ -338,7 +340,7 @@ describe('resetScorecard', () => {
     });
 
     const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord: undefined as any,
@@ -359,7 +361,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp: any = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp: any = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
     const originalMatchUpId = teamMatchUp.matchUpId;
     const originalStructureId = teamMatchUp.structureId;
 
@@ -372,7 +374,7 @@ describe('resetScorecard', () => {
 
     expect(result.success).toBe(true);
 
-    const resetMatchUp: any = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps').find(
+    const resetMatchUp: any = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
       (m) => m.matchUpId === originalMatchUpId,
     );
 
@@ -388,7 +390,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     // Reset once
     let result = resetScorecard({
@@ -420,7 +422,7 @@ describe('resetScorecard', () => {
 
     const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(defined(drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0];
+    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
 
     const result = resetScorecard({
       tournamentRecord,

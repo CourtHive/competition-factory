@@ -1,6 +1,7 @@
 import { projectDraw, projectRoundTrip } from '@Tests/testHarness/exitPropagation/transitions';
-import { defined } from '@Tests/helpers/defined';
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
@@ -23,22 +24,22 @@ it('the round trip renders a BYE drawPosition as BYE', () => {
 
   const [structure] = defined(drawDefinition.structures, 'structures');
   const byes = new Set(
-    defined(structure.positionAssignments, 'positionAssignments')
+    defined(positionAssignmentsOf(structure), 'positionAssignments')
       .filter((a: any) => a.bye)
       .map((a: any) => a.drawPosition),
   );
-  const byeMeetsBye = defined(structure.matchUps, 'matchUps').find(
+  const byeMeetsBye = defined(matchUpsOf(structure), 'matchUps').find(
     (m: any) => m.roundNumber === 1 && m.drawPositions?.every((dp: any) => byes.has(dp)),
   );
   expect(byeMeetsBye).toBeDefined();
   const [first, second] = defined(defined(byeMeetsBye, 'byeMeetsBye').drawPositions, 'drawPositions');
-  const onward = defined(structure.matchUps, 'matchUps').find(
+  const onward = defined(matchUpsOf(structure), 'matchUps').find(
     (m: any) => m.roundNumber === 2 && m.drawPositions?.some((dp: any) => dp === first || dp === second),
   );
   expect(onward).toBeDefined();
 
   const other = structuredClone(drawDefinition);
-  const otherOnward = defined(defined(other.structures, 'structures')[0].matchUps, 'matchUps').find(
+  const otherOnward = defined(matchUpsOf(defined(other.structures, 'structures')[0]), 'matchUps').find(
     (m: any) => m.matchUpId === defined(onward, 'onward').matchUpId,
   );
   const swapped: Record<number, number> = { [first]: second, [second]: first };

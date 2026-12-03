@@ -1,7 +1,8 @@
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
-import { defined } from '@Tests/helpers/defined';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 /**
@@ -44,8 +45,8 @@ it('a settle that stops with winners still owed returns FORWARD_SETTLE_EXHAUSTED
     defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
     'structures',
   )[0];
-  expect(defined(structure.matchUps, 'matchUps').filter((matchUp: any) => matchUp.winningSide).length).toEqual(128);
-  for (const matchUp of defined(structure.matchUps, 'matchUps'))
+  expect(defined(matchUpsOf(structure), 'matchUps').filter((matchUp: any) => matchUp.winningSide).length).toEqual(128);
+  for (const matchUp of defined(matchUpsOf(structure), 'matchUps'))
     if (matchUp.roundNumber === 2) matchUp.drawPositions = [];
   tournamentEngine.setState(tournamentRecord);
   expect(advancedPositions()).toEqual(0);

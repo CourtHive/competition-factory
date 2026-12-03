@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, test, describe } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 
@@ -87,11 +88,11 @@ describe('the ladder lifecycle is reachable through the engine', () => {
     )[0];
 
     // Every ladder matchUp is created by a challenge; there is nothing to generate up front.
-    expect(defined(structure.matchUps, 'matchUps').length).toEqual(0);
+    expect(defined(matchUpsOf(structure), 'matchUps').length).toEqual(0);
 
     // And NO positionAssignments: a ladder drawPosition is a rank. Pre-creating `drawSize` empty
     // ones (as SWISS does) would put phantom ranks above every real member — rank 1 held by nobody.
-    expect(structure.positionAssignments ?? []).toEqual([]);
+    expect(positionAssignmentsOf(structure) ?? []).toEqual([]);
   });
 
   test('challenge, accept, report, confirm and move — all through drawId alone', () => {

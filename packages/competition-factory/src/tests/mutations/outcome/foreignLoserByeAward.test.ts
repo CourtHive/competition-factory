@@ -4,7 +4,7 @@ import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -137,7 +137,7 @@ it('requires both foreign winners to hold their award and the returning winner t
       delete at('Backdraw', 4).sideExitProvenance;
     },
     'two Main assignments claim the returning participant': ({ at, structure }) => {
-      const assignments = structure('Main').positionAssignments!;
+      const assignments = positionAssignmentsOf(structure('Main'))!;
       const id = at('Backdraw', 4).sides!.find((s) => s.sideNumber === 2)!.participantId;
       assignments.find((s) => s.participantId && s.participantId !== id)!.participantId = id;
     },

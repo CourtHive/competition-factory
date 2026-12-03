@@ -166,7 +166,7 @@ describe('the shared definition: how a link traverses', () => {
     const link = defined(drawDefinition.links, 'links').find(({ linkType }: any) => linkType === WINNER);
     expect(traversesByRound(link, drawDefinition)).toEqual(true);
     expect(isRoundWinnerLink(link, drawDefinition)).toEqual(true);
-    defined(link, 'link').source.finishingPositions = [1];
+    Object.assign(defined(link, 'link').source, { finishingPositions: [1] });
     expect(traversesByFinishingPosition(link, drawDefinition)).toEqual(false);
     delete defined(link, 'link').source.roundNumber;
     expect(isMalformedRoundLink(link, drawDefinition)).toEqual(true);

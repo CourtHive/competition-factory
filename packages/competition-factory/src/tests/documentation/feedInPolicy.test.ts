@@ -1,3 +1,4 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
@@ -663,10 +664,12 @@ it('feed-in draw has correct matchUp count', () => {
   const consolationStructure = defined(drawDefinition.structures, 'structures').find((s) => s.stage === CONSOLATION);
 
   // Main structure: 32 draw = 31 matchUps
-  expect(defined(defined(mainStructure, 'mainStructure').matchUps, 'matchUps').length).toBe(31);
+  expect(defined(matchUpsOf(defined(mainStructure, 'mainStructure')), 'matchUps').length).toBe(31);
 
   // Consolation structure should have matchUps
-  expect(defined(defined(consolationStructure, 'consolationStructure').matchUps, 'matchUps').length).toBeGreaterThan(0);
+  expect(defined(matchUpsOf(defined(consolationStructure, 'consolationStructure')), 'matchUps').length).toBeGreaterThan(
+    0,
+  );
 });
 
 it('empty roundGroupedOrder allows default grouping', () => {

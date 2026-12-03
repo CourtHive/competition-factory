@@ -4,12 +4,30 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
-import { INVALID_EVENT_TYPE } from '@Constants/errorConditionConstants';
+import { INVALID_EVENT_TYPE, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { AD_HOC } from '@Constants/drawDefinitionConstants';
 import { UTR, WTN } from '@Constants/ratingConstants';
 import { SINGLES } from '@Constants/eventConstants';
 import { DYNAMIC } from '@Constants/scaleConstants';
+
+function drawAndStoreRatings(options: {
+  drawId: string;
+  dynamicRatings: boolean;
+  convertToELO?: boolean;
+  refreshDynamic?: boolean;
+}) {
+  const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  const generated = tournamentEngine.drawMatic(options);
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
+  for (const { ratingChanges } of generated.roundResults ?? []) {
+    if (ratingChanges)
+      expect(
+        tournamentEngine.addDynamicRatings({ modifiedScaleValues: ratingChanges, removePriorValues: true }).success,
+      ).toBe(true);
+  }
+  return generated;
+}
 
 const scenarios = [
   { category: { ratingType: UTR, ratingMin: 10, ratingMax: 12 }, diffTolerance: 2, attachMatchUps: true },
@@ -89,8 +107,7 @@ it.each(scenarios)('will update adHocRatings and use DYNAMIC ratings for subsequ
     ],
   });
 
-  let generationResult = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  let generationResult = drawAndStoreRatings({
     dynamicRatings: true,
     drawId,
   });
@@ -112,8 +129,7 @@ it.each(scenarios)('will update adHocRatings and use DYNAMIC ratings for subsequ
 
   const valueAccessor = ratingsParameters[scenario.category.ratingType].accessor;
   const participantDynamics = participants.map((p) => p.timeItems[1].itemValue?.[valueAccessor]);
-  generationResult = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  generationResult = drawAndStoreRatings({
     refreshDynamic: true,
     dynamicRatings: true,
     drawId,
@@ -125,8 +141,7 @@ it.each(scenarios)('will update adHocRatings and use DYNAMIC ratings for subsequ
   const updatedDynamics = participants.map((p) => p.timeItems[1].itemValue?.[valueAccessor]);
   expect(updatedDynamics).toEqual(participantDynamics);
 
-  generationResult = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  generationResult = drawAndStoreRatings({
     refreshDynamic: false,
     dynamicRatings: true,
     drawId,
@@ -184,8 +199,7 @@ it('convertToELO produces ELO.DYNAMIC scale values from WTN source', () => {
   });
 
   // Generate a second round with convertToELO
-  let result: any = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  let result: any = drawAndStoreRatings({
     dynamicRatings: true,
     convertToELO: true,
     drawId,
@@ -232,9 +246,21 @@ it('convertToELO multi-round stays in ELO space', () => {
     setState: true,
   });
 
+  const callerRatings = Object.freeze({});
+  const preview = tournamentEngine.drawMatic({
+    drawId,
+    roundsCount: 2,
+    convertToELO: true,
+    dynamicRatings: true,
+    adHocRatings: callerRatings,
+  });
+  expect(preview.success).toBe(true);
+  expect(preview.roundResults).toHaveLength(2);
+  expect(preview.roundResults.every((round) => Number.isFinite(round.maxDelta))).toBe(true);
+  expect(callerRatings).toEqual({});
+
   // Generate round 2 with convertToELO + dynamicRatings via direct drawMatic call
-  let result: any = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  let result: any = drawAndStoreRatings({
     dynamicRatings: true,
     convertToELO: true,
     drawId,
@@ -249,12 +275,19 @@ it('convertToELO multi-round stays in ELO space', () => {
     expect(item.scaleValue).toBeGreaterThan(0);
   }
 
+  // A private second iteration starts at the same rating values as persisting the first batch.
+  const nextPreview = tournamentEngine.drawMatic({ drawId, dynamicRatings: true, convertToELO: true });
+  const scaleValues = (round) =>
+    Object.fromEntries(
+      Object.entries(round.ratingChanges).map(([id, item]) => [id, (item as { scaleValue: number }).scaleValue]),
+    );
+  expect(scaleValues(preview.roundResults[1])).toEqual(scaleValues(nextPreview.roundResults[0]));
+
   // Attach round 2 matchUps and complete them
   tournamentEngine.addAdHocMatchUps({ matchUps: result.matchUps, drawId });
 
   // Generate round 3 — should read ELO.DYNAMIC values directly
-  result = tournamentEngine.drawMatic({
-    updateParticipantRatings: true,
+  result = drawAndStoreRatings({
     dynamicRatings: true,
     convertToELO: true,
     drawId,
@@ -315,4 +348,17 @@ it('iterative AD_HOC completes each round before generating the next with dynami
   // With 16 participants and 4 rounds, each participant has 15 possible opponents,
   // so all pairings should be unique
   expect(pairings.length).toEqual(uniquePairings.length);
+});
+
+it('refuses each explicit retired rating option at both generation entry points', () => {
+  const {
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawType: AD_HOC, drawSize: 4 }], setState: true });
+  for (const updateParticipantRatings of [true, false]) {
+    for (const method of ['drawMatic', 'generateDrawMaticRound']) {
+      const result = tournamentEngine[method]({ drawId, updateParticipantRatings });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(result.info).toContain('addDynamicRatings');
+    }
+  }
 });

@@ -77,15 +77,16 @@ describe('generateTournamentRecord through tournamentEngine', () => {
     return tournamentRecord.tournamentId;
   };
 
-  it('generates, as before the check', () => {
+  it('generates into a fresh tournament while preserving the loaded tournament', () => {
     const tournamentId = loadEngine();
+    const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
     const result: any = tournamentEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
     expect(result.success).toEqual(true);
     expect(result.eventIds.length).toEqual(1);
-    // 7.15.0 behaviour: the engine's record is the one the event is added to
+    expect(result.tournamentRecord.events.map(({ eventId }) => eventId)).toEqual(result.eventIds);
     const { tournamentRecord }: any = tournamentEngine.getTournament();
     expect(tournamentRecord.tournamentId).toEqual(tournamentId);
-    expect(tournamentRecord.events.map(({ eventId }) => eventId)).toEqual(result.eventIds);
+    expect(JSON.stringify(tournamentRecord)).toEqual(before);
   });
 
   it('still refuses what the caller misspells', () => {

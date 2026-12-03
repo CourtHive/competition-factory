@@ -1,6 +1,7 @@
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
-import { defined } from '@Tests/helpers/defined';
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { completeDrawMatchUps } from '@Assemblies/generators/simulation/completeDrawMatchUps';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -16,6 +17,7 @@ import { replayedInstants } from '@Tools/replayedInstants';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 
 // constants and types
 import type { Step, Target } from '@Tests/testHarness/outcome/directionFixtures';
@@ -174,9 +176,9 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   });
   expect(generated.success, JSON.stringify(generated)).toEqual(true);
   if (lineUps)
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', attach: true, useDefaultEventRanking: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   for (const { target, outcome, params } of setup) {
     const result = tournamentEngine.setMatchUpStatus({
       outcome: structuredClone(outcome),
@@ -190,7 +192,7 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   const prepared: Tournament = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   if (edgeless)
     for (const structure of prepared.events?.[0].drawDefinitions?.[0].structures ?? [])
-      for (const matchUp of structure.matchUps ?? []) {
+      for (const matchUp of matchUpsOf(structure) ?? []) {
         delete matchUp.winnerMatchUpId;
         delete matchUp.loserMatchUpId;
       }

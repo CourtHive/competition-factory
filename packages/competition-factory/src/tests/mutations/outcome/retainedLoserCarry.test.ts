@@ -1,4 +1,5 @@
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -76,7 +77,7 @@ it.each([WALKOVER, DEFAULTED] as const)(
 it('keeps the recorder when the stored carry has a different label from the source', () => {
   const call = converged(WALKOVER);
   const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap(
-    (structure) => structure.matchUps ?? [],
+    (structure) => matchUpsOf(structure) ?? [],
   );
   const entries = matches.flatMap((matchUp) => Object.values(matchUp.sideExitProvenance ?? {}));
   const origin = entries.find(
