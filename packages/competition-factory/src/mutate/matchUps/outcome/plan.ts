@@ -1,20 +1,20 @@
-import { relabelKeepsReservation } from './plan/standingReservation';
-import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
-import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { carriedReason, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
-import { settledWinnerReentry } from './plan/settledWinnerReentry';
+import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { producedExitOps, producedReason } from './plan/producedExit';
+import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
+import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { groupTally, writtenLine } from './plan/tallyOps';
+import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import {
@@ -92,8 +92,8 @@ import {
 
 // constants and types
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from './ops';
 import type {
   AbstainReason,
@@ -335,7 +335,6 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
     op: 'setMatchUpResult',
     matchUpId: request.matchUpId as string,
     matchUpStatus: TO_BE_PLAYED,
-    stampsScoredTime: false,
   };
   const after = rebuild?.([...removal, undecided], DOUBLE_EXIT);
   if (!after) return { abstain: 'exit' };
@@ -512,13 +511,13 @@ function carriedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * S7: a line that decides its dual. v1 writes the line, then the dual (`updateTieMatchUpScore`: COMPLETED, its winner,
  * its tally), then directs the dual as any winner is directed (`directParticipants`), writing the winning team's
  * line-up onto its side of the next dual (`updateSideLineUp`). v2 plans the line's write, then the dual's own call as
- * a call (`planOps`, on the dual's view): its result op takes the dual's form (`dualTally`, no `scoredTime`), and the
+ * a call (`planOps`, on the dual's view): its result op takes the dual's form (`dualTally`), and the
  * line-up is set on the next dual's side ahead of the placement, so the placement's `directWinner` is that matchUp's
  * last notice. A loser link out of the dual (its line-up carried onto a consolation seat) stays v1's until probed.
  */
 /**
  * S7: the dual's own call a line's result makes, planned from the view of the dual (`DualCall`) as any call is, and
- * re-stated as v1's tally writes the dual (`updateTieMatchUpScore`): no status codes, no scored time, the sides and the
+ * re-stated as v1's tally writes the dual (`updateTieMatchUpScore`): no status codes, the sides and the
  * tieFormat the line's write ensures. A dual in a round robin is tallied in its group with the line in place among its
  * lines.
  */
@@ -563,7 +562,6 @@ function lineDualPlan(
     const { statusReasons: _reasons, ...result } = op;
     return {
       ...result,
-      stampsScoredTime: false,
       dualTally: {
         sides: line.dualRewrite.sides,
         tieFormat: line.dualRewrite.tieFormat,
@@ -1098,14 +1096,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // The convergence writes a fresh produced exit into the released landing. v1's scored-time reconciliation then
   // leaves that exit standing, including its existing stamp, rather than resetting the emptied award it replaced.
   const convergedWrites = new Set(converging.filter((op) => op.op === 'setMatchUpResult').map((op) => op.matchUpId));
-  // v1's `reconcileScoredTimes` runs last and skips any matchUp `matchUpIsScored` finds scored, so a reconcile write is
-  // faithful only where the matchUp's LAST result write leaves it unscored. A convergence's write is always a double
-  // exit in `completedMatchUpStatuses`, stamping by default, so `convergedWrites` is a proof of "scored at the end"
-  // without reading the end state. Keyed on the convergence rather than on "any later result write of the same
-  // matchUp": a later write that stamps or is scored agrees
-  // with that rule, but a later unscored write carrying `stampsScoredTime: false` would need the reconcile write kept
-  // and moved after it, and position alone cannot tell the two apart. Before widening this to one end-of-plan pass,
-  // assert over the census that no candidate's matchUp takes a non-convergence result write later in the plan.
+  // A later convergence leaves this matchUp scored and supersedes its withdrawal.
   const superseded = new Set(reannounced.filter((op) => isSettleWrite(op) && convergedWrites.has(op.matchUpId)));
   const relayAfter = producedRelayAfterOps(view, unwound, loser, seatPrograms, convergence.superseded);
   const delayedReturns = awardedAssignmentReturns(view, [...relayAfter, ...(seatOps?.after ?? [])], arrivalReturns);

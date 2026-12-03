@@ -3,19 +3,19 @@ import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScor
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
+import { getCapturedStamps, getCapturedClock } from '@Global/state/globalState';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { planDirection } from './direction';
 import { recordDoubleExitCascade } from './plan/recordedCascade';
 import { createWorkingView, type WorkingView } from './overlay';
 import { recordWholeCall } from './plan/recordedCall';
-import { planWrite } from './write';
+import { replayableEffectScope } from './effectScope';
+import { planDirection } from './direction';
 import { refuseOutcome } from './refusals';
-import { stampedIn } from './ops';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
-import { replayableEffectScope } from './effectScope';
-import { getCapturedStamps, getCapturedClock } from '@Global/state/globalState';
+import { planWrite } from './write';
+import { stampedIn } from './ops';
 
 // constants and types
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
@@ -126,8 +126,7 @@ function projectOutcome(args: BuildViewArgs, view: OutcomeView): ProjectOutcome 
   return (prefix) => {
     if (!args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
     // Until the continuation's clock phase is explicit, its timestamp cannot be treated as already written here.
-    if (args.clockFree && prefix.some((op) => op.op === 'setMatchUpResult' && op.stampsScoredTime !== false))
-      return undefined;
+    if (args.clockFree && prefix.some((op) => op.op === 'setMatchUpResult')) return undefined;
     const working = createWorkingView({
       clockFree: args.clockFree,
       inContextDrawMatchUps: view.inContextDrawMatchUps,
@@ -338,8 +337,7 @@ const settleFolds = new WeakMap<OutcomeOp[], SettleFold>();
 /** `finalizePlan`'s fold of a program, made where `projectOutcome` would make one: undefined where it would not */
 function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): SettleFold | undefined {
   if (!args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
-  if (args.clockFree && ops.some((op) => op.op === 'setMatchUpResult' && op.stampsScoredTime !== false))
-    return undefined;
+  if (args.clockFree && ops.some((op) => op.op === 'setMatchUpResult')) return undefined;
   const working = createWorkingView({
     clockFree: args.clockFree,
     inContextDrawMatchUps: view.inContextDrawMatchUps,

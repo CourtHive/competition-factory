@@ -1,31 +1,32 @@
-import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
-import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
-import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
-import { isDoubleExit } from '@Validators/isExit';
 import { doubleExitAdvancement } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
+import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { findStructure } from '@Acquire/findStructure';
-import { cloneState } from '@Tools/cloneState';
-import { readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
 import { applyOutcomeOps, stampedInThisCall } from '../ops';
+import { findStructure } from '@Acquire/findStructure';
+import { isDoubleExit } from '@Validators/isExit';
+import { cloneState } from '@Tools/cloneState';
 import { isObject } from '@Tools/objects';
 import { Recording } from '../recording';
 
 // constants and types
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { BuildViewArgs } from '../types';
+import type { OutcomeOp } from '../ops';
 import {
   POLICY_TYPE_PROGRESSION,
   POLICY_TYPE_ROUND_ROBIN_TALLY,
   POLICY_TYPE_SCORING,
 } from '@Constants/policyConstants';
-import type { DrawDefinition } from '@Types/tournamentTypes';
-import type { BuildViewArgs } from '../types';
-import type { OutcomeOp } from '../ops';
 
 /**
  * RECORDED: a double exit's cascade the planners do not write shape by shape is read off the
@@ -85,6 +86,7 @@ function recordOnCopy(args: BuildViewArgs, prefix: OutcomeOp[]): OutcomeOp[] | u
         if (isObject(args.policyDefinitions)) Object.assign(appliedPolicies, args.policyDefinitions);
         // read before the call's write, as `setMatchUpStatus` reads them for its settle passes
         const settleBefore = {
+          unstampedBefore: unstampedResults(matchUpsMap.drawMatchUps),
           doubleExitsBefore: new Set(
             matchUpsMap.drawMatchUps
               .filter((stored) => isDoubleExit(stored.matchUpStatus))

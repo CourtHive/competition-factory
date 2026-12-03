@@ -15,7 +15,7 @@ import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelL
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
-import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { applyScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -52,7 +52,6 @@ import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { clearsABye } from '@Query/matchUp/clearsABye';
 import { findStructure } from '@Acquire/findStructure';
 import { isObject } from '@Tools/objects';
-import { nowIso } from '@Tools/clock';
 import {
   buildCarriedExitProvenance,
   mergeSideExitProvenance,
@@ -1056,18 +1055,11 @@ function resolveAndApplyOutcome({
     if (scheduleResult.error) return decorateResult({ result: scheduleResult, stack });
   }
 
-  if (!result?.error) applyScoredTime({ matchUp });
+  if (!result?.error) applyScoredTime(matchUp);
 
   return decorateResult({ result, stack });
 }
 
-// Auto-capture matchUp.schedule.scoredTime the first time a matchUp becomes
-// "scored" (a score with value, a winningSide, or a completed status). Applied
-// at the convergence point so it covers every apply sub-path. Captured once —
-// later score corrections keep the original timestamp; cleared when the score
-// is removed so a subsequent re-score gets a fresh stamp. A lightweight proxy
-// for when the match actually finished (TD-behavior analytics) when no explicit
-// END_TIME timeItem is recorded; an actual endTime supersedes it at read time.
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
 function refusedAtTheStatusRoute(params: Parameters<typeof swapWinnerLoser>[0], activeDownstream: boolean): boolean {
   const { matchUp, matchUpStatus, winningSide, score } = params;
@@ -1096,16 +1088,6 @@ function downstreamRefusal(params: Parameters<typeof swapWinnerLoser>[0], active
   if (matchUpWinner) return changedWinnerRefusal(params);
   if (isDirectingMatchUpStatus({ matchUpStatus }) || params.autoCalcDisabled) return undefined;
   return { error: NO_VALID_ACTIONS };
-}
-
-function applyScoredTime({ matchUp }) {
-  const action = scoredTimeAction(matchUp);
-  if (action === 'initialize') {
-    if (!matchUp.schedule) matchUp.schedule = {};
-    matchUp.schedule.scoredTime = nowIso({ kind: 'scoredTime', target: matchUp });
-  } else if (action === 'clear') {
-    delete matchUp.schedule.scoredTime;
-  }
 }
 
 /**

@@ -1,8 +1,8 @@
-import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
-import { holdsReasons } from '../reasons';
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { indexed, onwardFrom } from './planShared';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -135,7 +135,6 @@ export function producedTargetOps(
       op: 'setMatchUpResult',
       matchUpId: entry.matchUpId,
       matchUpStatus: target.matchUpStatus,
-      stampsScoredTime: false,
       ...(target.reservation ? { restoresNoticeIdentity: true as const } : {}),
       ...(target.matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },

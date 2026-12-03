@@ -1,17 +1,17 @@
-import { plannedWinnerReceipt } from './producedTarget';
-import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
-import { holdsReasons } from '../reasons';
 import { buildCarriedExitProvenance, buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus, arrivedByResult, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { positionTargets } from '@Query/matchUp/positionTargets';
+import { plannedWinnerReceipt } from './producedTarget';
 import { findStructure } from '@Acquire/findStructure';
 import { carriedByeReplay } from './carriedByeSeat';
 import { currentLinkedSeat } from '../view';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -1019,7 +1019,6 @@ function heldBeyondOps(
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
-      stampsScoredTime: false,
       inContextBare: true,
       resetsScore: true,
       score: toBePlayed.score,
@@ -1057,7 +1056,6 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
         matchUpId,
         matchUpStatus,
         ...(awarded ? { winningSide: (3 - side) as 1 | 2 } : {}),
-        stampsScoredTime: false,
         announcesContext: false,
         resetsScore: true,
         score: blank,
@@ -1169,7 +1167,6 @@ export function producedLoserOps(
       matchUpId: produced.matchUpId,
       matchUpStatus,
       ...(produced.opponentHeld ? { winningSide: (3 - produced.seatSide) as 1 | 2 } : {}),
-      stampsScoredTime: false,
       ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: produced.matchUpId, provenance }] : []),

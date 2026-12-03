@@ -1,13 +1,14 @@
-import { holdsReasons } from '../reasons';
+import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { indirectRelayReset, producedRelayAfterOps, unwoundOps } from './unwindPath';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { plannedWinnerReceipt, producedTarget } from './producedTarget';
 import { producedAwardWriteOps } from './producedExit';
 import { convergenceOps } from './carriedConvergence';
 import { directionReason } from './directionReasons';
 import { isDoubleExit } from '@Validators/isExit';
-import { plannedWinnerReceipt, producedTarget } from './producedTarget';
+import { holdsReasons } from '../reasons';
 import { resultOps } from './resultOps';
 import {
   blankScore,
@@ -21,7 +22,6 @@ import {
   structureStamps,
   unwoundClean,
 } from './planShared';
-import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -303,7 +303,6 @@ function standaloneBareArrival(
       matchUpId: relay.matchUpId,
       matchUpStatus: status,
       winningSide: side,
-      stampsScoredTime: false,
       retainedExitPlanned: true,
       announcedAs: 'assignMatchUpDrawPosition',
     },

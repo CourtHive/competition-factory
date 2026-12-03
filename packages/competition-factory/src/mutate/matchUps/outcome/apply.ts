@@ -123,7 +123,7 @@ export function applyTemporalPhases(
     if (refusal) return refusal;
   }
   const tournamentId = tournamentRecord?.tournamentId;
-  const result = applyOutcomeOps(drawDefinition, [{ ...phases.result, stampsScoredTime: false }], undefined, {
+  const result = applyOutcomeOps(drawDefinition, [phases.result], undefined, {
     phase: 'ordinary-result',
   });
   if (result.error) return { error: INVALID_VALUES, info: result.error };
@@ -387,14 +387,7 @@ function nativeNoticeSteps(
   // removeDirectedParticipants scores the call's own matchUp before withdrawing its directed positions.
   const lineSource = !!stored.get(sourceId ?? '')?.collectionId;
   const sourceFirst =
-    !lineSource &&
-    ops.some(
-      (op) =>
-        op.op === 'setMatchUpResult' &&
-        op.matchUpId === sourceId &&
-        op.removesWinningSide &&
-        op.stampsScoredTime !== false,
-    );
+    !lineSource && ops.some((op) => op.op === 'setMatchUpResult' && op.matchUpId === sourceId && op.removesWinningSide);
   const sourceIndex = ops.findIndex((op) => op.op === 'setMatchUpResult' && op.matchUpId === sourceId);
   ops.forEach((op, index) => {
     const matchUpId = noticeMatchUpId(op);
@@ -502,7 +495,6 @@ function positionNoticeRank(
       (step) =>
         step.kind === 'score' &&
         step.rank < index * 3 &&
-        step.score.stampsScoredTime === false &&
         step.score.matchUpStatus === TO_BE_PLAYED &&
         downstream.has(step.matchUpId),
     );

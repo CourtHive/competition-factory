@@ -12,6 +12,7 @@ import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recor
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
+import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
@@ -447,6 +448,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     if (!target) return undefined;
     const map = getMatchUpsMap({ drawDefinition: copy.drawDefinition });
     return settleAfterWrite({
+      unstampedBefore: unstampedResults(map.drawMatchUps),
       doubleExitsBefore: new Set(
         map.drawMatchUps.filter((matchUp) => isDoubleExit(matchUp.matchUpStatus)).map((m) => m.matchUpId),
       ),
@@ -487,6 +489,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       return decorateResult({ result: refusal, stack });
     };
 
+    const unstampedBefore = unstampedResults(matchUpsMap.drawMatchUps);
     // DECISION: Delegate to setMatchUpState for core status/score setting logic
     // WHY: Separation of concerns - setMatchUpStatus handles API/validation/orchestration,
     // setMatchUpState handles actual state mutations and participant progression logic
@@ -524,6 +527,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     // was the refused call's only write in 55 of 92 refusals after a write).
     if (result.error) return refuse(result);
     const settled = settleAfterWrite({
+      unstampedBefore,
       params: { ...params, matchUpId },
       deciderSnapshotBefore,
       propagateExitStatus,

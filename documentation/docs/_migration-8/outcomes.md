@@ -17,3 +17,7 @@
 - Track factory stamps per tournament when several tournaments are loaded together. [#6810](https://github.com/CourtHive/competition-factory/pull/6810)
 - Read both draw and tournament `factory` stamps for the last write, or restore the tournament-wide stamp with `engine.stampScope('tournament')`. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
 - Implement `cycleModifiedTopics` in custom state providers to support draw-only stamps. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
+
+### Scored times on automatic results
+
+- Include automatically awarded results when calculating rest from `schedule.scoredTime`. [#PR_NUMBER](https://github.com/CourtHive/competition-factory/pull/PR_NUMBER)

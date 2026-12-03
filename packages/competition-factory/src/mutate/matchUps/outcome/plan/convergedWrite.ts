@@ -52,7 +52,6 @@ export function convergedWrite(view: OutcomeView, planned: ConvergedWrite): Outc
       matchUpId: landing.matchUpId,
       matchUpStatus,
       removesWinningSide: true,
-      stampsScoredTime: false,
       ...(planned.resetsScore || matchUpStatus === DOUBLE_WALKOVER
         ? { resetsScore: true, score: toBePlayed.score }
         : {}),

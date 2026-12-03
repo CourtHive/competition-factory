@@ -1,7 +1,7 @@
-import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { blankScore, SINGLE_EXITS, carriedStatus, indexed, isSettleWrite, sideOf } from './planShared';
 import { producedTarget, producedTargetOps, producedTargetReason } from './producedTarget';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { releaseWalk } from '../unwindWalk';
 import { walkChain } from './byeChain';
 import {
@@ -76,7 +76,7 @@ export type Convergence = {
 // carrier's seat, any carried origin standing opposite, written as `setMatchUpState` writes it (`deriveStatusCodes`,
 // `scoredTime` stamped). `producedConvergedReason` mirrors `conditionallyAdvanceDrawPosition`'s `existingExit`: a
 // PRODUCED exit arriving where a PENDING exit a double exit produced stands with no winner and no positions, written
-// as `modifyMatchUpScore` writes it (codes `[]`, no `scoredTime`). A merge parameterised by the arrival would branch at
+// as `modifyMatchUpScore` writes it (codes `[]`). A merge parameterised by the arrival would branch at
 // the award, the standing origin, the positions, the seats, the codes, the stamp and the score guard.
 // THE WRITER FOLLOWS THE CALLER, NOT THE CELL: a carried
 // exit onto a pending produced exit is written by `progressExitStatus` RULE 4 through `setMatchUpState` when the

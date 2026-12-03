@@ -1,10 +1,10 @@
-import { holdsReasons } from '../reasons';
 import { convergedChain, convergedRelayCopy, unwoundSeatOps, pendingRelayedWinner } from './unwindSeats';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { standingReservationPrograms } from './standingReservation';
 import { isDoubleExit } from '@Validators/isExit';
 import { producedTarget } from './producedTarget';
 import { unwindWalk } from '../unwindWalk';
+import { holdsReasons } from '../reasons';
 import {
   blankScore,
   CLEAR_SCORE,
@@ -644,7 +644,6 @@ function unwoundPassage(view: OutcomeView, loserSeat: WinnerLoserSeat, relay?: U
           matchUpStatus: TO_BE_PLAYED,
           resetsScore: true,
           score: blankScore(),
-          stampsScoredTime: false,
           announcesContext: false,
         },
         { op: 'setSideExitProvenance', matchUpId: landing.matchUpId },
@@ -661,7 +660,6 @@ function unwoundPassage(view: OutcomeView, loserSeat: WinnerLoserSeat, relay?: U
       matchUpStatus: relay?.cleared.has(matchUp.matchUpId) ? TO_BE_PLAYED : BYE,
       resetsScore: true,
       score: blankScore(),
-      stampsScoredTime: false,
       announcesContext: false,
     },
     { op: 'setSideExitProvenance', matchUpId: matchUp.matchUpId },
@@ -719,7 +717,6 @@ function unwoundOwnConvergence(view: OutcomeView, seat: WinnerLoserSeat, relay?:
       matchUpStatus: TO_BE_PLAYED,
       resetsScore: true,
       score: blankScore(),
-      stampsScoredTime: false,
       announcesContext: false,
     },
     { op: 'setSideExitProvenance', matchUpId: next.matchUpId },
@@ -734,7 +731,6 @@ function unwoundOwnConvergence(view: OutcomeView, seat: WinnerLoserSeat, relay?:
       retainedExitPlanned: true,
       resetsScore: true,
       score: blankScore(),
-      stampsScoredTime: false,
     },
     { op: 'setSideExitProvenance', matchUpId: start.matchUpId, provenance: { [retainedKey]: kept } },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: start.matchUpId },
@@ -777,7 +773,6 @@ function unwoundBranch(
         matchUpStatus: TO_BE_PLAYED,
         resetsScore: true,
         score: blankScore(),
-        stampsScoredTime: false,
         ...(context ? {} : { announcesContext: false as const }),
       },
       ...(context ? [{ op: 'setSideExitProvenance' as const, matchUpId: matchUp.matchUpId }] : []),
@@ -849,7 +844,7 @@ function unwoundBranch(
 
 /**
  * The cleared double exit's unwind, as v1 writes it, deepest first: at each level the seat its loser link feeds, then
- * the matchUp written back to be played through `modifyMatchUpScore` (no `scoredTime` rule), its codes `[]` and its
+ * the matchUp written back to be played through `modifyMatchUpScore`, its codes `[]` and its
  * score blanked, the produced exit's origin withdrawn; the call's own seat last, before the clear's own write. v1's walk
  * past the produced exit's matchUp passes on neither the tournament nor the event, so those writes are announced without
  * them (`announcesContext: false`).
@@ -914,7 +909,6 @@ export function unwoundOps(
               ...(rederived.matchUpStatus === WALKOVER
                 ? { resetsScore: true as const, score: blankScore() }
                 : { score: { scoreStringSide1: '', scoreStringSide2: '', sets: undefined } }),
-              stampsScoredTime: false,
               ...(retainedAward && !stored?.winnerMatchUpId && !stored?.loserMatchUpId
                 ? { retainedExitPlanned: true as const }
                 : {}),
@@ -937,7 +931,6 @@ export function unwoundOps(
             matchUpStatus: TO_BE_PLAYED,
             resetsScore: true,
             score: blankScore(),
-            stampsScoredTime: false,
             ...(produced ? {} : { announcesContext: false as const }),
           },
           ...(carried ? [{ op: 'setSideExitProvenance' as const, matchUpId }] : []),
@@ -954,7 +947,6 @@ export function unwoundOps(
             op: 'setMatchUpResult',
             matchUpId,
             matchUpStatus: rederived.matchUpStatus,
-            stampsScoredTime: false,
             announcedAs: 'settleRederivedDoubleExit',
             ...(pendingRelayedWinner(view, matchUpId, rederived) ? { deletesWinningSide: true as const } : {}),
           },
@@ -1019,7 +1011,6 @@ export function producedRelayAfterOps(
             matchUpId: home.matchUpId,
             matchUpStatus: op.rederived.matchUpStatus,
             winningSide: sideOf(home, op.drawPosition),
-            stampsScoredTime: false,
             announcedAs: 'assignMatchUpDrawPosition',
           },
           { op: 'stampUpdatedAt', entity: 'matchUp', id: home.matchUpId },
@@ -1073,19 +1064,14 @@ export function producedRelayAfterOps(
 /**
  * A produced exit withdrawn (`withdrawProducedExits` → `applyWithdrawnExits`): the matchUp to be played, its codes `[]`
  * (v1 re-derives them from the provenance it clears), its provenance cleared, announced as the withdrawal, which
- * deletes any winner key (written again last by whatever re-awards it). 2c-1's removal leaves the schedule as v1 does
- * (`keepsScoredTime`)
+ * deletes any winner key (written again last by whatever re-awards it).
  */
-export function withdrawnExitReset(
-  matchUpId: string,
-  { keepsScoredTime }: { keepsScoredTime?: boolean } = {},
-): OutcomeOp[] {
+export function withdrawnExitReset(matchUpId: string): OutcomeOp[] {
   return [
     {
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus: TO_BE_PLAYED,
-      ...(keepsScoredTime ? { stampsScoredTime: false as const } : {}),
       announcedAs: 'withdrawProducedExits',
     },
     { op: 'setSideExitProvenance', matchUpId },

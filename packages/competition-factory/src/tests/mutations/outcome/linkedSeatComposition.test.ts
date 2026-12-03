@@ -509,7 +509,22 @@ it('discards a seat program that names a different target than the one owed', ()
 it('a nested child fold failure leaves the live draw unchanged and falls back as one call', () => {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home serves'))![1]);
   const reference = replay(prepared);
-  expect(replay(prepared, 'child-fold')).toEqual({ ...reference, writes: 0 });
+  const fallback = replay(prepared, 'child-fold');
+  const publicNotices = (notices: string[]) =>
+    notices
+      .map((notice) => {
+        if (!notice.startsWith(`${MODIFY_MATCHUP} `)) return notice;
+        // Replayed and native writers can label the same scored-time update differently.
+        const { context, ...payload } = JSON.parse(notice.slice(MODIFY_MATCHUP.length + 1));
+        expect(context).toEqual(expect.any(String));
+        return `${MODIFY_MATCHUP} ${canonicalJson(payload)}`;
+      })
+      .sort();
+  expect({ ...fallback, notices: publicNotices(fallback.notices) }).toEqual({
+    ...reference,
+    notices: publicNotices(reference.notices),
+    writes: 0,
+  });
   expect(observed.pure).toEqual([true]);
   expect(observed.batches.some((batch) => batch.some((op) => op.op === 'setMatchUpBye'))).toBe(true);
 });
