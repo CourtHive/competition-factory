@@ -80,13 +80,13 @@ Whether an exit status travels into the consolation structure at all is a scorin
 | `propagateExitStatus: false` (factory default) | the loser is directed normally; the exit status does not follow them |
 | `propagateExitStatus: true`                    | the exit status is carried into the target structure                 |
 
-It can be set on the scoring policy or passed per call to `setMatchUpStatus`. Since 7.5.0 a policy
+It can be set on the scoring policy or passed per call to `setMatchUpStatus`. A policy
 that sets the flag, `true` or `false`, wins over the call; the call decides only where the policy is
 silent (`policy ?? param`). The USTA scoring policy enables it; the factory default policy is silent
 on it, so it is off unless the call turns it on.
 
 The flag does not decide whether an exit may stand on a matchUp holding only one participant.
-Since 7.5.0 a `WALKOVER` or `DEFAULTED` can be recorded before the second opponent arrives with the
+A `WALKOVER` or `DEFAULTED` can be recorded before the second opponent arrives with the
 flag on or off; the flag decides only whether an exit is then carried into the loser's next matchUp.
 A direct double exit needs both seats reached; only the cascade's own write may place one beside a
 seat nobody has reached. The rules for who may receive the exit are in
@@ -152,7 +152,7 @@ Three properties follow from what provenance _is_ — a record of where each sid
 - **Origins accumulate.** One side's origin can become known before the other's — the second feeder
   may not have been played yet — so a write that knows only its own side adds to the record instead
   of replacing it.
-- **An origin sits on the matchUp its source feeds, on its seat's side.** Since 7.7.0 an entry naming a
+- **An origin sits on the matchUp its source feeds, on its seat's side.** An entry naming a
   source in the same structure is written only on that source's own next matchUp, never on a later round
   the same participant had reached, and it is keyed to the side the source's position holds there,
   which roundPosition order does not predict where fed positions interleave with advanced ones. The one
@@ -206,7 +206,7 @@ read; `byeClaims` on a stored record is ignored. The harness holds every step to
 
 ## Guarantees
 
-These hold as of 7.0.0, or as of the release each states, and are enforced by the
+These hold, and are enforced by the
 [exit-propagation harness](/docs/testing/exit-propagation-harness).
 
 ### Re-applying the same double exit does nothing
@@ -243,7 +243,7 @@ than being assumed away.
 not how a single method's error is made clean, and a consumer calling `setMatchUpStatus` directly
 does not need it for that.
 
-The cascade reports every error. Since 7.5.0 any write the cascade makes that fails, fails the call,
+The cascade reports every error. Any write the cascade makes that fails, fails the call,
 and a refusal raised inside the cascade is returned to the caller rather than dropped behind a
 success. Before that, a call could report success over a draw the cascade had left half-written.
 
@@ -281,7 +281,7 @@ point of choosing the weaker label.
 
 Enter the wrong outcome, then correct it, and the draw is the one you would have had by entering
 the right outcome first — status, winner and seats alike, in every matchUp the mistake could have
-touched. Enforced since 7.4.0 by the deep-correction oracle: 1,600 cells across seventeen draw
+touched. Enforced by the deep-correction oracle: 1,600 cells across seventeen draw
 types, each playing a twelve-step prefix with exits planted along the way, then taking the deepest
 exit back and comparing the two routes. The baseline is **zero severe divergences**; the only
 cells it does not compare are the four where the engine refuses the correct outcome outright, and
@@ -322,7 +322,7 @@ Three rules fell out of making this hold, each a defect that only the order of e
 
 ### A team dual's double exit is unwound by its lines, or protected from them
 
-Since 7.4.0. In a TEAM event a dual that holds a `DOUBLE_WALKOVER` has propagated like any other.
+In a TEAM event a dual that holds a `DOUBLE_WALKOVER` has propagated like any other.
 Scoring one of its lines (tieMatchUps) afterwards takes the dual out of the double exit — so the
 produced walkover is withdrawn first, and a team that had been awarded it is taken back out of the
 next round. Once that produced walkover has been **played on**, a line of the dual is refused with
@@ -333,7 +333,7 @@ reset by a score entered elsewhere.
 
 A BYE or a produced exit that lands on a scheduled matchUp keeps that matchUp's court, order and
 times — the rule the [schedule governor](/docs/governors/schedule-governor#assigning-a-bye-preserves-scheduling)
-states for BYEs, applied to produced exits since 7.5.0. The read side flags both
+states for BYEs, applied to produced exits. The read side flags both
 (`CONFLICT_BYE_SCHEDULED`, `CONFLICT_EXIT_SCHEDULED`), and the `setMatchUpStatus` call that left
 them returns `warnings: [{ code: 'SCHEDULE_PRESERVED_ON_EXIT', matchUpIds }]` so the client can
 offer to release the slots. Enforced over the drawSize-8 matrix cells with every matchUp scheduled
@@ -344,8 +344,8 @@ first: no slot moves under any cascade.
 A produced exit is never awarded to a seat that holds a drawPosition but no participant and no BYE,
 such as one a BYE advanced forward to wait for a loser fed from another structure. That seat is not
 an opponent in place, and the exit stays pending until a participant arrives; an empty position
-arriving does not resolve it. 7.5.0 applied this past a BYE; since 7.6.0 it holds on every path
-that writes a produced exit. Since 7.7.0 it also holds when a position is cleared out of a matchUp:
+arriving does not resolve it. This holds past a BYE and on every path
+that writes a produced exit. It also holds when a position is cleared out of a matchUp:
 a produced exit on the other side stands, pending, rather than being won by the emptied seat. And an
 empty position advanced into a matchUp holding a pending exit takes its seat; it is not moved on as
 that exit's winner. Nor does it take back an award already standing there: a carried exit awarded to
@@ -381,14 +381,14 @@ ADVANCED_FROM_UNDECIDED).
 
 ### A pending exit's reservation goes with it
 
-Since 7.9.0. A pending produced exit can advance an empty seat ahead of it — a reservation for the
+A pending produced exit can advance an empty seat ahead of it — a reservation for the
 arrival it awaits. When the exit is withdrawn the reservation is released with it, even once a BYE has
 taken the seat, and a BYE-held opponent who was owed that seat goes on as soon as it is free. A
 standing reservation is not disturbed by a double exit re-entered beside it. Pinned by the named tests
 of census seeds 20178071, 20163074 and 20139307 (FEED_IN_CHAMPIONSHIP and FIRST_MATCH_LOSER_CONSOLATION
 8/7 and 8/8).
 
-Since 7.10.0 two more cases hold. **A reservation goes with its exit past a BYE it crossed**: a
+Two more cases hold. **A reservation goes with its exit past a BYE it crossed**: a
 reservation advanced through a BYE into a matchUp still holding a pending exit (an exit status and no
 winner yet) is released from that matchUp too when its exit is withdrawn; the pending exit itself
 stands for whoever arrives (census 20278127, FIRST_MATCH_LOSER_CONSOLATION 16/16,
@@ -405,11 +405,11 @@ going on past a BYE later, met it there).
 
 ### An exit that meets a BYE leaves a BYE behind
 
-Since 7.5.0. An exit carried or produced into a matchUp whose other side is a BYE moves on with the
+An exit carried or produced into a matchUp whose other side is a BYE moves on with the
 BYE's advancement; the matchUp it leaves reads `BYE`, not `WALKOVER` or `DEFAULTED` beside a BYE
 and nobody.
 
-Since 7.7.0 the reverse holds too. When that BYE is withdrawn — the double exit that placed it is
+The reverse holds too. When that BYE is withdrawn — the double exit that placed it is
 re-scored, say — the exit comes to rest where the BYE was, pending, and the copy it carried further on
 is withdrawn. A relayed copy keeps its origin's id, so it stands only while every matchUp it passed
 still holds a BYE. That includes a `FIRST_MATCHUP` consolation reservation withdrawn when the mutation settles: the
@@ -418,7 +418,7 @@ FIRST_MATCH_LOSER_CONSOLATION 32/32 under `allowChangePropagation`: a first-roun
 the reservation in `Consolation|2|1` back, and the DEFAULTED relayed past it into `3|1` stood until the next arrival
 there cleared it).
 
-Since 7.9.0 two more cases hold. **A decided holder is still the BYE it holds**: an exit label standing
+Two more cases hold. **A decided holder is still the BYE it holds**: an exit label standing
 beside a BYE with nobody present is settled to `BYE` when the mutation settles, whether or not a winner
 was recorded on it and under either `doubleExitPropagateBye` setting — a BYE is never won. And **a lone
 BYE is never on the exit's side**: when a BYE is taken back from a matchUp holding it alone beside a
@@ -512,7 +512,7 @@ that is the withdrawn exit's own release.
 
 ### A carried exit is corrected at its origin
 
-Since 7.5.0. A carried or produced exit is not a result anybody recorded at the matchUp it reached,
+A carried or produced exit is not a result anybody recorded at the matchUp it reached,
 so it cannot be re-scored there, flipped, relabelled as a played match or cleared: a direct call
 that would change it is refused with `CANNOT_CHANGE_OUTCOME`, and `matchUpActions` offers neither
 `SCORE` nor `CLEAR_SCORE` on it. Clear or re-score the exit's origin, and the exit is re-derived. A
@@ -521,7 +521,7 @@ covered in [the outcome pipeline § 5](./outcome-pipeline.md#5-the-side-effects-
 
 ### A relabel out of a convergence, and back into one
 
-Since 7.7.0. A relabel keeps the winner and changes what the result says about the loser. Where the
+A relabel keeps the winner and changes what the result says about the loser. Where the
 loser's carried exit had **converged** with another exit (a double exit, nobody winning), relabelling
 the origin as a played result withdraws only that origin's entry; the matchUp re-derives to the kept
 exit, and what the double exit had produced downstream is withdrawn:
@@ -538,7 +538,7 @@ and the exit is carried in, converging as it would have had it been entered firs
 then **earned** onward stands, and the relabel itself is now refused: see the next section. The three states (exit first; played then relabelled; exit, played, exit again) are pinned
 equal on status, winner, positions and occupants.
 
-Since 7.9.0 a relabel also withdraws a carry that had passed a pending produced exit, and a double
+A relabel also withdraws a carry that had passed a pending produced exit, and a double
 exit re-derived to a single one stops producing at once rather than on the next write.
 
 ### A recorded result downstream fixes the kind of a correction
@@ -606,7 +606,7 @@ keeps the stricter reading: an origin whose carried walkover an unrelated arriva
 
 ### A withdrawn exit releases the seat it won
 
-Since 7.5.0. A carried exit awards its seat to whoever stands opposite, and that winner may advance.
+A carried exit awards its seat to whoever stands opposite, and that winner may advance.
 When the origin is re-scored and the exit withdrawn, the advancement is released, including where
 the next matchUp was itself decided by an exit carried in on the other side. The seat is emptied
 and the exit there stands pending the next arrival.
@@ -698,7 +698,7 @@ corrected final seats its decider without refusing (census 20477784, DOUBLE_ELIM
 
 ### A carry comes home with its carrier
 
-Since 7.9.0. A loser carrying an exit into a seat beside a BYE is advanced past it, and the carry is
+A loser carrying an exit into a seat beside a BYE is advanced past it, and the carry is
 written where they land — including past a BYE that arrives after them, and past consecutive BYEs.
 When the BYE that advanced them is withdrawn, its double exit re-scored as a played result, the
 carrier comes back and the carry comes with them: it is merged onto the matchUp they return to and
@@ -715,7 +715,7 @@ two BYEs on stayed there, decided over an empty seat, and decided the matchUp ag
 9300487, DOUBLE_ELIMINATION 16/13: a default carried past two Backdraw BYEs stayed in `Backdraw|3|1` and was charged to
 a participant who never defaulted).
 
-Since 7.10.0 two more cases hold. **A carry past a BYE in a structure's last round survives the
+Two more cases hold. **A carry past a BYE in a structure's last round survives the
 BYE's withdrawal**: there is nowhere further for the carrier to land, so the carried exit is recorded
 beside the BYE, and when the BYE is withdrawn the matchUp re-derives to the exit the carrier holds
 rather than becoming an ordinary match (census 20318646, COMPASS 8/8 — the South final). Both arrival
@@ -783,19 +783,19 @@ produced onward over a matchUp nobody had played (census run 18, FEED_IN_CHAMPIO
 
 ### An arrival carrying an exit converges with a pending exit
 
-Since 7.5.0. A loser carrying a `WALKOVER` or `DEFAULTED` can reach a matchUp that already holds a
+A loser carrying a `WALKOVER` or `DEFAULTED` can reach a matchUp that already holds a
 pending exit, a carried one or one a director recorded before the opponent arrived. The arrival is
 placed and nothing is awarded to it: the two exits converge into a double exit by the rule above.
-The participant who exited never takes the exit standing there. Since 7.7.0 this includes a carrier
+The participant who exited never takes the exit standing there. This includes a carrier
 advanced in past a BYE: the convergence stands, rather than reverting to `TO_BE_PLAYED`.
 
-Since 7.9.0 a convergence written by an arrival produces onward exactly as one written by a carried
+A convergence written by an arrival produces onward exactly as one written by a carried
 exit does; a seat held open for an occupant who is leaving is read before the arrival; a held exit
 that meets a seat a carrier was awarded converges there, and the converged matchUp serves its loser
 link; and a double exit landing in a consolation target withdraws the stale advances its earlier
 state had left standing there, so its re-derived winner goes on.
 
-Since 7.10.0 **an exit carried on from a convergence names no stale winner**. With
+**An exit carried on from a convergence names no stale winner**. With
 `doubleExitPropagateBye: false` a double exit produces an exit over its loser link; where that exit
 meets one already standing, the target converges and carries an exit onward. The onward matchUp is
 awarded by RULE 2 (the side without the exit wins), never to the side the exit came in on, so the
@@ -809,7 +809,7 @@ an exit is read from the side the advancement actually reaches, not the side the
 
 ### Either origin of a converged double exit clears to the kept origin's draw
 
-Since 7.5.0. When two exits have converged into a double exit and nothing downstream is active,
+When two exits have converged into a double exit and nothing downstream is active,
 either origin can be cleared, and the draw afterwards is the draw the kept origin alone would have
 produced: the double exit and whatever it produced downstream are unwound, and the kept origin's
 carried exit is replayed forward.
@@ -1192,7 +1192,7 @@ was answering a rules question on a federation's behalf. `TEMPLATE_SCORING_USTA`
 explicitly, so its observable behaviour is unchanged. A provider with `propagateExitStatus` off —
 the factory default — is unaffected either way.
 
-It resolves the way `propagateExitStatus` does, since 7.5.0: `policy ?? param ?? false`. A policy
+It resolves the way `propagateExitStatus` does: `policy ?? param ?? false`. A policy
 that sets it, `true` or `false`, wins over the call; the call decides only where the policy is
 silent; absent both it is `false`. A tournament director under a policy that ends a retiree's
 participation cannot keep that participant in the draw by passing `false` on the call.

@@ -1,11 +1,11 @@
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
-import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { collectionMatchUpActions } from './collectionMatchUpActions';
@@ -330,7 +330,7 @@ function addStandardActions({
   // A carried or produced exit is changed at its ORIGIN, never here: neither SCORE nor
   // CLEAR_SCORE is offered on it, as `setMatchUpState` refuses both (`rewritesCarriedExit`). Nothing is played there,
   // so it is not staffed either: no official.
-  const carriedExit = isPropagatedExit({ matchUp });
+  const carriedExit = isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 
   if (!carriedExit && isAvailableAction({ policyActions, action: REFEREE })) {
     validActions.push({
@@ -516,7 +516,9 @@ function exitBeforeTheOpponentArrives({
 
   // something stands: only a WALKOVER or DEFAULTED recorded against the present participant may be changed
   const { matchUpStatus } = inContextMatchUp;
-  if (![WALKOVER, DEFAULTED].includes(matchUpStatus) || inContextMatchUp.winningSide !== winningSide) return undefined;
+  const stands =
+    inContextMatchUp.winningSide === winningSide || (!inContextMatchUp.winningSide && isRecordedHere(inContextMatchUp));
+  if (![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
   const matchUpStatusCode = inContextMatchUp.sideStatusCodes?.[exitingSideNumber];
   return { ...exiting, recorded: { matchUpStatus, ...(matchUpStatusCode ? { matchUpStatusCode } : {}) } };
 }

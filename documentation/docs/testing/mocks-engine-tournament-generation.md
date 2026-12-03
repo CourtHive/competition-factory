@@ -125,12 +125,6 @@ const result = mocksEngine.generateTournamentRecord({
 // result.error -> INVALID_VALUES
 ```
 
-:::note Up to 7.20.1
-Earlier versions wrote the top-level values over `tournamentAttributes` without saying so, and the
-top-level dates default to today: dates or a name given only in `tournamentAttributes` were silently
-replaced by this week and a random mock name.
-:::
-
 ### Custom Tournament ID
 
 ```js

@@ -1,4 +1,4 @@
-import { getSideExitProvenance, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
+import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -255,8 +255,12 @@ function activeBelow(params, walk: Walk): boolean {
   // change freely; only the source the exited participant came from is held. Census arm 9700004 (COMPASS
   // 8/7): a DEFAULTED recorded at `West|2|1` was "active" against `West|1|2`, which feeds its empty side,
   // and the convergence written there was refused after the draw had been mutated.
+  // a director's exit recorded before the opponent arrived waits, pending, and names the one participant there
+  const pendingRecordedExit =
+    !winnerMatchUp?.winningSide && isExit(winnerMatchUp?.matchUpStatus) && isRecordedHere(winnerMatchUp);
   const exitedParticipantId = winnerMatchUp?.sides?.find(
-    (side: HydratedSide) => side?.sideNumber && side.sideNumber !== winnerMatchUp.winningSide,
+    (side: HydratedSide) =>
+      side?.sideNumber && (pendingRecordedExit ? !!side.participant : side.sideNumber !== winnerMatchUp.winningSide),
   )?.participant?.participantId;
   const winningSideOccupied = !!winnerMatchUp?.sides?.find(
     (side: HydratedSide) => side?.sideNumber === winnerMatchUp?.winningSide,
@@ -267,10 +271,11 @@ function activeBelow(params, walk: Walk): boolean {
       (side: HydratedSide) => side?.participant?.participantId === exitedParticipantId,
     );
   const recordedWinnerExit =
-    !!winnerMatchUp?.winningSide &&
-    isExit(winnerMatchUp.matchUpStatus) &&
-    !isPropagatedExit({ matchUp: winnerMatchUp }) &&
-    (winningSideOccupied || exitedCameFromSource);
+    (!!winnerMatchUp?.winningSide &&
+      isExit(winnerMatchUp.matchUpStatus) &&
+      !isPropagatedExit({ matchUp: winnerMatchUp }) &&
+      (winningSideOccupied || exitedCameFromSource)) ||
+    (pendingRecordedExit && exitedCameFromSource);
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active

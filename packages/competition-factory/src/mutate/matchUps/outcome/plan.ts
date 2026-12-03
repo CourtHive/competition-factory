@@ -79,9 +79,7 @@ import {
   deciderSettleOps,
   linkedArrivalOps,
   linkedWinnerStamp,
-  awardedArrivalOps,
   producedLoserArrivalOps,
-  awardedProducedArrivalOps,
   arrivalReturnOps,
   planWinnerArrivals,
   placedDirection,
@@ -184,7 +182,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   if (directsElsewhere(direction) && (propagatesSingleExit(request) || !deciderSeats(view, write, direction)))
     return 'exit';
   if (loser?.carriedPast || loser?.withdrawn) return 'exit';
-  if (loser?.converged) return convergedReason(view, request, write, loser, undefined, args.drawDefinition, true);
+  if (loser?.converged) return convergedReason(view, request, write, loser, undefined, args.drawDefinition);
   if (loser?.exit) return carriedReason(view, write);
   return undefined;
 }
@@ -734,8 +732,22 @@ function reservedAfter(ops: OutcomeOp[], dual: DualCall): number {
   return bye + (stamped ? 2 : 1);
 }
 
+/** a direct WALKOVER or DEFAULTED awarded to the unreached side opposite the one participant present */
+function recordsPendingExit({ request, view }: PlanArgs): boolean {
+  const { matchUpStatus, winningSide, flags } = request;
+  return (
+    !flags.propagatingExit &&
+    !!winningSide &&
+    (matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED) &&
+    view.participants.count === 1 &&
+    view.participants.exitAwardable
+  );
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
+  // a director's single exit beside an unreached seat lands pending, v1's to write
+  if (recordsPendingExit(args)) return { abstain: 'exit' };
   const reason = abstainReason(args);
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
@@ -994,23 +1006,16 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // the FIRST_MATCHUP reservation the winner's arrival makes (v1's `propagateConsolationBye`)
   const reservation = write.winningSide ? view.targets.reservations?.[write.winningSide as 1 | 2] : undefined;
   const reserved = reservation?.kind === 'reserve' ? seatBye(reservation) : [];
-  // seated beside a carried exit whose carrier the unwind released back, awarded it and sent on (S7), or seated where a
-  // carried exit stands awarded to them, taken and sent on (C18)
+  // seated beside a carried exit whose carrier the unwind released back, awarded it and sent on (S7)
   const seated = [
     ...arrival,
-    ...awardedArrivalOps(view, loser),
     ...producedLoserArrivalOps(view, loser),
-    ...awardedProducedArrivalOps(view, loser),
     ...unwoundArrivalOps(view, unwound, loser),
     ...keptOutBye,
     ...reserved,
   ];
-  // two exits meeting where the loser lands (RULE 4), and what the double exit they make produces (S5); under the policy
-  // off, a landing linking its loser on is removed and served on the cursor this program leaves (2c-1)
-  const convergence = unwoundConvergedFor(view, args, loser, {
-    prefix: [...ops, ...seated, ...initialLineUps, ...throughBye, ...lineUps, ...carried.relay, ...landing],
-    landing: args.landing,
-  });
+  // two exits meeting where the loser lands (RULE 4), and what the double exit they make produces (S5)
+  const convergence = unwoundConvergedFor(view, args, loser);
   if (!convergence) return { abstain: 'exit' };
   const converging = convergence.ops;
   const cascadeParts = () => [seated, initialLineUps, throughBye, lineUps, carried.relay, landing, converging];

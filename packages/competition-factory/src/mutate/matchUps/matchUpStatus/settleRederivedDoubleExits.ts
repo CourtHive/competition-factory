@@ -21,17 +21,10 @@ import {
 } from './sideExitProvenance';
 
 // constants and types
+import type { MatchUpStatusUnion, DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type {
-  SideExitProvenanceEntry,
-  MatchUpStatusUnion,
-  DrawDefinition,
-  Tournament,
-  MatchUp,
-  Event,
-} from '@Types/tournamentTypes';
 
 type SettleArgs = {
   tournamentRecord?: Tournament;
@@ -183,9 +176,7 @@ export function settleRederivedDoubleExit({
       settleProducedExit({
         stored,
         keptSide,
-        keptEntry,
         winnerStands,
-        matchUpsMap,
         tournamentRecord,
         drawDefinition,
         event,
@@ -221,9 +212,7 @@ export function settleRederivedDoubleExit({
     settleProducedExit({
       stored,
       keptSide,
-      keptEntry,
       winnerStands,
-      matchUpsMap,
       tournamentRecord,
       drawDefinition,
       event,
@@ -355,25 +344,20 @@ function settleProducedExit({
   tournamentRecord,
   drawDefinition,
   winnerStands,
-  matchUpsMap,
-  keptEntry,
   keptSide,
   stored,
   event,
 }: {
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  keptEntry: SideExitProvenanceEntry;
-  matchUpsMap: MatchUpsMap;
   winnerStands: boolean;
   keptSide: number;
   stored: MatchUp;
   event?: Event;
 }): void {
   blankSideExitCode(stored, 3 - keptSide);
-  if (!winnerStands && relayedPastBye({ stored, keptEntry, drawMatchUps: matchUpsMap.drawMatchUps })) {
-    delete stored.winningSide;
-  }
+  // the kept exit waits for an arrival wherever nobody stands to take it
+  if (!winnerStands) delete stored.winningSide;
   modifyMatchUpNotice({
     tournamentId: tournamentRecord?.tournamentId,
     context: 'settleRederivedDoubleExit',
@@ -397,26 +381,6 @@ function ownLoserTarget({
   if (!inContextMatchUps) return undefined;
   return positionTargets({ matchUpId, inContextDrawMatchUps: inContextMatchUps, drawDefinition }).targetMatchUps
     ?.loserMatchUp?.matchUpId;
-}
-
-/** a BYE feeding this matchUp holds the kept exit's origin: the exit reached here relayed past it, not down its link */
-function relayedPastBye({
-  drawMatchUps,
-  keptEntry,
-  stored,
-}: {
-  keptEntry: SideExitProvenanceEntry;
-  drawMatchUps: MatchUp[];
-  stored: MatchUp;
-}): boolean {
-  return drawMatchUps.some(
-    (feeder) =>
-      feeder.winnerMatchUpId === stored.matchUpId &&
-      feeder.matchUpStatus === BYE &&
-      Object.values(getSideExitProvenance({ matchUp: feeder }) ?? {}).some(
-        (entry) => entry?.sourceMatchUpId === keptEntry.sourceMatchUpId,
-      ),
-  );
 }
 
 /**

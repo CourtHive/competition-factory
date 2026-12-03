@@ -20,12 +20,6 @@ Use `tools.sanctioning.querySanctioningRecord` and `tools.sanctioning.validateSt
 
 The **sanctioningGovernor** re-exports all sanctioning mutation and query functions for use outside the sanctioning engine. While the `sanctioningEngine` provides a complete stateful API, the governor exports individual functions that can be called directly with a `sanctioningRecord` parameter.
 
-:::note Reachable since 7.x
-The governor was implemented but never registered in the governors index, so none of its methods
-reached any engine and nothing here could be imported. Registering it added 35 methods to the engine
-surface. If you tried to use this page before 7.x and could not, that is why.
-:::
-
 For full engine documentation including state management, executionQueue, and workflow examples, see [Sanctioning Engine](../engines/sanctioning-engine.md).
 
 ---

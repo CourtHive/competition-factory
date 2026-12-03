@@ -16,7 +16,6 @@ import {
   heldByeLoser,
   loserByeArrival,
   sideDrawPosition,
-  standingAwardArrival,
   storedLoserId,
 } from './planShared';
 
@@ -394,7 +393,6 @@ function assignedLineUpOps(
 ): OutcomeOp[] | false {
   const { loserMatchUpId, loserTargetDrawPosition, loserByePassage } = view.targets;
   const { participantId } = loser;
-  const awarded = standingAwardArrival(view, loser);
   const replacedId = view.existing.winningSide ? storedLoserId(view) : undefined;
   // a replaced loser whose seat's matchUp holds exit provenance: taking them back can change its side record, and v1's
   // removal then announces it with the event (`removeDirectedLoser`); a loser held opposite a structural BYE is taken
@@ -420,12 +418,7 @@ function assignedLineUpOps(
   )
     return false;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
-  // A standing award can send the loser onward before the initial assignment returns.
-  const onward = awarded?.onward && indexed(view, awarded.onward.matchUpId);
-  const ops =
-    onward && loserTargetDrawPosition
-      ? seatedLineUp(drawDefinition, onward, loserTargetDrawPosition, participantId)
-      : [];
+  const ops: OutcomeOp[] = [];
   // Carried passages keep their established order; a plain arrival returns from the furthest dual first (C20).
   const passed = loserByePassage?.byes ?? [];
   const reached = plainPassage
@@ -442,12 +435,10 @@ function assignedLineUpOps(
       sideNumber,
       lineUp: lineUps[participantId],
       announcedAs: 'updateSidLineUp',
-      // The own dual's lineup writer omits the event. An assignment at a standing award already
-      // announced it, and v1 retains that identity when the keyed notices coalesce (C24N); so does the removal of a
-      // replaced loser whose seat's matchUp held provenance (`replacedOverProvenance`)
-      ...(matchUpId === loserMatchUpId && !awarded && !replacedOverProvenance
-        ? { announcesEvent: false as const }
-        : {}),
+      // The own dual's lineup writer omits the event, unless the removal of a replaced loser whose seat's matchUp held
+      // provenance already announced it (`replacedOverProvenance`): v1 retains that identity when the keyed notices
+      // coalesce (C24N)
+      ...(matchUpId === loserMatchUpId && !replacedOverProvenance ? { announcesEvent: false as const } : {}),
     });
   }
   // the dual the loser lands in is otherwise untouched (the arrival is written on its structure's assignments): its

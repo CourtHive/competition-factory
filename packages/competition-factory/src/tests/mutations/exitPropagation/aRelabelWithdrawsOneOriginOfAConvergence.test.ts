@@ -173,23 +173,45 @@ function step(k: string, outcome: any) {
   expect(result.error, k).toBeUndefined();
 }
 
+/**
+ * Census w1 9000479, extended with the arrival the old rule did not need: East|1|7's carried walkover reached South|1|2
+ * only once West|1|4 was awarded, and West|1|4 is now decided only when East|1|8's loser arrives there.
+ */
 it('a relabel that leaves its matchUp undecided withdraws the exit its loser carried on (census w1 9000479)', () => {
   prepareSeed({ participantsCount: 29, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 9000479 });
   step('East|1|7', { matchUpStatus: WALKOVER, winningSide: 1 });
   step('East|1|6', { winningSide: 2 });
   step('East|1|5', { winningSide: 1 });
   step('West|1|3', { matchUpStatus: WALKOVER, winningSide: 1 });
-  // CONTROL: West|1|4's loser carried a walkover into South|1|2, where it converged
   const westId = byKey('West|1|4').matchUpId;
   const sources = () => Object.values(byKey('South|1|2').sideExitProvenance ?? {}).map((e: any) => e.sourceMatchUpId);
+  // PENDING: East|1|7's carried walkover waits in West|1|4 for East|1|8's loser, and West|1|3's loser carries a
+  // walkover into South|1|2, where it waits opposite the seat West|1|4's loser will take
+  expect(byKey('West|1|4').matchUpStatus).toEqual(WALKOVER);
+  expect(byKey('West|1|4').winningSide).toBeUndefined();
+  expect(byKey('South|1|2').matchUpStatus).toEqual(WALKOVER);
+  expect(byKey('South|1|2').winningSide).toBeUndefined();
+  expect(sources()).not.toContain(westId);
+
+  // the arrival: East|1|8's loser takes West|1|4's walkover, and its carrier goes on to South|1|2 carrying it,
+  // where the two exits converge
+  step('East|1|8', { winningSide: 1 });
+  const arrivalId = loserOf(byKey('East|1|8'));
+  expect(byKey('West|1|4').matchUpStatus).toEqual(WALKOVER);
+  expect(
+    byKey('West|1|4').sides.find((side: any) => side.sideNumber === byKey('West|1|4').winningSide)?.participantId,
+  ).toEqual(arrivalId);
   expect(byKey('South|1|2').matchUpStatus).toEqual(DOUBLE_WALKOVER);
   expect(sources()).toContain(westId);
 
-  // East|1|7's walkover relabelled as played reverts West|1|4, and its loser's carry onward goes with it
+  // East|1|7's walkover relabelled as played reverts West|1|4, and its loser's carry onward goes with it:
+  // South|1|2 holds West|1|3's carried walkover alone, pending again
   step('East|1|7', { winningSide: 1 });
   expect(byKey('West|1|4').matchUpStatus).toEqual(TO_BE_PLAYED);
+  expect(byKey('West|1|4').winningSide).toBeUndefined();
   expect(sources()).not.toContain(westId);
   expect(byKey('South|1|2').matchUpStatus).toEqual(WALKOVER);
+  expect(byKey('South|1|2').winningSide).toBeUndefined();
   expect(errors()).toEqual([]);
 
   // and the next relabel, withdrawing the other origin, leaves nothing stranded
