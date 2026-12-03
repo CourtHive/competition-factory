@@ -3,7 +3,6 @@ export const POLICY_DEFINITIONS = 'policyDefinitions';
 export const TOURNAMENT_RECORD = 'tournamentRecord';
 export const ONLINE_RESOURCE = 'onlineResource';
 export const DRAW_DEFINITION = 'drawDefinition';
-export const TIE_FORMAT_NAME = 'tieFormatName';
 export const MATCHUP_FORMAT = 'matchUpFormat';
 export const PARTICIPANT_ID = 'participantId';
 export const SCHEDULE_DATES = 'scheduleDates';
