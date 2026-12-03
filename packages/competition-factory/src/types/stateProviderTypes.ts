@@ -18,7 +18,8 @@ export interface RequiredStateProviderMembers {
   disableNotifications: ProviderMember;
   enableNotifications: ProviderMember;
   getMethods: ProviderMember;
-  getNotices: ProviderMember;
+  /** the buffered payloads for a topic: the `payload` of each notice `addNotice` received since the last `deleteNotices` */
+  getPayloads: ProviderMember;
   getTopics: ProviderMember;
   getTournamentId: ProviderMember;
   getTournamentRecord: ProviderMember;
@@ -54,7 +55,6 @@ export interface OptionalStateProviderMembers {
   notificationsDisabled: ProviderMember;
   /** Stable per-scope identity for nested notice delivery. Legacy preview scopes use their verified captured stamp ledger. */
   getDeliveryScope: ProviderMember;
-  getPayloads: ProviderMember;
   handleCaughtError: ProviderMember;
   setMethods: ProviderMember;
   setMutationStatus: ProviderMember;

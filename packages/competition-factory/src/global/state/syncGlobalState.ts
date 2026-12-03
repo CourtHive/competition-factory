@@ -3,7 +3,7 @@ import { appendNotice, UNANNOUNCED_WRITE, UNNAMED_TOURNAMENT } from './noticeIde
 import {
   CallListenerArgs,
   DeleteNoticeArgs,
-  GetNoticesArgs,
+  GetPayloadsArgs,
   HandleCaughtErrorArgs,
   ImplemtationGlobalStateTypes,
   Notice,
@@ -79,8 +79,7 @@ export default {
   getMethods,
   getNoticeBuffer,
   getNoticeState,
-  getNotices,
-  getPayloads: getNotices, // the name the engine reads; `getNotices` is the required provider member
+  getPayloads,
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -241,7 +240,7 @@ export function getMethods() {
   return syncGlobalState.methods ?? {};
 }
 
-export function getNotices({ topic }: GetNoticesArgs) {
+export function getPayloads({ topic }: GetPayloadsArgs) {
   return syncGlobalState.notices.filter((notice) => notice.topic === topic).map((notice) => notice.payload);
 }
 

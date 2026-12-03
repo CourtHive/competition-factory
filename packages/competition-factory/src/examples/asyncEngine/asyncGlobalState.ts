@@ -8,7 +8,7 @@ import {
 } from '@Global/state/noticeIdentity';
 import {
   CallListenerArgs,
-  GetNoticesArgs,
+  GetPayloadsArgs,
   HandleCaughtErrorArgs,
   ImplemtationGlobalStateTypes,
   Notice,
@@ -139,8 +139,7 @@ export default {
   getNoticeBuffer,
   getDeliveryScope: getInstanceState,
   notificationsDisabled: () => getInstanceState().disableNotifications,
-  getNotices,
-  getPayloads: getNotices, // the name the engine reads; `getNotices` is the required provider member
+  getPayloads,
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -366,7 +365,7 @@ function getMethods() {
   return instanceState.methods ?? {};
 }
 
-function getNotices({ topic }: GetNoticesArgs) {
+function getPayloads({ topic }: GetPayloadsArgs) {
   const instanceState = getInstanceState();
   return instanceState.notices.filter((notice) => notice.topic === topic).map((notice) => notice.payload);
 }
