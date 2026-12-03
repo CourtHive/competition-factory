@@ -11,9 +11,9 @@
  *
  * The samples come from the same plan the count uses, so the manifest and guard list choose them: one route per
  * governor, nested (`x.query.y`) and `governors.x.y` paths, the governors subpath, engine methods of each category,
- * every alias (none since 8.0.0), the untyped engines and `FactoryEngine`, and controls that must NOT fire (the `tools` /
- * `availability` homes of the same functions, a retained route, a live engine method, a live constant, the typed
- * engines and `FactoryEngineTyped`).
+ * every alias (none since 8.0.0), and controls that must NOT fire (the `tools` / `availability` homes of the same
+ * functions, a retained route, a live engine method, a live constant, the engines, `FactoryEngine` and
+ * `FactoryEngineTyped`).
  */
 import { mkdtempSync, rmSync, symlinkSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,10 +51,6 @@ export function samples(rootText, deprecations, retained) {
     }
   }
   out.push(
-    { group: 'untyped', code: 'tournamentEngineUntyped.getParticipants;', flag: 'tournamentEngineUntyped' },
-    { group: 'untyped', code: 'competitionEngineUntyped.getParticipants;', flag: 'competitionEngineUntyped' },
-    { group: 'untyped', code: 'factory.tournamentEngineUntyped;', flag: 'tournamentEngineUntyped' },
-    { group: 'untyped', code: 'export type Open = FactoryEngine;', flag: 'FactoryEngine' },
     // controls: none of these may be struck
     { group: 'control', code: 'tools.formats.parse;', flag: null },
     { group: 'control', code: 'tools.scoring.validateMatchUpScore;', flag: null },
@@ -64,6 +60,7 @@ export function samples(rootText, deprecations, retained) {
     { group: 'control', code: 'matchUpActionConstants.SCORE_METHOD;', flag: null },
     { group: 'control', code: 'tools.unique;', flag: null },
     { group: 'control', code: 'tournamentEngine; competitionEngine;', flag: null },
+    { group: 'control', code: 'export type Open = FactoryEngine;', flag: null },
     { group: 'control', code: 'export type Typed = FactoryEngineTyped;', flag: null },
   );
   for (const r of retained.slice(0, 3))
@@ -100,8 +97,6 @@ export function probe(packageDir, deprecations) {
     'matchUpActionConstants',
     'tournamentEngine',
     'competitionEngine',
-    'tournamentEngineUntyped',
-    'competitionEngineUntyped',
     'toStatObjects',
   ];
   const imports = [

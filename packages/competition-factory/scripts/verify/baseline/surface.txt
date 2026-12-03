@@ -1396,7 +1396,6 @@ compareCapacityCurves
 compareTieFormats
 competitionEngine
 competitionEngineAsync
-competitionEngineUntyped
 competitionFormat
 competitionFormatConstants
 competitionGovernor
@@ -2246,7 +2245,6 @@ tournamentConstants
 tournamentDiscoveryRow
 tournamentEngine
 tournamentEngineAsync
-tournamentEngineUntyped
 tournamentGovernor
 tournamentMatchUps
 tournamentOrigin

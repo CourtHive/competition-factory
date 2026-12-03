@@ -6,8 +6,7 @@
  * package as `pnpm pack` would publish it, reads every declaration file in the tarball and fails when:
  *
  *   - a tag the plan expects is missing, or its text differs (the plan is derived from the transition manifest's
- *     `scheduled-for-removal` routes, the positional guard list, the alias list and the untyped engine list, applied
- *     to the packed file);
+ *     `scheduled-for-removal` routes, the positional guard list and the alias list, applied to the packed file);
  *   - a tag appears that the plan does not expect (on another node, or attached to none);
  *   - the plan itself has a problem (a scheduled route no listed governor holds, an alias that moved, a tag that
  *     would leak into `tools`), or a replacement it names does not resolve in the packed root declarations;
@@ -35,7 +34,6 @@ import {
   readDeprecations,
   readStructure,
   resolvesPublicPath,
-  UNTYPED,
 } from '../lib/deprecations.mjs';
 import { PACKAGE_ROOT, REPO_ROOT } from '../lib/repoRoot.mjs';
 import { probe } from './deprecationsProbe.mjs';
@@ -164,19 +162,23 @@ export function checkPackage(packageDir, deprecations) {
 // The negative control on real packed text, and the synthetic self-test
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** One tag removed and one stray tag added must each fail `checkFile`. */
+/**
+ * One tag removed and one stray tag added must each fail `checkFile`. A package that deprecates nothing has no tag to
+ * remove: `removed` is then null (not applicable), and the stray tag must still fail. Tags expected but none found has
+ * already failed the count.
+ */
 function negativeControl(text, deprecations, options) {
-  const first = text.indexOf('/** @deprecated ');
-  if (first < 0) return { removed: false, stray: false }; // nothing injected: the count has already failed
-  const end = text.indexOf('*/', first) + 2;
-  const removed = text.slice(0, first) + text.slice(end);
   const anchor = text.indexOf('declare function ');
   const stray = `${text.slice(0, anchor)}/** @deprecated stray */\n${text.slice(anchor)}`;
-  const outcomes = {
+  const strayCaught = checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag'));
+  const first = text.indexOf('/** @deprecated ');
+  if (first < 0) return { removed: null, stray: strayCaught };
+  const end = text.indexOf('*/', first) + 2;
+  const removed = text.slice(0, first) + text.slice(end);
+  return {
     removed: checkFile(removed, deprecations, options).problems.some((p) => p.includes('missing 1 tag')),
-    stray: checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag')),
+    stray: strayCaught,
   };
-  return outcomes;
 }
 
 const SCOPED_FIXTURE = `declare function e(p: { id: string }): void;
@@ -246,9 +248,7 @@ type FactoryEngine = { [key: string]: any };
 type FactoryEngineTyped = MethodSignatures;
 declare const tournamentEngine: FactoryEngineTyped;
 declare const competitionEngine: FactoryEngineTyped;
-declare const tournamentEngineUntyped: FactoryEngine;
-declare const competitionEngineUntyped: FactoryEngine;
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, matchUpActionConstants, tournamentEngine, competitionEngine, tournamentEngineUntyped, competitionEngineUntyped };
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, matchUpActionConstants, tournamentEngine, competitionEngine };
 export type { FactoryEngine, FactoryEngineTyped };
 `;
 
@@ -298,12 +298,8 @@ function selfTest() {
   );
   expect('plan: no utilities target (removed in 8.0.0)', !byAddress['export:utilities']);
   expect(
-    'plan: the untyped engines and FactoryEngine',
-    UNTYPED.every((u) => byAddress[`${u.declaration ? 'declaration' : 'export'}:${u.name}`]?.message === u.message),
-  );
-  expect(
-    'plan: the typed engines and FactoryEngineTyped untagged',
-    !['tournamentEngine', 'competitionEngine', 'FactoryEngineTyped'].some((n) =>
+    'plan: the engines, FactoryEngine and FactoryEngineTyped untagged',
+    !['tournamentEngine', 'competitionEngine', 'FactoryEngine', 'FactoryEngineTyped'].some((n) =>
       Object.keys(byAddress).some((a) => a.endsWith(`:${n}`)),
     ),
   );
@@ -359,14 +355,6 @@ function selfTest() {
       resolve: pathResolver(injectedBad),
     }).problems.some((p) => p.includes('tools.nowhere')),
   );
-  // an untyped export that is gone (or doubled) is a problem, not a silently missing tag
-  const withoutUntyped = FIXTURE.replace(', tournamentEngineUntyped, competitionEngineUntyped }', ' }');
-  expect(
-    'control: a missing untyped engine export is a problem',
-    planDeprecations(ts, withoutUntyped, deprecations, { bundle: 'root' }).problems.some((p) =>
-      p.includes('tournamentEngineUntyped'),
-    ),
-  );
   const stale = readDeprecations({
     manifest: { methods: [{ ...manifest.methods[0], governors: ['betaGovernor'] }] },
     guardText,
@@ -411,7 +399,7 @@ function selfTest() {
     for (const f of failures) process.stderr.write(`${TAG} self-test FAIL: ${f}\n`);
     process.exit(1);
   }
-  log('self-test OK: plan, injection, re-injection guard, scoped routes and nine negative controls');
+  log('self-test OK: plan, injection, re-injection guard, scoped routes and eight negative controls');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -452,12 +440,11 @@ function main() {
     if (root) {
       const text = readFileSync(join(packageDir, root.rel), 'utf8');
       const control = negativeControl(text, deprecations, { bundle: 'root', fileName: root.rel });
+      const removedLabel = control.removed === null ? 'n/a (no tags)' : control.removed ? 'caught' : 'MISSED';
       log(
-        `negative control on the packed root: removed tag ${control.removed ? 'caught' : 'MISSED'}, stray tag ${
-          control.stray ? 'caught' : 'MISSED'
-        }`,
+        `negative control on the packed root: removed tag ${removedLabel}, stray tag ${control.stray ? 'caught' : 'MISSED'}`,
       );
-      if (!control.removed || !control.stray) problems.push('the negative control did not fail the count');
+      if (control.removed === false || !control.stray) problems.push('the negative control did not fail the count');
     }
 
     if (!args.includes('--no-probe')) {
