@@ -5,6 +5,10 @@
 - Index final payloads by entity key within each topic regardless of batch order. [#6809](https://github.com/CourtHive/competition-factory/pull/6809)
 - Handle a repeated outcome that changes nothing without waiting for a notice or a newer stamp. [#6809](https://github.com/CourtHive/competition-factory/pull/6809)
 
+### Scores after a BYE advance
+
+- Treat a blank score and an absent score as equivalent when a position advances through a BYE. [#6835](https://github.com/CourtHive/competition-factory/pull/6835)
+
 ### The outcome pipeline selector is removed
 
 - Remove `outcomePipeline`, `getOutcomePipeline` and `setOutcomePipeline` selectors from engine calls, queues, global state and mutation-footprint requests. [#6719](https://github.com/CourtHive/competition-factory/pull/6719)
