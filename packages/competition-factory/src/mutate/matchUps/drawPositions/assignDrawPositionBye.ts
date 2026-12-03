@@ -1565,7 +1565,6 @@ function advanceWinner({
   });
   Object.assign(noContextWinnerMatchUp, {
     matchUpStatus,
-    score: undefined,
     winningSide: undefined,
     drawPositions: normalizeDrawPositions(drawPositions),
   });

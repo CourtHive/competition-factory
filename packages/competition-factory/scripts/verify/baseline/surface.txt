@@ -381,6 +381,8 @@ FlightValueEntry
 FlightValues
 FlightingStrategy
 FlightingStrategyType
+FootprintCall
+FootprintShard
 FormatStructure
 Game
 GameFormatStructure
@@ -641,6 +643,7 @@ MatchUpStatusCodeRecord
 MatchUpStatusEnum
 MatchUpStatusUnion
 MatchUpsMap
+MethodRemovedResult
 MethodSignatures
 MexicanoCompetitionProfile
 MissingDrawDefinitionError
@@ -653,6 +656,7 @@ MissingValueError
 MonetaryAmount
 MoveBlockOptions
 MovementTrigger
+MutationFootprint
 MutationKind
 MutationResult
 NATIONALITY_CODE_UNRECOGNIZED
@@ -814,6 +818,7 @@ QualifyingProfile
 QualityWinProfile
 QualityWinRange
 QueryFacade
+QueryFootprint
 QueueDirectives
 QueueMethod
 READ_MODEL_COLUMNS
@@ -858,6 +863,7 @@ ReadinessSeverity
 ReadinessSkipReason
 RecognitionEnum
 RecognitionUnion
+RecordFootprint
 RegistrationEntryFee
 RegistrationProfile
 RejectedStrategy

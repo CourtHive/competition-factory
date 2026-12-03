@@ -760,7 +760,6 @@ function planAdvanceWinner(plan: Plan, args: PlanAdvanceWinnerArgs): ResultType 
   });
   const values = {
     matchUpStatus,
-    score: undefined,
     winningSide: undefined,
     drawPositions: normalizeDrawPositions(drawPositions),
   };
