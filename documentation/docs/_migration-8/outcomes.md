@@ -25,4 +25,5 @@
 
 ### Scored times on automatic results
 
-- Include automatically awarded results when calculating rest from `schedule.scoredTime`. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)
+- Expect `schedule.scoredTime` on automatically awarded walkovers and defaults. Rest and scheduling queries still skip them, because they were not played. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)
+- Expect a TEAM dual decided by its lines to carry the time of its first scored line. `getParticipantRest` now counts an unscheduled dual toward its players' daily load, beside their lines, as it already counted a scheduled dual. A squad member who played no line takes their rest from the dual. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)
