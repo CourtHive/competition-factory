@@ -71,12 +71,6 @@ export const ALIASES = [
     files: ['root'],
     message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
   },
-  {
-    alias: 'EntryFee',
-    container: 'EntryFee',
-    files: ['root'],
-    message: `Use \`RegistrationEntryFee\`, which this aliases; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
 ];
 
 /**

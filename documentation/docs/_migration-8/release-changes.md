@@ -83,7 +83,8 @@ and earlier carry no tags at all.
 - `SCHEDULE_METHOD` in `matchUpActionConstants` and `actionMethodConstants`. Use `SCORE_METHOD`, the same value.
 - The `restrictAdHocRoundParticipants` option of `positionActions` and `matchUpActions`, which had no effect. Remove it; a participant already in an AD_HOC round is never offered for it.
 - `getTournamentInfo`'s top-level `eventInfo` result field, which was never returned. The events are on `tournamentInfo.eventInfo`.
-- The `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
+- The `EntryFee` type alias. Use `RegistrationEntryFee`, the same type.
+- The long-deprecated `getNotices` / `notices`.
 - `POLICY_TYPE_DISPLAY` and the `display` policy slot are removed. Store client display settings in the `DISPLAY` extension (`extensionConstants.DISPLAY`) on the tournament, event or draw (#6727).
 - `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/33b45e0f58314b9b658ab905a4e0a8253d7e23ad).
 - `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`. A stored set that still carries `hardBoundaries` is read, and the next recorded action discards it. [#6780](https://github.com/CourtHive/competition-factory/pull/6780/commits/114b7229467fa89992eff2d27a91a8d2574e395a).

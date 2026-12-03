@@ -57,7 +57,6 @@ export function samples(rootText, deprecations, retained) {
       code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
       flag: 'notices',
     },
-    { group: 'alias', code: 'export type Fee = EntryFee;', flag: 'EntryFee' },
     { group: 'untyped', code: 'tournamentEngineUntyped.getParticipants;', flag: 'tournamentEngineUntyped' },
     { group: 'untyped', code: 'competitionEngineUntyped.getParticipants;', flag: 'competitionEngineUntyped' },
     { group: 'untyped', code: 'factory.tournamentEngineUntyped;', flag: 'tournamentEngineUntyped' },
@@ -113,7 +112,7 @@ export function probe(packageDir, deprecations) {
   ];
   const imports = [
     `import { ${named.join(', ')} } from 'competition-factory';`,
-    "import type { EntryFee, FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
+    "import type { FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
     ...HEADER.esm,
   ];
   const body = [...imports, ...list.map((s) => s.code), 'export {};', ''].join('\n');

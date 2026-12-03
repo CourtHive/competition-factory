@@ -316,7 +316,6 @@ EngineWarning
 EntriesNotPlacedWarning
 EntriesOpts
 Entry
-EntryFee
 EntryNotPlaced
 EntryPlacement
 EntryQualifyingProfile

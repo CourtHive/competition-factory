@@ -256,7 +256,7 @@ export interface TournamentProposal {
 
   // Financial
   totalPrizeMoney?: PrizeMoney[];
-  entryFees?: EntryFee[];
+  entryFees?: RegistrationEntryFee[];
   /**
    * The levy the authority charges to sanction the competition.
    *
@@ -362,16 +362,6 @@ export interface Coordinates {
   latitude: number;
   longitude: number;
 }
-
-/**
- * @deprecated Use {@link RegistrationEntryFee}, which this now aliases; removed in 8.0.0.
- *
- * `EntryFee` was a byte-identical duplicate of `RegistrationEntryFee` — same five fields, same
- * meaning, two declarations. Retained as an alias rather than deleted because it is a PUBLIC export
- * of this package: removing it would fail `verify:surface` and would not be a minor release.
- * Remove in the next major if still unused.
- */
-export type EntryFee = RegistrationEntryFee;
 
 export interface OfficialProposal {
   /** Matched exactly against `PersonnelRole.roleName`. */
