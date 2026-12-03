@@ -731,25 +731,8 @@ function walkChainProgram(walk: ByeWalk): ByeChain {
       matchUpId,
       ...quiet(named),
     })),
-    writes: walk.writes.flatMap((write, index): OutcomeOp[] => {
+    writes: walk.writes.flatMap((write): OutcomeOp[] => {
       if (write.kind === 'advance') return throughByeOps(write);
-      // a displaced carrier's landing: the carry withdrawn, the matchUp a BYE, its `scoredTime` taken by the pass that
-      // announces it (`withdrawDisplacedCarry`, `setMatchUpStatusBYE`, `reconcileScoredTimes`)
-      if (write.kind === 'displaced') {
-        const bye = walk.writes[index + 1];
-        return [
-          { op: 'setSideExitProvenance', matchUpId: write.matchUpId },
-          { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...(bye?.kind === 'bye' ? quiet(bye.named) : {}) },
-          {
-            op: 'setMatchUpResult',
-            matchUpId: write.matchUpId,
-            matchUpStatus: BYE,
-            announcedAs: 'reconcileScoredTimes',
-          },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },
-        ];
-      }
-      if (walk.writes[index - 1]?.kind === 'displaced') return [];
       return [
         { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...quiet(write.named) },
         { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },

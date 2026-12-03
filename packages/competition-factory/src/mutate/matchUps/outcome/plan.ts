@@ -80,7 +80,6 @@ import {
   linkedArrivalOps,
   linkedWinnerStamp,
   producedLoserArrivalOps,
-  awardedProducedArrivalOps,
   arrivalReturnOps,
   planWinnerArrivals,
   placedDirection,
@@ -1011,7 +1010,6 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const seated = [
     ...arrival,
     ...producedLoserArrivalOps(view, loser),
-    ...awardedProducedArrivalOps(view, loser),
     ...unwoundArrivalOps(view, unwound, loser),
     ...keptOutBye,
     ...reserved,
