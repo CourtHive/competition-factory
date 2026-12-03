@@ -71,7 +71,7 @@ export function byeWalkRefusal({
 
 /**
  * `refuseNonForwardAdvance` throws where a winner target's id resolves to an earlier round of the same structure, which
- * with unique matchUpIds never happens (`f016ExitWalkResidual.test.ts`, the census of every draw type). A record whose
+ * with unique matchUpIds never happens (`exitWalkRefusals.test.ts`, the census of every draw type). A record whose
  * ids repeat is refused before the walk, with the same code.
  */
 function refuseRepeatedMatchUpIds(matchUps: HydratedMatchUp[]) {
