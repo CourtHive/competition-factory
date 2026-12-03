@@ -11,6 +11,7 @@ import { getCapturedStamps } from '@Global/state/globalState';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -348,8 +349,8 @@ export type OutcomeOp =
       drawPosition: number;
       /**
        * a carried exit standing on the other side once the BYE goes (S7): the matchUp is re-derived to it as v1's
-       * `updateMatchUpStatusAfterRemoval` re-derives it, the exit's status, awarded to the side without it (a carried exit
-       * keeps its award on an empty seat), its provenance kept; a produced exit instead stays pending with no winningSide
+       * `updateMatchUpStatusAfterRemoval` re-derives it, the exit's status, its provenance kept, awarded to the side
+       * without it only where that seat is held; otherwise it waits, pending, with no winningSide
        */
       rederived?: { matchUpStatus: MatchUpStatusUnion; winningSide?: 1 | 2 };
       /** the relayed copy converged onward: its surviving origin is retained by the unwind's separate ops */
@@ -738,10 +739,19 @@ function foldMatchUpWrite(
     // v1's advance through a BYE (`assignDrawPositionBye`) writes the matchUp it advances into with no score, as a
     // removal does: a blank one a cleared result left there goes with it
     // The position writer assigns score below, after its own winner write.
+    // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
+    // from, and an earlier write in the same call can already have taken another position out of the matchUp: written
+    // as read, the release restored it (census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 21070468: clearing `Main|1|4`'s double
+    // walkover withdrew the BYE beside `Consolation|2|1`, which took dp 4 back out of `Consolation|3|1`; releasing
+    // `Consolation|2|2`'s awardee then wrote [4] there, and dp 4 stood in a matchUp its feeder had not decided)
+    const held = matchUp.drawPositions ?? [];
+    const drawPositions = op.releasedDrawPosition
+      ? op.drawPositions.filter((position) => !position || held.includes(position))
+      : op.drawPositions;
     setMatchUpDrawPositions({
       structureId: structureOf.get(op.matchUpId),
-      drawPositions: op.drawPositions,
       drawDefinition,
+      drawPositions,
       matchUp,
     });
     // the pending exit the matchUp held goes with the position (v1's `updateMatchUpStatusAfterRemoval`, S7); a pending
@@ -878,6 +888,8 @@ function foldSetProvenance(op: OpOf<'setSideExitProvenance'>, { matchUps }: Draw
 function foldAssignBye(op: OpOf<'assignBye'>, { structures, groups, matchUps }: DrawIndex): Folded {
   const positionAssignments = positionAssignmentsOf(structures.get(op.structureId) ?? groups.get(op.structureId));
   if (!positionAssignments) return { error: `assignBye: no structure ${op.structureId}` };
+  // an assignment is never written without a drawPosition: a seat the plan could not name is no seat
+  if (!isDrawPosition(op.drawPosition)) return { error: `assignBye: no drawPosition in structure ${op.structureId}` };
   let assignment = positionAssignments.find((candidate) => candidate.drawPosition === op.drawPosition);
   // as `assignDrawPositionBye`: a position the matchUps name but the assignments do not is added
   if (!assignment) {

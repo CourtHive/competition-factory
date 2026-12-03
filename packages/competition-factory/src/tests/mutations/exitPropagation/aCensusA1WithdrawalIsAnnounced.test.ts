@@ -19,7 +19,15 @@ import { MODIFY_MATCHUP } from '@Constants/topicConstants';
  *
  * The scenarios are the census rows that pin each withdrawal (`aDisplacedCarrierLeavesNoCarryInAnyRound`,
  * `aDissolvedConvergenceLeavesASharedByeClaim`), played as they play them. Falsified without the announcements: the
- * named matchUp changes in the named call and is absent from its MODIFY_MATCHUP notices.
+ * named matchUp changes in the named call and is absent from its MODIFY_MATCHUP notices. Every other matchUp the call
+ * changes must be announced too.
+ *
+ * The displaced-carry row no longer reaches the carry it was written for. `East|1|11`'s walkover carries its loser
+ * into `West|1|6`, and nobody holds the other seat, so the exit waits there pending and the carrier goes no further:
+ * the carry never reaches `Southeast|1|2`. The seat it waits for is `East|1|12`'s loser, so no arrival can come first
+ * without taking the step that displaces it (once `East|1|12` is played, its double walkover is refused). What the row
+ * still pins is the BYE `East|1|12`'s double walkover sends into that seat: it meets the pending exit in `West|1|6`,
+ * turns it into a BYE matchUp the carrier passes, and the call announces every matchUp it rewrites.
  */
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 const stripped = ({ updatedAt: _updatedAt, ...rest }: any) => JSON.stringify(rest);
@@ -45,6 +53,10 @@ function announcedAt(row: any, drawId: string, callIndex: number, at: string) {
     if (index < row.steps.length && !seated) continue;
     const observed = index === callIndex;
     const before = observed ? storedAt(drawId, at) : undefined;
+    const stored = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: false }).matchUps;
+    const snapshot = new Map<string, string>(
+      observed ? stored().map((matchUp: any) => [matchUp.matchUpId, stripped(matchUp)]) : [],
+    );
     const announced: string[] = [];
     if (observed)
       setSubscriptions({
@@ -60,8 +72,17 @@ function announcedAt(row: any, drawId: string, callIndex: number, at: string) {
     });
     // a step the row plays may be refused, as `observeMutation` lets it be; the observed call may not
     if (observed) expect(result.error, coordinate(step)).toBeUndefined();
-    if (observed)
-      return { changed: before !== storedAt(drawId, at), announced: announced.includes(matchUpIdAt(drawId, at)) };
+    if (observed) {
+      const unannounced = stored()
+        .filter((matchUp: any) => snapshot.get(matchUp.matchUpId) !== stripped(matchUp))
+        .filter((matchUp: any) => !announced.includes(matchUp.matchUpId))
+        .map((matchUp: any) => matchUp.matchUpId);
+      return {
+        announced: announced.includes(matchUpIdAt(drawId, at)),
+        changed: before !== storedAt(drawId, at),
+        unannounced,
+      };
+    }
   }
   throw new Error(`no call ${callIndex}`);
 }
@@ -254,16 +275,21 @@ const SHARED = {
   ],
 };
 
-it('a displaced carry withdrawn from a matchUp the BYE does not rewrite is announced', () => {
-  // step 23, East|1|12's double walkover: its BYE takes the carrier's seat, and Southeast|1|2 loses the carry
-  const { changed, announced } = announcedAt(DISPLACED, 'displacedCarryIsAnnounced', 23, 'Southeast|1|2');
-  expect(changed).toBe(true); // CONTROL: the withdrawal wrote there in this call
+it('a BYE meeting a carried exit pending in its seat announces everything it rewrites', () => {
+  // step 23, East|1|12's double walkover: its BYE takes the empty seat in West|1|6 where the carried walkover waits
+  const pending = announcedAt(DISPLACED, 'displacedCarryIsPending', 23, 'Southeast|1|2');
+  // the carry never went on past West|1|6, so the call has none to take from Southeast|1|2
+  expect(pending.changed).toBe(false);
+  const { changed, announced, unannounced } = announcedAt(DISPLACED, 'displacedCarryIsAnnounced', 23, 'West|1|6');
+  expect(changed).toBe(true); // CONTROL: the BYE wrote where the exit waited, in this call
   expect(announced).toBe(true);
+  expect(unannounced).toEqual([]);
 });
 
 it('a shared BYE claim withdrawn by a dissolved convergence is announced', () => {
   // step 29 clears East|1|4: the convergence it fed re-derives to a single exit, and South|1|1 loses its share of the claim
-  const { changed, announced } = announcedAt(SHARED, 'sharedByeClaimIsAnnounced', 29, 'South|1|1');
+  const { changed, announced, unannounced } = announcedAt(SHARED, 'sharedByeClaimIsAnnounced', 29, 'South|1|1');
   expect(changed).toBe(true); // CONTROL: the withdrawal wrote there in this call
   expect(announced).toBe(true);
+  expect(unannounced).toEqual([]);
 });

@@ -23,16 +23,19 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 /**
- * A DISSOLVED CONVERGENCE ADVANCES THE RE-DERIVED AWARD, AND THE RESERVATION BEHIND IT (census A1 case 7,
- * DO_UNDO_IDENTITY, COMPASS 32/32 under `doubleExitPropagateBye: false`: 20503744).
+ * A DISSOLVED CONVERGENCE RE-DERIVES THE PENDING EXIT, AND ITS ARRIVAL GOES ON (census A1 case 7, DO_UNDO_IDENTITY,
+ * COMPASS 32/32 under `doubleExitPropagateBye: false`: 20503744).
  *
- * `East|1|7`'s double walkover produces a walkover into `West|1|4`, awarded to the seat nobody has reached, drawPosition
- * 8; as the double exit's same-structure advancement it goes on into `West|2|2`, where `West|1|3`'s produced walkover
- * stands pending, and that pending exit reserves it a round on, in `West|3|1`. The probe makes `East|1|8` a double
- * walkover too, whose produced walkover converges `West|1|4`, and then `West|2|2`, into double walkovers. Clearing it
- * dissolves both and re-derives `West|1|4` to the award, and the seat was advanced nowhere: `West|2|2` and `West|3|1`
- * lost drawPosition 8. The settle advances the award (question 1 of `settleForwardConsequences`: an exit that came
- * straight down its origin's link, to a structural seat) and makes the reservation again (question 3).
+ * `East|1|7`'s double walkover produces a walkover into `West|1|4`. Nobody has reached the other seat, drawPosition 8,
+ * so it waits there pending: WALKOVER with no winningSide, and nothing advances from it into `West|2|2`, where
+ * `West|1|3`'s produced walkover stands pending too. The probe makes `East|1|8` a double walkover, whose produced
+ * walkover converges `West|1|4` into a double walkover. Clearing it dissolves the convergence and re-derives `West|1|4`
+ * to the pending walkover, and the draw is the one the schedule left.
+ *
+ * When `East|1|8` is played instead, its loser arrives on drawPosition 8 and wins `West|1|4`, goes on into `West|2|2`
+ * and wins `West|1|3`'s produced walkover there, and goes on into `West|3|1`. Before exits to an empty side waited, the
+ * walkover in `West|1|4` was awarded to drawPosition 8 at once, and the clear had to advance that award again and make
+ * the reservation behind it (questions 1 and 3 of `settleForwardConsequences`).
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -112,10 +115,28 @@ it('the probe and its clear leave the scheduled draw', () => {
   expect(restored).toEqual(before);
 });
 
-it('the award is advanced, and the pending exit it meets reserves it a round on', () => {
-  const { after } = roundTrip('re-derived-reservation');
-  expect(find(after, 'West|1|4').winningSide).toEqual(2);
-  expect(find(after, 'West|2|2').drawPositions).toEqual([8]);
+it('the cleared probe leaves the walkover pending, and the arrival on drawPosition 8 wins it and goes on', () => {
+  const drawId = 're-derived-reservation';
+  const { after } = roundTrip(drawId);
+  // pending: nobody stands on drawPosition 8, so nothing is awarded and nothing advances
+  expect(find(after, 'West|1|4').matchUpStatus).toEqual(WALKOVER);
+  expect(find(after, 'West|1|4').winningSide).toBeUndefined();
   expect(find(after, 'West|2|2').matchUpStatus).toEqual(WALKOVER);
-  expect(find(after, 'West|3|1').drawPositions).toEqual([8]);
+  expect(find(after, 'West|2|2').winningSide).toBeUndefined();
+  expect((find(after, 'West|2|2').drawPositions ?? []).filter(Boolean)).toEqual([]);
+  expect((find(after, 'West|3|1').drawPositions ?? []).filter(Boolean)).toEqual([]);
+
+  // resolved: East|1|8's loser arrives, wins both produced walkovers, and reaches West|3|1
+  const played = observeMutation({ ...mutation(find(after, 'East|1|8'), { winningSide: 1 }), drawId });
+  expect(played.error).toBeUndefined();
+  const arrived = getDrawMatchUps(drawId);
+  const arrivalId = find(arrived, 'East|1|8').sides.find((side: any) => side.sideNumber === 2).participantId;
+  for (const key of ['West|1|4', 'West|2|2']) {
+    const matchUp = find(arrived, key);
+    expect(matchUp.matchUpStatus, key).toEqual(WALKOVER);
+    expect(matchUp.winningSide, key).toEqual(2);
+    expect(matchUp.sides.find((side: any) => side.sideNumber === 2).participantId, key).toEqual(arrivalId);
+  }
+  expect(find(arrived, 'West|2|2').drawPositions).toEqual([8]);
+  expect(find(arrived, 'West|3|1').drawPositions).toEqual([8]);
 });

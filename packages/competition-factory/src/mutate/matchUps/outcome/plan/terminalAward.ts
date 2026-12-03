@@ -1,10 +1,10 @@
-import { plannedWinnerReceipt } from './producedTarget';
-import { holdsReasons } from '../reasons';
-import { blankScore, CLEAR_SCORE, indexed, scoreless, sideOf, structureStamps, unplaced } from './planShared';
+import { blankScore, indexed, scoreless, sideOf, structureStamps, unplaced } from './planShared';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
+import { plannedWinnerReceipt } from './producedTarget';
 import { unwoundOps, unwoundView } from './unwindPath';
 import { isDoubleExit } from '@Validators/isExit';
 import { scheduleOps } from './schedulePlan';
+import { holdsReasons } from '../reasons';
 import { resultOps } from './resultOps';
 
 // constants and types
@@ -162,7 +162,10 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
   ];
 }
 
-/** Reserve beside the retained carrier on the folded clear, preserving v1's score and deferred-writer order. */
+/**
+ * Seat the arrival beside the retained carrier, preserving v1's score and deferred-writer order. With nobody arriving at
+ * the seat the BYE leaves, the carry waits there, pending, and nothing is reserved for whoever reaches it.
+ */
 export function retainedCarriedAwardOps(
   args: PlanArgs,
   unwound: OutcomeOp[],
@@ -175,20 +178,21 @@ export function retainedCarriedAwardOps(
   );
   if (!retained.length) return [];
   if (retained.length !== 1 || !args.rebuild) return undefined;
+  if (!arrival) return [];
   const award = retained[0];
   const reserve: OutcomeOp = {
     op: 'setMatchUpDrawPositions',
     matchUpId: award.matchUpId,
     drawPositions: [award.carrierDrawPosition, award.reservedDrawPosition].sort((a, b) => a - b),
   };
-  const after = args.rebuild([...unwound, ...(arrival?.ops ?? []), reserve], arrival ? 'winner' : CLEAR_SCORE);
+  const after = args.rebuild([...unwound, ...arrival.ops, reserve], 'winner');
   const final = after && indexed(after.view, award.matchUpId);
   const side = sideOf(final, award.carrierDrawPosition);
   const carrier = final?.sides?.find((candidate) => candidate.sideNumber === side);
   const empty = final?.sides?.find((candidate) => candidate.sideNumber === 3 - (side ?? 0));
   if (!side || carrier?.participantId !== award.participantId || empty?.drawPosition !== award.reservedDrawPosition)
     return undefined;
-  if (empty.participantId !== arrival?.participantId || empty.bye || empty.qualifier) return undefined;
+  if (!empty.participantId || empty.participantId !== arrival.participantId) return undefined;
   const [key] = Object.keys(award.provenance);
   if (!key?.startsWith('["')) return undefined;
   const result: Extract<OutcomeOp, { op: 'setMatchUpResult' }> = {
@@ -202,10 +206,5 @@ export function retainedCarriedAwardOps(
     stampsScoredTime: false,
     retainedExitPlanned: true,
   };
-  return [
-    reserve,
-    { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: award.provenance },
-    result,
-    ...(arrival ? [] : [{ ...result, announcedAs: 'advanceWinner' as const }]),
-  ];
+  return [reserve, { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: award.provenance }, result];
 }

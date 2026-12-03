@@ -23,6 +23,12 @@ import { COMPASS, OLYMPIC } from '@Constants/drawDefinitionConstants';
  * A side that records an entry of its own does not borrow the other side's carry. Each case is pinned by the census's
  * own `replay` and by the whole draw (status, winner and occupants of every matchUp) against the results entered
  * directly, without the double exit and its clear.
+ *
+ * In the OLYMPIC case the walkover `East|1|10`'s loser carries into `West|1|5` waits, pending, once the double default
+ * is cleared, for the loser of `East|1|9`; until that loser arrives nobody is sent on to `South|1|3`, and the matchUp
+ * the participant came home to holds them alone, undecided. When `East|1|9` is played the walkover is decided for its
+ * loser, the carrier goes on into `South|1|3`, and that walkover is decided for the participant who came home, who goes
+ * on.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -46,6 +52,8 @@ const CASES = [
       at('West|1|6', { winningSide: 2 }),
       at('East|1|9', CLEAR),
     ],
+    // the participants a pending exit in the schedule still awaits
+    arrivals: [at('East|1|9', { winningSide: 1 })],
     // the participant who comes home, and the matchUp their win sends them on to
     home: 'South|1|3',
     onward: 'South|2|2',
@@ -62,6 +70,7 @@ const CASES = [
       at('West|1|7', { winningSide: 1 }),
       at('East|1|16', { winningSide: 1 }),
     ],
+    arrivals: [],
     home: 'South|1|4',
     onward: 'South|2|2',
   },
@@ -109,9 +118,14 @@ it.each(CASES)('$config.seed: the census replay holds every property', ({ config
 });
 
 it.each(CASES)(
-  '$config.seed: the winner of the matchUp they came home to goes on',
-  ({ config, schedule, home, onward }) => {
-    const draw = drawAfter(config, schedule, `carry-home-winner-${config.seed}`);
+  '$config.seed: the matchUp they came home to waits for any pending exit opposite, and its winner then goes on',
+  ({ config, schedule, home, onward, arrivals }) => {
+    if (arrivals.length) {
+      const awaiting = drawAfter(config, schedule, `carry-home-awaiting-${config.seed}`);
+      expect(awaiting[home]).toMatchObject({ matchUpStatus: TO_BE_PLAYED, winningSide: undefined });
+      expect(awaiting[home].occupants.filter(Boolean)).toHaveLength(1);
+    }
+    const draw = drawAfter(config, [...schedule, ...arrivals], `carry-home-winner-${config.seed}`);
     const { winningSide, occupants } = draw[home];
     expect(winningSide).toBeDefined();
     expect(draw[onward].occupants).toContain(occupants[winningSide - 1]);

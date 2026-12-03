@@ -8,7 +8,7 @@ The payload for each subscription is an array of objects, with each element of t
 
 A call that returns an error delivers no notices, with one exception. A bulk mutation that commits some items and then refuses another returns its error with `committed: true`. Unless rollback was requested, the engine then delivers the notices of the committed items in the usual topic order. A refused item buffers no notices. Inside an `executionQueue` without rollback, the directives that succeeded before a refusal are announced in the same way, whatever the refusing directive (see [Transaction Pattern](/docs/engines/mutation-engines#transaction-pattern)).
 
-In 7.x, subscription payloads are read-only, including the array and every object reachable through it. To update a score, take the matchUp ID from the notice and use it in a subsequent `setMatchUpStatus` call. Keep display-only annotations in a separate application object.
+Subscription payloads are read-only, including the array and every object reachable through it. To update a score, take the matchUp ID from the notice and use it in a subsequent `setMatchUpStatus` call. Keep display-only annotations in a separate application object.
 
 ## Auditing a provider or subscriber
 
@@ -166,6 +166,19 @@ the draw, event or tournament it removes from; `setTournamentStatus` sends `MODI
 `generateDrawTypeAndModifyDrawDefinition` on a stored draw sends `ADD_MATCHUPS`. `generateDrawDefinition` for an
 existing `drawId` changes nothing until `addDrawDefinition({ allowReplacement: true })` commits it.
 `addEventEntryPairs` sends `ADD_PARTICIPANTS` once, from `addParticipants`, with the `tournamentId`.
+
+## Reading outcome notices
+
+An engine call delivers one notice per topic and entity key. When a key is written more than once, its notice
+carries the final payload and retains any identity fields an earlier write supplied and the last write omitted.
+Within a topic, delivery order is unspecified. Index notices by their topic and entity key when replaying a batch.
+
+A satisfied outcome call leaves the record as it was. It sends no notice and advances neither an entity's
+`updatedAt` nor the factory stamp. An entity’s `updatedAt` advances once per engine call that stamps it,
+using the captured clock. If its previous `updatedAt` is equal to or later than that instant, Factory adds one
+millisecond to the previous value. Use this strictly increasing value to order writes to the same entity.
+For a matchUp, the enclosing draw and its top-level structure are stamped. In a round robin that structure is
+the container. Stamping the matchUp also removes legacy positional codes and stale status reasons.
 
 ## The MODIFY_MATCHUP envelope
 

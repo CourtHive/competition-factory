@@ -124,5 +124,13 @@ function replayLanding(
   const opponent = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber && side.participantId);
   const onward = opponent?.drawPosition ? onwardFrom(view, entry, opponent.drawPosition) : undefined;
   if (opponent && entry.winnerMatchUpId && !onward) return undefined;
-  return { matchUpId: entry.matchUpId, sideNumber, relays, onward, passes: 1, carriesOn: false, opponentHeld: false };
+  return {
+    matchUpId: entry.matchUpId,
+    sideNumber,
+    relays,
+    onward,
+    passes: 1,
+    carriesOn: false,
+    opponentHeld: !!opponent,
+  };
 }

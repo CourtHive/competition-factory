@@ -379,7 +379,7 @@ const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps,
 
 ## getCompetitionPenalties
 
-Returns an array of all penalties issued for all tournaments loaded into engine. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns an array of all penalties issued for all tournaments loaded into engine. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getCompetitionPenalties();
@@ -628,8 +628,7 @@ A structure stub carries:
 available on the un-hydrated matchUp — so a structure list still renders a status column for free.
 
 In a TEAM structure `structureCompleted` reads the TEAM matchUps only: a decided dual completes its round
-even when a dead rubber is never played. The stub and `FULL` agree on this (7.8.0; `FULL` used to count the
-unplayed rubbers and report the structure as not completed).
+even when a dead rubber is never played. The stub and `FULL` agree on this.
 
 **Absent** from a stub: `roundMatchUps`, `roundProfile`, `participantResults`, `seedAssignments`,
 `positionAssignments` and `report`. None can be produced without the assembly this profile exists to skip.
@@ -770,7 +769,7 @@ the question is specifically "is this draw sound enough to act on".
 The default severity is `error`, so a check is blocking unless it deliberately opts down.
 
 `STALLED_POSITION` — a participant facing a seat that can never be filled, reported once
-nothing in the draw is playable — is an `error` **since 7.10.0**, so a stalled draw is not
+nothing in the draw is playable — is an `error`, so a stalled draw is not
 `valid`. It shipped as a `warning` and was promoted once randomised play at scale (40,000
 scenarios per arm, three arms) and the early-exit census both read zero.
 
@@ -779,7 +778,7 @@ Five states are not reported, because nobody in them is waiting:
 - a matchUp that is `DEAD_RUBBER`, `CANCELLED` or `ABANDONED` — it will never be played;
 - any matchUp one of those feeds, all the way downstream;
 - a lone occupant whose own side carries an exit in `sideExitProvenance` — they withdrew;
-- a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT` holding one participant (since 7.10.0) — a double
+- a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT` holding one participant — a double
   exit produces onward, so the seat it leaves is a produced exit, not a wait. This is the
   shape left when an exit is recorded against a lone occupant and the other side later
   carries in an exit of its own;
@@ -1342,7 +1341,7 @@ Called through an engine, `getFlightProfile` returns a **copy** in which each fl
 const { flightProfile } = engine.getFlightProfile({ eventId });
 ```
 
-Since 7.10.0 the shape is typed (`FlightProfile`, exported from `competition-factory`) and validated by the CODES schema:
+The shape is typed (`FlightProfile`, exported from `competition-factory`) and validated by the CODES schema:
 
 ```ts
 type FlightProfile = {
@@ -2640,7 +2639,7 @@ const { tournamentPersons } = engine.getTournamentPersons({
 
 ## getTournamentPenalties
 
-Returns an array of all penalties issued during a tournament. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns an array of all penalties issued during a tournament. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getTournamentPenalties();
@@ -2787,7 +2786,6 @@ const {
   structureIsComplete, // boolean; true if structure is ready for positioning
   validActions, // array of possible actions given current matchUpStatus
 } = engine.matchUpActions({
-  restrictAdHocRoundParticipants, // deprecated, no effect - AD_HOC: a participant already in the round is never offered
   sideNumber, // optional - select side to which action should apply; applies to AD_HOC position assignments
   matchUpId, // required - reference to targeted matchUp
   drawId, // optional - not strictly required; method will find matchUp by brute force without it

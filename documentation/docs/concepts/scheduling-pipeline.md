@@ -33,8 +33,8 @@ robin's rounds are profiled on the round robin's containing structure: they cove
 
 **The call** takes `scheduleDates` (the profile's dates to schedule; all of them when absent), `clearScheduleDates`,
 `courtIds` (a court filter), `periodLength` (minutes per scheduling period; see **The period** below) and `dryRun`. A completed
-matchUp is never scheduled again, and there is no override: `scheduleCompletedMatchUps` is accepted
-and ignored by the schedulers until the next major. mocksEngine, auto-scheduling a generated tournament, schedules it
+matchUp is never scheduled again, and there is no override: 8.0.0 removed `scheduleCompletedMatchUps` from the
+profile schedulers. mocksEngine, auto-scheduling a generated tournament, schedules it
 first and applies its results after, as a real tournament is played.
 
 **The period.** Each profiled round is planned with the first of these that is stated, a statement
@@ -246,7 +246,7 @@ Rules since 2026-10-25:
    Recovery holds participants (§ 3.4), never the court.
 2. **A BYE holds nothing.** A BYE is never played: whatever schedule it carries, it holds no court, adds nothing to a
    participant's day (§ 3.5) and raises no not-before time. The lines of a TEAM dual that is a BYE are BYEs too, and no
-   scheduler places them (since 7.23.0; a placement already made is not touched).
+   scheduler places them (a placement already made is not touched).
 3. **No venue.** A timed matchUp with no venue is at the tournament's only venue with courts on the date, when there is
    exactly one; otherwise it holds no court. Its participants are held either way.
 4. **A venue but no court.** A timed matchUp at a venue with no court holds one court of that venue for its minutes:

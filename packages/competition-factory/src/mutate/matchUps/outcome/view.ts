@@ -60,6 +60,7 @@ import {
   carriedExitStatus,
   exitCarriedFrom,
   isPropagatedExit,
+  isRecordedHere,
 } from '@Helpers/drawTopology/sideExitProvenance';
 import {
   relabelledPathFeedChanges,
@@ -665,14 +666,11 @@ function placeWalkBye(
   if (!holding.length) return false;
   const furthest = holding.reduce((a, b) => ((b.roundNumber ?? 0) > (a.roundNumber ?? 0) ? b : a));
   const initial = holding.reduce((a, b) => ((b.roundNumber ?? 0) < (a.roundNumber ?? 0) ? b : a));
-  // a participant here is displaced only as a carrier whose carry the BYE withdraws (`withdrawDisplacedCarry`)
-  const displaced = context.held.has(key) ? displacedCarry(furthest, drawPosition) : undefined;
-  if (context.held.has(key) && !displaced) return false;
-  if (!displaced && !walkable(context, furthest)) return false;
+  // a participant here is a carrier the BYE displaces: their landing waits for an opponent, with no award to withdraw,
+  // and v1 takes their carry back (`withdrawDisplacedCarry`)
+  if (context.held.has(key) || !walkable(context, furthest)) return false;
   context.byes.add(key);
-  context.held.delete(key);
   context.statuses.set(furthest.matchUpId, BYE);
-  if (displaced) walk.writes.push(displaced);
   walk.writes.push({ kind: 'bye', matchUpId: furthest.matchUpId, named });
   walk.matchUpIds.push(furthest.matchUpId);
   const other = context.positions.get(furthest.matchUpId)?.find((position) => position !== drawPosition);
@@ -683,33 +681,6 @@ function placeWalkBye(
   // v1 announces a structure's assignments as each placement returns: the deepest first
   walk.assigns.push({ structureId, drawPosition, matchUpId: initial.matchUpId, named });
   return placed;
-}
-
-/**
- * A carrier on the seat a propagated BYE takes (S6 tail): their landing holds the exit they carried in (a single exit
- * awarded to the side opposite, nobody there, no score or codes, linking nothing on), which the BYE withdraws with them:
- * the seat's carried entry goes, and a BYE origin opposite it (`withdrawDisplacedCarry`), and the matchUp becomes a BYE,
- * its `scoredTime` taken by `reconcileScoredTimes`. Undefined for any other occupant
- */
-function displacedCarry(
-  landing: HydratedMatchUp,
-  drawPosition: number,
-): Extract<ByeWalk['writes'][number], { kind: 'displaced' }> | undefined {
-  const side = landing.sides?.find((candidate) => candidate.drawPosition === drawPosition);
-  const sideNumber = side?.sideNumber;
-  if (sideNumber !== 1 && sideNumber !== 2) return undefined;
-  const opposite = landing.sides?.find((candidate) => candidate.sideNumber === 3 - sideNumber);
-  if (!isExit(landing.matchUpStatus) || landing.winningSide !== 3 - sideNumber || opposite?.participantId)
-    return undefined;
-  // a landing that links its loser on: the BYE it becomes sends a BYE there too, displacing the carry they took on (the walk)
-  if (checkScoreHasValue({ score: landing.score })) return undefined;
-  const provenance = { ...(landing.sideExitProvenance ?? {}) } as Record<string, any>;
-  if (!carriedExitStatus(provenance[sideNumber])) return undefined;
-  delete provenance[sideNumber];
-  const other = provenance[3 - sideNumber];
-  if (other?.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete provenance[3 - sideNumber];
-  if (Object.keys(provenance).length) return undefined;
-  return { kind: 'displaced', matchUpId: landing.matchUpId };
 }
 
 /**
@@ -1257,7 +1228,7 @@ function inactiveStandingBye(
   return { opponentDrawPosition };
 }
 
-/** the stored assignment a loser link feeds: free (no participant, no BYE), or what holds it */
+/** the stored assignment a loser link feeds: free (no participant, no BYE, or no assignment stored), or what holds it */
 function loserTargetSeat(
   drawDefinition: DrawDefinition,
   structureId?: string,
@@ -1267,7 +1238,10 @@ function loserTargetSeat(
   if (!structureId || !drawPosition) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   const assignments = positionAssignmentsOf(structure) ?? [];
-  const assignment = assignments.find((a) => a.drawPosition === drawPosition);
+  // a seat the target matchUp lists with no stored assignment is free: the placement adds its assignment
+  const listed = matchUpDrawPositions.includes(drawPosition);
+  const assignment =
+    assignments.find((a) => a.drawPosition === drawPosition) ?? (listed ? { drawPosition } : undefined);
   if (!assignment) return undefined;
   const opponents = matchUpDrawPositions.filter((position) => position && position !== drawPosition);
   return {
@@ -1926,7 +1900,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       matchUpFormat: storedFormat,
       ownMatchUpFormat: matchUp.matchUpFormat,
       validWinningScore: !LIVE_OR_UNSET.has(matchUp.matchUpStatus) && validWinningScore,
-      carriedExit: isPropagatedExit({ matchUp }),
+      carriedExit: isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp),
       hasSideExitProvenance: Object.values(matchUp.sideExitProvenance ?? {}).some(Boolean),
     },
     impliedWinningSide,

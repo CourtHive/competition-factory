@@ -112,7 +112,7 @@ under any policy, so no `enabledActions` list removes them. To stop a matchUp be
 | **PENALTY**        | `PENALTY`        | `addPenalty`                    | Add penalty during matchUp                          |
 
 Before 2026-10-30 the `SCHEDULE` action named `setMatchUpStatus`, and `START`, `END` and `REFEREE` carried no method.
-`SCHEDULE_METHOD` (`setMatchUpStatus`) is deprecated as misnamed; `SCORE_METHOD` is the same value.
+`SCHEDULE_METHOD` (`setMatchUpStatus`), misnamed, is removed in 8.0.0; use `SCORE_METHOD`, the same value.
 
 ### Scheduling and staffing actions
 
@@ -585,7 +585,6 @@ const {
   sideNumber, // Optional - for team position actions
   participantId, // Optional - for participant-specific actions
   enforceGender, // Optional - override policy gender enforcement
-  restrictAdHocRoundParticipants, // Deprecated, no effect - ad hoc rounds never offer a participant already in the round
 });
 
 // Each validAction contains:

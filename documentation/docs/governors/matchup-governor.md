@@ -159,7 +159,7 @@ engine.assignTieMatchUpParticipantId({
 });
 ```
 
-Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp (7.8.0; before, the refusal named an unrelated cause: team not found, not found, or missing matchUp). A TEAM matchUp itself is refused the same way.
+Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp. A TEAM matchUp itself is refused the same way.
 
 **One player, one team, per event.** A player who belongs to another team of the event (on its roster, or in its
 lineUp in any of the event's draws) is refused with `SHARED_INDIVIDUAL_PARTICIPANT`, and `context` names the player
@@ -167,13 +167,12 @@ and that team. A player who belongs to no team may be placed: the result is a su
 warning (`warnings: [{ code: 'NOT_ON_TEAM_ROSTER', info: { participantIds } }]`), and from then on the player belongs
 to that team for the rest of the event.
 
-**Assignment fills a free seat** (7.32.0). A SINGLES line whose side already shows another player, or a DOUBLES line
+**Assignment fills a free seat**. A SINGLES line whose side already shows another player, or a DOUBLES line
 whose side already shows a full pair, is refused with `EXISTING_PARTICIPANT`; `context` names the holders, the
 `collectionId`, `collectionPosition` and `sideNumber`. Change who holds a seat with
 [replaceTieMatchUpParticipantId](#replacetiematchupparticipantid), or with a substitution once the line is in play. This is
 the rule [matchUpActions](/docs/governors/query-governor#matchupactions) applies when it offers `ASSIGN`. Assigning the
-player who already holds the seat is still a success. Before 7.32.0 the SINGLES call succeeded and left two holders in
-the lineUp while the line showed the first, and a third DOUBLES player broke up the pair.
+player who already holds the seat is still a success.
 
 ---
 
@@ -216,8 +215,6 @@ The options mean what they mean on `setMatchUpStatus`, with the same precedence 
 Each outcome is one unit, applied whole or not at all. Outcomes are processed in the order given, each against the record as the outcomes before it left it: its tournament, event, draw (which must belong to that event) and matchUp are located, its result is planned, and only then is it written. An outcome that is refused writes nothing, and the outcomes before and after it are still applied. The result has one entry per outcome in `results`, in order: `{ outcomeIndex, tournamentId, eventId, drawId, matchUpId, success, warnings? }` for an outcome written, or the same identifiers with its `error` for one refused (`MISSING_TOURNAMENT_RECORD`, `MISSING_EVENT`, `EVENT_NOT_FOUND`, `MISSING_DRAW_ID`, `DRAW_DEFINITION_NOT_FOUND`, `MISSING_MATCHUP_ID`, `MATCHUP_NOT_FOUND`, or what `setMatchUpStatus` refuses it with). If any outcome is refused, the call also returns the first refusal as its own `error`, with `context.outcomeIndex` naming it, and `committed: true` when some outcome was written; the engine then announces what was written. A malformed `outcomes` (missing or not an array) is refused before any outcome is looked at. Pass `rollbackOnError: true` to make the whole call all or nothing.
 
 This item-by-item behaviour applies **within this one call**. Inside an `executionQueue`, a refused directive stops the queue instead: see [A call, a bulk call's items, and a queue](/docs/engines/mutation-engines#a-call-a-bulk-calls-items-and-a-queue).
-
-Before 7.50.0 the call located every outcome first and refused the whole call when one named something not there; an outcome refused by `setMatchUpStatus` stopped the call, with the outcomes before it written.
 
 ---
 
@@ -843,7 +840,6 @@ const {
   sideNumber, // optional — restrict actions to a specific side (1 or 2)
   participantId, // optional — scope actions to a specific participant
   enforceGender, // optional boolean — enforce gender restrictions for tie matchUp assignments
-  restrictAdHocRoundParticipants, // deprecated, no effect — a participant (or a PAIR sharing one of its individuals) already in the round is never offered
   tournamentParticipants, // optional — pre-fetched participants (optimization)
   inContextDrawMatchUps, // optional — pre-fetched inContext matchUps (optimization)
   matchUpsMap, // optional — pre-fetched matchUps map (optimization)
@@ -883,7 +879,7 @@ engine.replaceTieMatchUpParticipantId({
 
 The new player follows the rule of [assignTieMatchUpParticipantId](#assigntiematchupparticipantid): refused when on another team of the event, a `NOT_ON_TEAM_ROSTER` warning when on none.
 
-Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp (7.8.0; before, the refusal named an unrelated cause: team not found, not found, or missing matchUp). A TEAM matchUp itself is refused the same way.
+Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp. A TEAM matchUp itself is refused the same way.
 
 ---
 
@@ -897,7 +893,7 @@ engine.removeTieMatchUpParticipantId({
 });
 ```
 
-Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp (7.8.0; before, the refusal named an unrelated cause: team not found, not found, or missing matchUp). A TEAM matchUp itself is refused the same way.
+Refused with `INVALID_MATCHUP` when `tieMatchUpId` names a SINGLES or DOUBLES matchUp that is not a line of a TEAM matchUp. A TEAM matchUp itself is refused the same way.
 
 ---
 
@@ -1111,7 +1107,7 @@ engine.setMatchUpStatus({
 ### A refused result writes nothing
 
 Under the sole 8.0.0 outcome pipeline (`v2`), `setMatchUpStatus` returns a refusal before it writes anything: the record
-is left exactly as it was and nothing is announced. Since 7.51.0 this includes a result refused over a loser seat
+is left exactly as it was and nothing is announced. This includes a result refused over a loser seat
 downstream that cannot be filled, reached directly or through exit propagation: a seat already holding that
 participant (`ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`) or one held by a BYE placed there by hand
 (`ERR_OCCUPIED_DRAW_POSITION`). It holds with several tournament records loaded too: every record the call names is
@@ -1119,7 +1115,7 @@ copied, and the refusal is returned before any of them is written.
 
 In 7.51.0, under `v1` or `differential` (see [outcomePipeline](../engines/engine-methods.md#outcomepipeline)), such a refusal is
 met only after the result and the winner's advance are written, and those writes stay. Pass `rollbackOnError: true` to
-have the call take a snapshot and restore it: since 7.51.0 the result then reports `rolledBack: true` only over a
+have the call take a snapshot and restore it: the result then reports `rolledBack: true` only over a
 record that was restored. See [Rollback on Error](../engines/mutation-engines.md#rollback-on-error).
 
 ### What one call sets in motion
@@ -1150,8 +1146,8 @@ on the call. The other five are read only from a policy attached to the tourname
 | `disableScoreValidation`    | Skips both score checks, bounds and completeness (see [below](#a-completed-score-must-be-complete)). Used for imports and corrections to history. Read from the call only                                                 | validated              |
 
 **The policy governs, both ways.** A scoring policy that sets one of the first three to `true` or
-`false` overrides the value passed on the call. The call decides only where the policy is silent
-(since 7.5.0). The resolution is `policy ?? param ?? default`. `POLICY_SCORING_DEFAULT` is silent on
+`false` overrides the value passed on the call. The call decides only where the policy is silent.
+The resolution is `policy ?? param ?? default`. `POLICY_SCORING_DEFAULT` is silent on
 all three. `TEMPLATE_SCORING_USTA` sets both exit flags to `true`. See
 [Scoring Policy](../policies/scoringPolicy.md).
 
@@ -1170,7 +1166,7 @@ attached can score a matchUp that is missing a participant. `POLICY_PROGRESSION_
 four progression values shown in the table. `TEMPLATE_PROGRESSION_USTA` differs from it only in
 `doubleExitPropagateBye: false`: USTA requires a produced `WALKOVER`, not a BYE, in the linked structure.
 
-**How the exit settings are tested.** Since 7.0.0 an
+**How the exit settings are tested.** An
 [exit-propagation harness](../testing/exit-propagation-harness.md) has driven the settings that
 shape the cascade.
 
@@ -1188,7 +1184,7 @@ not by the census.
 
 **Warnings.** A successful call can return `warnings`. When the recorded score holds a set decided by
 its tiebreak with no tiebreak points (`7-6`), the result carries
-`{ code: 'TIEBREAK_POINTS_NOT_RECORDED', setNumbers }` (since 7.5.0). It is not reported under
+`{ code: 'TIEBREAK_POINTS_NOT_RECORDED', setNumbers }`. It is not reported under
 `disableScoreValidation`, nor for a TEAM matchUp, whose score is the dual's tally.
 
 ### A completed score must be complete
@@ -1219,7 +1215,7 @@ history, an abandoned line — pass `disableScoreValidation: true`. It skips bot
 Three tiebreak records are settled:
 
 - **`7-6` with no tiebreak points is a finished set.** It is recorded, and `validateScore` names
-  the set in a `TIEBREAK_POINTS_NOT_RECORDED` warning. Since 7.33.0 the analysis agrees with the
+  the set in a `TIEBREAK_POINTS_NOT_RECORDED` warning. The analysis agrees with the
   record: `checkSetIsComplete` calls the tiebreak games score finished with no
   points, `getSetWinningSide` and `analyzeSet` name the games leader, and a score-entry interface
   delegating to them can submit the score the engine records. `6-6` is a tiebreak still being
@@ -1233,8 +1229,8 @@ Three tiebreak records are settled:
 - **`0` and `0` in the tiebreak-point fields are not recorded points**. No
   tiebreak finishes 0-0, so `setMatchUpStatus` drops the pair before validating and storing the
   set. A `6-7` sent with `0`/`0` is recorded as a bare `7-6`, with the
-  `TIEBREAK_POINTS_NOT_RECORDED` warning, and its score string reads `6-7`, not `6-7(0)`. Since
-  7.33.0 every reader applies the same rule: `validateSetScore`, `checkSetIsComplete`, `analyzeSet`
+  `TIEBREAK_POINTS_NOT_RECORDED` warning, and its score string reads `6-7`, not `6-7(0)`. Every
+  reader applies the same rule: `validateSetScore`, `checkSetIsComplete`, `analyzeSet`
   and `generateScoreString` read a `0-0` pair as no points, so a score carrying one is analysed
   exactly as it will be recorded.
 
@@ -1262,13 +1258,13 @@ Two consequences worth knowing:
 ### Recording an exit before the second opponent arrives
 
 A `WALKOVER` or `DEFAULTED` can be recorded against the one participant present before the opponent
-arrives, whether or not `propagateExitStatus` is on (since 7.5.0). The outcome names no winner, or
+arrives, whether or not `propagateExitStatus` is on. The outcome names no winner, or
 awards the empty side; whoever later arrives takes the walkover and advances. See
 [Who may receive a directing outcome](../concepts/outcome-pipeline.md#21-who-may-receive-a-directing-outcome)
 and the `EXIT` action in [MatchUp Actions](../policies/matchUpActions.md).
 
 A double exit (`DOUBLE_WALKOVER`, `DOUBLE_DEFAULT`) entered directly needs both seats reached: one
-exit per seat. Beside a seat nobody has reached it is refused (since 7.5.0).
+exit per seat. Beside a seat nobody has reached it is refused.
 
 ### Reversing a propagated exit
 
@@ -1287,11 +1283,11 @@ fallen through yet) is not active, so the source result can still be reset while
 
 A carried exit is corrected at its **origin**. Where the exit was carried, a direct write that
 would re-score it, name another winner, relabel it as a played result or clear it is refused with
-`CANNOT_CHANGE_OUTCOME`; clearing or re-scoring the origin re-derives it (since 7.5.0).
+`CANNOT_CHANGE_OUTCOME`; clearing or re-scoring the origin re-derives it.
 
 An exit **recorded** against a vacant side, rather than carried there, is active whatever the other
 side holds. Flipping the winner of the matchUp that feeds it is refused with
-`CANNOT_CHANGE_WINNING_SIDE` (since 7.5.0).
+`CANNOT_CHANGE_WINNING_SIDE`.
 
 ### Reverting a completed matchUp to a live status
 

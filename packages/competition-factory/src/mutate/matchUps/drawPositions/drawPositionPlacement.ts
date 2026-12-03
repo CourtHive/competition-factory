@@ -25,6 +25,7 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
  */
 
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
+import { isPropagatedExit as sharedIsPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { removeSubsequentRoundsParticipant } from '@Mutate/matchUps/drawPositions/removeSubsequentRoundsParticipant';
 import { rekeySideFacts, setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
@@ -34,7 +35,6 @@ import { structureAssignedDrawPositions, getPositionAssignments } from '@Query/d
 import { getPairedPreviousMatchUpIsDoubleExit } from '@Query/matchUps/getPairedPreviousMatchUpIsDoubleExit';
 import { getUpdatedDrawPositions } from '@Mutate/drawDefinitions/matchUpGovernor/getUpdatedDrawPositions';
 import { firstRoundFeedersWon as indexedFirstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
-import { isPropagatedExit as sharedIsPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
@@ -61,6 +61,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { SUCCESS } from '@Constants/resultConstants';
 import { clearDrawPosition } from './positionClear';
 import { HydratedMatchUp } from '@Types/hydrated';
+import { structureSeat } from './structureSeat';
 import { TEAM } from '@Constants/matchUpTypes';
 import { isExit } from '@Validators/isExit';
 import {
@@ -341,13 +342,14 @@ export function assignMatchUpDrawPosition({
    * stall in the matrix that carried a single exit status.
    */
   // A correction can replace the team at a seat that has already played this dual. A director's
-  // recorded award stays with its seat. Only an actual pending exit is resolved on arrival.
+  // recorded award stays with its seat, whether it was decided at once or waited for the seat opposite to be filled
+  // (`isRecordedHere`). Only an actual pending exit is resolved on arrival.
   const replacesTeamAtRecordedExit =
     matchUp?.matchUpType === TEAM &&
     !!matchUp.winningSide &&
     !!previousSideParticipantId &&
     inContextMatchUp?.sides?.filter((side) => side.participantId).length === 2 &&
-    !sharedIsPropagatedExit({ matchUp });
+    (!sharedIsPropagatedExit({ matchUp }) || isRecordedHere(matchUp));
   const resolvesPendingExit =
     !positionAdded && participantArrivesAtExit && slotFilledByParticipant && !replacesTeamAtRecordedExit;
 
@@ -1501,9 +1503,9 @@ export function assignDrawPosition({
   const structure = findStructure({ drawDefinition, structureId }).structure as Structure;
   const positionAssignments: PositionAssignment[] =
     structureAssignedDrawPositions({ structure }).positionAssignments ?? [];
-  const positionAssignment = positionAssignments.find(
-    (assignment) => assignment.drawPosition === drawPosition,
-  ) as PositionAssignment;
+  // a seat its matchUps list but the record stored no assignment for gets one (refused above if it is no seat at all)
+  const positionAssignment = (positionAssignments.find((assignment) => assignment.drawPosition === drawPosition) ??
+    structureSeat(structure, drawPosition)) as PositionAssignment;
 
   // Idempotent no-op: the participant is already assigned to exactly this
   // drawPosition. Re-asserting the same assignment (a bulk re-sync or a retry —

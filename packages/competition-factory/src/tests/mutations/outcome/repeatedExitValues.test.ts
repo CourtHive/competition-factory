@@ -1,7 +1,7 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
-import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
+import { replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import { readFileSync } from 'node:fs';
 
@@ -113,8 +113,11 @@ it('records a scored retirement with a changed score under the played-on winner'
   compare(call, false);
 });
 
-/** Rebuild the public pre-step record using the same seed, policy and schedule as the census. */
-function repeatFromSchedule(file: string, seed: number, index: number) {
+/**
+ * Rebuild the public pre-step record using the same seed, policy and schedule as the census. `notScoreable` names the
+ * steps the replay now skips: a matchUp that holds one participant when the census schedule reaches it.
+ */
+function repeatFromSchedule(file: string, seed: number, index: number, notScoreable: number[] = []) {
   return prepareCall(() => {
     const fixture = new URL(`../../fixtures/exitPropagation/${file}`, import.meta.url);
     const scenario = readFileSync(fixture, 'utf8')
@@ -123,8 +126,22 @@ function repeatFromSchedule(file: string, seed: number, index: number) {
       .map((line) => JSON.parse(line))
       .find((s) => s.seed === seed);
     const drawId = 'd';
-    const { replay } = replayStalls({ drawId, scenario: { ...scenario, steps: scenario.steps.slice(0, index) } });
-    expect(replay.counts.scheduleAttempted).toBe(index);
+    const skipped: [number, string][] = [];
+    setSubscriptions({});
+    const { counts } = replay(
+      scenario.config,
+      scenario.steps.slice(0, index),
+      drawId,
+      scenario.policyDefinitions,
+      undefined,
+      {
+        relational: false,
+        stopOnFailure: true,
+        onStep: ({ index: at, skipped: reason }) => void (reason && skipped.push([at, reason])),
+      },
+    );
+    expect(skipped).toEqual(notScoreable.map((at) => [at, 'not-scoreable']));
+    expect(counts.scheduleAttempted).toBe(index - notScoreable.length);
     const next = scenario.steps[index];
     const matches: HydratedMatchUp[] = tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps;
     const source = matches.find(
@@ -180,7 +197,10 @@ it('records a stale carry on the intervening BYE even when the standing label ma
 it.each(['JSON null', 'own undefined', 'absent'] as const)(
   'preserves side 2 and the public call when side 1 of a further COMPASS origin is %s',
   (slot) => {
-    const call = repeatFromSchedule('stallScaleSchedules20261011h.jsonl', 20318646, 28);
+    // `West|1|2` holds a DEFAULTED carried from `East|1|3` with nobody opposite until `East|1|4` is played: it waits,
+    // pending, and sends its carrier on to `South|1|1` only once decided, so the census's three calls there (steps 16,
+    // 18 and 20) find one participant and are not made. The origin's provenance is reached all the same.
+    const call = repeatFromSchedule('stallScaleSchedules20261011h.jsonl', 20318646, 28, [16, 18, 20]);
     const west = call.prepared.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'West');
     const farther = (matchUpsOf(west) ?? []).find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
     const provenance = farther.sideExitProvenance!;

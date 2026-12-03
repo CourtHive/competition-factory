@@ -207,9 +207,9 @@ it('manual assignment neither offers nor accepts a participant sharing an indivi
   });
   expect(assigned.success).toEqual(true);
 
-  const available = (matchUpId: string, sideNumber: number, restrictAdHocRoundParticipants?: boolean) =>
+  const available = (matchUpId: string, sideNumber: number) =>
     tournamentEngine
-      .matchUpActions({ matchUpId, sideNumber, drawId: DRAW_ID, restrictAdHocRoundParticipants })
+      .matchUpActions({ matchUpId, sideNumber, drawId: DRAW_ID })
       .validActions.find((action: any) => action.type === ASSIGN_PARTICIPANT)?.availableParticipantIds ?? [];
   const assign = (participantId: string, matchUpId: string, sideNumber: number) =>
     tournamentEngine.assignMatchUpSideParticipant({ participantId, matchUpId, sideNumber, drawId: DRAW_ID });
@@ -222,10 +222,6 @@ it('manual assignment neither offers nor accepts a participant sharing an indivi
   // elsewhere in the round: 0/2 would put individual 0 in two matchUps
   expect(available(second, 1)).not.toContain(pair02);
   expect(available(second, 1)).toContain(pair23);
-
-  // the deprecated flag no longer loosens either restriction
-  expect(available(second, 1, false)).not.toContain(pair02);
-  expect(available(first, 2, false)).not.toContain(pair02);
 
   // and assignment refuses what is not offered
   let result: any = assign(pair02, first, 2);
