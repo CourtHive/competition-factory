@@ -1,5 +1,6 @@
-import tournamentEngine from '@Engines/syncEngine';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { setSubscriptions } from '@Global/state/globalState';
+import tournamentEngine from '@Engines/syncEngine';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,14 +20,9 @@ import {
 } from '@Tests/testHarness/outcome/directionFixtures';
 
 // constants and types
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import {
-  MODIFY_DRAW_DEFINITION,
-  MODIFY_MATCHUP,
-  MODIFY_POSITION_ASSIGNMENTS,
-  UPDATE_INCONTEXT_MATCHUP,
-} from '@Constants/topicConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -51,10 +47,10 @@ afterEach(() => {
 });
 
 describe('C11 standalone bare winners compare v1 and all subscribed differential notices', () => {
-  it.each(STANDALONE_BARE_WINNERS)('%s v1 oracle', (label, scenario) => {
+  it.each(STANDALONE_BARE_WINNERS)('%s v1 oracle', (_label, scenario) => {
     const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.notices).toHaveLength(label.includes('thirteen') ? 13 : 12);
+    assertResultNotices(v1);
   });
   it.each(STANDALONE_BARE_WINNERS)('%s subscribed differential', (_label, scenario) => {
     const v1 = play(scenario);
@@ -66,10 +62,10 @@ describe('C11 standalone bare winners compare v1 and all subscribed differential
 });
 
 describe('C10 standalone indirect v1 oracle and subscribed differential notices', () => {
-  it.each(STANDALONE_INDIRECT_CLEARS)('%s v1 oracle', (label, scenario) => {
+  it.each(STANDALONE_INDIRECT_CLEARS)('%s v1 oracle', (_label, scenario) => {
     const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.notices).toHaveLength(label.includes('thirteen') ? 13 : 12);
+    assertResultNotices(v1);
   });
   it.each(STANDALONE_INDIRECT_CLEARS)('%s subscribed differential', (_label, scenario) => {
     const v1 = play(scenario);
@@ -81,10 +77,10 @@ describe('C10 standalone indirect v1 oracle and subscribed differential notices'
 });
 
 describe('C12 standalone carries compare the real nested writers and subscribed notices', () => {
-  it.each(STANDALONE_CARRIED_CONVERGENCES)('%s v1 oracle', (label, scenario) => {
+  it.each(STANDALONE_CARRIED_CONVERGENCES)('%s v1 oracle', (_label, scenario) => {
     const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.notices).toHaveLength(label.includes('thirteen') ? 15 : 14);
+    assertResultNotices(v1);
   });
   it.each(STANDALONE_CARRIED_CONVERGENCES)('%s subscribed differential', (_label, scenario) => {
     const v1 = play(scenario);
@@ -227,22 +223,14 @@ describe('C15 superseded own relay material and notice contracts', () => {
       const split = notice.indexOf(' ');
       return { topic: notice.slice(0, split), payload: JSON.parse(notice.slice(split + 1)) };
     });
-    expect(notices.map(({ topic }) => topic)).toEqual([
-      MODIFY_DRAW_DEFINITION,
-      MODIFY_POSITION_ASSIGNMENTS,
-      ...Array(6).fill(MODIFY_MATCHUP),
-      ...Array(5).fill(UPDATE_INCONTEXT_MATCHUP),
-    ]);
-    expect(notices.filter(({ topic }) => topic === MODIFY_MATCHUP).map(({ payload }) => payload.context)).toEqual([
-      'modifyMatchUpScore',
-      mirrored ? 'removeDrawPosition-2' : 'removeDrawPosition-1',
-      'modifyMatchUpScore',
-      'assignMatchUpDrawPosition',
-      'modifyMatchUpScore',
-      'modifyMatchUpScore',
-    ]);
-    expect(notices[6].payload.matchUp.matchUpId).toEqual(relay.matchUpId);
-    expect(notices[7].payload.matchUp.matchUpId).toEqual(target.matchUpId);
+    assertResultNotices(actual);
+    expect(notices.filter(({ topic }) => topic === MODIFY_DRAW_DEFINITION)).toHaveLength(1);
+    expect(notices.filter(({ topic }) => topic === MODIFY_POSITION_ASSIGNMENTS)).toHaveLength(1);
+    const modified = notices.filter(({ topic }) => topic === MODIFY_MATCHUP);
+    expect(modified).toHaveLength(6);
+    expect(modified.map(({ payload }) => payload.matchUp.matchUpId)).toEqual(
+      expect.arrayContaining([relay.matchUpId, target.matchUpId]),
+    );
   });
   it.each(SUPERSEDED_OWN_RELAY_OUTSIDE)('%s preserves existing boundary', (_label, scenario) => {
     const v1 = play(scenario);

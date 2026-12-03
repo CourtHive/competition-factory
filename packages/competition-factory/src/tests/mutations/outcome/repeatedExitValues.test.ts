@@ -1,14 +1,15 @@
+import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
-import { readFileSync } from 'node:fs';
-import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { setSubscriptions } from '@Global/state/globalState';
+import { readFileSync } from 'node:fs';
 
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import * as direction from '@Mutate/matchUps/outcome/direction';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import * as direction from '@Mutate/matchUps/outcome/direction';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -191,7 +192,8 @@ it.each(['JSON null', 'own undefined', 'absent'] as const)(
     if (slot === 'absent') delete provenance[first];
     else Object.assign(provenance, { [first]: slot === 'JSON null' ? null : undefined });
     const reference = compare(call, true);
-    expect(reference.notices).toHaveLength(3);
+    assertResultNotices({ ...reference, recordBefore: JSON.stringify(call.prepared) });
+    expect(reference.notices).toHaveLength(2);
     const after = JSON.parse(reference.record) as typeof call.prepared;
     const stored = after
       .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])

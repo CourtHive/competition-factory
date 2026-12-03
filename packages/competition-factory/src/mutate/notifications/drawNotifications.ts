@@ -1,17 +1,18 @@
 import { addNotice, deleteNotice, DEFERRED_PAYLOAD, getCapturedStamps, markModified } from '@Global/state/globalState';
-import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { dropStaleStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getDrawPositionSides } from '@Query/matchUps/getDrawPositionSides';
 import { drawOrigin, eventOrigin } from '@Query/readModel/readModelRows';
+import { originalNoticeValue } from '@Global/state/noticePayloadAudit';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { nowMs, type ClockEffect } from '@Tools/clock';
 
 // constants and types
 import { ErrorType, MISSING_DRAW_DEFINITION, MISSING_MATCHUP } from '@Constants/errorConditionConstants';
-import { DrawDefinition, MatchUp, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure } from '@Types/tournamentTypes';
 import { DRAW_DEFINITION, STRUCTURE } from '@Constants/attributeConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -26,7 +27,6 @@ import {
   MODIFY_SEED_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
-import { originalNoticeValue } from '@Global/state/noticePayloadAudit';
 
 /** Explicit primitive effects keep a private replay off the live provider and clock. */
 export type NoticeEffects = {
@@ -165,6 +165,25 @@ export function deleteMatchUpsNotice({
   return { ...SUCCESS };
 }
 
+type WriterIdentity = { tournamentId?: string; event?: Event; structureId?: string };
+const writerIdentities = new WeakMap<DrawDefinition, WriterIdentity>();
+
+/** Only live writes to this draw inherit the outcome's owner. A draft or another loaded draw has its own identity. */
+export function outcomeWriterIdentity(drawDefinition?: DrawDefinition) {
+  return drawDefinition && writerIdentities.get(drawDefinition);
+}
+
+export function withOutcomeWriterIdentity<T>(draw: DrawDefinition, identity: WriterIdentity, write: () => T): T {
+  const previous = writerIdentities.get(draw);
+  writerIdentities.set(draw, identity);
+  try {
+    return write();
+  } finally {
+    if (previous) writerIdentities.set(draw, previous);
+    else writerIdentities.delete(draw);
+  }
+}
+
 type ModifyMatchUpNoticeArgs = {
   /**
    * Optional in the type, but PASS IT. The notice's `structureId` is resolved from it, and a
@@ -212,17 +231,24 @@ type ModifyMatchUpNoticeArgs = {
  * convention is asserted in noticeStructureId.test.ts; a subscriber must not have to know which of
  * two vocabularies a given topic used.
  */
-function resolveStructureId(drawDefinition?: DrawDefinition, matchUpId?: string): string | undefined {
+export function resolveStructureId(drawDefinition?: DrawDefinition, matchUpId?: string): string | undefined {
   if (!drawDefinition?.structures?.length || !matchUpId) return undefined;
 
-  const search = (structures: any[]): string | undefined => {
+  const search = (structures: Structure[]): string | undefined => {
     for (const structure of structures) {
       // Depth first: the group structure owns the matchUp, not its round-robin parent.
-      if (structure?.structures?.length) {
-        const found = search(structure.structures);
+      const children = structuresOf(structure);
+      if (children?.length) {
+        const found = search(children);
         if (found) return found;
       }
-      if (structure?.matchUps?.some((m: any) => m?.matchUpId === matchUpId)) return structure.structureId;
+      if (
+        matchUpsOf(structure)?.some(
+          (matchUp) =>
+            matchUp.matchUpId === matchUpId || matchUp.tieMatchUps?.some((line) => line.matchUpId === matchUpId),
+        )
+      )
+        return structure.structureId;
     }
     return undefined;
   };
@@ -254,8 +280,12 @@ export function modifyMatchUpNotice(
   // but not to the drawNotice below, so a caller supplying `event` (and not `eventId`) produced a
   // MODIFY_MATCHUP that could be attributed and a MODIFY_DRAW_DEFINITION that could not — from the
   // same call. One unattributable notice is enough to cost a consumer the whole batch's granularity.
+  const owner = outcomeWriterIdentity(drawDefinition);
+  tournamentId ??= owner?.tournamentId;
+  event ??= owner?.event;
   const resolvedEventId = eventId ?? event?.eventId;
 
+  const resolvedStructureId = structureId ?? resolveStructureId(drawDefinition, matchUp.matchUpId);
   if (drawDefinition) {
     // the draw and the ONE top-level structure that holds the matchUp are stamped: a stamp
     // means "changed in this call", and the other structures did not change. Until 2026-10-24 every top-level
@@ -267,6 +297,7 @@ export function modifyMatchUpNotice(
       {
         drawDefinition,
         structureIds,
+        structureId: resolvedStructureId,
         tournamentId,
         eventId: resolvedEventId,
       },
@@ -283,7 +314,6 @@ export function modifyMatchUpNotice(
   // no attribution whatsoever, which is the case fan-out most needs. One coherent origin per notice
   // rather than two organisationIds that could disagree.
   const origin = drawOrigin(drawDefinition) ?? eventOrigin(event);
-  const resolvedStructureId = structureId ?? resolveStructureId(drawDefinition, matchUp?.matchUpId);
   effects.addNotice({
     topic: MODIFY_MATCHUP,
     // eventId/drawId/structureId ride the ENVELOPE, not just the entity. A subscriber that only needs
@@ -338,38 +368,28 @@ export function deferredQueryBinding(read: object) {
 }
 
 /** the payload a deferred in-context notice builds when it is read; exported for a notice raised again as recorded */
-export function inContextNoticePayload({
-  inContextMatchUp,
-  tournamentId,
-}: {
-  inContextMatchUp: () => HydratedMatchUp | undefined;
-  tournamentId?: string;
-}) {
+export function inContextNoticePayload({ inContextMatchUp, ...identity }: InContextNoticeArgs) {
   const built = inContextMatchUp();
-  return built ? { inContextMatchUp: built, tournamentId } : undefined;
+  return built ? { inContextMatchUp: built, ...identity } : undefined;
 }
 
-/**
- * `UPDATE_INCONTEXT_MATCHUP` with the in-context matchUp built only when the notices are read, after the call has
- * succeeded (`globalState.getPayloads`): a refused call, which deletes its notices, builds none. Keyed by the matchUp,
- * so a call that writes it more than once builds it once, as the call left it.
- */
+type InContextNoticeArgs = {
+  inContextMatchUp: () => HydratedMatchUp | undefined;
+  tournamentId?: string;
+  structureId?: string;
+  eventId?: string;
+  drawId?: string;
+};
+
+/** Hydrate only when delivered. The buffer coalesces repeated writes by matchUp id. */
 export function deferInContextMatchUp(
-  {
-    inContextMatchUp,
-    tournamentId,
-    matchUpId,
-  }: {
-    inContextMatchUp: () => HydratedMatchUp | undefined;
-    tournamentId?: string;
-    matchUpId: string;
-  },
+  { matchUpId, inContextMatchUp, ...identity }: InContextNoticeArgs & { matchUpId: string },
   effects = liveNoticeEffects,
 ) {
   effects.addNotice({
     payload: {
-      [DEFERRED_PAYLOAD]: deferredQuery(inContextNoticePayload, { inContextMatchUp, tournamentId }),
-      tournamentId,
+      [DEFERRED_PAYLOAD]: deferredQuery(inContextNoticePayload, { inContextMatchUp, ...identity }),
+      ...identity,
       matchUpId,
     },
     topic: UPDATE_INCONTEXT_MATCHUP,
@@ -440,19 +460,24 @@ export function deleteDrawNotice({ tournamentId, eventId, drawId }: DeleteDrawNo
 type ModifyDrawNoticeArgs = {
   drawDefinition: DrawDefinition;
   structureIds?: string[];
+  structureId?: string;
   tournamentId?: string;
   eventId?: string;
 };
 export function modifyDrawNotice(
-  { drawDefinition, tournamentId, structureIds, eventId }: ModifyDrawNoticeArgs,
+  { drawDefinition, tournamentId, structureIds, structureId, eventId }: ModifyDrawNoticeArgs,
   effects = liveNoticeEffects,
 ) {
   if (!drawDefinition) {
     return { error: MISSING_DRAW_DEFINITION };
   }
+  const owner = outcomeWriterIdentity(drawDefinition);
+  tournamentId ??= owner?.tournamentId;
+  eventId ??= owner?.event?.eventId;
+  structureId ??= structureIds?.length === 1 ? structureIds[0] : owner?.structureId;
   drawUpdatedAt(drawDefinition, structureIds, effects);
   effects.addNotice({
-    payload: { tournamentId, eventId, drawDefinition },
+    payload: { tournamentId, eventId, drawDefinition, drawId: drawDefinition.drawId, structureId },
     topic: MODIFY_DRAW_DEFINITION,
     key: drawDefinition.drawId,
   });
@@ -475,6 +500,7 @@ export function modifySeedAssignmentsNotice({ drawDefinition, tournamentId, stru
   });
   modifyDrawNotice({
     structureIds: [structureId],
+    structureId,
     drawDefinition,
     tournamentId,
     eventId,
@@ -491,7 +517,9 @@ export function modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, 
   const { positionAssignments } = getPositionAssignments({ structure });
   const structureId = structure.structureId;
   const drawId = drawDefinition.drawId;
-  const eventId = event?.eventId;
+  const owner = outcomeWriterIdentity(drawDefinition);
+  tournamentId ??= owner?.tournamentId;
+  const eventId = event?.eventId ?? owner?.event?.eventId;
 
   addNotice({
     topic: MODIFY_POSITION_ASSIGNMENTS,
@@ -507,6 +535,7 @@ export function modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, 
 
   modifyDrawNotice({
     structureIds: [structureId],
+    structureId,
     drawDefinition,
     tournamentId,
     eventId,

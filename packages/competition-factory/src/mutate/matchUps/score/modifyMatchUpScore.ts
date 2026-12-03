@@ -1,14 +1,14 @@
 import { updateAssignmentParticipantResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
-import { modifyMatchUpNotice, deferInContextMatchUp, deferredQuery } from '@Mutate/notifications/drawNotifications';
 import { attributeRetainedStatusCodes, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
-import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -17,9 +17,14 @@ import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { addNotes } from '@Mutate/base/addRemoveNotes';
 import { getTopics } from '@Global/state/globalState';
-import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
 import { isAnyExit } from '@Validators/isExit';
 import { unique } from '@Tools/arrays';
+import {
+  modifyMatchUpNotice,
+  deferInContextMatchUp,
+  deferredQuery,
+  outcomeWriterIdentity,
+} from '@Mutate/notifications/drawNotifications';
 
 // types, constants and fixtures
 import { DrawDefinition, Event, MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
@@ -172,7 +177,11 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
     ? getInContextMatchUp({ tournamentRecord, drawDefinition, matchUpId })
     : undefined;
 
-  if (drawDefinition && getTopics().topics.includes(UPDATE_INCONTEXT_MATCHUP)) {
+  if (
+    drawDefinition &&
+    !outcomeWriterIdentity(drawDefinition) &&
+    getTopics().topics.includes(UPDATE_INCONTEXT_MATCHUP)
+  ) {
     deferInContextMatchUp({
       inContextMatchUp: deferredQuery(getInContextMatchUp, { tournamentRecord, drawDefinition, matchUpId }),
       tournamentId,

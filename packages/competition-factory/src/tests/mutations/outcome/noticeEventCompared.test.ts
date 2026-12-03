@@ -1,204 +1,225 @@
-import { deleteNotices, getNotices, setSubscriptions } from '@Global/state/globalState';
-import { plannedNotices } from '@Tests/testHarness/outcome/plannedNotices';
-import { compareNotices } from '@Tests/testHarness/outcome/compareNotices';
+import * as outcomeDecision from '@Mutate/matchUps/outcome/decide';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
-import { describe, expect, it } from 'vitest';
+import { mocksEngine } from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { afterEach, expect, it, vi } from 'vitest';
+import {
+  cycleModifiedTournamentIds,
+  deleteNotices,
+  getPayloads,
+  getTournamentRecords,
+  setSubscriptions,
+} from '@Global/state/globalState';
 
-// constants
-import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
+// constants and types
+import { FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { MatchUp } from '@Types/tournamentTypes';
+import {
+  MODIFY_DRAW_DEFINITION,
+  MODIFY_MATCHUP,
+  MODIFY_POSITION_ASSIGNMENTS,
+  UPDATE_INCONTEXT_MATCHUP,
+} from '@Constants/topicConstants';
 
-/**
- * THE DIFFERENTIAL COMPARES WHETHER A NOTICE NAMES ITS EVENT (outcome v2 executor plan, S7). It compared notices by
- * topic and key alone, and passed while a dual's `modifyMatchUp` notices differed in `eventId` (S7 item 13): only
- * the OWNED tests' exact comparison caught it. A `modifyMatchUp` or `modifyPositionAssignments` whose payload names no
- * event is now marked, on v1's side from the payload and on v2's from the ops (`eventlessNotices`, the rules
- * `applyOwnedPlan` writes with).
- */
-describe('the event a notice names is compared', () => {
-  const topics = [MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
-  const stamp = (id: string) => ({ op: 'stampUpdatedAt' as const, entity: 'matchUp' as const, id });
-  const lineUp = (announcesEvent?: false) => ({
-    op: 'setSideLineUp' as const,
-    matchUpId: 'dual',
-    sideNumber: 1,
-    lineUp: [],
-    announcedAs: 'updateSidLineUp' as const,
-    ...(announcesEvent === false ? { announcesEvent } : {}),
-  });
-  const v1Notice = (eventId?: string) => [
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: 'm' },
-    { topic: MODIFY_MATCHUP, key: 'dual', payload: { eventId } },
-  ];
-
-  it('a line-up written with no event: v1 naming none is equal, v1 naming the event diverges', () => {
-    const planned = plannedNotices({ ops: [lineUp(false), stamp('dual')], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: v1Notice(), topics }).equal).toEqual(true);
-    const named = compareNotices({ planned, added: v1Notice('e'), topics });
-    expect(named.equal).toEqual(false);
-  });
-
-  it('a line-up written with its event: v1 naming none diverges', () => {
-    const planned = plannedNotices({ ops: [lineUp(), stamp('dual')], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: v1Notice('e'), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: v1Notice(), topics }).equal).toEqual(false);
-  });
-
-  it("the call's own in-context notice is compared by topic and key alone", () => {
-    const planned = plannedNotices({
-      ops: [{ op: 'setMatchUpResult', matchUpId: 'm', matchUpStatus: 'TO_BE_PLAYED' }],
-      matchUpId: 'm',
-    });
-    const added = [{ topic: UPDATE_INCONTEXT_MATCHUP, key: 'm', payload: {} }];
-    expect(compareNotices({ planned, added, topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: [], topics }).equal).toEqual(false);
-  });
-
-  it('a satisfied result with an empty plan announces nothing', () => {
-    const planned = plannedNotices({ ops: [], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: [], topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: [{ topic: UPDATE_INCONTEXT_MATCHUP, key: 'm' }], topics }).equal).toEqual(
-      false,
-    );
-  });
-
-  // v1's buffer keeps the last write's context and an earlier write's event (`preserveNoticeIdentity`, S6 tail)
-  const bye = { op: 'setMatchUpBye' as const, matchUpId: 'c' };
-  const advance = {
-    op: 'setMatchUpDrawPositions' as const,
-    matchUpId: 'c',
-    drawPositions: [7],
-    advancesThroughBye: true as const,
-  };
-  const byeNotice = (eventId?: string) => [
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: 'm' },
-    { topic: MODIFY_MATCHUP, key: 'c', payload: { eventId } },
-  ];
-
-  it("a BYE, then an advance through it naming no event: the BYE's event is kept", () => {
-    const planned = plannedNotices({ ops: [bye, stamp('c'), advance, stamp('c')], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: byeNotice('e'), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: byeNotice(), topics }).equal).toEqual(false);
-  });
-
-  it("a BYE, then a second BYE naming no event (an unfillable seat's): the first BYE's event is kept", () => {
-    const unfillable = { op: 'setMatchUpBye' as const, matchUpId: 'c', announcesEvent: false as const };
-    const planned = plannedNotices({ ops: [bye, stamp('c'), unfillable, stamp('c')], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: byeNotice('e'), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: byeNotice(), topics }).equal).toEqual(false);
-  });
-
-  const score = (flags: { announcesContext?: false; restoresNoticeIdentity?: true } = {}) => ({
-    op: 'setMatchUpResult' as const,
-    matchUpId: 'c',
-    matchUpStatus: 'WALKOVER' as const,
-    ...flags,
-  });
-  const scoreNotice = (eventId?: string) => [...byeNotice(eventId), { topic: UPDATE_INCONTEXT_MATCHUP, key: 'c' }];
-
-  it('a restoring score after a quiet score names its event and still defers its in-context notice', () => {
-    const planned = plannedNotices({
-      ops: [score({ announcesContext: false }), stamp('c'), score({ restoresNoticeIdentity: true }), stamp('c')],
-      matchUpId: 'm',
-    });
-    expect(compareNotices({ planned, added: scoreNotice('e'), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: scoreNotice(), topics }).equal).toEqual(false);
-  });
-
-  it('a later quiet score supersedes a restoring score and names no event', () => {
-    const planned = plannedNotices({
-      ops: [score({ restoresNoticeIdentity: true }), stamp('c'), score({ announcesContext: false }), stamp('c')],
-      matchUpId: 'm',
-    });
-    expect(compareNotices({ planned, added: scoreNotice(), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: scoreNotice('e'), topics }).equal).toEqual(false);
-  });
-
-  it('an unmarked score after a quiet score keeps the existing eventless boundary', () => {
-    const planned = plannedNotices({
-      ops: [score({ announcesContext: false }), stamp('c'), score(), stamp('c')],
-      matchUpId: 'm',
-    });
-    expect(compareNotices({ planned, added: scoreNotice(), topics }).equal).toEqual(true);
-    expect(compareNotices({ planned, added: scoreNotice('e'), topics }).equal).toEqual(false);
-  });
-
-  it('an advance through a BYE alone names no event', () => {
-    const planned = plannedNotices({ ops: [advance, stamp('c')], matchUpId: 'm' });
-    expect(compareNotices({ planned, added: byeNotice(), topics }).equal).toEqual(true);
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
+  deleteNotices();
 });
 
-// The real writers restored by C13: assignDrawPositionBye and advanceWinner follow the unwind's quiet removals.
-describe('C13 actual writer identity follows operation order', () => {
-  const clear = { op: 'clearMatchUpBye' as const, matchUpId: 'c', drawPosition: 1 };
-  const bye = { op: 'setMatchUpBye' as const, matchUpId: 'c' };
-  const release = {
-    op: 'setMatchUpDrawPositions' as const,
-    matchUpId: 'c',
-    drawPositions: [],
-    releasedDrawPosition: 2,
-    announcesContext: false as const,
-  };
-  const advance = {
-    op: 'setMatchUpDrawPositions' as const,
-    matchUpId: 'c',
-    drawPositions: [2],
-    advancesThroughBye: true as const,
-  };
-  function notice(ops: Parameters<typeof applyOwnedPlan>[0]['ops']) {
-    const matchUp = { matchUpId: 'c', drawPositions: [1, 2], matchUpStatus: 'BYE', roundNumber: 1, roundPosition: 1 };
-    const drawDefinition = {
-      drawId: 'd',
-      structures: [
-        {
-          structureId: 's',
-          stage: 'MAIN',
-          structureType: 'ITEM',
-          positionAssignments: [
-            { drawPosition: 1, bye: true, byeFromPropagation: true },
-            { drawPosition: 2, participantId: 'p' },
-          ],
-          matchUps: [matchUp],
-        },
-      ],
-    };
-    const event = { eventId: 'e', drawDefinitions: [drawDefinition] };
-    const tournamentRecord = { tournamentId: 't', events: [event] };
-    deleteNotices();
-    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => {} } });
-    try {
-      const result = applyOwnedPlan({
-        shape: 'direction',
-        ops,
-        args: { drawDefinition, tournamentRecord, event, matchUpsMap: { drawMatchUps: [matchUp] } } as any,
-      });
-      expect(result.success).toEqual(true);
-      const written = getNotices({ topic: MODIFY_MATCHUP });
-      expect(written).toHaveLength(1);
-      return written[0];
-    } finally {
-      deleteNotices();
-      setSubscriptions({ subscriptions: {} });
-    }
+it.each([
+  { subscribed: true, replay: false },
+  { subscribed: false, replay: false },
+  { subscribed: true, replay: true },
+])('attributes a propagated walkover to its tournament ($subscribed, $replay)', ({ subscribed, replay }) => {
+  if (replay) vi.spyOn(outcomeDecision, 'decideOutcomeV2').mockReturnValue({});
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8 }],
+    nonRandom: 4000,
+  });
+  const other = { tournamentId: 'untouched', tournamentName: 'Other tournament' };
+  tournamentEngine.setState([tournamentRecord, other]);
+  const tournamentId = tournamentRecord.tournamentId;
+  const { matchUps } = tournamentEngine.allTournamentMatchUps({ tournamentId });
+  const at = (roundNumber: number, roundPosition: number) =>
+    matchUps.find((m) => m.roundNumber === roundNumber && m.roundPosition === roundPosition)!;
+  const source = at(1, 1);
+  const opponent = at(1, 2);
+  const produced = at(2, 1);
+  const final = at(3, 1);
+  const { eventId, drawId, structureId } = source;
+  const params = { tournamentId, drawId };
+  expect(
+    tournamentEngine.setMatchUpStatus({ ...params, matchUpId: opponent.matchUpId, outcome: { winningSide: 1 } })
+      .success,
+  ).toBe(true);
+  const untouched = structuredClone(getTournamentRecords()[other.tournamentId]);
+
+  const modified: { matchUp: MatchUp }[] = [];
+  const draws: unknown[] = [];
+  const assignments: unknown[] = [];
+  const hydrated: { inContextMatchUp: HydratedMatchUp }[] = [];
+  if (subscribed)
+    setSubscriptions({
+      subscriptions: {
+        [MODIFY_MATCHUP]: (items) => modified.push(...items),
+        [MODIFY_DRAW_DEFINITION]: (items) => draws.push(...items),
+        [MODIFY_POSITION_ASSIGNMENTS]: (items) => assignments.push(...items),
+        [UPDATE_INCONTEXT_MATCHUP]: (items) => hydrated.push(...items),
+      },
+    });
+  const enter = () =>
+    tournamentEngine.setMatchUpStatus({
+      ...params,
+      matchUpId: source.matchUpId,
+      outcome: { matchUpStatus: DOUBLE_WALKOVER },
+    });
+  expect(enter().success).toBe(true);
+  expect(getTournamentRecords()[other.tournamentId]).toEqual(untouched);
+  if (subscribed) {
+    expect(modified.map((notice) => notice.matchUp.matchUpId)).toContain(final.matchUpId);
+    expect(draws).toHaveLength(1);
+    for (const notice of [...modified, ...draws, ...assignments, ...hydrated])
+      expect(notice).toMatchObject({ tournamentId, eventId, drawId, structureId });
+    expect(hydrated.map(({ inContextMatchUp }) => inContextMatchUp.matchUpId).sort()).toEqual(
+      [source.matchUpId, produced.matchUpId].sort(),
+    );
+    const awarded = hydrated.find(({ inContextMatchUp }) => inContextMatchUp.matchUpId === produced.matchUpId);
+    expect(awarded?.inContextMatchUp).toMatchObject({
+      matchUpStatus: WALKOVER,
+      sides: expect.arrayContaining([
+        expect.objectContaining({
+          participantId: expect.any(String),
+          participant: expect.objectContaining({ participantName: expect.any(String) }),
+        }),
+      ]),
+    });
+    hydrated.length = 0;
+    expect(enter().success).toBe(true);
+    expect(hydrated).toEqual([]);
   }
-  it('a restored BYE supersedes the withdrawal name and restores event and tournament', () => {
-    expect(notice([clear, bye])).toMatchObject({ context: 'setMatchUpStatusBye', eventId: 'e', tournamentId: 't' });
+});
+
+it('delivers the final result of named and recorded writes only when the result changes', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], nonRandom: 72 });
+  const event = tournamentRecord.events![0];
+  const drawDefinition = event.drawDefinitions![0];
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const matchUp = matchUpsMap.drawMatchUps[0];
+  const matchUpId = matchUp.matchUpId;
+  const args = {
+    tournamentRecord,
+    drawDefinition,
+    matchUpsMap,
+    request: { matchUpId, flags: { propagateRetirementAsExit: false } },
+  };
+  const identity = {
+    tournamentId: tournamentRecord.tournamentId,
+    eventId: event.eventId,
+    drawId: drawDefinition.drawId,
+    structureId: drawDefinition.structures![0].structureId,
+  };
+  const setResult: OutcomeOp = {
+    op: 'setMatchUpResult',
+    matchUpId,
+    matchUpStatus: WALKOVER,
+    winningSide: 1,
+    announcedAs: 'assignMatchUpDrawPosition',
+  };
+  const recorded: OutcomeOp = {
+    op: 'announceRecorded',
+    marks: { tournamentIds: ['*'], topics: [MODIFY_MATCHUP] },
+    notices: [
+      { topic: MODIFY_MATCHUP, key: matchUpId, fields: {} },
+      { topic: UPDATE_INCONTEXT_MATCHUP, key: matchUpId, fields: {}, deferred: { contextless: true } },
+    ],
+  };
+  const run = (ops: OutcomeOp[]) => {
+    deleteNotices();
+    cycleModifiedTournamentIds();
+    expect(applyOwnedPlan({ args, shape: 'direction', ops }).success).toBe(true);
+    return getPayloads({ topic: UPDATE_INCONTEXT_MATCHUP });
+  };
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => {}, [UPDATE_INCONTEXT_MATCHUP]: () => {} } });
+  const changed = run([setResult, setResult, recorded]);
+  expect(changed).toHaveLength(1);
+  expect(changed[0]).toMatchObject({ ...identity, inContextMatchUp: { matchUpId, winningSide: 1 } });
+  expect(getPayloads({ topic: MODIFY_MATCHUP })).toEqual([expect.objectContaining(identity)]);
+  expect(cycleModifiedTournamentIds()).toEqual(new Set([tournamentRecord.tournamentId]));
+  const flipped = { ...matchUp, winningSide: 2 };
+  const restored = { ...matchUp };
+  expect(
+    run([
+      { op: 'replaceMatchUp', matchUpId, matchUp: flipped },
+      { op: 'replaceMatchUp', matchUpId, matchUp: restored },
+      recorded,
+    ]),
+  ).toEqual([]);
+  expect(run([{ op: 'replaceMatchUp', matchUpId, matchUp: flipped }, recorded])).toEqual([
+    expect.objectContaining({ ...identity, inContextMatchUp: expect.objectContaining({ matchUpId, winningSide: 2 }) }),
+  ]);
+});
+
+it('routes a linked placement to the consolation structure receiving the loser', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8 }],
+    setState: true,
+    nonRandom: 11,
   });
-  it('a later withdrawal retains its position name and omits event and tournament', () => {
-    const actual = notice([bye, clear]);
-    expect(actual.context).toEqual('removeDrawPosition-1');
-    expect(actual.eventId).toBeUndefined();
-    expect(actual.tournamentId).toBeUndefined();
+  const event = tournamentRecord.events![0];
+  const draw = event.drawDefinitions![0];
+  const destination = draw.structures!.find((s) => s.stage === 'CONSOLATION')!;
+  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  const source = matchUps.find((m) => m.stage === 'MAIN' && m.roundNumber === 1)!;
+  const assignments: unknown[] = [];
+  setSubscriptions({ subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: (items) => assignments.push(...items) } });
+  expect(
+    tournamentEngine.setMatchUpStatus({ drawId: draw.drawId, matchUpId: source.matchUpId, outcome: { winningSide: 1 } })
+      .success,
+  ).toBe(true);
+  expect(assignments).toContainEqual(
+    expect.objectContaining({
+      structureId: destination.structureId,
+      eventId: event.eventId,
+      tournamentId: tournamentRecord.tournamentId,
+      drawId: draw.drawId,
+    }),
+  );
+});
+
+it('attributes a round-robin tally and result to the matchUp’s group', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: ROUND_ROBIN, drawSize: 8 }],
+    setState: true,
+    nonRandom: 19,
   });
-  it('a restored advancement names the tournament after a quiet release, without inventing an event', () => {
-    const actual = notice([release, advance]);
-    expect(actual.context).toEqual('advanceWinner');
-    expect(actual.tournamentId).toEqual('t');
-    expect(actual.eventId).toBeUndefined();
+  const source = tournamentEngine.allTournamentMatchUps().matchUps[0];
+  const notices: unknown[] = [];
+  setSubscriptions({
+    subscriptions: Object.fromEntries(
+      [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, UPDATE_INCONTEXT_MATCHUP].map((topic) => [
+        topic,
+        (items: unknown[]) => notices.push(...items),
+      ]),
+    ),
   });
-  it('a later quiet release still omits the tournament after an advancement', () => {
-    const actual = notice([advance, release]);
-    expect(actual.tournamentId).toBeUndefined();
-    expect(actual.eventId).toBeUndefined();
-  });
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId: source.drawId,
+      matchUpId: source.matchUpId,
+      outcome: { winningSide: 1 },
+    }).success,
+  ).toBe(true);
+  expect(notices).toHaveLength(3);
+  for (const notice of notices)
+    expect(notice).toMatchObject({
+      structureId: source.structureId,
+      tournamentId: tournamentRecord.tournamentId,
+      eventId: source.eventId,
+      drawId: source.drawId,
+    });
 });
