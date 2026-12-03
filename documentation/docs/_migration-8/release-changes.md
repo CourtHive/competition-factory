@@ -81,9 +81,9 @@ and earlier carry no tags at all.
     past the decided matchUp instead. Migrating the record's exit receipts does not change this. Clear the results
     recorded below the award, then enter the exit.
   - A walkover or default that 7.x carried past such a matchUp into its winner matchUp is withdrawn there when its
-    origin is re-entered as a played result, as in 7.x. If the carry's receipt is still keyed by side number, the write
-    is refused with `ERR_INVALID_VALUES` as unmigrated, like any write that would change a matchUp holding such a
-    receipt. A write with `force: true` does not read that receipt, so the carry stays as a recorded result.
+    origin is re-entered as a played result, as in 7.x (#6828). If the carry's receipt is still keyed by side number,
+    the write is refused with `ERR_INVALID_VALUES` as unmigrated, like any write that would change a matchUp holding
+    such a receipt. A write with `force: true` does not read that receipt, so the carry stays as a recorded result.
 
 <!-- part: options -->
 
