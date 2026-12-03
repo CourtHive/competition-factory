@@ -13,13 +13,20 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * A SEAT EMPTIED FURTHER ON LEAVES NO AWARD BEHIND (census A1 residue R3b, COMPASS 32/30 seed 20733408 under
  * `doubleExitPropagateBye: false`, the schedule of `aLoserWhoIsNobodyHoldsNoSeat`).
  *
- * `East|1|2`'s double walkover makes `South|1|2` a double walkover, whose produced walkover waits in `South|2|1` beside
- * the empty dp 2 and reserves it in `South|3|1`. `East|1|4`'s walkover sends its loser to `West|1|2`, who is carried
- * through `South|1|1`'s BYE into dp 2 and is awarded the produced walkover there. Clearing `East|1|4` takes them back,
- * and `removeOnwardLoserPlacements` empties dp 2 a link further on, but only `removeDirectedLoser`'s own seat was asked
- * whether its award stands: `South|2|1` kept `winningSide: 1` over nobody, and the release took dp 2 out of
- * `South|3|1`. "A produced exit awards no empty seat, on any path" (exit-propagation.md). The round trip now leaves the
- * draw that forward play reaches from the three standing results.
+ * A winner is set only where a seat is held. `East|1|5`'s and `East|1|8`'s walkovers send carriers into `West|1|3` and
+ * `West|1|4`, each PENDING for the loser of `East|1|6` / `East|1|7`; `East|1|2`'s double walkover leaves a produced
+ * walkover pending in `West|2|1`. Nothing reaches South. The probe, `East|1|4`'s walkover, sends its loser into
+ * `West|1|2`, pending for `East|1|3`'s loser; clearing it takes them back and leaves the draw the standing results reach.
+ *
+ * When `East|1|6` and `East|1|7` are played their losers arrive in West, each carried walkover is decided for the
+ * arrival, and the two carriers go on into `South|1|2` and converge: a double walkover, whose produced walkover waits
+ * pending in `South|2|1` beside the empty dp 2, and reserves dp 2 in `South|3|1` for its arrival, awarding nobody there.
+ * With `East|1|3`'s loser in `West|1|2`, the probe's carrier is beaten there at once and carried through
+ * `South|1|1`'s BYE into dp 2, carrying a walkover: it meets the produced walkover and the two converge. That probe is
+ * then not clearable — an origin whose carried walkover an arrival has won is not (exit-propagation.md, "A CLEAR of
+ * either exit's origin") — and the refusal leaves the draw unchanged. Before pending exits each carried walkover was
+ * awarded to the empty seat at once, and the probe's clear had to empty dp 2 a link further on without leaving
+ * `winningSide: 1` over nobody.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -46,6 +53,22 @@ const STANDING = [
   at('East|1|2', { matchUpStatus: DOUBLE_WALKOVER }),
 ];
 const PROBE = at('East|1|4', { matchUpStatus: WALKOVER, winningSide: 2 });
+// the losers the carried walkovers in `West|1|3` and `West|1|4` await, and the one the probe's carrier meets
+const ARRIVALS = [at('East|1|6', { winningSide: 1 }), at('East|1|7', { winningSide: 1 })];
+const OPPONENT = at('East|1|3', { winningSide: 1 });
+
+function pending(drawId: string, key: string, matchUpStatus = WALKOVER) {
+  const matchUp = find(drawId, key);
+  expect(matchUp.matchUpStatus, key).toEqual(matchUpStatus);
+  expect(matchUp.winningSide, key).toBeUndefined();
+  return matchUp;
+}
+
+function standing(drawId: string, extra: Step[] = []) {
+  setSubscriptions({});
+  expect(prepareDraw(CONFIG, drawId, POLICY_OFF)).toEqual(true);
+  for (const step of [...STANDING, ...extra]) enter(drawId, step);
+}
 
 function enter(drawId: string, step: Step) {
   const { matchUpId } = find(drawId, coordinate(step));
@@ -54,32 +77,61 @@ function enter(drawId: string, step: Step) {
   return matchUpId;
 }
 
-it('a loser carried into a produced exit and taken back leaves the exit pending and its reservation standing', () => {
-  setSubscriptions({});
-  const drawId = 'seat-emptied-further-on';
-  expect(prepareDraw(CONFIG, drawId, POLICY_OFF)).toEqual(true);
-  for (const step of STANDING) enter(drawId, step);
+it('a loser carried into a pending exit and taken back leaves the draw the standing results reach', () => {
+  const drawId = 'seat-emptied-pending';
+  standing(drawId);
   const forward = withoutCodes(projectDraw(getDrawDefinition(drawId)));
 
-  // the forward state: the produced walkover waits over the empty dp 2, which it has reserved in the next round
-  expect(find(drawId, 'South|2|1').matchUpStatus).toEqual(WALKOVER);
-  expect(find(drawId, 'South|2|1').winningSide).toBeUndefined();
-  expect(find(drawId, 'South|2|1').drawPositions.filter(Boolean)).toEqual([2]);
-  expect(find(drawId, 'South|3|1').drawPositions.filter(Boolean)).toEqual([2]);
+  // the forward state: every exit pending, nobody advanced, nothing in South
+  expect(pending(drawId, 'West|1|3').sides.map((side: any) => !!side.participantId)).toEqual([true, false]);
+  expect(pending(drawId, 'West|1|4').sides.map((side: any) => !!side.participantId)).toEqual([false, true]);
+  expect(pending(drawId, 'West|2|1').sides.some((side: any) => side.participantId)).toEqual(false);
+  expect(find(drawId, 'South|1|2').matchUpStatus).toEqual(TO_BE_PLAYED);
 
   const matchUpId = enter(drawId, PROBE);
-  // the probe's loser reaches dp 2 through the BYE and meets the produced walkover there
-  expect(find(drawId, 'South|2|1').sides[0].participantId).toBeDefined();
+  // the probe's loser waits in `West|1|2` for their opponent, and goes no further
+  const probed = pending(drawId, 'West|1|2');
+  expect(probed.sides[0].participantId).toBeUndefined();
+  expect(probed.sides[1].participantId).toBeDefined();
+  expect(find(drawId, 'South|2|1').sides.some((side: any) => side.participantId)).toEqual(false);
   const cleared = observeMutation({ propagateExitStatus: true, matchUpId, outcome: clearOutcome, drawId });
   expect(cleared.error).toBeUndefined();
-
-  const southTwo = find(drawId, 'South|2|1');
-  expect(southTwo.matchUpStatus).toEqual(WALKOVER);
-  expect(southTwo.winningSide).toBeUndefined();
-  expect(southTwo.sides[0].participantId).toBeUndefined();
-  const southThree = find(drawId, 'South|3|1');
-  expect(southThree.matchUpStatus).toEqual(TO_BE_PLAYED);
-  expect(southThree.drawPositions.filter(Boolean)).toEqual([2]);
-  // and the whole draw is the one the standing results reach
   expect(withoutCodes(projectDraw(getDrawDefinition(drawId)))).toEqual(forward);
+});
+
+it('the arrivals converge the carriers in South, and the produced walkover there reserves its seat ahead', () => {
+  const drawId = 'seat-emptied-reservation';
+  standing(drawId, ARRIVALS);
+  expect(find(drawId, 'West|1|3')).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(find(drawId, 'West|1|4')).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  expect(find(drawId, 'South|1|2').matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  // the produced walkover waits over the empty dp 2
+  const produced = pending(drawId, 'South|2|1');
+  expect(produced.sides.some((side: any) => side.participantId)).toEqual(false);
+  expect(produced.drawPositions.filter(Boolean)).toEqual([2]);
+  // and reserves the empty position one round on for the arrival it awaits, awarding nobody there
+  const ahead = find(drawId, 'South|3|1');
+  expect(ahead.drawPositions?.filter(Boolean)).toEqual([2]);
+  expect(ahead.sides.some((side: any) => side.participantId)).toEqual(false);
+  expect(ahead.winningSide).toBeUndefined();
+});
+
+it('the probe carried into the produced walkover converges with it, and its clear is refused', () => {
+  const drawId = 'seat-emptied-converged';
+  standing(drawId, [...ARRIVALS, OPPONENT]);
+  const matchUpId = enter(drawId, PROBE);
+  // the probe's carrier is beaten by the opponent already there, who advances; the carrier goes on into dp 2
+  const decided = find(drawId, 'West|1|2');
+  expect(decided).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  const carrier = decided.sides[1].participantId;
+  const southTwo = find(drawId, 'South|2|1');
+  expect(southTwo.matchUpStatus).toEqual(DOUBLE_WALKOVER);
+  expect(southTwo.winningSide).toBeUndefined();
+  expect(southTwo.sides.map((side: any) => side.participantId)).toContain(carrier);
+  pending(drawId, 'South|3|1');
+
+  const before = structuredClone(getDrawDefinition(drawId));
+  const cleared = observeMutation({ propagateExitStatus: true, matchUpId, outcome: clearOutcome, drawId });
+  expect(cleared.error).toBeDefined();
+  expect(getDrawDefinition(drawId)).toEqual(before);
 });

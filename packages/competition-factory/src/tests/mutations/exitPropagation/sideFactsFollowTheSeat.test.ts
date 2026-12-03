@@ -222,13 +222,19 @@ it('a reason code carried with the exit follows its carrier to the other side (t
   const carrier = find('Main|2|2').sides.find((side: any) => side.sideNumber === 1).participantId;
   const reasonSide = () => Number(Object.keys(find(fmlc.carriedTo).sideStatusCodes ?? {})[0]);
   const carrierSide = () => find(fmlc.carriedTo).sides.find((side: any) => side.participantId === carrier)?.sideNumber;
+  // pending: the carried default awaits its opponent, with no winner, the carrier alone on side 2
+  expect(find(fmlc.carriedTo).matchUpStatus).toEqual(DEFAULTED);
+  expect(find(fmlc.carriedTo).winningSide).toBeUndefined();
+  expect(carrierSide()).toEqual(2);
   // CONTROL: alone in the matchUp, the carrier and its reason share a side
   expect(reasonSide()).toEqual(carrierSide());
 
   expect(submit('Main|1|2', won(2)).success).toEqual(true);
   expect(submit('Main|2|1', exit(WALKOVER, 2)).success).toEqual(true);
-  // the second seat filled and moved the carrier; the reason moved with them
+  // the arrival filled the second seat and moved the carrier to side 1; the default is decided for the arrival
   expect(carrierSide()).toEqual(1);
+  expect(find(fmlc.carriedTo)).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 2 });
+  // the reason moved with the carrier
   expect(find(fmlc.carriedTo).sideStatusCodes).toEqual({ 1: 'DM' });
 });
 

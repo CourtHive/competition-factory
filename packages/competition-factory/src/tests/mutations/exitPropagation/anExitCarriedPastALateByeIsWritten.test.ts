@@ -13,8 +13,8 @@ import { FEED_IN_CHAMPIONSHIP, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/
  * The rule: *"a propagated exit encountering a BYE should be advanced. In both cases the BYE remains a BYE."*
  *
  * `Main|1|4`'s loser walked over and reaches `Consolation|1|2` carrying that exit. When the BYE is ALREADY in the other
- * seat, `progressExitStatus` carries her past it (RULE 1) and writes the walkover where she lands (RULE 2): whoever
- * arrives there wins it. When the BYE comes LATER — `Main|1|3` a double walkover entered after her — the BYE cascade
+ * seat, `progressExitStatus` carries her past it (RULE 1) and writes the walkover where she lands, pending until
+ * somebody arrives opposite her: whoever arrives there wins it. When the BYE comes LATER — `Main|1|3` a double walkover entered after her — the BYE cascade
  * moved her on and wrote nothing: `Consolation|2|2` held her as an ordinary participant, and `Main|2|1`'s loser arrived
  * to a match to be played against somebody who had withdrawn.
  *
@@ -96,7 +96,8 @@ it('the BYE later and the opponent already there: the walkover is theirs, and th
 
 /**
  * Census 20030075 (FEED_IN_CHAMPIONSHIP 8/5): the BYE a double default claims, met before or after the carrier, sends
- * the carry to the same place. The BYE-held matchUp keeps the carrier's entry when the BYE comes late, as it does
+ * the carry to the same place, where it waits PENDING (no winningSide) for `Main|2|2`'s loser, who takes the walkover
+ * and advances when they arrive. The BYE-held matchUp keeps the carrier's entry when the BYE comes late, as it does
  * wherever a carrier passes a BYE (`stampCarriedExitOnArrival` reads it); the relabel that withdraws the carry clears it
  * there too (`aRelabelWithdrawsACarryFromAByeHeldMatchUp`).
  */
@@ -121,12 +122,28 @@ it('census 20030075: the carry lands in the same place in either order', () => {
       });
       expect(result.error).toBeUndefined();
     }
-    return { byeHeld: state('Consolation|2|2'), onward: state('Consolation|3|1') };
+    return { byeHeld: state('Consolation|2|2'), onward: state('Consolation|3|1'), final: state('Consolation|4|1') };
   };
   const exit: [string, any] = ['Main|1|3', { matchUpStatus: WALKOVER, winningSide: 2 }];
   const claim: [string, any] = ['Main|2|1', { matchUpStatus: DOUBLE_DEFAULT }];
+  // the participant awaited opposite the carry: `Main|2|2`'s loser, through the `Consolation|2|1` BYE
+  const arrival: [string, any] = ['Main|2|2', { winningSide: 1 }];
 
+  // PENDING: the carry lands in `Consolation|3|1` opposite an empty seat, with no winningSide
   const byeFirst = run([claim, exit]);
-  expect(byeFirst.onward).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  const carrierId = byeFirst.byeHeld.participants[1];
+  expect(byeFirst.onward).toMatchObject({ matchUpStatus: WALKOVER, winningSide: undefined });
+  expect(byeFirst.onward.participants).toEqual([null, carrierId]);
+  expect(byeFirst.final.participants).toEqual([null, null]);
   expect(run([exit, claim])).toEqual(byeFirst);
+
+  // the awaited participant arrives: the walkover is decided for them and they advance, in either order
+  const arrived = run([claim, exit, arrival]);
+  const arrivalId = arrived.onward.participants[0];
+  expect(arrivalId).toBeTruthy();
+  expect(arrived.onward).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  expect(arrived.onward.participants).toEqual([arrivalId, carrierId]);
+  expect(arrived.final.participants).toContain(arrivalId);
+  expect(arrived.final.participants).not.toContain(carrierId);
+  expect(run([exit, claim, arrival])).toEqual(arrived);
 });

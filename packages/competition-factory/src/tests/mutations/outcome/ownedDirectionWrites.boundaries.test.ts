@@ -91,8 +91,11 @@ describe('under v2, a FIRST_MATCHUP reservation is v2s', () => {
 
 describe('under v2, an exit v2 does not plan is v1s, whole', () => {
   it('F9: a carry that would reach v1s bound is v1s, which refuses there; v2 never plans the bound', () => {
+    // East 1/2's loser already holds the West seat opposite, so the carried walkover is decided there at once and its
+    // carrier goes on to South: two levels. A carry onto an empty seat waits, pending, and goes no further
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: COMPASS },
+      setup: [{ target: R1(2, 'East'), outcome: won(1) }],
       steps: [{ target: R1(1, 'East'), outcome: walkover(1), params: CARRIED }],
     };
     const saved = SETTLE_PASS_LIMITS.exitLevels;
@@ -112,9 +115,11 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
   });
 
   it('F9 (S6 tail): a BYE passage costs v1 one iteration per BYE passed, so a carry within the levels can still reach the bound', () => {
-    // COMPASS 16/13: East 1/5's carry lands in West (one iteration), then passes two BYE-held matchUps in South (two more)
+    // COMPASS 16/13: East 1/5's carry lands in West (one iteration) opposite East 1/6's loser, who decides it, then
+    // passes two BYE-held matchUps in South (two more)
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, participantsCount: 13, drawType: COMPASS },
+      setup: [{ target: R1(6, 'East'), outcome: won(1) }],
       steps: [{ target: R1(5, 'East'), outcome: walkover(1), params: CARRIED }],
     };
     const saved = SETTLE_PASS_LIMITS.exitLevels;

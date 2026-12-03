@@ -1,9 +1,7 @@
 import { holdsReasons } from '../reasons';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
-import { TEAM } from '@Constants/matchUpTypes';
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
@@ -199,105 +197,6 @@ export function onwardFrom(
 }
 
 /**
- * C18: A STANDING AWARD THE ARRIVING LOSER TAKES. The matchUp the loser's link feeds already holds a carried single
- * exit awarded to the seat they are placed on: the carrier's WALKOVER or DEFAULTED came down the link first
- * (`progressExitStatus`), stands as the matchUp's status with `winningSide` naming the empty seat, and its provenance
- * sits on the carrier's side. v1's `assignDrawPosition` then treats the arrival as the award's winner
- * (`participantArrivesAtExit`): the matchUp is written back as it stands with its codes re-derived (`[]`) and announced
- * as the assignment, and the arriving position goes on into the next matchUp of the structure
- * (`advanceIntoWinnerMatchUp`), a clean arrival there (`onwardFrom`), or nowhere from the structure's last round.
- * Certified only for that exact shape: a single exit (never a double exit's produced one, which has no winner until
- * somebody arrives), the award on the arriving seat, exactly the carrier's provenance, scoreless, no codes stored, the
- * carrier present and no BYE beside, the loser carrying nothing, a plain winner's call (an unwind's arrival is
- * `unwoundArrivalOps`), and the position not yet standing onward. Anything else stays v1's (`cascade`).
- */
-export function standingAwardArrival(
-  view: OutcomeView,
-  loser?: DirectionPlan['loser'],
-):
-  | { entry: HydratedMatchUp; drawPosition: number; onward?: { matchUpId: string; drawPositions: number[] } }
-  | undefined {
-  const { targets, existing } = view;
-  const { loserMatchUpId, loserTargetDrawPosition: drawPosition, loserTargetSeat: seat } = targets;
-  if (!loser?.arrives || loser.exit || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn)
-    return undefined;
-  if (isDoubleExit(existing.matchUpStatus) || targets.loserLink?.linkCondition) return undefined;
-  const entry = indexed(view, loserMatchUpId);
-  if (!entry || !drawPosition || !seat?.free || seat.opponentBye || !seat.opponentHeld) return undefined;
-  if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
-  const side = sideOf(entry, drawPosition);
-  if (!side || entry.winningSide !== side) return undefined;
-  if (entry.score?.scoreStringSide1 || holdsReasons(entry)) return undefined;
-  const provenance = entry.sideExitProvenance ?? {};
-  const carrier = provenance[(3 - side) as 1 | 2];
-  if (Object.keys(provenance).length !== 1 || carrier?.matchUpStatus !== entry.matchUpStatus) return undefined;
-  if (isDoubleExit(carrier.previousMatchUpStatus)) return undefined;
-  if (positionsOf(entry).length !== 2 || !positionsOf(entry).includes(drawPosition)) return undefined;
-  if (!entry.winnerMatchUpId) return { entry, drawPosition };
-  const next = indexed(view, entry.winnerMatchUpId);
-  if (!next || positionsOf(next).some((position) => positionsOf(entry).includes(position))) return undefined;
-  const onward = onwardFrom(view, entry, drawPosition);
-  return onward ? { entry, drawPosition, onward } : undefined;
-}
-
-/**
- * C20: A STANDING AWARD THE ARRIVING WINNER TAKES, the winner's twin of C18. The winner's next matchUp already holds a
- * carried single exit awarded to the seat their position takes: the carrier's WALKOVER or DEFAULTED came down from the
- * paired feeder first (`progressExitStatus`), stands as the matchUp's status with `winningSide` naming the empty seat,
- * and its provenance sits on the carrier's side. v1's `assignMatchUpDrawPosition` adds the position
- * (`applyPositionToMatchUp`, `participantArrivesAtExit`): the award stands, its codes re-derived (`[]`, none stored), the
- * matchUp announced as the assignment, and the position goes on into the next matchUp (`advanceIntoWinnerMatchUp`), a
- * clean arrival there (`onwardFrom`), or nowhere from the structure's last round. Certified only for that exact shape: a
- * plain winner's call (no result standing, no double exit), the next matchUp in the structure holding the carrier's
- * position alone, the award on the side the winner's position takes and the carrier keeping theirs (no side facts
- * re-keyed), no provenance or exactly the carrier's, not a double exit's produced one, scoreless, no codes, no BYE, no TEAM, and
- * a carried award linking no loser on (`propagateUnfillableLoserBye` places a BYE there). Anything else stays v1's
- * (`cascade`).
- */
-export function standingWinnerAward(
-  view: OutcomeView,
-  write: MatchUpWrite,
-):
-  | {
-      entry: HydratedMatchUp;
-      drawPosition: number;
-      drawPositions: number[];
-      onward?: { matchUpId: string; drawPositions: number[] };
-    }
-  | undefined {
-  const { targets, existing } = view;
-  if (existing.winningSide || isDoubleExit(existing.matchUpStatus) || !write.winningSide) return undefined;
-  const drawPosition = sideDrawPosition(view, write.winningSide as 1 | 2);
-  const entry = indexed(view, targets.winnerMatchUpId);
-  if (!entry || !drawPosition || entry.structureId !== targets.source.structureId) return undefined;
-  if (entry.collectionId || entry.matchUpType === TEAM) return undefined;
-  if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
-  if (!entry.winningSide || entry.score?.scoreStringSide1 || holdsReasons(entry)) return undefined;
-  if (entry.sides?.some((side) => side.bye)) return undefined;
-  const held = positionsOf(entry);
-  if (held.length !== 1 || held.includes(drawPosition)) return undefined;
-  const drawPositions = [...held, drawPosition].sort((a, b) => a - b);
-  // two positions are sided by their order: the award's side is the winner's, and the carrier's side does not move
-  const winnerSide = getDrawPositionSideNumber({ matchUp: { drawPositions }, drawPosition }) ?? 0;
-  const carrierSide = 3 - winnerSide;
-  if (entry.winningSide !== winnerSide || sideOf(entry, held[0]) !== carrierSide) return undefined;
-  const provenance = entry.sideExitProvenance ?? {};
-  const carrier = provenance[carrierSide as 1 | 2];
-  // the exit entered there directly records none; carried in, exactly the carrier's (`holdsStandingExit` reads the award)
-  const recorded = Object.keys(provenance).length;
-  if (recorded > 1 || (recorded && carrier?.matchUpStatus !== entry.matchUpStatus)) return undefined;
-  if (isDoubleExit(carrier?.previousMatchUpStatus)) return undefined;
-  // a carried award's loser is nobody: v1 gives a loser seat the award links on a BYE (`propagateUnfillableLoserBye`),
-  // not planned here. An award entered directly has a real loser, and v1 writes nothing over the link
-  if (recorded && entry.loserMatchUpId) return undefined;
-  if (!entry.winnerMatchUpId) return { entry, drawPosition, drawPositions };
-  const next = indexed(view, entry.winnerMatchUpId);
-  if (!next || positionsOf(next).some((position) => drawPositions.includes(position))) return undefined;
-  const onward = onwardFrom(view, entry, drawPosition);
-  return onward ? { entry, drawPosition, drawPositions, onward } : undefined;
-}
-
-/**
  * C29: a loser fed across a link onto the seat a double exit's produced exit stands pending beside (C19's award, on the
  * loser's link). v1's `assignDrawPosition` awards the held exit to the arrival (`applyPositionToMatchUp`) and the
  * position goes on (`advanceIntoWinnerMatchUp`). Only the free seat with nobody opposite, exactly one double-exit
@@ -351,7 +250,7 @@ export function producedLoserArrival(
  * opposite (`doubleExitPropagateBye` off). The award has already sent the seat's position on, so v1's
  * `assignDrawPosition` only places the arrival: the matchUp's positions written back as they stand, its codes re-derived
  * and announced as the assignment (`applyPositionToMatchUp`), and the next matchUp, which already holds the position,
- * announced the same way (`advanceIntoWinnerMatchUp`). C18's award, with the produced exit as its carrier. Only that
+ * announced the same way (`advanceIntoWinnerMatchUp`). A standing award, with the produced exit as its carrier. Only that
  * exact shape: a plain loser's call (no exit carried, no double exit, no link condition, no TEAM), the free seat with
  * nobody opposite and no BYE, both positions present, the award on the arrival's side, exactly one double-exit
  * provenance on the other side, scoreless, no codes, and the next matchUp still to be played, holding the position, with

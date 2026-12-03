@@ -8,10 +8,12 @@ import { expect, it } from 'vitest';
  * A CARRIER'S ONWARD MATCHUP IS CHANGED ONLY AT THE CARRY'S ORIGIN, AND THIS IS WHY FIX B'S SKIP IS SAFE (census A1
  * wave 5; COMPASS 32/27 seed 21155795, the carrier of `aCarrierPastAByeIsReleasedWhenItsExitConverges`).
  *
- * `East|1|15`'s walkover sends its loser past `West|1|8`'s BYE into `West|2|4`, which their carried exit decides for the
- * empty seat. They go on as its loser into `Southwest|1|2`, past the BYE that `West|2|3` sends there, and into
- * `Southwest|2|1`. A participant arrives opposite them there by played results, and the carried walkover decides the
- * matchUp for that arrival.
+ * `East|1|15`'s walkover sends its loser past `West|1|8`'s BYE into `West|2|4`, where the seat opposite awaits the winner
+ * of `West|1|7`, itself a pending carried default waiting on `East|1|13`'s loser. So the carried walkover is PENDING in
+ * `West|2|4`: matchUpStatus but no winningSide, and the carrier goes no further. When `East|1|13` is played its loser
+ * arrives in `West|1|7`, wins it and goes on into `West|2|4`, which is decided for them; the carrier goes on over the
+ * loser link into `Southwest|1|2`, past the BYE that `West|2|3` sends there, and into `Southwest|2|1`. A participant has
+ * arrived opposite them there by played results, and the carried walkover decides the matchUp for that arrival.
  *
  * Nobody can then record a result of the carrier's in that onward matchUp: a played score, a director's DEFAULTED and a
  * director's WALKOVER are each refused `CANNOT_CHANGE_OUTCOME` (a carried exit is corrected at its origin), and the draw
@@ -44,6 +46,8 @@ const SCHEDULE = [
   { at: 'West|2|2', outcome: { winningSide: 1 } },
   { at: 'Southwest|1|1', outcome: { winningSide: 1 } },
 ];
+// the arrival the carried walkover in `West|2|4` awaits: `East|1|13`'s loser wins `West|1|7`'s carried default
+const ARRIVAL = { at: 'East|1|13', outcome: { winningSide: 1 } };
 
 const find = (drawId: string, at: string) => getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === at);
 
@@ -56,12 +60,23 @@ function enter(drawId: string, at: string, outcome: any) {
   });
 }
 
-/** the carrier stands past the BYE in the onward matchUp, which their carried walkover decided for the arrival */
+/** the carrier waits pending, then stands past the BYE in the onward matchUp, which their carried walkover decided for the arrival */
 function carrierPastTheBye(drawId: string) {
   setSubscriptions({});
   expect(prepareDraw(CONFIG, drawId)).toEqual(true);
   for (const { at, outcome } of SCHEDULE) expect(enter(drawId, at, outcome).error).toBeUndefined();
   const carrier = find(drawId, 'West|2|4').sides[1].participantId;
+  // the pending state: the carried walkover awaits its opponent in `West|2|4`, and the carrier goes no further
+  const pending = find(drawId, 'West|2|4');
+  expect(pending.matchUpStatus).toEqual('WALKOVER');
+  expect(pending.winningSide).toBeUndefined();
+  expect(pending.sides[0].participantId).toBeUndefined();
+  expect(find(drawId, ONWARD).sides.map((side: any) => side.participantId)).not.toContain(carrier);
+  // the arrival: `West|2|4` is decided for them, and the carrier goes on into the onward matchUp
+  expect(enter(drawId, ARRIVAL.at, ARRIVAL.outcome).error).toBeUndefined();
+  const decided = find(drawId, 'West|2|4');
+  expect(decided).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1 });
+  expect(decided.sides[0].participantId).toEqual(find(drawId, 'West|1|7').sides[0].participantId);
   const onward = find(drawId, ONWARD);
   expect(find(drawId, 'Southwest|1|2')).toMatchObject({ matchUpStatus: 'BYE' });
   expect(onward.sides.map((side: any) => side.participantId)[1]).toEqual(carrier);

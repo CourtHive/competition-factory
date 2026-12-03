@@ -9,20 +9,20 @@ import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConst
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
- * **An exit awarded to the vacant side feeds its lone occupant on, whichever side that occupant is on.**
+ * **An exit recorded against the vacant side waits for its arrival, then feeds its lone occupant on, whichever side
+ * that occupant is on.**
  *
- * Census seed 9000522 (COMPASS 16/11), shrunk to ONE step: `East|2|3` holds a lone occupant on side 2,
- * advanced there by a first-round BYE, while side 1 waits on an unplayed `East|1|5`. A WALKOVER awarded to
- * side 1 must send the occupant, its loser, to North. It did not: the draw reported DROPPED_PROGRESSION.
+ * Census seed 9000522 (COMPASS 16/11): `East|2|3` holds a lone occupant on side 2, advanced there by a first-round BYE,
+ * while side 1 waits on an unplayed `East|1|5`. A WALKOVER or DEFAULTED recorded there names the occupant as the one
+ * who exited, but the side that would win it is empty, so the matchUp stays pending: its status is the exit, it has no
+ * winningSide, and the occupant is not sent to North yet. When the feeder is played, its winner arrives on the vacant
+ * side, wins the matchUp, and the occupant goes on to North as its loser.
  *
- * `processDrawPositionDirecting` read the loser's position as `drawPositions[1 - (winningSide - 1)]`. With
- * one position present the array is compacted, so index 0 is the occupant whatever side they are on — the
- * occupant was read as the WINNER's position and the loser's came back `undefined`. With the occupant on
- * side 1 the same index happened to be right, which is why only half of these cells ever failed.
- * `removeDirectedParticipants` read it the same way, so clearing the exit is asserted too.
- *
- * Every second-round East matchUp with ONE occupant is played, at both exit statuses — the cells where
- * the occupant sits on side 1 pass on the unfixed tree and are here as the control.
+ * The loser's position is read by side, not by array index: with one position present the array is compacted, so
+ * index 0 is the occupant whatever side they are on (`processDrawPositionDirecting`, `removeDirectedParticipants`).
+ * Every second-round East matchUp with ONE occupant is played, at both exit statuses, so occupants on side 1 and on
+ * side 2 are both covered. Clearing the pending exit, and clearing the arrival's feeder after it resolves, are asserted
+ * too.
  */
 const drawId = 'vacant-winner';
 const generate = () => {
@@ -66,7 +66,7 @@ it('the census draw holds lone occupants on BOTH sides of the second round', () 
 });
 
 it.each(CELLS)(
-  'East|2|$roundPosition, occupant on side $occupiedSide: $matchUpStatus to the vacant side feeds them to North',
+  'East|2|$roundPosition, occupant on side $occupiedSide: $matchUpStatus to the vacant side waits, then feeds them to North',
   ({ roundPosition, occupiedSide, matchUpStatus }) => {
     generate();
     const target = getMatchUps().find(
@@ -74,23 +74,55 @@ it.each(CELLS)(
     );
     const occupantId = target.sides.find((side: any) => side.sideNumber === occupiedSide).participantId;
 
-    let result: any = tournamentEngine.setMatchUpStatus({
-      outcome: { matchUpStatus, winningSide: 3 - occupiedSide },
-      matchUpId: target.matchUpId,
-      propagateExitStatus: true,
-      drawId,
-    });
+    const vacantSide = 3 - occupiedSide;
+    const record = () =>
+      tournamentEngine.setMatchUpStatus({
+        outcome: { matchUpStatus, winningSide: vacantSide },
+        matchUpId: target.matchUpId,
+        propagateExitStatus: true,
+        drawId,
+      });
+    const current = () => getMatchUps().find((m: any) => m.matchUpId === target.matchUpId);
+
+    // pending: the exit stands, nobody has won it, and the occupant stays until somebody arrives
+    let result: any = record();
     expect(result.success).toEqual(true);
-    expect(north()).toContain(occupantId);
+    expect(current().matchUpStatus).toEqual(matchUpStatus);
+    expect(current().winningSide).toBeUndefined();
+    expect(north()).not.toContain(occupantId);
     expect(inconsistencies()).toEqual([]);
 
+    // cleared while pending: nothing was sent, so nothing comes back
     result = tournamentEngine.setMatchUpStatus({
       outcome: { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
       matchUpId: target.matchUpId,
       drawId,
     });
     expect(result.success).toEqual(true);
+    expect(current().matchUpStatus).toEqual(TO_BE_PLAYED);
     expect(north()).not.toContain(occupantId);
+    expect(inconsistencies()).toEqual([]);
+
+    // recorded again, then the vacant side's feeder is played: its winner arrives, wins, and the occupant goes on
+    expect(record().success).toEqual(true);
+    const feeder = getMatchUps().find(
+      (m: any) =>
+        m.winnerMatchUpId === target.matchUpId && !m.sides.some((side: any) => side.participantId === occupantId),
+    );
+    result = tournamentEngine.setMatchUpStatus({
+      outcome: { winningSide: 1 },
+      matchUpId: feeder.matchUpId,
+      drawId,
+    });
+    expect(result.success).toEqual(true);
+    const arrivalId = getMatchUps()
+      .find((m: any) => m.matchUpId === feeder.matchUpId)
+      .sides.find((side: any) => side.sideNumber === 1).participantId;
+    const resolved = current();
+    expect(resolved.matchUpStatus).toEqual(matchUpStatus);
+    expect(resolved.winningSide).toEqual(vacantSide);
+    expect(resolved.sides.find((side: any) => side.sideNumber === vacantSide).participantId).toEqual(arrivalId);
+    expect(north()).toContain(occupantId);
     expect(inconsistencies()).toEqual([]);
   },
 );

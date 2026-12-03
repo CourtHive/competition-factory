@@ -1,5 +1,8 @@
+import { withdrawPendingCarrier } from '@Mutate/matchUps/drawPositions/withdrawPendingCarrier';
 import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { removeDirectedLoser } from '@Mutate/matchUps/drawPositions/removeDirectedLoser';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
@@ -66,7 +69,7 @@ type Reading = {
  *  1. A decided matchUp's winner stands in its next matchUp in the same structure. A participant goes on by
  *     `directWinner`. An empty seat goes on only as a double exit's same-structure advancement sends it
  *     (`doubleExitAdvancement`'s `advanceFromTarget`), which `directParticipants`' `winnerSlotEmpty` never does: "an
- *     award to an empty seat advances nobody". So all three of these hold: nobody stands on the losing side (the exit
+ *     exit to an empty side advances nobody". So all three of these hold: nobody stands on the losing side (the exit
  *     there was produced, not carried); that exit's origin feeds this matchUp directly over its winner or loser link,
  *     not relayed past a BYE (`relayedPastBye`); and the seat is structural, never an earlier round's advancement.
  *     Measured without the last two: the empty seat of a relayed exit was advanced where no entry order puts it.
@@ -82,6 +85,12 @@ type Reading = {
  *     double-exit branch), has advanced that seat as the reservation for the arrival it awaits (`advanceDrawPosition`).
  *     Never through a relayed exit: a reservation made past a BYE is the BYE's, and is released with it ("a pending
  *     exit's reservation goes with it"). Cases 16, 19, 23, 30 (R1c).
+ *  4. A pending single exit sends nobody over its loser link: a carrier it sent there while it was decided comes back
+ *     (`withdrawPendingCarrier`). A carried single exit that is pending with its carrier present moves nothing until its
+ *     empty seat is held. Whichever writer took the award back (a winner's position released by a correction further
+ *     up, an award to a seat that emptied), the carrier left standing in the loser target played on from a matchUp with
+ *     no result (census COMPASS 16/13 21028590 policy off: re-scoring `East|1|5` took `West|2|2`'s winner out, and its
+ *     carrier stayed in `Southwest|1|1`).
  *
  * The questions are asked in one walk of the draw and the first owed answer is acted on; the draw is then read again,
  * since an advance can owe another one a round on. Each question about a matchUp and a position acts at most once in a
@@ -167,7 +176,10 @@ function findOwed(
   for (const matchUp of inContextDrawMatchUps) {
     if (matchUp.collectionId || matchUp.matchUpType === TEAM || !matchUp.sides) continue;
     const owed =
-      owedWinnerAdvance(reading, matchUp) ?? owedReservation(reading, matchUp) ?? owedLoser(reading, matchUp);
+      owedWinnerAdvance(reading, matchUp) ??
+      owedReservation(reading, matchUp) ??
+      owedLoser(reading, matchUp) ??
+      owedCarrierReturn(reading, matchUp);
     if (owed) return owed;
   }
   return undefined;
@@ -320,10 +332,13 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
   );
   if (!seatAvailable) return undefined;
 
+  // a carried exit that waited pending for this arrival goes on whatever this call's flag says
+  const propagateExitStatus =
+    reading.propagateExitStatus || (isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp));
   const act = () => {
     const directed = directLoser({
       loserMatchUpDrawPositionIndex: targets.targetMatchUps?.loserMatchUpDrawPositionIndex,
-      propagateExitStatus: reading.propagateExitStatus,
+      propagateExitStatus,
       tournamentRecord: reading.tournamentRecord,
       sourceMatchUpStatus: matchUp.matchUpStatus,
       sourceWinningSide: matchUp.winningSide,
@@ -349,11 +364,44 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
         sourceMatchUpId: matchUp.matchUpId,
         loserParticipantId,
       },
-      propagateExitStatus: reading.propagateExitStatus,
+      propagateExitStatus,
       tournamentRecord: reading.tournamentRecord,
       drawDefinition,
       event: reading.event,
     });
+  };
+  return { key, matchUpId: matchUp.matchUpId, act };
+}
+
+/** question 4: a pending single exit's carrier does not stand in the structure its loser link targets */
+function owedCarrierReturn(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined {
+  if (matchUp.winningSide || !isExit(matchUp.matchUpStatus)) return undefined;
+  if (!reading.loserRounds.has(`${matchUp.structureId}|${matchUp.roundNumber}`)) return undefined;
+  const carriers = (matchUp.sides ?? []).filter((side) => side?.participantId);
+  if (carriers.length !== 1) return undefined;
+  const carrierId = carriers[0].participantId;
+  const key = `carrier:${matchUp.matchUpId}:${carrierId}`;
+  if (reading.done.has(key)) return undefined;
+
+  const { inContextDrawMatchUps, drawDefinition } = reading;
+  const targets = positionTargets({ matchUpId: matchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
+  const loserTargetLink = targets.targetLinks?.loserTargetLink;
+  if (!targets.targetMatchUps?.loserMatchUp || !loserTargetLink) return undefined;
+  const targetAssignments = reading.assignmentsOf(loserTargetLink.target.structureId);
+  if (!targetAssignments.some((assignment) => assignment.participantId === carrierId)) return undefined;
+
+  const stored = reading.matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+  if (!stored) return undefined;
+  const act = () => {
+    withdrawPendingCarrier({
+      removeLoser: removeDirectedLoser,
+      tournamentRecord: reading.tournamentRecord,
+      matchUpsMap: reading.matchUpsMap,
+      event: reading.event,
+      matchUp: stored,
+      drawDefinition,
+    });
+    return undefined;
   };
   return { key, matchUpId: matchUp.matchUpId, act };
 }

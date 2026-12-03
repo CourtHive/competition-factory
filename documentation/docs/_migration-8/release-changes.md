@@ -61,6 +61,20 @@ and earlier carry no tags at all.
     [e2bed4d011](https://github.com/CourtHive/competition-factory/pull/6790/commits/e2bed4d011df42e48c587cd2b47f4b94e3047ece)
 - **A policy can require every MAIN position to be assigned before scoring; the default does not.** (#6717) `requireAllPositionsAssigned` set under `scoring.stage[stage].stageSequence[n]` was never read in 7.x and now is: under a policy that sets it `true` for MAIN stage sequence 1, as the catalogue's `POLICY_SCORING_USTA` does, a MAIN matchUp is not `readyToScore` and `matchUpActions` does not offer `SCORE`, `EXIT` or `CLEAR_SCORE` for it until every position holds a participant, a BYE or a qualifier. `POLICY_SCORING_DEFAULT` now sets that flag `false`, so a draw still being positioned can be scored by default, as in 7.x. The top-level `requireAllPositionsAssigned` is unchanged.
 - **A swap or hand placement that would contradict the draw is refused** with `CONTRADICTORY_POSITION_ACTION`. `context.mustClear` names what to clear first, and `context.reservedFor` names the matchUps a seat is still owed to. See [Contradictory position swaps](#contradictory-position-swaps) and [Seats a pending result still owes](#seats-a-pending-result-still-owes).
+- **An exit to an empty side waits for the opponent.** (#PR_NUMBER) A WALKOVER or DEFAULTED carried into a consolation
+  matchUp, produced there by a double exit, or recorded by a director while the other side is still empty no longer
+  decides the matchUp. It is stored with its `matchUpStatus` and its `sideExitProvenance` but no `winningSide`, and
+  no participant advances from it. When a participant arrives on the empty side, the matchUp is decided for them, they advance,
+  and the exiting participant goes on over the loser link carrying the exit. If that participant brings an exit of
+  their own, the two exits converge into a double exit. In 7.x the empty side was awarded the matchUp at once and the
+  carrier was sent on immediately.
+  - A consumer that read `winningSide` to show who won such a matchUp sees none until the opponent arrives; the
+    exiting side is the one whose `sideExitProvenance` entry records the exit (or, for a director's exit, the side
+    that holds a participant).
+  - A director's exit to an empty side no longer sends the exiting participant over the loser link; they go when the
+    opponent arrives.
+  - `getDrawInconsistencies` reports `WINNING_SIDE_WITHOUT_PARTICIPANT` for an exit too: a stored record written by
+    7.x with an exit awarded to an empty side is reported until the exit is cleared and entered again.
 
 <!-- part: options -->
 

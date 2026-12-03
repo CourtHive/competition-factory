@@ -134,7 +134,7 @@ export type OutcomeView = {
   participants: {
     required: boolean;
     count: number;
-    /** an exit with one participant may be awarded to the empty side (§ 2.1) */
+    /** an exit with one participant may be recorded against the empty side, pending its arrival (§ 2.1) */
     exitAwardable: boolean;
     requireForScoring: boolean;
   };

@@ -13,16 +13,18 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * A CARRY PAST A BYE IN A STRUCTURE'S LAST ROUND SURVIVES THE BYE'S WITHDRAWAL.
  *
  * The ninth at-scale run's only stall, census seed 20318646 (COMPASS 8/8, `propagateExitStatus`, every arm), shrunk to
- * nine steps. Zoe defaults out of `East|1|3` and carries it into `West|1|2`, then on as its loser into `South|1|1` —
- * the South FINAL — where a BYE already stands (placed by `East|1|1`'s double walkover). RULE 1 carries an exit past a
- * BYE to wherever the carrier lands, but a final has nowhere further, and nothing was written. When `East|1|1` was
- * re-scored the BYE went, and Zoe stood in `South|1|1` as an ordinary participant: it was played, which made
- * `West|1|2`'s downstream active, so the double walkover `East|1|4`'s walkover brought there was refused AFTER the
- * direction had written, its winner never advanced, and `West|2|1` stalled.
+ * nine steps. Zoe defaults out of `East|1|3` and carries it into `West|1|2`. Nobody holds `West|1|2`'s other seat until
+ * `East|1|4` is played, so the default waits there: DEFAULTED with no winningSide, and Zoe goes no further. When
+ * `East|1|4`'s loser arrives, `West|1|2` is decided for them and Zoe goes on as its loser into `South|1|1`, the South
+ * FINAL, where a BYE stands (placed by `East|1|1`'s double walkover). RULE 1 carries an exit past a BYE to wherever the
+ * carrier lands, but a final has nowhere further, so the carry is recorded beside the BYE.
  *
- * The carry is now recorded beside the BYE, so its withdrawal re-derives `South|1|1` to the default Zoe holds — the
- * same state the other order reaches (Zoe seated first, the BYE arriving after), which already kept it. Falsified
- * before the change: `South|1|1` TO_BE_PLAYED with no entry; the seed refused `East|1|4` after mutating and stalled.
+ * Re-scoring `East|1|1` withdraws the BYE, and `South|1|1` re-derives to the default Zoe holds. The seat that would win
+ * it is empty until `West|1|1`'s loser arrives, so it is pending; the arrival wins it. Both orders (the BYE first, or
+ * Zoe seated first and the BYE arriving after) reach the same state. Before the carry was recorded, the withdrawal left
+ * Zoe in `South|1|1` as an ordinary participant: it was played, which made `West|1|2`'s downstream active, so the
+ * double walkover `East|1|4`'s walkover brought there was refused AFTER the direction had written, and `West|2|1`
+ * stalled.
  */
 const key = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 const CONFIG = { drawType: COMPASS, propagateExitStatus: true, participantsCount: 8, seed: 20318646, drawSize: 8 };
@@ -56,17 +58,50 @@ describe('a carry past a BYE in a structure final survives the BYE', () => {
     ['East|1|3', { matchUpStatus: DEFAULTED, winningSide: 1 }],
   ];
 
-  it.each([
-    ['the BYE stands first', [['East|1|1', { matchUpStatus: DOUBLE_WALKOVER }], ...zoeCarriesIntoSouth]],
-    ['Zoe is seated first', [...zoeCarriesIntoSouth, ['East|1|1', { matchUpStatus: DOUBLE_WALKOVER }]]],
-  ])('%s: withdrawing the BYE leaves South|1|1 DEFAULTED by the exit Zoe carries', (_, steps: any) => {
-    const { at } = play(`final-bye-${steps[0][0]}`, [...steps, ['East|1|1', { winningSide: 1 }]]);
+  const arrival: [string, any] = ['East|1|4', { winningSide: 1 }];
+  const bye: [string, any] = ['East|1|1', { matchUpStatus: DOUBLE_WALKOVER }];
+
+  it('the default Zoe carries into West|1|2 waits there until East|1|4 is played', () => {
+    const { at } = play('final-bye-pending', [bye, ...zoeCarriesIntoSouth]);
+    const west = at('West|1|2');
+    expect(west.matchUpStatus).toEqual(DEFAULTED);
+    expect(west.winningSide).toBeUndefined();
     const south = at('South|1|1');
-    expect(south.matchUpStatus).toEqual(DEFAULTED);
-    const zoe = south.sides.find((side: any) => side.participant?.participantName === 'Zoe Runciter');
+    expect(south.sides.some((side: any) => side.participant?.participantName === 'Zoe Runciter')).toEqual(false);
+  });
+
+  it.each([
+    ['the BYE stands first', [bye, ...zoeCarriesIntoSouth, arrival]],
+    ['Zoe is seated first', [...zoeCarriesIntoSouth, arrival, bye]],
+  ])('%s: withdrawing the BYE leaves South|1|1 DEFAULTED by the exit Zoe carries', (_, steps: any) => {
+    const drawId = `final-bye-${steps[0][0]}`;
+    // the arrival in West|1|2 wins it, and Zoe goes on beside the BYE carrying her default
+    let { at } = play(drawId, steps);
+    expect(at('West|1|2').winningSide).toEqual(2);
+    let south = at('South|1|1');
+    let zoe = south.sides.find((side: any) => side.participant?.participantName === 'Zoe Runciter');
     expect(zoe).toBeDefined();
-    // the side without the exit wins, still empty: West|1|1's loser takes it on arrival
+    expect(south.sideExitProvenance[zoe.sideNumber].matchUpStatus).toEqual(DEFAULTED);
+
+    // pending: the BYE is withdrawn, and the side without the exit is empty until West|1|1's loser arrives
+    ({ at } = play(drawId, [...steps, ['East|1|1', { winningSide: 1 }]]));
+    south = at('South|1|1');
+    expect(south.matchUpStatus).toEqual(DEFAULTED);
+    zoe = south.sides.find((side: any) => side.participant?.participantName === 'Zoe Runciter');
+    expect(zoe).toBeDefined();
+    expect(south.winningSide).toBeUndefined();
+    expect(south.sides.find((side: any) => side.sideNumber !== zoe.sideNumber).participant).toBeUndefined();
+    expect(south.sideExitProvenance[zoe.sideNumber].matchUpStatus).toEqual(DEFAULTED);
+
+    // resolved: West|1|1's loser arrives on the empty side and wins the default
+    ({ at } = play(drawId, [...steps, ['East|1|1', { winningSide: 1 }], ['West|1|1', { winningSide: 1 }]]));
+    const westLoser = at('West|1|1').sides.find((side: any) => side.sideNumber === 2).participant.participantName;
+    south = at('South|1|1');
+    expect(south.matchUpStatus).toEqual(DEFAULTED);
     expect(south.winningSide).toEqual(3 - zoe.sideNumber);
+    expect(south.sides.find((side: any) => side.sideNumber === south.winningSide).participant.participantName).toEqual(
+      westLoser,
+    );
     expect(south.sideExitProvenance[zoe.sideNumber].matchUpStatus).toEqual(DEFAULTED);
   });
 
@@ -76,7 +111,8 @@ describe('a carry past a BYE in a structure final survives the BYE', () => {
       ...zoeCarriesIntoSouth,
       ['East|1|1', { winningSide: 1 }],
       ['West|1|1', { winningSide: 2 }],
-      // South|1|1 is decided by the carried default: a played result there is refused, and writes nothing
+      // South|1|1 holds only West|1|1's loser while Zoe's default waits in West|1|2: a played result there is refused,
+      // and writes nothing
       ['South|1|1', { matchUpStatus: 'RETIRED', winningSide: 1, score: { sets: [{ side1Score: 6, side2Score: 3 }] } }],
       ['East|2|1', { winningSide: 1 }],
       ['East|1|4', { matchUpStatus: WALKOVER, winningSide: 2 }],

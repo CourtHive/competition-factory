@@ -27,7 +27,7 @@
       "calls": 270,
       "hydrations": {
         "total": 409,
-        "worst": 6
+        "worst": 8
       },
       "getMatchUpsMap": {
         "total": 1820,
@@ -42,7 +42,7 @@
       },
       "getMatchUpsMap": {
         "total": 1833,
-        "worst": 12
+        "worst": 13
       }
     },
     "deep BYE: the route": {
@@ -71,7 +71,7 @@
       "calls": 395,
       "hydrations": {
         "total": 486,
-        "worst": 5
+        "worst": 6
       },
       "getMatchUpsMap": {
         "total": 2695,

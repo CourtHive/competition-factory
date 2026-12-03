@@ -60,6 +60,7 @@ import {
   carriedExitStatus,
   exitCarriedFrom,
   isPropagatedExit,
+  isRecordedHere,
 } from '@Helpers/drawTopology/sideExitProvenance';
 import {
   relabelledPathFeedChanges,
@@ -1926,7 +1927,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       matchUpFormat: storedFormat,
       ownMatchUpFormat: matchUp.matchUpFormat,
       validWinningScore: !LIVE_OR_UNSET.has(matchUp.matchUpStatus) && validWinningScore,
-      carriedExit: isPropagatedExit({ matchUp }),
+      carriedExit: isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp),
       hasSideExitProvenance: Object.values(matchUp.sideExitProvenance ?? {}).some(Boolean),
     },
     impliedWinningSide,
