@@ -314,10 +314,8 @@ Notice `MODIFY_VENUE`. **Returns** `{ success, courtIds }`.
    `undefined` does not count: it is not stored), or has a `policyName` that is not a string refuses
    (`INVALID_VALUES`); a type already held is skipped unless `allowReplacement`; otherwise the
    policy replaces that type whole.
-3. If any type was taken, the policies are written by schema write mode: NATIVE (the default) sets the
-   `appliedPolicies` attribute and removes any `appliedPolicies` extension of the element; BRIDGE sets the attribute
-   and also replaces or appends the extension (`{ name: 'appliedPolicies', value, createdAt: now }`); LEGACY writes the
-   extension only.
+3. If any type was taken, the policies are written to the element's `appliedPolicies` attribute, and any
+   `appliedPolicies` extension of the element is removed.
 
 Every refusal comes before the first write: a refused call leaves every element as it was (no `extensions` created)
 and announces nothing. With several loaded records and none named, every record is checked before any is written, so

@@ -2,7 +2,7 @@
  * engine.inspect() — typed state snapshot for debugging (developer-JOY #8)
  *
  * Returns a single, typed snapshot of "what's loaded right now": engine
- * version, write-mode flags, tournament IDs in state, lightweight counts of
+ * version, audit flags, tournament IDs in state, lightweight counts of
  * the major collections, subscription topics, and the current devContext.
  *
  * Cheap, side-effect-free, intended for quick `console.log(engine.inspect())`
@@ -11,9 +11,8 @@
  * payload. Use `engine.getState()` for the full picture.
  */
 
-import type { DevContextType } from '@Global/state/globalState';
-import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { factoryVersion } from '@Functions/global/factoryVersion';
+import type { DevContextType } from '@Global/state/globalState';
 import {
   getAuditAuthorityServer,
   getDevContext,
@@ -37,8 +36,6 @@ export interface EngineInspectionCounts {
 export interface EngineInspection {
   /** factory package version (matches engine.version()) */
   version: string;
-  /** current schemaWriteMode setting */
-  schemaWriteMode: string;
   /** opt-in flag for the drawDeletions audit (Phase 6) */
   saveDrawDeletions: boolean;
   /** when true the factory suppresses local drawDeletions writes — server is authority */
@@ -104,7 +101,6 @@ export function inspect(): EngineInspection {
 
   return {
     version: factoryVersion(),
-    schemaWriteMode: NATIVE,
     saveDrawDeletions: getSaveDrawDeletions(),
     auditAuthorityServer: getAuditAuthorityServer(),
     loaded: {

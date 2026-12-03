@@ -43,7 +43,7 @@ export function createSeededRandom(seed: number): SeededRandom {
  * `seedMathRandom.ts`; outside vitest a corpus generator could not reproduce its own output.
  * `setRandomSource(seed)` makes a run reproducible without patching a global.
  *
- * Process-wide on purpose: like `schemaWriteMode`, it is a run configuration, not request state.
+ * Process-wide on purpose: it is a run configuration, not request state.
  * `setRandomSource()` with no argument restores `Math.random`.
  */
 let configuredSource: RandomFunction | undefined;

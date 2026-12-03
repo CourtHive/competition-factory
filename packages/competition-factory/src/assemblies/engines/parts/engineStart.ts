@@ -90,8 +90,8 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine, result);
   };
   engine.getAuditAuthorityServer = () => getAuditAuthorityServer();
-  // Determinism hooks (golden corpus C1b). Process-wide, like schemaWriteMode: a run
-  // configuration, not request state. No argument restores the default.
+  // Determinism hooks (golden corpus C1b). Process-wide: a run configuration, not
+  // request state. No argument restores the default.
   engine.setRandomSource = (source) => {
     const result = setRandomSource(source);
     return processResult(engine, result);
