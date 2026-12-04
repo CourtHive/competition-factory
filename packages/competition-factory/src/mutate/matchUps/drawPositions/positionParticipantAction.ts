@@ -15,7 +15,7 @@ import {
 } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 
 // constants
-import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_DEFINITION, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 export function positionParticipantAction(params) {
@@ -33,6 +33,10 @@ export function positionParticipantAction(params) {
   const stack = 'positionParticipantAction';
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  // a placement names its participant, whatever the seat holds. `drawPositionAssignmentRefusal` does not ask a
+  // qualifier's placement for one, so a qualifier placement naming no one cleared a BYE seat and placed no one there
+  // (found by randomized testing)
+  if (!participantId) return decorateResult({ result: { error: MISSING_PARTICIPANT_ID }, stack });
 
   // a round robin group's seat is asked and placed through the group's container
   const structureId = params.structureId
