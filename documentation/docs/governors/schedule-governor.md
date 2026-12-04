@@ -2128,6 +2128,13 @@ the neighbour actually went on (`startTime`, then `scheduledTime`), and a neighb
 `WALKOVER` or `DOUBLE_WALKOVER`) projects no recovery window. The payload types are exported by name —
 `ReadinessResult`, `ReadinessFinding` — so a consumer can type against them.
 
+A TEAM dual follows the rule `getParticipantRest` follows: it puts no individual on court, its lines do.
+An `overlap` or `recovery` finding for a line player names the lines they play and never the dual those
+lines belong to. A squad member who plays no line, or whose dual has no lines assigned yet, gets no
+finding from the dual, and a dual asked about gets no `overlap` or `recovery` for any individual, its
+own lines included. A dual keeps its `dependency` findings on the duals that feed it, and a side whose
+members are unknown still stands for itself by its own participantId.
+
 ### getParticipantRest
 
 How long has each individual in this matchUp actually had off, and is it enough?
