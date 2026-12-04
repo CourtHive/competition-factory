@@ -50,6 +50,7 @@
 ### Seats a pending result still owes
 
 - Delay hand placement on a reserved seat until the feeders in `context.reservedFor` are decided or their links are disabled. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- Expect `setPositionAssignments` to refuse a BYE on a seat that a matchUp not yet decided still owes its loser or winner (such as a `DOUBLE_ELIMINATION` Backdraw final's seat for the Main final's loser) with `CONTRADICTORY_POSITION_ACTION`, writing nothing and sending no notices, as `assignDrawPositionBye` refuses it; `context.reservedFor` names the matchUps that owe it. 7.x accepted it, and the result owed to the seat could then not be entered. A fresh draw's positioning computed apart places no such BYE and is accepted. [#6899](https://github.com/CourtHive/competition-factory/pull/6899)
 - Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 - Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
