@@ -83,6 +83,8 @@ The following actions can be controlled by this policy:
 
 **SWAP** lists in `availableAssignments` only the positions that `swapDrawPositionAssignments` accepts without `CONTRADICTORY_POSITION_ACTION`. For example, a BYE whose opponent has played on through it is not offered, and that includes an opponent with a `WALKOVER` or `DEFAULTED` recorded in the next round. Positions the BYE could swap with before that result are offered again once the result is cleared. When no position qualifies, **SWAP** is not offered.
 
+The same holds in a round robin group: a BYE is not offered for a swap once the participant who meets it in the group's first round has a result in a later round of the group. A direct `swapDrawPositionAssignments` call is refused with `CONTRADICTORY_POSITION_ACTION`, and nothing is written.
+
 ### Seeding Actions
 
 | Action           | Constant       | Method                                                                              | Description                                                 |
