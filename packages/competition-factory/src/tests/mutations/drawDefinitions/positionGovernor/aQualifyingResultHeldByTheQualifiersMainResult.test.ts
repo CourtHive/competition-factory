@@ -71,6 +71,7 @@ function placeTheQualifier(): string {
       drawId,
     });
     expect(scored.success).toEqual(true);
+    expect(issues()).toEqual([]);
   }
   const qualifierId = find('Qualifying|1|1').sides.find((side: any) => side.sideNumber === 1).participantId;
   const mainStructureId = drawDefinition().structures.find((structure: any) => structure.stage === 'MAIN').structureId;
@@ -94,6 +95,7 @@ it('the qualifying result is not cleared once the qualifier has played in MAIN',
     drawId,
   });
   expect(played.success).toEqual(true);
+  expect(issues()).toEqual([]);
 
   const matchUpId = find('Qualifying|1|1').matchUpId;
   const offered = tournamentEngine
