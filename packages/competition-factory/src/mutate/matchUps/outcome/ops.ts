@@ -24,7 +24,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
   dualFirstScoredTime,
-  dualHoldsOwnResult,
+  dualHeldOwnResult,
   entersOwnDualResult,
   lastLineScoredTime,
   scoredTimeAction,
@@ -673,7 +673,7 @@ function dualResultBefore(
   const pending = pendingScoredTimes?.has(matchUp) || temporal?.scoredTimes.has(matchUp.matchUpId);
   return {
     unstamped: !pending && !matchUp.schedule?.scoredTime,
-    heldOwn: dualHoldsOwnResult(matchUp),
+    heldOwn: dualHeldOwnResult(matchUp),
     result: storedResult(matchUp),
     tally: !!op.dualTally,
   };
