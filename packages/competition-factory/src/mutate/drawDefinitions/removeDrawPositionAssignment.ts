@@ -2,6 +2,7 @@ import { conditionallyDisableLinkPositioning } from './positionGovernor/conditio
 import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPositions/positionClear';
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -236,6 +237,9 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
   // an emptied seat now facing a BYE is carried on as generation would carry it
   const carried = carryEmptiedSeatsPastByes({ tournamentRecord, drawDefinition, event });
   if (carried.error) return decorateResult({ result: carried, stack });
+  // and a participant now beside a BYE at the source of a WINNER link crosses it
+  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+  if (crossed.error) return decorateResult({ result: crossed, stack });
 
   const { structure } = findStructure({ drawDefinition, structureId });
   conditionallyDisableLinkPositioning({

@@ -12,6 +12,7 @@ import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
+import { fedBySeveralLinks } from '@Query/drawDefinition/linkGetter';
 import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -1248,6 +1249,37 @@ function aLiveClaimHoldsTheBye({
   return byeSeatStands({ appliedPolicies, drawDefinition, drawPosition, matchUpsMap, structureId });
 }
 
+/**
+ * The seat in a first-round loser target that the removal takes back: the one its matchUp's BYE was sent to.
+ *
+ * The link names a seat, but where a second link feeds the same matchUp whoever arrives second takes the seat left open
+ * (`loserByeSeat`). A PAGE_PLAYOFF's Qualifier 2 takes the Qualifier 1 loser and the Eliminator winner, and both links
+ * name side 1: with the Eliminator played first, its winner holds the named seat and the BYE stands on the other. The
+ * removal used to empty the named seat whatever it held, and took the Eliminator winner out of the draw (found by
+ * randomized testing). A matchUp that has no result sends no participant on, so a participant on the named seat came
+ * from the other link: the BYE's seat is taken back, or nothing when the removed matchUp sent nothing.
+ */
+function sentByeSeat({
+  drawDefinition,
+  drawPosition,
+  loserMatchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  drawPosition: number;
+}): number | undefined {
+  const structureId = loserMatchUp.structureId;
+  if (!fedBySeveralLinks({ drawDefinition, structureId, roundNumber: loserMatchUp.roundNumber })) return drawPosition;
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
+  const assignmentAt = (position?: number) =>
+    positionAssignments?.find((assignment) => assignment.drawPosition === position);
+  const named = assignmentAt(drawPosition);
+  if (named?.bye || (!named?.participantId && !named?.qualifier)) return drawPosition;
+  return (loserMatchUp.drawPositions ?? []).find(
+    (position) => !!position && position !== drawPosition && !!assignmentAt(position)?.bye,
+  );
+}
+
 function handleLoserMatchUpRemoval({
   loserMatchUpDrawPositionIndex,
   inContextDrawMatchUps,
@@ -1272,11 +1304,12 @@ function handleLoserMatchUpRemoval({
     });
     // a first-round loser target holds both positions from generation
     if (!loserMatchUpDrawPosition) return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack });
-    if (claimed(loserMatchUpDrawPosition)) return;
+    const seat = sentByeSeat({ drawDefinition, loserMatchUp, drawPosition: loserMatchUpDrawPosition });
+    if (!seat || claimed(seat)) return;
 
     const removals = drawPositionRemovals({
       structureId: loserMatchUp.structureId,
-      drawPosition: loserMatchUpDrawPosition,
+      drawPosition: seat,
       inContextDrawMatchUps,
       tournamentRecord,
       drawDefinition,

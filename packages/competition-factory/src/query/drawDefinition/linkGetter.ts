@@ -177,3 +177,19 @@ export function getWinnerLinkRoundNumbers({ drawDefinition, structureId }: GetWi
     )
     .map((link) => link.target.roundNumber);
 }
+
+/** more than one link feeds this round of the structure */
+export function fedBySeveralLinks({
+  drawDefinition,
+  structureId,
+  roundNumber,
+}: {
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  roundNumber?: number;
+}): boolean {
+  const feeding = (drawDefinition.links ?? []).filter(
+    (link) => link.target.structureId === structureId && link.target.roundNumber === roundNumber,
+  );
+  return feeding.length > 1;
+}

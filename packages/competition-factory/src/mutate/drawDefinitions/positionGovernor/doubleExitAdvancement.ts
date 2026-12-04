@@ -54,7 +54,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants
-import { CONTAINER, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, FIRST_MATCHUP, WINNER } from '@Constants/drawDefinitionConstants';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -3890,6 +3890,27 @@ function sendHeldExitsOn({
  * pipeline spent. `settledDrawMatchUps` is that last view, handed over ONLY when no write followed
  * it; a pass that crosses somebody derives the next view after its own write, as before.
  */
+/**
+ * THE SAME CROSSING, OWED AFTER A POSITIONAL ACTION. A participant left beside a BYE at the source round of a WINNER link
+ * crosses it whichever call put them there: a BYE placed beside them (`assignDrawPositionBye`, a removal replaced with a
+ * BYE, a BYE propagated by a loser link), or a replacement placed beside a BYE (an alternate). Only the outcome settle
+ * made it, so a positional action left a PAGE_PLAYOFF's Qualifier 1 winner beside a BYE while the Final waited (found by
+ * randomized testing). Asked of the draw once the action has written; nothing to cross writes nothing.
+ */
+export function crossByeAdvancementsAcrossLinks({
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  event?: Event;
+}): ResultType {
+  if (!drawDefinition.links?.some((link) => link.linkType === WINNER)) return { ...SUCCESS };
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  return crossLinksThroughByes({ tournamentRecord, drawDefinition, matchUpsMap, event, stack: 'positionAction' });
+}
+
 function crossLinksThroughByes({
   settledDrawMatchUps,
   tournamentRecord,

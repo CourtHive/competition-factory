@@ -1,5 +1,4 @@
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
-import { refuseNonForwardAdvance, byeTargetMatchUps, withdrawArrivalsByResult } from './assignDrawPositionBye';
 import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { arrivalMovesOccupant, swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -26,6 +25,12 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
+import {
+  refuseNonForwardAdvance,
+  byeTargetMatchUps,
+  withdrawArrivalsByResult,
+  loserByeSeat,
+} from './assignDrawPositionBye';
 
 // constants and types
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -643,7 +648,12 @@ function planAdvance(plan: Plan, args: PlanAdvanceArgs): ResultType {
       const result = planBye(plan, {
         byeFromPropagation,
         structureId: loserTargetLink.target.structureId,
-        drawPosition: loserTargetDrawPosition,
+        drawPosition: loserByeSeat({
+          structureId: loserTargetLink.target.structureId,
+          drawPosition: loserTargetDrawPosition,
+          matchUp: loserMatchUp,
+          drawDefinition,
+        }),
         preserveScheduling,
         tournamentRecord,
         drawDefinition,
@@ -859,7 +869,12 @@ function planByeToLoserTarget(
   return planBye(plan, {
     byeFromPropagation,
     structureId: loserTargetLink.target.structureId,
-    drawPosition: targetDrawPosition,
+    drawPosition: loserByeSeat({
+      structureId: loserTargetLink.target.structureId,
+      drawPosition: targetDrawPosition,
+      matchUp: loserMatchUp,
+      drawDefinition,
+    }),
     preserveScheduling,
     tournamentRecord,
     drawDefinition,

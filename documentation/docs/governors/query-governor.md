@@ -823,7 +823,8 @@ the structure; this one reports a participant beside a BYE at the source round o
 Backdraw champion left beside a propagated BYE while the grand final waits. It names the
 participant and the `winnerMatchUpId`. The check and the settle that performs the crossing share one
 predicate, so what is reported is exactly a crossing the engine owes and has not made. A decided
-target is left alone.
+target is left alone. Since 8.0.0 the positional actions make the crossing too: placing a BYE,
+replacing a removed participant with one, and placing an alternate beside one.
 
 `TWO_POSITIONS_FROM_ONE_FEEDER` (severity `error`) reports a matchUp both of whose positions were
 delivered by the same earlier matchUp. A matchUp sends ONE position on; two from one feeder is what a
