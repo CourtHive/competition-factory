@@ -16,6 +16,7 @@
 - Import `addFinishingRounds` from `competition-factory/finishing-rounds` and pass `{ matchUps, finishingPositionOffset }` to update the supplied matchUps in place. [#6752](https://github.com/CourtHive/competition-factory/pull/6752)
 - Replace `remapDrawDefinitionMatchUpIds` with `generateDrawDefinition({ targetMatchUpIds, ...params })` to preserve external matchUp IDs. [#6741](https://github.com/CourtHive/competition-factory/pull/6741)
 - Pass `swapDrawPositionAssignments` two different drawPositions of the structure: a repeated drawPosition is refused with `INVALID_VALUES` and one the structure does not have with `INVALID_DRAW_POSITION`, where 7.x reported success and emptied the other seat. [#6842](https://github.com/CourtHive/competition-factory/pull/6842)
+- Call `withdrawParticipantAtDrawPosition`, or `removeDrawPositionAssignment` with an `entryStatus`, only at a drawPosition holding a participant or a qualifier placeholder: at a BYE or an emptied drawPosition it is refused with `NO_PARTICIPANT_REMOVED`, writing nothing and sending no notices, where 7.x reported success and rewrote the draw. [#6852](https://github.com/CourtHive/competition-factory/pull/6852)
 
 <!-- part: generationGovernor -->
 
@@ -53,6 +54,10 @@
 ### BYEs on a drawPosition the structure does not have
 
 - Handle `INVALID_DRAW_POSITION` from `assignDrawPositionBye`, and from `assignDrawPosition` with `bye: true`, for a drawPosition the structure does not have (including `0`); 8.0.0 writes nothing where 7.x added a stray assignment. A drawPosition one of the structure's matchUps lists still takes a BYE. [#6811](https://github.com/CourtHive/competition-factory/pull/6811)
+
+### Placing a participant who is not in the tournament or not entered
+
+- Handle refusals from `assignDrawPosition` that 7.x did not make. It returns `PARTICIPANT_ENTRY_NOT_FOUND` for a participant entered in neither the event nor the draw, and `PARTICIPANT_NOT_FOUND` for a participantId the tournament does not have, including a deleted one. `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments` refuse the same way. 8.0.0 writes nothing where 7.x seated the participant. Add the participant to the tournament and enter it before placing it. A storage layer that loads `getMutationFootprint` for `assignDrawPosition` with a `participantId` now also loads the participants. [#6841](https://github.com/CourtHive/competition-factory/pull/6841)
 
 <!-- part: records -->
 

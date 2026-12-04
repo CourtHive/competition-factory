@@ -3,8 +3,8 @@ import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureD
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -160,7 +160,6 @@ type AssignmentRefusalArgs = {
   seats: PositionAssignment[];
   structure: Structure;
   structureId: string;
-  lucky: boolean;
   event?: Event;
 };
 
@@ -193,7 +192,6 @@ function payloadRefusal({
     const seats: PositionAssignment[] = recordedAssignments.map((assignment) => ({ ...assignment }));
     const { activeDrawPositions } = getStructureDrawPositionProfiles({ drawDefinition, structureId });
     const context = {
-      lucky: isLuckyBasedDraw(drawDefinition.drawType),
       structure: seededStructure,
       provisionalPositioning,
       activeDrawPositions,
@@ -224,7 +222,6 @@ function assignmentRefusal({
   structureId,
   assignment,
   structure,
-  lucky,
   seats,
   event,
 }: AssignmentRefusalArgs): ResultType | undefined {
@@ -233,7 +230,8 @@ function assignmentRefusal({
 
   if (bye) {
     if (seat?.bye) return undefined;
-    if (lucky && seats.some((s) => s.bye && s !== seat)) return { error: LUCKY_DRAW_BYE_LIMIT };
+    if (luckyDrawByeLimitReached({ drawType: drawDefinition.drawType, positionAssignments: seats, drawPosition }))
+      return { error: LUCKY_DRAW_BYE_LIMIT };
     if (activeDrawPositions.includes(drawPosition)) return { error: DRAW_POSITION_ACTIVE };
     if (seat?.participantId || seat?.qualifier) return { error: DRAW_POSITION_ASSIGNED };
     if (!seat) seats.push((seat = { drawPosition }));

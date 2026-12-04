@@ -139,12 +139,21 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 
 ### Team Event Actions
 
-| Action                  | Constant              | Method                          | Description                            |
-| ----------------------- | --------------------- | ------------------------------- | -------------------------------------- |
-| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`         | Substitute participant in team matchUp |
-| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | Reverse substitution            | Remove substitution                    |
-| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | Team position change            | Replace team position participant      |
-| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId` | Remove participant from team position  |
+| Action                  | Constant              | Method                           | Description                            |
+| ----------------------- | --------------------- | -------------------------------- | -------------------------------------- |
+| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`          | Substitute participant in team matchUp |
+| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | `removeTieMatchUpParticipantId`  | Remove substitution                    |
+| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | `replaceTieMatchUpParticipantId` | Replace team position participant      |
+| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId`  | Remove participant from team position  |
+
+Each payload names its method's parameters, so the caller fills the declared fields and calls the method with the
+payload as it stands:
+
+- `SUBSTITUTION`: `existingParticipantId` from `existingParticipantIds`, `substituteParticipantId` from `availableParticipantIds`.
+- `REPLACE_PARTICIPANT`: `existingParticipantId` from `existingParticipantIds`, `newParticipantId` from `availableParticipantIds`.
+- `REMOVE_PARTICIPANT`: `participantId` from `existingParticipantIds`.
+- `REMOVE_SUBSTITUTION`: `participantId` from `substitutedParticipantIds`.
+- `ASSIGN_PARTICIPANT` (`assignTieMatchUpParticipantId`): `participantId` from `availableParticipantIds`.
 
 ### Team Collection Position Actions
 

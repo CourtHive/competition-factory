@@ -1,6 +1,5 @@
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
-import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -10,6 +9,10 @@ import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { assignDrawPosition } from './positionAssignment';
 import { findStructure } from '@Acquire/findStructure';
 import { clearDrawPosition } from './positionClear';
+import {
+  drawPositionAssignmentRefusal,
+  placementStructureId,
+} from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 
 // constants
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
@@ -24,13 +27,17 @@ export function positionParticipantAction(params) {
     drawDefinition,
     participantId,
     drawPosition,
-    structureId,
     event,
   } = params;
 
   const stack = 'positionParticipantAction';
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+
+  // a round robin group's seat is asked and placed through the group's container
+  const structureId = params.structureId
+    ? placementStructureId({ drawDefinition, drawPosition, structureId: params.structureId })
+    : params.structureId;
 
   const appliedPolicies =
     getAppliedPolicies({
