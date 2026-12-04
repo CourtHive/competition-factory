@@ -375,6 +375,7 @@ function addSwapAction({
   validActions,
   policyActions,
   getValidSwapAction,
+  activePositionOverrides,
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
@@ -391,6 +392,8 @@ function addSwapAction({
 }) {
   if (isAvailableAction({ policyActions, action: SWAP_PARTICIPANTS })) {
     const { validSwapAction } = getValidSwapAction({
+      // a policy's `activePositionOverrides` can offer SWAP at a seat with a result: the swap moves results with the seat
+      activeSwapOverride: activePositionOverrides.includes(SWAP_PARTICIPANTS),
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,
@@ -880,6 +883,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       validActions,
       policyActions,
       getValidSwapAction,
+      activePositionOverrides,
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,

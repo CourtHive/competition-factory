@@ -1586,6 +1586,8 @@ Either position may be empty, a BYE, or reserved for a qualifier. A participant 
 
 The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything. A round robin group's `structureId` names that group's positions, and they are swapped through the group's container, as they are placed.
 
+Two seats that each hold a participant are swapped even when one has a result, such as a played match or a `WALKOVER` or `DEFAULTED` recorded against its participant: the results stay with the seats, so each participant takes over the results of the seat they move to. This is how a misplaced player is corrected after play has started. `positionActions` offers it only when the policy lists **SWAP** in `activePositionOverrides`.
+
 The swap sends on what the new seating owes, as placing the same participants would. A participant now beside a BYE at the source of a cross-structure `WINNER` link crosses it (a `PAGE_PLAYOFF`'s Qualifier 1 participant goes to the Final). A participant moved onto a position whose matchUp is already decided for that position, such as a seat reserved for a qualifier whose opponent was defaulted, goes on to the next round.
 
 ```js

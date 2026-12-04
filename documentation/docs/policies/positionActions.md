@@ -448,9 +448,9 @@ const clubPolicy = {
     otherFlightEntries: true, // Can pull from any flight
     disableRoundRestrictions: true, // Flexible qualifier placement
     activePositionOverrides: [
-      'SWAP_PARTICIPANTS', // Can fix mistakes after play starts
-      'ASSIGN_PARTICIPANT',
-      'REMOVE_ASSIGNMENT',
+      SWAP_PARTICIPANTS, // 'SWAP': can fix a misplaced player after play starts
+      SEED_VALUE,
+      REMOVE_SEED,
     ],
   },
 };
@@ -530,12 +530,24 @@ A recorded exit that is still waiting for its opponent makes only that seat acti
 - `ADD_NICKNAME`
 - `ADD_PENALTY`
 
-**Override:** Use `activePositionOverrides` to enable specific actions even when position is active.
+**Override:** Use `activePositionOverrides` to enable specific actions even when position is active. It lists action
+types as `positionActionConstants` defines them, and three are read:
+
+- `SEED_VALUE` and `REMOVE_SEED` stay available after play has begun in the structure.
+- `SWAP_PARTICIPANTS` (`'SWAP'`) offers **SWAP** at an active seat, to correct a misplaced player after play has started.
+  It is offered only between two seats that each hold a participant and that `swapDrawPositionAssignments` accepts.
+  The swap exchanges who stands at the two seats and the results stay with the seats, so each moved participant takes
+  over the results recorded at their new seat, including a `WALKOVER` or `DEFAULTED` recorded there. An active seat
+  is not offered for a swap with a BYE, an empty seat or a seat waiting for a qualifier.
 
 ```js
-// Enable seeding even after play has begun in the structure
-activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
+// Enable seeding after play has begun in the structure, and swaps at active seats
+activePositionOverrides: [SEED_VALUE, REMOVE_SEED, SWAP_PARTICIPANTS];
 ```
+
+`swapDrawPositionAssignments` does not read the policy: called directly, it swaps two seats that each hold a participant
+whether or not they are active, with the same effect on their results, unless the swap would contradict the draw's
+results (`CONTRADICTORY_POSITION_ACTION`).
 
 ### Inactive Draw Positions
 
