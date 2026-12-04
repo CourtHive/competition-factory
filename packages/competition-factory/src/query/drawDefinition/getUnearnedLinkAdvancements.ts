@@ -23,6 +23,13 @@ export type UnearnedLinkAdvancement = {
  * undecided. A double exit is undecided for a WINNER link (it advances nobody) and is left out for a LOSER link,
  * whose handling of a double exit belongs to the exit cascade.
  *
+ * The matchUp asked is the one the participant plays LAST in the source structure at or before the link's source
+ * round, not only one in the source round itself. Somebody whose furthest matchUp there is an earlier round with no
+ * result has not reached the source round at all, so cannot have crossed out of it. A DOUBLE_ELIMINATION Backdraw
+ * finalist carried into the Main final through BYEs, whose BYEs were then withdrawn (a Main double exit corrected to
+ * a played result), stands in Backdraw round 1 again with no result there; reading the source round only, they were
+ * left in the Main final and the draw read clean (found by randomized testing).
+ *
  * The one predicate behind both the ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency and the settle that releases
  * what it finds (`reconcileLinkAdvancements`), so the two cannot disagree about what is unearned.
  */
@@ -39,36 +46,69 @@ export function getUnearnedLinkAdvancements({
     // a link out of a round robin carries finishers, not round winners, whatever its label
     if (link.linkType === 'POSITION' || traversesByFinishingPosition(link, drawDefinition) || !link.source.roundNumber)
       continue;
-    const undecided = inContextDrawMatchUps.filter(
-      (matchUp) =>
-        !matchUp.collectionId &&
-        matchUp.structureId === link.source.structureId &&
-        matchUp.roundNumber === link.source.roundNumber &&
-        !matchUp.winningSide &&
-        matchUp.matchUpStatus !== BYE &&
-        !(link.linkType === 'LOSER' && isDoubleExit(matchUp.matchUpStatus)),
-    );
-    for (const sourceMatchUp of undecided) {
-      found.push(...acrossLink({ link: link as RoundDrawLink, sourceMatchUp, inContextDrawMatchUps, seen }));
+    for (const [sourceMatchUp, playing] of lastPlayedUndecided({
+      link: link as RoundDrawLink,
+      inContextDrawMatchUps,
+    })) {
+      found.push(...acrossLink({ link: link as RoundDrawLink, sourceMatchUp, playing, inContextDrawMatchUps, seen }));
     }
   }
   return found;
 }
 
-/** The source matchUp's participants standing in the link's target structure, at or after its target round. */
+/**
+ * The source structure's matchUps, at or before the link's source round, that have no result, each with the
+ * participants for whom it is the furthest they have reached there.
+ */
+function lastPlayedUndecided({
+  inContextDrawMatchUps,
+  link,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  link: RoundDrawLink;
+}): Map<HydratedMatchUp, Set<string>> {
+  const sourceRounds = inContextDrawMatchUps.filter(
+    (matchUp) =>
+      !matchUp.collectionId &&
+      matchUp.structureId === link.source.structureId &&
+      (matchUp.roundNumber ?? 0) <= link.source.roundNumber,
+  );
+  const furthest = new Map<string, HydratedMatchUp>();
+  for (const matchUp of sourceRounds) {
+    for (const side of matchUp.sides ?? []) {
+      const participantId = side?.participantId;
+      if (!participantId) continue;
+      const held = furthest.get(participantId);
+      if (!held || (held.roundNumber ?? 0) < (matchUp.roundNumber ?? 0)) furthest.set(participantId, matchUp);
+    }
+  }
+  const undecided = new Map<HydratedMatchUp, Set<string>>();
+  for (const [participantId, matchUp] of furthest) {
+    const decided =
+      !!matchUp.winningSide ||
+      matchUp.matchUpStatus === BYE ||
+      (link.linkType === 'LOSER' && isDoubleExit(matchUp.matchUpStatus));
+    if (decided) continue;
+    const playing = undecided.get(matchUp) ?? new Set<string>();
+    undecided.set(matchUp, playing.add(participantId));
+  }
+  return undecided;
+}
+
+/** Those `playing` the source matchUp who stand in the link's target structure, at or after its target round. */
 function acrossLink({
   inContextDrawMatchUps,
   sourceMatchUp,
+  playing,
   link,
   seen,
 }: {
   inContextDrawMatchUps: HydratedMatchUp[];
   sourceMatchUp: HydratedMatchUp;
+  playing: Set<string>;
   link: RoundDrawLink;
   seen: Set<string>;
 }): UnearnedLinkAdvancement[] {
-  const playing = new Set((sourceMatchUp.sides ?? []).map((side) => side?.participantId).filter(Boolean));
-  if (!playing.size) return [];
   const found: UnearnedLinkAdvancement[] = [];
   for (const targetMatchUp of inContextDrawMatchUps) {
     if (targetMatchUp.collectionId || targetMatchUp.structureId !== link.target.structureId) continue;

@@ -7,7 +7,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 // constants and types
 import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
 import { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
-import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import { DRAW, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -135,9 +135,11 @@ function activeBelow(params, walk: Walk): boolean {
   }
 
   const {
-    targetMatchUps: { loserMatchUp, winnerMatchUp },
+    targetMatchUps: { loserMatchUp },
     targetLinks,
   } = targetData;
+  const winnerMatchUp =
+    targetData.targetMatchUps.winnerMatchUp ?? drawFedWinnerMatchUp({ targetData, inContextDrawMatchUps });
 
   const loserTargetData =
     loserMatchUp &&
@@ -426,4 +428,33 @@ function beyondByes({
     current = next.error ? undefined : next.targetMatchUps?.winnerMatchUp;
   }
   return current;
+}
+
+/**
+ * WHERE A WINNER FED INTO A DRAW STANDS. A link whose target `feedProfile` is DRAW (a qualifying structure's final round
+ * into MAIN) names no target matchUp: its winner is placed at a drawPosition chosen when they are placed, so
+ * `positionTargets` returns no `winnerMatchUp`, and nothing the qualifier had played in MAIN was asked. Clearing the
+ * qualifying result was then let through over a MAIN result the qualifier had played, and left them there having won
+ * nothing (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized testing). The matchUp asked is the one of the link's
+ * target round that holds the source matchUp's winner, as `removeQualifier` finds it; a winner not placed yet stands
+ * nowhere and nothing is asked.
+ */
+function drawFedWinnerMatchUp({
+  inContextDrawMatchUps,
+  targetData,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  targetData: ReturnType<typeof positionTargets>;
+}): HydratedMatchUp | undefined {
+  const target = targetData?.targetLinks?.winnerTargetLink?.target;
+  const source = targetData?.matchUp;
+  if (target?.feedProfile !== DRAW || !source?.winningSide) return undefined;
+  const winnerId = source.sides?.find((side: HydratedSide) => side?.sideNumber === source.winningSide)?.participantId;
+  if (!winnerId) return undefined;
+  return (inContextDrawMatchUps ?? []).find(
+    (matchUp) =>
+      matchUp.structureId === target.structureId &&
+      matchUp.roundNumber === target.roundNumber &&
+      matchUp.sides?.some((side) => side?.participantId === winnerId),
+  );
 }
