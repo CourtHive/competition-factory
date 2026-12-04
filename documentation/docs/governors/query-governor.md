@@ -790,8 +790,12 @@ Six states are not reported, because nobody in them is waiting for an opponent w
 - a lone occupant waiting on a draw position that holds neither a participant nor a BYE —
   a qualifier seat whose qualifier has not been placed, or a position vacated by a withdrawal
   or a removal — and anyone waiting, through undecided matchUps, on such a matchUp. That seat
-  is filled by assignment, not by a result, so the draw has not stopped. A seat owed by a
-  matchUp that can never produce anybody is still reported in the same draw.
+  is filled by assignment, not by a result, so the draw has not stopped. The same holds for
+  anyone waiting on the winner of a walkover or default awarded to an unplaced qualifier's
+  seat. A position is filled by assignment unless a link feeds the round it first appears in:
+  a DOUBLE_ELIMINATION main structure receives the backdraw winner in its final, and its
+  first-round positions are still placed by a director. A seat owed by a matchUp that can
+  never produce anybody is still reported in the same draw.
 
 :::
 
