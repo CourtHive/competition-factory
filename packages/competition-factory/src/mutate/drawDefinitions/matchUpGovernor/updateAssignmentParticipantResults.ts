@@ -1,24 +1,39 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
+import { withEntrantTallies } from '@Query/matchUps/roundRobinTally/entrantTallies';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { validMatchUps } from '@Validators/validMatchUp';
 
 // constants
-import type { PositionAssignment, TallyResult } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, PositionAssignment, TallyResult, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUB_ORDER, TALLY } from '@Constants/extensionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 export function updateAssignmentParticipantResults({
+  suppressNotice,
+  tallyEveryEntrant,
   positionAssignments,
   tournamentRecord,
   drawDefinition,
   matchUpFormat,
   matchUps,
   event,
+}: {
+  /** an ad hoc roster: every participant on it is tallied, 0–0 until they have a decided matchUp */
+  tallyEveryEntrant?: boolean;
+  /** a roster writer announces its own write */
+  suppressNotice?: boolean;
+  positionAssignments?: PositionAssignment[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpFormat?: string;
+  matchUps: HydratedMatchUp[];
+  event?: Event;
 }) {
   if (!validMatchUps(matchUps)) return { error: INVALID_VALUES };
   if (!positionAssignments) return { error: INVALID_VALUES };
@@ -42,11 +57,19 @@ export function updateAssignmentParticipantResults({
 
   if (result?.error) return result;
 
-  const { participantResults = {}, bracketComplete, report } = result ?? {};
+  const { participantResults: tallied = {}, bracketComplete, report } = result ?? {};
+  const participantResults = tallyEveryEntrant
+    ? withEntrantTallies({
+        tallyPolicy: policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY],
+        participantResults: tallied,
+        positionAssignments,
+        matchUpFormat,
+      })
+    : tallied;
 
   writeAssignmentResults({ positionAssignments, participantResults });
 
-  modifyDrawNotice({ drawDefinition });
+  if (!suppressNotice) modifyDrawNotice({ drawDefinition });
 
   return {
     ...SUCCESS,

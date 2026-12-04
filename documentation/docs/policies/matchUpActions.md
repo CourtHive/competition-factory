@@ -74,7 +74,7 @@ submission. The engine remains authoritative when the outcome is submitted.
       substitution?: string[];              // Process codes applied to substitutions
     };
 
-    // Substitution behavior
+    // Substitution behavior (read from the policy passed with the call, else the attached one)
     substituteAfterCompleted?: boolean;     // Allow substitution after completion
     substituteWithoutScore?: boolean;       // Allow substitution when no score present
   }
@@ -145,6 +145,42 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 | **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | `removeTieMatchUpParticipantId`  | Remove substitution                    |
 | **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | `replaceTieMatchUpParticipantId` | Replace team position participant      |
 | **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId`  | Remove participant from team position  |
+| **ASSIGN**              | `ASSIGN_PARTICIPANT`  | `assignTieMatchUpParticipantId`  | Assign participant to team position    |
+
+Each of these actions is governed by `enabledActions` and `disabledActions`, under the action's value. Assignment's
+value is `'ASSIGN'`: its constant, `ASSIGN_PARTICIPANT`, is exported with the position action constants, not the
+matchUp action constants. To stop directors changing line-ups on a structure, for example:
+
+```js
+import { positionActionConstants, matchUpActionConstants } from 'competition-factory';
+const { REMOVE_PARTICIPANT, REPLACE_PARTICIPANT, SUBSTITUTION, REMOVE_SUBSTITUTION } = matchUpActionConstants;
+const { ASSIGN_PARTICIPANT } = positionActionConstants;
+
+const lockedLineUpsPolicy = {
+  matchUpActions: {
+    enabledStructures: [
+      {
+        stages: [],
+        stageSequences: [],
+        enabledActions: [],
+        disabledActions: [
+          ASSIGN_PARTICIPANT,
+          REMOVE_PARTICIPANT,
+          REPLACE_PARTICIPANT,
+          SUBSTITUTION,
+          REMOVE_SUBSTITUTION,
+        ],
+      },
+    ],
+  },
+};
+```
+
+`SUBSTITUTION` is further limited by `substituteWithoutScore` (offered before the line has a score only when `true`)
+and `substituteAfterCompleted` (offered on a completed line only when `true`). Both are read from the matchUp actions
+policy in force for the matchUp: the one passed with the call as `policyDefinitions`, else the one attached to the
+draw, event or tournament, else the default (both `false`). A policy passed with the call replaces the attached
+matchUp actions policy as a whole, so include `enabledStructures` and `participants` in it if they matter.
 
 Each payload names its method's parameters, so the caller fills the declared fields and calls the method with the
 payload as it stands:
@@ -1022,7 +1058,7 @@ matchUpActions({
 - **Gender Enforcement**: Prevents cross-gender assignments in gendered events
 - **Category Enforcement**: Prevents cross-category assignments
 - **Process Codes**: Applied automatically to substitutions for tracking
-- **Substitution Rules**: Controlled by `substituteAfterCompleted` and `substituteWithoutScore`
+- **Substitution Rules**: Controlled by `substituteAfterCompleted` and `substituteWithoutScore`, attached or passed
 - **Policy Precedence**: Specified policyDefinitions override attached policies
 - **Team Events**: Additional actions for collection matchUps and tie positions
 

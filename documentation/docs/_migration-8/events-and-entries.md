@@ -5,7 +5,6 @@
 #### Entry routes retired in 8.0.0
 
 - Move `getEntryFeeRange(fees)`, `isIndeterminateFee(resolvedFee)` and `resolveEntryFee(fee)` to `tools.entries` with their positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
-- Remove `getEffectiveRegistrationProfile` and `getEventEntryFees` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
 <!-- part: eventGovernor -->
 
@@ -13,7 +12,6 @@
 
 #### Event routes retired in 8.0.0
 
-- Replace `getEligibleEvents` with `getParticipantEligibility` for each candidate event. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Remove `getEventCompleteness`, `removeScaleValues` and `validateCategory` governor calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
 ##### Generated events and flights
@@ -26,3 +24,7 @@
 - Store or replace a generated flight profile with `attachFlightProfile({ eventId, flightProfile, deleteExisting })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - To extend a profile, generate with `appendFlights: true` and pass the returned `newFlights` to `appendGeneratedFlights({ eventId, flights: newFlights })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - Handle `EXISTING_FLIGHT` from `addFlight` or pass `force: true` to place a participant in an additional flight. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
+
+##### Event types
+
+- Pass `addEvent` an `eventType` of `SINGLES`, `DOUBLES`, `TEAM` or `HYBRID`, or omit it for the `SINGLES` default: any other value is refused with `INVALID_EVENT_TYPE`, writing nothing and sending no notices, where 7.x stored the value and reported success. [#6887](https://github.com/CourtHive/competition-factory/pull/6887)

@@ -187,11 +187,13 @@ describe('the same calls beside a participant succeed', () => {
         ],
       },
     ];
-    // setPositionAssignments does not yet send the participant beside the BYE across the WINNER link
-    // (BYE_ADVANCEMENT_MISSING_ACROSS_LINK), a separate gap: only the acceptance is asserted here
-    const result: any = tournamentEngine.setPositionAssignments({ drawId, structurePositionAssignments });
-    expect(result.error).toBeUndefined();
+    expectAcceptedClean('setPositionAssignments', { structurePositionAssignments });
     expect(assignments(draw.q1).find((assignment) => assignment.drawPosition === 1).bye).toEqual(true);
+    // the participant the BYE advances crosses the WINNER link into the Final, as `assignDrawPositionBye` sends them
+    const final = tournamentEngine
+      .allDrawMatchUps({ drawId, inContext: true })
+      .matchUps.find((matchUp) => matchUp.structureName === 'Final');
+    expect(final.sides.some((side) => side.participantId === participantId)).toEqual(true);
   });
 
   it('a BYE in the Eliminator beside a BYE in Qualifier 1: the two are not in one matchUp', () => {

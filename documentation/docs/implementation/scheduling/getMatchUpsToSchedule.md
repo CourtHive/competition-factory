@@ -4,9 +4,9 @@ title: getMatchUpsToSchedule
 
 # getMatchUpsToSchedule
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **retained on its production governors and engine exports at 8.0.0**: an external integrator confirmed on 2026-10-28 that it calls this method. See the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its governors and engine routes in 8.0.0**, and is also a supported tool, `tools.matchUps.getMatchUpsToSchedule`. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -24,33 +24,40 @@ export function getMatchUpsToSchedule(params: GetMatchUpsToScheduleArgs): {
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+**State writes:** none. **Notices:** none. It reads only the params it is given; called as a tool it leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call). `matchUpNotBeforeTimes` is read, never updated.
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. An external integrator confirmed use on 2026-10-28, so the method stays on its governors.
+The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `queryGovernor`, `scheduleGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Governor declarations:** `scheduleGovernor` (query), `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.matchUps.getMatchUpsToSchedule`, the same function.
 - **Implementation:** [`src/mutate/matchUps/schedule/scheduleMatchUps/getMatchUpsToSchedule.ts` — `getMatchUpsToSchedule`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/matchUps/schedule/scheduleMatchUps/getMatchUpsToSchedule.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Corrected 7.x reference
+## Reference
 
-These examples describe the 7.x engine route.
+Selects, in the order of `orderedMatchUpIds`, the matchUps from the supplied in-context `matchUps` that are still to be scheduled. A matchUp is left out when it is complete or has a winner, has a BYE side, is already timed in `matchUpScheduleTimes`, or is timed on the day in `dateScheduledMatchUpIds` (unless `clearDate` is set). Event and draw ids alone do not supply the ordered candidate list.
 
-Selects schedulable matchUps from the supplied `matchUps` and `orderedMatchUpIds`, accounting for statuses and existing schedule information. The result key is `matchUpsToSchedule`, with an optional `matchUpMap` and error. Event/draw IDs alone do not supply the ordered candidate list.
+The result is `matchUpsToSchedule`. When `matchUpNotBeforeTimes` is passed, `matchUpMap` groups the selection by `tournamentId` and `drawId`; otherwise it is empty.
 
 ```js
-const { matchUpsToSchedule, matchUpMap, error } = engine.getMatchUpsToSchedule({
-  matchUps,
+import { tools } from 'competition-factory';
+
+const { matchUpsToSchedule, matchUpMap, error } = tools.matchUps.getMatchUpsToSchedule({
   orderedMatchUpIds,
+  matchUps,
 });
+```
+
+The engine route takes the same params object:
+
+```js
+const { matchUpsToSchedule } = engine.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
 ```
 
 ## Related documentation
 
 - [governors/schedule-governor.md](/docs/governors/schedule-governor)
+- [tools/tools-api.md](/docs/tools/tools-api)

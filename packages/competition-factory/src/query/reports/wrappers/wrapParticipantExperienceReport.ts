@@ -5,13 +5,14 @@ import { nowIso } from '@Tools/clock';
 
 // constants and types
 import { PARTICIPANT_EXPERIENCE_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 
 type WrapArgs = {
   tournamentRecord: Tournament;
   parameters?: { utcOffsetMinutes?: number; timeZone?: string; policyDefinitions?: PolicyDefinitions; asOfMs?: number };
+  context?: ReportContext;
 };
 
 const minutesBetween = (fromMs: number, toMs: number) => Math.round((toMs - fromMs) / MS_PER_MINUTE);
@@ -79,6 +80,7 @@ function accumulateDays(appearances: TimelineAppearance[], acc: Accumulator): vo
 export function wrapParticipantExperienceReport({
   tournamentRecord,
   parameters,
+  context,
 }: WrapArgs): ReportResult | { error: ErrorType | string } {
   const utcOffsetMinutes = parameters?.utcOffsetMinutes ?? 0;
   const timeZone = parameters?.timeZone;
@@ -88,7 +90,9 @@ export function wrapParticipantExperienceReport({
   if (timeZone && !isValidIANATimeZone(timeZone)) return { error: INVALID_TIME_ZONE };
   const { byParticipant, participantNameMap, estimatedCount, totalCount } = buildRecoveryTimeline({
     policyDefinitions: parameters?.policyDefinitions,
+    participantMap: context?.participantMap,
     asOfMs: parameters?.asOfMs,
+    matchUps: context?.matchUps,
     utcOffsetMinutes,
     tournamentRecord,
     timeZone,

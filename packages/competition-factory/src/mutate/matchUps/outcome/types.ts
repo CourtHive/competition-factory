@@ -1,10 +1,10 @@
 import type { MatchUpScheduleRequest, MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { OutcomeOp, TemporalProjection } from './ops';
 import type { RecordDraws } from '@Tools/replayedDraws';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from './overlay';
-import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type {
   DrawDefinition,
   Event,
@@ -393,8 +393,10 @@ export type OutcomeView = {
     positionAssignments: PositionAssignment[];
     matchUpFormat?: string;
     policyDefinitions?: PolicyDefinitions;
-    /** an ad hoc structure: its assignments are rebuilt from its matchUps' participants before the tally is written */
+    /** an ad hoc structure: its assignments are its roster, every entrant on it tallied and none added or removed */
     adHoc?: boolean;
+    /** an ad hoc roster stored before 8.0.0, brought into shape by this write (`shapedAdHocRoster`): the list it takes */
+    roster?: PositionAssignment[];
   };
   draw: {
     isAdHoc: boolean;

@@ -891,6 +891,13 @@
     "matchUps.getMatchUpCheckInState": {
       "param:index": 1
     },
+    "matchUps.getMatchUpContextIds": {
+      "param:index": 1
+    },
+    "matchUps.getMatchUpsToSchedule": {
+      "param:index": 3,
+      "ret:index": 7
+    },
     "matchUps.getMatchUpUpset": {
       "param:index": 1
     },

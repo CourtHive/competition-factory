@@ -4,6 +4,8 @@ import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/ma
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
+import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRoster';
+import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -21,6 +23,7 @@ import { getTopics } from '@Global/state/globalState';
 import { isAnyExit } from '@Validators/isExit';
 import { unique } from '@Tools/arrays';
 import {
+  modifyDrawNotice,
   modifyMatchUpNotice,
   deferInContextMatchUp,
   deferredQuery,
@@ -380,9 +383,6 @@ function applyInProgressStatus({ matchUpStatus, matchUp }) {
   }
 }
 
-/** a TEAM dual's round robin group is tallied under this one format, whatever its lines' (the outcome view reads it) */
-export const DUAL_TALLY_FORMAT = 'SET1-S:T100';
-
 function updateTallyIfNeeded({
   isDualMatchUp,
   tournamentRecord,
@@ -437,13 +437,18 @@ function updateTallyIfNeeded({
     event,
   });
 
-  if (isAdHocStructure) {
-    tallyStructure.positionAssignments = unique(
-      matchUps.flatMap((m) => (m.sides ?? []).map((side) => side.participantId)).filter(Boolean),
-    ).map((participantId) => ({ participantId }));
+  // A ROSTER STORED BEFORE 8.0.0 is brought into shape by its first score or clear: the roster write, which tallies it
+  if (isAdHocStructure && rosterNeedsShaping({ drawDefinition, structure: tallyStructure })) {
+    writeAdHocRoster({ tournamentRecord, drawDefinition, structure: tallyStructure, event });
+    modifyDrawNotice({ drawDefinition, structureIds: [tallyStructure.structureId] });
+    return { matchUpFormat: resolvedFormat };
   }
 
+  // AN AD HOC STRUCTURE'S LIST IS ITS ROSTER: a score tallies the entries it holds, every entrant among them, and never
+  // adds, removes or reorders one (`isAdHocRoster`). A stored structure holding no list has nothing to tally
+  if (isAdHocStructure && !tallyStructure.positionAssignments) return { matchUpFormat: resolvedFormat };
   const result = updateAssignmentParticipantResults({
+    tallyEveryEntrant: isAdHocStructure,
     positionAssignments: tallyStructure.positionAssignments,
     matchUpFormat: resolvedFormat,
     tournamentRecord,

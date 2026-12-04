@@ -1,10 +1,10 @@
-import { processNextMatchUps } from '@Mutate/matchUps/schedule/scheduleMatchUps/processNextMatchUps';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { hasByeSide } from '@Mutate/matchUps/schedule/byeScheduling';
 
 // constants
 import { ErrorType } from '@Constants/errorConditionConstants';
 import { MATCHUPS } from '@Constants/attributeConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   BYE,
   ABANDONED,
@@ -15,7 +15,6 @@ import {
   DOUBLE_WALKOVER,
   DOUBLE_DEFAULT,
 } from '@Constants/matchUpStatusConstants';
-import type { HydratedMatchUp } from '@Types/hydrated';
 
 type MatchUpsToScheduleMap = {
   matchUpMap: { [tournamentId: string]: { [drawId: string]: (HydratedMatchUp | undefined)[] } };
@@ -25,7 +24,7 @@ type MatchUpMap = { [tournamentId: string]: { [drawId: string]: HydratedMatchUp[
 
 type GetMatchUpsToScheduleArgs = {
   matchUpScheduleTimes?: { [key: string]: string };
-  /** by matchUpId, the earliest time it may start; updated for the matchUps to schedule */
+  /** by matchUpId, the earliest time it may start; read only: passing it asks for `matchUpMap` */
   matchUpNotBeforeTimes?: { [matchUpId: string]: string };
   dateScheduledMatchUpIds?: string[];
   orderedMatchUpIds?: string[];
@@ -92,13 +91,9 @@ export function getMatchUpsToSchedule(params: GetMatchUpsToScheduleArgs): {
             aggregator.matchUpMap[tournamentId][drawId].push(matchUp);
           }
 
-          // since this matchUp is to be scheduled, update the matchUpNotBeforeTimes
-          processNextMatchUps({
-            matchUpNotBeforeTimes,
-            // a matchUp about to be (re)scheduled raises no not-before time from where it was timed before, which may
-            // be another date: its targets wait only for where it is placed now (§ 4 step 2)
-            matchUp: { ...matchUp!, schedule: { ...matchUp!.schedule, timeAfterRecovery: undefined } },
-          });
+          // a matchUp about to be (re)scheduled raises no not-before time from where it was timed before, which may be
+          // another date: its targets wait only for where it is placed now (§ 4 step 2). So selecting it changes no
+          // matchUpNotBeforeTimes; placing it does.
 
           return aggregator;
         },

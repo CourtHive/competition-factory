@@ -4,9 +4,9 @@ title: getEligibleEvents
 
 # getEligibleEvents
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **removed from `eventGovernor` and its engine routes in 8.0.0**. The implementation remains internal to Factory. On an engine assembled with this governor, the former method returns `ERR_METHOD_REMOVED`.
+This method is **retained on its governors and engine routes in 8.0.0**. It is not on `tools`: it evaluates category rules, which would double the size of the `tools.entries` subpath. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -34,41 +34,31 @@ export function getEligibleEvents(params: {
 
 ## Engine effects
 
-The retired engine call returns its removal error without writing tournament state.
+**State writes:** none. **Notices:** none. It reads only the params it is given and leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions.
 
 ## Availability and ownership
 
-- **Former governor declarations:** `eventGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** internal to Factory, with no public replacement.
+- **Governor declarations:** `eventGovernor` (query), `queryGovernor`.
+- **Standalone package API after 8.0.0:** internal; call it through an engine or `eventGovernor`.
 - **Implementation:** [`src/query/entries/getParticipantEligibility.ts` — `getEligibleEvents`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/entries/getParticipantEligibility.ts). Source paths and aliases are not package import paths.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
+## Reference
 
-These examples show the former 7.x governor routes.
+Which of a set of events a participant may enter: the bulk form of `getParticipantEligibility`, so a caller does not re-resolve the participant and the tournament for each event.
 
-### From governors/event-governor.md
-
-Which of a set of events a participant may enter. The bulk form of `getParticipantEligibility` — asking per event means re-resolving the participant and the tournament for each one.
-
-```text
-const { eventEligibility } = engine.getEligibleEvents({
-  participant,
-  events, // Event[]
-  tournamentRecord, // optional
-});
+```js
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 // eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
 ```
 
 Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as `indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where those events were checked and found ineligible.
 
 See [Entry Eligibility](/docs/concepts/events/entry-eligibility).
-
----
 
 ## Related documentation
 

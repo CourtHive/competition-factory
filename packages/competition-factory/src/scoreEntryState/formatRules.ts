@@ -166,7 +166,6 @@ export function getMaxAllowedScore(
     opponentScore: opponentEntered ? oppScore : undefined,
     tiebreakAt: setFormat?.tiebreakAt,
     winBy: setFormat?.winBy,
-    NoAD: setFormat?.NoAD,
     setTo,
   });
   if (max !== undefined) return max;
