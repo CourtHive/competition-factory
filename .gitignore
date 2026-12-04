@@ -66,8 +66,12 @@ dist
 .notice-coverage/
 .query-purity/
 
-# verify:docs-examples scratch (removed in finally; ignored in case a run is killed)
+# verify:docs-examples and verify:skills scratch (removed in finally; ignored in case a run is killed)
 .doc-examples-*/
+.skill-examples-*/
+
+# the package's copy of the repository's skills/ (scripts/copySkills.mjs writes it at build and pack time)
+/packages/competition-factory/skills/
 
 # the standalone notice payload audit build (pnpm build:notice-diagnostics), never published
 /packages/competition-factory/.diagnostics/
