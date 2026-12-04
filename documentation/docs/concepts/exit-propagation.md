@@ -19,22 +19,43 @@ _path_ a participant took between structures rather than the _status_ that trave
 
 ## The pending propagated exit
 
-Two pending shapes exist, and they differ in whether a `winningSide` is recorded before anyone arrives.
+Two pending shapes exist. Neither records a `winningSide` while the other side is still empty; they
+differ in where the exit came from.
 
 **A carried exit.** With `propagateExitStatus` on, a `WALKOVER` or `DEFAULTED` follows the loser into
-the matchUp they are fed to. The exiting participant is present; their opponent may not be. The engine
-records the exit and points `winningSide` at the opponent's side, **even when that side is still
-empty**: the outcome is already known, and whoever arrives there wins it.
+the matchUp they are fed to. The exiting participant is present; their opponent may not be. While the
+opponent's side is empty, the exit **waits**: the engine records the `matchUpStatus` and the carrier's
+`sideExitProvenance` entry, with **no `winningSide`**, and nobody advances from the matchUp. Read the
+exiting side from `sideExitProvenance`, not from `winningSide`. Like any automatic result, the waiting
+exit carries `schedule.scoredTime`.
+
+What happens next depends on the empty side:
+
+- **A participant arrives there.** The matchUp is decided for them and they advance.
+- **The arrival brings an exit of its own.** The two converge into a double exit with no winner.
+- **The side can never be filled**, because its feeder is decided and sends nobody. It takes a produced
+  BYE, which decides the matchUp.
+
+In 7.x the empty side was awarded the matchUp at once, and the carrier was sent on immediately.
+
+For example, in a `FIRST_MATCH_LOSER_CONSOLATION` draw of 8, set `Main|1|1` to
+`{ matchUpStatus: 'WALKOVER', winningSide: 1 }` with `propagateExitStatus: true`. The loser of
+`Main|1|1` carries the walkover into `Consolation|1|1`, whose other feeder, `Main|1|2`, has not been
+played:
 
 ```js
-// A carried exit, opponent not yet arrived
+// Consolation|1|1: a carried exit, opponent not yet arrived
 {
   matchUpStatus: 'WALKOVER',
-  winningSide: 1,                 // side 1 is an empty feed slot
+  winningSide: undefined,                   // waits for the opponent
   sides: [
-    { sideNumber: 1 },            // no participantId yet
-    { sideNumber: 2, participantId: '...' },  // the participant who carried the exit in
+    { sideNumber: 1, participantId: '...' }, // the participant who carried the exit in
+    { sideNumber: 2 },                       // empty: the loser of Main|1|2 has not arrived
   ],
+  sideExitProvenance: {
+    1: { matchUpStatus: 'WALKOVER', sourceMatchUpId: '...' }, // Main|1|1
+  },
+  schedule: { scoredTime: '...' },
 }
 ```
 
@@ -198,9 +219,9 @@ for the award: the seat is owed its BYE only once the matchUp is awarded.
 
 Until 2026-10-22 each side kept a `byeClaims` ledger of the matchUps that claimed its BYE, and unwinds asked it whether
 the BYE still had a reason. The ledger depended on the order results were entered: the same draw could carry a claim
-in one order and none in another, so the census round trip had to leave such claims out (from 2026-10-20).
+in one order and none in another, so the harness's round trip had to leave such claims out (from 2026-10-20).
 Measured before the ledger was retired, the draw-derived reading explained every propagated loser-seat BYE in
-2,493,487 census seat observations, where the ledger explained fewer. The ledger is no longer written or
+2,493,487 seat observations in randomized tests, where the ledger explained fewer. The ledger is no longer written or
 read; `byeClaims` on a stored record is ignored. The harness holds every step to the draw-derived reading
 (`LOSER_SEAT_DERIVED`).
 
@@ -234,7 +255,7 @@ the request before writing. A factory refusal after a write is a defect. [Valida
 
 Be precise about where that stands. Refusals that can only arise part-way through a cascade are
 being made impossible one root cause at a time; those that cannot be removed in the current pipeline
-are handed to its successor, which decides before it writes. The exit-propagation census measures
+are handed to its successor, which decides before it writes. The randomized exit-propagation tests measure
 the property on direct calls as `ERROR_IMPLIES_NO_MUTATION`, so a residual case shows up there rather
 than being assumed away.
 
@@ -309,15 +330,15 @@ Three rules fell out of making this hold, each a defect that only the order of e
   in the seat it would be awarded to, lands pending as it does on the direct path (no winner until
   somebody arrives); one that came straight down its link keeps its award to that seat. And a
   participant who has already passed a BYE, carrying no exit of their own, takes the exit that BYE
-  holds with them, whichever reached the seat first: the BYE stays, the exit travels (census policy-off
+  holds with them, whichever reached the seat first: the BYE stays, the exit travels (under `doubleExitPropagateBye: false`, seeds
   20466254, 20488568, 20500008 and 20520641 — COMPASS, OLYMPIC and CURTIS_CONSOLATION).
 - **A re-score that keeps the winner rewrites what that winner's arrival says.** A winner who reached a
   produced exit records how they won the matchUp they came from. Correcting that matchUp to another
   result for the same winner (a default to a played win, say) rewrites the record, so it reads what
-  entering the played win directly would have written (census 20500008, COMPASS 16/16).
+  entering the played win directly would have written (seed 20500008, COMPASS 16/16).
 - **A flip rewrites it too.** Under `allowChangePropagation`, a correction to the other winner puts the new winner in
   the old winner's seat onward, and the arrival record there now reads the new result: a walkover won by one side
-  corrected to a retirement won by the other reads RETIRED (census intgate, SINGLE_ELIMINATION 16/16 9100138:
+  corrected to a retirement won by the other reads RETIRED (SINGLE_ELIMINATION 16/16, seed 9100138:
   `anArrivalTellsTheTruthAfterAFlipOrAPendingExit`).
 
 ### A team dual's double exit is unwound by its lines, or protected from them
@@ -350,14 +371,13 @@ a produced exit on the other side stands, pending, rather than being won by the 
 empty position advanced into a matchUp holding a pending exit takes its seat; it is not moved on as
 that exit's winner. Nor does it take back an award already standing there: a carried exit awarded to
 the side nobody had reached stays awarded when the empty position reaches that side, as it is when the
-empty position arrives first, and the loser it sent on stays where it went (census run-17 baseline,
-COMPASS under `doubleExitPropagateBye: false`).
+empty position arrives first, and the loser it sent on stays where it went (COMPASS under `doubleExitPropagateBye: false`).
 
 An award kept this way names a seat, not a side. In a fed round a lone position sits on its
 bracket side and two positions sort by drawPosition, so the empty position's arrival can move the
 participant already there to the other side; the award moves with the seat. Before this it stayed on
 its old side and named the participant who had walked over, whose win was then read as never
-advanced (census run 18, FEED_IN_CHAMPIONSHIP, CURTIS_CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION and
+advanced (FEED_IN_CHAMPIONSHIP, CURTIS_CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION and
 DOUBLE_ELIMINATION: WINNER_NOT_ADVANCED, and a result refused after it had written when the
 reservation behind that seat was later withdrawn).
 
@@ -365,17 +385,16 @@ The same holds for every fact written before the positions it describes. A carri
 BYE beside a lone position records its exit for the seat it takes, in the frame the matchUp is still
 in, so that the re-keying of the arrival carries it there; written in the new frame, it overwrote the
 lone position's own exit and was then moved onto that position's side, so the carrier won the matchUp
-on the walkover it had brought (census run 18, FEED_IN_CHAMPIONSHIP 8/5 under
+on the walkover it had brought (FEED_IN_CHAMPIONSHIP 8/5 under
 `doubleExitPropagateBye: false`: WINNING_SIDE_ADVANCEMENT_MISMATCH). And a removal clears the side the
 removed position held in the frame the record is in after the position has gone: read in the frame
 before, a produced exit leaving with its position was kept as the survivor's, the matchUp stayed a
-pending exit, and the seat the exit had awarded stayed in the next round (census run 18,
-FIRST_MATCH_LOSER_CONSOLATION 16/11: ADVANCED_FROM_UNDECIDED).
+pending exit, and the seat the exit had awarded stayed in the next round (FIRST_MATCH_LOSER_CONSOLATION 16/11: ADVANCED_FROM_UNDECIDED).
 
 The side a removed position held is read before the removal takes anything. A lone position's side
 is read through the feeder that delivered it, and the removal walks the rounds in order, releasing
 that feeder first; read afterwards, the side came back empty and the removal dropped the exit standing
-on the other side as well (census run 18, MODIFIED_FEED_IN_CHAMPIONSHIP 32/27 under
+on the other side as well (MODIFIED_FEED_IN_CHAMPIONSHIP 32/27 under
 `allowChangePropagation`: a produced walkover lost from a matchUp its arrival then passed undecided,
 ADVANCED_FROM_UNDECIDED).
 
@@ -385,22 +404,22 @@ A pending produced exit can advance an empty seat ahead of it — a reservation 
 arrival it awaits. When the exit is withdrawn the reservation is released with it, even once a BYE has
 taken the seat, and a BYE-held opponent who was owed that seat goes on as soon as it is free. A
 standing reservation is not disturbed by a double exit re-entered beside it. Pinned by the named tests
-of census seeds 20178071, 20163074 and 20139307 (FEED_IN_CHAMPIONSHIP and FIRST_MATCH_LOSER_CONSOLATION
+of seeds 20178071, 20163074 and 20139307 (FEED_IN_CHAMPIONSHIP and FIRST_MATCH_LOSER_CONSOLATION
 8/7 and 8/8).
 
 Two more cases hold. **A reservation goes with its exit past a BYE it crossed**: a
 reservation advanced through a BYE into a matchUp still holding a pending exit (an exit status and no
 winner yet) is released from that matchUp too when its exit is withdrawn; the pending exit itself
-stands for whoever arrives (census 20278127, FIRST_MATCH_LOSER_CONSOLATION 16/16,
+stands for whoever arrives (seed 20278127, FIRST_MATCH_LOSER_CONSOLATION 16/16,
 `doubleExitPropagateBye: false`). And **an ineligible loser's BYE survives the opponent's arrival**:
 in FIRST_MATCH_LOSER_CONSOLATION the BYE placed for a round-2 loser who already holds a win (and so
 cannot be fed) is a decision about a decided matchUp, and is no longer withdrawn when that loser's
-opponent arrives afterwards and takes the walkover (census 9700053 and 9700084, the early-exit arm).
+opponent arrives afterwards and takes the walkover (seeds 9700053 and 9700084, from the randomized early-exit tests).
 
 A produced exit can also be replaced rather than withdrawn: when its double exit dissolves and a carrier passes a BYE
 into the matchUp, the carrier's own exit takes the produced exit's place there. That exit is awarded to the seat nobody
 has reached, and an award to an empty seat advances nobody, so the reservation the produced exit made is released just
-as a withdrawal releases it (census run 18, COMPASS 32/30, 20715025: `South|3|1` kept the reservation and the carrier,
+as a withdrawal releases it (COMPASS 32/30, 20715025: `South|3|1` kept the reservation and the carrier,
 going on past a BYE later, met it there).
 
 ### An exit that meets a BYE leaves a BYE behind
@@ -413,8 +432,7 @@ The reverse holds too. When that BYE is withdrawn — the double exit that place
 re-scored, say — the exit comes to rest where the BYE was, pending, and the copy it carried further on
 is withdrawn. A relayed copy keeps its origin's id, so it stands only while every matchUp it passed
 still holds a BYE. That includes a `FIRST_MATCHUP` consolation reservation withdrawn when the mutation settles: the
-relays are asked again once it has gone, so the copy beyond its seat goes too (census run 18,
-FIRST_MATCH_LOSER_CONSOLATION 32/32 under `allowChangePropagation`: a first-round winner flipped by a walkover took
+relays are asked again once it has gone, so the copy beyond its seat goes too (FIRST_MATCH_LOSER_CONSOLATION 32/32 under `allowChangePropagation`: a first-round winner flipped by a walkover took
 the reservation in `Consolation|2|1` back, and the DEFAULTED relayed past it into `3|1` stood until the next arrival
 there cleared it).
 
@@ -424,21 +442,21 @@ was recorded on it and under either `doubleExitPropagateBye` setting — a BYE i
 BYE is never on the exit's side**: when a BYE is taken back from a matchUp holding it alone beside a
 produced or carried exit, the position it held is read as the exit's opposite, because an exit owns no
 position — so the exit survives the removal even where the structure can no longer place the position
-and the BYE's own arrival record is gone (census 20209866, FIRST_MATCH_LOSER_CONSOLATION 8/7).
+and the BYE's own arrival record is gone (seed 20209866, FIRST_MATCH_LOSER_CONSOLATION 8/7).
 
 **A BYE records no arrival by result.** A matchUp holding an exit may record where its other side will come from
 before anybody arrives. Once the matchUp becomes a BYE, whoever wins that feeder advances through it, so that origin
-goes; a BYE claim on the side stays (census run 18, COMPASS 16/16, 20672521: `South|2|1` kept `South|1|2`'s origin after
+goes; a BYE claim on the side stays (COMPASS 16/16, 20672521: `South|2|1` kept `South|1|2`'s origin after
 both of `South|1|1`'s seats became BYEs, where entering either double exit first records nothing on that side).
 
 **A carrier a propagated BYE displaces takes their exit with them.** A double exit's loser target can be a seat a carrier
 already holds, sent there by an exit that has since converged into the double exit. The BYE takes the seat, and the
 exit the carrier recorded on that side of the matchUp leaves with them; only a BYE claim stays. Left behind, the BYE
 matchUp read as holding two carries, the carrier opposite was never carried past the BYE, and the matchUp they went on
-to read TO_BE_PLAYED over their exit (census run 18, OLYMPIC and COMPASS 32 under `doubleExitPropagateBye: false`,
+to read TO_BE_PLAYED over their exit (OLYMPIC and COMPASS 32 under `doubleExitPropagateBye: false`,
 20711322 and seven more). The convergence the BYE matchUp held then settles to the carry that stays, and a carry the
 cascade has already taken past the BYE into a matchUp it decided is not replayed there: met a second time, it read as
-an exit already standing and the two converged (census run 17, OLYMPIC 16/16, 20738091).
+an exit already standing and the two converged (OLYMPIC 16/16, 20738091).
 
 ### Two held exits meet past their own BYEs
 
@@ -461,13 +479,13 @@ the next round with no position of its own, whichever of the two arrived first.
 
 The same holds one round on. A holder's BYE that already stands alone in the matchUp its produced exit is sent to is
 not an opponent there: the exit is not awarded to it and the BYE is not moved on again. It is taken back, and the exit
-waits there pending for whoever arrives on the other side (census run 18, DOUBLE_ELIMINATION 16/14: the BYE in
+waits there pending for whoever arrives on the other side (DOUBLE_ELIMINATION 16/14: the BYE in
 `Backdraw|4|1` went on through `Backdraw|5|1` into the Backdraw final, and the Main final's loser across the link into
 the decider, while `Backdraw|3|2` had still to be played).
 
 The same holds when it is a participant, not an exit, that arrives opposite the holder's BYE. The holder's exit is gone
 (its double exit dissolved), the participant goes on past the BYE, and the BYE position standing one round on is taken
-back out first: a matchUp receives one position from each feeder (census run 18, COMPASS 32/30, 20715025: `South|3|1`
+back out first: a matchUp receives one position from each feeder (COMPASS 32/30, 20715025: `South|3|1`
 held both of `South|2|2`'s positions, TWO_POSITIONS_FROM_ONE_FEEDER).
 
 ### A held exit goes on to a seat awaiting its arrival
@@ -476,22 +494,22 @@ A held exit is sent on once the matchUp it feeds can be played, and that include
 other feeder is an exit already awarded to a seat nobody has reached yet: whoever reaches that seat
 is delivered, so the held exit goes on and waits for them, pending. Before this such a feeder was
 read as finished, the exit stayed beside its BYE, and the matchUp read TO_BE_PLAYED when the exit
-came last but held the pending exit when it came first (census run 17, COMPASS and OLYMPIC 32 under
+came last but held the pending exit when it came first (COMPASS and OLYMPIC 32 under
 `doubleExitPropagateBye: false`).
 
 More generally, a held exit goes on at once, pending, whenever the matchUp it feeds can still receive an
 opponent: its other feeder is still to be played, or is an exit awarded to a seat nobody has reached: a produced walkover that meets a BYE propagates on while the opponent's feeder is
 pending. This holds whichever arrived first, the exit or the BYE beside it, and whether the exit is sent on as
-it arrives or when the mutation settles; until census S6 the settle held it back until the other side was
+it arrives or when the mutation settles; until 2026-10-15 the settle held it back until the other side was
 decided, so the same results left a pending exit in one order and a TO_BE_PLAYED matchUp with the exit held
-behind a BYE in another (census s14, COMPASS 32/27, 20521366: `North|2|1`; across every order of the results
+behind a BYE in another (COMPASS 32/27, seed 20521366: `North|2|1`; across every order of the results
 that pin these shapes, three end states became one). Under `doubleExitPropagateBye: false` a double exit's
 loser seat receives the produced exit and never a BYE, in either order of the two exits that converged there;
 the BYE opposite stays, and the exit travels on. That holds for a double exit two exits converged into as for one
 entered directly, and a propagated BYE already on the seat gives way to the produced exit (since
 2026-10-21; before then, the seat kept that BYE in some orders and showed the produced exit in others). A fed-in seat
 takes a BYE whatever the policy, and a BYE the draw placed at generation stays. An entry left on a side that is itself a BYE is no held
-exit: its carrier went home when the BYE took the seat (census run-17 Class B, COMPASS 32/27, 20641116:
+exit: its carrier went home when the BYE took the seat (COMPASS 32/27, 20641116:
 entered last, the probe left `Southwest|2|1` TO_BE_PLAYED with the exit held back; entered first, the loser
 seat became a BYE; both now leave the pending walkover).
 
@@ -558,7 +576,7 @@ different KIND of outcome is invalid; changing only the winning side is not.
   from an exit to a played result or the reverse, by a winner change or a status-only correction alike,
   once the loser's path holds a recorded result.
 - **One structure on.** Where the loser's loss carried their exit into a matchUp it decided for whoever
-  stood opposite, a result that winner then recorded onward counts as recorded on the loser's path. Census
+  stood opposite, a result that winner then recorded onward counts as recorded on the loser's path. Seed
   20496362 (OLYMPIC 16/16): Italo's walkover carried into `South|1|2` was Uhura's award, and Uhura then beat
   Nicole in `South|2|1`. Re-entering `East|1|7` as a played win is refused; before, it withdrew the carry
   and left Uhura in a recorded result over an undecided matchUp.
@@ -576,7 +594,7 @@ decided for the seat awaiting them is carried past it. Two exits meeting would o
 but where a result somebody recorded stands below that matchUp, the convergence would take it back. So the
 arrival takes the seat the decided exit was awaiting, goes on to that matchUp's winner matchUp, and carries
 their own exit on from there, as past a BYE (RULE 1). The decided matchUp and the results below it stand.
-Where nothing recorded stands below, the two exits converge as before. Census 20496362 (OLYMPIC 16/16,
+Where nothing recorded stands below, the two exits converge as before. Seed 20496362 (OLYMPIC 16/16,
 `allowChangePropagation`): America's walkover arriving at `West|1|4`, decided by Italo's walkover, was
 refused after the draw had been written.
 
@@ -600,7 +618,7 @@ result, was refused although nobody had played anything below it.
 
 The result is the draw that recording the two exits in the other order leaves. A convergence recorded after the first exit's carrier
 was already sent on as that matchUp's loser takes that loss back: a double exit has no loser, so the carrier leaves the
-loser seat and the seat is served as a double exit's loser target is (census run-17 baseline, COMPASS 16/13 under
+loser seat and the seat is served as a double exit's loser target is (COMPASS 16/13 under
 `doubleExitPropagateBye: false`). A CLEAR of either exit's origin
 keeps the stricter reading: an origin whose carried walkover an unrelated arrival has since won is not clearable.
 
@@ -614,16 +632,16 @@ and the exit there stands pending the next arrival.
 The release follows the award across its own winner link. In DOUBLE_ELIMINATION the Backdraw final's
 winner goes on into the Main structure; when the exit that decided the Backdraw final for them is
 withdrawn, they are taken back out of the seat the link gave them too, so the re-derived winner can
-take it (census 20506968, DOUBLE_ELIMINATION 8/6).
+take it (seed 20506968, DOUBLE_ELIMINATION 8/6).
 
 When the Backdraw final itself becomes a double exit, the exit it produces into the Main final is awarded to the
 finalist left standing there, on the side they now hold. Taking the Backdraw finalist out leaves the Main finalist
 alone, and a lone position sits on its own bracket side, so the side can change with the release. Before this the
 award was read from the draw as it stood before the release and named the empty side: the Main final read
-`WALKOVER` won by nobody, with its only finalist on the other side, until a later result rewrote it (census
+`WALKOVER` won by nobody, with its only finalist on the other side, until a later result rewrote it (seed
 20506968, DOUBLE_ELIMINATION 8/6 under `doubleExitPropagateBye: false`).
 
-A carried exit follows the link too (since 2026-10-23; census 9304724, DOUBLE_ELIMINATION 8/6). When the Main
+A carried exit follows the link too (since 2026-10-23; seed 9304724, DOUBLE_ELIMINATION 8/6). When the Main
 structure's final is recorded as a WALKOVER, its loser drops into the Backdraw final. If that matchUp holds a BYE, the
 loser passes it across the link into the grand final, and their exit goes with them (RULE 1): the grand final is a
 WALKOVER won by the Main final's winner. RULE 1 re-propagates onto wherever the carrier lands, and a structure's last
@@ -631,8 +649,7 @@ round has nowhere further in its own structure, so the carrier is found where th
 
 A BYE in the Backdraw final follows the link too. A BYE there carries the other finalist into the
 Main structure, and when it is taken back (a double exit corrected, its loser arriving for the seat)
-the finalist it carried is taken back out of the Main final with it (census run-17 baseline,
-DOUBLE_ELIMINATION 8/5). A Backdraw finalist in the Main final under the Main position of a semi-final
+the finalist it carried is taken back out of the Main final with it (DOUBLE_ELIMINATION 8/5). A Backdraw finalist in the Main final under the Main position of a semi-final
 that now has no result came across the link, not by advancing within Main, and is taken back the same
 way (DOUBLE_ELIMINATION 8/4).
 
@@ -642,7 +659,7 @@ grand final, which the Main side then wins by that walkover. When the double exi
 loser meets the carrier in the Backdraw and the carrier stops there. The grand final was decided only by the carry
 leaving with them, a walkover now awarded to a seat nobody holds, so it is released with them and waits for the Main
 final's winner and the Backdraw champion. Before this it kept the carrier, and the next Backdraw champion could not be
-seated there (Phase C closure gate, openings policy off, DOUBLE_ELIMINATION 8/4 seeds 21117689, 21124430, 21128630,
+seated there (under `doubleExitPropagateBye: false`, DOUBLE_ELIMINATION 8/4 seeds 21117689, 21124430, 21128630,
 21129654 and 21157227: `aCarrierLeavingTheBackdrawLeavesTheGrandFinal`). The same holds wherever a participant
 leaves the structure that sent them across a link: a matchUp decided only by the carry that leaves with them, its award
 naming an empty seat, is released with them, as it is when a BYE they passed is taken back.
@@ -650,24 +667,22 @@ naming an empty seat, is released with them, as it is when a BYE they passed is 
 It also takes back the BYE the award placed. A matchUp won over a carried exit has that exit as its
 loser, and where the loser link leads to another structure the seat there becomes a BYE nobody can
 fill. When the withdrawal leaves that matchUp undecided, its loser is a participant again, and the
-BYE goes unless another exit still claims it (census run-17 baseline, COMPASS 16/13 under
+BYE goes unless another exit still claims it (COMPASS 16/13 under
 `doubleExitPropagateBye: false`).
 
 A BYE claimed further on goes the same way. A double exit's produced exit can decide a matchUp a round
 on, and the BYE claimed for that matchUp's loser stands on the double exit's account. When the double
 exit is re-derived to a single exit, the exit it produced is withdrawn and so is that BYE. The
 re-derived matchUp's own loser seat, which showed the produced exit while it was a double exit, is owed its
-BYE again when the single exit is awarded, because its losing side is still the produced exit (census run-17
-baseline, COMPASS 16/13 and 16/14 under `doubleExitPropagateBye: false`). A single exit still pending is owed
+BYE again when the single exit is awarded, because its losing side is still the produced exit (COMPASS 16/13 and 16/14 under `doubleExitPropagateBye: false`). A single exit still pending is owed
 it only where forward play gives a pending exit one: where a double exit produced the exit straight into the
 matchUp. An exit relayed past a BYE leaves its matchUp's loser seat empty until it is awarded, in every order
-(census openings policy-off, COMPASS 16/13 21078668: `West|2|2`).
+(under `doubleExitPropagateBye: false`, COMPASS 16/13, seed 21078668: `West|2|2`).
 
 A seat that becomes a BYE keeps nothing it was awarded. When a correction takes a fed loser back out and the seat they
 held becomes the BYE nobody can fill, an advancement a produced exit gave that seat is taken back first, and the BYE
 lands in the fed matchUp beside the exit it now holds; a BYE is never won. Before this the BYE was placed a round on,
-where the award had carried the seat, in front of the seat owed to the other feeder (census run 18,
-MODIFIED_FEED_IN_CHAMPIONSHIP 32/29 under `doubleExitPropagateBye: false`: `Main|2|1` re-scored as a double default
+where the award had carried the seat, in front of the seat owed to the other feeder (MODIFIED_FEED_IN_CHAMPIONSHIP 32/29 under `doubleExitPropagateBye: false`: `Main|2|1` re-scored as a double default
 left `Consolation|3|4` a BYE).
 
 ### A loser who is nobody holds no seat
@@ -676,7 +691,7 @@ A matchUp an exit decided for an empty seat has nobody on its losing side. When 
 double exit, the loser it had sent on is taken back, and there is no participant to take. Before this
 the removal looked for a participant with no id, which matched every BYE and open seat in the loser
 structure: each BYE's advancement there was released while the BYEs themselves stood, and an unfilled
-seed slot was dropped (census run 17, COMPASS 32/30 under `doubleExitPropagateBye: false`: the BYE two
+seed slot was dropped (COMPASS 32/30 under `doubleExitPropagateBye: false`: the BYE two
 BYEs had sent on into `South|3|1` was taken back).
 
 ### A clear takes back only the side it cleared
@@ -687,14 +702,14 @@ can only lose what stood on the side holding no position. The side holding a pos
 carried exit, and the matchUp re-derives to the pending exit that carry gives it. Before this, an
 unknown side was cleared as both: a relabel through a DOUBLE_ELIMINATION Backdraw dropped a carried
 `WALKOVER` from the occupied side, and the produced exit that arrived next was awarded to the
-participant carrying it (census 20490105, DOUBLE_ELIMINATION 16/13).
+participant carrying it (seed 20490105, DOUBLE_ELIMINATION 16/13).
 
 ### The decider holds the final's finalists
 
 In DOUBLE_ELIMINATION the decider is seated from the final as it stands: its first seat holds the
 final's winner and its second the final's loser, or nobody when the final was an exit with no
 loser to seat. A participant left there from an earlier result of the final is replaced, so a
-corrected final seats its decider without refusing (census 20477784, DOUBLE_ELIMINATION 8/4).
+corrected final seats its decider without refusing (seed 20477784, DOUBLE_ELIMINATION 8/4).
 
 ### A carry comes home with its carrier
 
@@ -707,22 +722,21 @@ next meets an exit, not an ordinary opponent, and two carried exits meeting ther
 rule above. Only a participant's own carry travels this way: a double exit's produced exit stays
 where the double exit put it, and a carry whose origin is itself being relabelled as a played result
 is withdrawn, not re-seated. Before this a carry that stood **pending** a round on was lost on the
-pull-back and its carrier won a match they had walked over (census 20057285,
+pull-back and its carrier won a match they had walked over (seed 20057285,
 FIRST_ROUND_LOSER_CONSOLATION 8/8); a carry that had **decided** its onward matchUp already came
 home. This holds however far the carrier went: a carrier who passed more than one BYE is taken back out of every
 round those BYEs moved them through, and the carry comes home from wherever it was written. Before this, a carry written
-two BYEs on stayed there, decided over an empty seat, and decided the matchUp against whoever arrived (census de
-9300487, DOUBLE_ELIMINATION 16/13: a default carried past two Backdraw BYEs stayed in `Backdraw|3|1` and was charged to
+two BYEs on stayed there, decided over an empty seat, and decided the matchUp against whoever arrived (seed 9300487, DOUBLE_ELIMINATION 16/13: a default carried past two Backdraw BYEs stayed in `Backdraw|3|1` and was charged to
 a participant who never defaulted).
 
 Two more cases hold. **A carry past a BYE in a structure's last round survives the
 BYE's withdrawal**: there is nowhere further for the carrier to land, so the carried exit is recorded
 beside the BYE, and when the BYE is withdrawn the matchUp re-derives to the exit the carrier holds
-rather than becoming an ordinary match (census 20318646, COMPASS 8/8 — the South final). Both arrival
-orders, carrier first or BYE first, now reach the same state. Since A1 (2026-10-17) the carry is recorded beside the
-BYE in every round, not only the last ([below](#rules-settled-by-the-census-in-a1-2026-10-17)). And **a carry written past a late BYE
+rather than becoming an ordinary match (seed 20318646, COMPASS 8/8 — the South final). Both arrival
+orders, carrier first or BYE first, now reach the same state. Since 2026-10-17 the carry is recorded beside the
+BYE in every round, not only the last ([below](#rules-for-clearing-a-result-back-to-the-draw-it-found-2026-10-17)). And **a carry written past a late BYE
 names the exit's origin**, as every other hop does, not the BYE matchUp it passed, so a convergence it
-later dissolves still re-advances its winner (census 20267598, FEED_IN_CHAMPIONSHIP_TO_SF 16/15).
+later dissolves still re-advances its winner (seed 20267598, FEED_IN_CHAMPIONSHIP_TO_SF 16/15).
 
 **A carrier passing a BYE onto a side a dissolved double exit decided brings its own exit.** Two
 carriers can converge in a matchUp whose produced exit then decides the next one for the participant
@@ -730,14 +744,14 @@ opposite. When one of them is replaced by a BYE, the convergence dissolves and t
 onto the side that double exit had decided. That side now records the carrier's own exit, naming its
 origin, as it does when the BYE comes first. Before this it kept only the dissolved double exit's
 record, which was then withdrawn, and the matchUp went back to TO_BE_PLAYED with a defaulted participant
-in it (census run 17, OLYMPIC 16/16 under `doubleExitPropagateBye: false`).
+in it (OLYMPIC 16/16 under `doubleExitPropagateBye: false`).
 
 The same holds when the matchUp the carrier lands in is held by a BYE or by a double exit rather
 than decided by one: the side the carrier takes records the carrier's own exit, replacing the record
 a dissolved double exit left there. The carrier's origin is read from the stored draw, not from the
 view the cascade started with, so a carrier crossing two BYEs in one cascade still names the
 matchUp they exited. Before this the South final went back to TO_BE_PLAYED when the late entry came
-last, and to a walkover when it came first (census run 17, OLYMPIC 32 with 29 and 30 participants,
+last, and to a walkover when it came first (OLYMPIC 32 with 29 and 30 participants,
 under `doubleExitPropagateBye: false`).
 
 **A carried exit stands only where its carrier stands.** A participant's own walkover or default is
@@ -745,7 +759,7 @@ written in the loser seat they land in and in each matchUp they are carried into
 beside them. When a BYE they passed is replaced — a double exit relabelled as a played result, its
 loser taking the BYE's seat — they come home, and a copy left where they no longer stand is
 withdrawn when the mutation settles, with whatever it had decided. Before this the copy stayed and
-decided that matchUp for whoever arrived next (census run 18, FEED_IN_CHAMPIONSHIP_TO_SF and
+decided that matchUp for whoever arrived next (FEED_IN_CHAMPIONSHIP_TO_SF and
 MODIFIED_FEED_IN_CHAMPIONSHIP 16/14: a result refused after it had written, and two positions sent on
 by one matchUp).
 
@@ -760,7 +774,7 @@ anything but exits, the position is cleared, and the clear still refuses an acti
 released in place: they leave the seat, and the seat's award to them goes. No entry reaches the
 clear's refusal today. The release is reached only where the converging exit met a carried one, and
 a carried exit decides every matchUp its carrier reaches and is changed only at its origin, so the
-carrier goes on only past BYEs (census A1 wave 5, COMPASS 32/27 21155795 and 32/30 21063079:
+carrier goes on only past BYEs (COMPASS 32/27 21155795 and 32/30 21063079:
 `aCarrierPastAByeIsReleasedWhenItsExitConverges`, `aCarrierWhoWentOnOnlyAsACarrierIsReleasedWithTheCarry`).
 
 **A seat emptied for the winner holds no carry.** When a played win is re-entered as a walkover or
@@ -770,7 +784,7 @@ loser's, and it goes with them. Only a double exit, which sends nobody, records 
 seat. Before this, the empty seat was stamped with the new loser's exit as though they had been carried
 into it. On a BYE the stamp stood beside the new winner and went past the BYE with them. It then either
 converged with the exit waiting there into a double exit nobody had entered, or, once the copy was
-withdrawn as stranded, took the new winner's advancement back with it (census S8, FEED_IN_CHAMPIONSHIP
+withdrawn as stranded, took the new winner's advancement back with it (FEED_IN_CHAMPIONSHIP
 16/11 and COMPASS 32/27: `aSeatEmptiedForTheWinnerHoldsNoCarry`).
 
 **A produced exit supersedes a stale relay on its own side.** A produced exit relayed past a BYE
@@ -779,7 +793,7 @@ that BYE's seat and the matchUp they meet there produces its own exit, it travel
 the same side: it replaces the relay, which came the same way, rather than meeting it. Only an exit
 standing on the OTHER side converges with it. The draw then equals the one forward play leaves, with
 the loser's result entered first. Before this the two were read as a convergence, a double exit that
-produced onward over a matchUp nobody had played (census run 18, FEED_IN_CHAMPIONSHIP_TO_SF 16/13).
+produced onward over a matchUp nobody had played (FEED_IN_CHAMPIONSHIP_TO_SF 16/13).
 
 ### An arrival carrying an exit converges with a pending exit
 
@@ -799,13 +813,13 @@ state had left standing there, so its re-derived winner goes on.
 `doubleExitPropagateBye: false` a double exit produces an exit over its loser link; where that exit
 meets one already standing, the target converges and carries an exit onward. The onward matchUp is
 awarded by RULE 2 (the side without the exit wins), never to the side the exit came in on, so the
-participant who arrives there takes it (census 20346401, 20349817 and 20352232 — DOUBLE_ELIMINATION
+participant who arrives there takes it (seeds 20346401, 20349817 and 20352232 — DOUBLE_ELIMINATION
 8/8, COMPASS 16/11, FIRST_MATCH_LOSER_CONSOLATION 16/13).
 
 A position advanced past a BYE that arrives opposite a carrier converges by the same rule rather
-than being awarded the seat (census 20460396, DOUBLE_ELIMINATION 16/14). Whether the occupant carries
+than being awarded the seat (seed 20460396, DOUBLE_ELIMINATION 16/14). Whether the occupant carries
 an exit is read from the side the advancement actually reaches, not the side the caller named
-(census 20522496, DOUBLE_ELIMINATION 8/7).
+(seed 20522496, DOUBLE_ELIMINATION 8/7).
 
 ### Either origin of a converged double exit clears to the kept origin's draw
 
@@ -814,14 +828,14 @@ either origin can be cleared, and the draw afterwards is the draw the kept origi
 produced: the double exit and whatever it produced downstream are unwound, and the kept origin's
 carried exit is replayed forward.
 
-### Rules settled by the census in S6 (2026-10-15)
+### Rules for loser-seat BYEs, kept labels and unwinds (2026-10-15)
 
-Each held across every entry order of the census history that exposed it, under `doubleExitPropagateBye: false`
+Each held across every entry order of the randomized test history that exposed it, under `doubleExitPropagateBye: false`
 unless stated.
 
 - **A loser seat already holding a BYE is settled, and nothing is produced onto it.** A produced walkover awarded to an
   empty seat claims the BYE its loser would have taken; when a carrier later converges that matchUp, the double exit's
-  loser seat is that BYE. Owing the seat the produced exit instead was measured and rejected: it opened census seeds
+  loser seat is that BYE. Owing the seat the produced exit instead was measured and rejected: it opened failing seeds
   and a new order dependence (COMPASS 32/30, 20694910). The BYE a matchUp claimed while it was a single exit, and alone,
   is taken back when a correction makes it a double exit, and its loser seat receives the produced exit.
 - **A withdrawn origin leaves the kept exit its own label.** A mixed convergence is stored as a DOUBLE_WALKOVER; once
@@ -836,12 +850,11 @@ unless stated.
   **a dissolved convergence takes back the BYEs it claimed onward, and a re-derived one keeps the BYE claims of others**;
   **a relabel into an exit takes back an award over a carried exit too**; **a convergence produces onto a seat an exit
   has awarded**; **a loser-link award survives the withdrawal of its seat's BYE**; and **a removal walks on only
-  through a real partner** (a hole is not a drawPosition, [drawPositions](./draw-positions.md) § 5). Census s13, s14,
-  s16 and run 19 residuals; each pinned by a named test.
+  through a real partner** (a hole is not a drawPosition, [drawPositions](./draw-positions.md) § 5). Each is pinned by a named test.
 
-### Rules settled by the census in S7 (2026-10-15)
+### Rules for unwinds through dissolved convergences, and BYE claims (2026-10-15)
 
-Read from census run 20, under `doubleExitPropagateBye: false`; each pinned by a named test.
+Read from randomized tests under `doubleExitPropagateBye: false`; each pinned by a named test.
 
 - **An unwind walks on through a result a dissolved convergence produced.** "A result it leaves standing" is one whose
   exits all come from origins the unwind keeps. An exit produced by a convergence that holds one of the withdrawn
@@ -853,9 +866,9 @@ Read from census run 20, under `doubleExitPropagateBye: false`; each pinned by a
   BYE is taken back when the claimant later gains a real loser (COMPASS 16/13, 20964176:
   `aByeClaimSurvivesTheExitWithdrawnBesideIt`).
 
-### Rules settled by the census in S8 (2026-10-16)
+### Rules for removals, relabels, Deciders and convergences (2026-10-16)
 
-Read from the S8 closing re-sweep, which replayed the stored schedules of runs 13–20 at one ref. Each seed had passed in
+Read from a re-sweep that replayed the stored schedules of earlier randomized runs at one ref. Each seed had passed in
 its own run and failed at that ref; each was bisected by replay to the commit that exposed it, and each rule is pinned
 by a named test that fails without it.
 
@@ -869,8 +882,8 @@ by a named test that fails without it.
   `aRelabelWithdrawsTheCarryFromEveryByeHeldMatchUp`).
 - **A seat emptied for the winner holds no carry** (above; FEED_IN_CHAMPIONSHIP 16/11 20532286, COMPASS 32/27
   20585407: `aSeatEmptiedForTheWinnerHoldsNoCarry`).
-- **An unwind takes back what it sent on through a result it leaves standing.** S7's stop at a result whose exits come
-  only from kept origins still holds, but a participant the unwind is taking back who was sent on through that result
+- **An unwind takes back what it sent on through a result it leaves standing.** The stop at a result whose exits come
+  only from kept origins (above) still holds, but a participant the unwind is taking back who was sent on through that result
   is taken back too. Across a link the participant is followed, not the drawPosition (DOUBLE_ELIMINATION 8/6 20590443,
   and 20701264 into the Decider: `anUnwindTakesBackWhatItSentOnThroughAStandingResult`).
 - **A withdrawn arrival leaves the award its exit made.** A settle re-reads a matchUp's winner only when it withdraws
@@ -932,12 +945,12 @@ by a named test that fails without it.
   loser link both feed, and `reconcileDecider` writes both of its seats from the final. A final won against an exit has
   no loser, and the Decider is a `DEAD_RUBBER` holding the champion, under either policy and in every entry order.
   Before, the BYE owed to the final's loser seat was placed in the Decider, in the seat the champion was owed, in some
-  entry orders only (census R11, DOUBLE_ELIMINATION 8/5 21037067, `propagateExitStatus: true`:
+  entry orders only (DOUBLE_ELIMINATION 8/5 21037067, `propagateExitStatus: true`:
   `aFinalWonWithNoLoserLeavesItsDeciderADeadRubberInEveryOrder`).
 
-### Rules settled by the census in A1 (2026-10-17)
+### Rules for clearing a result back to the draw it found (2026-10-17)
 
-Read from the A1 do-undo triage: a probe applied to the scheduled draw and then cleared must leave the draw it found.
+Read from do-undo testing: a probe applied to the scheduled draw and then cleared must leave the draw it found.
 In each case the scheduled draw is the one forward play reaches from the standing results; each rule is pinned by a
 named test that fails without it.
 
@@ -949,10 +962,10 @@ named test that fails without it.
   loser link, keeps its award, as direct entry writes it; and a source that becomes a double exit leaves the seat to its
   own cascade, which places the BYE (CURTIS_CONSOLATION 32/27 9000062, DOUBLE_ELIMINATION 8/4 20537779:
   `aClearedLoserSeatLeavesNoAwardBehind`).
-- **A seat's occupant takes their award's advance with them** (A1 int2). The release of a leaving occupant asks of the
+- **A seat's occupant takes their award's advance with them**. The release of a leaving occupant asks of the
   produced exit beside them whether its award stands with the seat empty (`awardStands`), and keeps the advance in the
   next round only then: read before the award was withdrawn, the award looked like the exit's own advance and stayed
-  (FEED_IN_CHAMPIONSHIP_TO_SF 16/11 21041635: `aWithdrawnAwardTakesBackTheAdvanceItMade`; 116 census rows).
+  (FEED_IN_CHAMPIONSHIP_TO_SF 16/11 21041635: `aWithdrawnAwardTakesBackTheAdvanceItMade`; 116 failing seeds).
 - **A Main final's exit came over its winner link.** A produced exit in a DOUBLE_ELIMINATION Main final is not one
   that arrived over a loser link, though a walk from its source's loser target leads back to it through the Backdraw's
   winner links: a double exit converging with it there, once cleared, leaves it awarding no empty seat (DE 8/5
@@ -1021,86 +1034,84 @@ named test that fails without it.
   When that participant leaves again (a result clearing whose loser had been sent there), their position stays advanced
   past the BYE, so no release reaches the matchUp holding the origin; the origin goes with the delivery, and the draw is
   the one in which the participant never arrived (FIRST_ROUND_LOSER_CONSOLATION 16/14 21029590:
-  `aByeOriginGoesWhenItsFeederSeatEmpties`; 9 census rows on three draw types).
+  `aByeOriginGoesWhenItsFeederSeatEmpties`; 9 failing seeds on three draw types).
 - **A carry past a BYE the forward settle puts back is carried again.** A direction the forward settle makes can
   re-form a double exit whose loser seat takes its BYE again, in front of a carrier whose carry past it a removal had
   taken back. The carry past a late BYE is asked again once the forward settle has written, so the carrier's exit
   stands in the matchUp beyond as forward play writes it (COMPASS 32/32 21097909:
   `aCarryPastAByeTheSettleReplacesIsCarriedAgain`).
-- **A carrier arriving at the seat an exit awaits converges with it** (A1 wave 3). A single exit awarded to a seat
+- **A carrier arriving at the seat an exit awaits converges with it**. A single exit awarded to a seat
   nobody has reached is waiting for whoever arrives there. When the arrival is a participant carrying their own walkover
   or default past a BYE, two exits meet, and the matchUp is the double exit their convergence makes, as it is when the
   carrier's exit was recorded first and the other arrived after. The convergence then produces onward and serves its
   loser link as any convergence does: what the single exit had sent on is withdrawn, and the first carrier, sent over
   the loser link as that exit's loser, comes back, since a double exit has no loser. Before this the carrier took the
   award and won on the exit they had brought, and which of the two draws a schedule reached depended on its order
-  (COMPASS 32/27 21028022, 25 census rows: `aCarrierArrivingAtTheSeatAnExitAwaitsConverges`; COMPASS 16/16 20672521:
+  (COMPASS 32/27 21028022, 25 failing seeds: `aCarrierArrivingAtTheSeatAnExitAwaitsConverges`; COMPASS 16/16 20672521:
   `aByeRecordsNoArrivalByResult`; DOUBLE_ELIMINATION 8/5 20722665, where re-entering a double default now returns the
   draw the same results reach entered once: `aDeciderHoldsNobodyUntilItsFinalIsDecided`).
-- **A carrier sent into a BYE matchUp records its carry there** (A1 wave 3). A carrier a late BYE sends on, into a
+- **A carrier sent into a BYE matchUp records its carry there**. A carrier a late BYE sends on, into a
   matchUp a BYE already holds, writes their exit beside that BYE, as the carry rule above states for every matchUp a
   carry passes. Before this the second BYE matchUp recorded nothing, so when its BYE went, the exit coming back stood
-  alone and awarded the carrier a match they had walked over (COMPASS 32/27 21137946, 8 census rows:
+  alone and awarded the carrier a match they had walked over (COMPASS 32/27 21137946, 8 failing seeds:
   `aCarrierPassingIntoAByeMatchUpRecordsItsCarry`).
-- **A seat a BYE carried into a round goes on past the next BYE** (A1 wave 3). The settle pass that sends on the seat
+- **A seat a BYE carried into a round goes on past the next BYE**. The settle pass that sends on the seat
   left opposite a BYE (above) treats a position that entered the round from an earlier one as a reservation, and does
   not move it. A position a BYE carried in, empty opposite that BYE in the earlier round, is not a reservation: the BYE
   there advanced it, and the BYE here advances it again, as forward play does in every order (MODIFIED_FEED_IN_CHAMPIONSHIP
-  32/27 21029862, FEED_IN_CHAMPIONSHIP_TO_SF 32 21072304, 4 census rows: `aSeatAByeCarriedInGoesOnPastTheNextBye`).
-- **A passer comes back when the holder's BYE goes, even beside a held seat** (A1 wave 3). A carrier who passed a BYE
+  32/27 21029862, FEED_IN_CHAMPIONSHIP_TO_SF 32 21072304, 4 failing seeds: `aSeatAByeCarriedInGoesOnPastTheNextBye`).
+- **A passer comes back when the holder's BYE goes, even beside a held seat**. A carrier who passed a BYE
   that a BYE holder had left in the next round goes back with that BYE when the holder's exit is sent on, and the exit
   meets their carry there. The matchUp they had decided onward keeps its award where the seat opposite is held: its
   occupant may have gone on, and the convergence's produced exit awards them the same seat. Before this the carrier
   stayed onward, beside the produced exit, and the matchUp read as an undecided walkover holding two participants
   (FEED_IN_CHAMPIONSHIP_TO_SF 16/14 21089693, CURTIS_CONSOLATION 16 21143807, MODIFIED_FEED_IN_CHAMPIONSHIP 16
   21046667 under `allowChangePropagation`: `aPasserComesBackWhenTheHoldersByeGoes`).
-- **An award taken back takes back the BYE it sent over its loser link** (A1 wave 4). A produced exit awarded to the
+- **An award taken back takes back the BYE it sent over its loser link**. A produced exit awarded to the
   participant who arrives opposite it has nobody for a loser, so its loser seat gets a BYE, which the award claims.
   When that participant leaves again, over either link, the award goes and the exit stands pending; a pending exit
   sends nothing over its loser link, so the BYE goes with the award, as it does when a double exit is unwound. Before
   this the loser seat stayed a BYE that no rebuild of the standing results places (COMPASS 32/27 21081040 and 16/14
-  21086952 under `doubleExitPropagateBye: false`, 7 census rows: `anUndoneAwardTakesBackItsLoserSeatBye`).
-- **A BYE matchUp's loser seat keeps its BYE** (A1 wave 4). A BYE matchUp's loser is a BYE, so the ordinary BYE cascade
+  21086952 under `doubleExitPropagateBye: false`, 7 failing seeds: `anUndoneAwardTakesBackItsLoserSeatBye`).
+- **A BYE matchUp's loser seat keeps its BYE**. A BYE matchUp's loser is a BYE, so the ordinary BYE cascade
   gives its loser seat a BYE that no double exit claims. A double exit's cascade that reaches a BYE standing unclaimed
   in the loser seat of a matchUp that holds a BYE records no claim on it, since the BYE predates the cascade; and
   unwinding a double exit keeps a loser-seat BYE while the matchUp feeding it still holds a BYE. Before this a double
-  exit cleared beside a BYE matchUp took that BYE's loser seat with it (COMPASS 16/15 21036395 and 32/27 21060039, 5
-  census rows: `aByeMatchUpsLoserSeatKeepsItsBye`). An unclaimed BYE fed by a matchUp with no BYE is still claimed:
+  exit cleared beside a BYE matchUp took that BYE's loser seat with it (COMPASS 16/15 21036395 and 32/27 21060039, 5 failing seeds: `aByeMatchUpsLoserSeatKeepsItsBye`). An unclaimed BYE fed by a matchUp with no BYE is still claimed:
   FIRST_MATCH_LOSER's BYE for a loser who has already won a match stands for a reason a later result can take away,
   and the exit that makes the loser nobody is then the BYE's only lasting reason. Skipping that claim let the unwind of
   one exit clear the seat while another exit still owed it its BYE, and the consolation stalled (FIRST_MATCH_LOSER_CONSOLATION
   8/8 9000230, all three arms: `aFirstMatchLoserByeIsClaimedByTheExitThatOwesIt`).
-- **A carrier a BYE displaces leaves no carry in any round** (A1 wave 4). A carrier's carry is written in the seat
+- **A carrier a BYE displaces leaves no carry in any round**. A carrier's carry is written in the seat
   they land in and in each matchUp a BYE sends them into. When a propagated BYE takes their seat, the carry is
   withdrawn from every matchUp their position reached, not only the furthest. Before this a BYE-vs-BYE matchUp could
-  keep an entry naming a feeder that had become a BYE, in some entry orders and not others (COMPASS 32/31 21079296, 6
-  census rows: `aDisplacedCarrierLeavesNoCarryInAnyRound`).
-- **An exit carried past a BYE converges with a pending exit beyond it** (A1 wave 4). When a convergence's produced exit
+  keep an entry naming a feeder that had become a BYE, in some entry orders and not others (COMPASS 32/31 21079296, 6 failing seeds: `aDisplacedCarrierLeavesNoCarryInAnyRound`).
+- **An exit carried past a BYE converges with a pending exit beyond it**. When a convergence's produced exit
   is carried past a BYE into a matchUp that nobody has reached and that already holds a pending exit on its other
   side, the two exits meet there and the matchUp converges, as it does when the pending exit is the one to arrive
   second. Before this a convergence re-formed by a clear left that matchUp a single WALKOVER (COMPASS 32/29 21129718,
-  2 census rows: `aCarryPastAByeMeetsAPendingExit`).
-- **A dissolved convergence keeps the BYE its single exit sends, and only the claims a single exit makes** (A1 wave 4).
+  2 failing seeds: `aCarryPastAByeMeetsAPendingExit`).
+- **A dissolved convergence keeps the BYE its single exit sends, and only the claims a single exit makes**.
   Unwinding a double exit that had converged with an awarded single exit re-derives the matchUp to that exit, which
   has nobody for a loser and sends its loser seat a BYE, as forward play does (COMPASS 32/27 21034527:
   `aDissolvedConvergenceSendsItsSingleExitsBye`). A single exit records no claim on a BYE that others already claim,
   because forward play claims only a seat it fills. So when a convergence dissolves to a single exit, its claim on a
   BYE that others still claim is withdrawn, and the BYE stays theirs (COMPASS 32/31 21055187 under
   `doubleExitPropagateBye: false`: `aDissolvedConvergenceLeavesASharedByeClaim`).
-- **A carry past a convergence's BYE is written on the first entry** (A1 wave 5). A convergence the settle produces
+- **A carry past a convergence's BYE is written on the first entry**. A convergence the settle produces
   serves its loser link, and the BYE it places there can stand in front of a carrier. That carry is written in the
   same call, not when the same outcome is entered a second time. Before this the matchUp beyond the BYE stayed
-  TO_BE_PLAYED under the carrier until a second, identical entry wrote it (COMPASS 32, 6 census rows, e.g. 32/27
+  TO_BE_PLAYED under the carrier until a second, identical entry wrote it (COMPASS 32, 6 failing seeds, e.g. 32/27
   21138626: `aCarryPastAConvergencesByeIsCarriedOnTheFirstEntry`).
-- **A carrier who went on only as a carrier is released with the carry** (A1 wave 5). When the exit that sent a carrier
+- **A carrier who went on only as a carrier is released with the carry**. When the exit that sent a carrier
   over its loser link converges, the carrier no longer lost anything and leaves the loser seat. If they had gone on
   from that seat past a BYE, or out of a matchUp only exits decided, into matchUps where nothing was played and only
   carried exits decided anything, the release takes the whole carry back and the seat is served as a double exit's
   loser seat. Before this the release refused the position as active, because an award made by the opponent's carried
   exit had reached it, and the director's call was refused ERR_ACTIVE_DRAW_POSITION after the draw had moved (COMPASS
-  32/27 21155795 and 32/30 21063079, 4 census rows: `aCarrierPastAByeIsReleasedWhenItsExitConverges`). A carrier who
+  32/27 21155795 and 32/30 21063079, 4 failing seeds: `aCarrierPastAByeIsReleasedWhenItsExitConverges`). A carrier who
   went on by a played result is cleared, and refused, as before.
-- **A BYE origin goes with the carry a BYE displaces** (A1 wave 5). When a propagated BYE takes a carrier's seat, the
+- **A BYE origin goes with the carry a BYE displaces**. When a propagated BYE takes a carrier's seat, the
   carry is withdrawn from every matchUp the seat reached, and a BYE origin written opposite that carry goes with it,
   as it does when a double exit is unwound. Before this the origin stood opposite no exit (COMPASS 32/30 21063079:
   `aByeOriginGoesWithTheCarryItStoodOpposite`).
@@ -1108,14 +1119,14 @@ named test that fails without it.
   A participant carrying their own walkover or default into a seat beside a BYE goes through it, and the BYE matchUp
   records their carry beside the BYE, whether the carrier was seated first and the BYE arrived after them or the BYE
   stood there first. Before this the BYE-first order recorded the carry only in a structure's last round, so the same
-  results entered in the two orders left two draws (COMPASS 32, census A1: `Southwest|1|2` and `Southeast|1|1`).
+  results entered in the two orders left two draws (COMPASS 32: `Southwest|1|2` and `Southeast|1|1`).
   Withdrawing the copy instead, once the carry is recorded where the carrier landed, was measured and rejected: a
   pull-back reads the BYE matchUp's copy to find the carry it takes home. Such a copy is not a held exit once its
   carrier's seat has gone to a BYE because a correction made the carrier's origin a double exit; only that double exit's
   produced exit is sent on from there (COMPASS 32/27 20521366: `theWholeDrawIsTheSameInEveryOrder`). Pinned by
   `aCarryPastAnEarlierRoundByeIsRecordedInEitherOrder`.
 
-### Rules settled by census Phase B (2026-10-20)
+### Rules for loser-seat BYEs after a claim or convergence goes (2026-10-20)
 
 - **A seat fed by a BYE matchUp keeps its BYE when its last claim goes.** A BYE matchUp's loser is a BYE, so the seat
   it feeds across a link holds a BYE for that reason. Such a seat's BYE can also carry a double exit's claim, placed
@@ -1136,8 +1147,8 @@ named test that fails without it.
   source feeder’s current side when the target has exactly two winner feeders in the same structure.
   This preserves the source and exit status; it does not move a position or change an outcome. Targets
   with a winning side, any played score, or a concluded status are excluded; single walkover/default statuses
-  without a winner remain eligible because they can describe an exit pending on an empty seat. Census policy-off 30030527
-  (MODIFIED_FEED_IN_CHAMPIONSHIP 32/32) pins both entry orders, the shrunk and full histories, and the
+  without a winner remain eligible because they can describe an exit pending on an empty seat. Seed 30030527
+  (MODIFIED_FEED_IN_CHAMPIONSHIP 32/32, under `doubleExitPropagateBye: false`) pins both entry orders, the shrunk and full histories, and the
   result-dependent boundaries in `aCarriedExitFollowsItsFeederSide`. This accommodates unstable side
   keys without changing draw-position rule 3; re-keying sides to stable keys remains open.
 - **A convergence a call dissolved is owed its BYE back.** Under `doubleExitPropagateBye: false`, a single exit that
@@ -1152,9 +1163,9 @@ named test that fails without it.
 - **Resolved (2026-10-22): a BYE matchUp's loser-seat BYE no longer depends on a claim.** That BYE can have
   two reasons, the matchUp feeding the seat is a BYE matchUp and a double exit whose produced exit it relays makes its
   loser nobody, and the retired `byeClaims` ledger kept or omitted the double exit's claim by which came first (from
-  2026-10-20 such claims were left out of the census round trip). Whether the BYE stands is now read from the
+  2026-10-20 such claims were left out of the harness's round trip). Whether the BYE stands is now read from the
   draw (see "Why a loser seat's BYE is read from the draw"), the claims are gone, and the round trip compares the seat
-  whole: census Phase B 30004303's schedule and probes replay clean (`aByeFedLoserSeatRoundTripsWhole`).
+  whole: seed 30004303's schedule and probes replay clean (`aByeFedLoserSeatRoundTripsWhole`).
 
 ### Nothing to do is success, not failure
 

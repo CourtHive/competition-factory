@@ -42,3 +42,9 @@
 
 - Dry-run `pnpm migrate:side-exit-receipts /absolute/export.jsonl` from a built checkout against tournament records wrapped in `data`. [#6738](https://github.com/CourtHive/competition-factory/pull/6738)
 - Review unresolved receipts before adding `--output /absolute/new.jsonl` to write a separate migrated export. [#6738](https://github.com/CourtHive/competition-factory/pull/6738)
+
+<!-- part: team-line-actions -->
+
+### TEAM line action payloads
+
+- Fill `newParticipantId`, not `participantId`, in the `REPLACE_PARTICIPANT` payload that `matchUpActions` offers for a TEAM line. [#6847](https://github.com/CourtHive/competition-factory/pull/6847)

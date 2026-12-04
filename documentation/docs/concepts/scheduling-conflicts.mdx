@@ -449,6 +449,14 @@ two placements is reported on the **later** of them: ask about that one and `ove
 will name the earlier. Grading only one matchUp of a pair therefore does not tell you the pair is
 sound — `getParticipants` conflict reporting, above, is what answers across a whole day.
 
+In a TEAM event a player is on court in the lines they play, not in the dual. `overlap` and `recovery`
+for a line player name the lines they play and never the dual those lines belong to, so a dual is not
+counted against its own lines, nor its lines against it. A squad member who plays no line gets no finding
+from the dual, and neither does any squad member while the dual has no lines assigned: until a line-up
+says who plays, nobody is known to be on court. A dual still has `dependency` findings on the duals that
+feed it, which come from the draw, not the squad. A side whose members are unknown stands for itself by
+its own participantId, as it does for rest.
+
 ### `getParticipantRest` — how long has each player actually had off?
 
 Anchored on **`asOf`**, an ISO instant the caller supplies. The factory holds no clock, so this is

@@ -12,7 +12,7 @@ import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
 /**
- * Where a double exit produces its exit (S5): the next matchUp of the structure, read from the index as
+ * Where a double exit produces its exit: the next matchUp of the structure, read from the index as
  * `planProducedExit` reads the call's, and the pending exit's write there.
  */
 

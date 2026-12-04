@@ -1,3 +1,4 @@
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { getTournamentTimeZone } from '@Query/tournaments/getTournamentTimeZone';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -155,7 +156,7 @@ export function setMatchUpCalledAt(params: SetMatchUpCalledAtArgs) {
   if (!matchUp) return decorateResult({ result: { error: MATCHUP_NOT_FOUND }, stack });
 
   if (calledAt === undefined || calledAt === null) {
-    if (matchUp.schedule) delete matchUp.schedule.calledAt;
+    deleteScheduleAttributes(matchUp, 'calledAt');
   } else {
     matchUp.schedule ??= {};
     matchUp.schedule.calledAt = calledAt;

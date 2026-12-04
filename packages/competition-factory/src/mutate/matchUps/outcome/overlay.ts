@@ -11,11 +11,11 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp, TemporalProjection } from './ops';
 
 /**
- * The outcome pipeline, v2: THE WORKING VIEW (executor plan § 3.2; S2).
+ * The outcome pipeline, v2: THE WORKING VIEW (executor plan § 3.2).
  *
  * The view is built from the structural index of the draw (§ 3.1.1), a TEAM draw included since S7, or from a hydrated
  * array its caller hands it. As a plan's ops are folded, the working view is the draw as it will
- * stand once they are written: what the settle passes' has-work predicates (S2) read, where v1 reads the draw it has
+ * stand once they are written: what the settle passes' has-work predicates read, where v1 reads the draw it has
  * written. Nothing here writes the record.
  *
  * COPY ON WRITE. A matchUp an op writes, and a structure whose assignments or stamp an op writes, get stored-shape

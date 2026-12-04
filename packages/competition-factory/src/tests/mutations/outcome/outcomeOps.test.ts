@@ -80,7 +80,8 @@ describe('applyOutcomeOps', () => {
         score: { scoreStringSide1: '', scoreStringSide2: '' },
       },
     ]);
-    expect(matchUp.schedule.scoredTime).toBeUndefined();
+    // the schedule held only the scored time, so it goes with it
+    expect(matchUp).not.toHaveProperty('schedule');
     expect(matchUp.winningSide).toBeUndefined();
   });
 

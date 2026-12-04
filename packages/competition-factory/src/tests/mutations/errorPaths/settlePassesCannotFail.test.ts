@@ -56,7 +56,7 @@ it('reconcileScoredTimes never makes its notice without a matchUp', () => {
   reconcileScoredTimes({ matchUps: [undefined as any, ...matchUps], drawDefinition, tournamentRecord });
 
   // CONTROL: the pass reached its notice, for the stale stamp, and cleared it
-  expect(stale.schedule.scoredTime).toBeUndefined();
+  expect(stale.schedule?.scoredTime).toBeUndefined();
   expect(notices.results.length).toEqual(1);
   // and no notice it made returned an error
   expect(notices.results.filter((result) => result?.error)).toEqual([]);

@@ -65,10 +65,11 @@
  * actually behind the clock wins. `anchorUnreliable` is reserved for the case
  * where the whole ladder is in the future.
  */
-import { individualIds, isFinished, matchUpLabel, nameFor } from '@Query/matchUps/scheduling/getMatchUpReadiness';
+import { isFinished, matchUpLabel, nameFor } from '@Query/matchUps/scheduling/getMatchUpReadiness';
+import { makeTimingResolver, SchedulingTiming } from '@Query/matchUps/scheduling/schedulingTiming';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
-import { makeTimingResolver, SchedulingTiming } from '@Query/matchUps/scheduling/schedulingTiming';
+import { individualIds } from '@Query/matchUps/scheduling/matchUpIndividuals';
 import { getDailyLimit } from '@Query/extensions/getMatchUpDailyLimits';
 import { zonedWallClockToMs, zonedParts } from '@Tools/zonedDateTime';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
