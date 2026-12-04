@@ -5,16 +5,18 @@ import { nowIso } from '@Tools/clock';
 import { ErrorType, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { MATCH_RESULTS_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 export function wrapMatchResultsReport({
   tournamentRecord,
+  context,
 }: {
   tournamentRecord: Tournament;
+  context?: ReportContext;
 }): ReportResult | { error: ErrorType } {
-  const { matchUps } = allTournamentMatchUps({ tournamentRecord });
+  const matchUps = context?.matchUps ?? allTournamentMatchUps({ tournamentRecord }).matchUps;
   if (!matchUps) return { error: MISSING_MATCHUPS };
 
   const completedMatchUps = matchUps.filter((m: any) => completedMatchUpStatuses.includes(m.matchUpStatus));
