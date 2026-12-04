@@ -4,7 +4,7 @@ title: matchUp Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds), [`getMatchUpType`](/docs/implementation/records/getMatchUpType), [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps), [`validMatchUp`](/docs/implementation/validation/validMatchUp), [`validMatchUps`](/docs/implementation/validation/validMatchUps). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpType`](/docs/implementation/records/getMatchUpType), [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps), [`validMatchUp`](/docs/implementation/validation/validMatchUp), [`validMatchUps`](/docs/implementation/validation/validMatchUps). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -562,7 +562,11 @@ const { profile } = engine.getMatchUpCompetitiveProfile({
 
 ## getMatchUpContextIds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds). Package-export status is a separate decision.
+The `drawId`, `eventId`, `structureId` and `tournamentId` of the matchUp with `matchUpId`, found in the in-context `matchUps` passed. It reads only those params; `tools.matchUps.getMatchUpContextIds` is the same function for matchUps you hold. Full reference: [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds).
+
+```js
+const { drawId, eventId, structureId, tournamentId } = engine.getMatchUpContextIds({ matchUps, matchUpId });
+```
 
 ## getMatchUpDailyLimits
 

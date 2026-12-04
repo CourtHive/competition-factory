@@ -5,14 +5,15 @@
  *
  * Below them, readers of matchUps the caller holds that take one params object and read no state (confirmed
  * stateless by the statelessGovernorTools test): analysis, margins and upsets, check-in, home
- * participant, round grouping and filtering, schedule locks and the court grid. `matchUpGovernor` (and
- * `scheduleGovernor` for `matchUpScheduleLocked` and `courtGridRows`) keeps them in 7.x; their engine routes are
- * unchanged.
+ * participant, context ids, round grouping and filtering, the matchUps to schedule, schedule locks and the court
+ * grid. `matchUpGovernor` (and `scheduleGovernor` for `getMatchUpsToSchedule`, `matchUpScheduleLocked` and
+ * `courtGridRows`) keeps them in 7.x; their engine routes are unchanged.
  */
 export { validMatchUp, validMatchUps } from '@Validators/validMatchUp';
 
 // params-object queries, also matchUpGovernor
 export { participantScheduledMatchUps } from '@Query/matchUps/participantScheduledMatchUps';
+export { getMatchUpContextIds } from '@Query/matchUp/getMatchUpContextIds';
 export { getCheckedInParticipantIds } from '@Query/matchUp/getCheckedInParticipantIds';
 export { getMatchUpCheckInState } from '@Query/matchUp/getMatchUpCheckInState';
 export { calculateMatchUpMargin } from '@Query/matchUp/calculateMatchUpMargin';
@@ -25,5 +26,6 @@ export { getDualIssues } from '@Query/matchUp/getDualIssues';
 export { filterMatchUps } from '@Query/filterMatchUps';
 
 // params-object queries, also scheduleGovernor
+export { getMatchUpsToSchedule } from '@Mutate/matchUps/schedule/scheduleMatchUps/getMatchUpsToSchedule';
 export { matchUpScheduleLocked } from '@Query/matchUp/isScheduleLocked';
 export { courtGridRows } from '@Helpers/scheduling/courtGridRows';
