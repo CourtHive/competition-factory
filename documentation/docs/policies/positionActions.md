@@ -122,7 +122,7 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
 // - All actions enabled for QUALIFYING and MAIN stage 1
-// - Limited actions (SEED_VALUE, ADD_NICKNAME, ADD_PENALTY, QUALIFYING_PARTICIPANT, ASSIGN_QUALIFIER) for other stages
+// - Limited actions (NICKNAME, PENALTY, QUALIFIER, ASSIGN_QUALIFIER, SEED_VALUE) for other stages
 {
   positionActions: {
     policyName: 'positionActionsDefault',
@@ -138,9 +138,9 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
         stages: [],                           // All other stages
         stageSequences: [],                   // All sequences
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'QUALIFYING_PARTICIPANT',
+          'NICKNAME',
+          'PENALTY',
+          'QUALIFIER',
           'ASSIGN_QUALIFIER',
           'SEED_VALUE'
         ],
@@ -185,7 +185,7 @@ const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
     enabledStructures: [{
       stages: [],
       stageSequences: [],
-      enabledActions: ['SEED_VALUE', 'ADD_NICKNAME', 'ADD_PENALTY'],
+      enabledActions: ['SEED_VALUE', 'NICKNAME', 'PENALTY'],
       disabledActions: []
     }]
   }
@@ -319,13 +319,13 @@ const stageSpecificPolicy = {
         // MAIN: Limited to non-movement actions
         stages: ['MAIN'],
         stageSequences: [1],
-        enabledActions: ['SEED_VALUE', 'REMOVE_SEED', 'ADD_NICKNAME', 'ADD_PENALTY'],
+        enabledActions: ['SEED_VALUE', 'REMOVE_SEED', 'NICKNAME', 'PENALTY'],
       },
       {
         // CONSOLATION: Only metadata
         stages: ['CONSOLATION'],
         stageSequences: [],
-        enabledActions: ['ADD_NICKNAME', 'ADD_PENALTY'],
+        enabledActions: ['NICKNAME', 'PENALTY'],
       },
     ],
   },
@@ -345,8 +345,8 @@ const noSwapPolicy = {
         stageSequences: [1],
         enabledActions: [], // All actions initially
         disabledActions: [
-          'SWAP_PARTICIPANTS', // Specifically disable swapping
-          'MODIFY_PAIR_ASSIGNMENT', // And pair modifications
+          'SWAP', // Specifically disable swapping
+          'MODIFY_PAIR', // And pair modifications
         ],
       },
     ],
@@ -391,9 +391,9 @@ const multiQualifyingPolicy = {
         stages: ['QUALIFYING'],
         stageSequences: [2, 3], // Later qualifying rounds
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'QUALIFYING_PARTICIPANT', // Can still place qualifiers
+          'NICKNAME',
+          'PENALTY',
+          'QUALIFIER', // Can still place qualifiers
         ],
       },
     ],
@@ -418,10 +418,10 @@ const proTournamentPolicy = {
         stages: ['MAIN'],
         stageSequences: [1],
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'ALTERNATE_PARTICIPANT', // Can add alternates for withdrawals
-          'WITHDRAW_PARTICIPANT', // Can process withdrawals
+          'NICKNAME',
+          'PENALTY',
+          'ALTERNATE', // Can add alternates for withdrawals
+          'WITHDRAW', // Can process withdrawals
         ],
       },
       {
@@ -467,14 +467,7 @@ const constructionPolicy = {
       {
         stages: [],
         stageSequences: [],
-        enabledActions: [
-          'ASSIGN_PARTICIPANT',
-          'REMOVE_ASSIGNMENT',
-          'SWAP_PARTICIPANTS',
-          'ASSIGN_BYE',
-          'SEED_VALUE',
-          'REMOVE_SEED',
-        ],
+        enabledActions: ['ASSIGN', 'REMOVE', 'SWAP', 'BYE', 'SEED_VALUE', 'REMOVE_SEED'],
       },
     ],
     otherFlightEntries: false,
@@ -495,8 +488,8 @@ const livePolicy = {
         stages: [],
         stageSequences: [],
         enabledActions: [
-          'ADD_NICKNAME', // Commentary team can add nicknames
-          'ADD_PENALTY', // Referees can add penalties
+          'NICKNAME', // Commentary team can add nicknames
+          'PENALTY', // Referees can add penalties
         ],
       },
     ],
@@ -700,7 +693,7 @@ positionActions({ drawPosition: 1, structureId, drawId });
 ```js
 // First round finished - active positions restricted
 positionActions({ drawPosition: 1, structureId, drawId });
-// → Returns: ['ADD_NICKNAME', 'ADD_PENALTY']
+// → Returns: ['NICKNAME', 'PENALTY']
 // (position 1 participant has played - is active)
 
 positionActions({ drawPosition: 17, structureId, drawId });
@@ -717,7 +710,7 @@ positionActions({
   structureId: consolationStructureId,
   drawId,
 });
-// → Returns: ['ADD_NICKNAME', 'ADD_PENALTY', 'QUALIFYING_PARTICIPANT']
+// → Returns: ['NICKNAME', 'PENALTY', 'QUALIFIER']
 ```
 
 ### Scenario 4: BYE Position
@@ -726,8 +719,8 @@ positionActions({
 // BYE positions can't be withdrawn, but can be replaced
 positionActions({ drawPosition: 2, structureId, drawId });
 // isByePosition: true
-// validActions: excludes 'WITHDRAW_PARTICIPANT'
-// includes: 'REMOVE_ASSIGNMENT', 'ASSIGN_PARTICIPANT'
+// validActions: excludes 'WITHDRAW'
+// includes: 'REMOVE', 'ASSIGN'
 ```
 
 ---
