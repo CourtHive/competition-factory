@@ -23,7 +23,7 @@ type PlanNextPeriodArgs = {
   movements: SeasonMovementProposal[];
   /** the ties `getSeasonMovement` left undecided; each tied subject needs an override */
   tiedAtCut?: SeasonMovementTie[];
-  /** operator decisions (S9) that replace a proposal or settle a tie; the last one given for a subject wins */
+  /** operator decisions that replace a proposal or settle a tie; the last one given for a subject wins */
   overrides?: SeasonMovementOverride[];
 };
 

@@ -96,7 +96,7 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
   const staleOrigins = () =>
     (stale ??= hasStaleExitOrigins({ inContextDrawMatchUps: view, drawDefinition: draw, matchUpsMap: map }));
 
-  // a convergence the plan dissolves and writes as the pass would, re-announced under its name (S6 tail): planned
+  // a convergence the plan dissolves and writes as the pass would, re-announced under its name: planned
   const rederived = new Set(
     ops.flatMap((op) =>
       op.op === 'setMatchUpResult' && (op.announcedAs === 'settleRederivedDoubleExit' || op.retainedExitPlanned)
@@ -166,8 +166,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };
   // an exit the call propagates (`propagateExitFrom`), which no local call does: every pass is in reach, unless the plan
-  // holds the propagation as ops (a carried exit's entry, S5), when each pass is asked of the draw the carry leaves; or
-  // the carry already stands where the loser is, the same exit entered again, which v1 leaves as it is (S6 tail)
+  // holds the propagation as ops (a carried exit's entry), when each pass is asked of the draw the carry leaves; or
+  // the carry already stands where the loser is, the same exit entered again, which v1 leaves as it is
   const carryPlanned = ops.some((op) => op.op === 'mergeSideExitProvenance') || carryStands(view, args.matchUpId);
   if (
     !carryPlanned &&

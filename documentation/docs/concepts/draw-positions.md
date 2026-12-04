@@ -72,7 +72,7 @@ When a seat fills or empties, the participant who stays can change side, and wha
 records by side (`winningSide`, `sideExitProvenance`, the status codes) moves with them. The side the
 stayer takes is read from the state being written, not the stored one: read against a stored pair
 that still holds the leaving position, a lone survivor sat on the wrong side and an award went on
-naming the participant the exit was against (census run-17 baseline, DOUBLE_ELIMINATION 16/14).
+naming the participant the exit was against (observed in a DOUBLE_ELIMINATION draw).
 
 ## 3. When both positions are present, side 1 is the LOWER drawPosition
 
