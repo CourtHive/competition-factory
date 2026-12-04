@@ -176,8 +176,9 @@ function crossingByePosition({
 export type ByeOnlyCrossing = { matchUp: HydratedMatchUp; target: HydratedMatchUp; drawPosition: number };
 
 /**
- * A source at a cross-structure WINNER link that sends nobody (`sendsNobody`), whose undecided target does not yet
- * hold a BYE: the BYE crossing it owes.
+ * A source at a cross-structure WINNER link that sends nobody (`sendsNobody`), whose undecided target holds a lone
+ * finalist and no BYE yet: the BYE crossing it owes. Asked only where somebody is waiting for the seat, so a draw whose
+ * BYEs are placed by hand before play, with nobody yet in the target, is left as the links leave it.
  */
 export function getByeOnlyCrossing({
   inContextDrawMatchUps,
@@ -193,6 +194,7 @@ export function getByeOnlyCrossing({
   if (!target || target.structureId === matchUp.structureId || target.winningSide) return undefined;
   if (checkScoreHasValue({ score: target.score }) || target.sides?.some((side) => side.bye)) return undefined;
   if ((target.drawPositions ?? []).filter(Boolean).length > 1) return undefined;
+  if (target.sides?.filter((side) => side.participantId).length !== 1) return undefined;
   if (!sendsNobody({ inContextDrawMatchUps, drawDefinition, matchUp })) return undefined;
   const drawPosition = crossingByePosition({ inContextDrawMatchUps, drawDefinition, target });
   return drawPosition ? { matchUp, target, drawPosition } : undefined;
@@ -200,11 +202,11 @@ export function getByeOnlyCrossing({
 
 /**
  * A BYE a source placed across its WINNER link (`getByeOnlyCrossing`) that the source no longer sends: it sends
- * somebody again, or somebody can still arrive behind it. The BYE leaves the target and the seat opens again, with
+ * somebody again, or somebody can still arrive behind it, or the finalist it was placed beside has left. The BYE leaves the target and the seat opens again, with
  * whatever the BYE decided there (a double exit that emptied the Backdraw corrected or cleared).
  *
  * Read from the target: a BYE position standing there that is none of its own structure's feeders' and is not a seat
- * fed in at that round, while no cross-structure feeder of the target sends nobody.
+ * fed in at that round, while no cross-structure feeder of the target sends nobody or nobody stands beside it.
  */
 export function getStaleByeCrossing({
   inContextDrawMatchUps,
@@ -239,6 +241,7 @@ export function getStaleByeCrossing({
       ),
     );
   if (!crossed) return undefined;
+  const finalist = matchUp.sides?.some((side) => side.participantId);
   const source = crossFeeders.find((feeder) => sendsNobody({ inContextDrawMatchUps, drawDefinition, matchUp: feeder }));
-  return source ? undefined : { matchUp: crossFeeders[0], target: matchUp, drawPosition: crossed };
+  return source && finalist ? undefined : { matchUp: crossFeeders[0], target: matchUp, drawPosition: crossed };
 }
