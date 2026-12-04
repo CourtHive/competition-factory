@@ -50,9 +50,10 @@ const scenarios: any[] = [
     drawTypeCoercion: { AD_HOC: false },
   },
   {
-    drawTypeCoercion: { AD_HOC: true, success: true },
+    // AD_HOC is never coerced, whatever the policy says
+    expectation: { drawType: AD_HOC, success: true },
     drawProfile: { drawType: AD_HOC, drawSize: 2 },
-    expectation: { drawType: SINGLE_ELIMINATION },
+    drawTypeCoercion: { AD_HOC: true },
   },
   {
     expectation: { drawType: ROUND_ROBIN_WITH_PLAYOFF, success: true },
@@ -81,7 +82,7 @@ test.each(scenarios)('drawTypeCoercion can be configured to coerce all drawTypes
     expect(result.success).toEqual(true);
     const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'drawId' });
     expect(drawDefinition.drawType).toEqual(scenario.expectation.drawType);
-  } else if (scenario.expectation.error) {
+  } else {
     expect(result.error).toEqual(scenario.expectation.error);
   }
 });

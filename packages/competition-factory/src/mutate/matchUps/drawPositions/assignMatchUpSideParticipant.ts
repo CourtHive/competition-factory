@@ -1,14 +1,15 @@
 import { buildIndividualIdsMap, idsShareIndividual } from '@Query/participants/individualParticipantIds';
+import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { collectionChoiceRefusal } from '@Query/matchUp/collectionChoice';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
 import { completedMatchUpStatuses, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
@@ -121,9 +122,20 @@ export function assignMatchUpSideParticipant({
       matchUp,
       event,
     });
+
+    if (participantId) joinRoster({ tournamentRecord, drawDefinition, structure, event });
   }
 
   return { ...SUCCESS, sidesSwapped: noSideNumberProvided };
+}
+
+/** a participant put on a side who is not on the roster joins it; one taken off a side stays (`writeAdHocRoster`) */
+type JoinRosterArgs = Omit<Parameters<typeof writeAdHocRoster>[0], 'structure'> & { structure?: Structure };
+function joinRoster({ tournamentRecord, drawDefinition, structure, event }: JoinRosterArgs) {
+  if (!structure) return undefined;
+  const { changed } = writeAdHocRoster({ tournamentRecord, drawDefinition, structure, event });
+  if (changed) modifyDrawNotice({ drawDefinition, structureIds: [structure.structureId] });
+  return undefined;
 }
 
 /**

@@ -1010,7 +1010,8 @@ const isLadder = tools.draws.isLadder({ drawType }); // or tools.draws.isLadder(
 **Returns:** `boolean`.
 
 **Use this rather than `isAdHocType` wherever the difference matters.** A ladder shares the AD_HOC
-structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a **roster**,
+structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a
+**[roster](../concepts/draw-types/ad-hoc.md#the-roster)** (every entrant, tallied; a score never adds or removes one),
 while a ladder's are an **ordered standing** and `drawPosition` is read as rank. Code that treats
 the two alike will render a ladder's standing as though the order were arbitrary.
 
@@ -1498,6 +1499,13 @@ result = engine.setPositionAssignments({
 A qualifier in the submitted assignments is placed in the **structure's** assignments (the
 caller's array is left as given); before, the qualifier branch marked the submitted array and the engine
 reported success with no qualifier in the structure.
+
+A BYE in the submitted assignments advances its opponent as `assignDrawPositionBye` does. Where the BYE's matchUp sends
+its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
+reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
+assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. The call is
+all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
+are sent.
 
 Each entry of `structurePositionAssignments` may carry `seedAssignments`, as returned by `automatedPositioning`
 with `applyPositioning: false`; they replace the structure's seeds before its positions are set, so a structure seeded

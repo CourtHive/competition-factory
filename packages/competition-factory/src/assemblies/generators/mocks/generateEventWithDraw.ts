@@ -5,6 +5,7 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { completeDrawMatchUps } from '@Generators/simulation/completeDrawMatchUps';
 import { getQualifyingEntryPlan } from '@Helpers/entries/getQualifyingEntryPlan';
+import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { resolveCompletionOptions } from './resolveCompletionOptions';
@@ -43,16 +44,17 @@ import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '
 import type { MockCompletionOptions, MockDrawProfile, MockParticipantsProfile } from '@Types/mocksTypes';
 import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { Participant, DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
 import { SINGLES, DOUBLES, HYBRID } from '@Constants/eventConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { ALTERNATE } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
-import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nameMocks } from './nameMocks';
 
@@ -838,9 +840,16 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
 
   const drawProfileCopy = makeDeepCopy(drawProfile, false, true);
 
+  // as a client's draw: a profile without a matchUpFormat takes the scoring policy's default, the profile's own policy
+  // before the tournament's, and only then the built-in standard
+  const profilePolicies = drawProfile.policyDefinitions as PolicyDefinitions | undefined;
+  const policyDefaultMatchUpFormat =
+    profilePolicies?.[POLICY_TYPE_SCORING]?.defaultMatchUpFormat ??
+    getAppliedPolicies({ tournamentRecord }).appliedPolicies?.[POLICY_TYPE_SCORING]?.defaultMatchUpFormat;
+
   const {
     excessParticipantAlternates = true,
-    matchUpFormat = FORMAT_STANDARD,
+    matchUpFormat = policyDefaultMatchUpFormat ?? FORMAT_STANDARD,
     drawType = SINGLE_ELIMINATION,
     tournamentAlternates = 0,
     alternatesCount = 0,

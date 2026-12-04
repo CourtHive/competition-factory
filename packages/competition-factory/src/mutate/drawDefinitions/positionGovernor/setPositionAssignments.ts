@@ -1,3 +1,5 @@
+import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
@@ -5,6 +7,7 @@ import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositio
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -14,6 +17,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { intersection } from '@Tools/arrays';
 
 // constants and types
+import { WINNER } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
@@ -46,15 +50,40 @@ export function setPositionAssignments({
   // The whole payload is validated before anything is written: every structure, every assignment, in
   // order, against the seats as the earlier assignments will have left them. A refusal leaves the
   // record as it was; nothing here snapshots or restores.
-  const refusal = payloadRefusal({
-    structurePositionAssignments,
-    provisionalPositioning,
-    tournamentRecord,
-    drawDefinition,
-    event,
-  });
+  const params = { structurePositionAssignments, provisionalPositioning, tournamentRecord, drawDefinition, event };
+  const refusal = payloadRefusal(params);
   if (refusal) return refusal;
 
+  // What the BYEs' advancement sends across the draw's links is sent after the seats are written, so where the draw has
+  // a WINNER link or an exit waiting for an opponent the whole is composed on a working copy first and written only if
+  // it composed: a crossing that refuses leaves the record as it was (`composeDrawMutation`).
+  const settles = drawDefinition.links?.some((link) => link.linkType === WINNER) || waitingExitIds(drawDefinition).size;
+  return settles ? composeDrawMutation(params, writeAndSettle) : writeAssignments(params);
+}
+
+/**
+ * The seats, then what their BYEs' advancement owes across the links, as `assignDrawPositionBye` sends it: a participant
+ * now beside a BYE at the source round of a WINNER link crosses it (`crossByeAdvancementsAcrossLinks`), and an exit
+ * waiting for an opponent that a BYE's advancement awarded sends its loser on (`sendAwardedLosers`).
+ */
+function writeAndSettle(params: ValidatedArgs): ResultType {
+  const waiting = waitingExitIds(params.drawDefinition);
+  const written = writeAssignments(params);
+  if (written.error) return written;
+  const { tournamentRecord, drawDefinition, event } = params;
+  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+  if (crossed.error) return decorateResult({ result: crossed, stack });
+  const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
+  return sent ? decorateResult({ result: sent, stack }) : written;
+}
+
+function writeAssignments({
+  structurePositionAssignments,
+  provisionalPositioning,
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: ValidatedArgs): ResultType {
   for (const structureAssignments of structurePositionAssignments) {
     const { structureId, positionAssignments, seedAssignments } = structureAssignments;
     if (!positionAssignments) continue;
@@ -152,6 +181,8 @@ type SetPositionAssignmentsArgs = {
   event?: Event;
 };
 
+type ValidatedArgs = SetPositionAssignmentsArgs & { drawDefinition: DrawDefinition };
+
 type AssignmentRefusalArgs = {
   provisionalPositioning?: boolean;
   assignment: PositionAssignment;
@@ -170,7 +201,7 @@ function payloadRefusal({
   tournamentRecord,
   drawDefinition,
   event,
-}: SetPositionAssignmentsArgs & { drawDefinition: DrawDefinition }): ResultType | undefined {
+}: ValidatedArgs): ResultType | undefined {
   for (const { structureId, positionAssignments, seedAssignments } of structurePositionAssignments) {
     if (!positionAssignments) continue;
 

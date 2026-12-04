@@ -400,7 +400,7 @@ it('an ad hoc TEAM line uses its tiebreak-only format inside the dual tally', ()
   expect(v2.tallyFormats).toEqual(v1.tallyFormats);
 });
 
-it('an unplayed ad hoc reset rebuilds assignments and writes the empty tally', () => {
+it('an unplayed ad hoc reset keeps the roster and writes every entrant the empty tally', () => {
   const fixture = prepare(singles);
   fixture.outcome = { matchUpStatus: TO_BE_PLAYED };
   const v1 = play(fixture, NATIVE);

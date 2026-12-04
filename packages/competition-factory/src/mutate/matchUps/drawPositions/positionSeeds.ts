@@ -1,7 +1,7 @@
+import { POLICY_TYPE_AVOIDANCE, POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import { getValidSeedBlocks, getNextSeedBlock } from '@Query/drawDefinition/seedGetter';
 import { getAttributeGroupings } from '@Query/participants/getAttributeGrouping';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { POLICY_TYPE_AVOIDANCE } from '@Constants/policyConstants';
 import { assignDrawPosition } from './positionAssignment';
 import { findStructure } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';
@@ -116,9 +116,15 @@ function positionSeedBlock({
   random,
   event,
 }): { success?: boolean; error?: ErrorType; seedPositions?: number[] } {
-  const { unplacedSeedParticipantIds, unfilledPositions } = getNextSeedBlock({
+  const { appliedPolicies } = getAppliedPolicies({ drawDefinition });
+  // seedingProfile.nonRandom (argument, else the attached seeding policy) places each seed block in order:
+  // the lowest seed value takes the block's lowest drawPosition
+  const profile = seedingProfile ?? appliedPolicies?.[POLICY_TYPE_SEEDING]?.seedingProfile;
+  const nonRandom = typeof profile === 'object' && !!profile?.nonRandom;
+
+  const nextSeedBlock = getNextSeedBlock({
     provisionalPositioning,
-    randomize: true,
+    randomize: !nonRandom,
     drawDefinition,
     seedingProfile,
     seedBlockInfo,
@@ -126,8 +132,12 @@ function positionSeedBlock({
     random,
     event,
   });
+  const { unplacedSeedParticipantIds } = nextSeedBlock;
+  // positions are popped, so the first seed placed takes the last position
+  const unfilledPositions = nonRandom
+    ? nextSeedBlock.unfilledPositions.slice().reverse()
+    : nextSeedBlock.unfilledPositions;
 
-  const { appliedPolicies } = getAppliedPolicies({ drawDefinition });
   const avoidance = appliedPolicies?.[POLICY_TYPE_AVOIDANCE];
   if (avoidance?.policyAttributes && participants && unplacedSeedParticipantIds?.length > 2) {
     reorderSeedsForAvoidance({

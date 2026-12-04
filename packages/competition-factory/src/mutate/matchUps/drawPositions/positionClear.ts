@@ -120,7 +120,7 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
   if (!drawPosition) return { error: MISSING_DRAW_POSITION };
   if (!participantId) participantId = existingAssignment?.participantId;
 
-  const { activeDrawPositions } = getStructureDrawPositionProfiles({
+  const { activeDrawPositions, heldDrawPositions } = getStructureDrawPositionProfiles({
     drawDefinition,
     structureId,
   });
@@ -146,8 +146,13 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
    *
    * Scoped to the assignment being a BYE. A drawPosition holding a PARTICIPANT who has advanced is
    * still active and still refuses, which is the case the guard was written for.
+   *
+   * Not a BYE whose opponent crossed a DRAW-fed link into MAIN and has played there (`heldDrawPositions`): no removal
+   * task here unwinds a MAIN result, so clearing it, or placing anybody at it, left the qualifier in MAIN past a result
+   * they had played with their qualifying matchUp undecided (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized
+   * testing).
    */
-  if (drawPositionIsActive && !existingAssignment?.bye) {
+  if (drawPositionIsActive && (!existingAssignment?.bye || heldDrawPositions?.includes(drawPosition))) {
     return { error: DRAW_POSITION_ACTIVE };
   }
 

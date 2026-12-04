@@ -2,6 +2,7 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { isCompetitorRole } from '@Helpers/participants/participantRoleOf';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getDetailsWTN } from '@Query/scales/getDetailsWTN';
+import { filterMatchUps } from '@Query/filterMatchUps';
 
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
@@ -11,29 +12,43 @@ import { WITHDRAW_PARTICIPANT } from '@Constants/positionActionConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
+import { ParticipantMap } from '@Types/factoryTypes';
 import { Tournament } from '@Types/tournamentTypes';
+import { HydratedMatchUp } from '@Types/hydrated';
 
 type GetEntryStatusReportsArgs = {
   tournamentRecord: Tournament;
 };
 
 export function getEntryStatusReports({ tournamentRecord }: GetEntryStatusReportsArgs) {
+  return buildEntryStatusReports({ tournamentRecord });
+}
+
+type BuildEntryStatusReportsArgs = GetEntryStatusReportsArgs & {
+  /** built with scale values, events, seeding and draws, as a report context's is; built here when absent */
+  participantMap?: ParticipantMap;
+  /** all of the record's hydrated matchUps, as a report context's are; built here when absent */
+  matchUps?: HydratedMatchUp[];
+};
+
+/** `getEntryStatusReports` from a participantMap and hydrated matchUps already built, as a report context carries them */
+export function buildEntryStatusReports({ tournamentRecord, participantMap, matchUps }: BuildEntryStatusReportsArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const tournamentId = tournamentRecord.tournamentId;
-  const { participantMap } = getParticipants({
+  participantMap ??= getParticipants({
     withScaleValues: true,
     withEvents: true, // so that event rankings will be present
     withSeeding: true,
     tournamentRecord,
     withDraws: true,
-  });
+  }).participantMap;
 
+  const matchUpFilters = { matchUpTypes: [SINGLES_MATCHUP, DOUBLES_MATCHUP] };
   const nonTeamMatchUps =
-    allTournamentMatchUps({
-      matchUpFilters: { matchUpTypes: [SINGLES_MATCHUP, DOUBLES_MATCHUP] },
-      tournamentRecord,
-    }).matchUps ?? [];
+    (matchUps
+      ? filterMatchUps({ matchUps, ...matchUpFilters })
+      : allTournamentMatchUps({ tournamentRecord, matchUpFilters }).matchUps) ?? [];
 
   const nonTeamEnteredParticipantIds = nonTeamMatchUps
     .flatMap(({ sides, matchUpType }) =>

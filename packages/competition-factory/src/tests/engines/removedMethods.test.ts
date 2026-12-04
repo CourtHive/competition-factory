@@ -187,22 +187,11 @@ const retiredParticipantMethods = [
   'validatePresenceAttribution',
 ] as const;
 
-const retiredEntryMethods = [
-  'getEffectiveRegistrationProfile',
-  'getEntryFeeRange',
-  'getEventEntryFees',
-  'isIndeterminateFee',
-  'resolveEntryFee',
-] as const;
+const retiredEntryMethods = ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'] as const;
 
-const retiredEventMethods = [
-  'getEligibleEvents',
-  'getEventCompleteness',
-  'removeScaleValues',
-  'validateCategory',
-] as const;
+const retiredEventMethods = ['getEventCompleteness', 'removeScaleValues', 'validateCategory'] as const;
 
-const retiredEventQueries = ['getEligibleEvents', 'getEventCompleteness'] as const;
+const retiredEventQueries = ['getEventCompleteness'] as const;
 const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const;
 const scopedGovernorMethods = [
   ...positionalScoreMethods,
