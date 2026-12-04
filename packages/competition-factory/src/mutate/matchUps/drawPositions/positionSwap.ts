@@ -1,6 +1,7 @@
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
+import { swapByeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionQualifier } from '@Mutate/matchUps/drawPositions/assignDrawPositionQualifier';
@@ -127,6 +128,14 @@ function swapAssignments({
     structure,
   });
   if (contradiction) return contradiction;
+  // a BYE moved beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it
+  const besideBye = swapByeBesideByeRefusal({
+    stack: 'swapDrawPositionAssignments',
+    drawDefinition,
+    drawPositions,
+    structure,
+  });
+  if (besideBye) return besideBye;
   // outside a first-stage MAIN or QUALIFYING structure the swap disables both seats' links: a seat still owed is refused
   const disablesLinks = !([MAIN, QUALIFYING].includes(structure.stage as string) && structure.stageSequence === 1);
   const arrived =
