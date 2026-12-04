@@ -320,8 +320,8 @@ seed range, replay disposition and projection when reporting a zero. The evidenc
 the only shape 8.0.0 writes. A frozen zero describes those fixtures; new seeds can find failures.
 
 `DO_UNDO_IDENTITY` compares a projection, and leaves out by design what forward play records in some entry orders and
-not others: arrival entries (F4) and the `{ BYE, BYE }` origin pair (F5), the legacy `matchUpStatusCodes` array, which 8.x
-no longer writes, and BYE drawPositions rendered as `BYE` (R10). From 2026-10-20 to
+not others: arrival entries and the `{ BYE, BYE }` origin pair, the legacy `matchUpStatusCodes` array, which 8.x
+no longer writes, and BYE drawPositions rendered as `BYE`. From 2026-10-20 to
 2026-10-22 it also left out BYE claims on a loser seat a BYE matchUp feeds; the `byeClaims` ledger is
 retired, so nothing claims a BYE and that exclusion is gone. Each omission is policed for truth by
 `ARRIVAL_TRUE`: an entry that is present must be true, so an omission hides only absence, never a falsehood.

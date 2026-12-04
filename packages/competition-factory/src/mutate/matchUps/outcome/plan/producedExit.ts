@@ -18,7 +18,7 @@ import type { PassageOrigin } from './byeHeldPassage';
 import type { OutcomeOp } from '../ops';
 
 /**
- * What a double exit produces in the next matchUp (S5, S7): pending or awarded, beside a fed seat, past a BYE-held
+ * What a double exit produces in the next matchUp (S7): pending or awarded, beside a fed seat, past a BYE-held
  * matchUp, converging past the BYE, as v1's `doubleExitAdvancement` and `advanceByeAdvancedDrawPosition` write it.
  */
 
@@ -46,7 +46,7 @@ export function producedReason(
   const { existing, targets } = view;
   if (!write || !isDoubleExit(write.matchUpStatus) || request.matchUpStatus !== write.matchUpStatus) return 'exit';
   // a matchUp in progress takes the double exit as one to be played does: v1 writes over its score (a dual's tally),
-  // leaving a dual's played lines as they stand (S7)
+  // leaving a dual's played lines as they stand
   const open = existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
   if (!open || existing.winningSide) return 'exit';
   if (targets.byeTarget) return 'exit';
@@ -58,7 +58,7 @@ export function producedReason(
   if (direction?.converged)
     return producedConvergedReason(view, request, write, direction, context) ? undefined : 'exit';
   // a structure's final (or the one matchUp of a one-round structure) produces nothing (`doubleExitAdvancement` finds no
-  // winner target): the own loser seat's BYE where a link feeds one, and the call's own write (S6 tail, family 8). A
+  // winner target): the own loser seat's BYE where a link feeds one, and the call's own write (family 8). A
   // final whose winner link leads on (DOUBLE_ELIMINATION's Decider) has a winner target across it: the decider's, v1's
   if (!targets.winnerMatchUpId && !direction?.decider) return { kind: 'double-exit-seats' };
   const produced = direction?.produced;

@@ -6,7 +6,7 @@ import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The call's own result on its matchUp (S1, S7): the score as v1 stores it, the auto-calc stamp a dual's call writes,
+ * The call's own result on its matchUp (S7): the score as v1 stores it, the auto-calc stamp a dual's call writes,
  * and the result op with the notes v1 adds inside `modifyMatchUpScore`.
  */
 

@@ -204,7 +204,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
     aggregateScores && sidePoints(sets?.filter(isDecider).filter(hasSetValues) ?? [], matchUpScoringFormat);
 
   // An overtime format is decided where the scoring engine decides it: a total ahead after the first extra-time
-  // period of an exact block (`O:2X`) is a lead, not a win (S6, measured 2026-11-04)
+  // period of an exact block (`O:2X`) is a lead, not a win (measured 2026-11-04)
   const overtime = overtimeDecision(sets, matchUpFormat);
   const setsWinner = () =>
     (reachedSetsToWin && maxSetsInstances === 1 && setsWinCounts.indexOf(maxSetsCount) + 1) || undefined;

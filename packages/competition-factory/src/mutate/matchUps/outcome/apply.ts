@@ -167,7 +167,7 @@ function resultSnapshots(ops: OutcomeOp[], stored: Map<string, MatchUp>) {
 }
 
 /**
- * The outcome pipeline, v2: APPLY (executor plan § 3.1 step 4, § 3.4; S2). A call v2 owns is written here and v1 is
+ * The outcome pipeline, v2: APPLY (executor plan § 3.1 step 4, § 3.4). A call v2 owns is written here and v1 is
  * not asked: the plan's ops are folded into the STORED draw by `applyOutcomeOps`, the one reducer the working view and
  * the `differential` shadow apply use, so what lands is what the plan said and what the shadow comparison has held equal
  * to v1's write (F3). Stamps are ops, and the reducer records each in the call's ledger, so the notices below, written
@@ -227,14 +227,14 @@ export function applyOwnedPlan({
     [...lastWrites].flatMap(([matchUpId, op]) => (op.op === 'setMatchUpDrawPositions' ? [matchUpId] : [])),
   );
   // ...or a BYE's withdrawal visiting it after a quiet result write (an unwind's branch writes DOUBLE_ELIMINATION's
-  // Backdraw final back to be played, then the walk from the unfillable seat visits it, S7): v1's buffer keeps the
+  // Backdraw final back to be played, then the walk from the unfillable seat visits it): v1's buffer keeps the
   // withdrawal's diagnostic name, `removeDrawPosition-<n>`.
   const unbyedLast = new Set(
     [...lastWrites].flatMap(([matchUpId, op]) =>
       op.op === 'setMatchUpDrawPositions' && op.withdrawnByePosition ? [matchUpId] : [],
     ),
   );
-  // ...or a BYE written after its result and origin (a held exit's landing the unfillable seat's BYE takes, S7): the BYE's
+  // ...or a BYE written after its result and origin (a held exit's landing the unfillable seat's BYE takes): the BYE's
   const byedLast = new Set(
     [...lastWrites].flatMap(([matchUpId, op]) => (op.op === 'setMatchUpBye' ? [matchUpId] : [])),
   );
@@ -605,7 +605,7 @@ function announceWriteBoundary(
 function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route): ResultType {
   const tieMatchUpResult = dualTallyResult(ops);
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
-  // for an exit (S5): empty
+  // for an exit: empty
   if (route === 'remove-directed') {
     const result = {
       ...SUCCESS,
@@ -665,7 +665,7 @@ const plainPlacement = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatch
 
 /**
  * An awardee's position released: v1's `releaseAdvancedDrawPosition` names the matchUp, unless a plain placement writes it
- * after the release (the awardee sent on again as a carry lands, S7): then the placement's name, as v1's buffer keeps it
+ * after the release (the awardee sent on again as a carry lands): then the placement's name, as v1's buffer keeps it
  */
 function releasedNotices(ops: OutcomeOp[]): Set<string> {
   const released = new Map<string, number>();
@@ -687,7 +687,7 @@ function releasedNotices(ops: OutcomeOp[]): Set<string> {
 }
 
 /**
- * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`, S7): the
+ * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`): the
  * dual's score and the winner it decides, if it decides one; no winner removed, no tieFormat removed
  */
 function dualTallyResult(ops: OutcomeOp[]) {
@@ -706,7 +706,7 @@ function dualTallyResult(ops: OutcomeOp[]) {
 
 /**
  * The structures whose assignments the ops change: a loser placed across a link, or a reserved seat, announced once
- * (v1's `directLoser`, `assignDrawPositionBye`); and a seat an unwind visits (S6)
+ * (v1's `directLoser`, `assignDrawPositionBye`); and a seat an unwind visits
  */
 function announceAssignmentBoundary(
   { structureId }: Extract<NativeNoticeStep, { kind: 'assignments' }>,
@@ -726,7 +726,7 @@ function announceAssignmentBoundary(
 
 /**
  * A BYE withdrawal names its position in the diagnostic writer label, unless
- * a seat is then advanced into the matchUp through a standing BYE, whose later notice v1's buffer keeps (S6 tail)
+ * a seat is then advanced into the matchUp through a standing BYE, whose later notice v1's buffer keeps
  */
 function withdrawnByeNotices(ops: OutcomeOp[]): Map<string, number> {
   const unbyed = new Map<string, number>();
@@ -735,7 +735,7 @@ function withdrawnByeNotices(ops: OutcomeOp[]): Map<string, number> {
     if (op.op === 'setMatchUpDrawPositions' && op.withdrawnByePosition)
       unbyed.set(op.matchUpId, op.withdrawnByePosition);
     // any later positions write (a seat advanced through the standing BYE, a loser placed through it (`unwoundThrough`),
-    // a release emptying the BYE matchUp, an awardee sent on after the carry lands, S7): its notice is the last
+    // a release emptying the BYE matchUp, an awardee sent on after the carry lands): its notice is the last
     else if (op.op === 'setMatchUpDrawPositions' || op.op === 'setMatchUpBye') unbyed.delete(op.matchUpId);
   }
   return unbyed;
@@ -779,11 +779,11 @@ function matchUpContext(
  * `reconcileScoredTimes`) and a team's line-up carried on (`directWinner`, `directLoser`) or written at its assignment
  * (`updateSidLineUp`). A matchUp's diagnostic label describes its last writer: a
  * result written after a line-up (a dual's exit carried onto the dual its losing team reached, whose own call writes it)
- * announces the matchUp as the result does (S7).
+ * announces the matchUp as the result does.
  */
 function namedWriters(ops: OutcomeOp[]) {
   const settled = new Map<string, string>();
-  // a carry recorded beside the BYE a team's line-up is written on (a dual's passage, S7): v1 records it after the
+  // a carry recorded beside the BYE a team's line-up is written on (a dual's passage): v1 records it after the
   // line-up, so the carry's notice is the matchUp's, with its event. Recorded BEFORE the line-up (a team's arrival at a
   // produced exit, its origin stamped as it is placed), the line-up is the last writer and names the notice
   const relayedAfter = (at: number, matchUpId: string) =>

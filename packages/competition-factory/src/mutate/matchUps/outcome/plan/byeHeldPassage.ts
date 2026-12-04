@@ -20,7 +20,7 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 /**
- * The produced exit's passage past a BYE-held matchUp (S7), shared by its two origins: a call's own double exit
+ * The produced exit's passage past a BYE-held matchUp, shared by its two origins: a call's own double exit
  * (`producedExit`) and a converged matchUp producing on (1c, `convergence`).
  */
 
@@ -148,7 +148,7 @@ export function byeHeldProduced(
       from = beyond;
       continue;
     }
-    // a pending exit standing beyond: the two converge, straight past the first BYE (S7)
+    // a pending exit standing beyond: the two converge, straight past the first BYE
     if (firstPendingExit(beyond, relays)) {
       const converged = producedChain(view, beyond, {
         feederMatchUpId: from.matchUpId,

@@ -18,7 +18,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * RULE 4 of v1's `progressExitStatus` (S5, S6 tail): a CARRIED exit meeting the exit standing where a carrier
+ * RULE 4 of v1's `progressExitStatus` (S6 tail): a CARRIED exit meeting the exit standing where a carrier
  * lands, written as `setMatchUpState` writes it, the double exit they make and what it produces on.
  */
 
@@ -65,7 +65,7 @@ export type Convergence = {
   /** The pending convergence is a nested score write; an awarded convergence keeps its existing score. */
   score?: Score;
   target?: ProducedTarget;
-  /** a landing that links its loser on: the BYEs the double exit places, walked as v1's recursion places them (S6 tail) */
+  /** a landing that links its loser on: the BYEs the double exit places, walked as v1's recursion places them */
   seats?: OutcomeOp[];
   /** 2a: a pending landing's reservation in the produced target, taken back before it produces there (DEA:976) */
   withdrawn?: OutcomeOp[];
@@ -86,11 +86,11 @@ export type Convergence = {
 // carried onto Consolation 2/2, then Consolation 1/2 a DOUBLE_WALKOVER, both abstain `exit`, differential clean; the
 // DEA carry onto a pending produced exit) are deferred v2 work, each owned by the slice the ruling names.
 /**
- * RULE 4 at the matchUp a carrier lands in (`progressExitStatus`), at the first level (S5) or a deeper one (S6 tail): the
+ * RULE 4 at the matchUp a carrier lands in (`progressExitStatus`), at the first level or a deeper one: the
  * matchUp holds a single exit (not a retirement) awarded to the carrier's seat, carried in on the other side and on that
  * side alone, with no score value and no loser link of its own. The double exit (`collapseDoubleExitStatus`) produces
  * its exit into a clean next matchUp (`producedTarget`), or, in a structure's last round, nothing
- * (`doubleExitAdvancement` finds no winner target, S6 tail). Undefined otherwise.
+ * (`doubleExitAdvancement` finds no winner target). Undefined otherwise.
  */
 export function convergenceAt(
   view: OutcomeView,
@@ -111,7 +111,7 @@ export function convergenceAt(
   const pending = !landing.winningSide && pendingExitOpposite(landing, sideNumber);
   if (landing.winningSide !== sideNumber && !pending) return undefined;
   // a landing that links its loser on: its own seat takes the double exit's BYE (the first carrier displaced), planned
-  // where the walk of v1's recursion plans it, under `doubleExitPropagateBye` (S6 tail). Under the policy off it is v1's;
+  // where the walk of v1's recursion plans it, under `doubleExitPropagateBye`. Under the policy off it is v1's;
   // a pending landing has sent nobody over that link to remove (a winner is set only where a seat is held)
   if (landing.loserMatchUpId && (!walk?.own || !view.draw.propagatesByeOnDoubleExit)) return undefined;
   if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED) return undefined;

@@ -379,7 +379,7 @@ function applyInProgressStatus({ matchUpStatus, matchUp }) {
   }
 }
 
-/** a TEAM dual's round robin group is tallied under this one format, whatever its lines' (the outcome view reads it, S7) */
+/** a TEAM dual's round robin group is tallied under this one format, whatever its lines' (the outcome view reads it) */
 export const DUAL_TALLY_FORMAT = 'SET1-S:T100';
 
 function updateTallyIfNeeded({
