@@ -9,6 +9,7 @@
 - **Documentation:** <https://courthive.github.io/competition-factory/>
 - **Upgrading from `tods-competition-factory`:** [Migration to 8.0.0](https://courthive.github.io/competition-factory/docs/migration-8.0.0)
 - **Source and issues:** <https://github.com/CourtHive/competition-factory>
+- **For AI agents:** [llms.txt](https://courthive.github.io/competition-factory/llms.txt) and the agent skills below
 
 ## What the factory is
 
@@ -123,6 +124,28 @@ parse('SET3-S:6/TB7'); // { bestOf: 3, setFormat: { setTo: 6, tiebreakAt: 6, tie
 
 The [documentation](https://courthive.github.io/competition-factory/) covers the engines, every governor and its
 methods, policies, and the mocks engine.
+
+## For AI agents
+
+The package ships agent skills: task-shaped instructions with runnable TypeScript examples, each a `SKILL.md` with
+a name and a description an agent can choose by. After install they are at
+`node_modules/competition-factory/skills/<name>/SKILL.md`; the source is the repository's
+[`skills/`](https://github.com/CourtHive/competition-factory/tree/master/skills) folder, and every example in them runs
+in CI against the package.
+
+| Skill                      | For                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `mock-tournaments`         | Generating test tournaments with `mocksEngine`                                       |
+| `matchup-format-codes`     | Parsing, stringifying and validating matchUpFormat codes                             |
+| `draws-and-positioning`    | Creating draws and placing participants through `positionActions`                    |
+| `scoring-and-exits`        | Entering and correcting scores, walkovers and defaults, TEAM lines, `matchUpActions` |
+| `scheduling-and-conflicts` | Scheduling matchUps and checking conflicts and rest                                  |
+| `execution-queue`          | Atomic method batches with `executionQueue`, from a client to a server               |
+| `migrating-to-8`           | Upgrading from 7.x                                                                   |
+
+The documentation site serves the same skills at `https://courthive.github.io/competition-factory/skills/<name>/SKILL.md`,
+an index at [llms.txt](https://courthive.github.io/competition-factory/llms.txt), and the skills with the core API
+reference in one file at [llms-full.txt](https://courthive.github.io/competition-factory/llms-full.txt).
 
 ## License
 

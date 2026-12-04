@@ -22,7 +22,7 @@
 - Read the event’s `scheduleTiming` when a draw has no entry in `drawScheduleTimings`. [#6831](https://github.com/CourtHive/competition-factory/pull/6831)
 - Remove `validateScheduleScenario` calls. [#6774](https://github.com/CourtHive/competition-factory/pull/6774)
 - Omit `scheduleCompletedMatchUps` from profile schedulers and mock tournament generation, and omit `pro` and `useGarman` from `scheduleProfileRounds`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
-- Expect no `schedule` key, rather than `schedule: {}`, on a matchUp whose last schedule attribute was withdrawn: a `scoredTime` cleared with its result, a `calledAt` or `lock` withdrawn, or a court assignment removed. [#6848](https://github.com/CourtHive/competition-factory/pull/6848)
+- Expect no `schedule` key, rather than `schedule: {}`, on a matchUp whose schedule a call leaves with no attribute: 8.0 does not store `schedule: {}`. This covers a matchUp whose last schedule attribute was withdrawn (a `scoredTime` cleared with its result, a `calledAt` or `lock` withdrawn, or a court assignment removed), and one that held no schedule attribute, such as a DOUBLE_ELIMINATION decider made a DEAD_RUBBER or left TO_BE_PLAYED, where 7.x left `schedule: {}`. [#6848](https://github.com/CourtHive/competition-factory/pull/6848)
 
 <!-- part: tieFormatGovernor -->
 
