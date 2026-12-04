@@ -25,7 +25,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
   scoring: {
     policyName?: string;                               // Optional policy identifier
 
-    // Default format for all matchUps
+    // Format a generated draw takes when neither the call nor the event names one
     defaultMatchUpFormat?: string;                     // e.g., 'SET3-S:6/TB7'
 
     // Deletion permissions when scores exist
@@ -131,6 +131,25 @@ const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 
 ### Default Matchup Format
 
+`defaultMatchUpFormat` is the format `generateDrawDefinition` gives a draw that is not TEAM when the call passes no
+`matchUpFormat` and the event has none of its own. The scoring policy is looked up as other policies are: one passed
+with the call in `policyDefinitions`, else the one attached to the event, else the one attached to the tournament. With
+no scoring policy, or one without `defaultMatchUpFormat`, the draw takes `SET3-S:6/TB7`.
+
+The precedence, highest first:
+
+1. a `matchUpFormat` passed to `generateDrawDefinition`
+2. the event's `matchUpFormat`: the draw stores none and its matchUps inherit the event's
+3. `defaultMatchUpFormat` of the scoring policy, resolved as above
+4. `SET3-S:6/TB7`
+
+The format is stored on the draw, so every structure in it (playoff, consolation and qualifying structures included)
+and every matchUp added later inherits it unless it holds its own. A draw already generated keeps its format when a
+policy is attached later. A malformed `defaultMatchUpFormat` is refused at draw generation, as a malformed
+`matchUpFormat` argument is. A TEAM draw takes its formats from its tieFormat's collections, so
+`defaultMatchUpFormat` does not apply to it. Mock draws generated from `drawProfiles` or `eventProfiles` follow the same
+precedence.
+
 ```js
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING } = policyConstants;
@@ -139,7 +158,7 @@ const { POLICY_TYPE_SCORING } = policyConstants;
 const defaultFormatPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Standard Scoring',
-    defaultMatchUpFormat: 'SET3-S:6/TB7', // All matchUps use this by default
+    defaultMatchUpFormat: 'SET3-S:6/TB7', // draws generated without a matchUpFormat use this
   },
 };
 

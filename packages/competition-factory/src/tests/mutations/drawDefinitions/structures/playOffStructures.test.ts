@@ -11,13 +11,17 @@ import { DrawDefinition } from '@Types/tournamentTypes';
 import { ERROR } from '@Constants/resultConstants';
 
 it('can generate compass draws', () => {
-  let result: any = playoffDraw({
+  // drawTypeCoercion (default true) generates a COMPASS below drawSize 4 as SINGLE_ELIMINATION, its drawSize rounded
+  // up to a power of 2
+  let { result, drawDefinition }: any = playoffDraw({
     drawType: COMPASS,
     drawSize: 3,
-  }).result;
-  expect(result).toHaveProperty(ERROR);
+  });
+  expect(result).not.toHaveProperty(ERROR);
+  expect(drawDefinition.structures?.length).toEqual(1);
+  expect(drawDefinition.structures?.[0].positionAssignments?.length).toEqual(4);
 
-  let drawDefinition =
+  drawDefinition =
     playoffDraw({
       drawType: COMPASS,
       drawSize: 4,
