@@ -5,6 +5,7 @@ import { getLinkQualifiersCount } from '@Query/drawDefinition/getQualifiersCount
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { resequenceStructures } from './structureGovernor/resequenceStructures';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -89,6 +90,9 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   drawDefinition.links.push(link);
 
   resequenceStructures({ drawDefinition });
+
+  // an ad hoc qualifying structure lists the qualifying stage's entrants (`writeAdHocRoster`)
+  writeAdHocRoster({ drawDefinition, structure });
 
   // Draw size is now derived from the attached structure itself
 

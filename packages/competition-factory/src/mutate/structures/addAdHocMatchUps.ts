@@ -4,6 +4,7 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getMatchUpId } from '@Functions/global/extractors';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
+import { writeAdHocRoster } from './adHocRoster';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
@@ -77,6 +78,8 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   }
 
   structure.matchUps.push(...matchUps);
+  // a participant the new matchUps put on a side joins the roster (`writeAdHocRoster`)
+  writeAdHocRoster({ tournamentRecord, drawDefinition, structure, event });
 
   const tieMatchUps = matchUps
     .map(({ tieMatchUps }) => tieMatchUps)

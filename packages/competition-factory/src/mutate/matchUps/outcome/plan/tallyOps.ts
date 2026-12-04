@@ -1,10 +1,12 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { withEntrantTallies } from '@Query/matchUps/roundRobinTally/entrantTallies';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
 import { validMatchUps } from '@Validators/validMatchUp';
 
 // constants and types
 import type { MatchUpStatusUnion, Score, TallyResult } from '@Types/tournamentTypes';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { MatchUpWrite, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
@@ -74,16 +76,17 @@ export function groupTally(
       })
     : undefined;
   if (result && 'error' in result && result.error) return undefined;
-  const participantResults = (result as { participantResults?: Record<string, TallyResult> } | undefined)
-    ?.participantResults;
-  return [
-    {
-      op: 'setParticipantResults',
-      structureId: group.structureId,
-      participantResults: participantResults ?? {},
-      ...(group.adHoc
-        ? { participantIds: group.positionAssignments.map(({ participantId }) => participantId as string) }
-        : {}),
-    },
-  ];
+  const tallied =
+    (result as { participantResults?: Record<string, TallyResult> } | undefined)?.participantResults ?? {};
+  // an ad hoc roster tallies every entrant, as v1's `updateAssignmentParticipantResults` does (`tallyEveryEntrant`)
+  const participantResults = group.adHoc
+    ? withEntrantTallies({
+        tallyPolicy: group.policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY],
+        positionAssignments: group.positionAssignments,
+        matchUpFormat: group.matchUpFormat,
+        participantResults: tallied,
+      })
+    : tallied;
+  const roster = group.roster ? { roster: group.roster } : {};
+  return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults, ...roster }];
 }

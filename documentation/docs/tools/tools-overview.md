@@ -81,6 +81,15 @@ unchanged in 7.x.
 - **`tools.officiating`:** `queryOfficialRecord`, `validateOfficiatingStatusTransition`, over an official record you
   hold.
 
+Four more take the records they read as params, so they are not stateless in that sense, but they read only what they
+are passed and never change it. They are on `tools` for a caller that holds the data, and keep their engine routes,
+where the engine supplies the loaded record:
+
+- **`tools.matchUps`:** `getMatchUpContextIds` (the ids that locate a matchUp in a list you hold) and
+  `getMatchUpsToSchedule` (which of an ordered list of matchUps are still to be scheduled).
+- **`tools.entries`:** `getEffectiveRegistrationProfile` and `getEventEntryFees` (an event's registration facts and
+  fees, over an event and tournament record you hold).
+
 `seasons`, `sanctioning` and `officiating` are domains of their own because no other domain holds them; sanctioning
 and officiating are planned as separate packages. Two confirmed queries keep another name: the matchUpFormat governor's
 `isValid` is `tools.formats.isValidMatchUpFormat`, and `applyDerivedRankings` is `tools.rankings.deriveRankingList`.

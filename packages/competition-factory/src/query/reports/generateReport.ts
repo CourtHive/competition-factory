@@ -13,7 +13,7 @@ import { wrapVenuesReport } from './wrappers/wrapVenuesReport';
 
 // constants and types
 import { ErrorType, INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { ReportParameters, ReportResult } from '@Types/reportTypes';
+import { ReportContext, ReportParameters, ReportResult, ReportWrapperArgs } from '@Types/reportTypes';
 import { Tournament } from '@Types/tournamentTypes';
 
 // constants
@@ -36,11 +36,16 @@ type GenerateReportArgs = {
   tournamentRecord: Tournament;
   reportId: string;
   parameters?: ReportParameters;
+  /** from `buildReportContext`, built from this tournament since its last mutation */
+  context?: ReportContext;
 };
 
-type WrapperArgs = { tournamentRecord: Tournament; parameters?: ReportParameters };
+type GenerateReportRefusal = {
+  error: ErrorType | string;
+  context?: { reportId?: string; tournamentId?: string; contextTournamentId?: string };
+};
 
-const wrapperMap: Record<string, (args: WrapperArgs) => ReportResult | { error: ErrorType | string }> = {
+const wrapperMap: Record<string, (args: ReportWrapperArgs) => ReportResult | { error: ErrorType | string }> = {
   [ENTRY_STATUS_REPORT]: wrapEntryStatusReport,
   [STRUCTURE_REPORT]: wrapStructureReport,
   [MATCH_RESULTS_REPORT]: wrapMatchResultsReport,
@@ -55,15 +60,38 @@ const wrapperMap: Record<string, (args: WrapperArgs) => ReportResult | { error: 
   [PARTICIPANT_EXPERIENCE_REPORT]: wrapParticipantExperienceReport,
 };
 
+/**
+ * Generates one report. A `context` from `buildReportContext` lets several reports share its participantMap, hydrated
+ * matchUps and venues instead of each building its own; the report is the same with or without it. A context reflects
+ * the record when it was built, so build a new one after any mutation; one built from another tournament is refused.
+ */
 export function generateReport({
   tournamentRecord,
   reportId,
   parameters,
-}: GenerateReportArgs): ReportResult | { error: ErrorType | string; context?: { reportId: string } } {
+  context,
+}: GenerateReportArgs): ReportResult | GenerateReportRefusal {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const wrapper = wrapperMap[reportId];
   if (!wrapper) return { error: INVALID_VALUES, context: { reportId } };
 
-  return wrapper({ tournamentRecord, parameters });
+  if (context != null) {
+    const refusal = contextRefusal(tournamentRecord, context);
+    if (refusal) return refusal;
+  }
+
+  return wrapper({ tournamentRecord, parameters, context: context ?? undefined });
+}
+
+// a context must be a report context of the tournament being reported on
+function contextRefusal(tournamentRecord: Tournament, context: unknown): GenerateReportRefusal | undefined {
+  const candidate = (typeof context === 'object' ? context : undefined) as Partial<ReportContext> | undefined;
+  const contextTournamentId = candidate?.tournamentRecord?.tournamentId;
+  const { tournamentId } = tournamentRecord;
+  const malformed =
+    (candidate?.matchUps != null && !Array.isArray(candidate.matchUps)) ||
+    (candidate?.participantMap != null && typeof candidate.participantMap !== 'object');
+  if (contextTournamentId === tournamentId && !malformed) return undefined;
+  return { error: INVALID_VALUES, context: { tournamentId, contextTournamentId } };
 }

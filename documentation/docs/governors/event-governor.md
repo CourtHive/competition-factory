@@ -4,7 +4,7 @@ title: Event Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -60,7 +60,8 @@ The `event` object may include:
 
 - `eventId` — optional, auto-generated UUID if not provided
 - `eventName` — display name
-- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions
+- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions. Any value other than `SINGLES`,
+  `DOUBLES`, `TEAM` or `HYBRID` is refused with `INVALID_EVENT_TYPE`, and nothing is written
 - `tieFormat` — the TEAM event's tie format (validated); without one, a TEAM draw takes the default format when it is
   generated. A `tieFormatName` alone selects nothing and is refused with `INVALID_VALUES`: pass the `tieFormat` object
   (named ones are published by `@courthive/competition-catalogue`). For any other
@@ -237,7 +238,13 @@ not an input. Earlier releases built a named format from it.
 
 ## getEligibleEvents
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents). Package-export status is a separate decision.
+Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
+
+```js
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
+// eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
+```
 
 ## getEvent
 

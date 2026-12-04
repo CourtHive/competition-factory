@@ -38,7 +38,10 @@ import {
  *
  * Swaps that relabel nothing outside the structure are not refused: a swap before any result, a swap of positions
  * whose results stay inside the structure (single elimination), and a swap of seats in a consolation or playoff that
- * no result has sent on from (the swap disables those seats' links, `conditionallyDisableLinkPositioning`).
+ * no result has sent on from (the swap disables those seats' links, `conditionallyDisableLinkPositioning`). A BYE sends
+ * on with no result, so a qualifier it sent into the main draw is a placement to remove first even before any result
+ * in qualifying: the swap moving them, or the BYE beside them, left them in the main draw having qualified from
+ * nothing (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized testing).
  */
 
 export const LOSER_DIRECTED = 'LOSER_DIRECTED';
@@ -121,11 +124,24 @@ export function swapRefusal({
   // a BYE moving to a seat that holds nobody can strand results as surely as one swapped with a participant
   const movesBye = byes.length === 1;
   if (!occupied.length && !movesBye) return undefined;
-  // every refusal below starts from a result in this structure: with none, there is nothing to walk
-  if (!storedMatchUpsOf(structure).some(hasResult)) return undefined;
 
+  // 1. asked with no result in the structure too: a BYE decides a matchUp with no result, and its winner can have been
+  // placed across a link. A moved BYE asks after the opponent it sent on, who stays where they are.
   const reasons = new Map<string, string>();
-  const placements = carriedAcrossLinks({ inContextDrawMatchUps, drawDefinition, structure, occupied, reasons });
+  const placements = carriedAcrossLinks({
+    occupied: [
+      ...occupied,
+      ...byePartners({ inContextDrawMatchUps, structure, byes: movesBye ? byes : [] }).filter(
+        (partner) => !occupied.some((seat) => seat.drawPosition === partner.drawPosition),
+      ),
+    ],
+    inContextDrawMatchUps,
+    drawDefinition,
+    structure,
+    reasons,
+  });
+  // every other refusal below starts from a result in this structure: with none, there is nothing to walk
+  if (!placements.length && !storedMatchUpsOf(structure).some(hasResult)) return undefined;
 
   // 2. results moved onto a seat that holds nobody
   const vacant = assignments.some((assignment) => !assignment.participantId && !assignment.bye);
@@ -155,6 +171,29 @@ export function swapRefusal({
     { mustClear: [...clearingOrder({ inContextDrawMatchUps, drawDefinition, reasons }), ...placements] },
     'swapDrawPositionAssignments',
   );
+}
+
+/**
+ * The participant each BYE among `byes` faces in its first matchUp: the one it sent on. Moving the BYE away leaves them
+ * with an opponent, so whatever its matchUp sent them to is no longer decided. Unread with no BYE moving.
+ */
+function byePartners({
+  inContextDrawMatchUps,
+  structure,
+  byes,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  structure: Structure;
+  byes: { drawPosition: number }[];
+}): { drawPosition: number; participantId?: string }[] {
+  const partners: { drawPosition: number; participantId?: string }[] = [];
+  for (const bye of byes) {
+    const first = seatMatchUp(inContextDrawMatchUps, structure.structureId, bye.drawPosition);
+    const side = first?.sides?.find((side) => side?.drawPosition !== bye.drawPosition && side?.participantId);
+    if (side?.drawPosition && side.participantId)
+      partners.push({ drawPosition: side.drawPosition, participantId: side.participantId });
+  }
+  return partners;
 }
 
 /**

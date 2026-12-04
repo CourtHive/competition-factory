@@ -19,7 +19,7 @@
  * With the composer:
  *
  *   const fed = policyComposer(POLICY_TYPE_SEEDING)
- *     .extend(POLICY_SEEDING_USTA_DEFAULT)
+ *     .extend(POLICY_SEEDING_DEFAULT)
  *     .set('policyName', 'CTS SEEDING')
  *     .set('seedingProfile.positioning', CLUSTER)
  *     .build();

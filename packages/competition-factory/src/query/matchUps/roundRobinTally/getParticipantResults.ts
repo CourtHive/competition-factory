@@ -1,11 +1,11 @@
 import { applyResultPoints, type ResultPoints } from '@Query/standings/resultPoints';
-import { plainRecord } from '@Tools/plainRecord';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { isDrawnResult, isCombinedPointFormat } from './drawnResults';
 import { calculatePressureRatings } from './calculatePressureRatings';
 import { countGames, countSets, countPoints } from './scoreCounters';
 import { calculatePercentages } from './calculatePercentages';
+import { plainRecord } from '@Tools/plainRecord';
 import { intersection } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
 import { isExit } from '@Validators/isExit';
@@ -504,7 +504,7 @@ function getSideId(matchUp, index) {
   return matchUp?.sides?.[index]?.participantId;
 }
 
-function checkInitializeParticipant(participantResults, participantId) {
+export function checkInitializeParticipant(participantResults, participantId) {
   if (participantId && !participantResults[participantId])
     participantResults[participantId] = {
       allDefaults: 0,

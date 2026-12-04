@@ -51,6 +51,7 @@
 
 - Fill `newParticipantId`, not `participantId`, in the `REPLACE_PARTICIPANT` payload that `matchUpActions` offers for a TEAM line. [#6847](https://github.com/CourtHive/competition-factory/pull/6847)
 - Expect `matchUpActions` not to offer `REMOVE_PARTICIPANT` on a TEAM line decided by a winner given without a score, unless the side has substituted; `removeTieMatchUpParticipantId` refuses it with `EXISTING_OUTCOME`. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
+- Expect a `matchUpActions` policy's `enabledActions` and `disabledActions` to govern `ASSIGN`, `REMOVE_PARTICIPANT` and `REPLACE_PARTICIPANT` on a TEAM line, as they already governed `SUBSTITUTION`: a policy that disables them, or enables a list without them, no longer has them offered. `substituteWithoutScore` and `substituteAfterCompleted` are now read from an attached policy too, not only from one passed with the call. [#6888](https://github.com/CourtHive/competition-factory/pull/6888)
 - Expect a TEAM dual side to lose its `lineUp` when the team's drawPosition is released from that dual, so its lines no longer name the team's players. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
 
 ### TEAM line schedule conflicts

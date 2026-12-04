@@ -5,11 +5,12 @@ import { positionPagePlayoff } from '@Mutate/drawDefinitions/positionPagePlayoff
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getQualifiersCount } from '@Query/drawDefinition/getQualifiersCount';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { getDrawStructures } from '@Acquire/findStructure';
 
 // constants and types
-import { MAIN, PAGE_PLAYOFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { MAIN, PAGE_PLAYOFF, QUALIFYING, SWISS } from '@Constants/drawDefinitionConstants';
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { Entry, PositionAssignment } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
@@ -69,16 +70,18 @@ export function prepareStage(params): ResultType & {
     : {};
   if (positioningResult?.error) return decorateResult({ result: positioningResult, stack });
 
-  // For ad-hoc/Swiss draws where full positioning is skipped, still mark qualifier positions
-  const structurePositionAssignments = positionAssignmentsOf(structure);
-  if (!doPositioning && isAdHocType(params.drawType) && structurePositionAssignments?.length) {
-    const qualifiersCount = params.qualifiersCount || 0;
-    if (qualifiersCount > 0) {
-      const unfilled = structurePositionAssignments.filter((a) => !a.participantId && !a.qualifier && !a.bye);
-      for (let i = 0; i < qualifiersCount && i < unfilled.length; i++) {
-        unfilled[i].qualifier = true;
-      }
-    }
+  // an ad hoc structure is generated with its roster (`writeAdHocRoster`): one entry per entrant, and for SWISS one per
+  // seat reserved for a qualifier, `{ qualifier: true }` with no participant until the qualifier is placed
+  if (!doPositioning && isAdHocType(params.drawType)) {
+    const reserved = (positionAssignmentsOf(structure) ?? []).filter((a) => a.qualifier).length;
+    const reserveQualifiers = params.drawType === SWISS ? Math.max(0, (params.qualifiersCount || 0) - reserved) : 0;
+    writeAdHocRoster({
+      tournamentRecord: params.tournamentRecord,
+      event: params.event,
+      reserveQualifiers,
+      drawDefinition,
+      structure,
+    });
   }
 
   const residualConflicts: AutomatedPositioningConflicts = positioningResult?.conflicts ?? {};
