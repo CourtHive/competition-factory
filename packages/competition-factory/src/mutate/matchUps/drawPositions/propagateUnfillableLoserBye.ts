@@ -160,9 +160,10 @@ export function propagateUnfillableLoserBye({
     if (!side || matchUp?.winningSide === side) return undefined;
     // AN EXIT RECORDED HERE BEFORE THE OPPONENT ARRIVED is stamped like a carried one, but its side holds the
     // participant who exited. Elsewhere the forward settle replaces this BYE with them when the link accepts them, and
-    // the BYE stands when it does not (a first-match-loser link). A lucky-based draw's links accept every loser of a
-    // round that is not a pre-feed round, and its BYE limit refuses the BYE outright, so the seat is left for the
-    // settle to fill (found by randomized testing).
+    // the BYE stands when it does not (a first-match-loser link). A lucky-based draw's BYE limit refuses the BYE
+    // outright, and the seat is never the BYE's: outside a pre-feed round the settle sends the exiter there, and in a
+    // pre-feed round (odd matchUp count) nobody moves until the director's `luckyDrawAdvancement` sends the round's
+    // losers, the exiter among them (found by randomized testing).
     const exiter = inContextMatchUp?.sides?.find((candidate) => candidate.sideNumber === side)?.participantId;
     if (exiter && isLuckyBasedDraw(drawDefinition.drawType)) return undefined;
   }

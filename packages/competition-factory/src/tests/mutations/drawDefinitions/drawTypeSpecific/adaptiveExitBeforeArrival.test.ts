@@ -27,11 +27,11 @@ const score = {
 };
 const clear = { matchUpStatus: 'TO_BE_PLAYED', score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
-function generate(drawType: string) {
+function generate(drawType: string, drawSize = 8, participantsCount = 7) {
   const {
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawType, drawSize: 8, participantsCount: 7 }],
+    drawProfiles: [{ drawType, drawSize, participantsCount }],
     setState: true,
     nonRandom: 1,
   });
@@ -73,6 +73,19 @@ function clean(drawId: string) {
   expect(checkLoserSeatsDerived(drawId)).toEqual([]);
 }
 
+/** the exit against the waiting side and the opponent's arrival, in the given order: both succeed */
+function exitAndArrive({ drawId, matchUpId, side, feederId, matchUpStatus, order }) {
+  const exit = () =>
+    tournamentEngine.setMatchUpStatus({
+      outcome: { matchUpStatus, winningSide: 3 - side.sideNumber },
+      matchUpId,
+      drawId,
+    });
+  const arrive = () => tournamentEngine.setMatchUpStatus({ drawId, matchUpId: feederId, outcome: score });
+  const results = order === 'exit first' ? [exit(), arrive()] : [arrive(), exit()];
+  for (const result of results) expect(result.success).toEqual(true);
+}
+
 describe('an exit recorded before the opponent arrives sends the exiting participant on', () => {
   for (const drawType of [ADAPTIVE, COMPASS])
     for (const matchUpStatus of [WALKOVER, DEFAULTED])
@@ -80,16 +93,14 @@ describe('an exit recorded before the opponent arrives sends the exiting partici
         it(`${drawType} ${matchUpStatus}, ${order}`, () => {
           const drawId = generate(drawType);
           const { roundTwo, side, feeder } = waitingMatchUp(drawId);
-          const exit = () =>
-            tournamentEngine.setMatchUpStatus({
-              outcome: { matchUpStatus, winningSide: 3 - side.sideNumber },
-              matchUpId: roundTwo.matchUpId,
-              drawId,
-            });
-          const arrive = () =>
-            tournamentEngine.setMatchUpStatus({ drawId, matchUpId: feeder.matchUpId, outcome: score });
-          const results = order === 'exit first' ? [exit(), arrive()] : [arrive(), exit()];
-          for (const result of results) expect(result.success).toEqual(true);
+          exitAndArrive({
+            drawId,
+            matchUpId: roundTwo.matchUpId,
+            side,
+            feederId: feeder.matchUpId,
+            matchUpStatus,
+            order,
+          });
 
           expect(northSeats(drawId)).toEqual([side.participantId, undefined]);
           clean(drawId);
@@ -149,4 +160,69 @@ describe('an exit recorded before the opponent arrives sends the exiting partici
     expect(northSeats(drawId).filter((seat) => seat && seat !== 'BYE').length).toEqual(2);
     clean(drawId);
   });
+
+  // A PRE-FEED ROUND (odd matchUp count) can have a LOSER link: ADAPTIVE 12 has East round 2 of 3 matchUps, whose losers
+  // but one go to North. Neither its winners nor its losers move when a matchUp is decided; the director's
+  // `luckyDrawAdvancement` moves the round once it is complete. So an exit recorded first leaves North empty until then,
+  // exactly as one recorded after the arrival, and no BYE is placed for it.
+  for (const matchUpStatus of [WALKOVER, DEFAULTED])
+    for (const order of ['exit first', 'arrival first'])
+      it(`ADAPTIVE pre-feed round: ${matchUpStatus}, ${order}`, () => {
+        const drawId = generate(ADAPTIVE, 12, 12);
+        const east = (roundNumber: number) =>
+          matchUps(drawId).filter((matchUp) => matchUp.structureName === 'East' && matchUp.roundNumber === roundNumber);
+        const roundTwo = east(2).find((matchUp) => matchUp.roundPosition === 1);
+        const [feederA, feederB] = east(1).filter((matchUp) => matchUp.winnerMatchUpId === roundTwo.matchUpId);
+        expect(
+          tournamentEngine.setMatchUpStatus({ drawId, matchUpId: feederA.matchUpId, outcome: score }).success,
+        ).toEqual(true);
+        const side = matchUps(drawId)
+          .find((matchUp) => matchUp.matchUpId === roundTwo.matchUpId)
+          .sides.find((candidate) => candidate.participantId);
+        exitAndArrive({
+          drawId,
+          matchUpId: roundTwo.matchUpId,
+          side,
+          feederId: feederB.matchUpId,
+          matchUpStatus,
+          order,
+        });
+
+        expect(northSeats(drawId)).toEqual([undefined, undefined]);
+        clean(drawId);
+
+        // the rest of the round, then the director moves it on
+        for (const roundNumber of [1, 2])
+          for (const matchUp of east(roundNumber).filter(
+            (candidate) => !candidate.winningSide && candidate.sides.every((s) => s.participantId),
+          ))
+            expect(
+              tournamentEngine.setMatchUpStatus({ drawId, matchUpId: matchUp.matchUpId, outcome: score }).success,
+            ).toEqual(true);
+        const structureId = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0].structureId;
+        const round = tournamentEngine
+          .getLuckyDrawRoundStatus({ drawId, structureId })
+          .rounds.find((candidate) => candidate.roundNumber === 2);
+        expect(round.needsLuckySelection).toEqual(true);
+        const eligible = round.eligibleLosers.map(({ participantId }) => participantId);
+        expect(eligible).toContain(side.participantId);
+        const luckyLoser = eligible.find((participantId) => participantId !== side.participantId);
+        const advanced = tournamentEngine.luckyDrawAdvancement({
+          drawId,
+          structureId,
+          roundNumber: 2,
+          participantId: luckyLoser,
+        });
+        expect(advanced.success).toEqual(true);
+
+        // the participant who exited is one of the two losers North receives, and North holds no BYE
+        const north = northSeats(drawId);
+        expect(north).toContain(side.participantId);
+        expect(north.every((seat) => seat && seat !== 'BYE')).toEqual(true);
+        // `getInvariantViolations` is not asked here: advancement gives each advancing participant a second, virtual
+        // drawPosition in East, which its PARTICIPANT_DUPLICATED_IN_STRUCTURE rule reads as a duplicate in every lucky draw
+        expect(tournamentEngine.getDrawInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
+        expect(tournamentEngine.getStructureInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
+        expect(checkLoserSeatsDerived(drawId)).toEqual([]);
+      });
 });
