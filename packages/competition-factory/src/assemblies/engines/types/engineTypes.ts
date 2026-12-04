@@ -356,12 +356,9 @@ type RemovedEngineMethodNames =
   | 'getScaleValues'
   | 'validateLineUp'
   | 'validatePresenceAttribution'
-  | 'getEffectiveRegistrationProfile'
   | 'getEntryFeeRange'
-  | 'getEventEntryFees'
   | 'isIndeterminateFee'
   | 'resolveEntryFee'
-  | 'getEligibleEvents'
   | 'getEventCompleteness'
   | 'removeScaleValues'
   | 'validateCategory'
@@ -536,18 +533,12 @@ export type FactoryEngineTyped = MethodSignatures &
     validateLineUp(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
     validatePresenceAttribution(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEffectiveRegistrationProfile(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.getEntryFeeRange`. Returns `METHOD_REMOVED`. */
     getEntryFeeRange(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEventEntryFees(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.isIndeterminateFee`. Returns `METHOD_REMOVED`. */
     isIndeterminateFee(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.resolveEntryFee`. Returns `METHOD_REMOVED`. */
     resolveEntryFee(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEligibleEvents(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
     getEventCompleteness(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */

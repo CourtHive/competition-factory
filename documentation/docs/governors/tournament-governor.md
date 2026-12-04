@@ -220,6 +220,8 @@ const { success, removedCount } = engine.cleanExpiredMutationLocks();
 
 **Purpose:** Housekeeping for time-limited locks. Expired locks are also cleaned lazily when encountered during lock checks.
 
+It writes, so it is a `tournamentGovernor` mutation (`tournamentGovernor.mutate.cleanExpiredMutationLocks`) and is not on `queryGovernor`: an engine assembled from `queryGovernor` alone has no `cleanExpiredMutationLocks` method.
+
 ---
 
 ## createTournamentRecord
