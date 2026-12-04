@@ -609,7 +609,7 @@ const activeId = engine.getTournamentId();
 
 **Notes:**
 
-- Does not validate that the tournamentId exists in loaded state
+- Returns `MISSING_TOURNAMENT_RECORD` when no loaded record has that tournamentId
 - Passing `undefined` clears the active tournament
 - All governor methods operate on the active tournament
 - When loading a single tournament with `setState(record)`, it's automatically set as active
@@ -793,7 +793,9 @@ Object.keys(tournamentRecords).forEach((id) => {
 
 **Notes:**
 
-- If the removed tournament was active, no tournament will be active afterward
+- If the removed tournament was active and one tournament remains, that one becomes active; with two or more remaining, no
+  tournament is active until `setTournamentId` names one
+- When one tournament remains it becomes active, whichever tournament was removed
 - Does not affect other loaded tournaments
 - Use `reset()` to remove all tournaments at once
 - Returns success even if tournament didn't exist

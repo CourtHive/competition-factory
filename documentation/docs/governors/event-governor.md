@@ -60,7 +60,8 @@ The `event` object may include:
 
 - `eventId` — optional, auto-generated UUID if not provided
 - `eventName` — display name
-- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions
+- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions. Any value other than `SINGLES`,
+  `DOUBLES`, `TEAM` or `HYBRID` is refused with `INVALID_EVENT_TYPE`, and nothing is written
 - `tieFormat` — the TEAM event's tie format (validated); without one, a TEAM draw takes the default format when it is
   generated. A `tieFormatName` alone selects nothing and is refused with `INVALID_VALUES`: pass the `tieFormat` object
   (named ones are published by `@courthive/competition-catalogue`). For any other

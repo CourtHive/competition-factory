@@ -205,7 +205,6 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
     validActions,
     policyActions,
     matchUpActionsPolicy,
-    specifiedPolicyDefinitions,
     inContextDrawMatchUps,
     matchUpParticipantIds,
     allPositionsAssigned,
@@ -302,7 +301,6 @@ function addStandardActions({
   validActions,
   policyActions,
   matchUpActionsPolicy,
-  specifiedPolicyDefinitions,
   inContextDrawMatchUps,
   matchUpParticipantIds,
   allPositionsAssigned,
@@ -466,7 +464,6 @@ function addStandardActions({
   if (isCollectionMatchUp && inContextMatchUp) {
     validActions.push(
       ...collectionMatchUpActions({
-        specifiedPolicyDefinitions,
         inContextDrawMatchUps,
         matchUpParticipantIds,
         matchUpActionsPolicy,

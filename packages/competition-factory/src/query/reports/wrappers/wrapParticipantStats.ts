@@ -3,16 +3,18 @@ import { nowIso } from '@Tools/clock';
 
 // constants and types
 import { PARTICIPANT_STATS_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { ErrorType } from '@Constants/errorConditionConstants';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 
 export function wrapParticipantStats({
   tournamentRecord,
+  context,
 }: {
   tournamentRecord: Tournament;
+  context?: ReportContext;
 }): ReportResult | { error: ErrorType | string } {
-  const result: any = getParticipantStats({ tournamentRecord });
+  const result: any = getParticipantStats({ tournamentRecord, matchUps: context?.matchUps });
   if (result.error) return result;
 
   const columns = [

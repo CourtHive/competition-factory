@@ -51,7 +51,7 @@ import {
 import { Event, HydratedMatchUpSchedule, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
-import { PolicyDefinitions } from '@Types/factoryTypes';
+import { ParticipantMap, PolicyDefinitions } from '@Types/factoryTypes';
 
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_DAY = 1440;
@@ -296,6 +296,10 @@ export type TimelineAppearance = {
 
 type BuildArgs = {
   policyDefinitions?: PolicyDefinitions;
+  /** the record's hydrated matchUps, as a report context carries them; built here when absent */
+  matchUps?: HydratedMatchUp[];
+  /** the record's participantMap, as a report context carries it; participants are read here when absent */
+  participantMap?: ParticipantMap;
   utcOffsetMinutes?: number;
   tournamentRecord: Tournament;
   /** IANA zone identifier; when supplied it wins over `utcOffsetMinutes` and is DST-correct. */
@@ -313,7 +317,9 @@ export function buildRecoveryTimeline({
   policyDefinitions,
   utcOffsetMinutes = 0,
   tournamentRecord,
+  participantMap,
   timeZone,
+  matchUps,
   asOfMs,
 }: BuildArgs): {
   byParticipant: Map<string, TimelineAppearance[]>;
@@ -322,8 +328,10 @@ export function buildRecoveryTimeline({
   totalCount: number;
 } {
   const frame: VenueFrame = { utcOffsetMinutes, timeZone };
-  const { matchUps } = allTournamentMatchUps({ tournamentRecord, inContext: true });
-  const { participants } = getParticipants({ tournamentRecord, withIndividualParticipants: true });
+  matchUps ??= allTournamentMatchUps({ tournamentRecord, inContext: true }).matchUps;
+  const participants = participantMap
+    ? Object.values(participantMap).map(({ participant }) => participant)
+    : getParticipants({ tournamentRecord, withIndividualParticipants: true }).participants;
 
   const participantNameMap: Record<string, string> = {};
   for (const participant of participants ?? []) {

@@ -649,7 +649,6 @@ function ceilingFor(setFormat: SetFormat | undefined, opponentScore: number | un
     setTo: setFormat.setTo,
     tiebreakAt: setFormat.tiebreakAt,
     tiebreakTo: setFormat.tiebreakSet?.tiebreakTo,
-    NoAD: setFormat.NoAD,
     winBy: setFormat.winBy,
     timed: isSetTimed(setFormat),
   });

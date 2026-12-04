@@ -106,8 +106,8 @@ const { getSuggestions } = errors;
 
 getSuggestions('ERR_MISSING_TOURNAMENT');
 // [
-//   'Call tournamentEngine.setState({ tournamentRecord }) before this method.',
-//   'Or pass `tournamentRecord` directly in the method params.',
+//   'Load the record first: engine.setState(tournamentRecord).',
+//   'With several records loaded, pass `tournamentId` or call engine.setTournamentId(tournamentId).',
 // ]
 
 getSuggestions('ERR_MISSING_VALUE', { key: 'drawId' });

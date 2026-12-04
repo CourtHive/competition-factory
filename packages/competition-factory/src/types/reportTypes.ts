@@ -49,9 +49,22 @@ export type ReportAvailability = ReportDefinition & {
   computableNow: boolean;
 };
 
+/**
+ * What `buildReportContext` builds once so that `generateReport` can generate several reports without each one
+ * rebuilding it: the record's participantMap (with scale values, seeding, events and draws), its hydrated matchUps and
+ * its venues. A context reflects the record as it was when the context was built: build a new one after any mutation.
+ * `generateReport` refuses a context built from another tournament.
+ */
 export type ReportContext = {
   tournamentRecord: Tournament;
   participantMap?: ParticipantMap;
   matchUps?: HydratedMatchUp[];
   venues?: Venue[];
+};
+
+/** what `generateReport` hands each report: the record, the caller's parameters and, when given, a report context */
+export type ReportWrapperArgs = {
+  tournamentRecord: Tournament;
+  parameters?: ReportParameters;
+  context?: ReportContext;
 };
