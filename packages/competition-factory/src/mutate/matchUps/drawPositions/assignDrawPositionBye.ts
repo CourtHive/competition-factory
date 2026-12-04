@@ -3,15 +3,16 @@ import { arrivedByResult, getSideExitProvenance, carriedExitStatus } from '@Help
 import { releaseHoldersByeFromTarget } from '@Mutate/drawDefinitions/positionGovernor/releaseHoldersByeFromTarget';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
 import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
-import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
+import { byeTargetsHoldScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -292,11 +293,10 @@ export function assignDrawPositionBye({
   // engine-internal (directLoser during SCORE ENTRY, doubleExitAdvancement,
   // positionSwap, draw generation, this function's own recursion) and must never
   // start hard-failing on a scheduled draw. They take the non-destructive default.
-  const byeTargets = byeTargetMatchUps({ structure, matchUps, drawPosition });
   if (
     isPositionAction &&
     preserveScheduling === undefined &&
-    byeTargets.some((m) => matchUpHoldsScheduling({ matchUp: m }))
+    byeTargetsHoldScheduling({ structure, matchUps, drawPosition })
   ) {
     return decorateResult({
       info: 'assigning a BYE to a scheduled matchUp requires preserveScheduling: true | false',
@@ -564,39 +564,6 @@ function correctResultsAwardedToTheBye({
     if (sideNumber !== chainMatchUp.winningSide) continue;
     setMatchUpStatusBYE({ preserveScheduling, tournamentRecord, drawDefinition, matchUp: chainMatchUp, event });
   }
-}
-
-/**
- * The matchUps this BYE assignment will set to `BYE` status directly.
- *
- * ROUND_ROBIN (CONTAINER): every matchUp in the group containing the drawPosition.
- * ELIMINATION: the single matchUp at the drawPosition's furthest advancement — the
- * same one the main body picks for BYE-advancement. Derived from `matchUp.drawPositions`
- * and so is safe to compute BEFORE positionAssignments are mutated, which is what lets
- * the ambiguity gate refuse without leaving a half-applied change behind.
- *
- * Does NOT include matchUps a BYE later cascades into; those take the caller's decision
- * (see advanceWinner) rather than re-opening the question mid-cascade.
- */
-export function byeTargetMatchUps({
-  structure,
-  matchUps,
-  drawPosition,
-}: {
-  matchUps?: MatchUp[];
-  structure: Structure;
-  drawPosition: number;
-}): MatchUp[] {
-  const containing = (matchUps ?? []).filter((matchUp) => matchUp.drawPositions?.includes(drawPosition));
-  if (structure.structureType === CONTAINER) return containing;
-
-  const furthestRoundNumber = containing.reduce(
-    (furthest: number | undefined, matchUp) =>
-      matchUp.roundNumber && (!furthest || matchUp.roundNumber > furthest) ? matchUp.roundNumber : furthest,
-    undefined,
-  );
-  const target = containing.find((matchUp) => matchUp.roundNumber === furthestRoundNumber);
-  return target ? [target] : [];
 }
 
 /**
