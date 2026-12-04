@@ -1,8 +1,10 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { withEntrantTallies } from '@Query/matchUps/roundRobinTally/entrantTallies';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { isAdHocRoster } from '@Query/drawDefinition/isAdHocRoster';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 
@@ -63,18 +65,34 @@ export function refreshParticipantResults({
     const consideredMatchUps = hasTeamMatchUps
       ? groupMatchUps.filter((matchUp) => matchUp.matchUpType === TEAM_MATCHUP)
       : groupMatchUps;
-    if (!consideredMatchUps.length) continue;
-
     const { positionAssignments } = getPositionAssignments({ structure: group });
+    // an ad hoc roster tallies every entrant on it, 0–0 until they have played, as the score path stores it
+    const roster = isAdHocRoster({ drawDefinition, structure: group }) ? positionAssignments : undefined;
+    if (!consideredMatchUps.length && !roster?.length) continue;
+
+    const matchUpFormat = group.matchUpFormat ?? structure.matchUpFormat;
     const { subOrderMap } = createSubOrderMap({ positionAssignments });
-    const result = tallyParticipantResults({
-      matchUpFormat: group.matchUpFormat ?? structure.matchUpFormat,
-      policyDefinitions: tallyPolicies,
-      matchUps: consideredMatchUps,
-      pressureRating,
-      subOrderMap,
-    });
-    Object.assign(participantResults, result?.participantResults);
+    const result = consideredMatchUps.length
+      ? tallyParticipantResults({
+          policyDefinitions: tallyPolicies,
+          matchUps: consideredMatchUps,
+          pressureRating,
+          matchUpFormat,
+          subOrderMap,
+        })
+      : undefined;
+    const tallied = result?.participantResults ?? {};
+    Object.assign(
+      participantResults,
+      roster
+        ? withEntrantTallies({
+            tallyPolicy: tallyPolicies?.[POLICY_TYPE_ROUND_ROBIN_TALLY],
+            positionAssignments: roster,
+            participantResults: tallied,
+            matchUpFormat,
+          })
+        : tallied,
+    );
     if (result?.report) report.push(...result.report);
   }
 

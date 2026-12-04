@@ -64,6 +64,10 @@
 
 - Handle refusals from `assignDrawPosition` that 7.x did not make. It returns `PARTICIPANT_ENTRY_NOT_FOUND` for a participant entered in neither the event nor the draw, and `PARTICIPANT_NOT_FOUND` for a participantId the tournament does not have, including a deleted one. `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments` refuse the same way. 8.0.0 writes nothing where 7.x seated the participant. Add the participant to the tournament and enter it before placing it. A storage layer that loads `getMutationFootprint` for `assignDrawPosition` with a `participantId` now also loads the participants. [#6841](https://github.com/CourtHive/competition-factory/pull/6841)
 
+### The ad hoc roster
+
+- Read an `AD_HOC` structure's `positionAssignments` (SWISS and league draws included) as its [roster](/docs/concepts/draw-types/ad-hoc#the-roster). A score, change or clear no longer rebuilds it from the matchUps; it only updates each entry's `tally`. Only generation, draw entries, qualifier placement and side assignment add or remove entries. Every entrant is listed and tallied, at 0–0 until they play. Expect `generateDrawDefinition` with `drawType: SWISS` to list one entry per entered participant, with no `drawPosition` and no `drawSize` numbered seats. A seat reserved for a qualifier is `{ qualifier: true }` until the qualifier is placed. An ad hoc qualifying structure attached with `attachQualifyingStructure` lists the qualifying stage's entrants. Records stored before 8.0.0 (an empty list, a list rebuilt by a score, or SWISS numbered seats) are read as they are. The first score or clear on the structure, or any other roster write, brings the list into this shape once, listing and tallying every entrant. [#6885](https://github.com/CourtHive/competition-factory/pull/6885)
+
 <!-- part: records -->
 
 ### Records written before 8.0.0

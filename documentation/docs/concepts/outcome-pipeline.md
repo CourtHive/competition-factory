@@ -2006,8 +2006,8 @@ Measured on the remaining abstentions' settle family (22 calls): `reconcileLinkA
 have (2 calls: a qualifier's removal held back by play downstream; a TEAM line in a dual won by WALKOVER whose winner
 was fed on), and those were proved and owned. That family has no valid member left. Its predicate is the
 ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency, so work the pass cannot release is a draw that is already
-inconsistent, and both calls are refused now: a qualifying result is held by its qualifier's MAIN result, and a TEAM
-line no longer un-decides a dual won by WALKOVER. The proof is still asked of that predicate, so
+inconsistent, and both calls are refused now: a qualifying result is held by its qualifier's or lucky loser's MAIN
+result, and a TEAM line no longer un-decides a dual won by WALKOVER. The proof is still asked of that predicate, so
 `recordedSettledCall.test.ts` covers it on a planted record (a qualifier left in MAIN from a qualifying final with no
 result, which no call makes) and says so. `settleHeldExits` found work the pass DOES have (20 calls: a double exit
 beside a held exit, entered, asked for again, or made of a result): asked again, the pass leaves every value as it is

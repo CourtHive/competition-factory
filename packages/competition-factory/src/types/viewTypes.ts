@@ -6,9 +6,9 @@
  * one the building code actually returns: optional where it is conditionally present, never invented.
  */
 import type { DrawPublishingDetails, PublishingDetail } from '@Types/publishingTypes';
+import type { EventPublishedSeeding, GroupInfo, RoundProfile } from './factoryTypes';
 import { HydratedMatchUp, HydratedParticipant } from './hydrated';
 import { ErrorType } from '@Constants/errorConditionConstants';
-import type { GroupInfo, RoundProfile } from './factoryTypes';
 import type {
   Address,
   Booking,
@@ -160,7 +160,11 @@ export type EventPublishState = {
   status?: {
     published?: boolean;
     publishedDrawIds?: string[];
-    publishedSeeding?: { published?: boolean; seedingScaleNames?: string[]; drawIds?: string[] };
+    publishedSeeding?: {
+      published?: boolean;
+      seedingScaleNames?: EventPublishedSeeding['seedingScaleNames'];
+      drawIds?: string[];
+    };
     drawDetails?: { [drawId: string]: Partial<DrawPublishingDetails> };
   };
 };
