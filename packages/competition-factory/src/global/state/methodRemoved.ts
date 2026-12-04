@@ -116,6 +116,7 @@ const REMOVED_GOVERNOR_METHODS = [
   'getParticipantPoints',
   'getQualityWinPoints',
   'validateTieFormat',
+  'mintCollectionIds',
   'remapDrawDefinitionMatchUpIds',
   'validateCollectionDefinition',
   'setMatchUpState',

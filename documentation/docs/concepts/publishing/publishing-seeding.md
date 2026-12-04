@@ -16,7 +16,7 @@ Seeding publication is separate from draw publication, allowing flexible control
 ```js
 engine.publishEventSeeding({
   eventId,
-  seedingScaleNames: ['U18'], // Optional - specify which scales
+  seedingScaleNames: ['U18'], // Optional - specify which scales; a list or a map, e.g. { MAIN: 'U18' }
   drawIds: ['drawId1'], // Optional - specific draws only
 });
 

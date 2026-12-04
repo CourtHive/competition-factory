@@ -255,8 +255,17 @@ const { tournamentInfo, eventsData, venuesData } = allEventData;
 
 ## getAllStructureMatchUps
 
+Returns the matchUps of one structure (with those of its child structures), plus `roundMatchUps` and
+`collectionPositionMatchUps`. The structure is found in the draw by `structureId`; an unknown `structureId` returns
+`STRUCTURE_NOT_FOUND`.
+
 ```js
-const { matchUps } = engine.getAllStructureMatchUps({ drawId, structureId });
+const { matchUps, roundMatchUps } = engine.getAllStructureMatchUps({
+  drawId, // required
+  structureId, // required
+  inContext, // optional boolean - hydrate the matchUps
+  matchUpFilters, // optional - see matchUp filtering
+});
 ```
 
 ---
@@ -525,7 +534,7 @@ const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipa
   matchUpsLimit, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
   winsLimit, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
   requireLoss, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
-  requirePlay, // optional boolean - defaults to true; if false then all participants who appear in MAIN draw are considered
+  requirePlay, // optional boolean - defaults to true: only participants who have played at least one considered matchUp (a WALKOVER or DOUBLE_WALKOVER is not play); if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
   allEntries, // optional boolean - consider all entries, regardless of whether placed in draw
   includeEventParticipants, // optional boolean - consider event entries rather than draw entries (if event is present)
   drawId,

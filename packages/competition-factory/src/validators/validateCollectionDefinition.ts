@@ -68,7 +68,7 @@ export function validateCollectionDefinition({
     // caller to infer it from a type complaint.
     errors.push(
       `collectionId is not type string: ${collectionId}. ` +
-        'Mint collectionIds before validating — a published tieFormat fixture carries none.',
+        'Mint collectionIds before validating (tools.UUIDS makes them) — a published tieFormat fixture carries none.',
     );
   }
   if (typeof matchUpCount !== 'number') {

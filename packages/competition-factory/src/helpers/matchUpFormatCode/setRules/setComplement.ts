@@ -6,7 +6,6 @@ type SetComplementArgs = {
   lowValue?: string | number;
   tiebreakAt?: number;
   isSide1?: boolean;
-  NoAD?: boolean;
   setTo: number;
   winBy?: number;
 };

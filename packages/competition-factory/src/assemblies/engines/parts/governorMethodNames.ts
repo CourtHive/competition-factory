@@ -799,7 +799,6 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'aggregateTieFormats',
     'compareTieFormats',
     'getTieFormat',
-    'mintCollectionIds',
     'modifyCollectionDefinition',
     'modifyTieFormat',
     'orderCollectionDefinitions',

@@ -169,7 +169,7 @@ const ROWS: [string, Row][] = [
     },
   ],
   [
-    'a produced walkover removed with the position it was carried to',
+    'a produced walkover kept when the BYE it was carried past is put back',
     {
       drawType: FEED_IN_CHAMPIONSHIP_TO_SF,
       drawSize: 8,
@@ -180,7 +180,24 @@ const ROWS: [string, Row][] = [
         { at: 'Main|1|2', outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } } },
         { removeWithBye: ['Consolation', 3] },
       ],
-      then: ['Consolation|2|1', TO_BE_PLAYED],
+      // drawPosition 3 already held a BYE: the BYE put back carries the walkover on again, as a later result would
+      then: ['Consolation|2|1', WALKOVER],
+      kept: { 2: 'W1' },
+    },
+  ],
+  [
+    'a produced walkover removed with the position it was carried to',
+    {
+      drawType: FEED_IN_CHAMPIONSHIP_TO_SF,
+      drawSize: 8,
+      participantsCount: 5,
+      nonRandom: 252,
+      propagateExitStatus: true,
+      steps: [
+        { at: 'Main|1|2', outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } } },
+        { removeWithBye: ['Consolation', 4] },
+      ],
+      then: ['Consolation|2|1', BYE],
     },
   ],
   [
