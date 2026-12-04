@@ -216,10 +216,10 @@ The result contains an array of rounds (starting with round 0 where all particip
 ```typescript
 {
   rounds: [
-    { roundNumber: 0, nodes: [{ wins: 0, losses: 0, draws: 0, participantIds: [...] }] },
+    { roundNumber: 0, nodes: [{ wins: 0, losses: 0, draws: 0, participantIds: string[] }] },
     { roundNumber: 1, nodes: [
-      { wins: 1, losses: 0, draws: 0, participantIds: [...] },
-      { wins: 0, losses: 1, draws: 0, participantIds: [...] },
+      { wins: 1, losses: 0, draws: 0, participantIds: string[] },
+      { wins: 0, losses: 1, draws: 0, participantIds: string[] },
     ]},
     // ...
   ],

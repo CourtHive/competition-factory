@@ -3056,7 +3056,7 @@ if (extension) {
   name: string;                    // required - extension name
   element?: any;                   // object with extensions array
   discover?: boolean | string[];   // search params for extension
-  ...params                        // additional objects to search (if discover is true)
+  [key: string]: any;              // additional objects to search (if discover is true)
 }
 ```
 

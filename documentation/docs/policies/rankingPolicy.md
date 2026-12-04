@@ -106,6 +106,8 @@ federated rank lists possible. When set, it stamps every award the
 profile matches with its own authority — overriding the policy-level
 `pointsAuthority` for that profile only. Resolution rule at award time:
 
+<!-- docs-fences:partial — the resolution rule, as one line of the award writer -->
+
 ```ts
 award.pointsAuthority = matchedProfile.pointsAuthority ?? policy.pointsAuthority;
 ```
