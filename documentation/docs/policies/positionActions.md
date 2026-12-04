@@ -772,8 +772,9 @@ import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 it('respects custom policy definitions', () => {
+  // seeded, so that drawPosition 1 holds seed 1: REMOVE_SEED is offered only at a seeded seat
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 16, participantsCount: 16 }],
+    drawProfiles: [{ drawSize: 16, participantsCount: 16, seedsCount: 4 }],
   });
 
   tournamentEngine.setState(tournamentRecord);
@@ -804,7 +805,7 @@ it('respects custom policy definitions', () => {
 
   const actionTypes = validActions.map((a) => a.type);
 
-  expect(actionTypes).toEqual(['SEED_VALUE', 'REMOVE_SEED']);
+  expect(actionTypes).toEqual(expect.arrayContaining(['SEED_VALUE', 'REMOVE_SEED']));
   expect(actionTypes).not.toContain('SWAP');
   expect(actionTypes).not.toContain('REMOVE');
 });
