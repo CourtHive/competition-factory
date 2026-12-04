@@ -232,10 +232,23 @@ The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAss
 
 ```js
 engine.assignDrawPositionBye({
+  drawPosition,
   structureId,
   drawId,
+  isPositionAction, // optional - set by the BYE that positionActions offers: an operator's action
+  preserveScheduling, // optional - true keeps a placement the BYE's matchUp holds; false releases it
 });
 ```
+
+An operator's BYE (`isPositionAction: true`) at a seat whose matchUp holds a court, a venue, a date, a time or an order
+of play is refused with `MATCHUP_HAS_SCHEDULING` until `preserveScheduling` is given, and the record is left untouched.
+The **BYE** that [positionActions](../policies/positionActions.md#a-bye-at-a-scheduled-seat) offers at such a seat
+carries `preserveScheduling: undefined` to mark that the decision is needed. The client asks the operator, then resends
+the payload with `preserveScheduling: true`, which keeps the placement, or `false`, which releases `allocatedCourts`,
+`courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime` and `timeModifiers` from that
+matchUp and from every matchUp the BYE advances into. Actual start, stop, resume and end times are never released. A
+call with neither `isPositionAction` nor `preserveScheduling` keeps the placement. See
+[Assigning a BYE preserves scheduling](./schedule-governor.md#assigning-a-bye-preserves-scheduling).
 
 A placement is checked against the record as it stands before anything is written. One refused because its walk meets
 an exit (a loser seat downstream already filled, active, missing, or in a structure the draw does not hold), or because
