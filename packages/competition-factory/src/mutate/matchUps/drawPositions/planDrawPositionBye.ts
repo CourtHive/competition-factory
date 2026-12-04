@@ -3,6 +3,7 @@ import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/no
 import { arrivalMovesOccupant, swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { refuseNonForwardAdvance, withdrawArrivalsByResult, loserByeSeat } from './assignDrawPositionBye';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
@@ -237,6 +238,14 @@ export function planDrawPositionBye(
         })
       : undefined;
   if (reserved) return { result: reserved };
+  // a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`)
+  const seatStructure = params.structureId
+    ? findStructure({ drawDefinition, structureId: params.structureId }).structure
+    : undefined;
+  const besideBye =
+    seatStructure &&
+    byeBesideByeRefusal({ drawDefinition, structure: seatStructure, drawPosition: params.drawPosition, stack: STACK });
+  if (besideBye) return { result: besideBye };
   const plan: Plan = {
     draft: createDraft(drawDefinition, matchUpsMap),
     real: { drawDefinition, tournamentRecord },

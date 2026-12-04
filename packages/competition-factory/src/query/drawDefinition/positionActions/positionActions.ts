@@ -777,7 +777,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
 
   const validActions: PositionAction[] = [];
   // a BYE is not offered beside a BYE across a WINNER link (`byeBesideByeAcrossWinnerLink`), nor at a seat a matchUp
-  // not yet decided still owes, which the writer refuses (`byeAtReservedSeat`); both BYE offers need an inactive seat
+  // not yet decided still owes (`byeAtReservedSeat`): the writers refuse both (`byeBesideByeRefusal`,
+  // `reservedSeatRefusal`); both BYE offers need an inactive seat
   const byeWithheld =
     byeBesideByeAcrossWinnerLink({ byeDrawPositions, drawDefinition, drawPosition, structure }) ||
     (!isActiveDrawPosition &&
