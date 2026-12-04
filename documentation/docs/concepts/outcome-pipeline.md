@@ -215,7 +215,10 @@ two participants, with one family of exceptions and one rule inside it:
 - **Awardable** means the winning side is not the participant already present (a walkover over an
   opponent nobody knows yet would be two winners of one matchUp), is not a BYE, and is not a
   **phantom**: a drawPosition whose assignment exists and holds nobody. An unfilled feed slot, no
-  drawPosition at all, is awardable; so is a QUALIFIER placeholder.
+  drawPosition at all, is awardable; so is a QUALIFIER placeholder. Being awardable decides only whether
+  the call is accepted. A director's single exit awarded to an empty side is stored with no `winningSide`
+  and waits for its opponent (`recordedPendingExit`), except at a QUALIFIER placeholder, where the
+  `winningSide` is kept and the qualifier takes the walkover once placed.
 - **A BYE is never the winning side.** The participant advances through the BYE and their carried
   exit occurs where they land. This was decided in two places before it was written here.
 - **A TEAM dual opposite a BYE holds one participant.** A dual stores its own sides (its line-ups), and its
@@ -2001,7 +2004,12 @@ have none. Anything else, and the recording is dropped as before.
 
 Measured on the remaining abstentions' settle family (22 calls): `reconcileLinkAdvancements` found work the pass does not
 have (2 calls: a qualifier's removal held back by play downstream; a TEAM line in a dual won by WALKOVER whose winner
-was fed on), and those are proved and owned. `settleHeldExits` found work the pass DOES have (20 calls: a double exit
+was fed on), and those were proved and owned. That family has no valid member left. Its predicate is the
+ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency, so work the pass cannot release is a draw that is already
+inconsistent, and both calls are refused now: a qualifying result is held by its qualifier's MAIN result, and a TEAM
+line no longer un-decides a dual won by WALKOVER. The proof is still asked of that predicate, so
+`recordedSettledCall.test.ts` covers it on a planted record (a qualifier left in MAIN from a qualifying final with no
+result, which no call makes) and says so. `settleHeldExits` found work the pass DOES have (20 calls: a double exit
 beside a held exit, entered, asked for again, or made of a result): asked again, the pass leaves every value as it is
 and announces the matchUps it visits, which a later call's settle does too, with their stamps. That is a change, so
 those recordings are dropped and the calls stay v1's. With the readings v1's own run was handed, in place of fresh
