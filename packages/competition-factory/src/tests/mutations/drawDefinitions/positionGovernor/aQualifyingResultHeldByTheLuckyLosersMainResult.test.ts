@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE, INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
@@ -21,9 +21,9 @@ import { topicConstants } from '@Constants/topicConstants';
  * (ADVANCED_ACROSS_LINK_FROM_UNDECIDED), or they were taken out and left a walkover or default in MAIN naming nobody
  * (WINNING_SIDE_WITHOUT_PARTICIPANT, EXIT_WITHOUT_LOSER).
  *
- * The lucky loser's MAIN result now holds the qualifying result, as the qualifier's does: the clear is not offered,
- * and is refused with nothing written and nothing announced. Before that MAIN result, the clear still takes the lucky
- * loser back out of MAIN.
+ * The lucky loser's MAIN result now holds the qualifying result, as the qualifier's does: the clear is not offered, and
+ * the clear and a change of its winner are refused with nothing written and nothing announced. Before that MAIN result,
+ * the clear still takes the lucky loser back out of MAIN.
  */
 
 const drawId = 'd';
@@ -113,7 +113,10 @@ function placeTheLuckyLoser(): { luckyLoserId: string; mainKey: string } {
   return { luckyLoserId, mainKey };
 }
 
-/** clearing `Qualifying|1|1` is neither offered nor accepted, writes nothing and announces nothing */
+/**
+ * clearing `Qualifying|1|1` is not offered, and neither clearing it nor giving it to the lucky loser is accepted: each
+ * writes nothing and announces nothing
+ */
 function expectClearRefused() {
   const matchUpId = find('Qualifying|1|1').matchUpId;
   const offered = tournamentEngine
@@ -121,6 +124,11 @@ function expectClearRefused() {
     .validActions?.map((action: any) => action.type);
   expect(offered).not.toContain(CLEAR_SCORE);
 
+  expectRefused({ matchUpId, outcome: CLEAR }, INCOMPATIBLE_MATCHUP_STATUS.code);
+  expectRefused({ matchUpId, outcome: { winningSide: 2 } }, CANNOT_CHANGE_WINNING_SIDE.code);
+}
+
+function expectRefused(params: any, code: string) {
   const before = canonicalJson(record());
   deleteNotices();
   const notices: string[] = [];
@@ -132,10 +140,10 @@ function expectClearRefused() {
       ]),
     ),
   });
-  const cleared: any = tournamentEngine.setMatchUpStatus({ matchUpId, outcome: CLEAR, drawId });
+  const refused: any = tournamentEngine.setMatchUpStatus({ ...params, drawId });
   setSubscriptions({ subscriptions: {} });
 
-  expect(cleared.error?.code).toEqual(INCOMPATIBLE_MATCHUP_STATUS.code);
+  expect(refused.error?.code).toEqual(code);
   expect(canonicalJson(record())).toEqual(before);
   expect(notices).toEqual([]);
   expect(issues()).toEqual([]);
