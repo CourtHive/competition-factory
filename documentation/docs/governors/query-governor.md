@@ -2810,6 +2810,8 @@ const {
 } = validAction;
 ```
 
+In AD_HOC (SWISS included) and LADDER draws, the side actions `ASSIGN_PARTICIPANT`, `ALTERNATE` and `REMOVE_PARTICIPANT` are not offered on a matchUp that holds a result (a winner, a score, or a completed status such as WALKOVER or DEFAULTED), and `SWAP_PARTICIPANTS` offers no participant from such a matchUp; clear the result first.
+
 ---
 
 ## participantScaleItem
