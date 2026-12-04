@@ -4,7 +4,7 @@ title: Event Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -237,7 +237,13 @@ not an input. Earlier releases built a named format from it.
 
 ## getEligibleEvents
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents). Package-export status is a separate decision.
+Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. For a participant, events and record you hold, call `tools.entries.getEligibleEvents`, the same function. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
+
+```js
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
+// eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
+```
 
 ## getEvent
 

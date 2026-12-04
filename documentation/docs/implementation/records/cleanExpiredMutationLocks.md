@@ -6,7 +6,7 @@ title: cleanExpiredMutationLocks
 
 :::warning 8.0.0 engine API transition
 
-The query alias is **removed from `tournamentGovernor.query` in 8.0.0**. Use `tournamentGovernor.mutate.cleanExpiredMutationLocks` for the write. The flat `tournamentGovernor.cleanExpiredMutationLocks`, `queryGovernor.cleanExpiredMutationLocks` and engine method remain available. A fresh engine that imports only `tournamentGovernor.query` has no `cleanExpiredMutationLocks` method.
+The query aliases are **removed from `tournamentGovernor.query` and `queryGovernor` in 8.0.0**. Use `tournamentGovernor.mutate.cleanExpiredMutationLocks` for the write. The flat `tournamentGovernor.cleanExpiredMutationLocks` and the engine method of an engine assembled with `tournamentGovernor` remain available. A fresh engine that imports only `tournamentGovernor.query` or `queryGovernor` has no `cleanExpiredMutationLocks` method.
 
 :::
 
@@ -24,10 +24,10 @@ export function cleanExpiredMutationLocks(params: CleanExpiredArgs):;
 
 ## Availability and ownership
 
-- **Former governor placements:** `tournamentGovernor` (the `query` placement only).
+- **Former governor placements:** `tournamentGovernor` (the `query` placement only) and `queryGovernor`.
 - **Standalone package API after 8.0.0:** supported at `tournamentGovernor.mutate.cleanExpiredMutationLocks`.
 - **Implementation:** [`src/mutate/tournaments/mutationLocks/cleanExpiredMutationLocks.ts` — `cleanExpiredMutationLocks`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/mutate/tournaments/mutationLocks/cleanExpiredMutationLocks.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** use `tournamentGovernor.mutate.cleanExpiredMutationLocks` (or `tournamentGovernor.cleanExpiredMutationLocks`); the function writes, so only its `query` placement goes. The engine method is unchanged.
+- **Replacement workflow:** use `tournamentGovernor.mutate.cleanExpiredMutationLocks` (or `tournamentGovernor.cleanExpiredMutationLocks`); the function writes, so its `query` placements go. The engine method stays on any engine assembled with `tournamentGovernor`.
 
 ## Related documentation
 

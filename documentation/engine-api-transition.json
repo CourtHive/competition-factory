@@ -976,8 +976,8 @@
         "line": 42
       },
       "governors": ["entriesGovernor", "queryGovernor"],
-      "engineDisposition": "removed",
-      "standaloneDisposition": "internal",
+      "engineDisposition": "retained",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getEffectiveRegistrationProfile",
@@ -997,9 +997,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "none on retired call",
-        "notices": "none on retired call",
-        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
+        "writes": "none",
+        "notices": "none",
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {
@@ -1010,8 +1010,8 @@
         "line": 130
       },
       "governors": ["eventGovernor", "queryGovernor"],
-      "engineDisposition": "removed",
-      "standaloneDisposition": "internal",
+      "engineDisposition": "retained",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getEligibleEvents",
@@ -1026,9 +1026,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "none on retired call",
-        "notices": "none on retired call",
-        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
+        "writes": "none",
+        "notices": "none",
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {
@@ -1097,8 +1097,8 @@
         "line": 73
       },
       "governors": ["entriesGovernor", "queryGovernor"],
-      "engineDisposition": "removed",
-      "standaloneDisposition": "internal",
+      "engineDisposition": "retained",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getEventEntryFees",
@@ -1113,9 +1113,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "none on retired call",
-        "notices": "none on retired call",
-        "evidence": "removedMethods.test.ts checks the named refusal and unchanged tournament record."
+        "writes": "none",
+        "notices": "none",
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {
@@ -1180,7 +1180,7 @@
       },
       "governors": ["matchUpGovernor", "queryGovernor"],
       "engineDisposition": "retained",
-      "standaloneDisposition": "review-required",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getMatchUpContextIds",
@@ -1199,9 +1199,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none",
+        "notices": "none",
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {
@@ -1266,7 +1266,7 @@
       },
       "governors": ["queryGovernor", "scheduleGovernor"],
       "engineDisposition": "retained",
-      "standaloneDisposition": "review-required",
+      "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/scheduling/getMatchUpsToSchedule",
@@ -1281,9 +1281,9 @@
       "consumerMentions": [],
       "consumerReview": "no-name-mentions-in-scanned-files",
       "engineEffects": {
-        "writes": "not-assessed",
-        "notices": "not-assessed",
-        "evidence": null
+        "writes": "none",
+        "notices": "none",
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {
@@ -3491,9 +3491,9 @@
         "symbol": "cleanExpiredMutationLocks",
         "line": 16
       },
-      "governors": ["tournamentGovernor"],
-      "routes": ["tournamentGovernor.query.cleanExpiredMutationLocks"],
-      "retainedOn": ["queryGovernor"],
+      "governors": ["tournamentGovernor", "queryGovernor"],
+      "routes": ["tournamentGovernor.query.cleanExpiredMutationLocks", "queryGovernor.cleanExpiredMutationLocks"],
+      "retainedOn": ["tournamentGovernor"],
       "engineDisposition": "removed",
       "standaloneDisposition": "retained-public",
       "externalConfirmation": "confirmed",
@@ -3507,7 +3507,7 @@
       "engineEffects": {
         "writes": "yes",
         "notices": "not-assessed",
-        "evidence": null
+        "evidence": "callerHeldReadRoutes.test.ts checks queryGovernor no longer carries it and tournamentGovernor.mutate does."
       }
     },
     {

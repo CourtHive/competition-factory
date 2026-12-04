@@ -72,19 +72,17 @@ undecidable, so restrictions are collected before that path is taken.
 
 ## Checking several events
 
-In 8.0.0, call `getParticipantEligibility` for each event on the loaded tournament. Keep its event ID with the result so an organiser can review cases with missing information.
+`getEligibleEvents` asks the same question across many events — "which of these can I enter". The bulk form exists because asking per event means re-resolving the participant and the tournament for each one. It is an `eventGovernor` query, and `tools.entries.getEligibleEvents` is the same function for a participant, events and record you hold.
 
 ```js
-const eventEligibility = (tournamentRecord.events ?? []).map((event) => ({
-  eventId: event.eventId,
-  result: engine.getParticipantEligibility({ participant, event }),
-}));
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 
-const canEnter = eventEligibility.filter(({ result }) => result.eligible);
-const askOrganiser = eventEligibility.filter(({ result }) => result.indeterminate || result.error);
+const canEnter = eventEligibility.filter(({ eligible }) => eligible);
+const askOrganiser = eventEligibility.filter(({ indeterminate }) => indeterminate);
 ```
 
-An event with no category or entry restrictions appears in `canEnter`. An event with an unresolved residency restriction appears in `askOrganiser`. Both retain their IDs in `eventEligibility`.
+Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as `indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where those events were checked and found ineligible. An event with no category or entry restrictions appears in `canEnter`; an event with an unresolved residency restriction appears in `askOrganiser`.
 
 ## entryRestrictions
 

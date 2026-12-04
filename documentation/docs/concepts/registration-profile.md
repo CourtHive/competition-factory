@@ -184,7 +184,19 @@ interface EventRegistration {
 
 Those six fields are the only overridable ones — the tournament's logistics, sponsors and dress code are not event-scoped concepts.
 
-Factory resolves these fields individually. An event that sets only `entriesClose` inherits the tournament's `entryUrl`, `entryFees` and the remaining fields. An event value of `undefined` inherits the tournament value. An explicit `null` overrides it, so a producer can indicate that one event has no entry URL.
+**Resolve them with `getEffectiveRegistrationProfile`, never by reaching for the fallback directly.** The cascade is field by field: an event that sets only `entriesClose` inherits the tournament's `entryUrl`, `entryFees` and the remaining fields. An event value of `undefined` inherits the tournament value. An explicit `null` overrides it, so a producer can indicate that one event has no entry URL.
+
+```javascript
+// WRONG — an event overriding only entriesClose silently loses the tournament's
+// entryUrl, entryFees and every other field
+const profile = event.registrationProfile ?? tournamentRecord.registrationProfile;
+
+// RIGHT — through the engine, which resolves the event from eventId
+const effective = engine.getEffectiveRegistrationProfile({ eventId });
+
+// RIGHT — on an event and record you hold
+const resolved = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });
+```
 
 ## Entry fees
 
@@ -194,7 +206,7 @@ Records written before `unit` existed may omit it. Pass the fee object to `tools
 
 ### Selectors
 
-A tournament fee list can carry entries for several events. When Factory resolves fees for one event, it checks these selectors in order of specificity.
+A tournament fee list can carry entries for several events, so "the fees on this record" is not the question "the fees for this event". [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees) (`engine.getEventEntryFees({ eventId })`, or `tools.entries.getEventEntryFees({ event, tournamentRecord })`) checks these selectors in order of specificity.
 
 | selector    | scope                                                      |
 | ----------- | ---------------------------------------------------------- |

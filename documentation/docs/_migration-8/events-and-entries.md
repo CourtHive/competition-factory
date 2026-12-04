@@ -5,7 +5,6 @@
 #### Entry routes retired in 8.0.0
 
 - Move `getEntryFeeRange(fees)`, `isIndeterminateFee(resolvedFee)` and `resolveEntryFee(fee)` to `tools.entries` with their positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
-- Remove `getEffectiveRegistrationProfile` and `getEventEntryFees` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
 <!-- part: eventGovernor -->
 
@@ -13,7 +12,6 @@
 
 #### Event routes retired in 8.0.0
 
-- Replace `getEligibleEvents` with `getParticipantEligibility` for each candidate event. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Remove `getEventCompleteness`, `removeScaleValues` and `validateCategory` governor calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
 ##### Generated events and flights
