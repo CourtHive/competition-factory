@@ -31,6 +31,7 @@ entrant is listed and tallied, at 0–0 until they have a decided matchUp.
 Only roster writers add or remove an entry:
 
 - generating the draw, which lists the stage's entrants (and, for Swiss, [reserves qualifier seats](./swiss.md#the-generated-roster-and-qualifier-seats));
+- attaching an ad hoc qualifying structure (`attachQualifyingStructure`), which lists the qualifying stage's entrants;
 - adding draw entries (`addDrawEntries`, `addEventEntries` with a `drawId`) and removing them (`removeDrawEntries`, `removeEventEntries`); a participant in one of the draw's matchUps cannot be removed;
 - placing a qualifier in a reserved seat;
 - assigning a participant who is not on the roster to a matchUp side (`assignMatchUpSideParticipant`, adding a round). Removing a participant from a side does not remove them from the roster.

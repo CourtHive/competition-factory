@@ -8,12 +8,12 @@ import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 // constants and types
 import type { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { QUALIFIER, STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
-import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { MAIN, QUALIFYING, ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 /**
- * THE AD HOC ROSTER (`isAdHocRoster`). An AD_HOC structure's `positionAssignments` (SWISS and league draws among them)
- * list its entrants: one entry per participant, without `drawPosition`, in the order they joined, each carrying its
+ * THE AD HOC ROSTER (`isAdHocRoster`). An AD_HOC structure's `positionAssignments` (SWISS and league draws among them,
+ * and an ad hoc qualifying structure, whose entrants are its stage's) list its entrants: one entry per participant, without `drawPosition`, in the order they joined, each carrying its
  * participant's tally. A SWISS seat reserved for a qualifier is an entry `{ qualifier: true }` with no participant
  * until the qualifier is placed in it; the flag stays when it is.
  *
@@ -37,7 +37,11 @@ type RosterWriteArgs = {
   reserveQualifiers?: number;
 };
 
-/** Whether the roster writers keep this structure's list: an ad hoc draw's roster that its draw entries populate */
+/**
+ * Whether the roster writers keep this structure's list: an ad hoc structure that takes ad hoc matchUps (not a
+ * `ROUND_OUTCOME` placeholder awaiting a generated qualifying structure), in an ad hoc draw or in a qualifying stage
+ * (an ad hoc qualifying structure attached to any draw). The draw's entries for the structure's stage populate it.
+ */
 export function isRosterWritten({
   drawDefinition,
   structure,
@@ -47,9 +51,9 @@ export function isRosterWritten({
 }) {
   return (
     !!structure &&
-    isAdHocType(drawDefinition?.drawType) &&
     isAdHocRoster({ drawDefinition, structure }) &&
-    structure.stage !== QUALIFYING
+    structure.finishingPosition !== ROUND_OUTCOME &&
+    (isAdHocType(drawDefinition?.drawType) || structure.stage === QUALIFYING)
   );
 }
 
@@ -149,12 +153,16 @@ function tallyAdHocRoster({ tournamentRecord, drawDefinition, structure, event }
   });
 }
 
-/** The selected entries of the structure's stage: its entrants */
+/** The selected entries of the structure's stage (and of its stage sequence, where both name one): its entrants */
 function stageEntries(drawDefinition: DrawDefinition, structure: Structure) {
   const stage = structure.stage ?? MAIN;
+  const sequence = structure.stageSequence;
   return (drawDefinition.entries ?? []).filter(
-    ({ entryStage, entryStatus }) =>
-      (entryStage ?? MAIN) === stage && !!entryStatus && STRUCTURE_SELECTED_STATUSES.includes(entryStatus),
+    ({ entryStage, entryStageSequence, entryStatus }) =>
+      (entryStage ?? MAIN) === stage &&
+      (!sequence || !entryStageSequence || entryStageSequence === sequence) &&
+      !!entryStatus &&
+      STRUCTURE_SELECTED_STATUSES.includes(entryStatus),
   );
 }
 

@@ -475,3 +475,87 @@ describe('records stored before the roster', () => {
     expectCheckersClean(drawId);
   });
 });
+
+describe.each([AD_HOC, SWISS])('an attached %s qualifying structure', (qualifyingType) => {
+  /** an ad hoc qualifying structure attached to an elimination draw: its roster is the qualifying stage's entrants */
+  function attachedQualifying() {
+    const {
+      drawIds: [drawId],
+      eventIds: [eventId],
+    } = mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 16 },
+      drawProfiles: [{ drawSize: 8, participantsCount: 6 }],
+      setState: true,
+    });
+    const entered = new Set(drawOf(drawId).entries.map(({ participantId }: any) => participantId));
+    const qualifyingIds = tournamentEngine
+      .getParticipants()
+      .participants.map(({ participantId }: any) => participantId)
+      .filter((participantId: string) => !entered.has(participantId))
+      .slice(0, 4);
+    const entries = tournamentEngine.addEventEntries({
+      participantIds: qualifyingIds,
+      entryStage: QUALIFYING,
+      eventId,
+      drawId,
+    });
+    expect(entries.success).toEqual(true);
+
+    const qualifying = tournamentEngine.generateQualifyingStructure({
+      targetStructureId: mainOf(drawId).structureId,
+      qualifyingPositions: 2,
+      drawSize: 4,
+      drawId,
+    });
+    const generated = tournamentEngine.generateDrawDefinition({
+      drawType: qualifyingType,
+      drawSize: 4,
+      eventId,
+      drawEntries: [],
+    });
+    expect(generated.success).toEqual(true);
+    const structure = {
+      ...generated.drawDefinition.structures[0],
+      structureId: qualifying.structure.structureId,
+      stage: QUALIFYING,
+    };
+    expect(tournamentEngine.attachQualifyingStructure({ structure, link: qualifying.link, drawId }).success).toEqual(
+      true,
+    );
+    return { drawId, qualifyingIds, structureId: structure.structureId };
+  }
+  const qualifyingOf = (drawId: string) =>
+    drawOf(drawId).structures.find((structure: any) => structure.stage === QUALIFYING);
+
+  it('lists the qualifying entrants at 0–0 when attached, tallies a score, and a clear restores the record', () => {
+    const { drawId, qualifyingIds, structureId } = attachedQualifying();
+    const attached = qualifyingOf(drawId).positionAssignments;
+    expect(withoutTally(attached)).toEqual(qualifyingIds.map((participantId: string) => ({ participantId })));
+    expect(attached.every(({ tally }: any) => tally?.matchUpsWon === 0 && tally?.matchUpsLost === 0)).toEqual(true);
+
+    const participantIdPairings = [
+      { participantIds: [qualifyingIds[0], qualifyingIds[1]] },
+      { participantIds: [qualifyingIds[2], qualifyingIds[3]] },
+    ];
+    const round = tournamentEngine.generateAdHocMatchUps({
+      drawId,
+      structureId,
+      participantIdPairings,
+      newRound: true,
+    });
+    expect(tournamentEngine.addAdHocMatchUps({ drawId, structureId, matchUps: round.matchUps }).success).toEqual(true);
+    const before = unstamped(qualifyingOf(drawId));
+
+    const { matchUpId, sides } = qualifyingOf(drawId).matchUps[0];
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: won() }).success).toEqual(true);
+    const scored = qualifyingOf(drawId).positionAssignments;
+    expect(withoutTally(scored)).toEqual(withoutTally(before.positionAssignments));
+    const tallyOf = (participantId: string) => scored.find((entry: any) => entry.participantId === participantId).tally;
+    expect(tallyOf(sides[0].participantId).matchUpsWon).toEqual(1);
+    expect(tallyOf(sides[1].participantId).matchUpsLost).toEqual(1);
+
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: clearOutcome }).success).toEqual(true);
+    expect(unstamped(qualifyingOf(drawId))).toEqual(before);
+    expectCheckersClean(drawId);
+  });
+});
