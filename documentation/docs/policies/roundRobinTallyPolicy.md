@@ -7,7 +7,7 @@ The ordering itself is the standings engine's, shared with season tables and the
 ---
 
 :::info CODES schema
-This policy's shape is the `RoundRobinTallyPolicy` definition in `tournament.schema.json` (under `PolicyDefinitions`), open by decision, like its TypeScript type: it lists the members the tally reads, and `validateTallyPolicy` checks their values where a policy is saved. Policies are stored in each element's first-class `appliedPolicies` attribute (the `appliedPolicies` extension on older records).
+This policy's shape is the `RoundRobinTallyPolicy` definition in `tournament.schema.json` (under `PolicyDefinitions`), open by decision, like its TypeScript type: it lists the members the tally reads, and `tools.standings.validateTallyPolicy` checks their values where a policy is saved. Policies are stored in each element's first-class `appliedPolicies` attribute (the `appliedPolicies` extension on older records).
 :::
 
 ## Overview
@@ -1595,8 +1595,8 @@ See [maxParticipants documentation](./maxParticipants.md) for details.
 ## Validation
 
 A tally policy is checked where it is saved: `attachPolicies` (before anything is written) and `validateSeason` (for
-a season's or a tier's `tallyPolicy`) refuse it with `INVALID_VALUES`. `validateTallyPolicy({ tallyPolicy })` runs the
-same checks on its own. A season standings calculation does not refuse for its policy; the season was checked when
+a season's or a tier's `tallyPolicy`) refuse it with `INVALID_VALUES`. `tools.standings.validateTallyPolicy({ tallyPolicy })`
+runs the same checks on its own. A season standings calculation does not refuse for its policy; the season was checked when
 saved. Previously an unknown `groupOrderKey` was accepted and silently ranked by `matchUpsWon`.
 
 An absent policy (`undefined`) is valid. Every other value is checked against the rules below, in the order they are

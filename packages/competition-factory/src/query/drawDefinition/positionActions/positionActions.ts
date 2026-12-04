@@ -25,6 +25,7 @@ import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { getValidSwapAction } from './getValidSwapAction';
 import { byeAtReservedSeat } from './byeAtReservedSeat';
 import { findStructure } from '@Acquire/findStructure';
+import { unique } from '@Tools/arrays';
 import {
   activePositionsCheck,
   getEnabledStructures,
@@ -574,14 +575,14 @@ function resolvePositionContext(params: PositionActionsArgs) {
   if (result.isAdHoc) return { earlyReturn: matchUpActions(params) };
   if (result.error) return { earlyReturn: result };
 
-  const {
-    drawPositionInitialRounds,
-    inactiveDrawPositions,
-    activeDrawPositions,
-    playedDrawPositions,
-    exitedDrawPositions,
-    byeDrawPositions,
-  } = result;
+  const { drawPositionInitialRounds, playedDrawPositions, exitedDrawPositions, byeDrawPositions } = result;
+  // a BYE whose opponent has played on from it is offered nothing, nor offered to a swap, as an active seat is
+  // (`heldByeSeatRefusal`)
+  const heldByeDrawPositions: number[] = result.heldByeDrawPositions ?? [];
+  const activeDrawPositions: number[] = unique([...result.activeDrawPositions, ...heldByeDrawPositions]);
+  const inactiveDrawPositions: number[] = result.inactiveDrawPositions.filter(
+    (position: number) => !heldByeDrawPositions.includes(position),
+  );
 
   const appliedPolicies =
     getAppliedPolicies({

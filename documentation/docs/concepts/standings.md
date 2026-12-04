@@ -86,7 +86,7 @@ The full policy reference, with every field, is [Round Robin Tally Policy](../po
 }
 ```
 
-A policy is checked where it is saved (`attachPolicies`, `validateSeason`, or `validateTallyPolicy` on its own): an
+A policy is checked where it is saved (`attachPolicies`, `validateSeason`, or `tools.standings.validateTallyPolicy` on its own): an
 unknown measure, a malformed directive or invalid result rules are refused before anything is written.
 
 ## Sports and competitions

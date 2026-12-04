@@ -527,7 +527,7 @@
   "mergeOverlappingAvailability": "engine",
   "mergeParticipants": "mutation",
   "migrateTournamentRecord": "mutation",
-  "mintCollectionIds": "mutation",
+  "mintCollectionIds": "engine",
   "minutesToHhmm": "engine",
   "modifyCertification": "mutation",
   "modifyCollectionDefinition": "mutation",

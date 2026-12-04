@@ -163,6 +163,16 @@
         "default": "./dist/tools/seasons.js"
       }
     },
+    "./tools/standings": {
+      "import": {
+        "types": "./dist/tools/standings.d.mts",
+        "default": "./dist/esm/assemblies/tools/standings.mjs"
+      },
+      "require": {
+        "types": "./dist/tools/standings.d.cts",
+        "default": "./dist/tools/standings.js"
+      }
+    },
     "./finishing-rounds": {
       "import": {
         "types": "./dist/finishing-rounds.d.mts",

@@ -21,16 +21,16 @@ type CheckTieFormatArgs = {
 /**
  * Mint any missing `collectionId`s, in place.
  *
- * Published on the tieFormat governor as `mintCollectionIds`. A `collectionId` identifies a
- * collection INSTANCE within a record, so a published tie format cannot carry
- * one — and since 7.0.0 `validateTieFormat` enforces their presence by default. A caller holding a
- * hand-written or published tieFormat mints here before validating or passing it to an API that
- * validates at the door.
+ * Internal: 7.x published it on the tieFormat governor as `mintCollectionIds`, and 8.0.0 removed that name, which
+ * hid the validation below. A `collectionId` identifies a collection INSTANCE within a record, so a published tie
+ * format cannot carry one — and since 7.0.0 `validateTieFormat` enforces their presence by default. Draw generation
+ * and `addEvent` mint here before validating; a caller holding a hand-written or published tieFormat assigns the ids
+ * itself (`tools.UUIDS`).
  *
  * Validates with `checkCollectionIds: false` on purpose: this runs BEFORE the ids exist.
  *
- * PASS `uuids` WHEN THE CALL RUNS ON BOTH SIDES. TMX executes every mutation twice — the server
- * applies it and acknowledges, then the client applies the same methods locally — so a mint that
+ * PASS `uuids` WHEN THE CALL RUNS ON BOTH SIDES. A client that mirrors the server runs every mutation twice — the
+ * server applies it and acknowledges, then the client applies the same methods locally — so a mint that
  * calls `UUID()` on each side produces two different collectionIds for the same collection and the
  * two copies of the record diverge silently. Generate the pool once with `tools.UUIDS(count)`, send
  * it in the mutation params, and both sides mint identically. `takeUUID` returns

@@ -240,7 +240,7 @@ export function getMatchWinner(sets: readonly ScoreEntrySet[], config: MatchUpCo
 
 /**
  * The smart complement of a typed games score: the factory's `getSetComplement`, or `null` where no single answer
- * exists. The SET's own `NoAD` is the flag it consults, not the tiebreak's.
+ * exists. The set's `NoAD` is not passed: no-advantage games do not change how the set ends.
  */
 export function calculateComplement(digit: number, setFormat?: SetFormat): number | null {
   if (!setFormat?.setTo) return null;
@@ -249,7 +249,6 @@ export function calculateComplement(digit: number, setFormat?: SetFormat): numbe
     lowValue: digit,
     setTo: setFormat.setTo,
     tiebreakAt: setFormat.tiebreakAt,
-    NoAD: setFormat.NoAD,
     winBy: setFormat.winBy,
     isSide1: true,
   });

@@ -2,6 +2,7 @@ import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/pos
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -71,6 +72,12 @@ export function positionParticipantAction(params) {
     structureId,
   });
   const positionAssignment = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
+
+  // a BYE whose opponent has played on from it is not replaced (`heldByeSeatRefusal`)
+  const held =
+    positionAssignment?.bye &&
+    heldByeSeatRefusal({ drawPositions: [drawPosition], drawDefinition, structureId, stack });
+  if (held) return held;
 
   // a seat a matchUp not yet decided still owes is not filled by hand, where its arrival would then be refused; the
   // placement disables the seat's own links outside a first-stage MAIN or QUALIFYING structure
