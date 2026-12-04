@@ -87,28 +87,36 @@ function validAction(structureId: string, drawPosition: number, type: string) {
   return action;
 }
 
+const participantAt = (drawPosition: number) =>
+  tournamentEngine
+    .getEvent({ drawId })
+    .drawDefinition.structures[0].positionAssignments.find(
+      (assignment: any) => assignment.drawPosition === drawPosition,
+    ).participantId;
+
+/** the participant at `drawPosition` becomes a BYE, and is left unplaced */
+function byeAt(structureId: string, drawPosition: number) {
+  const participantId = participantAt(drawPosition);
+  const byed = tournamentEngine.removeDrawPositionAssignment({
+    replaceWithBye: true,
+    structureId,
+    drawPosition,
+    drawId,
+  });
+  expect(byed.success).toEqual(true);
+  return participantId;
+}
+
 /** an alternate takes the BYE's seat */
-function replaceWithAlternate(structureId: string) {
-  const action = validAction(structureId, 2, 'ALTERNATE');
+function replaceWithAlternate(structureId: string, drawPosition: number) {
+  const action = validAction(structureId, drawPosition, 'ALTERNATE');
   const alternateParticipantId = action.availableAlternatesParticipantIds[0];
   return tournamentEngine[action.method]({ ...action.payload, alternateParticipantId });
 }
 
-/** the participant at seat 5 becomes a BYE, and is assigned over the BYE at seat 2 */
-function replaceByAssignment(structureId: string) {
-  const participantId = tournamentEngine
-    .getEvent({ drawId })
-    .drawDefinition.structures[0].positionAssignments.find(
-      (assignment: any) => assignment.drawPosition === 5,
-    ).participantId;
-  const byed = tournamentEngine.removeDrawPositionAssignment({
-    replaceWithBye: true,
-    drawPosition: 5,
-    structureId,
-    drawId,
-  });
-  expect(byed.success).toEqual(true);
-  const action = validAction(structureId, 2, 'ASSIGN');
+/** an unplaced participant is assigned over the BYE */
+function replaceByAssignment(structureId: string, drawPosition: number, participantId: string) {
+  const action = validAction(structureId, drawPosition, 'ASSIGN');
   expect(action.availableParticipantIds).toContain(participantId);
   return tournamentEngine[action.method]({ ...action.payload, participantId });
 }
@@ -151,30 +159,58 @@ function emptySeatsLeftBehind(): string[] {
   return behind;
 }
 
+/** a main-draw matchUp the replacement did not touch: scored and cleared, it must leave the draw as it was */
+function doUndoElsewhere(structureId: string, replacedSeat: number) {
+  const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+  const target = matchUps.find(
+    (matchUp: any) =>
+      matchUp.structureId === structureId &&
+      matchUp.matchUpStatus === TO_BE_PLAYED &&
+      !matchUp.drawPositions.includes(replacedSeat) &&
+      matchUp.sides?.every((side: any) => side.participantId),
+  );
+  expect(target).toBeDefined();
+  expect(checkDoUndoIdentity({ drawId, matchUpId: target.matchUpId, outcome } as any)).toEqual([]);
+  expect(issues()).toEqual([]);
+}
+
+const cases = drawTypes.flatMap((drawType) => ['ALTERNATE', 'ASSIGN'].map((route) => ({ drawType, route })));
+
 describe('a main-draw BYE replaced beside a double BYE in its loser target', () => {
-  it.each(drawTypes.flatMap((drawType) => ['ALTERNATE', 'ASSIGN'].map((route) => ({ drawType, route }))))(
+  it.each(cases)(
     '$drawType by $route: the emptied loser seat goes on, and a do/undo is an identity',
     ({ drawType, route }) => {
       const structureId = freshDraw(drawType);
       expect(emptySeatsLeftBehind()).toEqual([]);
 
-      const replaced = route === 'ALTERNATE' ? replaceWithAlternate(structureId) : replaceByAssignment(structureId);
+      // seat 5's participant is the one assigned over the BYE at seat 2
+      const unplaced = route === 'ASSIGN' ? byeAt(structureId, 5) : undefined;
+      const replaced =
+        route === 'ALTERNATE' ? replaceWithAlternate(structureId, 2) : replaceByAssignment(structureId, 2, unplaced);
       expect(replaced.success).toEqual(true);
       expect(emptySeatsLeftBehind()).toEqual([]);
       expect(issues()).toEqual([]);
 
-      // a main-draw matchUp the replacement did not touch
-      const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
-      const target = matchUps.find(
-        (matchUp: any) =>
-          matchUp.structureId === structureId &&
-          matchUp.matchUpStatus === TO_BE_PLAYED &&
-          !matchUp.drawPositions.includes(2) &&
-          matchUp.sides?.every((side: any) => side.participantId),
-      );
-      expect(target).toBeDefined();
-      expect(checkDoUndoIdentity({ drawId, matchUpId: target.matchUpId, outcome } as any)).toEqual([]);
-      expect(issues()).toEqual([]);
+      doUndoElsewhere(structureId, 2);
     },
   );
+
+  /**
+   * With seat 1 a BYE too, `Main|1|1` is a double BYE, and the loser seat it feeds a round on is a BYE. Replacing the
+   * BYE at seat 4 empties a loser seat that already stood in round 2 beside that BYE: generation puts it in round 3.
+   * Found by randomized testing (`Consolation|3|1` [-] became [4, -] across a do/undo).
+   */
+  it.each(cases)('$drawType by $route: the emptied seat goes on past a second BYE', ({ drawType, route }) => {
+    const structureId = freshDraw(drawType);
+    const unplaced = byeAt(structureId, 1);
+    expect(emptySeatsLeftBehind()).toEqual([]);
+
+    const replaced =
+      route === 'ALTERNATE' ? replaceWithAlternate(structureId, 4) : replaceByAssignment(structureId, 4, unplaced);
+    expect(replaced.success).toEqual(true);
+    expect(emptySeatsLeftBehind()).toEqual([]);
+    expect(issues()).toEqual([]);
+
+    doUndoElsewhere(structureId, 4);
+  });
 });

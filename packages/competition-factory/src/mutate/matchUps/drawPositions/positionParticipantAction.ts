@@ -6,6 +6,7 @@ import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { advanceDrawPosition } from './assignDrawPositionBye';
 import { assignDrawPosition } from './positionAssignment';
 import { findStructure } from '@Acquire/findStructure';
 import { clearDrawPosition } from './positionClear';
@@ -149,6 +150,8 @@ export function positionParticipantAction(params) {
     ? { ...SUCCESS, participantId: undefined }
     : clearDrawPosition({
         inContextDrawMatchUps,
+        // a loser seat emptied beside a BYE goes on as generation places it (`carryEmptiedSeatPastBye`)
+        advanceDrawPosition,
         tournamentRecord,
         drawDefinition,
         drawPosition,

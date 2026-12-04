@@ -4,7 +4,6 @@ import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/d
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
-import { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { bringCarryHome, carriedEntryAt } from '@Mutate/matchUps/drawPositions/carryHome';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
@@ -39,6 +38,7 @@ import {
 } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
 
 // constants and types
+import type { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
@@ -99,9 +99,18 @@ export type ClearDrawPositionArgs = {
   structureId: string;
   event?: Event;
 };
-export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & { participantId?: string } {
+
+/**
+ * THE ADVANCEMENT A REMOVAL MAY NEED IS PASSED IN. A loser seat the removal empties beside a BYE goes on as generation
+ * places it (`carryEmptiedSeatPastBye`), and that is `advanceDrawPosition`'s work; `assignDrawPositionBye` imports this
+ * module, so importing it here would be a cycle. The placements that replace a BYE pass it.
+ */
+type AdvanceDrawPosition = typeof advanceDrawPosition;
+type Advancing = { advanceDrawPosition?: AdvanceDrawPosition };
+
+export function clearDrawPosition(params: ClearDrawPositionArgs & Advancing): ResultType & { participantId?: string } {
   let { inContextDrawMatchUps, participantId, drawPosition } = params;
-  const { tournamentRecord, drawDefinition, structureId, matchUpsMap, event } = params;
+  const { tournamentRecord, drawDefinition, structureId, matchUpsMap, event, advanceDrawPosition } = params;
   const { structure } = findStructure({ drawDefinition, structureId });
   const positionAssignments =
     structureAssignedDrawPositions({
@@ -167,6 +176,7 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
 
   const result = drawPositionRemovals({
     inContextDrawMatchUps,
+    advanceDrawPosition,
     tournamentRecord,
     drawDefinition,
     structureId,
@@ -196,9 +206,10 @@ type DrawPositionRemovalsArgs = {
   drawPosition: number;
   structureId: string;
   event?: Event;
-};
+} & Advancing;
 export function drawPositionRemovals({
   inContextDrawMatchUps,
+  advanceDrawPosition,
   tournamentRecord,
   drawDefinition,
   drawPosition,
@@ -297,6 +308,7 @@ export function drawPositionRemovals({
 
     const removed = removeDrawPosition({
       inContextDrawMatchUps,
+      advanceDrawPosition,
       clearedParticipantId,
       sidesBefore,
       positionAssignments,
@@ -426,9 +438,10 @@ type RemoveDrawPositionArgs = {
   /** each matchUp's positions and the sides they held before the removal began (`readSidesBefore`) */
   sidesBefore?: SidesBefore;
   event?: Event;
-};
+} & Advancing;
 function removeDrawPosition({
   inContextDrawMatchUps,
+  advanceDrawPosition,
   clearedParticipantId,
   positionAssignments,
   tournamentRecord,
@@ -609,6 +622,7 @@ function removeDrawPosition({
     const result = handleLoserMatchUpRemoval({
       loserMatchUpDrawPositionIndex,
       inContextDrawMatchUps,
+      advanceDrawPosition,
       tournamentRecord,
       drawDefinition,
       loserMatchUp,
@@ -1296,12 +1310,23 @@ function sentByeSeat({
 function handleLoserMatchUpRemoval({
   loserMatchUpDrawPositionIndex,
   inContextDrawMatchUps,
+  advanceDrawPosition,
   tournamentRecord,
   drawDefinition,
   loserMatchUp,
   matchUpsMap,
   event,
   stack,
+}: {
+  loserMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  advanceDrawPosition?: AdvanceDrawPosition;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  matchUpsMap?: MatchUpsMap;
+  event?: Event;
+  stack: string;
 }): ResultType | void {
   const { drawPositions, roundNumber } = loserMatchUp;
   const claimed = (drawPosition: number) =>
@@ -1310,7 +1335,7 @@ function handleLoserMatchUpRemoval({
   if (roundNumber === 1) {
     // the side's position, read structurally: index 0 is side 1
     const loserMatchUpDrawPosition = getSideDrawPosition({
-      sideNumber: loserMatchUpDrawPositionIndex + 1,
+      sideNumber: loserMatchUpDrawPositionIndex === undefined ? undefined : loserMatchUpDrawPositionIndex + 1,
       structureId: loserMatchUp.structureId,
       matchUp: loserMatchUp,
       drawDefinition,
@@ -1324,13 +1349,16 @@ function handleLoserMatchUpRemoval({
       structureId: loserMatchUp.structureId,
       drawPosition: seat,
       inContextDrawMatchUps,
+      advanceDrawPosition,
       tournamentRecord,
       drawDefinition,
       matchUpsMap,
     });
     if (removals.error) return decorateResult({ result: removals, stack });
 
-    const carried = carryEmptiedSeatPastBye({ tournamentRecord, drawDefinition, loserMatchUp, seat, event });
+    const carried =
+      advanceDrawPosition &&
+      carryEmptiedSeatPastBye({ advanceDrawPosition, tournamentRecord, drawDefinition, loserMatchUp, seat, event });
     if (carried?.error) return decorateResult({ result: carried, stack });
 
     return;
@@ -1338,7 +1366,7 @@ function handleLoserMatchUpRemoval({
 
   // for fed rounds the loserMatchUpDrawPosiiton is always the fed drawPosition
   // which is always the lowest numerical drawPosition
-  const loserMatchUpDrawPosition = Math.min(...drawPositions.filter(Boolean));
+  const loserMatchUpDrawPosition = Math.min(...(drawPositions ?? []).filter(Boolean));
   if (claimed(loserMatchUpDrawPosition)) return;
 
   const result = consolationCleanup({
@@ -1386,20 +1414,23 @@ function handleLoserMatchUpRemoval({
  * A first-round loser target fed by two BYEs is a double BYE, and one of its BYEs stands in the next round. When a
  * main-draw BYE is replaced (an alternate, or a participant assigned over it), its loser seat's BYE is taken back, and
  * the removal takes the advanced BYE out of the next round with it. What is left is an empty seat beside the other
- * BYE, and generation of that occupancy puts the empty seat in the next round. Left where it was, it waited for the
- * next result's settle to carry it, so a do/undo of an unrelated matchUp changed the draw (found by randomized
- * testing: `Consolation|2|1` [2, -] became [2, 4] across a do/undo, in every draw type whose first-round losers feed
- * another structure). `removeDrawPositionAssignment` carries such seats at the end of its action
- * (`carryEmptiedSeatsPastByes`); the other routes that replace a BYE do not, so the seat is carried here, within the
- * loser target's structure and only into an open slot.
+ * BYE, and generation of that occupancy puts the empty seat in the next round, and on past every BYE it meets there.
+ * Left where it was, it waited for the next result's settle to carry it, so a do/undo of an unrelated matchUp changed
+ * the draw (found by randomized testing: `Consolation|2|1` [2, -] became [2, 4] across a do/undo, in every draw type
+ * whose first-round losers feed another structure; and one round on, `Consolation|3|1` [-] became [4, -], where the
+ * seat already stood in round 2 beside a BYE). `removeDrawPositionAssignment` carries such seats at the end of its
+ * action (`carryEmptiedSeatsPastByes`); the placements that replace a BYE do not, so the seat is carried here, within
+ * the loser target's structure and only into an open slot.
  */
 function carryEmptiedSeatPastBye({
+  advanceDrawPosition,
   tournamentRecord,
   drawDefinition,
   loserMatchUp,
   seat,
   event,
 }: {
+  advanceDrawPosition: AdvanceDrawPosition;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   loserMatchUp: HydratedMatchUp;
@@ -1412,28 +1443,36 @@ function carryEmptiedSeatPastBye({
     positionAssignments?.find((assignment) => assignment.drawPosition === position);
   const emptied = assignmentAt(seat);
   if (!emptied || emptied.bye || emptied.participantId || emptied.qualifier) return;
-  const partner = (loserMatchUp.drawPositions ?? []).find((position) => !!position && position !== seat);
-  if (!assignmentAt(partner)?.bye) return;
 
-  const matchUpsMap = getMatchUpsMap({ drawDefinition });
-  const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
-  const targetData = positionTargets({ matchUpId: loserMatchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
-  const winnerMatchUp = targetData.targetMatchUps?.winnerMatchUp;
-  if (!winnerMatchUp || winnerMatchUp.structureId !== structureId) return;
-  const stored = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === winnerMatchUp.matchUpId);
-  const held = (stored?.drawPositions ?? []).filter(Boolean);
-  if (held.includes(seat) || held.length > 1) return;
+  // one round at a time, as far as the seat meets a BYE; a structure has fewer rounds than this bound
+  let matchUpId = loserMatchUp.matchUpId;
+  for (let round = 0; round < 16; round++) {
+    const matchUpsMap = getMatchUpsMap({ drawDefinition });
+    const stored = (id: string) => matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === id);
+    const positions = (stored(matchUpId)?.drawPositions ?? []).filter(Boolean);
+    const partner = positions.find((position) => position !== seat);
+    if (!positions.includes(seat) || !assignmentAt(partner)?.bye) return;
 
-  const result = advanceDrawPosition({
-    matchUpId: loserMatchUp.matchUpId,
-    drawPositionToAdvance: seat,
-    inContextDrawMatchUps,
-    tournamentRecord,
-    drawDefinition,
-    matchUpsMap,
-    event,
-  });
-  if (result?.error) return result;
+    const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
+    const winnerMatchUp = positionTargets({ matchUpId, inContextDrawMatchUps, drawDefinition }).targetMatchUps
+      ?.winnerMatchUp;
+    if (!winnerMatchUp || winnerMatchUp.structureId !== structureId) return;
+    const held = (stored(winnerMatchUp.matchUpId)?.drawPositions ?? []).filter(Boolean);
+    if (!held.includes(seat)) {
+      if (held.length > 1) return;
+      const result = advanceDrawPosition({
+        drawPositionToAdvance: seat,
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        matchUpsMap,
+        matchUpId,
+        event,
+      });
+      if (result?.error) return result;
+    }
+    matchUpId = winnerMatchUp.matchUpId;
+  }
 }
 
 function consolationCleanup({
