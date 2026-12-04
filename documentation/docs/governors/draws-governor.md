@@ -1152,16 +1152,16 @@ const { drawDefinition, event } = engine.findDrawDefinition({
 
 ## qualifierDrawPositionAssignment
 
-Places a qualifier (`qualifyingParticipantId`) at a drawPosition. This method is included in `validActions` for [positionActions](../policies/positionActions.md).
+Places a qualifier (`qualifyingParticipantId`) at a drawPosition. This method is included in `validActions` for [positionActions](../policies/positionActions.md); the QUALIFIER action's payload names no qualifier, so add one of its `qualifyingParticipantIds`. A call with no `qualifyingParticipantId` is refused with `ERR_MISSING_PARTICIPANT_ID` and nothing is written, whatever the seat holds.
 
 A seat reserved for a qualifier carries `qualifier: true`, and placing the qualifier there **keeps** the flag: it marks the participant as a qualifier, for example to show a 'Q' beside the name. See [the qualifier flag](../policies/positionActions.md#the-qualifier-flag).
 
 ```js
 engine.qualifierDrawPositionAssignment({
-  qualifyingParticipantId,
-  drawPosition,
-  structureId,
-  drawId,
+  qualifyingParticipantId, // required - one of the QUALIFIER action's qualifyingParticipantIds
+  drawPosition, // required
+  structureId, // required
+  drawId, // required
 });
 ```
 
