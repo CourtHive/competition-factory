@@ -1,9 +1,11 @@
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
+import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionQualifier } from '@Mutate/matchUps/drawPositions/assignDrawPositionQualifier';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { settleForwardConsequences } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
@@ -91,11 +93,11 @@ function swapAssignments({
   tournamentRecord,
   drawDefinition,
   drawPositions,
-  structureId,
+  structureId: givenStructureId,
   event,
 }: SwapDrawPositionAssignmentsArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  if (!structureId) return { error: MISSING_STRUCTURE_ID };
+  if (!givenStructureId) return { error: MISSING_STRUCTURE_ID };
   if (!event) return { error: MISSING_EVENT };
   if (drawPositions?.length !== 2) return { error: INVALID_VALUES, drawPositions };
 
@@ -107,11 +109,14 @@ function swapAssignments({
     matchUpsMap,
   });
 
-  const { structure } = findStructure({ drawDefinition, structureId });
-  if (!structure) return { error: STRUCTURE_NOT_FOUND };
+  const found = findStructure({ drawDefinition, structureId: givenStructureId });
+  if (!found.structure) return { error: STRUCTURE_NOT_FOUND };
 
-  const seatRefusal = swapSeatRefusal({ structure, drawPositions });
+  const seatRefusal = swapSeatRefusal({ structure: found.structure, drawPositions });
   if (seatRefusal) return seatRefusal;
+  // a round robin group's seats are swapped through its container, as they are placed (`placementStructureId`)
+  const structure = found.containingStructure ?? found.structure;
+  const { structureId } = structure;
   addMissingSeats({ structure, drawPositions });
 
   // asked before any write: a swap that would relabel a result reaching outside the structure, or leave one on an empty seat, is refused
@@ -177,6 +182,11 @@ function swapAssignments({
   }
 
   if (result.error) return result;
+
+  if (structure.structureType !== CONTAINER) {
+    const settled = settleAcrossTheDraw({ tournamentRecord, drawDefinition, event });
+    if (settled?.error) return settled;
+  }
 
   conditionallyDisableLinkPositioning({ structure, drawPositions });
   const positionAction = {
@@ -280,6 +290,31 @@ function eliminationSwap({
   if (isByeSwap && movesParticipant) return swapParticipantIdWithBYE(swapArgs);
   if (isByeSwap) return moveByeToVacantSeat(swapArgs);
   return eliminationPosiitonSwap(swapArgs);
+}
+
+/**
+ * What the swap's new seating sends on, as the same seating reached by placement would.
+ *
+ * - A participant now beside a BYE at the source of a WINNER link crosses it (`crossByeAdvancementsAcrossLinks`): a
+ *   PAGE_PLAYOFF's Qualifier 1 participant swapped with its BYE was taken out of the Final and never sent back there.
+ * - A participant moved onto a seat whose matchUp is already decided for that seat goes on to the next round
+ *   (`settleForwardConsequences`), as a qualifier placed there does: a participant swapped with a reserved qualifier
+ *   seat whose opponent had been defaulted stood in round 1 with the win and never reached round 2.
+ *
+ * Both found by randomized testing. The swap is composed on a working copy, so a refusal here writes nothing.
+ */
+function settleAcrossTheDraw({
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  event: Event;
+}): ResultType | undefined {
+  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+  if (crossed.error) return crossed;
+  return settleForwardConsequences({ tournamentRecord, drawDefinition, event });
 }
 
 /**
