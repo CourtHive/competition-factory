@@ -1582,7 +1582,8 @@ A swap that would contradict the draw's results is refused before anything is wr
 `CONTRADICTORY_POSITION_ACTION`. That covers a seat whose occupant a result has sent on to another structure, such as
 a loser in the consolation, a seat holding results swapped with an empty one, and a BYE moved away from an opponent who
 has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
-[Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps).
+[Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
+position that a swap would be refused with in this way.
 
 ---
 

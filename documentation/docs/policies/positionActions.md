@@ -79,6 +79,10 @@ The following actions can be controlled by this policy:
 - **Clearing** the position (**REMOVE**, `removeDrawPositionAssignment`) removes the flag along with the participant.
 - **Swapping** positions (**SWAP**, `swapDrawPositionAssignments`) moves the flag with the qualifier it belongs to, including when the other position is a BYE. Two seats that are both still waiting for a qualifier are not swapped.
 
+#### Swaps that contradict results
+
+**SWAP** lists in `availableAssignments` only the positions that `swapDrawPositionAssignments` accepts without `CONTRADICTORY_POSITION_ACTION`. For example, a BYE whose opponent has played on through it is not offered, and that includes an opponent with a `WALKOVER` or `DEFAULTED` recorded in the next round. Positions the BYE could swap with before that result are offered again once the result is cleared. When no position qualifies, **SWAP** is not offered.
+
 ### Seeding Actions
 
 | Action           | Constant       | Method                                                                              | Description                                                 |
