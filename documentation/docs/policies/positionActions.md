@@ -91,6 +91,8 @@ The following actions can be controlled by this policy:
 | **REMOVE_SEED**  | `REMOVE_SEED`  | [`removeSeededParticipant`](../governors/draws-governor.md#removeseededparticipant) | Remove only the seeding; keep the participant in position   |
 | **SEED_CASCADE** | `SEED_CASCADE` | [`seedWithdrawalCascade`](../governors/draws-governor.md#seedwithdrawalcascade)     | Withdraw a seeded participant and cascade replacement seeds |
 
+**REMOVE_SEED** is offered only at a seat whose participant holds a seed assignment in that structure, which is what `removeSeededParticipant` looks up. An unseeded participant, an empty seat or a qualifier placeholder has no seed to remove, and a direct call there is refused with `NOT_FOUND`. `activePositionOverrides` can make **REMOVE_SEED** available at an active seat, but only a seeded one.
+
 `removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure with no active draw positions and assigned seeds in a lower block. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
@@ -552,6 +554,13 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the
 draw holds its BYE, **BYE** is not offered at any other position, empty or occupied. While it holds none, **BYE** is
 offered as in any other draw.
+
+### A BYE Beside a BYE Across a WINNER Link
+
+**BYE** is not offered at a seat whose opponent is already a BYE when that matchUp sends its winner across a `WINNER`
+link to another structure, such as Qualifier 1 and the Eliminator of a [Page Playoff](../concepts/draw-types/page-playoff.mdx).
+A matchUp of two BYEs has nobody to send across the link, so the seat it owes in the target structure would never be
+filled. A direct `assignDrawPositionBye` call is answered as before.
 
 ---
 

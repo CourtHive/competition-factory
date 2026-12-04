@@ -12,6 +12,7 @@ import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActi
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
+import { byeBesideByeAcrossWinnerLink } from './byeBesideByeAcrossWinnerLink';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getValidSeedCascadeAction } from './getValidSeedCascadeAction';
 import { getValidLuckyLosersAction } from './getValidLuckyLoserAction';
@@ -98,6 +99,7 @@ function addAssignmentActions({
   disablePlacementActions,
   positionAssignment,
   isByePosition,
+  byeBesideBye,
   getValidAssignmentActions,
   positionSourceStructureIds,
   unassignedParticipantIds,
@@ -129,6 +131,7 @@ function addAssignmentActions({
       appliedPolicies,
       drawDefinition,
       isByePosition,
+      byeBesideBye,
       drawPosition,
       structureId,
       event,
@@ -192,6 +195,7 @@ type RemoveAssignmentActionsArgs = {
   drawPosition: number;
   possiblyDisablingAction: boolean;
   isByePosition: boolean;
+  byeBesideBye: boolean;
 };
 
 function addRemoveAssignmentActions({
@@ -206,6 +210,7 @@ function addRemoveAssignmentActions({
   drawPosition,
   possiblyDisablingAction,
   isByePosition,
+  byeBesideBye,
 }: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
     validActions.push({
@@ -226,8 +231,9 @@ function addRemoveAssignmentActions({
       });
     }
 
-    // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered
-    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached;
+    // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered;
+    // nor is a BYE beside a BYE whose matchUp's winner crosses a WINNER link (`byeBesideByeAcrossWinnerLink`)
+    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached && !byeBesideBye;
     if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && byeAllowed) {
       validActions.push({
         type: ASSIGN_BYE,
@@ -754,6 +760,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   } = context;
 
   const validActions: PositionAction[] = [];
+  const byeBesideBye = byeBesideByeAcrossWinnerLink({ byeDrawPositions, drawDefinition, drawPosition, structure });
 
   addAssignmentActions({
     validActions,
@@ -763,6 +770,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     disablePlacementActions,
     positionAssignment,
     isByePosition,
+    byeBesideBye,
     getValidAssignmentActions,
     positionSourceStructureIds,
     unassignedParticipantIds,
@@ -810,6 +818,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       drawPosition,
       possiblyDisablingAction,
       isByePosition,
+      byeBesideBye,
     });
 
     if (!isLuckyDrawAdvancedPosition) {
