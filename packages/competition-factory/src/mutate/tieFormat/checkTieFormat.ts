@@ -29,8 +29,8 @@ type CheckTieFormatArgs = {
  *
  * Validates with `checkCollectionIds: false` on purpose: this runs BEFORE the ids exist.
  *
- * PASS `uuids` WHEN THE CALL RUNS ON BOTH SIDES. TMX executes every mutation twice — the server
- * applies it and acknowledges, then the client applies the same methods locally — so a mint that
+ * PASS `uuids` WHEN THE CALL RUNS ON BOTH SIDES. A client that mirrors the server runs every mutation twice — the
+ * server applies it and acknowledges, then the client applies the same methods locally — so a mint that
  * calls `UUID()` on each side produces two different collectionIds for the same collection and the
  * two copies of the record diverge silently. Generate the pool once with `tools.UUIDS(count)`, send
  * it in the mutation params, and both sides mint identically. `takeUUID` returns

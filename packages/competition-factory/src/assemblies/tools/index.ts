@@ -106,7 +106,8 @@ export {
 
 // Stateless positional functions by domain: their home, rather than a governor that mounts them on
 // engines which call every method with one params object. Each module says what its domain holds. The confirmed
-// stateless governor queries (params objects, no state) join them by domain; their engine routes are unchanged in 7.x.
+// stateless governor queries (params objects, no state) join them by domain. Where a governor still exports one in
+// 8.0.0 its engine route is unchanged; where 8.0.0 removed the governor placement, an engine returns METHOD_REMOVED.
 export * as officiating from './officiating';
 export * as sanctioning from './sanctioning';
 export * as publishing from './publishing';

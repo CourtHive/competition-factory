@@ -15,8 +15,8 @@
  * Catch sites:
  *
  *   const { wouldSucceed, reason, touchesPaths } = engine.explain(
- *     'deleteDrawDefinition',
- *     { drawId },
+ *     'deleteDrawDefinitions',
+ *     { drawIds: [drawId] },
  *   );
  *
  *   const tooltip = wouldSucceed
