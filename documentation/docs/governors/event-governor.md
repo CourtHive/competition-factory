@@ -237,7 +237,7 @@ not an input. Earlier releases built a named format from it.
 
 ## getEligibleEvents
 
-Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. For a participant, events and record you hold, call `tools.entries.getEligibleEvents`, the same function. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
+Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
 
 ```js
 const { events } = engine.getEvents();

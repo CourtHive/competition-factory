@@ -1011,7 +1011,7 @@
       },
       "governors": ["eventGovernor", "queryGovernor"],
       "engineDisposition": "retained",
-      "standaloneDisposition": "retained-public",
+      "standaloneDisposition": "internal",
       "externalConfirmation": "confirmed",
       "replacement": null,
       "destination": "implementation/records/getEligibleEvents",
@@ -1028,7 +1028,7 @@
       "engineEffects": {
         "writes": "none",
         "notices": "none",
-        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the tool leaves its inputs deep-equal to a clone taken before the call."
+        "evidence": "callerHeldReadRoutes.test.ts checks the engine route answers and the governor function leaves its inputs deep-equal to a clone taken before the call."
       }
     },
     {

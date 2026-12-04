@@ -6,7 +6,7 @@ title: getEligibleEvents
 
 :::info 8.0.0 engine API transition
 
-This method is **retained on its governors and engine routes in 8.0.0**, and is also a supported tool, `tools.entries.getEligibleEvents`. See the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its governors and engine routes in 8.0.0**. It is not on `tools`: it evaluates category rules, which would double the size of the `tools.entries` subpath. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -34,7 +34,7 @@ export function getEligibleEvents(params: {
 
 ## Engine effects
 
-**State writes:** none. **Notices:** none. It reads only the params it is given; called as a tool it leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
+**State writes:** none. **Notices:** none. It reads only the params it is given and leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
 
 ## Consumer evidence
 
@@ -43,7 +43,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Governor declarations:** `eventGovernor` (query), `queryGovernor`.
-- **Standalone package API after 8.0.0:** supported as `tools.entries.getEligibleEvents`, the same function.
+- **Standalone package API after 8.0.0:** internal; call it through an engine or `eventGovernor`.
 - **Implementation:** [`src/query/entries/getParticipantEligibility.ts` — `getEligibleEvents`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/entries/getParticipantEligibility.ts). Source paths and aliases are not package import paths.
 
 ## Reference
@@ -56,14 +56,6 @@ const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 // eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
 ```
 
-On a participant, events and tournament record the caller holds:
-
-```js
-import { tools } from 'competition-factory';
-
-const { eventEligibility } = tools.entries.getEligibleEvents({ participant, events, tournamentRecord });
-```
-
 Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as `indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where those events were checked and found ineligible.
 
 See [Entry Eligibility](/docs/concepts/events/entry-eligibility).
@@ -72,4 +64,3 @@ See [Entry Eligibility](/docs/concepts/events/entry-eligibility).
 
 - [concepts/events/entry-eligibility.md](/docs/concepts/events/entry-eligibility)
 - [governors/event-governor.md](/docs/governors/event-governor)
-- [tools/tools-api.md](/docs/tools/tools-api)

@@ -11,12 +11,14 @@ import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
 import { MALE } from '@Constants/genderConstants';
 
 /**
- * Five reads of data the caller holds, each with a tool home and an engine route:
+ * Reads of data the caller holds:
  *
  * - `tools.matchUps.getMatchUpContextIds` and `tools.matchUps.getMatchUpsToSchedule` (also `matchUpGovernor` and
  *   `scheduleGovernor` queries);
- * - `tools.entries.getEffectiveRegistrationProfile`, `tools.entries.getEventEntryFees` (also `entriesGovernor` queries)
- *   and `tools.entries.getEligibleEvents` (also an `eventGovernor` query).
+ * - `tools.entries.getEffectiveRegistrationProfile` and `tools.entries.getEventEntryFees` (also `entriesGovernor`
+ *   queries);
+ * - `getEligibleEvents`, an `eventGovernor` query with no tool home (it would double the `tools.entries` subpath); it
+ *   is still checked to leave its inputs unchanged.
  *
  * A tool is called on what the caller holds, so it must leave that untouched: each call below is checked against a
  * structuredClone of its inputs taken before it. `cleanExpiredMutationLocks` writes, so it is a `tournamentGovernor`
@@ -114,9 +116,9 @@ describe('the registration helpers: engine queries and tools.entries', () => {
       expect(tools.entries[name]).toBe(entriesGovernor.query[name]);
       expect(tools.entries[name]).toBe(queryGovernor[name]);
     }
-    expect(tools.entries.getEligibleEvents).toBe(eventGovernor.getEligibleEvents);
-    expect(tools.entries.getEligibleEvents).toBe(eventGovernor.query.getEligibleEvents);
-    expect(tools.entries.getEligibleEvents).toBe(queryGovernor.getEligibleEvents);
+    expect(eventGovernor.query.getEligibleEvents).toBe(eventGovernor.getEligibleEvents);
+    expect(queryGovernor.getEligibleEvents).toBe(eventGovernor.getEligibleEvents);
+    expect(tools.entries).not.toHaveProperty('getEligibleEvents');
   });
 
   it('read a caller-held record without changing it', () => {
@@ -129,7 +131,7 @@ describe('the registration helpers: engine queries and tools.entries', () => {
     expect(fees).toEqual([ENTRY_FEES[0]]);
 
     const participant = defined(tournamentRecord.participants?.[0]);
-    const eligibility = expectPure(tools.entries.getEligibleEvents, {
+    const eligibility = expectPure(governors.eventGovernor.getEligibleEvents, {
       events: tournamentRecord.events,
       tournamentRecord,
       participant,

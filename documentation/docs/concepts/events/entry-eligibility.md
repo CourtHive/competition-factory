@@ -72,7 +72,7 @@ undecidable, so restrictions are collected before that path is taken.
 
 ## Checking several events
 
-`getEligibleEvents` asks the same question across many events — "which of these can I enter". The bulk form exists because asking per event means re-resolving the participant and the tournament for each one. It is an `eventGovernor` query, and `tools.entries.getEligibleEvents` is the same function for a participant, events and record you hold.
+`getEligibleEvents` asks the same question across many events — "which of these can I enter". The bulk form exists because asking per event means re-resolving the participant and the tournament for each one. It is an `eventGovernor` query.
 
 ```js
 const { events } = engine.getEvents();

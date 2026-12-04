@@ -1051,15 +1051,6 @@ The entry fees that apply to an event, most specific selector first. See
 const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
 ```
 
-### tools.entries.getEligibleEvents
-
-Which of a set of events a participant may enter. See
-[getEligibleEvents](/docs/implementation/records/getEligibleEvents).
-
-```js
-const { eventEligibility } = tools.entries.getEligibleEvents({ participant, events, tournamentRecord });
-```
-
 ---
 
 ## Draw Links

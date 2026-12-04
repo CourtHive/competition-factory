@@ -212,7 +212,6 @@ const DOMAINS = {
 const extraTools: Record<string, string[]> = {
   entries: [
     'getEffectiveRegistrationProfile',
-    'getEligibleEvents',
     'getEntryFeeRange',
     'getEventEntryFees',
     'isIndeterminateFee',
