@@ -24,8 +24,8 @@ export type PairingRound = string[][];
  * Produces the pairing schedule for a round robin as rounds of participantId pairs.
  *
  * A round robin is a SHAPE applied by round generation, not a draw structure: every entrant meets every
- * other entrant once per encounter, over (entrants - 1) rounds per encounter. With an odd number of
- * entrants one participant sits out each round, which the circle method expresses as a bye position.
+ * other entrant once per encounter, over (entrants - 1) rounds per encounter, or entrants rounds when the count is
+ * odd: one participant sits out each round, which the circle method expresses as a bye position.
  *
  * The schedule itself comes from `groupRounds` — the same circle method the ROUND_ROBIN draw type uses to
  * order group matchUps — so both paths agree on which meetings belong to which round.
@@ -57,7 +57,9 @@ export function generateRoundRobinPairings(
     };
   }
 
-  const roundsPerEncounter = participantIds.length - 1;
+  const positionRounds = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
+  // n - 1 rounds for an even count, n for an odd count (each entrant sits out one round)
+  const roundsPerEncounter = positionRounds.length;
   const availableRounds = roundsPerEncounter * encounters;
 
   if (roundsCount !== undefined && (!Number.isInteger(roundsCount) || roundsCount < 1)) {
@@ -72,8 +74,6 @@ export function generateRoundRobinPairings(
       context: { availableRounds, roundsPerEncounter, encounters, roundsCount },
     };
   }
-
-  const positionRounds = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
 
   const rounds = generateRange(0, encounters).flatMap((encounter) => {
     // groupPosition is 1-based; a pairing whose position exceeds the entrant count is a bye and is

@@ -8,6 +8,7 @@
 
 ### Behaviour changes
 
+- Give a court or venue at most one `dateAvailability` window per date and one undated window, and express a gap in a day as a booking: `addCourt`, `addCourts`, `modifyCourt`, `modifyCourtAvailability`, `addVenue` and `modifyVenue` refuse a second window with `INVALID_VALUES` and a `context` naming the date (`modifyCourtAvailability` merges overlapping windows first). [#6892](https://github.com/CourtHive/competition-factory/pull/6892)
 - Pass the reference instant to `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and `timeToDate(time, date)` in `tools.dateTime`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
 - Supply the date or `asOf` to `tools.plainDate.weekdays`, `tools.plainDate.isDateInPast`, `tools.generateTimeCode` and `tools.timeZone.getTimeZoneOffsetMinutes`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
 - Submit canonical `PenaltyTypeEnum` codes such as `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN`, using `context.code` to correct rejected legacy spellings. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
@@ -31,6 +32,7 @@
 - Expect `getStructureInconsistencies` and `getDrawInconsistencies` not to report `STALLED_POSITION` for a participant waiting on the winner of an exit awarded to an unplaced qualifier's seat, or on a first-round position of a DOUBLE_ELIMINATION main structure that a director fills; such a draw is `valid`. [#6863](https://github.com/CourtHive/competition-factory/pull/6863)
 - Expect `getStructureInconsistencies` and `getDrawInconsistencies` not to report `STALLED_POSITION` for an empty side of an `AD_HOC`, `SWISS` or `LADDER` matchUp, such as a side emptied by `removeMatchUpSideParticipant` or a matchUp with one side assigned; a director fills that side with `assignMatchUpSideParticipant`, and such a draw is `valid`. [#6878](https://github.com/CourtHive/competition-factory/pull/6878)
 - Implement `getPayloads` on a custom state provider; a 7.x provider adds `getPayloads: getNotices`. `setStateProvider` refuses a provider without it and names each missing member, and `GetNoticesArgs` is renamed `GetPayloadsArgs`. [#6826](https://github.com/CourtHive/competition-factory/pull/6826)
+- Expect `getStructureReports` without a `tournamentRecord` to return `MISSING_TOURNAMENT_RECORD`, as every other report does; 7.x returned `MISSING_TOURNAMENT_ID`. [#6889](https://github.com/CourtHive/competition-factory/pull/6889)
 
 <!-- part: options -->
 

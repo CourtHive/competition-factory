@@ -299,9 +299,14 @@ describe('qualifying-first user journey', () => {
       const mainStructure = drawDefinition.structures.find((s: any) => s.stage === MAIN);
       const qualStructure = drawDefinition.structures.find((s: any) => s.stage === QUALIFYING);
 
-      // Swiss has positionAssignments of drawSize, 3 marked as qualifier
-      expect(mainStructure.positionAssignments.length).toEqual(32);
-      expect(mainStructure.positionAssignments.filter((pa: any) => pa.qualifier).length).toEqual(3);
+      // the Swiss roster: one entry per main entrant and one per seat reserved for a qualifier, none numbered
+      const roster = mainStructure.positionAssignments;
+      expect(roster.length).toEqual(mainDrawEntries.length + 3);
+      expect(roster.filter((pa: any) => pa.qualifier && !pa.participantId).length).toEqual(3);
+      expect(roster.filter((pa: any) => pa.participantId).map((pa: any) => pa.participantId)).toEqual(
+        mainDrawEntries.map((entry: any) => entry.participantId),
+      );
+      expect(roster.every((pa: any) => pa.drawPosition === undefined)).toEqual(true);
 
       // Qualifying structure preserved
       expect(qualStructure.matchUps.length).toBeGreaterThan(0);

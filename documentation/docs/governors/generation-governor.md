@@ -183,7 +183,7 @@ const drawDefinitionValues = {
   drawEntries, // array of entries, equal to or a subset of event.entries
   automated, // optional - whether or not to automatically place participants in structures; true/false or 'truthy' { seedsOnly: true }
   matchUpType, // optional - SINGLES, DOUBLES, or TEAM
-  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps
+  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps; absent, the event's, else the scoring policy's defaultMatchUpFormat, else SET3-S:6/TB7
   playoffMatchUpFormat, // optional - relevant for ROUND_ROBIN_WITH_PLAYOFF
   hydrateCollections, // optional - propagate { category, gender } for event to collectionDefinitions in tieFormats
   tieFormat, // optional - { collectionDefinitions, winCriteria } for 'dual' or 'tie' matchUps
@@ -232,13 +232,14 @@ const drawDefinitionValues = {
   withPlayoffs, // optional - add playoff structures from the MAIN structure; supports recursive nesting (see below)
 
   staggeredEntry, // optional - accepts non-base-2 drawSizes and generates feed arms for "extra" drawPositions
-  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants
+  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants; a scoring policy's defaultMatchUpFormat outranks attached ones
   qualifyingPositions, // optional - number of positions in draw structure to be filled by qualifiers
   playoffAttributes, // optional - map of { [finishingPositionRange || exitProfile]: { name: 'customName', abbreviation: 'A' } }
   enforcePolicyLimits, // optional boolean - defaults to true - constrains seedsCount to policyDefinition limits
   voluntaryConsolation, // optional { structureName, structureAbbreviation } - causes voluntary consolation structure to be added
   enforceMinimumDrawSize, // optional boolean - defaults to true - false will allow generation of multi-structure drawTypes with only 2 participants
-  drawTypeCoercion, // optional boolean - coerce multi-structure drawTypes to SINGLE_ELIMINATION for drawSize: 2
+  drawTypeCoercion, // optional boolean - overrides the draws policy; true generates drawSize 2, and multi-structure drawTypes below drawSize 4, as SINGLE_ELIMINATION (drawSize rounded up to a power of 2)
+  roundOffsetLimit, // optional number - ADAPTIVE only: how many levels of child structures are generated; defaults to 3
   ignoreStageSpace, // optional boolean - ignore wildcards count & etc.
 
   compassAttributes, // optional - provide translations for name mappings

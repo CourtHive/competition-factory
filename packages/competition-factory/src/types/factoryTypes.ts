@@ -989,6 +989,8 @@ export type GenerateDrawDefinitionArgs = {
   /** AD_HOC: apply a pairing shape to round generation (see {@link PairingProfile}) */
   pairingProfile?: PairingProfile;
   drawTypeCoercion?: boolean;
+  /** ADAPTIVE: how many levels of child structures are generated (default 3); other draw types ignore it */
+  roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;
   qualifyingProfiles?: QualifyingProfile[];
   drawMatic?: DrawMaticArgs;

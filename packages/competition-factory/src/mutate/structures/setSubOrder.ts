@@ -3,6 +3,7 @@ import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/struc
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { isAdHocRoster } from '@Query/drawDefinition/isAdHocRoster';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -84,6 +85,7 @@ export function setSubOrder({
   const matchUpFormat = structure?.matchUpFormat ?? drawDefinition.matchUpFormat;
 
   updateAssignmentParticipantResults({
+    tallyEveryEntrant: isAdHocRoster({ drawDefinition, structure: targetStructure }),
     positionAssignments,
     tournamentRecord,
     drawDefinition,

@@ -4,7 +4,7 @@ title: Query Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness), [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness), [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies), [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness), [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness), [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -1400,7 +1400,7 @@ const {
 
 ## getMatchUpContextIds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds). Package-export status is a separate decision.
+The context ids of a matchUp in a list of in-context matchUps; also `matchUpGovernor.getMatchUpContextIds` and `tools.matchUps.getMatchUpContextIds`. See [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds).
 
 ## getMatchUpDependencies
 
@@ -2813,6 +2813,8 @@ const {
   // additional method-specific options for values to be added to payload when calling method
 } = validAction;
 ```
+
+In AD_HOC (SWISS included) and LADDER draws, the side actions `ASSIGN_PARTICIPANT`, `ALTERNATE` and `REMOVE_PARTICIPANT` are not offered on a matchUp that holds a result (a winner, a score, or a completed status such as WALKOVER or DEFAULTED), and `SWAP_PARTICIPANTS` offers no participant from such a matchUp; clear the result first.
 
 ---
 

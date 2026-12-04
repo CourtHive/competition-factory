@@ -1,5 +1,6 @@
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getParticipants } from '@Query/participants/getParticipants';
+import { filterMatchUps } from '@Query/filterMatchUps';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
@@ -7,20 +8,22 @@ import { ErrorType, MISSING_MATCHUPS } from '@Constants/errorConditionConstants'
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { SINGLES_MATCHUP, DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { PARTICIPANT_RESULTS_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 import { HydratedSide } from '@Types/hydrated';
 
 export function wrapParticipantResultsReport({
   tournamentRecord,
+  context,
 }: {
   tournamentRecord: Tournament;
+  context?: ReportContext;
 }): ReportResult | { error: ErrorType } {
-  const { participantMap } = getParticipants({ tournamentRecord });
-  const { matchUps } = allTournamentMatchUps({
-    matchUpFilters: { matchUpTypes: [SINGLES_MATCHUP, DOUBLES_MATCHUP] },
-    tournamentRecord,
-  });
+  const participantMap = context?.participantMap ?? getParticipants({ tournamentRecord }).participantMap;
+  const matchUpFilters = { matchUpTypes: [SINGLES_MATCHUP, DOUBLES_MATCHUP] };
+  const matchUps = context?.matchUps
+    ? filterMatchUps({ matchUps: context.matchUps, ...matchUpFilters })
+    : allTournamentMatchUps({ tournamentRecord, matchUpFilters }).matchUps;
   if (!matchUps) return { error: MISSING_MATCHUPS };
 
   const completed = matchUps.filter((m: any) => completedMatchUpStatuses.includes(m.matchUpStatus));

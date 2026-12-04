@@ -73,6 +73,7 @@ import type { swapAdHocRounds } from '@Mutate/drawDefinitions/structureGovernor/
 import type { cleanExpiredMutationLocks } from '@Mutate/tournaments/mutationLocks/cleanExpiredMutationLocks';
 import type { getCompetitionLeaderboard } from '@Query/drawDefinition/competition/getCompetitionLeaderboard';
 import type { getRotatingPartnerScoringPolicy } from '@Query/drawDefinition/getRotatingPartnerScoringPolicy';
+import type { getEligibleEvents, getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { getParticipantRest, getParticipantsRest } from '@Query/matchUps/scheduling/getParticipantRest';
 import type { addQualifyingStructure } from '@Generators/drawDefinitions/structures/addQualifyingStructure';
 import type { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
@@ -242,7 +243,6 @@ import type { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatc
 import type { createGroupParticipant } from '@Mutate/participants/createGroupParticipant';
 import type { checkOutParticipant } from '@Mutate/timeItems/matchUps/checkOutParticipant';
 import type { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
-import type { getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import type { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDetails';
 import type { getMatchUpReadiness } from '@Query/matchUps/scheduling/getMatchUpReadiness';
@@ -646,6 +646,10 @@ import type {
   assignMatchUpTimekeeper,
   removeMatchUpTimekeeper,
 } from '@Mutate/matchUps/schedule/assignMatchUpTimekeeper';
+import type {
+  getEffectiveRegistrationProfile,
+  getEventEntryFees,
+} from '@Query/entries/getEffectiveRegistrationProfile';
 
 export interface MethodSignatures {
   abandonTournamentMatchUps: EngineMethod<typeof abandonTournamentMatchUps>;
@@ -902,6 +906,8 @@ export interface MethodSignatures {
   getDrawInconsistencies: EngineMethod<typeof getDrawInconsistencies>;
   getDrawParticipantRepresentativeIds: EngineMethod<typeof getDrawParticipantRepresentativeIds>;
   getDualIssues: EngineMethod<typeof getDualIssues>;
+  getEffectiveRegistrationProfile: EngineMethod<typeof getEffectiveRegistrationProfile>;
+  getEligibleEvents: EngineMethod<typeof getEligibleEvents>;
   getEligibleTiers: EngineMethod<typeof getEligibleTiers>;
   getEligibleVoluntaryConsolationParticipants: EngineMethod<typeof getEligibleVoluntaryConsolationParticipants>;
   getEntriesAndSeedsCount: EngineMethod<typeof getEntriesAndSeedsCount>;
@@ -913,6 +919,7 @@ export interface MethodSignatures {
   getEvent: EngineMethod<typeof getEvent>;
   getEventData: EngineMethod<typeof getEventData>;
   getEventDateIssues: EngineMethod<typeof getEventDateIssues>;
+  getEventEntryFees: EngineMethod<typeof getEventEntryFees>;
   getEventEntrySpace: EngineMethod<typeof getEventEntrySpace>;
   getEventInconsistencies: EngineMethod<typeof getEventInconsistencies>;
   getEventMatchUpFormatTiming: EngineMethod<typeof getEventMatchUpFormatTiming>;

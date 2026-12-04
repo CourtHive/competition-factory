@@ -417,7 +417,7 @@ The server uses a focused subset of factory methods for mutation execution and q
 | reportGovernor methods                                                              | [Report](/docs/governors/report-governor) | Merged into query engine              |
 | [getAvailableReports](/docs/governors/report-governor#getavailablereports)          | [Report](/docs/governors/report-governor) | Discover computable reports           |
 | [generateReport](/docs/governors/report-governor#generatereport)                    | [Report](/docs/governors/report-governor) | Generate any report by ID             |
-| [buildReportContext](/docs/governors/report-governor#buildreportcontext)            | [Report](/docs/governors/report-governor) | Pre-hydrate shared report context     |
+| [buildReportContext](/docs/governors/report-governor#buildreportcontext)            | [Report](/docs/governors/report-governor) | Shared data for generateReport        |
 
 ### Server globalState
 
