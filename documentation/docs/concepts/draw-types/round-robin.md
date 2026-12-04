@@ -45,6 +45,10 @@ swapping a participant or a BYE, or seating an alternate, qualifier or lucky los
 BYE in place of a participant turns that participant's unplayed matchUps into BYEs) or reopen one (a participant in
 place of a BYE has matchUps to play), and the stored order follows. A placement that is refused writes nothing.
 
+A group's seat can be named by the group's own `structureId` or by its container's: placing, swapping and removing
+(`removeDrawPositionAssignment`) all go through the container, so both end the same. Before, a removal given the
+group's `structureId` also stripped drawPositions from the group's round 2 and 3 matchUps (found by randomized testing).
+
 A combined-point format that permits a tie (for example `SET1-S:P32`) can complete without a winner. Such a match
 counts as **drawn**, with configurable draw credit and optional standings points; see
 [Drawn Matches and Standings Points](/docs/policies/tallyPolicy#drawn-matches-and-standings-points).
