@@ -126,7 +126,7 @@ jobs:
           # Build on a manual run or when a multi-commit push exceeds the checkout depth.
           if [[ "$EVENT_NAME" != workflow_dispatch ]] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
             # The site builds against the workspace packages, so their sources and build inputs count.
-            if git diff --quiet "$base" HEAD -- documentation/ \
+            if git diff --quiet "$base" HEAD -- documentation/ skills/ \
               packages/competition-factory/scripts/verify/engineApiTransition.mjs \
               packages/competition-factory/src packages/competition-factory/package.json \
               packages/competition-factory/rollup.config.mjs packages/competition-factory/postbuild.mjs \
@@ -394,6 +394,12 @@ jobs:
       # generation in it may return an error it does not document (`// result.error -> CODE`).
       - name: verify:docs-mock-examples
         run: pnpm verify:docs-mock-examples
+
+      # Every agent skill (skills/<name>/SKILL.md): its frontmatter, and every TypeScript fence type-checked strictly
+      # and run against the built package, with no ignore marker and no baseline. --self-test first proves the gate
+      # catches a broken fence.
+      - name: verify:skills
+        run: pnpm verify:skills
 
       - name: verify:pack
         run: pnpm verify:pack

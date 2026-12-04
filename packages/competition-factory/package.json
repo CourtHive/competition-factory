@@ -221,7 +221,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "np": {
     "contents": "."
@@ -250,6 +251,7 @@
     "check:defaults-hash": "node scripts/generateDefaultsHash.mjs --check",
     "prebuild": "node scripts/generateEnumConstants.mjs && node scripts/generateDefaultsHash.mjs && node scripts/generateEnumExports.mjs && node scripts/generateEngineMethods.mjs && node scripts/generateMethodSignatures.mjs",
     "build": "rimraf dist && rollup --config && node postbuild.mjs",
+    "prepack": "node scripts/copySkills.mjs",
     "build:notice-diagnostics": "node scripts/noticeDiagnostics/build.mjs",
     "verify:notice-diagnostics": "pnpm build:notice-diagnostics && node scripts/noticeDiagnostics/verify.mjs && NOTICE_PAYLOAD_WRITE_CHECK=1 vitest run src/tests/global/state/readonlyNoticePayloads.test.ts src/tests/global/state/noticePayloadAuditSwitch.test.ts src/tests/global/state/noticePayloadPreview.test.ts src/tests/global/state/noticePayloadRecordedGroup.test.ts",
     "test": "VITE_CJS_IGNORE_WARNING=true vitest",
@@ -287,7 +289,7 @@
     "shakeable": "node scripts/verify/shakeable.mjs",
     "check-types": "node_modules/typescript7/bin/tsc --noEmit -p tsconfig.tests.json",
     "check-types:ts6": "node_modules/typescript/bin/tsc --noEmit -p tsconfig.tests.json",
-    "verify": "pnpm verify:generated && pnpm verify:lockfile && pnpm verify:types && pnpm verify:catalogue && pnpm verify:lint && pnpm verify:format && pnpm verify:layers && pnpm verify:exit-tenant && pnpm verify:outcome-spec && pnpm verify:corpus-manifest && pnpm verify:migration-coverage && pnpm verify:attr-audit && pnpm verify:coverage && pnpm verify:coverage-headroom && pnpm verify:route-differential && pnpm verify:double-exit-sweep && pnpm verify:deep-corrections && pnpm verify:hydrations && pnpm verify:team-arms && pnpm verify:server && pnpm verify:audit && pnpm verify:build && pnpm verify:publint && pnpm verify:runtime && pnpm verify:shakeable && pnpm verify:bundle-size && pnpm verify:consumer-bundle && pnpm verify:score-entry-state && pnpm verify:constants && pnpm verify:surface && pnpm verify:deprecations && pnpm verify:docs-examples && pnpm verify:docs-mock-examples && pnpm verify:docs-provenance && pnpm verify:source-provenance && pnpm verify:docs-imports && pnpm verify:docs-methods && pnpm verify:pack",
+    "verify": "pnpm verify:generated && pnpm verify:lockfile && pnpm verify:types && pnpm verify:catalogue && pnpm verify:lint && pnpm verify:format && pnpm verify:layers && pnpm verify:exit-tenant && pnpm verify:outcome-spec && pnpm verify:corpus-manifest && pnpm verify:migration-coverage && pnpm verify:attr-audit && pnpm verify:coverage && pnpm verify:coverage-headroom && pnpm verify:route-differential && pnpm verify:double-exit-sweep && pnpm verify:deep-corrections && pnpm verify:hydrations && pnpm verify:team-arms && pnpm verify:server && pnpm verify:audit && pnpm verify:build && pnpm verify:publint && pnpm verify:runtime && pnpm verify:shakeable && pnpm verify:bundle-size && pnpm verify:consumer-bundle && pnpm verify:score-entry-state && pnpm verify:constants && pnpm verify:surface && pnpm verify:deprecations && pnpm verify:docs-examples && pnpm verify:docs-mock-examples && pnpm verify:skills && pnpm verify:docs-provenance && pnpm verify:source-provenance && pnpm verify:docs-imports && pnpm verify:docs-methods && pnpm verify:pack",
     "verify:all": "pnpm verify && pnpm verify:ecosystem",
     "check:governors": "node scripts/verify/governorRegistry.mjs",
     "check:request-shapes": "node scripts/verify/requestShapes.mjs",
@@ -334,6 +336,7 @@
     "verify:docs-imports": "node scripts/verify/docImports.mjs --ci",
     "verify:docs-examples": "node scripts/verify/docExamples.mjs",
     "verify:docs-mock-examples": "node scripts/verify/docMockExamples.mjs",
+    "verify:skills": "node scripts/verify/skills.mjs --self-test",
     "verify:docs-model": "node scripts/generateModelDocs.mjs --check",
     "verify:engine-api-transition": "node scripts/verify/engineApiTransition.mjs --self-test --argument-pilot",
     "verify:docs-methods": "node scripts/verify/docMethods.mjs",

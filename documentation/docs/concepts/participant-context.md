@@ -81,27 +81,42 @@ By default, a participant in the tournament record contains only essential data.
 
 ### withMatchUps
 
-Add all matchUps where the participant has competed:
+Add a reference to every matchUp the participant is placed in:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4 }],
+  completeAllMatchUps: true,
+  setState: true,
+});
+
 const { participants } = tournamentEngine.getParticipants({
   withMatchUps: true,
 });
 
+// a participant's entries are references: the matchUp itself is looked up by its matchUpId
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+const matchUpsById = Object.fromEntries(matchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
+
 participants.forEach((p) => {
   console.log(`${p.person.standardFamilyName}: ${p.matchUps.length} matches`);
-  p.matchUps.forEach((matchUp) => {
-    console.log(`  - ${matchUp.matchUpStatus} on ${matchUp.schedule?.scheduledDate}`);
+  p.matchUps.forEach(({ matchUpId, participantWon }) => {
+    const { matchUpStatus, roundName } = matchUpsById[matchUpId];
+    console.log(`  - ${roundName}: ${matchUpStatus}, ${participantWon ? 'won' : 'lost'}`);
   });
 });
+
+expect(participants.every((p) => p.matchUps.every(({ matchUpId }) => matchUpsById[matchUpId]))).toBe(true);
 ```
 
-**Result includes:**
+**Each entry carries:**
 
-- Completed matchUps with scores
-- Scheduled matchUps
-- MatchUp details (opponents, dates, venues)
-- Match outcome (won/lost)
+- `matchUpId`, `eventId`, `drawId`, `structureId`, `stage` and `matchUpType`
+- `sideNumber`, and `participantWon`: whether the participant won it
+- `collectionId` for a TEAM line; with `withOpponents`, `opponentParticipantInfo`
+
+An entry carries no score, status, round or schedule: read those from the matchUp, by its `matchUpId`, or the
+schedule from the participant's `scheduleItems` (`withScheduleItems: true`).
 
 ### withStatistics
 
@@ -325,7 +340,7 @@ if (participantIdsWithConflicts.length > 0) {
 
     // Conflicts available in participant.scheduleConflicts
     participant.scheduleConflicts.forEach((conflict) => {
-      console.log(`    Conflict: ${conflict.matchUpId1} vs ${conflict.matchUpId2}`);
+      console.log(`    Conflict: ${conflict.priorScheduledMatchUpId} vs ${conflict.matchUpIdWithConflict}`);
     });
   });
 }
@@ -363,6 +378,10 @@ const { participants } = tournamentEngine.getParticipants({
 });
 
 // Result: Fully hydrated participants ready for display
+// a participant's matchUps are references: their status is read from the matchUps themselves
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+const statusOf = Object.fromEntries(matchUps.map((m) => [m.matchUpId, m.matchUpStatus]));
+
 participants.forEach((participant) => {
   renderPlayerCard({
     name: `${participant.person.standardGivenName} ${participant.person.standardFamilyName}`,
@@ -370,8 +389,8 @@ participants.forEach((participant) => {
     ranking: participant.rankings?.SINGLES?.find(({ scaleName }) => scaleName === 'U18')?.scaleValue,
     rating: participant.ratings?.SINGLES?.find(({ scaleName }) => scaleName === 'WTN')?.scaleValue,
     stats: participant.statistics,
-    upcomingMatches: participant.matchUps.filter((m) => m.matchUpStatus === 'TO_BE_PLAYED'),
-    completedMatches: participant.matchUps.filter((m) => m.matchUpStatus === 'COMPLETED'),
+    upcomingMatches: participant.matchUps.filter((m) => statusOf[m.matchUpId] === 'TO_BE_PLAYED'),
+    completedMatches: participant.matchUps.filter((m) => statusOf[m.matchUpId] === 'COMPLETED'),
     membershipLevel: participant._membershipLevel,
     hasConflicts: participant.scheduleConflicts?.length > 0,
   });
