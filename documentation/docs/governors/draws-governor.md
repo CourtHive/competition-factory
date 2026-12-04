@@ -1566,7 +1566,9 @@ Swaps the `participantIds` of two `drawPositions`. A placed qualifier's `qualifi
 
 Either position may be empty, a BYE, or reserved for a qualifier. A participant swapped with an empty position moves there and leaves its own position empty. A BYE swapped with an empty or reserved position moves there, and the other position's state takes the BYE's place: the opponent the BYE had advanced is taken back, and its new opponent advances.
 
-The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything.
+The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything. A round robin group's `structureId` names that group's positions, and they are swapped through the group's container, as they are placed.
+
+The swap sends on what the new seating owes, as placing the same participants would. A participant now beside a BYE at the source of a cross-structure `WINNER` link crosses it (a `PAGE_PLAYOFF`'s Qualifier 1 participant goes to the Final). A participant moved onto a position whose matchUp is already decided for that position, such as a seat reserved for a qualifier whose opponent was defaulted, goes on to the next round.
 
 ```js
 engine.swapDrawPositionAssignments({
