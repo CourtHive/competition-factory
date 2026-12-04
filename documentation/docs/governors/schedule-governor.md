@@ -2022,6 +2022,11 @@ Behavior:
 - **Captured once.** The first scored mutation stamps the timestamp; later score
   corrections preserve the original value (it records when the result first
   entered the system, not the latest edit).
+- **A TEAM dual decided by its lines** carries the `scoredTime` of its last
+  scored line, and moves with it: a line scored after the dual is decided (a dead
+  rubber) moves the dual's time on, and a line's score removed moves it back to the
+  latest line remaining. A dual not yet decided keeps the time of its first score,
+  and a dual decided by hand (`disableAutoCalc`) keeps its own.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
   stamp.

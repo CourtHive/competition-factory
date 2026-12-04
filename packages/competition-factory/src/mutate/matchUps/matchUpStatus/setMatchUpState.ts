@@ -1055,9 +1055,19 @@ function resolveAndApplyOutcome({
     if (scheduleResult.error) return decorateResult({ result: scheduleResult, stack });
   }
 
-  if (!result?.error) applyScoredTime(matchUp);
+  if (!result?.error) applyScoredTimes(params);
 
   return decorateResult({ result, stack });
+}
+
+/**
+ * The written matchUp's time, and its dual's: a dual decided by its lines follows its last line's time, written with
+ * the dual rather than after the call settles, as v2 writes it.
+ */
+function applyScoredTimes({ matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0]): void {
+  applyScoredTime(matchUp);
+  const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpTieId);
+  if (dual?.schedule?.scoredTime) applyScoredTime(dual, 'retain');
 }
 
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
