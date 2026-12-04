@@ -1289,6 +1289,13 @@ An exit **recorded** against a vacant side, rather than carried there, is active
 side holds. Flipping the winner of the matchUp that feeds it is refused with
 `CANNOT_CHANGE_WINNING_SIDE`.
 
+That holds after the opponent arrives too. A `WALKOVER` or `DEFAULTED` recorded against the one
+participant present stays a result for them once an opponent arrives and takes it. The matchUp that
+sent that participant there therefore has a decided matchUp downstream. Changing its winner is refused
+with `CANNOT_CHANGE_WINNING_SIDE`, and clearing it is refused with `INCOMPATIBLE_MATCHUP_STATUS`.
+`matchUpActions` still offers `SCORE` there, for a score that keeps the winner, and does not offer
+`CLEAR_SCORE`.
+
 ### Reverting a completed matchUp to a live status
 
 A `COMPLETED` matchUp whose score **validates as a completed outcome** (a decisive
