@@ -68,6 +68,10 @@
 
 - Read an `AD_HOC` structure's `positionAssignments` (SWISS and league draws included) as its [roster](/docs/concepts/draw-types/ad-hoc#the-roster). A score, change or clear no longer rebuilds it from the matchUps; it only updates each entry's `tally`. Only generation, draw entries, qualifier placement and side assignment add or remove entries. Every entrant is listed and tallied, at 0–0 until they play. Expect `generateDrawDefinition` with `drawType: SWISS` to list one entry per entered participant, with no `drawPosition` and no `drawSize` numbered seats. A seat reserved for a qualifier is `{ qualifier: true }` until the qualifier is placed. An ad hoc qualifying structure attached with `attachQualifyingStructure` lists the qualifying stage's entrants. Records stored before 8.0.0 (an empty list, a list rebuilt by a score, or SWISS numbered seats) are read as they are. The first score or clear on the structure, or any other roster write, brings the list into this shape once, listing and tallying every entrant. [#6885](https://github.com/CourtHive/competition-factory/pull/6885)
 
+### TEAM duals decided by walkover
+
+- Expect a TEAM dual decided by `WALKOVER` in a round robin or ad hoc (league) draw to be tallied as a [walkover](/docs/policies/roundRobinTallyPolicy): a win, a loss and a walkover, with none of its lines' sets, games or `tieMatchUpsWon`/`tieMatchUpsLost`, even where lines were scored before the walkover. `excludeMatchUpStatuses` containing `WALKOVER` excludes it. A line scored, changed or cleared under a dual that keeps its own decision now tallies the group or roster again. A stored tally that counted a walkover dual's lines changes on the next re-tally of its structure. [#6905](https://github.com/CourtHive/competition-factory/pull/6905)
+
 <!-- part: records -->
 
 ### Records written before 8.0.0
