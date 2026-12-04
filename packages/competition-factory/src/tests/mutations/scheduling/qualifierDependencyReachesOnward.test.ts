@@ -20,6 +20,10 @@ import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
  *   without context does not carry. A round robin's group to playoff links were missing there for the same reason;
  * - a qualifying structure added to a draw follows MAIN in its structures, and a draw given alone was processed in
  *   that order, so a seat inherited the qualifying final but not the rounds before it.
+ *
+ * An unfilled seat can be filled from ANY matchUp of the qualifying round. A filled seat depends only on the matchUp of
+ * that round its occupant won, and the matchUps before it: read as any, a recorded start in MAIN was refused because an
+ * unrelated qualifying final had not ended.
  */
 
 const startDate = '2025-01-01';
@@ -64,7 +68,15 @@ const qualifyingOf = (dependencies: any, matchUpId: string, qualifyingIds: strin
     .filter((id) => qualifyingIds.includes(id))
     .sort((a, b) => a.localeCompare(b));
 
-function playQualifyingAndPlaceQualifiers() {
+/** a qualifying final and the matchUps before it: the path of the participant who won it */
+function sectionOf(final: any, qualifying: any[]) {
+  return qualifying
+    .filter(({ matchUpId, winnerMatchUpId }) => matchUpId === final.matchUpId || winnerMatchUpId === final.matchUpId)
+    .map(({ matchUpId }) => matchUpId)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function playQualifyingAndPlaceQualifiers({ placed = 2 }: { placed?: number } = {}) {
   const { qualifying } = seats();
   for (const roundNumber of [1, 2]) {
     for (const { matchUpId, structureId } of all().filter(
@@ -82,7 +94,7 @@ function playQualifyingAndPlaceQualifiers() {
   );
   const qualifierPositions = main.positionAssignments.filter(({ qualifier }) => qualifier);
   expect(qualifierPositions.length).toEqual(2);
-  qualifierPositions.forEach(({ drawPosition }, index) => {
+  qualifierPositions.slice(0, placed).forEach(({ drawPosition }, index) => {
     const result: any = tournamentEngine.qualifierDrawPositionAssignment({
       qualifyingParticipantId: winners[index],
       structureId: main.structureId,
@@ -113,11 +125,26 @@ describe('a qualifier seat and the rounds after it depend on the qualifying roun
       expect(matchUpDependencies[final.matchUpId].participantIds).toContain(participantId);
   });
 
-  it('holds with qualifying played and the qualifiers placed, with and without matchUps in context, by drawIds', () => {
+  it('a filled seat depends on the path of its own qualifier, with and without matchUps in context, by drawIds', () => {
     qualifyingDraw();
     playQualifyingAndPlaceQualifiers();
-    const { qualifyingIds, qualifierSeats, onward, matchUps } = seats();
+    const { qualifyingIds, qualifierSeats, onward, matchUps, qualifying, qualifyingFinals } = seats();
     expect(qualifierSeats.every(({ sides }) => sides.every(({ participantId }) => participantId))).toEqual(true);
+    // the section each qualifier came through, by the qualifier
+    const sectionByWinner = new Map(
+      qualifyingFinals.map((final) => [
+        final.sides.find(({ sideNumber }) => sideNumber === final.winningSide).participantId,
+        sectionOf(final, qualifying),
+      ]),
+    );
+    const expected = (seat: any) =>
+      [
+        ...new Set<string>(
+          seat.sides
+            .filter(({ qualifier }) => qualifier)
+            .flatMap(({ participantId }) => sectionByWinner.get(participantId)),
+        ),
+      ].sort((a, b) => a.localeCompare(b));
 
     const variants = {
       default: tournamentEngine.getMatchUpDependencies(),
@@ -126,8 +153,14 @@ describe('a qualifier seat and the rounds after it depend on the qualifying roun
       drawDefinition: getMatchUpDependencies({ drawDefinition: drawDefinitionOf() }),
     };
     for (const { matchUpDependencies } of Object.values(variants)) {
-      for (const { matchUpId } of [...qualifierSeats, ...onward])
-        expect(qualifyingOf(matchUpDependencies, matchUpId, qualifyingIds)).toEqual(qualifyingIds);
+      qualifierSeats.forEach((seat, index) => {
+        expect(expected(seat).length).toEqual(3);
+        expect(qualifyingOf(matchUpDependencies, seat.matchUpId, qualifyingIds)).toEqual(expected(seat));
+        // the round after inherits the seat's path
+        expect(qualifyingOf(matchUpDependencies, onward[index].matchUpId, qualifyingIds)).toEqual(
+          expect.arrayContaining(expected(seat)),
+        );
+      });
     }
   });
 
@@ -222,6 +255,91 @@ describe('the schedule checks see the qualifying round', () => {
     expect(
       tournamentEngine.getMatchUpScheduleBounds({ drawId, matchUpId: playoff.matchUpId }).bounds.earliestDate,
     ).toEqual(day2);
+  });
+});
+
+describe('a filled qualifier seat is ordered by its own qualifying path', () => {
+  const write = (matchUpId: string, schedule: any) =>
+    tournamentEngine.addMatchUpScheduleItems({ scheduleCompletedMatchUps: true, matchUpId, drawId, schedule });
+
+  /** both sections played; the first qualifier placed, the other seat left unfilled; both finals timed on day 2 */
+  function oneQualifierPlaced() {
+    qualifyingDraw();
+    const [placedId] = playQualifyingAndPlaceQualifiers({ placed: 1 });
+    const { qualifierSeats, qualifyingFinals, qualifying, qualifyingIds } = seats();
+    const own = qualifyingFinals.find((final) =>
+      final.sides.some(
+        ({ sideNumber, participantId }) => sideNumber === final.winningSide && participantId === placedId,
+      ),
+    );
+    const other = qualifyingFinals.find(({ matchUpId }) => matchUpId !== own.matchUpId);
+    const filled = qualifierSeats.find(({ sides }) => sides.some(({ participantId }) => participantId === placedId));
+    const unfilled = qualifierSeats.find(({ sides }) =>
+      sides.some(({ qualifier, participantId }) => qualifier && !participantId),
+    );
+    expect(filled).toBeDefined();
+    expect(unfilled).toBeDefined();
+    expect(filled.matchUpId).not.toEqual(unfilled.matchUpId);
+
+    for (const { matchUpId } of [own, other])
+      expect(write(matchUpId, { scheduledDate: day2, scheduledTime: '10:00' }).success).toEqual(true);
+    expect(write(filled.matchUpId, { scheduledDate: day2, scheduledTime: '14:00' }).success).toEqual(true);
+    expect(write(own.matchUpId, { startTime: '10:00', endTime: '12:00' }).success).toEqual(true);
+    expect(write(other.matchUpId, { startTime: '10:00', endTime: '13:00' }).success).toEqual(true);
+    return { own, other, filled, unfilled, qualifying, qualifyingIds };
+  }
+
+  it('a start recorded before the final of the OTHER section ended is accepted', () => {
+    const { filled } = oneQualifierPlaced();
+    // the other final ends at 13:00; read as any qualifying matchUp, this was refused
+    expect(write(filled.matchUpId, { startTime: '12:30' }).success).toEqual(true);
+  });
+
+  it('a start recorded before their OWN qualifying final ended is refused', () => {
+    const { filled, own } = oneQualifierPlaced();
+    const result: any = write(filled.matchUpId, { startTime: '11:00' });
+    expect(result.error).toEqual(ANACHRONISM);
+    expect(result.context.blockingMatchUps).toEqual([
+      expect.objectContaining({ matchUpId: own.matchUpId, relation: 'source', endTime: '12:00' }),
+    ]);
+  });
+
+  it('an unfilled seat still depends on both sections, a filled one on its own', () => {
+    const { filled, unfilled, own, other, qualifying, qualifyingIds } = oneQualifierPlaced();
+    const { matchUpDependencies } = getMatchUpDependencies({ drawDefinition: drawDefinitionOf() });
+    expect(qualifyingOf(matchUpDependencies, unfilled.matchUpId, qualifyingIds)).toEqual(qualifyingIds);
+    expect(qualifyingOf(matchUpDependencies, filled.matchUpId, qualifyingIds)).toEqual(sectionOf(own, qualifying));
+    expect(sectionOf(own, qualifying)).not.toEqual(expect.arrayContaining([other.matchUpId]));
+    // CONTROL: the unfilled seat is still refused a start before either final ended
+    expect(write(unfilled.matchUpId, { scheduledDate: day2, scheduledTime: '14:00' }).success).toEqual(true);
+    const result: any = write(unfilled.matchUpId, { startTime: '12:30' });
+    expect(result.error).toEqual(ANACHRONISM);
+  });
+
+  it('a seat filled by a participant who won nothing in that round keeps the whole round', () => {
+    qualifyingDraw();
+    const { qualifyingIds, qualifying } = seats();
+    // a qualifying round 1 loser placed by hand: no win recorded in the final round
+    const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
+    const [first] = qualifying.filter(({ roundNumber }) => roundNumber === 1);
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: first.matchUpId, outcome }).success).toEqual(true);
+    const loserId = first.sides.find(({ sideNumber }) => sideNumber === 2).participantId;
+    const main = drawDefinitionOf().structures.find(({ stage }) => stage === MAIN);
+    const { drawPosition } = main.positionAssignments.find(({ qualifier }) => qualifier);
+    const result: any = tournamentEngine.assignDrawPosition({
+      structureId: main.structureId,
+      participantId: loserId,
+      drawPosition,
+      drawId,
+    });
+    expect(result.success).toEqual(true);
+    const seat = all().find((m) => m.stage === MAIN && m.roundNumber === 1 && m.drawPositions.includes(drawPosition));
+    // CONTROL: the seat is still a qualifier seat, now filled
+    expect(drawDefinitionOf().structures.find(({ stage }) => stage === MAIN).positionAssignments).toEqual(
+      expect.arrayContaining([expect.objectContaining({ drawPosition, participantId: loserId, qualifier: true })]),
+    );
+    const { matchUpDependencies } = getMatchUpDependencies({ drawDefinition: drawDefinitionOf() });
+    expect(qualifyingOf(matchUpDependencies, seat.matchUpId, qualifyingIds)).toEqual(qualifyingIds);
   });
 });
 

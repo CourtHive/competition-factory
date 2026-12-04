@@ -3,8 +3,8 @@
  * Optionally builds up an exhaustive map of all potential participantIds for each matchUpId
  */
 
-import { isRoundWinnerLink, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { isRoundWinnerLink, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { getIndividualParticipantIds } from '@Query/matchUp/getIndividualParticipantIds';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { derivedGoesToOrLinkError, GoesToMap } from '@Query/matchUps/addGoesTo';
@@ -97,7 +97,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
       ? recordDrawDefinitions.concat(drawDefinition)
       : recordDrawDefinitions;
   const linkedDrawDefinitions = params.linkedStructures === false ? [] : allDrawDefinitions;
-  const { containerOf, qualifierSeats, stageOf } = indexStructures(allDrawDefinitions);
+  const { containerOf, drawOf, qualifierSeats, stageOf } = indexStructures(allDrawDefinitions);
   // the structure the links and stages name: a round robin group's container. A raw matchUp names no structure
   const structureOf = (matchUp: HydratedMatchUp): string =>
     matchUp.containerStructureId || containerOf.get(matchUp.structureId ?? matchUp.matchUpId) || matchUp.structureId;
@@ -144,20 +144,51 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   const holdsQualifierSeat = (matchUp: HydratedMatchUp): boolean =>
     !!matchUp.sides?.some((side) => side?.qualifier) ||
     !!matchUp.drawPositions?.some((drawPosition) => qualifierSeats.get(structureOf(matchUp))?.has(drawPosition));
+  // who sits in each qualifier seat this matchUp holds: undefined while the seat is unfilled
+  const seatOccupants = (matchUp: HydratedMatchUp): (string | undefined)[] => {
+    const seats = qualifierSeats.get(structureOf(matchUp));
+    return (matchUp.drawPositions ?? []).filter((drawPosition) => seats?.has(drawPosition)).map((dp) => seats?.get(dp));
+  };
 
-  // the matchUps whose winners can fill a qualifier position of this matchUp
+  // the winner of a qualifying matchUp: read from its sides, or from the draw hydrated once for a matchUp without them
+  const hydratedWinners = new Map<string, Map<string, string | undefined>>();
+  const winnerOf = (matchUp: HydratedMatchUp): string | undefined => {
+    if (!matchUp.winningSide) return undefined;
+    if (matchUp.sides) return matchUp.sides.find(({ sideNumber }) => sideNumber === matchUp.winningSide)?.participantId;
+    const draw = drawOf.get(structureOf(matchUp));
+    if (!draw) return undefined;
+    if (!hydratedWinners.has(draw.drawId)) {
+      const hydrated = allDrawMatchUps({ drawDefinition: draw, inContext: true }).matchUps ?? [];
+      const winners = new Map(hydrated.map((m) => [m.matchUpId, m.sides?.find((s) => s.sideNumber === m.winningSide)]));
+      hydratedWinners.set(draw.drawId, new Map([...winners].map(([id, side]) => [id, side?.participantId])));
+    }
+    return hydratedWinners.get(draw.drawId)?.get(matchUp.matchUpId);
+  };
+
+  /**
+   * The qualifying matchUps a qualifier position of this matchUp depends on (G2). An unfilled seat can be filled by the
+   * winner of ANY matchUp of the linked qualifying round. A filled seat depends only on the matchUp of that round its
+   * occupant won; where none is found (a lucky loser, or a qualifier placed by hand with no win recorded) it keeps them
+   * all, never none.
+   */
   const getQualifyingSourceMatchUpIds = (matchUp: HydratedMatchUp): string[] => {
     if (!qualifyingLinks.length || !holdsQualifierSeat(matchUp)) return [];
     const { roundNumber } = matchUp;
     const structureId = structureOf(matchUp);
-    return qualifyingLinks
+    const roundMatchUps = qualifyingLinks
       .filter(({ target }) => target.structureId === structureId && (target.roundNumber ?? 1) === roundNumber)
       .flatMap(({ source }) =>
         (matchUps ?? [])
           .filter((sourceMatchUp) => structureOf(sourceMatchUp) === source.structureId)
-          .filter((sourceMatchUp) => !source.roundNumber || sourceMatchUp.roundNumber === source.roundNumber)
-          .map(({ matchUpId }) => matchUpId),
+          .filter((sourceMatchUp) => !source.roundNumber || sourceMatchUp.roundNumber === source.roundNumber),
       );
+    const anyOf = roundMatchUps.map(({ matchUpId }) => matchUpId);
+    const occupants = seatOccupants(matchUp);
+    const won = occupants.map((participantId) =>
+      participantId ? roundMatchUps.filter((sourceMatchUp) => winnerOf(sourceMatchUp) === participantId) : [],
+    );
+    if (!occupants.length || won.some((matchUpsWon) => !matchUpsWon.length)) return anyOf;
+    return [...new Set(won.flat().map(({ matchUpId }) => matchUpId))];
   };
 
   const initializeMatchUpId = (matchUpId) => {
@@ -308,12 +339,14 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
 }
 
 /**
- * By structureId, the stage of each structure and the seats qualifiers fill. `containerOf` gives the structure that links
- * name, for a round robin group's structureId and for the matchUpId of every matchUp, as a raw matchUp names none.
+ * By structureId, the stage and draw of each structure and the seats qualifiers fill, with who sits there.
+ * `containerOf` gives the structure that links name, for a round robin group's structureId and for the matchUpId of
+ * every matchUp, as a raw matchUp names none.
  */
 function indexStructures(drawDefinitions: DrawDefinition[]) {
   const stageOf = new Map<string, Pick<MatchUpSortKeys, 'stage' | 'stageSequence'>>();
-  const qualifierSeats = new Map<string, Set<number>>();
+  const qualifierSeats = new Map<string, Map<number, string | undefined>>();
+  const drawOf = new Map<string, DrawDefinition>();
   const containerOf = new Map<string, string>();
   for (const drawDefinition of drawDefinitions) {
     for (const structure of drawDefinition.structures ?? []) {
@@ -322,15 +355,16 @@ function indexStructures(drawDefinitions: DrawDefinition[]) {
       const seats = [structure, ...groups]
         .flatMap((member) => positionAssignmentsOf(member) ?? [])
         .filter(({ qualifier }) => qualifier)
-        .map(({ drawPosition }) => drawPosition);
+        .map(({ drawPosition, participantId }): [number, string | undefined] => [drawPosition, participantId]);
       stageOf.set(structureId, { stage, stageSequence });
-      if (seats.length) qualifierSeats.set(structureId, new Set(seats));
+      drawOf.set(structureId, drawDefinition);
+      if (seats.length) qualifierSeats.set(structureId, new Map(seats));
       for (const group of groups) containerOf.set(group.structureId, structureId);
       for (const { matchUpId } of [structure, ...groups].flatMap((member) => matchUpsOf(member) ?? []))
         containerOf.set(matchUpId, structureId);
     }
   }
-  return { containerOf, qualifierSeats, stageOf };
+  return { containerOf, drawOf, qualifierSeats, stageOf };
 }
 
 function buildPositionDependencies({
