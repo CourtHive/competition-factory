@@ -1,14 +1,14 @@
 import { generateTeamTournament } from '@Tests/mutations/participants/team/generateTestTeamTournament';
-import mocksEngine from '@Assemblies/engines/mock';
-import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, describe, expect, it } from 'vitest';
+import tournamentEngine from '@Engines/syncEngine';
+import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and fixtures
+import { REMOVE_PARTICIPANT, REPLACE_PARTICIPANT, SCORE, SUBSTITUTION } from '@Constants/matchUpActionConstants';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ASSIGN_PARTICIPANT } from '@Constants/positionActionConstants';
 import { POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
 import { SINGLES_MATCHUP } from '@Constants/matchUpTypes';
-import { REMOVE_PARTICIPANT, REPLACE_PARTICIPANT, SCORE, SUBSTITUTION } from '@Constants/matchUpActionConstants';
 
 const TEAM_LINE_ACTIONS = [ASSIGN_PARTICIPANT, REMOVE_PARTICIPANT, REPLACE_PARTICIPANT];
 
