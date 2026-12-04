@@ -244,7 +244,7 @@ export function releaseAdvancedDrawPositionAcrossLinks({
  * A participant has left a structure: release whatever any WINNER link out of it carried for them.
  *
  * For a removal that runs no round release at all, because the seat keeps its BYE advancement: the
- * participant leaves, the seat stays advanced, and nothing asked the link (mode D, census de 9304251). The
+ * participant leaves, the seat stays advanced, and nothing asked the link (census de 9304251). The
  * participant is named by the caller, which has already emptied their assignment. Each link releases only
  * what it fed (see `releaseLinkedWinnerAdvancement`), so asking a link that carried nothing is a no-op.
  */
