@@ -320,12 +320,12 @@ function validateTiebreakSet(
 function validateIncompleteSet(
   winnerScore: number,
   loserScore: number,
-  setFormat: { setTo: number | undefined; tiebreakAt?: number; NoAD?: boolean; winBy?: number },
+  setFormat: { setTo: number | undefined; tiebreakAt?: number; winBy?: number },
 ): { isValid: boolean; error?: string } {
-  const { NoAD, setTo, tiebreakAt, winBy } = setFormat;
+  const { setTo, tiebreakAt, winBy } = setFormat;
   if (!setTo) return { isValid: true };
 
-  const ceiling = getMaxSetScore({ NoAD, setTo, tiebreakAt, winBy }) ?? setTo + 10;
+  const ceiling = getMaxSetScore({ setTo, tiebreakAt, winBy }) ?? setTo + 10;
 
   if (winnerScore > ceiling || loserScore > ceiling) {
     return {
@@ -338,7 +338,7 @@ function validateIncompleteSet(
 
 function validateRegularSet(
   scores: { side1: number; side2: number; winner: number; loser: number; diff: number },
-  setFormat: { setTo: number | undefined; tiebreakAt: number | undefined; NoAD?: boolean; winBy?: number },
+  setFormat: { setTo: number | undefined; tiebreakAt: number | undefined; winBy?: number },
   allowIncomplete: boolean | undefined,
 ): { isValid: boolean; error?: string } {
   const { side1: side1Score, side2: side2Score, winner: winnerScore, loser: loserScore, diff: scoreDiff } = scores;
@@ -528,7 +528,7 @@ export function validateSetScore(
 
   return validateRegularSet(
     { side1: side1Score, side2: side2Score, winner: winnerScore, loser: loserScore, diff: scoreDiff },
-    { setTo, tiebreakAt, NoAD: setFormat.NoAD, winBy: setFormat.winBy },
+    { setTo, tiebreakAt, winBy: setFormat.winBy },
     allowIncomplete,
   );
 }

@@ -263,7 +263,6 @@ const maxScore = scoreGovernor.getMaxSetScore({
   setTo, // games required to win the set
   winBy, // optional - game margin where there is no tiebreak; defaults to 2
   timed, // optional - boolean; a timed set
-  NoAD, // optional - boolean; no-advantage
 });
 ```
 
@@ -272,7 +271,8 @@ const maxScore = scoreGovernor.getMaxSetScore({
 | `S:6/TB7`                | `{ setTo: 6, tiebreakAt: 6 }`                   | `7`         |
 | `S:6/TB7`, opponent on 3 | `{ setTo: 6, tiebreakAt: 6, opponentScore: 3 }` | `6`         |
 | `S:6/TB7@5`              | `{ setTo: 6, tiebreakAt: 5 }`                   | `6`         |
-| `S:6NOAD`                | `{ setTo: 6, NoAD: true }`                      | `6`         |
+| `S:6NOAD`                | `{ setTo: 6 }`                                  | `undefined` |
+| `S:6WB1`                 | `{ setTo: 6, winBy: 1 }`                        | `6`         |
 | `S:6` (advantage set)    | `{ setTo: 6 }`                                  | `undefined` |
 | `S:TB10` (tiebreak-only) | `{ tiebreakTo: 10 }`                            | `undefined` |
 | timed set                | `{ timed: true }`                               | `undefined` |

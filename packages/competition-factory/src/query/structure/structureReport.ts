@@ -9,7 +9,7 @@ import { getAvgWTN } from '@Query/scales/getAvgWTN';
 // constants and types
 import { POSITION_ACTIONS, DRAW_DELETIONS, FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { CONSOLATION, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { MISSING_TOURNAMENT_ID } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { FlightProfile, ResultType } from '@Types/factoryTypes';
 import { ADD_SCALE_ITEMS } from '@Constants/topicConstants';
@@ -100,7 +100,7 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
   flightReports?: FlightReport[];
 } {
   const { tournamentRecord, extensionProfiles, firstFlightOnly, firstStageSequenceOnly = true } = params;
-  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_ID };
+  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const mainStructures: any[] = [];
   const structureManipulations = {};
