@@ -56,6 +56,8 @@ Rank standings are stored in structure position assignments; rating standings ar
 structure → draw → event → tournament; a nearer scoring policy replaces the whole scoring policy,
 rather than merging nested fields. Missing format rules use the engine default; malformed rules fail.
 
+<!-- docs-fences:partial — drawId is a rotating-partner draw configured as above; the complete example below runs -->
+
 ```typescript
 const policyDefinitions = {
   scoring: {

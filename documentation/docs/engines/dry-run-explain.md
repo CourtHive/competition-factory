@@ -18,14 +18,17 @@ The async engine supports both helpers within its request scope. With the synchr
 Same shape as `executionQueue` — accepts a directive list — but never persists side effects and never fires subscribers.
 
 ```ts
+declare function showWarning(message: string): void; // your application's own
+
 const { wouldSucceed, patch, willEmitNotices, results } = tournamentEngine.dryRun([
-  { method: 'deleteDrawDefinition', params: { drawId } },
+  { method: 'deleteDrawDefinitions', params: { drawIds: [drawId] } },
 ]);
 
 if (wouldSucceed) {
   console.log(`Would change ${patch.length} fields`);
   console.log(`Would emit ${willEmitNotices.map((n) => n.topic).join(', ')}`);
 } else {
+  // e.g. SCORES_PRESENT: a draw with recorded results is not deleted
   showWarning(`Cannot delete: ${results.at(-1)?.error?.message}`);
 }
 ```
@@ -97,13 +100,13 @@ Method-level errors (the dispatched method returned `{ error }`) populate the to
 Projection over `dryRun` for the common "would this single call succeed?" question. Returns the four signals UI code actually wants and tucks the full dryRun under `detail`:
 
 ```ts
-const { wouldSucceed, reason, willEmitTopics, touchesPaths } = tournamentEngine.explain('deleteDrawDefinition', {
-  drawId,
+const { wouldSucceed, reason, willEmitTopics, touchesPaths } = tournamentEngine.explain('deleteDrawDefinitions', {
+  drawIds: [drawId],
 });
 
 const tooltip = wouldSucceed
   ? `Will remove ${touchesPaths.length} fields and fire ${willEmitTopics.length} notices`
-  : `Cannot: ${reason?.message}`;
+  : `Cannot: ${reason?.message}`; // e.g. SCORES_PRESENT when the draw has results
 ```
 
 ### `ExplainResult` shape

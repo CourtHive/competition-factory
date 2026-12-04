@@ -4,13 +4,17 @@ title: Query Facade (engine.q)
 
 `engine.q.*` is a thin ergonomic layer over the factory's read methods. Every underlying query returns a result envelope like `{ events, error }` or `{ drawDefinition, error }`; the facade unwraps that envelope and returns the primary value directly. The original engine methods stay intact — `engine.q` is purely additive, opt-in per call site.
 
+Before, a manual unwrap at every site:
+
 ```ts
-// before — manual unwrap, every site
 const events = tournamentEngine.getEvents()?.events ?? [];
 const event = tournamentEngine.getEvent({ eventId })?.event;
 const drawDefinition = tournamentEngine.findDrawDefinition({ drawId })?.drawDefinition;
+```
 
-// after — engine.q
+After, with `engine.q`:
+
+```ts
 const events = tournamentEngine.q.events();
 const event = tournamentEngine.q.event({ eventId });
 const drawDefinition = tournamentEngine.q.drawDefinition({ drawId });
