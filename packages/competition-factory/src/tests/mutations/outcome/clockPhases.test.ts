@@ -19,7 +19,6 @@ it('writes a newly supplied format before the winner at the ordinary score bound
         matchUpStatus: 'COMPLETED',
         winningSide: 1,
         matchUpFormat: 'SET3-S:6/TB7',
-        stampsScoredTime: false,
       },
     ],
     undefined,

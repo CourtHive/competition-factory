@@ -1,9 +1,9 @@
-import { plannedWinnerReceipt } from './producedTarget';
-import { holdsReasons } from '../reasons';
 import { blankScore, indexed, positionsOf, scoreless, seatKey, sideOf, undecided, unwoundClean } from './planShared';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import { BYE, COMPLETED, DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -602,7 +602,6 @@ function convergedProducedRelaySeatOps(
       matchUpStatus: kept.matchUpStatus,
       resetsScore: true,
       score: blankScore(),
-      stampsScoredTime: false,
       announcedAs: 'settleRederivedDoubleExit',
       ...(pendingRelayedWinner(view, next.matchUpId, kept) ? { deletesWinningSide: true as const } : {}),
     },
@@ -613,7 +612,6 @@ function convergedProducedRelaySeatOps(
       matchUpId: successor.matchUpId,
       matchUpStatus: TO_BE_PLAYED,
       ...(successor.score ? { resetsScore: true, score: blankScore() } : {}),
-      stampsScoredTime: false,
       announcedAs: 'withdrawProducedExits',
     },
     { op: 'setSideExitProvenance', matchUpId: successor.matchUpId },
@@ -716,7 +714,6 @@ function occupiedFinalRelaySeatOps(
       matchUpStatus: carried,
       resetsScore: true,
       score: blankScore(),
-      stampsScoredTime: false,
       retainedExitPlanned: true,
       announcedAs: 'settleRederivedDoubleExit',
     },

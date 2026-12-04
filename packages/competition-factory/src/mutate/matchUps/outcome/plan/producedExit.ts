@@ -1,12 +1,12 @@
-import { plannedWinnerReceipt } from './producedTarget';
-import { holdsReasons } from '../reasons';
-import { releaseWalk } from '../unwindWalk';
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { producedConvergedOps, producedConvergedReason } from './producedConvergence';
 import { SINGLE_EXITS, indexed, onwardFrom, pairedFeeder } from './planShared';
 import { byeHeldProduced, byeHeldProducedOps } from './byeHeldPassage';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
+import { releaseWalk } from '../unwindWalk';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, SeatObligation } from '../types';
@@ -208,7 +208,6 @@ export function producedAwardWriteOps(
       matchUpId,
       matchUpStatus,
       ...(winningSide ? { winningSide } : {}),
-      stampsScoredTime: false,
       ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),

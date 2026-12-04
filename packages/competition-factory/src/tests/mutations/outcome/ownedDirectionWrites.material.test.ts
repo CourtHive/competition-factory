@@ -206,7 +206,8 @@ describe('C15 superseded own relay material and notice contracts', () => {
     expect(target).not.toHaveProperty('winningSide');
     expect(target.score).toEqual({ scoreStringSide1: '', scoreStringSide2: '' });
     expect(target).not.toHaveProperty('matchUpStatusCodes');
-    expect(target.schedule ?? {}).not.toHaveProperty('scoredTime');
+    expect(targetBefore.schedule?.scoredTime).toBe('2026-10-25T00:00:00.000Z');
+    expect(target.schedule?.scoredTime).toBe(targetBefore.schedule.scoredTime);
     expect(target.sideExitProvenance).toEqual({
       [relayKey]: {
         matchUpStatus: producedStatus,

@@ -1,5 +1,6 @@
 import { doubleExitAdvancement } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
@@ -7,8 +8,8 @@ import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { applyOutcomeOps, stampedInThisCall } from '../ops';
 import { withAssignmentWrites } from '../assignmentNotices';
 import { findStructure } from '@Acquire/findStructure';
@@ -86,6 +87,7 @@ function recordOnCopy(args: BuildViewArgs, prefix: OutcomeOp[]): OutcomeOp[] | u
         if (isObject(args.policyDefinitions)) Object.assign(appliedPolicies, args.policyDefinitions);
         // read before the call's write, as `setMatchUpStatus` reads them for its settle passes
         const settleBefore = {
+          unstampedBefore: unstampedResults(matchUpsMap.drawMatchUps),
           doubleExitsBefore: new Set(
             matchUpsMap.drawMatchUps
               .filter((stored) => isDoubleExit(stored.matchUpStatus))

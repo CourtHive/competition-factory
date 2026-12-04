@@ -49,7 +49,6 @@ function terminalMainAward(
     winningSide: side,
     resetsScore: true,
     score: blankScore(),
-    stampsScoredTime: false,
     retainedExitPlanned: true,
   };
   if (!placed) return undefined;
@@ -78,8 +77,7 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
   const original = indexed(view, source?.winnerMatchUpId);
   if (!source || !original || original.structureId !== source.structureId) return undefined;
   if (original.winnerMatchUpId || original.loserMatchUpId || !isDoubleExit(original.matchUpStatus)) return undefined;
-  if (!unplaced(original) || !scoreless(original) || holdsReasons(original) || original.schedule?.scoredTime)
-    return undefined;
+  if (!unplaced(original) || !scoreless(original) || holdsReasons(original)) return undefined;
   if (
     original.winningSide ||
     request.score ||
@@ -128,7 +126,6 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
     matchUpId: relay.matchUpId,
     matchUpStatus: relay.matchUpStatus,
     winningSide: relaySide,
-    stampsScoredTime: false,
     retainedExitPlanned: true,
     announcedAs: 'assignMatchUpDrawPosition',
   };
@@ -203,7 +200,6 @@ export function retainedCarriedAwardOps(
     resetsScore: award.matchUpStatus === WALKOVER ? true : undefined,
     replaysCarriedExit: true,
     score: blankScore(),
-    stampsScoredTime: false,
     retainedExitPlanned: true,
   };
   return [reserve, { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: award.provenance }, result];

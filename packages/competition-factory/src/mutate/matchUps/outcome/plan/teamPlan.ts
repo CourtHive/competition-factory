@@ -1,8 +1,8 @@
-import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
+import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
@@ -64,7 +64,7 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
 /**
  * S7: a TEAM call is v1's but for its owned shape: a line's first result (scored, a winner alone, a single exit:
  * WALKOVER, DEFAULTED, RETIRED, or a double exit written as it stands), whose dual's tally follows from it. v1 writes the
- * line, then `updateTieMatchUpScore` writes the dual through `modifyMatchUpScore`, with no `scoredTime`: the sides it
+ * line, then `updateTieMatchUpScore` writes the dual through `modifyMatchUpScore`: the sides it
  * ensures and the tieFormat it copies on (`line.dualRewrite`, where they change: on a dual's first line, or a record
  * that stored neither), its tally and the status it derives from it; a dual already decided keeps its winner and is
  * directed no further. A line that decides its dual is planned with the dual's own call. A line's result removed, or a
@@ -220,7 +220,6 @@ export const dualTallyOps = (line?: OutcomeView['line'], route?: Route): Outcome
           matchUpStatus: line.projectedStatus,
           winningSide: line.projectedWinningSide as 1 | 2 | undefined,
           score: line.projectedScore as Score,
-          stampsScoredTime: false,
           dualTally: {
             sides: line.dualRewrite.sides,
             tieFormat: line.dualRewrite.tieFormat,

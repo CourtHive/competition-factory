@@ -1,9 +1,9 @@
-import { holdsReasons } from '../reasons';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { carriedContinuation } from './carriedContinuation';
 import { freshByeCarry } from '../direction';
+import { holdsReasons } from '../reasons';
 import {
   APPLY_VALUES,
   SINGLE_EXITS,
@@ -299,16 +299,12 @@ export function heldByeCarryWithdrawal(
       { op: 'setSideExitProvenance', matchUpId: entry.matchUpId, announcedAs: 'withdrawProducedExits' },
       { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ]),
-    // undecided at the call's end (a clear), its `scoredTime` goes (`reconcileScoredTimes`); a result turned double exit
-    // produces the exit there again, so the landing is decided at the end and keeps the stamp it had (`reproduced`)
     {
       op: 'setMatchUpResult',
       matchUpId: landing.entry.matchUpId,
       withdrawsCarry: true,
       matchUpStatus: TO_BE_PLAYED,
-      ...(reproduced
-        ? { stampsScoredTime: false as const, announcedAs: 'withdrawProducedExits' as const }
-        : { announcedAs: 'reconcileScoredTimes' as const }),
+      announcedAs: reproduced ? 'withdrawProducedExits' : 'reconcileScoredTimes',
     },
     { op: 'setSideExitProvenance', matchUpId: landing.entry.matchUpId },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: landing.entry.matchUpId },

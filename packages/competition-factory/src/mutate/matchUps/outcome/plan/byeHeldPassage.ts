@@ -1,11 +1,15 @@
-import { holdsReasons } from '../reasons';
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { plannedWinnerReceipt, producedTarget } from './producedTarget';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { SINGLE_EXITS, indexed, onwardFrom } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
-import { plannedWinnerReceipt, producedTarget } from './producedTarget';
+import { holdsReasons } from '../reasons';
 
 // constants and types
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { DirectionPlan, OutcomeView } from '../types';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { OutcomeOp } from '../ops';
 import {
   BYE,
   DEFAULTED,
@@ -14,10 +18,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
-import type { DirectionPlan, OutcomeView } from '../types';
-import type { HydratedMatchUp } from '@Types/hydrated';
-import type { OutcomeOp } from '../ops';
 
 /**
  * The produced exit's passage past a BYE-held matchUp (S7), shared by its two origins: a call's own double exit
@@ -203,7 +203,6 @@ function chainOps(view: OutcomeView, { levels, pending }: ConvergedChain): Outco
       matchUpStatus: level.matchUpStatus,
       ...(isDoubleExit(level.matchUpStatus) ? { removesWinningSide: true as const } : {}),
       ...(blanked ? { resetsScore: true, score: toBePlayed.score } : {}),
-      stampsScoredTime: false,
       ...(quiet ? { announcesContext: false as const } : {}),
     },
     ...recorded(level),
@@ -262,7 +261,6 @@ export function byeHeldProducedOps(
       resetsScore: true,
       ...(relays.length ? { initializesScore: true as const } : {}),
       score: toBePlayed.score,
-      stampsScoredTime: false,
       ...(relays.length ? { inContextBare: true as const } : { announcesContext: false as const }),
     },
     ...recorded(matchUpId, sideNumber, relays.at(-1)?.matchUpId ?? produced.matchUpId),
@@ -287,7 +285,6 @@ export function byeHeldProducedOps(
       matchUpId: produced.matchUpId,
       matchUpStatus: BYE,
       removesWinningSide: true,
-      stampsScoredTime: false,
     },
     ...recorded(produced.matchUpId, (3 - produced.winningSide) as 1 | 2, source.matchUpId, true),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: produced.matchUpId },
@@ -299,7 +296,6 @@ export function byeHeldProducedOps(
         matchUpStatus: BYE,
         resetsScore: true,
         score: toBePlayed.score,
-        stampsScoredTime: false,
         announcesContext: false,
       },
       ...recorded(matchUpId, sideNumber, relays[index - 1]?.matchUpId ?? produced.matchUpId),

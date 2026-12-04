@@ -22,3 +22,8 @@
 - Track factory stamps per tournament when several tournaments are loaded together. [#6810](https://github.com/CourtHive/competition-factory/pull/6810)
 - Read both draw and tournament `factory` stamps for the last write, or restore the tournament-wide stamp with `engine.stampScope('tournament')`. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
 - Implement `cycleModifiedTopics` in custom state providers to support draw-only stamps. [#6779](https://github.com/CourtHive/competition-factory/pull/6779)
+
+### Scored times on automatic results
+
+- Expect `schedule.scoredTime` on automatically awarded walkovers and defaults. Rest and scheduling queries still skip them, because they were not played. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)
+- Expect a TEAM dual decided by its lines to carry the time of its first scored line. `getParticipantRest` now counts an unscheduled dual toward its players' daily load, beside their lines, as it already counted a scheduled dual. A squad member who played no line takes their rest from the dual. [#6839](https://github.com/CourtHive/competition-factory/pull/6839)

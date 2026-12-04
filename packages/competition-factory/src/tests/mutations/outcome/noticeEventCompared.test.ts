@@ -57,6 +57,12 @@ it.each([
     tournamentEngine.setMatchUpStatus({ ...params, matchUpId: opponent.matchUpId, outcome: { winningSide: 1 } })
       .success,
   ).toBe(true);
+  const draw = getTournamentRecords()[tournamentId].events![0].drawDefinitions![0];
+  const stored = getMatchUpsMap({ drawDefinition: draw }).drawMatchUps;
+  // An older stored result can lack a time. Only matches rewritten by the next call acquire one.
+  const oldSchedule = stored.find((m) => m.matchUpId === opponent.matchUpId)?.schedule;
+  expect(oldSchedule?.scoredTime).toEqual(expect.any(String));
+  delete oldSchedule!.scoredTime;
   const untouched = structuredClone(getTournamentRecords()[other.tournamentId]);
 
   const modified: { matchUp: MatchUp }[] = [];
@@ -79,9 +85,16 @@ it.each([
       outcome: { matchUpStatus: DOUBLE_WALKOVER },
     });
   expect(enter().success).toBe(true);
+  expect(stored.find((m) => m.matchUpId === opponent.matchUpId)?.schedule?.scoredTime).toBeUndefined();
+  const time = stored.find((m) => m.matchUpId === source.matchUpId)?.schedule?.scoredTime;
+  expect(time).toEqual(expect.any(String));
+  expect(stored.find((m) => m.matchUpId === produced.matchUpId)?.schedule?.scoredTime).toBe(time);
+  expect(stored.find((m) => m.matchUpId === final.matchUpId)?.schedule?.scoredTime).toBeUndefined();
   expect(getTournamentRecords()[other.tournamentId]).toEqual(untouched);
   if (subscribed) {
     expect(modified.map((notice) => notice.matchUp.matchUpId)).toContain(final.matchUpId);
+    const modifiedAward = modified.find(({ matchUp }) => matchUp.matchUpId === produced.matchUpId);
+    expect(modifiedAward?.matchUp.schedule?.scoredTime).toBe(time);
     expect(draws).toHaveLength(1);
     for (const notice of [...modified, ...draws, ...assignments, ...hydrated])
       expect(notice).toMatchObject({ tournamentId, eventId, drawId, structureId });
@@ -91,6 +104,7 @@ it.each([
     const awarded = hydrated.find(({ inContextMatchUp }) => inContextMatchUp.matchUpId === produced.matchUpId);
     expect(awarded?.inContextMatchUp).toMatchObject({
       matchUpStatus: WALKOVER,
+      schedule: { scoredTime: time },
       sides: expect.arrayContaining([
         expect.objectContaining({
           participantId: expect.any(String),

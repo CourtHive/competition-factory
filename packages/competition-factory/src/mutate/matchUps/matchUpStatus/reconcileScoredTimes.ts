@@ -1,5 +1,7 @@
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { canonicalJson } from '@Tools/canonicalJson';
+import { nowIso } from '@Tools/clock';
 
 // constants and types
 import { completedMatchUpStatuses, DEAD_RUBBER } from '@Constants/matchUpStatusConstants';
@@ -35,45 +37,58 @@ export function scoredTimeAction(matchUp: MatchUp, pending = false): 'retain' | 
   return present ? 'clear' : 'retain';
 }
 
+/** Keep a legacy record's missing time until that result is rewritten. */
+export function unstampedResults(matchUps: MatchUp[]): Map<string, string> {
+  const results = new Map<string, string>();
+  for (const matchUp of matchUps) {
+    if (!matchUp.schedule?.scoredTime && matchUpIsScored(matchUp))
+      results.set(matchUp.matchUpId, storedResult(matchUp));
+  }
+  return results;
+}
+
+function storedResult({ matchUpStatus, winningSide, score }: MatchUp): string {
+  return canonicalJson([matchUpStatus, winningSide, score]);
+}
+
+/** Write the result's first time and clear the time of a result that has been withdrawn. */
+export function applyScoredTime(matchUp: MatchUp, action = scoredTimeAction(matchUp)): void {
+  if (action === 'initialize') {
+    matchUp.schedule ??= {};
+    matchUp.schedule.scoredTime = nowIso({ kind: 'scoredTime', target: matchUp });
+  } else if (action === 'clear' && matchUp.schedule) delete matchUp.schedule.scoredTime;
+}
+
 /**
- * Remove `schedule.scoredTime` from every matchUp that no longer carries a result.
+ * Stamp results produced by the cascade and clear obsolete scored times.
  *
- * `applyScoredTime` stamps and clears it on the matchUp a call TARGETS. The cascade also writes results
- * onto OTHER matchUps — a carried or produced exit re-enters `setMatchUpState` and is stamped there — and
- * unwinds them through a dozen writers (`withdrawFromMatchUp`, `removeDirectedLoser`, `positionClear`,
- * `removeSubsequentRoundsParticipant`, …) that never pass through `applyScoredTime`. Each left the stamp
- * behind: a matchUp reverted to `TO_BE_PLAYED` still claiming it had been scored, which
- * `getParticipantRest` and the scheduling readers take as a finish time. Measured 2026-10-03 on
- * FEED_IN_CHAMPIONSHIP 16: a WALKOVER (or a carried RETIRED) cleared at its origin left its
- * consolation matchUp undecided with the `scoredTime` the carried exit had stamped.
- *
- * Run once, after the cascade has settled, as `reconcileStaleExitOrigins` is: a property of the stored
- * draw rather than a record of what each writer did, so a writer added later is covered too.
- *
- * ## It cannot fail, by construction
- *
- * It runs after the cascade has written, so a failure here could not be refused without leaving those writes behind,
- * and an error changes nothing with no caller rollback to lean on. Its one inner
- * call is `modifyMatchUpNotice`, whose only error is a missing matchUp (`MISSING_MATCHUP`): its `matchUp` is required
- * in the type, and the guard below reads `matchUp?.schedule?.scoredTime` before the notice is reached, so a missing
- * matchUp never gets there. Nothing is dropped (outcome v2 executor plan, Phase C prerequisite 2). Measured
- * 2026-10-22: the notice was made 3,922 times over the suite and the frozen census windows, never with an error.
+ * An untouched historical result may have no timestamp. Only a result the cascade changed gains one.
+ * An unscored matchUp always loses a stale time, including one left by a previous write. Its notice
+ * follows settlement so rest and scheduling readers see the final draw.
  */
 export function reconcileScoredTimes({
   tournamentRecord,
   drawDefinition,
   matchUps,
+  unstampedBefore,
   event,
 }: {
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
   matchUps: MatchUp[];
+  unstampedBefore?: Map<string, string>;
   event?: Event;
 }): void {
   for (const matchUp of matchUps) {
-    // the guard that keeps the notice below from failing: a missing matchUp never reaches it
-    if (!hasStaleScoredTime(matchUp)) continue;
-    if (matchUp.schedule) delete matchUp.schedule.scoredTime;
+    if (!matchUp) continue;
+    const action = scoredTimeAction(matchUp);
+    if (action === 'retain') continue;
+    if (action === 'initialize') {
+      if (unstampedBefore && unstampedBefore.get(matchUp.matchUpId) !== storedResult(matchUp))
+        applyScoredTime(matchUp, action);
+      continue;
+    }
+    applyScoredTime(matchUp, action);
     modifyMatchUpNotice({
       tournamentId: tournamentRecord?.tournamentId,
       context: 'reconcileScoredTimes',

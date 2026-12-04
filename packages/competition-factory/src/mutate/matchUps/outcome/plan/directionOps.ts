@@ -223,7 +223,6 @@ function pendingProducedArrivalOps(
       matchUpId: entry.matchUpId,
       matchUpStatus,
       winningSide: side,
-      stampsScoredTime: false,
       announcedAs: 'assignMatchUpDrawPosition',
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
@@ -249,7 +248,6 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
       matchUpId: entry.matchUpId,
       matchUpStatus,
       winningSide: side,
-      stampsScoredTime: false,
       announcedAs: 'assignMatchUpDrawPosition',
       awardsStandingExit: true,
     },
@@ -300,7 +298,6 @@ export function deciderSettleOps(
       // v1 clears through the `toBePlayed` fixture (`removeScore`): its own keys, in its order, and its objects
       resetsScore: true,
       removesWinningSide: true,
-      stampsScoredTime: false,
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];

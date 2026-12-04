@@ -31,6 +31,7 @@ export type SettleAfterWriteArgs = {
   finalsBefore: Map<string, number | undefined>;
   deciderSnapshotBefore?: DeciderSnapshot;
   doubleExitsBefore: Set<string>;
+  unstampedBefore: Map<string, string>;
   propagateExitStatus?: boolean;
   matchUpsMap: MatchUpsMap;
   params: SettleTarget;
@@ -197,6 +198,7 @@ export function settleAfterWrite({
   propagateExitStatus,
   doubleExitsBefore,
   finalsBefore,
+  unstampedBefore,
   matchUpsMap,
   params,
 }: SettleAfterWriteArgs): ResultType & { exhausted?: string } {
@@ -251,6 +253,7 @@ export function settleAfterWrite({
   observePass('reconcileScoredTimes', params.drawDefinition, () =>
     reconcileScoredTimes({
       matchUps: matchUpsMap.drawMatchUps,
+      unstampedBefore,
       drawDefinition: params.drawDefinition,
       tournamentRecord: params.tournamentRecord,
       event: params.event,
