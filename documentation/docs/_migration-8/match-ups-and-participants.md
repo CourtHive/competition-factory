@@ -48,3 +48,5 @@
 ### TEAM line action payloads
 
 - Fill `newParticipantId`, not `participantId`, in the `REPLACE_PARTICIPANT` payload that `matchUpActions` offers for a TEAM line. [#6847](https://github.com/CourtHive/competition-factory/pull/6847)
+- Expect `matchUpActions` not to offer `REMOVE_PARTICIPANT` on a TEAM line decided by a winner given without a score, unless the side has substituted; `removeTieMatchUpParticipantId` refuses it with `EXISTING_OUTCOME`. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
+- Expect a TEAM dual side to lose its `lineUp` when the team's drawPosition is released from that dual, so its lines no longer name the team's players. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
