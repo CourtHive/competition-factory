@@ -1,5 +1,6 @@
-import { nowIso } from '@Tools/clock';
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
+import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -44,8 +45,11 @@ export function createSanctioningRecord({
   if (!Array.isArray(proposal.events) || proposal.events.length === 0)
     return { error: INVALID_VALUES, context: { message: 'Proposal must include at least one event' } } as any;
 
-  // a tieFormat describes a TEAM tie: an event proposal of another type that carries one is refused
+  // each proposal becomes an event on activation, so its eventType must be an EventTypeEnum member; and a tieFormat
+  // describes a TEAM tie, so an event proposal of another type that carries one is refused
   for (const eventProposal of proposal.events) {
+    const typeRefusal = eventTypeRefusal(eventProposal.eventType);
+    if (typeRefusal) return typeRefusal;
     const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
     if (tieFormatRefusal) return tieFormatRefusal as any;
   }
