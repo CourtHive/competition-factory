@@ -1,12 +1,12 @@
+import { getDrawPositionSideNumber, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { ClearDrawPosition, withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { bringCarryHome, carryLeavingWith } from '@Mutate/matchUps/drawPositions/carryHome';
-import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { awardStands } from './awardStands';
@@ -17,10 +17,11 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 
 const RELEASABLE_STATUSES: (string | undefined)[] = [undefined, TO_BE_PLAYED, BYE];
 
@@ -218,6 +219,10 @@ export function releaseAdvancedDrawPosition({
 
     const carry = carriesLeaving.get(matchUp.matchUpId);
 
+    // A TEAM's lineUp leaves with its drawPosition: left on the emptied side, the lines went on naming its players
+    // while no team held the seat, and a removal offered for one of them was refused (`aReleasedTeamTakesItsLineUp`)
+    releaseTeamLineUp({ drawDefinition, structureId, drawPosition, matchUp });
+
     // Removal, not substitution: mapping a position to `undefined` preserves ascending order.
     // Any writer that SUBSTITUTES must re-sort — see the canonical statement in
     // `getOrderedDrawPositions`. Settled through `normalizeDrawPositions`, which keeps a hole
@@ -303,6 +308,27 @@ export function releaseAdvancedDrawPosition({
   }
 
   return { ...SUCCESS, releasedRoundNumbers, vacatedByes };
+}
+
+/**
+ * The lineUp a TEAM carried into a matchUp it is released from. The side is read while the position is still held,
+ * before `setMatchUpDrawPositions` can re-key what stays.
+ */
+function releaseTeamLineUp({
+  drawDefinition,
+  drawPosition,
+  structureId,
+  matchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  drawPosition: number;
+  structureId: string;
+  matchUp: MatchUp;
+}): void {
+  if (matchUp.matchUpType !== TEAM) return;
+  const sideNumber = getDrawPositionSideNumber({ drawDefinition, structureId, drawPosition, matchUp });
+  const side = sideNumber ? matchUp.sides?.find((candidate) => candidate.sideNumber === sideNumber) : undefined;
+  if (side?.lineUp) delete side.lineUp;
 }
 
 /**
