@@ -1,4 +1,5 @@
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { releaseAcrossWinnerLinks } from './releaseLinkedWinnerAdvancement';
@@ -36,7 +37,10 @@ type AlternateDrawPositionAssignmentArgs = {
  */
 export function alternateDrawPositionAssignment(params: AlternateDrawPositionAssignmentArgs): ResultType {
   const crosses = params.drawDefinition?.links?.some((link) => link.linkType === WINNER);
-  return crosses ? composeDrawMutation(params, replaceAndCross) : placeThenSettle(params, replace);
+  return withRoundRobinTallies(
+    params,
+    crosses ? composeDrawMutation(params, replaceAndCross) : placeThenSettle(params, replace),
+  );
 }
 
 function replace({
