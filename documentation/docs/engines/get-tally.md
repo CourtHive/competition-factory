@@ -8,7 +8,9 @@ title: getTally
 import { queryGovernor } from 'competition-factory';
 const { getTally } = queryGovernor;
 
-const { tally } = getTally({ positionAssignment });
+// a round robin group's assignments
+const { positionAssignments = [] } = tournamentEngine.getPositionAssignments({ drawId, structureId });
+const { tally } = getTally({ positionAssignment: positionAssignments[0] });
 // reads native records and records stored in the retired legacy shape
 ```
 

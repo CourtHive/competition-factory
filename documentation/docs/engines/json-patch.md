@@ -7,6 +7,9 @@ The factory ships a minimal RFC 6902 JSON Patch generator used by [`dryRun`](./d
 ```ts
 import { generatePatch, type JsonPatch } from 'competition-factory';
 
+const before = { events: [{ eventName: 'Old Name' }] };
+const after = { events: [{ eventName: 'New Name', category: { categoryName: 'OPEN' } }] };
+
 const patch: JsonPatch = generatePatch(before, after);
 // [
 //   { op: 'replace', path: '/events/0/eventName', value: 'New Name' },

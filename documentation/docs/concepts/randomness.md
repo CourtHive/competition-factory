@@ -127,6 +127,8 @@ Each example below is a test in `src/tests/global/randomnessExamples.test.ts`, a
 shows exactly these blocks, so the two cannot drift apart. The comment on each block names its test. The examples
 share an event with no draw yet, and compare draws by what they place where:
 
+<!-- docs-fences:setup — the helpers every example below uses -->
+
 ```ts
 // randomnessExamples.test.ts › shared helpers
 // what a draw IS, minus the ids it mints and the time it was made

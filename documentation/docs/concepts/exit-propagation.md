@@ -691,6 +691,17 @@ withdrawal took out the Main final position numbered as the finalist's Backdraw 
 it stood before the semi-final's own release, so one position was taken out twice and the other stayed with nothing
 behind it (DOUBLE_ELIMINATION 4, found by randomized testing: `aBackdrawByeTakenBackReleasesItsFinalist`).
 
+A Backdraw that sends nobody sends a BYE. Double exits whose losers it never receives, beside the BYEs fed in from
+the Main structure, can leave every Backdraw matchUp a BYE, so that its final is a BYE against a BYE. As a BYE beside
+a BYE sends a BYE on within a structure, the Main final's Backdraw seat becomes a BYE: the Main finalist is champion,
+and the Decider is a `DEAD_RUBBER` holding them alone, as when the Backdraw final is a double exit. Positions are
+numbered per structure, so the BYE takes one of the Main structure's own BYE positions, one that stands only in its
+first round. It unwinds: when a double exit that emptied the Backdraw is corrected or cleared, or somebody can again
+arrive behind the Backdraw final's BYEs, the BYE leaves the Main final, the seat opens again and the championship goes
+with it; a Backdraw champion produced later takes that seat. Before 8.0.0 nothing crossed, and the Main finalist
+waited for an opponent who could never arrive (STALLED_POSITION; DOUBLE_ELIMINATION 8/5, found by randomized
+testing: `aBackdrawThatSendsNobodySendsABye`).
+
 A carrier taken back out of the Backdraw final leaves the grand final too, with the exit they carried there. A
 walkover's loser can carry it through the Backdraw on a double exit's produced exits, across the link and into the
 grand final, which the Main side then wins by that walkover. When the double exit is re-scored to a single result, its

@@ -325,7 +325,7 @@ syncEngine.importMethods(queryGovernor);
 export const queryEngine = syncEngine as FactoryEngineTyped;
 
 queryEngine.getParticipants(); // typed
-queryEngine.addEvent({}); // also typed — the type does not know what was imported
+queryEngine.addEvent({}); // also typed — the type does not know what was imported (this call refuses: MISSING_EVENT_ID)
 ```
 
 ---
