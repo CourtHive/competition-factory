@@ -90,10 +90,11 @@ import {
 //    (census w2 9100343, 2026-10-04: a walkover re-scored to the other winner left its winner one round
 //    on; #5157 fixed that release).
 //  - ADVANCED_ACROSS_LINK_FROM_UNDECIDED: a participant stands in a link's target structure, at or after the
-//    target round, although the source-round matchUp they play in has no result. Advancing across a WINNER or
-//    LOSER link means that matchUp was decided; ADVANCED_FROM_UNDECIDED reads only within a structure, so an
-//    advancement left behind across a link was invisible to every check (design § 3.1: clearing `Backdraw|3|1`
-//    left its finalist in the grand final and the Decider, and the draw read clean).
+//    target round, although the furthest matchUp they play in the source structure, up to the source round, has
+//    no result. Advancing across a WINNER or LOSER link means that matchUp was decided; ADVANCED_FROM_UNDECIDED
+//    reads only within a structure, so an advancement left behind across a link was invisible to every check
+//    (design § 3.1: clearing `Backdraw|3|1` left its finalist in the grand final and the Decider, and the draw read
+//    clean). Asked of the source round only, a finalist back in an earlier Backdraw round was invisible too.
 //  - TWO_POSITIONS_FROM_ONE_FEEDER: both drawPositions of a matchUp were delivered by the same earlier matchUp
 //    in the structure, which sends exactly one on. A BYE holder whose other seat was empty advanced its lone
 //    position, and a participant passing the BYE later was added beside it (census w2 9100198, Consolation|5|1
@@ -430,7 +431,7 @@ function getCrossLinkAdvancementInconsistencies(
       matchUpId: targetMatchUp.matchUpId,
       structureId: targetMatchUp.structureId,
       issueType: ADVANCED_ACROSS_LINK_FROM_UNDECIDED,
-      message: `a participant stands in this matchUp across a ${link.linkType} link, although the matchUp they play in the source round has no result`,
+      message: `a participant stands in this matchUp across a ${link.linkType} link, although the matchUp they play in the source structure has no result`,
       sourceMatchUpId: sourceMatchUp.matchUpId,
       linkType: link.linkType,
       participantId,

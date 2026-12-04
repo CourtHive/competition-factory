@@ -164,6 +164,10 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 });
 ```
 
+### For AI Agents
+
+The factory's capabilities are published for coding agents as well as for people. **[llms.txt](https://courthive.github.io/competition-factory/llms.txt)** indexes the agent skills, the key pages of this site and the migration guide; **[llms-full.txt](https://courthive.github.io/competition-factory/llms-full.txt)** holds the skills and the core API reference in one plain-markdown file. Each skill is served at `/skills/<name>/SKILL.md`, ships in the npm package at `node_modules/competition-factory/skills/<name>/SKILL.md`, and has its source in the repository's [`skills/`](https://github.com/CourtHive/competition-factory/tree/dev/skills) folder. Every TypeScript example in a skill runs in CI against the package.
+
 ## Learn More
 
 - **[Data Standards](./data-standards.md)** - Understanding CODES and the importance of standardized tournament data
