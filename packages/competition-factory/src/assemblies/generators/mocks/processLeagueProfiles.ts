@@ -31,12 +31,17 @@ import type { ResultType } from '@Types/factoryTypes';
 /**
  * A leagueProfile expresses rounds either as an explicit count, or as DOUBLE_ROUND_ROBIN, or not at all
  * (defaulting to a single round robin). Each entrant meets every other entrant once over (drawSize - 1)
- * rounds, so a double round robin is twice that.
+ * rounds, or drawSize rounds when drawSize is odd (each entrant sits out one), so a double round robin is
+ * twice that.
  */
+function singleRobinRounds(drawSize: number): number {
+  return drawSize % 2 ? drawSize : drawSize - 1;
+}
+
 function deriveLeagueRoundsCount({ roundsCount, drawSize }): number {
   if (isNumeric(roundsCount)) return roundsCount;
-  if (roundsCount === DOUBLE_ROUND_ROBIN) return (drawSize - 1) * 2;
-  return drawSize - 1;
+  if (roundsCount === DOUBLE_ROUND_ROBIN) return singleRobinRounds(drawSize) * 2;
+  return singleRobinRounds(drawSize);
 }
 
 export function processLeagueProfiles(params): ResultType | void {
@@ -78,7 +83,17 @@ export function processLeagueProfiles(params): ResultType | void {
 
     for (const index of teamsRange) {
       const teamName = teamProfiles?.[index]?.teamName ?? `Team ${index + 1}`;
-      const teamId = teamProfiles?.[index]?.teamId || uuids?.pop() || UUID(undefined, random);
+      // generated before the team's individuals, so a profile without an idPrefix draws the same uuid as before
+      const participantType = TEAM;
+      const teamParticipantId =
+        teamProfiles?.[index]?.teamId ||
+        genParticipantId({
+          participantType,
+          idPrefix,
+          random,
+          index,
+          uuids,
+        });
 
       const consideredDate = leagueProfile.startDate ?? params.startDate;
       // a team-only league enumerates no individuals: the competition is between TEAMs and the
@@ -101,16 +116,6 @@ export function processLeagueProfiles(params): ResultType | void {
 
       const individualParticipantIds = participants.map((participant) => participant.participantId);
 
-      const participantType = TEAM;
-      const teamParticipantId =
-        teamId ??
-        genParticipantId({
-          participantType,
-          idPrefix,
-          random,
-          index,
-          uuids,
-        });
       entries.push({ participantId: teamParticipantId, entryStatus: DIRECT_ACCEPTANCE, entryStage: MAIN });
 
       const homeVenueIds = teamProfiles?.[index]?.venueIds ?? [];
@@ -195,9 +200,9 @@ function addLeagueEvent({
         ? isNumeric(leagueProfile.roundsCount) && leagueProfile.roundsCount
         : deriveLeagueRoundsCount({ roundsCount: leagueProfile.roundsCount, drawSize }),
     );
-    // a single round robin is (drawSize - 1) rounds; anything beyond that replays pairings,
+    // a single round robin is (drawSize - 1) rounds, drawSize when odd; anything beyond that replays pairings,
     // which drawMatic only permits when enableDoubleRobin is set
-    const enableDoubleRobin = !pairingProfile && roundsCount > drawSize - 1;
+    const enableDoubleRobin = !pairingProfile && roundsCount > singleRobinRounds(drawSize);
     // generate drawDefinition for league
     const result = generateDrawDefinition({
       automated: leagueProfile.automated,

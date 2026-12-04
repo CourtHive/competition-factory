@@ -45,8 +45,8 @@ A `roundsCount` supplied alongside a `pairingProfile` truncates the schedule to 
 
 ## The schedule
 
-The shape produces `entrants - 1` rounds per encounter, each round containing `floor(entrants / 2)`
-matchUps. Over a single encounter every pair meets exactly once — `C(n, 2)` matchUps in total.
+The shape produces `entrants - 1` rounds per encounter (`entrants` rounds when the count is odd), each round
+containing `floor(entrants / 2)` matchUps. Over a single encounter every pair meets exactly once — `C(n, 2)` matchUps in total.
 
 With an **odd** number of entrants, one participant sits out each round: the circle method pairs against a
 bye position, and the resulting pairing is omitted. Eight entrants give 7 rounds of 4; five entrants give 5
@@ -85,7 +85,9 @@ distinguishable from a meeting that was never scheduled at all.
 A request the shape cannot satisfy returns `INVALID_VALUES` rather than being quietly reduced to whatever
 happened to be possible:
 
-- a `roundsCount` greater than `(entrants - 1) × encounters`
+- a `roundsCount` greater than the rounds per encounter × `encounters`: `(entrants - 1) × encounters`, or
+  `entrants × encounters` when the count is odd (until 8.0.0 an odd count was held to `entrants - 1` as well, so
+  five entrants refused `roundsCount: 5` although the shape generates 5 rounds)
 - an `encounters` value that is not a positive integer
 - an unrecognized `shape`
 - fewer than two entrants
@@ -95,8 +97,8 @@ happened to be possible:
 All three pair participants into ad-hoc rounds, and they answer different questions:
 
 - **[DrawMatic](./drawmatic.md)** pairs by rating, avoiding repeat opponents probabilistically. It does not
-  guarantee that every entrant meets every other — with `enableDoubleRobin` it will schedule up to
-  `(entrants - 1) × 2` rounds, but the pairings are rating-weighted, not a replayed schedule.
+  guarantee that every entrant meets every other. It schedules up to `entrants - 1` rounds (`entrants` when the
+  count is odd), and with `enableDoubleRobin` twice that, but the pairings are rating-weighted, not a replayed schedule.
 - **[Swiss](./swiss.md)** pairs each round from the current standings, so the schedule cannot be known in
   advance.
 - **A round robin shape** is fully determined before play begins, which is what a published league fixture

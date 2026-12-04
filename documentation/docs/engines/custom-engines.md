@@ -311,10 +311,17 @@ syncEngine.importMethods(governors, true, 1);
 ## TypeScript Support
 
 `syncEngine` is typed `FactoryEngine`, which is an open record (`{ [key: string]: any }`). Importing
-a subset of methods does not narrow that type: an unimported method is **not** a TypeScript error,
-and calling one fails only at runtime. To get typed signatures, cast to `FactoryEngineTyped` — but
-that type describes the **full** engine surface, every method `tournamentEngine` carries, so it does
-not reflect a selective import either.
+a subset of methods does not narrow that type: an unimported method is **not** a TypeScript error.
+Nor does it necessarily fail when called. Whether the method is there depends on what the
+application loads, not on what it imported (see the caution under
+[Engine Lifetimes and Shared State](#engine-lifetimes-and-shared-state)): wherever
+`tournamentEngine` or `competitionEngine` is loaded, which includes any import of the package
+without a bundler, `syncEngine` already carries every governor method, and `syncEngine.addEvent(…)`
+runs although nothing imported it. Only where a bundler has dropped those modules is the method
+absent: a direct call then throws a `TypeError`, since the property is `undefined`, while a call by
+name through `execute({ method })` returns `METHOD_NOT_FOUND`. To get typed signatures, cast to
+`FactoryEngineTyped` — but that type describes the **full** engine surface, every method
+`tournamentEngine` carries, so it does not reflect a selective import either.
 
 ```ts
 import { syncEngine, queryGovernor } from 'competition-factory';

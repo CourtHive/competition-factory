@@ -41,11 +41,13 @@ export function getParticipantIds(params): ResultType & { participantIds?: strin
     participantIds = enteredParticipantIds;
   }
 
+  // a full round robin takes n - 1 rounds, or n when the count is odd (each entrant sits out one round)
+  const robinRounds = participantIds.length % 2 ? participantIds.length : participantIds.length - 1;
   if (
     params.roundsCount &&
     params.restrictRoundsCount !== false &&
-    params.roundsCount > participantIds.length - 1 &&
-    (!params.enableDoubleRobin || params.roundsCount > (participantIds.length - 1) * 2)
+    params.roundsCount > robinRounds &&
+    (!params.enableDoubleRobin || params.roundsCount > robinRounds * 2)
   ) {
     return { error: INVALID_VALUES, info: 'Not enough participants for roundsCount' };
   }

@@ -1,5 +1,6 @@
 import { hasResult, swapRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { swapByeBesideByeRefusal } from './byeBesideByeAcrossWinnerLink';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -73,7 +74,8 @@ export function getValidSwapAction({
     event,
   });
 
-  // a seat the swap would be refused with (`swapRefusal`, CONTRADICTORY_POSITION_ACTION) is not offered
+  // a seat the swap would be refused with (`swapRefusal`, `swapByeBesideByeRefusal`, CONTRADICTORY_POSITION_ACTION)
+  // is not offered
   const contradicts = contradictingSwap({ drawDefinition, drawPosition, structure, matchUps });
 
   // filteredAssignments are all assignements which are availble and pass assignmentCheck
@@ -83,7 +85,13 @@ export function getValidSwapAction({
         assignmentCheck(assignment) &&
         availableDrawPositions?.includes(assignment.drawPosition) &&
         activeSeatSwappable(assignment) &&
-        !contradicts(assignment.drawPosition),
+        !contradicts(assignment.drawPosition) &&
+        !swapByeBesideByeRefusal({
+          drawPositions: [drawPosition, assignment.drawPosition],
+          stack: SWAP_PARTICIPANT_METHOD,
+          drawDefinition,
+          structure,
+        }),
     ) ?? [];
 
   // get relevant drawPositions => relevantMatchUps => sides => sourceDrawPositionRanges

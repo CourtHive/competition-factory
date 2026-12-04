@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, test, describe } from 'vitest';
 
 // constants
-import { LUCKY_DRAW, MAIN, LOSER, TOP_DOWN } from '@Constants/drawDefinitionConstants';
+import { LUCKY_DRAW, MAIN, LOSER, SINGLE_ELIMINATION, TOP_DOWN } from '@Constants/drawDefinitionConstants';
 import {
   INVALID_DRAW_SIZE,
   INVALID_VALUES,
@@ -2006,11 +2006,22 @@ describe('lucky draw BYE handling — odd participant count', () => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 describe('lucky draw — invalid drawSize rejection', () => {
-  test('drawSize 3 is rejected for LUCKY_DRAW', () => {
-    const drawProfiles = [{ drawSize: 3, drawType: LUCKY_DRAW }];
+  test('drawSize 3 is rejected for LUCKY_DRAW without drawTypeCoercion', () => {
+    const drawProfiles = [{ drawSize: 3, drawType: LUCKY_DRAW, drawTypeCoercion: false }];
     const result = mocksEngine.generateTournamentRecord({ drawProfiles });
     expect(result.error).toEqual(INVALID_DRAW_SIZE);
     expect(defined(result.error, 'error').code).toBe(INVALID_DRAW_SIZE.code);
+  });
+
+  // drawTypeCoercion (default true) generates a multi-structure draw type below drawSize 4 as SINGLE_ELIMINATION,
+  // its drawSize rounded up to a power of 2
+  test('drawSize 3 for LUCKY_DRAW is coerced to a SINGLE_ELIMINATION of 4', () => {
+    const drawProfiles = [{ drawSize: 3, drawType: LUCKY_DRAW, drawId: 'lucky3' }];
+    const result = mocksEngine.generateTournamentRecord({ drawProfiles, setState: true });
+    expect(result.error).toBeUndefined();
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'lucky3' });
+    expect(drawDefinition.drawType).toEqual(SINGLE_ELIMINATION);
+    expect(drawDefinition.structures[0].positionAssignments.length).toEqual(4);
   });
 
   test('drawSize 2 is valid for LUCKY_DRAW (power of 2)', () => {
