@@ -4,7 +4,7 @@ title: Typed Engine Surface
 
 The `FactoryEngineTyped` type lets consumers opt into a closed, autocomplete-rich view of the engine. It catches typoed method names at compile time and — for the methods listed in `MethodSignatures` — gives real param and return types lifted from the source declarations.
 
-<!-- doc-methods:ignore — a deliberate typo the type system rejects -->
+<!-- doc-methods:ignore — a deliberate typo the type system rejects. docs-fences:partial — the typo throws when run -->
 
 ```ts
 import { tournamentEngine } from 'competition-factory';
@@ -22,6 +22,8 @@ engine.getEent({ tournamentRecord });
 ```
 
 ## How it's composed
+
+<!-- docs-fences:partial — the type abridged: the bus members are elided -->
 
 ```ts
 type FactoryEngineTyped =

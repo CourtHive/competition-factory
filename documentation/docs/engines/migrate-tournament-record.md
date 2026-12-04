@@ -8,7 +8,7 @@ An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes th
 import { tournamentGovernor } from 'competition-factory';
 const { migrateTournamentRecord } = tournamentGovernor;
 
-const { tournamentRecord: legacy } = await loadLegacyRecord();
+const legacy = tournamentRecord; // a record read from your store
 const { promoted, totalPromoted } = migrateTournamentRecord({ tournamentRecord: legacy });
 // legacy is mutated in place — same reference, post-migration shape
 // promoted: { events: 4, matchUpScheduleTimeItems: 124, ... }
@@ -21,7 +21,7 @@ Call the standalone query on a stored tournament record at an import or upgrade 
 ```ts
 import { detectLegacyShape } from 'competition-factory';
 
-const inspection = detectLegacyShape(record);
+const inspection = detectLegacyShape(tournamentRecord);
 if (inspection.success) {
   const { total, legacyShapes } = inspection;
   console.log(total, legacyShapes.matchUpScheduleTimeItems, legacyShapes.goesTo);

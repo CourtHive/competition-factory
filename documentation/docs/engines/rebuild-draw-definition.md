@@ -5,6 +5,12 @@ title: Rebuild a draw from a snapshot
 `rebuildDrawDefinition(drawDefinition)` uses a stored draw as its only evidence. It returns either a detached candidate and its ordered `setMatchUpStatus` directives, or an unresolved reason, with a match ID when available. It runs synchronously in a fresh Factory state. A migration assistant or ingest adapter can inspect the result before deciding whether to persist it.
 
 ```ts
+import { rebuildDrawDefinition } from 'competition-factory';
+
+declare function inspectCandidate(drawDefinition: unknown, directives: unknown[]): void; // your application's own
+declare function recordForReview(drawId: string, reason?: string, matchUpId?: string): void; // your application's own
+
+const storedDraw = drawDefinition; // a draw read from your store
 const result = rebuildDrawDefinition(storedDraw);
 if (result.status === 'candidate') {
   inspectCandidate(result.drawDefinition, result.directives);
@@ -44,6 +50,9 @@ Scoring validation is enabled by default. If a provider supplies scored sets but
 Run the draw integrity query on the source and on the candidate with the same draw ID and context. The integrity query is available on the public `drawsGovernor`. Each finding carries a severity, issue type, fingerprint and applicable IDs. Compare findings by fingerprint and inspect their details. An existing error may remain actionable even when the rebuild introduced none.
 
 ```ts
+import { drawsGovernor, rebuildDrawDefinition } from 'competition-factory';
+
+const storedDraw = drawDefinition; // a draw read from your store
 const before = drawsGovernor.getDrawInconsistencies({ drawDefinition: storedDraw });
 const result = rebuildDrawDefinition(storedDraw);
 

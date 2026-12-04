@@ -171,13 +171,13 @@ Endorsement sub-workflow.
 
 ```ts
 // Request
-{ sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference }
+requestEndorsement(params: { sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference })
 
 // Endorse
-{ sanctioningRecord; endorserNotes?: string; conditions?: string[] }
+endorseApplication(params: { sanctioningRecord; endorserNotes?: string; conditions?: string[] })
 
 // Decline
-{ sanctioningRecord; declineReason?: string }
+declineEndorsement(params: { sanctioningRecord; declineReason?: string })
 ```
 
 ---
@@ -276,14 +276,13 @@ Compliance item lifecycle management.
 
 ```ts
 // Submit
-{ sanctioningRecord; itemId: string; value?: any }
+submitComplianceItem(params: { sanctioningRecord; itemId: string; value?: any })
 
 // Verify
-{ sanctioningRecord; itemId: string }
-// Returns: { success, allCompliant: boolean }
+verifyComplianceItem(params: { sanctioningRecord; itemId: string }): { success: boolean; allCompliant: boolean }
 
 // Waive
-{ sanctioningRecord; itemId: string; reason?: string }
+waiveComplianceItem(params: { sanctioningRecord; itemId: string; reason?: string })
 ```
 
 ---

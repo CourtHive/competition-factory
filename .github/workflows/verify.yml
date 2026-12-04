@@ -394,6 +394,11 @@ jobs:
       # generation in it may return an error it does not document (`// result.error -> CODE`).
       - name: verify:docs-mock-examples
         run: pnpm verify:docs-mock-examples
+      # Every other TypeScript doc fence: code runs on a shared generated tournament, a type shape or signature list
+      # must parse as one, and a deliberately partial fence carries `docs-fences:partial` and its reason. --self-test
+      # first proves the gate catches a broken fence.
+      - name: verify:docs-fences
+        run: pnpm verify:docs-fences
 
       # Every agent skill (skills/<name>/SKILL.md): its frontmatter, and every TypeScript fence type-checked strictly
       # and run against the built package, with no ignore marker and no baseline. --self-test first proves the gate
