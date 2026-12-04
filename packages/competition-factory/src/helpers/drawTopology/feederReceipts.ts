@@ -14,6 +14,46 @@ export function feederReceiptKey(kind: 'winner' | 'loser', structureId: string, 
   return JSON.stringify([kind, structureId, feederId]);
 }
 
+/**
+ * A FED SEAT has no feeder: its participant is placed directly into a later round (FEED_IN), so no donor edge can
+ * name it. The seat is its draw position, which stays in the receiving matchUp, so the position is the key.
+ */
+export function fedSeatReceiptKey(structureId: string, drawPosition: number): string {
+  return JSON.stringify(['fed', structureId, drawPosition]);
+}
+
+/** The current side of a fed seat's receipt: the side holding its draw position, which no feeder in the structure delivers. */
+export function sideOfFedSeatKey(key: string, target: HydratedMatchUp, structure: Structure): number | undefined {
+  if (target.structureId !== structure.structureId) return undefined;
+  const drawPosition = fedSeatPosition(key, structure.structureId);
+  if (!drawPosition || !target.drawPositions?.includes(drawPosition)) return undefined;
+  const delivered = matchUpsOf(structure)?.some(
+    (m) => m.winnerMatchUpId === target.matchUpId && m.drawPositions?.includes(drawPosition),
+  );
+  if (delivered) return undefined;
+  const sides = target.sides?.filter((side) => side.drawPosition === drawPosition);
+  const sideNumber = sides?.length === 1 ? sides[0].sideNumber : undefined;
+  return sideNumber === 1 || sideNumber === 2 ? sideNumber : undefined;
+}
+
+function fedSeatPosition(key: string, structureId: string): number | undefined {
+  if (!key.startsWith('["fed",')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(key);
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 3 &&
+      parsed[1] === structureId &&
+      Number.isInteger(parsed[2]) &&
+      fedSeatReceiptKey(structureId, parsed[2]) === key
+    )
+      return parsed[2];
+  } catch {
+    // An unrecognised stored key has no verified side.
+  }
+  return undefined;
+}
+
 type WinnerReceiptArgs = {
   provenance: SideExitProvenance;
   feeder?: HydratedMatchUp;
