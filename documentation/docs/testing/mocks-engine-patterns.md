@@ -842,8 +842,10 @@ test('complete tournament lifecycle', () => {
   const { matchUps: scheduled } = tournamentEngine.allTournamentMatchUps();
   const firstRound = scheduled.filter((m) => m.roundNumber === 1);
 
+  // an empty matchUpStatusProfile completes every matchUp: the default profile includes double walkovers and
+  // double defaults, which send nobody on, so a random first round can leave no second-round matchUp ready
   firstRound.forEach((matchUp) => {
-    const { outcome } = mocksEngine.generateOutcome();
+    const { outcome } = mocksEngine.generateOutcome({ matchUpStatusProfile: {} });
     tournamentEngine.setMatchUpStatus({
       matchUpId: matchUp.matchUpId,
       drawId: matchUp.drawId,
@@ -855,7 +857,7 @@ test('complete tournament lifecycle', () => {
   const { upcomingMatchUps } = tournamentEngine.tournamentMatchUps();
   const secondRoundReady = upcomingMatchUps.filter((m) => m.roundNumber === 2 && m.sides.every((s) => s.participantId));
 
-  expect(secondRoundReady.length).toBeGreaterThan(0);
+  expect(secondRoundReady.length).toEqual(2);
 
   // 6. Export and verify
   const { tournamentRecord: final } = tournamentEngine.getTournament();

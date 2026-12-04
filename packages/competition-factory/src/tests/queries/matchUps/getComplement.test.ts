@@ -261,7 +261,9 @@ describe('getMaxSetScore', () => {
 
     // The authority for that, rather than an opinion about it: the sibling function, asked the
     // neighbouring question about the same format, says a 6 completes to a 7.
-    expect(getSetComplement({ lowValue: 6, setTo: 6, tiebreakAt: 6, NoAD: true, isSide1: true })).toEqual([6, 7]);
+    expect(getSetComplement({ ...{ NoAD: true }, lowValue: 6, setTo: 6, tiebreakAt: 6, isSide1: true })).toEqual([
+      6, 7,
+    ]);
   });
 
   it('a NoAD set with NO tiebreak has no ceiling, exactly like the advantage set it is', () => {
@@ -269,7 +271,7 @@ describe('getMaxSetScore', () => {
     // set runs on, with no ceiling — the same answer as without the token. This pinned 6 and [5, 6]
     // until 2026-10-01; the one-game set margin is `WB1`, pinned above.
     expect(getMaxSetScore({ ...{ NoAD: true }, setTo: 6 })).toBeUndefined();
-    expect(getSetComplement({ lowValue: 5, setTo: 6, NoAD: true, isSide1: true })).toEqual([5, 7]);
+    expect(getSetComplement({ ...{ NoAD: true }, lowValue: 5, setTo: 6, isSide1: true })).toEqual([5, 7]);
 
     expect(getSetComplement({ lowValue: 5, setTo: 6, isSide1: true })).toEqual([5, 7]);
     expect(getMaxSetScore({ setTo: 6 })).toBeUndefined();

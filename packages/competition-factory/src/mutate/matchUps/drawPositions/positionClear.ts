@@ -161,6 +161,11 @@ export function clearDrawPosition(params: ClearDrawPositionArgs & Advancing): Re
    * task here unwinds a MAIN result, so clearing it, or placing anybody at it, left the qualifier in MAIN past a result
    * they had played with their qualifying matchUp undecided (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized
    * testing).
+   *
+   * The exemption serves the cascades a result change sets off, which clear a BYE seat to repair what the change
+   * undid. It is not an exemption for a direct write: once the BYE's opponent has a result since the BYE, a placement,
+   * removal, swap or batch that would clear or replace the BYE is refused with DRAW_POSITION_ACTIVE before it reaches
+   * here (`heldByeSeatRefusal`), since clearing it would un-decide that result (found by randomized testing).
    */
   if (drawPositionIsActive && (!existingAssignment?.bye || heldDrawPositions?.includes(drawPosition))) {
     return { error: DRAW_POSITION_ACTIVE };

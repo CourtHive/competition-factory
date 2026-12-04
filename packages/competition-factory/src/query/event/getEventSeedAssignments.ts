@@ -1,5 +1,6 @@
 import { participantScaleItem } from '@Query/participant/participantScaleItem';
 import { intersection } from '@Tools/arrays';
+import { isObject } from '@Tools/objects';
 
 // constants
 import { SCALE, SEEDING } from '@Constants/scaleConstants';
@@ -20,6 +21,8 @@ export function getEventSeedAssignments({ publishedSeeding, usePublishState, wit
 
   const eventSeedingScaleNames = (
     (publishedSeeding?.stageSeedingScaleNames && Object.values(publishedSeeding?.stageSeedingScaleNames)) ||
+    // stored as a map by publishEventSeeding; a record written by an earlier version may hold a list
+    (isObject(publishedSeeding?.seedingScaleNames) && Object.values(publishedSeeding.seedingScaleNames)) ||
     (Array.isArray(publishedSeeding?.seedingScaleNames) && publishedSeeding.seedingScaleNames) ||
     []
   ).map(getScaleAccessor);

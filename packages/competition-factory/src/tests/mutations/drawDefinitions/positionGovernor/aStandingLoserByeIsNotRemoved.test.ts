@@ -6,7 +6,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
+import { CONTRADICTORY_POSITION_ACTION, DRAW_POSITION_ACTIVE } from '@Constants/errorConditionConstants';
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
@@ -85,7 +85,8 @@ describe('COMPASS 16/13: a BYE on a loser seat whose feeder sends nobody', () =>
       expect.arrayContaining(['West', 'South', 'Southeast']),
     );
 
-    for (const { structureId, drawPosition } of seats) {
+    const standing: string[] = [];
+    for (const { structureName, structureId, drawPosition } of seats) {
       generate(completeAllMatchUps);
       expect(issues()).toEqual([]);
       const { validActions } = tournamentEngine.positionActions({ drawId, structureId, drawPosition });
@@ -93,11 +94,19 @@ describe('COMPASS 16/13: a BYE on a loser seat whose feeder sends nobody', () =>
 
       const before = JSON.stringify(drawDefinition());
       const result = tournamentEngine.removeDrawPositionAssignment({ drawId, structureId, drawPosition });
-      expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
-      expect(result.context?.standingBye).toEqual({ structureId, drawPosition });
+      // a BYE whose opponent has since played on from it is refused first as held (`heldByeSeatRefusal`)
+      if (result.error === DRAW_POSITION_ACTIVE) {
+        expect(completeAllMatchUps).toEqual(true);
+      } else {
+        expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
+        expect(result.context?.standingBye).toEqual({ structureId, drawPosition });
+        standing.push(`${structureName} ${drawPosition}`);
+      }
       expect(JSON.stringify(drawDefinition())).toEqual(before);
       expect(issues()).toEqual([]);
     }
+    // South's BYEs face no later result, so they are refused for the BYE standing, whatever was played
+    expect(standing).toEqual(expect.arrayContaining(['South 1', 'South 2', 'South 4']));
   });
 
   it('leaves a do/undo elsewhere an identity after the refusal', () => {
