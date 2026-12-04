@@ -60,16 +60,17 @@
  * actually behind the clock wins. `anchorUnreliable` is reserved for the case
  * where the whole ladder is in the future.
  */
-import { individualIds, isFinished, matchUpLabel, nameFor } from './getMatchUpReadiness';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
+import { isFinished, matchUpLabel, nameFor } from './getMatchUpReadiness';
 import { makeTimingResolver, SchedulingTiming } from './schedulingTiming';
 import { getDailyLimit } from '@Query/extensions/getMatchUpDailyLimits';
 import { zonedWallClockToMs, zonedParts } from '@Tools/zonedDateTime';
+import { countedIds, individualIds } from './matchUpIndividuals';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
 
 // constants and types
-import { DOUBLES_MATCHUP, SINGLES_MATCHUP, TEAM } from '@Constants/matchUpTypes';
+import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
 import { ARRAY, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
@@ -421,23 +422,6 @@ type RestContext = {
   scheduledDate: string;
   asOfMs: number;
 };
-
-/**
- * Who a begun matchUp counts for: the individuals in it, except for a TEAM dual.
- *
- * A dual lists its whole squad, but nobody is known to have played it: a player's matches are the lines they
- * played, which are matchUps of their own and count for them. So a dual counts toward no individual's load and is
- * no individual's previous match, whether its lines were played or its result was entered directly. The one
- * exception keeps what a side has always been when its members are unknown: `individualIds` lets such a side
- * stand for itself by its own participantId, and a dual still counts for that participant.
- */
-function countedIds(matchUp: HydratedMatchUp): string[] {
-  if (matchUp.matchUpType !== TEAM && !matchUp.tieMatchUps) return individualIds(matchUp);
-  return (matchUp.sides ?? []).flatMap((side) => {
-    const sideId = side.participantId ?? side.participant?.participantId;
-    return sideId && !side.participant?.individualParticipantIds?.length ? [sideId] : [];
-  });
-}
 
 /**
  * The matchUps on the measured day that have already begun — finished or

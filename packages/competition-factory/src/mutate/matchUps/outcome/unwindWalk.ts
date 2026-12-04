@@ -15,7 +15,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
 
 /**
- * THE UNWIND WALK (S6 tail): v1's removal of a propagated BYE (`removeDirectedBye` → `clearDrawPosition` →
+ * THE UNWIND WALK: v1's removal of a propagated BYE (`removeDirectedBye` → `clearDrawPosition` →
  * `drawPositionRemovals`, with `releaseUndecidedAdvancements`, `releaseAdvancedDrawPosition`'s vacated-BYE recursion and
  * `handleLoserMatchUpRemoval`'s loser cascade) run on a copy of the draw, as the BYE walk (`byeWalk`) runs v1's
  * placement. It covers the plain recursion: every matchUp it reaches holds no result, score, codes or provenance, a BYE

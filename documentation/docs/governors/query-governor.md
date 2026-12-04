@@ -771,7 +771,7 @@ The default severity is `error`, so a check is blocking unless it deliberately o
 `STALLED_POSITION` — a participant facing a seat that can never be filled, reported once
 nothing in the draw is playable — is an `error`, so a stalled draw is not
 `valid`. It shipped as a `warning` and was promoted once randomised play at scale (40,000
-scenarios per arm, three arms) and the early-exit census both read zero.
+scenarios per arm, three arms) and a randomized early-exit test both read zero.
 
 Six states are not reported, because nobody in them is waiting for an opponent who cannot arrive:
 

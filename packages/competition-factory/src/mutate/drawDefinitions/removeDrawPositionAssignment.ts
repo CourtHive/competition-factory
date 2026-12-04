@@ -4,7 +4,10 @@ import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryE
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
+import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
 import { groupEntryDestructionError } from '@Mutate/entries/destroyGroupEntry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -12,7 +15,6 @@ import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyEntriesStatus } from '@Mutate/entries/modifyEntriesStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
 import { destroyPairEntry } from '@Mutate/entries/destroyPairEntry';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -25,11 +27,12 @@ import {
 } from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
+import { ErrorType, INVALID_DRAW_POSITION, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConstants';
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
-import { ErrorType, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConstants';
 import { DrawDefinition, EntryStatusUnion, MatchUp } from '@Types/tournamentTypes';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
+import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 /**
@@ -57,6 +60,35 @@ export function removeDrawPositionAssignment(
   // replaced with a BYE, the removal records that they declined the consolation, and is accepted
   const structure =
     drawDefinition && structureId ? findStructure({ drawDefinition, structureId }).structure : undefined;
+  // a seat the structure does not have is refused before anything reads it as an elimination seat (`isStructureDrawPosition`)
+  if (structure && drawPosition !== undefined && !isStructureDrawPosition({ structure, drawPosition })) {
+    return decorateResult({
+      result: { error: INVALID_DRAW_POSITION },
+      stack: 'removeDrawPositionAssignment',
+      context: { drawPosition },
+    });
+  }
+  // a BYE has no entry to withdraw, and a seat holding nothing has nothing to remove (`seatRemovalRefusal`)
+  const seat = structure
+    ? getPositionAssignments({ structure }).positionAssignments?.find(
+        (assignment) =>
+          (params.participantId && assignment.participantId === params.participantId) ||
+          (drawPosition && assignment.drawPosition === drawPosition),
+      )
+    : undefined;
+  if (structure && (seat || drawPosition !== undefined)) {
+    const refusal = seatRemovalRefusal({ seat, entryStatus: params.entryStatus });
+    if (refusal) {
+      return decorateResult({
+        result: { error: refusal },
+        info: 'drawPosition holds no entry to withdraw',
+        context: { drawPosition: seat?.drawPosition ?? drawPosition },
+        stack: 'removeDrawPositionAssignment',
+      });
+    }
+    // removing nothing succeeds and writes nothing; replaced with a BYE, an empty seat is given one
+    if (isEmptySeat(seat) && !replaceWithBye) return { ...SUCCESS };
+  }
   if (
     structure &&
     drawPosition &&
@@ -254,10 +286,13 @@ function removalRefusal(params): { error?: ErrorType } | undefined {
   );
   if (!seat) return undefined;
 
-  if (replaceWithBye && !seat.bye && isLuckyBasedDraw(drawDefinition.drawType)) {
-    const otherByes = positionAssignments.filter((assignment) => assignment.bye && assignment !== seat);
-    if (otherByes.length) return { error: LUCKY_DRAW_BYE_LIMIT };
-  }
+  const { drawType } = drawDefinition;
+  if (
+    replaceWithBye &&
+    !seat.bye &&
+    luckyDrawByeLimitReached({ drawType, positionAssignments, drawPosition: seat.drawPosition })
+  )
+    return { error: LUCKY_DRAW_BYE_LIMIT };
 
   const participantId = params.participantId ?? seat.participantId;
   if (!destroyPair || !participantId || ![ALTERNATE, WITHDRAWN].includes(entryStatus)) return undefined;

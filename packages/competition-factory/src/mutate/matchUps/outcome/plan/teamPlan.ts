@@ -45,7 +45,7 @@ import type {
 } from '../types';
 
 /**
- * The TEAM shapes (S7): what keeps a dual or line v1's, a dual's own call, its tally after a line's result, and the
+ * The TEAM shapes: what keeps a dual or line v1's, a dual's own call, its tally after a line's result, and the
  * line-ups a decided dual carries or a loser's assignment writes.
  */
 
@@ -96,7 +96,7 @@ export function teamReason({
   if (!line || view.isTeam) return 'team';
   // a line's result removed, or a line cleared: v1 clears it and re-reads its dual's tally (`removeDirectedParticipants`)
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
-  // a line that un-decides its dual: the dual's own removal is planned with it (`undecidingLineOps`, S7)
+  // a line that un-decides its dual: the dual's own removal is planned with it (`undecidingLineOps`)
   const undeciding = route === LINE_SCORE && !!dual;
   if (!removing && !undeciding && route !== 'winner' && !isDoubleExit(request.matchUpStatus)) return 'team';
   // a line's stored result corrected (`winner` over a winner)
@@ -113,7 +113,7 @@ export function teamReason({
   // a line played on a dual already decided keeps its winner: only the dual's tally changes. A fresh line cannot hand it
   // to the other side, and one that un-decides it (a dual decided by its own call or its own exit, which v1 then projects
   // from its lines alone) is routed `line-score` and planned with the dual's own removal (`undecidingLineOps`); a line
-  // that is itself a single exit passes `lineExitReason` first (S7)
+  // that is itself a single exit passes `lineExitReason` first
   // a removal or correction that changes the dual's winner: v1 takes the dual's winner back out of the next dual
   if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide) return 'team';
   // a line's double exit names no winner, so it is never routed `line-score` (`only-score`): on a dual decided by its
@@ -126,7 +126,7 @@ export function teamReason({
   if (line.dualWinningSide) return undefined;
   const dualStatuses = new Set<string | undefined>([TO_BE_PLAYED, IN_PROGRESS, DEAD_RUBBER]);
   if (!dualStatuses.has(line.dualMatchUpStatus)) return 'team';
-  // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`, S7)
+  // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`)
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
   return line.projectedStatus === IN_PROGRESS ? undefined : 'team';
 }

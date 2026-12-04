@@ -1,3 +1,4 @@
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getMatchUp } from '@Query/matchUps/getMatchUpFromMatchUps';
@@ -76,10 +77,8 @@ export function planCourtAssignmentRemoval({
   // NATIVE / BRIDGE: court assignment is first-class schedule.courtId / schedule.allocatedCourts,
   // with no timeItem mirror — without this, deleteCourt left the court assigned in NATIVE.
   const schedule = matchUp.schedule;
-  if (schedule && typeof schedule === 'object') {
-    if (schedule.courtId !== undefined) writes.push(() => delete schedule.courtId);
-    if (schedule.allocatedCourts !== undefined) writes.push(() => delete schedule.allocatedCourts);
-  }
+  if (schedule && (schedule.courtId !== undefined || schedule.allocatedCourts !== undefined))
+    writes.push(() => deleteScheduleAttributes(matchUp, 'courtId', 'allocatedCourts'));
 
   const commit = () => {
     if (!writes.length) return;

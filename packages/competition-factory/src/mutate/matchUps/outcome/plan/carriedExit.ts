@@ -38,7 +38,7 @@ import type {
 } from '../types';
 
 /**
- * An exit carried across the loser link (S5, `propagateExitStatus` RULES 1 to 3) and its corrections (S6): where it
+ * An exit carried across the loser link (`propagateExitStatus` RULES 1 to 3) and its corrections: where it
  * lands, past which BYEs, how deep, and the writes on the landing; the relabel and withdrawal of a carry for the same
  * winner.
  */
@@ -90,7 +90,7 @@ export function relabelCarryReason(view: OutcomeView, write: MatchUpWrite): Abst
   const { targets } = view;
   const record = targets.loserMatchUpRecord;
   if (!record || record.reasons) return 'exit';
-  // the carry this matchUp made there, standing alone: rewritten in place, or left as it is (S6 tail)
+  // the carry this matchUp made there, standing alone: rewritten in place, or left as it is
   const held = targets.loserMatchUpCarryHeld;
   if (!held && !freshByeCarry(view) && (record.provenance || targets.loserMatchUpStatus !== TO_BE_PLAYED))
     return 'exit';
@@ -451,7 +451,7 @@ function carriedLanding(view: OutcomeView): CarriedLanding | undefined {
 /**
  * RULE 1: the carrier on `drawPosition` opposite a BYE in `byeMatchUpId` passes it, and any BYE-held matchUps past it
  * (`ByePassage`), each recording the carry beside its BYE, into the clean matchUp beyond, where the exit lands; or, the
- * passage ending in the structure's last round, the carry stops there (S6 tail)
+ * passage ending in the structure's last round, the carry stops there
  */
 function passedLanding(
   view: OutcomeView,
@@ -575,7 +575,7 @@ function levelLanding(view: OutcomeView, level: CarryLevel, carried: MatchUpStat
     if (!record || record.provenance || record.reasons) return undefined;
     return passedLanding(view, matchUpId, drawPosition, level.through, level.passage);
   }
-  // RULE 4 at this level: a carried exit standing there was awarded to the carrier's seat; the two converge (S6 tail)
+  // RULE 4 at this level: a carried exit standing there was awarded to the carrier's seat; the two converge
   const converged = convergenceAt(view, matchUpId, drawPosition, carried, level.walk);
   if (converged) {
     if (!record || record.reasons) return undefined;
@@ -612,7 +612,7 @@ function carriedOps(
 }
 
 /**
- * The carried exit's ops (S5): the loser's own arrival carrying it, or, the same winner relabelled an exit, the loser
+ * The carried exit's ops: the loser's own arrival carrying it, or, the same winner relabelled an exit, the loser
  * where they already stand (`relabelCarryReason`), whom the direction does not place again
  */
 export function carriedFor(
@@ -632,7 +632,7 @@ export function carriedFor(
       : undefined;
   if (relabelled?.withdrawn) return { relay: [], landing: withdrawnOps(view) };
   if (!relabelled?.exit) return { relay: [], landing: [] };
-  // the same exit entered again leaves the carry as it is: v1 writes the matchUp alone (S6 tail)
+  // the same exit entered again leaves the carry as it is: v1 writes the matchUp alone
   if (view.targets.loserMatchUpCarryHeld && view.targets.loserMatchUpStatus === relabelled.exit)
     return { relay: [], landing: [] };
   const carried = carriedOps(view, args.request, write, relabelled);

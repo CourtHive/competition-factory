@@ -1174,13 +1174,13 @@ shape the cascade.
 - Relational suites check undo, idempotence, monotonicity and order independence.
 - A route differential enters the same outcome with and without `allowChangePropagation` and
   compares the draws.
-- A randomized census runs three arms: `allowChangePropagation` off, `allowChangePropagation` on,
+- A randomized play-forward test runs three arms: `allowChangePropagation` off, `allowChangePropagation` on,
   and `doubleExitPropagateBye: false`. It plays each draw forward in a random order,
   at 135,000 seeds per arm per run, and checks every resulting draw for
   inconsistencies.
 
 The qualifier settings and `requireParticipantsForScoring` are covered by ordinary unit tests and
-not by the census.
+not by the randomized play-forward test.
 
 **Warnings.** A successful call can return `warnings`. When the recorded score holds a set decided by
 its tiebreak with no tiebreak points (`7-6`), the result carries

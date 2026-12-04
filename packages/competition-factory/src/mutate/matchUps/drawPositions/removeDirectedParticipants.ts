@@ -31,7 +31,7 @@ import { HydratedMatchUp } from '@Types/hydrated';
 /**
  * The refusal below as a question: a matchUp (a line's dual: `targetData.matchUp`) holding no drawPositions, not ad
  * hoc. `setMatchUpState` asks it before the dual's writes, so the error leaves the record unchanged, and the outcome
- * view asks it of a call (outcome-pipeline.md § 2 row 24's removal clause; S7).
+ * view asks it of a call (outcome-pipeline.md § 2 row 24's removal clause).
  */
 export function removalMissingDrawPositions({
   structure,

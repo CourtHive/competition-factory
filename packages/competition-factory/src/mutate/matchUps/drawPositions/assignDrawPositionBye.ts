@@ -6,6 +6,7 @@ import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/no
 import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -13,7 +14,6 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { fedBySeveralLinks } from '@Query/drawDefinition/linkGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
@@ -175,11 +175,8 @@ export function assignDrawPositionBye({
   }
 
   // Lucky draw: at most one BYE allowed in the first round
-  if (isLuckyBasedDraw(drawDefinition.drawType)) {
-    const existingByes = positionAssignments?.filter((a) => a.bye && a.drawPosition !== drawPosition);
-    if (existingByes?.length) {
-      return decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack });
-    }
+  if (luckyDrawByeLimitReached({ drawType: drawDefinition.drawType, positionAssignments, drawPosition })) {
+    return decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack });
   }
 
   //
