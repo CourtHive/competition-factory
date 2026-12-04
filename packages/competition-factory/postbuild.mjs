@@ -13,6 +13,7 @@ import fs from 'fs';
 import ts from 'typescript';
 import { injectDeprecations, loadDeprecations } from './scripts/lib/deprecations.mjs';
 import { PACKAGE_ROOT, REPO_ROOT } from './scripts/lib/repoRoot.mjs';
+import { copySkills } from './scripts/copySkills.mjs';
 
 // The `@deprecated` tags a consumer's editor shows. `removeComments` strips every doc comment from the bundled
 // declarations, so the tags for the routes leaving the engines at 8.0.0 (transition manifest + positional guard list)
@@ -126,3 +127,7 @@ if (fs.existsSync(toolsBarrel) && fs.existsSync('./dist/esm/assemblies/tools/ind
   }
   console.log(`postbuild: tools subpaths for ${domains.join(', ')}`);
 }
+
+// The agent skills ship in the package (`files` lists skills/): copied from the repository's skills/ on every build,
+// because the release publishes with --ignore-scripts after building. See scripts/copySkills.mjs.
+console.log(`postbuild: agent skills ${copySkills().join(', ')}`);
