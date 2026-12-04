@@ -1,3 +1,5 @@
+import type { PositionAssignment } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   DOUBLE_WALKOVER,
   DOUBLE_DEFAULT,
@@ -222,20 +224,74 @@ function matchUpInvariants(matchUp: any): InvariantViolation[] {
   return violations;
 }
 
+/** LUCKY_DRAW and ADAPTIVE, stated over the drawType strings so the harness stays version-independent */
+const LUCKY_BASED_DRAW_TYPES = ['LUCKY_DRAW', 'ADAPTIVE'];
+
+/**
+ * A SEAT `luckyDrawAdvancement` CREATED. Advancing a lucky-based round gives each advancing participant a fresh
+ * drawPosition, numbered above every existing one, in the next round's matchUps, beside the seat they already hold. A
+ * lucky loser's new seat carries a `luckyAdvancement` extension naming the round it came from; a winner's carries
+ * nothing, so the seat is read from the draw: the earlier seat's last matchUp, in round r, is decided and the participant
+ * advanced from it (won it, or is the lucky loser that extension names), and the later seat first plays in round r + 1
+ * (and on from there: a round that is not a pre-feed round advances its winners in the seat they hold).
+ * A participant is never exempt alone: any other second seat is reported.
+ */
+function isAdvancementSeat({
+  structureMatchUps,
+  participantId,
+  earlier,
+  later,
+}: {
+  structureMatchUps: HydratedMatchUp[];
+  earlier: PositionAssignment;
+  later: PositionAssignment;
+  participantId: string;
+}): boolean {
+  const matchUpsAt = (drawPosition: number) =>
+    structureMatchUps.filter((matchUp) => matchUp.drawPositions?.includes(drawPosition));
+  const roundOf = (matchUp: HydratedMatchUp) => matchUp.roundNumber ?? 0;
+  const earlierMatchUps = matchUpsAt(earlier.drawPosition);
+  const laterMatchUps = matchUpsAt(later.drawPosition);
+  if (!earlierMatchUps.length || !laterMatchUps.length || later.drawPosition <= earlier.drawPosition) return false;
+  const fromRound = Math.max(...earlierMatchUps.map(roundOf));
+  if (Math.min(...laterMatchUps.map(roundOf)) !== fromRound + 1) return false;
+  const source = earlierMatchUps.find((matchUp) => roundOf(matchUp) === fromRound);
+  if (!source?.winningSide) return false;
+  const won = source.sides?.find((side) => side.sideNumber === source.winningSide)?.participantId === participantId;
+  const luckyLoser = later.extensions?.some(
+    (extension) =>
+      extension.name === 'luckyAdvancement' &&
+      (extension.value as { fromRoundNumber?: number } | undefined)?.fromRoundNumber === fromRound,
+  );
+  return won || !!luckyLoser;
+}
+
 /**
  * Per-structure rules over positionAssignments.
  *
  * PARTICIPANT_DUPLICATED_IN_STRUCTURE is the residue signature of an advancement that ran
- * twice — the shape a non-idempotent cascade leaves behind.
+ * twice — the shape a non-idempotent cascade leaves behind. In a lucky-based draw the seats
+ * `luckyDrawAdvancement` creates are not duplicates (`isAdvancementSeat`).
  */
-function structureInvariants(structure: any): InvariantViolation[] {
+function structureInvariants(
+  structure: any,
+  { luckyBased, matchUps }: { luckyBased: boolean; matchUps?: HydratedMatchUp[] },
+): InvariantViolation[] {
   const violations: InvariantViolation[] = [];
   const { positionAssignments, structureId } = structure;
   const seen = new Map<string, number>();
+  const structureMatchUps = (matchUps ?? []).filter((matchUp) => matchUp.structureId === structureId);
+  const latest = new Map<string, PositionAssignment>();
 
-  for (const assignment of positionAssignments ?? []) {
+  for (const assignment of [...(positionAssignments ?? [])].sort((a, b) => a.drawPosition - b.drawPosition)) {
     const { participantId, drawPosition } = assignment;
     if (!participantId) continue;
+    const earlier = latest.get(participantId);
+    latest.set(participantId, assignment);
+    if (earlier && luckyBased && isAdvancementSeat({ earlier, later: assignment, participantId, structureMatchUps })) {
+      seen.set(participantId, drawPosition);
+      continue;
+    }
     if (seen.has(participantId)) {
       violations.push({
         rule: 'PARTICIPANT_DUPLICATED_IN_STRUCTURE',
@@ -278,7 +334,8 @@ export function getInvariantViolations({ matchUps, drawDefinition }): InvariantV
 
   const structures: any[] = [];
   collectStructures(drawDefinition?.structures ?? [], structures);
-  for (const structure of structures) violations.push(...structureInvariants(structure));
+  const luckyBased = LUCKY_BASED_DRAW_TYPES.includes(drawDefinition?.drawType);
+  for (const structure of structures) violations.push(...structureInvariants(structure, { luckyBased, matchUps }));
 
   return violations;
 }
