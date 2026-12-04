@@ -588,6 +588,21 @@ different KIND of outcome is invalid; changing only the winning side is not.
   result, for the new loser of a winner change as for a status-only correction: an exit that is now one is
   carried, one that no longer is is withdrawn, and the draw is the one forward play reaches.
 
+### A recorded exit holds its loser's source in either order
+
+A walkover or default a director records before the opponent arrives names the participant already there as the
+one who exited. That is a result recorded against them, and it stays one after the opponent arrives and is awarded
+the matchUp. So the matchUp the exited participant came from keeps its winner: a winner change there is refused
+`ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` and a clear `ERR_INCOMPATIBLE_MATCHUP_STATUS`, before anything is
+written, exactly as when the same exit is entered with both opponents present. To change it, clear the exit first.
+The matchUp feeding the winning side only decides who takes the award, and may still change.
+
+Before this, once the opponent arrived the exit's own provenance was read as a carried exit, which blocks nothing.
+A winner change at the exited participant's source put the new winner into the decided matchUp as its loser and
+advanced them beside its winner (`TWO_POSITIONS_FROM_ONE_FEEDER`); a clear left the award's winner advanced out of
+a matchUp that was pending again (`ADVANCED_FROM_UNDECIDED`). Found by randomized testing
+(`aDecidedRecordedExitHoldsItsLoser`).
+
 ### An exit arriving at a seat already decided for it is carried past
 
 A participant carrying an exit into a matchUp that another exit has already

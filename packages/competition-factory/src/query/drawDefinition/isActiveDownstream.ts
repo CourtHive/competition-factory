@@ -1,8 +1,13 @@
-import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import {
+  carriedExitStatus,
+  getSideExitProvenance,
+  isPropagatedExit,
+  isRecordedHere,
+} from '@Helpers/drawTopology/sideExitProvenance';
 
 // constants and types
 import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
@@ -270,12 +275,19 @@ function activeBelow(params, walk: Walk): boolean {
     !!targetData?.matchUp?.sides?.some(
       (side: HydratedSide) => side?.participant?.participantId === exitedParticipantId,
     );
+  // ...and it stays recorded once the opponent has arrived and taken it. The arrival gives it a winningSide, while its
+  // provenance still names this matchUp, which `isPropagatedExit` reads as carried. Read that way, the source the
+  // exited participant came from was let go: re-scored to its other winner, that winner joined the decided walkover as
+  // its loser and was advanced beside its winner (TWO_POSITIONS_FROM_ONE_FEEDER); cleared, it left the walkover's
+  // winner advanced out of a matchUp that was pending again (ADVANCED_FROM_UNDECIDED). Found by randomized testing.
+  const decidedRecordedExit =
+    !!winnerMatchUp?.winningSide && isExit(winnerMatchUp.matchUpStatus) && exitRecordedAt(winnerMatchUp);
   const recordedWinnerExit =
     (!!winnerMatchUp?.winningSide &&
       isExit(winnerMatchUp.matchUpStatus) &&
       !isPropagatedExit({ matchUp: winnerMatchUp }) &&
       (winningSideOccupied || exitedCameFromSource)) ||
-    (pendingRecordedExit && exitedCameFromSource);
+    ((pendingRecordedExit || decidedRecordedExit) && exitedCameFromSource);
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
@@ -325,6 +337,16 @@ function activeBelow(params, walk: Walk): boolean {
       walk,
     })
   );
+}
+
+/**
+ * The exit this matchUp holds was RECORDED here by a director, not carried in: its exit entry names this matchUp as its
+ * source. Unlike `isRecordedHere`, an arrival's entry on the other side does not hide it.
+ */
+function exitRecordedAt(matchUp: HydratedMatchUp): boolean {
+  const entries = Object.values(getSideExitProvenance({ matchUp }) ?? {});
+  const exitEntries = entries.filter((entry) => !!carriedExitStatus(entry));
+  return !!exitEntries.length && exitEntries.every((entry) => entry?.sourceMatchUpId === matchUp.matchUpId);
 }
 
 /** the statuses of a matchUp whose play has started and has no result yet */
