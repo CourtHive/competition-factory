@@ -6,7 +6,9 @@ import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureD
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
+import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -202,6 +204,8 @@ function payloadRefusal({
   drawDefinition,
   event,
 }: ValidatedArgs): ResultType | undefined {
+  // every structure's seats as the payload leaves them, so a later structure is asked of what an earlier one placed
+  const payloadSeats = new Map<string, PositionAssignment[]>();
   for (const { structureId, positionAssignments, seedAssignments } of structurePositionAssignments) {
     if (!positionAssignments) continue;
 
@@ -239,10 +243,62 @@ function payloadRefusal({
       if (refusal) return refusal;
     }
 
+    payloadSeats.set(structureId, seats);
+    const reserved = placedByeAtReservedSeat({ recordedAssignments, drawDefinition, payloadSeats, structureId });
+    if (reserved) return reserved;
+
     const besideBye = placedByeBesideBye({ recordedAssignments, drawDefinition, structure, seats });
     if (besideBye) return besideBye;
   }
   return undefined;
+}
+
+/**
+ * A BYE the payload places on a seat that a matchUp not yet decided still owes a loser or winner is refused as
+ * `assignDrawPositionBye` refuses it (`reservedSeatRefusal`, CONTRADICTORY_POSITION_ACTION with `context.reservedFor`):
+ * the arrival would find no open seat. Each placed BYE is asked of the draw as the payload leaves it, with that seat
+ * still open, as the direct path asks it of the draw before it writes.
+ */
+function placedByeAtReservedSeat({
+  recordedAssignments,
+  drawDefinition,
+  payloadSeats,
+  structureId,
+}: {
+  payloadSeats: Map<string, PositionAssignment[]>;
+  recordedAssignments: PositionAssignment[];
+  drawDefinition: DrawDefinition;
+  structureId: string;
+}): ResultType | undefined {
+  const recordedByes = new Set(recordedAssignments.filter((seat) => seat.bye).map((seat) => seat.drawPosition));
+  const seats = payloadSeats.get(structureId) ?? [];
+  for (const { drawPosition } of seats.filter((seat) => seat.bye && !recordedByes.has(seat.drawPosition))) {
+    const askedSeats = new Map(payloadSeats);
+    askedSeats.set(
+      structureId,
+      seats.map((seat) => (seat.drawPosition === drawPosition ? { drawPosition } : seat)),
+    );
+    const view = payloadView(drawDefinition, askedSeats);
+    const refusal = reservedSeatRefusal({
+      inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition: view }).matchUps ?? [],
+      drawDefinition: view,
+      placing: 'BYE',
+      drawPosition,
+      structureId,
+      stack,
+    });
+    if (refusal) return refusal;
+  }
+  return undefined;
+}
+
+/** the draw with each structure's own seats replaced by the payload's (a round robin container keeps its groups) */
+function payloadView(drawDefinition: DrawDefinition, payloadSeats: Map<string, PositionAssignment[]>): DrawDefinition {
+  const structures = drawDefinition.structures?.map((structure) => {
+    const seats = payloadSeats.get(structure.structureId);
+    return seats && positionAssignmentsOf(structure) ? { ...structure, positionAssignments: seats } : structure;
+  });
+  return { ...drawDefinition, structures };
 }
 
 /**
