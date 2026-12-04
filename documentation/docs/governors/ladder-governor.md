@@ -189,7 +189,8 @@ cannot move the standing.
 
 Rearranges the standing after a challenge resolves, and records each changed rank as a dated scale item (the ladder's
 history). The only place a `RANK` standing moves. Under `RATING` ordering it does nothing and says so, since the
-standing is derived from ratings.
+standing is derived from ratings. Writing or clearing a challenge's score, whether through `submitResult` and
+`confirmResult` or through `setMatchUpStatus`, leaves `positionAssignments` as they are.
 
 ```ts
 {
