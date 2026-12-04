@@ -1,15 +1,17 @@
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
 import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { arrivalMovesOccupant, swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
+import { refuseNonForwardAdvance, withdrawArrivalsByResult, loserByeSeat } from './assignDrawPositionBye';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { byeTargetsHoldScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -25,12 +27,6 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
-import {
-  refuseNonForwardAdvance,
-  byeTargetMatchUps,
-  withdrawArrivalsByResult,
-  loserByeSeat,
-} from './assignDrawPositionBye';
 
 // constants and types
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -298,11 +294,10 @@ function planBye(plan: Plan, params: PlanByeArgs & { drawDefinition: DrawDefinit
     matchUpsMap,
   });
 
-  const byeTargets = byeTargetMatchUps({ structure: workingStructure, matchUps, drawPosition });
   if (
     isPositionAction &&
     preserveScheduling === undefined &&
-    byeTargets.some((m) => matchUpHoldsScheduling({ matchUp: m }))
+    byeTargetsHoldScheduling({ structure: workingStructure, matchUps, drawPosition })
   ) {
     return decorateResult({
       info: 'assigning a BYE to a scheduled matchUp requires preserveScheduling: true | false',
