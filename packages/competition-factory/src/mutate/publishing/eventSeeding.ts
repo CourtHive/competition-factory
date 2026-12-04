@@ -4,17 +4,19 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { addNotice } from '@Global/state/globalState';
 
-// constants
+// constants and types
 import { PUBLISH_EVENT_SEEDING, UNPUBLISH_EVENT_SEEDING } from '@Constants/topicConstants';
+import type { Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, EVENT } from '@Constants/attributeConstants';
+import type { SeedingScaleNames } from '@Types/factoryTypes';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 
 type PublishEventSeedingArgs = {
   removePriorValues?: boolean;
   stageSeedingScaleNames?: { [stage: string]: string };
-  seedingScaleNames?: { [key: string]: string };
+  /** a list of scale names, or a map of them keyed as the caller chooses; stored as a map */
+  seedingScaleNames?: SeedingScaleNames;
   tournamentRecord: Tournament;
   status?: string;
   drawIds?: string[];
@@ -36,8 +38,8 @@ export function publishEventSeeding({
 
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty string or map is replaced, as before
   const updatedSeedingScaleNames = (eventPubStatus?.seeding?.seedingScaleNames || seedingScaleNames) && {
-    ...eventPubStatus?.seeding?.seedingScaleNames,
-    ...seedingScaleNames,
+    ...keyedScaleNames(eventPubStatus?.seeding?.seedingScaleNames),
+    ...keyedScaleNames(seedingScaleNames),
   };
 
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty string or map is replaced, as before
@@ -70,6 +72,17 @@ export function publishEventSeeding({
   });
 
   return { ...SUCCESS };
+}
+
+/**
+ * A list of scale names is keyed by the names themselves, so names published by successive calls are all kept: keyed
+ * by position, a second list overwrote the first.
+ */
+function keyedScaleNames(scaleNames?: SeedingScaleNames): { [key: string]: string } | undefined {
+  if (!Array.isArray(scaleNames)) return scaleNames;
+  return Object.fromEntries(
+    scaleNames.filter((scaleName) => typeof scaleName === 'string').map((name) => [name, name]),
+  );
 }
 
 type UnPublishEventSeedingArgs = {
@@ -107,7 +120,7 @@ export function unPublishEventSeeding({
     }
 
     if (Array.isArray(seedingScaleNames) && seeding.seedingScaleNames) {
-      // publishEventSeeding stores a map (an array it is given is spread into one); an older record may hold a list
+      // publishEventSeeding stores a map (a list it is given is keyed by the names); an older record may hold a list
       const stored = seeding.seedingScaleNames;
       seeding.seedingScaleNames = Array.isArray(stored)
         ? stored.filter((scaleName) => !seedingScaleNames.includes(scaleName))

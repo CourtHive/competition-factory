@@ -642,14 +642,17 @@ export type EventPublishStatus = {
   [key: string]: unknown;
 };
 
+/** The scale names `publishEventSeeding` publishes: a list, or a map keyed as the caller chooses. */
+export type SeedingScaleNames = string[] | { [key: string]: string };
+
 /**
- * `EventPublishStatus.seeding`. publishEventSeeding stores `seedingScaleNames` keyed like `stageSeedingScaleNames`;
- * unPublishEventSeeding reads it as a list of scale names, so either may be found.
+ * `EventPublishStatus.seeding`. publishEventSeeding stores `seedingScaleNames` as a map (a list is keyed by the names
+ * themselves); a record written by an earlier version may hold a list, and every reader accepts both.
  */
 export type EventPublishedSeeding = {
   published?: boolean;
   drawIds?: string[];
-  seedingScaleNames?: { [key: string]: string } | string[];
+  seedingScaleNames?: SeedingScaleNames;
   stageSeedingScaleNames?: { [stage: string]: string };
 };
 

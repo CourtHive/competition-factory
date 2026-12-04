@@ -255,8 +255,17 @@ const { tournamentInfo, eventsData, venuesData } = allEventData;
 
 ## getAllStructureMatchUps
 
+Returns the matchUps of one structure (with those of its child structures), plus `roundMatchUps` and
+`collectionPositionMatchUps`. The structure is found in the draw by `structureId`; an unknown `structureId` returns
+`STRUCTURE_NOT_FOUND`.
+
 ```js
-const { matchUps } = engine.getAllStructureMatchUps({ drawId, structureId });
+const { matchUps, roundMatchUps } = engine.getAllStructureMatchUps({
+  drawId, // required
+  structureId, // required
+  inContext, // optional boolean - hydrate the matchUps
+  matchUpFilters, // optional - see matchUp filtering
+});
 ```
 
 ---
