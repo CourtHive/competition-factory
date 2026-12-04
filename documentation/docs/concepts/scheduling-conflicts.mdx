@@ -28,6 +28,13 @@ Where:
 - **Recovery time** = Policy-defined rest period (format and category specific)
 - **Match 2 start time** = Next scheduled match for the player
 
+### TEAM lines
+
+In a TEAM event a player's matches are the lines they play. A line scheduled on its own, with a
+`scheduledDate` or `scheduledTime` of its own, is listed at its own time in the player's `scheduleItems`, and
+its conflicts are judged there, not at its dual's time. A line with neither stands at its dual's date and
+time. Whether a walked-over or defaulted line was played is read from the line's own score, not the dual's.
+
 ## Retrieving Conflict Information
 
 ### Basic Conflict Detection
