@@ -215,7 +215,10 @@ two participants, with one family of exceptions and one rule inside it:
 - **Awardable** means the winning side is not the participant already present (a walkover over an
   opponent nobody knows yet would be two winners of one matchUp), is not a BYE, and is not a
   **phantom**: a drawPosition whose assignment exists and holds nobody. An unfilled feed slot, no
-  drawPosition at all, is awardable; so is a QUALIFIER placeholder.
+  drawPosition at all, is awardable; so is a QUALIFIER placeholder. Being awardable decides only whether
+  the call is accepted. A director's single exit awarded to an empty side is stored with no `winningSide`
+  and waits for its opponent (`recordedPendingExit`), except at a QUALIFIER placeholder, where the
+  `winningSide` is kept and the qualifier takes the walkover once placed.
 - **A BYE is never the winning side.** The participant advances through the BYE and their carried
   exit occurs where they land. This was decided in two places before it was written here.
 - **A TEAM dual opposite a BYE holds one participant.** A dual stores its own sides (its line-ups), and its
