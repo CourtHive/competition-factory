@@ -183,7 +183,7 @@ const drawDefinitionValues = {
   drawEntries, // array of entries, equal to or a subset of event.entries
   automated, // optional - whether or not to automatically place participants in structures; true/false or 'truthy' { seedsOnly: true }
   matchUpType, // optional - SINGLES, DOUBLES, or TEAM
-  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps
+  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps; absent, the event's, else the scoring policy's defaultMatchUpFormat, else SET3-S:6/TB7
   playoffMatchUpFormat, // optional - relevant for ROUND_ROBIN_WITH_PLAYOFF
   hydrateCollections, // optional - propagate { category, gender } for event to collectionDefinitions in tieFormats
   tieFormat, // optional - { collectionDefinitions, winCriteria } for 'dual' or 'tie' matchUps
@@ -232,7 +232,7 @@ const drawDefinitionValues = {
   withPlayoffs, // optional - add playoff structures from the MAIN structure; supports recursive nesting (see below)
 
   staggeredEntry, // optional - accepts non-base-2 drawSizes and generates feed arms for "extra" drawPositions
-  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants
+  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants; a scoring policy's defaultMatchUpFormat outranks attached ones
   qualifyingPositions, // optional - number of positions in draw structure to be filled by qualifiers
   playoffAttributes, // optional - map of { [finishingPositionRange || exitProfile]: { name: 'customName', abbreviation: 'A' } }
   enforcePolicyLimits, // optional boolean - defaults to true - constrains seedsCount to policyDefinition limits
