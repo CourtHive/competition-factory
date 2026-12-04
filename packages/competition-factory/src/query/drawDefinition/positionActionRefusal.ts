@@ -101,6 +101,8 @@ function refusal(context: { mustClear: MustClearItem[]; reservedFor?: MustClearI
  *    the old occupant.
  * 2. A seat holding results is swapped with a seat holding nobody: the results would stay on a drawPosition with no
  *    participant.
+ * 3. A BYE is swapped with a seat that is not a BYE, and the opponent it advanced has played on: those results would
+ *    lose the BYE they followed. The other seat may hold a participant or nobody.
  */
 export function swapRefusal({
   inContextDrawMatchUps,
@@ -115,7 +117,10 @@ export function swapRefusal({
 }): ResultType | undefined {
   const assignments = assignmentsOf(structure).filter((assignment) => drawPositions.includes(assignment.drawPosition));
   const occupied = assignments.filter((assignment) => assignment.participantId);
-  if (!occupied.length) return undefined;
+  const byes = assignments.filter((assignment) => assignment.bye);
+  // a BYE moving to a seat that holds nobody can strand results as surely as one swapped with a participant
+  const movesBye = byes.length === 1;
+  if (!occupied.length && !movesBye) return undefined;
   // every refusal below starts from a result in this structure: with none, there is nothing to walk
   if (!storedMatchUpsOf(structure).some(hasResult)) return undefined;
 
@@ -130,8 +135,8 @@ export function swapRefusal({
   }
 
   // 3. a BYE swapped away from a seat whose opponent has played on through it: their later results lose the BYE
-  if (occupied.length === 1) {
-    for (const bye of assignments.filter((assignment) => assignment.bye)) {
+  if (movesBye) {
+    for (const bye of byes) {
       const first = seatMatchUp(inContextDrawMatchUps, structure.structureId, bye.drawPosition);
       const partner = first?.drawPositions?.find((position) => position && position !== bye.drawPosition);
       if (!first || !partner) continue;

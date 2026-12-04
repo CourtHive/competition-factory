@@ -10,12 +10,12 @@ import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagated
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
+import { feederReceiptKey, fedSeatReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
-import { applyScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -36,7 +36,6 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
-import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
@@ -62,6 +61,11 @@ import {
   refusesStatusRoute,
   removesDirected,
 } from '@Mutate/drawDefinitions/matchUpGovernor/noDownstreamDependencies';
+import {
+  applyScoredTime,
+  dualHoldsOwnResult,
+  entersOwnDualResult,
+} from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 
 // constants and types
 import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -536,7 +540,8 @@ function recordExitHere(
   });
   const entry = provenance?.[exitingSideNumber];
   if (!stored || !entry) return applied;
-  // keyed by the feeder that delivered the exiting participant, as every receipt is; a first-round seat has none
+  // keyed by the feeder that delivered the exiting participant, as every receipt is; a fed seat (FEED_IN) has none and
+  // is keyed by its draw position, which stays in this matchUp; a first-round seat has none
   const inContext = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
   const view = inContext.find((m) => m.matchUpId === matchUpId);
   const exitingPosition = view?.sides?.find((side) => side.sideNumber === exitingSideNumber)?.drawPosition;
@@ -549,9 +554,10 @@ function recordExitHere(
   );
   const loserFeeder = winnerFeeder ? undefined : inContext.find((m) => m.loserMatchUpId === matchUpId);
   const feeder = winnerFeeder ?? loserFeeder;
-  const key = feeder
-    ? feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId)
-    : String(exitingSideNumber);
+  const fedSeat = !feeder && view?.hasFedDrawPosition && exitingPosition && view.structureId;
+  let key = String(exitingSideNumber);
+  if (feeder) key = feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId);
+  else if (fedSeat) key = fedSeatReceiptKey(fedSeat, exitingPosition);
   mergeSideExitProvenance({ provenance: { [key]: entry }, matchUp: stored });
   return applied;
 }
@@ -906,6 +912,8 @@ function resolveAndApplyOutcome({
     matchUpTieId,
     matchUp,
   } = params;
+  // read before the dual's own writes below: a result entered on it replaces the time its lines gave it
+  const heldOwnBefore = dualHoldsOwnResult(matchUp);
 
   // VALIDATE the schedule here; APPLY it below, once the outcome has been accepted.
   //
@@ -1055,16 +1063,21 @@ function resolveAndApplyOutcome({
     if (scheduleResult.error) return decorateResult({ result: scheduleResult, stack });
   }
 
-  if (!result?.error) applyScoredTimes(params);
+  if (!result?.error) applyScoredTimes(params, heldOwnBefore);
 
   return decorateResult({ result, stack });
 }
 
 /**
  * The written matchUp's time, and its dual's: a dual decided by its lines follows its last line's time, written with
- * the dual rather than after the call settles, as v2 writes it.
+ * the dual rather than after the call settles, as v2 writes it. A result entered on a dual itself is stamped with the
+ * time of the call (`entersOwnDualResult`), as v2 writes it.
  */
-function applyScoredTimes({ matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0]): void {
+function applyScoredTimes(
+  { matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0],
+  heldOwnBefore: boolean,
+): void {
+  if (entersOwnDualResult(matchUp, heldOwnBefore) && matchUp.schedule) delete matchUp.schedule.scoredTime;
   applyScoredTime(matchUp);
   const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpTieId);
   if (dual?.schedule?.scoredTime) applyScoredTime(dual, 'retain');

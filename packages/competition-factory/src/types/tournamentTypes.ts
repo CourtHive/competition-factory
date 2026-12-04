@@ -934,7 +934,7 @@ export type SideExitProvenanceEntry = {
   sourceMatchUpId?: string;
 };
 
-/** A stored feeder key, or a positional side on an older record or an in-context query. */
+/** A stored feeder key (a fed seat's draw position, where no feeder exists), or a positional side on an older record or an in-context query. */
 export type SideExitProvenance = { [feederOrSide: string]: SideExitProvenanceEntry };
 
 /**
