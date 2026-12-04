@@ -4,7 +4,7 @@ title: Entries Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getEffectiveRegistrationProfile`](/docs/implementation/records/getEffectiveRegistrationProfile), [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange), [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees), [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange), [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -279,7 +279,12 @@ unknown participant): the PAIR's entry stays, and the record is unchanged. The s
 
 ## getEffectiveRegistrationProfile
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEffectiveRegistrationProfile`](/docs/implementation/records/getEffectiveRegistrationProfile). Package-export status is a separate decision.
+The registration facts that apply to an event: the event's `registrationProfile` merged over the tournament's, field by field. The engine resolves the event from `eventId`. For an event and tournament record you hold, call `tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord })`, the same function. Full reference: [`getEffectiveRegistrationProfile`](/docs/implementation/records/getEffectiveRegistrationProfile).
+
+```js
+const { entriesOpen, entriesClose, withdrawalDeadline, entryFees, entryUrl, eligibilityNotes } =
+  engine.getEffectiveRegistrationProfile({ eventId });
+```
 
 ## getEntriesAndSeedsCount
 
@@ -340,7 +345,11 @@ console.log(`${stageEntries.length} entries, ${seedsCount} seeds allowed`);
 
 ## getEventEntryFees
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees). Package-export status is a separate decision.
+The entry fees that apply to an event, narrowed by each fee's selectors, most specific first. The engine resolves the event from `eventId`. For an event and tournament record you hold, call `tools.entries.getEventEntryFees({ event, tournamentRecord })`, the same function. Full reference: [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees).
+
+```js
+const fees = engine.getEventEntryFees({ eventId });
+```
 
 ## getEntryStatusOrdinals
 

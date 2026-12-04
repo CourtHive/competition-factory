@@ -29,6 +29,7 @@
 #### generationGovernor
 
 - Remove `generateDrawStructuresAndLinks` calls from both `generationGovernor` and `drawsGovernor`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
+- Expect `generateDrawDefinition` without a `matchUpFormat`, for an event without one, to use the scoring policy's `defaultMatchUpFormat` before `SET3-S:6/TB7`; pass `matchUpFormat` to keep the standard. [#6890](https://github.com/CourtHive/competition-factory/pull/6890)
 
 ##### Generated topology and line-ups
 

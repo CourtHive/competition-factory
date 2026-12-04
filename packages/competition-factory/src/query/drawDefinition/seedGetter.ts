@@ -500,6 +500,8 @@ export function getNextSeedBlock(params) {
     const assignmentsWithLowestSeedValue = filteredAssignments.filter(
       (assignment) => getNumericSeedValue(assignment.seedValue) === lowestSeedValue,
     );
+    // without randomize (seedingProfile.nonRandom) a tied seed value is broken by seedNumber
+    if (!randomize) return assignmentsWithLowestSeedValue.sort((a, b) => a.seedNumber - b.seedNumber)[0];
     const randomizedAssignments = shuffleArray(assignmentsWithLowestSeedValue, random);
     return randomizedAssignments.pop();
   }

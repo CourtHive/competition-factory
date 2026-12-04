@@ -1500,6 +1500,13 @@ A qualifier in the submitted assignments is placed in the **structure's** assign
 caller's array is left as given); before, the qualifier branch marked the submitted array and the engine
 reported success with no qualifier in the structure.
 
+A BYE in the submitted assignments advances its opponent as `assignDrawPositionBye` does. Where the BYE's matchUp sends
+its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
+reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
+assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. The call is
+all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
+are sent.
+
 Each entry of `structurePositionAssignments` may carry `seedAssignments`, as returned by `automatedPositioning`
 with `applyPositioning: false`; they replace the structure's seeds before its positions are set, so a structure seeded
 when it was positioned is replayed whole.
