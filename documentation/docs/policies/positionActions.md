@@ -95,7 +95,7 @@ The same holds in a round robin group: a BYE is not offered for a swap once the 
 
 **REMOVE_SEED** is offered only at a seat whose participant holds a seed assignment in that structure, which is what `removeSeededParticipant` looks up. An unseeded participant, an empty seat or a qualifier placeholder has no seed to remove, and a direct call there is refused with `NOT_FOUND`. `activePositionOverrides` can make **REMOVE_SEED** available at an active seat, but only a seeded one.
 
-`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure in which no matchUp has been played and a lower block has assigned seeds. It is not offered when the cascade would change a seat whose participant has a recorded exit. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
+`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure in which no matchUp has been played and a lower block has assigned seeds. It is not offered when the cascade would change a seat whose participant has a recorded exit. Like every other action, it obeys the policy: it is offered only where the structure's `enabledActions` is empty or names `SEED_CASCADE`, and never where its `disabledActions` names it. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
 
@@ -601,6 +601,18 @@ offered as in any other draw.
 link to another structure, such as Qualifier 1 and the Eliminator of a [Page Playoff](../concepts/draw-types/page-playoff.mdx).
 A matchUp of two BYEs has nobody to send across the link, so the seat it owes in the target structure would never be
 filled. A direct `assignDrawPositionBye` call is answered as before.
+
+### A BYE at a Reserved Seat
+
+**BYE** is not offered at a seat that a matchUp not yet decided still owes: a seat reserved for a winner or a loser
+still to arrive across a `WINNER` or `LOSER` link from another structure, where placing the BYE would leave the
+receiving matchUp fewer open seats than the arrivals owed to it. For example, under a policy that enables every
+structure, the seats of a fresh [Page Playoff](../concepts/draw-types/page-playoff.mdx) that wait for arrivals into the
+Qualifier 2 and Final matchUps are not offered a BYE. This holds for both BYE offers: at an empty seat
+(`assignDrawPositionBye`) and at an occupied seat (`removeDrawPositionAssignment` with `replaceWithBye: true`). The
+writers refuse such a BYE with `CONTRADICTORY_POSITION_ACTION`, so the offer is withheld rather than sent to be refused.
+Links from a `QUALIFYING` structure are not counted: this rule does not withhold a BYE from a seat waiting for a
+qualifier.
 
 ---
 
