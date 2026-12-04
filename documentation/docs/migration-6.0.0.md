@@ -41,6 +41,8 @@ const { modifications } = scaleEngine.generateDynamicRatings({
 
 Rename every read and write of the lowercase field:
 
+<!-- docs-fences:partial — a before/after pair; the 5.x half no longer runs -->
+
 ```ts
 // Before (5.x)
 engine.modifyParticipant({

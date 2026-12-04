@@ -38,7 +38,7 @@ artifact identifiers (e.g., `'draw'`, `'schedule'`, `'playerList'`).
 
     // One entry per print artifact type. The contents are opaque to
     // the factory — the consuming application defines the shape.
-    [printArtifactType: string]?: {
+    [printArtifactType: string]: {
       [key: string]: unknown;
     };
   };

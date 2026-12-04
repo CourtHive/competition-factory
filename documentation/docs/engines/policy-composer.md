@@ -2,13 +2,17 @@
 title: Policy Composer
 ---
 
-`policyComposer(policyType?)` is a fluent, immutable merger for `PolicyDefinition` shapes. It lives next to the `policyRegistry` and is the recommended way to express a federation override of a stock policy.
+`policyComposer(policyType?)` is a fluent, immutable merger for `PolicyDefinition` shapes. It lives next to the `policyRegistry` and is the recommended way to express a federation override of a stock policy. The examples on this page extend the stock seeding policy, `POLICY_SEEDING_DEFAULT` (its `policyName` is `'USTA SEEDING'`).
+
+<!-- docs-fences:setup — the imports the examples below use -->
 
 ```ts
-import { policyComposer } from 'competition-factory';
+import { fixtures, policyComposer, policyRegistry } from 'competition-factory';
+
+const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 const ctsSeeding = policyComposer('seeding')
-  .extend(POLICY_SEEDING_USTA_DEFAULT)
+  .extend(POLICY_SEEDING_DEFAULT)
   .set('policyName', 'CTS SEEDING')
   .set('seedingProfile.positioning', 'CLUSTER')
   .build();
@@ -26,10 +30,10 @@ Every consumer that needs a federation-specific tweak of a stock policy faces th
    ```ts
    const cts = {
      [POLICY_TYPE_SEEDING]: {
-       ...POLICY_SEEDING_USTA_DEFAULT[POLICY_TYPE_SEEDING],
+       ...POLICY_SEEDING_DEFAULT[POLICY_TYPE_SEEDING],
        policyName: 'CTS SEEDING',
        seedingProfile: {
-         ...POLICY_SEEDING_USTA_DEFAULT[POLICY_TYPE_SEEDING].seedingProfile,
+         ...POLICY_SEEDING_DEFAULT[POLICY_TYPE_SEEDING].seedingProfile,
          positioning: 'CLUSTER',
        },
      },
@@ -42,7 +46,7 @@ The composer collapses both forms to two lines:
 
 ```ts
 policyComposer('seeding')
-  .extend(POLICY_SEEDING_USTA_DEFAULT)
+  .extend(POLICY_SEEDING_DEFAULT)
   .set('policyName', 'CTS SEEDING')
   .set('seedingProfile.positioning', 'CLUSTER')
   .build();
@@ -57,8 +61,8 @@ policyComposer('seeding')
 Deep-merges another policy onto the current accumulator. Accepts either the wrapped form (`{[policyType]: ...}`) or the raw inner shape — the composer detects which.
 
 ```ts
-policyComposer('seeding').extend(POLICY_SEEDING_USTA_DEFAULT);  // wrapped
-policyComposer('seeding').extend({ policyName: 'X', ... });     // raw
+policyComposer('seeding').extend(POLICY_SEEDING_DEFAULT); // wrapped
+policyComposer('seeding').extend({ policyName: 'X' }); // raw
 ```
 
 Arrays REPLACE on merge (matches `deepMerge`'s default). The later `extend()` wins on conflicting paths.
@@ -68,10 +72,12 @@ Arrays REPLACE on merge (matches `deepMerge`'s default). The later `extend()` wi
 Replace the value at a dot-path. Walks intermediate objects, creating them as plain objects (or arrays, when the next segment parses as a non-negative integer) when missing.
 
 ```ts
-.set('policyName', 'CTS SEEDING')
-.set('seedingProfile.positioning', 'CLUSTER')
-.set('seedingProfile.drawTypes.ROUND_ROBIN.positioning', 'WATERFALL')
-.set('seedsCountThresholds.0.seedsCount', 3)  // arrays via numeric segment
+policyComposer('seeding')
+  .extend(POLICY_SEEDING_DEFAULT)
+  .set('policyName', 'CTS SEEDING')
+  .set('seedingProfile.positioning', 'CLUSTER')
+  .set('seedingProfile.drawTypes.ROUND_ROBIN.positioning', 'WATERFALL')
+  .set('seedsCountThresholds.0.seedsCount', 3); // arrays via numeric segment
 ```
 
 ### `merge(path, fragment)`
@@ -79,10 +85,12 @@ Replace the value at a dot-path. Walks intermediate objects, creating them as pl
 Deep-merge a fragment at a dot-path. Equivalent to `set(path, deepMerge(get(path), fragment))`. Useful when you want to add several keys to a deeper sub-object without re-spreading.
 
 ```ts
-.merge('seedingProfile.drawTypes', {
-  SINGLE_ELIMINATION: { positioning: 'CLUSTER' },
-  COMPASS: { positioning: 'CLUSTER' },
-})
+policyComposer('seeding')
+  .extend(POLICY_SEEDING_DEFAULT)
+  .merge('seedingProfile.drawTypes', {
+    SINGLE_ELIMINATION: { positioning: 'CLUSTER' },
+    COMPASS: { positioning: 'CLUSTER' },
+  });
 ```
 
 ### `unset(path)`
@@ -90,8 +98,10 @@ Deep-merge a fragment at a dot-path. Equivalent to `set(path, deepMerge(get(path
 Remove the key at a dot-path. Array elements are spliced (subsequent indices shift). No-op when the path doesn't exist.
 
 ```ts
-.unset('seedingProfile.positioning')
-.unset('seedsCountThresholds.1')  // remove the second threshold
+policyComposer('seeding')
+  .extend(POLICY_SEEDING_DEFAULT)
+  .unset('seedingProfile.positioning')
+  .unset('seedsCountThresholds.1'); // remove the second threshold
 ```
 
 ### `get(path)`
@@ -99,7 +109,7 @@ Remove the key at a dot-path. Array elements are spliced (subsequent indices shi
 Read the current value at a dot-path. Returns `undefined` for missing paths; never throws. Useful for assertions in tests or for "modify based on current" patterns (read, transform, set back).
 
 ```ts
-const composer = policyComposer('seeding').extend(POLICY_SEEDING_USTA_DEFAULT);
+const composer = policyComposer('seeding').extend(POLICY_SEEDING_DEFAULT);
 composer.get('policyName'); // 'USTA SEEDING'
 composer.get('seedingProfile.positioning'); // 'SEPARATE'
 ```
@@ -109,7 +119,7 @@ composer.get('seedingProfile.positioning'); // 'SEPARATE'
 Start from a named entry in the `policyRegistry`. Throws if the entry doesn't exist (a typo in the federation name surfaces immediately rather than silently giving an empty composer).
 
 ```ts
-policyRegistry.register({ policyType: 'seeding', name: 'USTA_DEFAULT', definition: usta });
+policyRegistry.register({ policyType: 'seeding', name: 'USTA_DEFAULT', definition: POLICY_SEEDING_DEFAULT.seeding });
 
 policyComposer('seeding').from({ name: 'USTA_DEFAULT' }).set('policyName', 'CTS SEEDING').build();
 ```
@@ -121,10 +131,10 @@ Requires the composer to be scoped to a `policyType`.
 Finalize. Returns `{ [policyType]: definition }` when the composer was constructed with a `policyType`; returns the raw `definition` otherwise.
 
 ```ts
-const policyDefinitions = policyComposer('seeding').extend(stock).build();
+const policyDefinitions = policyComposer('seeding').extend(POLICY_SEEDING_DEFAULT).build();
 // -> { seeding: { validSeedPositions: ..., ... } }
 
-engine.getSeedsCount({ policyDefinitions, drawSize: 32 });
+tournamentEngine.getSeedsCount({ policyDefinitions, drawSize: 32, participantsCount: 32 }); // { seedsCount: 8 }
 ```
 
 ### `register({ name, version? })`
@@ -133,7 +143,7 @@ Build AND register the result into `policyRegistry` in a single call. Returns th
 
 ```ts
 const ctsSeeding = policyComposer('seeding')
-  .extend(POLICY_SEEDING_USTA_DEFAULT)
+  .extend(POLICY_SEEDING_DEFAULT)
   .set('seedingProfile.positioning', 'CLUSTER')
   .register({ name: 'CTS_SEEDING', version: '2026' });
 
@@ -146,7 +156,7 @@ const looked = policyRegistry.lookup({ policyType: 'seeding', name: 'CTS_SEEDING
 ### Federation override of a stock policy
 
 ```ts
-const stock = POLICY_SEEDING_USTA_DEFAULT;
+const stock = POLICY_SEEDING_DEFAULT;
 
 // CTS — change positioning + name
 const cts = policyComposer('seeding')
@@ -174,7 +184,7 @@ const drawTypesFragment = policyComposer()
   .build();
 
 const full = policyComposer('seeding')
-  .extend(POLICY_SEEDING_USTA_DEFAULT)
+  .extend(POLICY_SEEDING_DEFAULT)
   .merge('seedingProfile.drawTypes', drawTypesFragment)
   .build();
 ```

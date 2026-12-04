@@ -38,6 +38,11 @@ The thrown error is a `FactoryError` subclass. Catch sites match by class for ro
 ```ts
 import { unwrap, EventNotFoundError, InvalidValuesError } from 'competition-factory';
 
+// your application's own
+declare function render(drawDefinition: unknown): void;
+declare function showToast(message: string, options?: object): void;
+declare function showFieldErrors(context: unknown): void;
+
 try {
   const { drawDefinition } = unwrap(tournamentEngine.getEvent({ eventId }));
   render(drawDefinition);
@@ -90,12 +95,16 @@ Legacy POJOs are upgraded to the matching subclass via the code registry (`const
 
 `unwrap`'s return type drops the error arm of the envelope, so destructuring is safe without optional chaining:
 
-```ts
-// Before unwrap — the events key might not be present on the error arm
-const { events } = tournamentEngine.getEvents();
-events.forEach(e => …); // TS: 'events' is possibly undefined
+Before `unwrap`, the `events` key might not be present on the error arm:
 
-// After unwrap — the error arm is excluded, events is Event[]
+```ts
+const { events } = tournamentEngine.getEvents();
+events.forEach((event) => console.log(event.eventName)); // TS: 'events' is possibly undefined
+```
+
+After `unwrap`, the error arm is excluded and `events` is `Event[]`:
+
+```ts
 const { events } = unwrap(tournamentEngine.getEvents());
-events.forEach(e => …); // ok
+events.forEach((event) => console.log(event.eventName)); // ok
 ```

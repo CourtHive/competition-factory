@@ -103,7 +103,10 @@ In draws like COMPASS and OLYMPIC, the root structure (East) has `stage: MAIN` w
 
 ### `getExitProfiles({ drawDefinition })`
 
-Returns a map of structure IDs to their exit profile arrays:
+Returns a map of structure IDs to their exit profile arrays. It is the factory's internal query, not an export of the
+package; it is shown here for what it returns.
+
+<!-- docs-fences:partial — getExitProfiles is internal, not exported -->
 
 ```ts
 const { exitProfiles } = getExitProfiles({ drawDefinition });

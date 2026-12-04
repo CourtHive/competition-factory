@@ -60,6 +60,8 @@ tournamentEngine.addEventEntries({
 `builder.eventId` and `builder.drawIds` are populated _before_ a terminal runs. The builder generates UUIDs in the constructor / `.draw()` and threads them into the directives. This means the caller can reference IDs in subsequent chains or UI before `.create()` resolves:
 
 ```ts
+declare function postToDevToolsPreview(id: string, request: unknown): void; // your application's own
+
 const builder = tournamentEngine.build.event().singles().draw(8);
 const previewId = builder.eventId; // already a UUID
 postToDevToolsPreview(previewId, builder.toRequest());

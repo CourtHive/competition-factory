@@ -91,7 +91,7 @@ The `AvailabilityEngine` has no constructor parameters. All configuration is pas
 
 ```ts
 const engine = new AvailabilityEngine();
-engine.init(tournamentRecord, config);
+engine.init(tournamentRecord, { dayStartTime: '08:00', dayEndTime: '20:00' }); // config is optional, and partial
 ```
 
 The `EngineConfig` interface:
