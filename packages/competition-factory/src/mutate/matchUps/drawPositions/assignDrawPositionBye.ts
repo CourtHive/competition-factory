@@ -15,6 +15,7 @@ import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { fedBySeveralLinks } from '@Query/drawDefinition/linkGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -996,7 +997,12 @@ export function advanceDrawPosition({
       const result = assignDrawPositionBye({
         byeFromPropagation,
         structureId: loserTargetLink.target.structureId,
-        drawPosition: loserTargetDrawPosition,
+        drawPosition: loserByeSeat({
+          structureId: loserTargetLink.target.structureId,
+          drawPosition: loserTargetDrawPosition,
+          matchUp: loserMatchUp,
+          drawDefinition,
+        }),
         preserveScheduling,
         tournamentRecord,
         drawDefinition,
@@ -1691,12 +1697,54 @@ function assignByeToLoserTarget({
   return assignDrawPositionBye({
     byeFromPropagation,
     structureId: loserTargetLink.target.structureId,
-    drawPosition: targetDrawPosition,
+    drawPosition: loserByeSeat({
+      structureId: loserTargetLink.target.structureId,
+      drawPosition: targetDrawPosition,
+      matchUp: loserMatchUp,
+      drawDefinition,
+    }),
     preserveScheduling,
     tournamentRecord,
     drawDefinition,
     event,
   });
+}
+
+/**
+ * THE SEAT A LOSER'S BYE TAKES IN A FIRST ROUND THAT MORE THAN ONE LINK FEEDS.
+ *
+ * A loser link names its seat by the source's roundPosition, and so does every other link into the same round. Where
+ * two links each supply one position to the same matchUp, as a PAGE_PLAYOFF's Qualifier 2 takes the Qualifier 1 loser
+ * and the Eliminator winner, both name side 1, and whoever arrives second takes the seat left open: `directLoser` and
+ * `directWinner` both fall back to it. A BYE did not, so it was written over the Eliminator winner already seated there
+ * (`removeDrawPositionAssignment` with `replaceWithBye`), or refused `ERR_EXISTING_POSITION_ASSIGNMENT`
+ * (`assignDrawPositionBye`). Found by randomized testing. The BYE takes the open seat as an arriving participant would;
+ * a seat that holds nobody is the BYE's whichever link named it.
+ */
+export function loserByeSeat({
+  drawDefinition,
+  drawPosition,
+  structureId,
+  matchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUp: { drawPositions?: (number | undefined)[]; roundNumber?: number };
+  drawPosition: number;
+  structureId: string;
+}): number {
+  // a round one link feeds has one seat for each of its matchUps: the named seat is the BYE's, held or not
+  if (!fedBySeveralLinks({ drawDefinition, structureId, roundNumber: matchUp.roundNumber })) return drawPosition;
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
+  const assignmentAt = (position?: number) =>
+    positionAssignments?.find((assignment) => assignment.drawPosition === position);
+  const named = assignmentAt(drawPosition);
+  if (!named?.participantId && !named?.qualifier) return drawPosition;
+  const open = (matchUp.drawPositions ?? []).find((position) => {
+    if (!position || position === drawPosition) return false;
+    const assignment = assignmentAt(position);
+    return !assignment?.participantId && !assignment?.bye && !assignment?.qualifier;
+  });
+  return open ?? drawPosition;
 }
 
 /**

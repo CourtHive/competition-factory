@@ -2,26 +2,27 @@ import { conditionallyDisableLinkPositioning } from './positionGovernor/conditio
 import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPositions/positionClear';
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
 import { groupEntryDestructionError } from '@Mutate/entries/destroyGroupEntry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyEntriesStatus } from '@Mutate/entries/modifyEntriesStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
 import { destroyPairEntry } from '@Mutate/entries/destroyPairEntry';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { findStructure } from '@Acquire/findStructure';
 import {
   arrivedParticipantRefusal,
   reservedSeatRefusal,
   declineSource,
 } from '@Query/drawDefinition/positionActionRefusal';
-import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -204,6 +205,9 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
   // an emptied seat now facing a BYE is carried on as generation would carry it
   const carried = carryEmptiedSeatsPastByes({ tournamentRecord, drawDefinition, event });
   if (carried.error) return decorateResult({ result: carried, stack });
+  // and a participant now beside a BYE at the source of a WINNER link crosses it
+  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+  if (crossed.error) return decorateResult({ result: crossed, stack });
 
   const { structure } = findStructure({ drawDefinition, structureId });
   conditionallyDisableLinkPositioning({

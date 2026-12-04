@@ -170,6 +170,20 @@ export function releaseLinkedWinnerAdvancement({
       drawDefinition,
       event,
     });
+    // They have left the target structure too, so what its own WINNER links carried for them comes back: beside a BYE
+    // they were sent straight on (`crossLinksThroughByes`). A PAGE_PLAYOFF's Eliminator winner reaches the Final through
+    // a BYE in Qualifier 2, and a corrected Eliminator result took them out of Qualifier 2 only, leaving them in the
+    // Final opposite nobody's arrival (found by randomized testing).
+    releaseAcrossWinnerLinks({
+      structureId: targetStructure.structureId,
+      participantId: resolvedParticipantId,
+      drawPosition: targetDrawPosition,
+      matchUpsMap: resolvedMap,
+      clearDrawPosition,
+      tournamentRecord,
+      drawDefinition,
+      event,
+    });
     return;
   }
 
