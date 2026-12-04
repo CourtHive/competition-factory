@@ -63,7 +63,7 @@ import {
 } from '@Mutate/drawDefinitions/matchUpGovernor/noDownstreamDependencies';
 import {
   applyScoredTime,
-  dualHoldsOwnResult,
+  dualHeldOwnResult,
   entersOwnDualResult,
 } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 
@@ -913,7 +913,7 @@ function resolveAndApplyOutcome({
     matchUp,
   } = params;
   // read before the dual's own writes below: a result entered on it replaces the time its lines gave it
-  const heldOwnBefore = dualHoldsOwnResult(matchUp);
+  const heldOwnBefore = dualHeldOwnResult(matchUp);
 
   // VALIDATE the schedule here; APPLY it below, once the outcome has been accepted.
   //
