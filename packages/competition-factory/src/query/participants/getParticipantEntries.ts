@@ -16,9 +16,9 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
 import { stringSort } from '@Functions/sorters/stringSort';
+import { idRecord, ownArray } from '@Tools/plainRecord';
 import { isExit } from '@Validators/isExit';
 import { isObject } from '@Tools/objects';
-import { idRecord, ownArray } from '@Tools/plainRecord';
 
 // constants and types
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
@@ -722,12 +722,18 @@ function processEventMatchUp({
       matchUpId: tieMatchUpId,
       collectionPosition,
       collectionId: tieCollectionId,
+      schedule: lineSchedule,
+      score: lineScore,
       matchUpStatus,
       matchUpType,
     } = tieMatchUp;
     processSides({
       ...baseAttrs,
       ...withOpts,
+      // a line scheduled on its own is on court at its own time; a line with no date or time stands at its dual's
+      schedule: lineSchedule?.scheduledDate || lineSchedule?.scheduledTime ? lineSchedule : schedule,
+      // whether a walked-over line was played is read from its own score, never from the dual's
+      score: lineScore,
       winningSide: tieMatchUpWinningSide,
       tieWinningSide: winningSide,
       matchUpTieId: matchUpId,

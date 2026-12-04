@@ -248,6 +248,8 @@ describe('Position Actions Policy Documentation Tests', () => {
           {
             drawSize: 16,
             participantsCount: 16,
+            // REMOVE_SEED is offered only where the seat's participant is seeded: seed 1 is placed at position 1
+            seedsCount: 4,
             outcomes: [
               {
                 roundNumber: 1,

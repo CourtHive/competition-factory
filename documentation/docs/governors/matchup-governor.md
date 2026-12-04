@@ -864,6 +864,10 @@ engine.removeMatchUpSideParticipant({
 });
 ```
 
+Refused with `CANNOT_REMOVE_PARTICIPANTS`, writing nothing and sending no notice, while the matchUp holds a result (a
+`winningSide`, a score with a value, or a completed or double-exit status; clear the result first), and when the side
+holds no participant. `matchUpActions` offers `REMOVE_PARTICIPANT` only where neither applies.
+
 ---
 
 ## replaceTieMatchUpParticipantId

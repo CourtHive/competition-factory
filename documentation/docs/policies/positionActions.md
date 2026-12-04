@@ -93,6 +93,8 @@ The same holds in a round robin group: a BYE is not offered for a swap once the 
 | **REMOVE_SEED**  | `REMOVE_SEED`  | [`removeSeededParticipant`](../governors/draws-governor.md#removeseededparticipant) | Remove only the seeding; keep the participant in position   |
 | **SEED_CASCADE** | `SEED_CASCADE` | [`seedWithdrawalCascade`](../governors/draws-governor.md#seedwithdrawalcascade)     | Withdraw a seeded participant and cascade replacement seeds |
 
+**REMOVE_SEED** is offered only at a seat whose participant holds a seed assignment in that structure, which is what `removeSeededParticipant` looks up. An unseeded participant, an empty seat or a qualifier placeholder has no seed to remove, and a direct call there is refused with `NOT_FOUND`. `activePositionOverrides` can make **REMOVE_SEED** available at an active seat, but only a seeded one.
+
 `removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure with no active draw positions and assigned seeds in a lower block. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
@@ -549,11 +551,49 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 - Can remove BYE assignment
 - Can replace with participant
 
+### A BYE at a Scheduled Seat
+
+`assignDrawPositionBye` refuses an operator's BYE with `MATCHUP_HAS_SCHEDULING` when a matchUp the BYE would decide
+already holds a court, a venue, a date, a time or an order of play, and `preserveScheduling` is not given. Keeping the
+placement or giving it back is the operator's decision, so the engine does not guess.
+
+The **BYE** offered at such an empty seat says so: its payload carries `preserveScheduling` with no value.
+
+```js
+{
+  type: 'BYE',
+  method: 'assignDrawPositionBye',
+  payload: { drawId, structureId, drawPosition, isPositionAction: true, preserveScheduling: undefined },
+}
+```
+
+Test for the key with `'preserveScheduling' in action.payload`, since its value is `undefined`. `JSON.stringify` drops
+a key whose value is `undefined`, so read the marker from the result itself, not from a serialized copy. When the key is
+present, ask the operator and send the payload with a value:
+
+- `preserveScheduling: true` places the BYE and keeps the placement. A BYE that holds a court is shown on the schedule
+  and flagged `CONFLICT_BYE_SCHEDULED`.
+- `preserveScheduling: false` places the BYE and releases the placement (`allocatedCourts`, `courtId`, `venueId`,
+  `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime`, `timeModifiers`). Start, stop, resume and end
+  times are never touched. The decision also covers every matchUp the BYE advances into.
+
+Sent unchanged, the payload is refused with `MATCHUP_HAS_SCHEDULING`, and the record is left as it was. At a seat whose
+matchUps hold no scheduling, the payload has no `preserveScheduling` key and succeeds as offered. The **BYE** offered at
+an occupied seat (`removeDrawPositionAssignment` with `replaceWithBye: true`) keeps the placement without asking, and
+carries no marker. See [Assigning a BYE preserves scheduling](../governors/schedule-governor.md#assigning-a-bye-preserves-scheduling).
+
 ### Lucky Draws
 
 A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the
 draw holds its BYE, **BYE** is not offered at any other position, empty or occupied. While it holds none, **BYE** is
 offered as in any other draw.
+
+### A BYE Beside a BYE Across a WINNER Link
+
+**BYE** is not offered at a seat whose opponent is already a BYE when that matchUp sends its winner across a `WINNER`
+link to another structure, such as Qualifier 1 and the Eliminator of a [Page Playoff](../concepts/draw-types/page-playoff.mdx).
+A matchUp of two BYEs has nobody to send across the link, so the seat it owes in the target structure would never be
+filled. A direct `assignDrawPositionBye` call is answered as before.
 
 ---
 
@@ -765,8 +805,9 @@ import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 it('respects custom policy definitions', () => {
+  // seeded, so that drawPosition 1 holds seed 1: REMOVE_SEED is offered only at a seeded seat
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 16, participantsCount: 16 }],
+    drawProfiles: [{ drawSize: 16, participantsCount: 16, seedsCount: 4 }],
   });
 
   tournamentEngine.setState(tournamentRecord);
@@ -797,7 +838,7 @@ it('respects custom policy definitions', () => {
 
   const actionTypes = validActions.map((a) => a.type);
 
-  expect(actionTypes).toEqual(['SEED_VALUE', 'REMOVE_SEED']);
+  expect(actionTypes).toEqual(expect.arrayContaining(['SEED_VALUE', 'REMOVE_SEED']));
   expect(actionTypes).not.toContain('SWAP');
   expect(actionTypes).not.toContain('REMOVE');
 });
