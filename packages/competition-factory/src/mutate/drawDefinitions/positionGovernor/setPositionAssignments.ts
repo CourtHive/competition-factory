@@ -1,4 +1,5 @@
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
+import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
@@ -206,6 +207,41 @@ function payloadRefusal({
       const refusal = assignmentRefusal({ assignment, ...context });
       if (refusal) return refusal;
     }
+
+    const besideBye = placedByeBesideBye({ recordedAssignments, drawDefinition, structure, seats });
+    if (besideBye) return besideBye;
+  }
+  return undefined;
+}
+
+/**
+ * A BYE the payload places beside a BYE, in a matchUp whose winner crosses a WINNER link, is refused as
+ * `assignDrawPositionBye` refuses it (`byeBesideByeRefusal`), asked of the seats as the whole payload leaves them.
+ */
+function placedByeBesideBye({
+  recordedAssignments,
+  drawDefinition,
+  structure,
+  seats,
+}: {
+  recordedAssignments: PositionAssignment[];
+  drawDefinition: DrawDefinition;
+  seats: PositionAssignment[];
+  structure: Structure;
+}): ResultType | undefined {
+  const recordedByes = new Set(recordedAssignments.filter((seat) => seat.bye).map((seat) => seat.drawPosition));
+  const byes = seats.filter((seat) => seat.bye).map((seat) => seat.drawPosition);
+  for (const drawPosition of byes.filter((position) => !recordedByes.has(position))) {
+    // the placed BYE is asked as the seat it lands on: every other BYE the payload leaves is beside it
+    const byeDrawPositions = byes.filter((position) => position !== drawPosition);
+    const refusal = byeBesideByeRefusal({
+      stack: 'setPositionAssignments',
+      byeDrawPositions,
+      drawDefinition,
+      drawPosition,
+      structure,
+    });
+    if (refusal) return refusal;
   }
   return undefined;
 }
