@@ -11,6 +11,7 @@ import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDu
 import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
+import { matchUpHoldsScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
@@ -23,7 +24,6 @@ import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
-import { matchUpHoldsScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';

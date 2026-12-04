@@ -1,43 +1,9 @@
+import { SCHEDULING_ATTRIBUTE_NAMES, SCHEDULING_ITEM_TYPES } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
 // constants and types
 import { MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
-import {
-  ALLOCATE_COURTS,
-  ASSIGN_COURT,
-  ASSIGN_VENUE,
-  COURT_ANNOTATION,
-  COURT_ORDER,
-  SCHEDULED_DATE,
-  SCHEDULED_TIME,
-  TIME_MODIFIERS,
-} from '@Constants/timeItemConstants';
-
-/**
- * Placement + order-of-play attributes, as `timeItem.itemType` → first-class
- * `matchUp.schedule` attribute. This is the set that answers "does this matchUp
- * hold a place on somebody's schedule?", and the set released when an operator
- * says a BYE should give that place back.
- *
- * Deliberately EXCLUDES the actual-play timestamps (START_TIME / STOP_TIME /
- * RESUME_TIME / END_TIME): those record that something happened on a court and
- * are not ours to erase. A drawPosition cannot be byed while it is active
- * (`DRAW_POSITION_ACTIVE`), so in practice a BYE carries none of them.
- */
-const SCHEDULING_ATTRIBUTES: Record<string, string> = {
-  [ALLOCATE_COURTS]: 'allocatedCourts',
-  [ASSIGN_COURT]: 'courtId',
-  [ASSIGN_VENUE]: 'venueId',
-  [COURT_ANNOTATION]: 'courtAnnotation',
-  [COURT_ORDER]: 'courtOrder',
-  [SCHEDULED_DATE]: 'scheduledDate',
-  [SCHEDULED_TIME]: 'scheduledTime',
-  [TIME_MODIFIERS]: 'timeModifiers',
-};
-
-const SCHEDULING_ITEM_TYPES = new Set(Object.keys(SCHEDULING_ATTRIBUTES));
-const SCHEDULING_ATTRIBUTE_NAMES = Object.values(SCHEDULING_ATTRIBUTES);
 
 /**
  * A matchUp with a BYE for a side, as hydrated: a BYE matchUp, or a line of a TEAM dual that is a BYE. Such a line is
@@ -48,24 +14,6 @@ export function hasByeSide(matchUp?: { matchUpStatus?: MatchUpStatusUnion; sides
   // a hydrated side carries `bye` from its position's assignment, though the side type does not declare it
   const isBye = (side: unknown) => !!side && typeof side === 'object' && (side as { bye?: boolean }).bye === true;
   return matchUp?.matchUpStatus === BYE || !!matchUp?.sides?.some(isBye);
-}
-
-/**
- * Whether a matchUp currently holds placement or order-of-play information.
- *
- * Used to decide whether assigning a BYE is an unambiguous action. If the matchUp
- * holds nothing, there is no operator work at stake and no question to ask.
- *
- * Checks BOTH surfaces: first-class `matchUp.schedule.*` (NATIVE writeMode, what
- * production runs) and legacy `matchUp.timeItems[]` (LEGACY writeMode).
- */
-export function matchUpHoldsScheduling({ matchUp }: { matchUp?: MatchUp }): boolean {
-  if (!matchUp) return false;
-
-  const schedule = matchUp.schedule as Record<string, any> | undefined;
-  if (schedule && SCHEDULING_ATTRIBUTE_NAMES.some((attribute) => schedule[attribute] !== undefined)) return true;
-
-  return !!matchUp.timeItems?.some((timeItem) => timeItem?.itemType && SCHEDULING_ITEM_TYPES.has(timeItem.itemType));
 }
 
 /**
