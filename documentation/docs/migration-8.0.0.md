@@ -85,6 +85,8 @@ then change the package name.
 
 <!-- include: match-ups-and-participants/exit-receipts -->
 
+<!-- include: match-ups-and-participants/team-line-actions -->
+
 <!-- include: records/plain-data -->
 
 <!-- include: release-changes/options -->
