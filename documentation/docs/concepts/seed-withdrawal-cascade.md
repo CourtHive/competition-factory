@@ -84,6 +84,7 @@ The `SEED_CASCADE` action appears in `positionActions` when:
 4. **No matchUp has been played**, including matchUps in progress
 5. At least one **lower seed block has assigned seeds**
 6. **No seat the cascade changes has a recorded exit**: neither the withdrawing seed's seat nor any seat a seed moves up from holds a participant with a `WALKOVER` or `DEFAULTED` recorded against them
+7. **The position actions policy allows it**: the structure's `enabledActions` is empty or names `SEED_CASCADE`, and its `disabledActions` does not name it (see [Position Actions Policy](../policies/positionActions.md))
 
 A recorded exit that is still waiting for its opponent does not count as play. It stops only a cascade that would change that participant's seat, because moving another seed onto the seat would hand them the exit. Elsewhere in the structure the cascade is offered as before.
 
