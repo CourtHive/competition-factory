@@ -1503,10 +1503,12 @@ A BYE in the submitted assignments advances its opponent as `assignDrawPositionB
 its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
 reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
 assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. So is a
-BYE on a seat that a matchUp not yet decided still owes its loser or winner (a `DOUBLE_ELIMINATION` Backdraw final's
-seat for the Main final's loser, a consolation seat fed by a pending result), as `assignDrawPositionBye` refuses it:
-`context.reservedFor` names the matchUps that owe it. A positioning computed apart for a fresh draw places no BYE on such
-a seat and is accepted. The call is
+BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (a `DOUBLE_ELIMINATION`
+Backdraw final's seat for the Main final's loser, a consolation seat fed by a pending result), as `assignDrawPositionBye`
+and `assignDrawPosition` refuse it, and a participant still playing in a linked structure, as `assignDrawPosition`
+refuses them (unless `provisionalPositioning` is set, which places exactly such participants): `context.reservedFor`
+names the matchUps that owe the seat or that the participant is still due in. A
+positioning computed apart for a fresh draw places nothing on such a seat and is accepted. The call is
 all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
 are sent.
 

@@ -2,11 +2,11 @@ import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positio
 import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
+import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
-import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
@@ -244,7 +244,13 @@ function payloadRefusal({
     }
 
     payloadSeats.set(structureId, seats);
-    const reserved = placedByeAtReservedSeat({ recordedAssignments, drawDefinition, payloadSeats, structureId });
+    const reserved = placedAtReservedSeat({
+      provisionalPositioning,
+      recordedAssignments,
+      drawDefinition,
+      payloadSeats,
+      structureId,
+    });
     if (reserved) return reserved;
 
     const besideBye = placedByeBesideBye({ recordedAssignments, drawDefinition, structure, seats });
@@ -254,40 +260,61 @@ function payloadRefusal({
 }
 
 /**
- * A BYE the payload places on a seat that a matchUp not yet decided still owes a loser or winner is refused as
- * `assignDrawPositionBye` refuses it (`reservedSeatRefusal`, CONTRADICTORY_POSITION_ACTION with `context.reservedFor`):
- * the arrival would find no open seat. Each placed BYE is asked of the draw as the payload leaves it, with that seat
- * still open, as the direct path asks it of the draw before it writes.
+ * A BYE or a participant the payload places on a seat that a matchUp not yet decided still owes a loser or winner is
+ * refused as the direct path refuses it (`reservedSeatRefusal`, CONTRADICTORY_POSITION_ACTION with
+ * `context.reservedFor`): the arrival would find no open seat. A participant still playing in a structure linked with
+ * this one is refused as `assignDrawPosition` refuses them (`dueParticipantRefusal`): their next result there would send
+ * them here a second time (not asked of a `provisionalPositioning`, which places exactly such participants). Each seat
+ * the payload changes is asked of the draw as the payload leaves it, with that seat still open, as the direct path asks
+ * it of the draw before it writes. A seat the payload leaves as it was is not asked.
  */
-function placedByeAtReservedSeat({
+function placedAtReservedSeat({
+  provisionalPositioning,
   recordedAssignments,
   drawDefinition,
   payloadSeats,
   structureId,
 }: {
   payloadSeats: Map<string, PositionAssignment[]>;
+  provisionalPositioning?: boolean;
   recordedAssignments: PositionAssignment[];
   drawDefinition: DrawDefinition;
   structureId: string;
 }): ResultType | undefined {
-  const recordedByes = new Set(recordedAssignments.filter((seat) => seat.bye).map((seat) => seat.drawPosition));
+  const recorded = new Map(recordedAssignments.map((seat) => [seat.drawPosition, seat]));
   const seats = payloadSeats.get(structureId) ?? [];
-  for (const { drawPosition } of seats.filter((seat) => seat.bye && !recordedByes.has(seat.drawPosition))) {
+  const placed = seats.filter((seat) => {
+    const before = recorded.get(seat.drawPosition);
+    if (seat.bye) return !before?.bye;
+    return !!seat.participantId && !seat.qualifier && seat.participantId !== before?.participantId;
+  });
+  for (const { drawPosition, participantId, bye } of placed) {
     const askedSeats = new Map(payloadSeats);
     askedSeats.set(
       structureId,
       seats.map((seat) => (seat.drawPosition === drawPosition ? { drawPosition } : seat)),
     );
     const view = payloadView(drawDefinition, askedSeats);
-    const refusal = reservedSeatRefusal({
-      inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition: view }).matchUps ?? [],
+    const inContextDrawMatchUps = () => getAllDrawMatchUps({ inContext: true, drawDefinition: view }).matchUps ?? [];
+    const reserved = reservedSeatRefusal({
+      placing: bye ? 'BYE' : 'PARTICIPANT',
+      inContextDrawMatchUps,
       drawDefinition: view,
-      placing: 'BYE',
       drawPosition,
       structureId,
       stack,
     });
-    if (refusal) return refusal;
+    if (reserved) return reserved;
+    // a provisional positioning places participants whose structure is still playing, which is what it is for
+    if (bye || provisionalPositioning) continue;
+    const due = dueParticipantRefusal({
+      inContextDrawMatchUps,
+      drawDefinition: view,
+      participantId,
+      structureId,
+      stack,
+    });
+    if (due) return due;
   }
   return undefined;
 }

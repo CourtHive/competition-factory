@@ -6,19 +6,21 @@ import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, MAIN } from '@Constants/drawDefinitionConstants';
+import { LOSER_DUE, PARTICIPANT_DUE } from '@Query/drawDefinition/positionActionRefusal';
 import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
-import { LOSER_DUE } from '@Query/drawDefinition/positionActionRefusal';
 import { topicConstants } from '@Constants/topicConstants';
 
 /**
- * A BYE PLACED BY `setPositionAssignments` ON A SEAT A PENDING MATCHUP STILL OWES IS REFUSED, as the direct path refuses
- * it. Found by randomized testing.
+ * A BYE OR A PARTICIPANT PLACED BY `setPositionAssignments` ON A SEAT A PENDING MATCHUP STILL OWES IS REFUSED, as the
+ * direct path refuses it. Found by randomized testing.
  *
- * `assignDrawPositionBye` refuses a BYE on a seat that a matchUp not yet decided still owes its loser or winner, where
- * the arrival would then find no open seat (`reservedSeatRefusal`: CONTRADICTORY_POSITION_ACTION, `context.reservedFor`
- * naming the matchUp). `setPositionAssignments` accepted the same BYE. It is now refused with the same context, before
- * anything is written: the record is unchanged and no notices are sent. A payload that places no BYE on a reserved
- * seat, such as a fresh draw's positioning computed apart, is accepted as before.
+ * `assignDrawPositionBye` and `assignDrawPosition` refuse a placement on a seat that a matchUp not yet decided still
+ * owes its loser or winner, where the arrival would then find no open seat (`reservedSeatRefusal`), and
+ * `assignDrawPosition` refuses a participant still playing in a linked structure (`dueParticipantRefusal`): both with
+ * CONTRADICTORY_POSITION_ACTION, `context.reservedFor` naming the matchUps. `setPositionAssignments` accepted the same
+ * placements. They are now refused with the same context, before anything is written: the record is unchanged and no
+ * notices are sent. A payload that places nothing on a reserved seat, such as a fresh draw's positioning computed
+ * apart, is accepted as before.
  */
 
 afterEach(() => {
@@ -89,35 +91,70 @@ describe('DOUBLE_ELIMINATION: Backdraw 1 is owed the Main final loser', () => {
     expect(issues()).toEqual([]);
   }
 
-  /** what the direct path says of the same BYE */
-  function directRefusal() {
+  /** what the direct path says of the same placement, writing nothing */
+  function directRefusal(method: 'assignDrawPositionBye' | 'assignDrawPosition', params: any) {
     const before = record();
-    const result: any = tournamentEngine.assignDrawPositionBye({
+    const result: any = tournamentEngine[method]({
       structureId: structureOf('Backdraw').structureId,
-      drawPosition: 1,
       drawId,
+      ...params,
     });
     expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
     expect(record()).toEqual(before);
     return result.context.reservedFor;
   }
 
-  it('a BYE there is refused with the context the direct path gives, writing nothing', () => {
-    draw();
-    const reservedFor = directRefusal();
-    const mainFinal = tournamentEngine
+  const mainFinal = () =>
+    tournamentEngine
       .allDrawMatchUps({ drawId, inContext: true })
       .matchUps.find((matchUp) => matchUp.structureName === 'Main' && matchUp.roundNumber === 2);
-    expect(reservedFor).toEqual([expect.objectContaining({ reason: LOSER_DUE, matchUpId: mainFinal.matchUpId })]);
+  const mainParticipant = () =>
+    structureOf('Main').positionAssignments.find((seat) => seat.drawPosition === 1).participantId;
+
+  it('a BYE there is refused with the context the direct path gives, writing nothing', () => {
+    draw();
+    const reservedFor = directRefusal('assignDrawPositionBye', { drawPosition: 1 });
+    expect(reservedFor).toEqual([expect.objectContaining({ reason: LOSER_DUE, matchUpId: mainFinal().matchUpId })]);
 
     const result = refusedUnchanged([payload('Backdraw', { 1: { bye: true } })]);
     expect(result.context.reservedFor).toEqual(reservedFor);
   });
 
-  it('in a batch whose other structure is valid, nothing is written', () => {
+  it('a BYE there, in a batch whose other structure is valid, writes nothing', () => {
     draw();
-    const reservedFor = directRefusal();
+    const reservedFor = directRefusal('assignDrawPositionBye', { drawPosition: 1 });
     const result = refusedUnchanged([payload('Main'), payload('Backdraw', { 1: { bye: true } })]);
+    expect(result.context.reservedFor).toEqual(reservedFor);
+  });
+
+  it('a participant there is refused with the context the direct path gives, writing nothing', () => {
+    draw();
+    const participantId = mainParticipant();
+    const reservedFor = directRefusal('assignDrawPosition', { drawPosition: 1, participantId });
+    expect(reservedFor).toEqual([expect.objectContaining({ reason: LOSER_DUE, matchUpId: mainFinal().matchUpId })]);
+
+    const result = refusedUnchanged([payload('Backdraw', { 1: { participantId } })]);
+    expect(result.context.reservedFor).toEqual(reservedFor);
+  });
+
+  it('a participant still playing in the Main, placed on a Backdraw seat nobody owes, is refused as the direct path refuses them', () => {
+    draw();
+    // Backdraw 2 is a BYE: Main 1|1, its feeder, was a BYE, so nobody owes it; the Main 1 participant waits in the Main final
+    const participantId = mainParticipant();
+    const reservedFor = directRefusal('assignDrawPosition', { drawPosition: 2, participantId });
+    expect(reservedFor).toEqual([
+      expect.objectContaining({ reason: PARTICIPANT_DUE, matchUpId: mainFinal().matchUpId, participantId }),
+    ]);
+
+    const result = refusedUnchanged([payload('Backdraw', { 2: { participantId } })]);
+    expect(result.context.reservedFor).toEqual(reservedFor);
+  });
+
+  it('a participant there, in a batch whose other structure is valid, writes nothing', () => {
+    draw();
+    const participantId = mainParticipant();
+    const reservedFor = directRefusal('assignDrawPosition', { drawPosition: 1, participantId });
+    const result = refusedUnchanged([payload('Main'), payload('Backdraw', { 1: { participantId } })]);
     expect(result.context.reservedFor).toEqual(reservedFor);
   });
 });
