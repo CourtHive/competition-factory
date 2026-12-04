@@ -819,7 +819,10 @@ matchUp they play in has no result (no `winningSide`, not a BYE). It names the p
 `linkType` (`WINNER` or `LOSER`) and the `sourceMatchUpId`. `ADVANCED_FROM_UNDECIDED` reads within
 one structure, so this is the only check that sees, say, a Backdraw finalist still in a
 double-elimination grand final after the Backdraw final lost its result. Since 7.7.0,
-`setMatchUpStatus` releases such a placement once the draw has settled.
+`setMatchUpStatus` releases such a placement once the draw has settled. Since 8.0.0 the matchUp asked
+is the furthest the participant has reached in the source structure up to the source round, not only
+one in the source round: a Backdraw finalist carried into the grand final through BYEs, whose BYEs
+were then taken back, plays in an earlier Backdraw round again, and was reported by nothing.
 
 `BYE_ADVANCEMENT_MISSING_ACROSS_LINK` is the mirror for a BYE. `BYE_ADVANCEMENT_MISSING` stops at
 the structure; this one reports a participant beside a BYE at the source round of a cross-structure

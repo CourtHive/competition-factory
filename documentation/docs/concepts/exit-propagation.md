@@ -684,7 +684,12 @@ A BYE in the Backdraw final follows the link too. A BYE there carries the other 
 Main structure, and when it is taken back (a double exit corrected, its loser arriving for the seat)
 the finalist it carried is taken back out of the Main final with it (DOUBLE_ELIMINATION 8/5). A Backdraw finalist in the Main final under the Main position of a semi-final
 that now has no result came across the link, not by advancing within Main, and is taken back the same
-way (DOUBLE_ELIMINATION 8/4).
+way (DOUBLE_ELIMINATION 8/4). The finalist is followed across the link by participant, never by the drawPosition they
+hold in the Backdraw: the two structures number their positions separately. Where the same correction also leaves the
+Main semi-final to be played, so that its winner leaves the Main final too, both leave it. Before 8.0.0 the BYE's
+withdrawal took out the Main final position numbered as the finalist's Backdraw position, read from the Main final as
+it stood before the semi-final's own release, so one position was taken out twice and the other stayed with nothing
+behind it (DOUBLE_ELIMINATION 4, found by randomized testing: `aBackdrawByeTakenBackReleasesItsFinalist`).
 
 A carrier taken back out of the Backdraw final leaves the grand final too, with the exit they carried there. A
 walkover's loser can carry it through the Backdraw on a double exit's produced exits, across the link and into the

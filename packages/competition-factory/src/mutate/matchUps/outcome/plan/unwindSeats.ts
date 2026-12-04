@@ -883,6 +883,12 @@ function unwoundSeatProgram(
   // all the same, and announced (census 20660398, FEED_IN_CHAMPIONSHIP_TO_SF 16): v1's, unless the own seat's
   // withdrawal releases that position out of it and writes it last, the rewrite's notice superseded
   if (!opposite.length) return held.some((position) => !released.has(position)) ? undefined : [...ops, ...cascade];
+  // a final whose winner crossed a WINNER link (DOUBLE_ELIMINATION's Backdraw final into the Main final): positions are
+  // numbered per structure, so the position the BYE sent on is not the number its participant holds there, and the
+  // release across the link follows the participant (v1's `releaseLinkedWinnerAdvancement`). Read here by number, the
+  // Main final lost whichever position shared the Backdraw one's number, as the Main final stood before this call's
+  // other releases (found by randomized testing: `aBackdrawByeTakenBackReleasesItsFinalist`)
+  if (next && next.structureId !== byeMatchUp.structureId) return undefined;
   if (opposite.length > 1 || !next || !held.includes(opposite[0])) return undefined;
   if (sentOn) return [...ops, ...carrierHomeOps(sentOn, drawPosition), ...cascade];
   const beyond = withdrawnByeNextOps(next, held, opposite[0], drawPosition, withdrawn, relayed ? relay : undefined);
