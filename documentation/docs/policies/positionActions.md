@@ -600,7 +600,7 @@ offered as in any other draw.
 **BYE** is not offered at a seat whose opponent is already a BYE when that matchUp sends its winner across a `WINNER`
 link to another structure, such as Qualifier 1 and the Eliminator of a [Page Playoff](../concepts/draw-types/page-playoff.mdx).
 A matchUp of two BYEs has nobody to send across the link, so the seat it owes in the target structure would never be
-filled. A direct `assignDrawPositionBye` call is answered as before.
+filled. A direct `assignDrawPositionBye` call there is refused with `CONTRADICTORY_POSITION_ACTION`.
 
 ### A BYE at a Reserved Seat
 
