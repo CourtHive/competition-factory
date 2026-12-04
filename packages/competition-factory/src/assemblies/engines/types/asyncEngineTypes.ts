@@ -187,6 +187,8 @@ export interface AsyncEngineSetup
   /** @deprecated Use `tools.formats.validateTieFormat`. Returns `METHOD_REMOVED`. */
   validateTieFormat(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
+  mintCollectionIds(...removed: unknown[]): MethodRemovedResult;
+  /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
   remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
   /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
   validateCollectionDefinition(...removed: unknown[]): MethodRemovedResult;

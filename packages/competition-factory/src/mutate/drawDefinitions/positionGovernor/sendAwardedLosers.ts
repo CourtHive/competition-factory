@@ -29,6 +29,13 @@ type Seating = {
  * (`directAwardedLosers`, the forward settle's own question about a decided matchUp's loser). A draw holding no waiting
  * exit, or no links, is placed exactly as before.
  */
+/** whether any matchUp of the draw, linked or not, holds an exit recorded before its opponent arrived */
+export function holdsWaitingExit(drawDefinition?: DrawDefinition): boolean {
+  if (!drawDefinition) return false;
+  const matchUps = getAllDrawMatchUps({ drawDefinition }).matchUps ?? [];
+  return matchUps.some((matchUp) => isExit(matchUp.matchUpStatus) && !matchUp.winningSide);
+}
+
 export function waitingExitIds(drawDefinition?: DrawDefinition): Set<string> {
   if (!drawDefinition?.links?.length) return new Set();
   const matchUps = getAllDrawMatchUps({ drawDefinition }).matchUps ?? [];

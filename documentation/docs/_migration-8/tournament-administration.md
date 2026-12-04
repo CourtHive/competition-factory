@@ -32,6 +32,7 @@
 
 - Remove `removeOrphanedTieFormats` calls. [#6774](https://github.com/CourtHive/competition-factory/pull/6774)
 - Rely on collection creation or tie-format validation for checks previously run through `validateCollectionDefinition`. [#6741](https://github.com/CourtHive/competition-factory/pull/6741)
+- Replace `mintCollectionIds` by setting `collectionId` on each collection yourself, for example from `tools.UUIDS(count)`; an engine call returns `ERR_METHOD_REMOVED`. `generateDrawDefinition` and `addEvent` still mint the ids of a published fixture. [#6903](https://github.com/CourtHive/competition-factory/pull/6903)
 
 <!-- part: tournamentGovernor -->
 

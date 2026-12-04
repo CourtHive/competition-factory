@@ -1,14 +1,11 @@
 import { getBand, getScoreComponents, pctSpread } from '@Query/matchUp/scoreComponents';
+import { resolveCompetitiveBands } from '@Query/matchUp/resolveCompetitiveBands';
 import { validMatchUps } from '@Validators/validMatchUp';
-import { findPolicy } from '@Acquire/findPolicy';
 
-// constants and fixtures
-import POLICY_COMPETITIVE_BANDS_DEFAULT from '@Fixtures/policies/POLICY_COMPETITIVE_BANDS_DEFAULT';
+// constants and types
 import { COMPETITIVE, DECISIVE, RETIRED, ROUTINE, WALKOVER } from '@Constants/statsConstants';
 import { DEFAULTED, WALKOVER as WALKOVER_STATUS } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_COMPETITIVE_BANDS } from '@Constants/policyConstants';
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
-import type { CompetitiveBandsPolicy } from '@Types/policyShapes';
 import type { Tournament } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ResultType } from '@Types/factoryTypes';
@@ -27,19 +24,10 @@ export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: G
 } {
   if (!validMatchUps(matchUps)) return { error: MISSING_MATCHUPS };
 
-  const policy =
-    !profileBands &&
-    findPolicy({
-      policyType: POLICY_TYPE_COMPETITIVE_BANDS,
-      tournamentRecord,
-    }).policy;
-
-  const bandProfiles =
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- falsy profileBands fall back to the next source too
-    profileBands ||
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
-    (policy as CompetitiveBandsPolicy | undefined)?.profileBands || // false reads as no policy
-    POLICY_COMPETITIVE_BANDS_DEFAULT[POLICY_TYPE_COMPETITIVE_BANDS].profileBands;
+  // each matchUp is banded by the policy that applies where it sits (draw > event > tournament)
+  const bandsFor = (matchUp: HydratedMatchUp) =>
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- falsy profileBands fall back to the policy bands too
+    profileBands || resolveCompetitiveBands({ tournamentRecord, matchUp });
 
   const relevantMatchUps = matchUps.filter(({ winningSide }) => winningSide);
 
@@ -47,20 +35,17 @@ export function getMatchUpsStats({ profileBands, tournamentRecord, matchUps }: G
     ({ matchUpStatus }) => matchUpStatus === WALKOVER_STATUS || matchUpStatus === DEFAULTED,
   ).length;
 
-  const gamesMap = relevantMatchUps.map(getScoreComponents);
-
-  const categorize = (p, spread) => {
-    const band = getBand(spread, bandProfiles);
-    p[band] += 1;
-    return p;
-  };
-
-  const pctspd: { [key: string]: number } = pctSpread(gamesMap).reduce((p, c) => categorize(p, c), {
+  const pctspd: { [key: string]: number } = {
     [COMPETITIVE]: 0,
     [ROUTINE]: 0,
     [DECISIVE]: 0,
     [WALKOVER]: walkoverCount,
-  });
+  };
+  for (const matchUp of relevantMatchUps) {
+    const spread = pctSpread([getScoreComponents(matchUp)]);
+    if (!spread.length) continue; // no games: counted above as a walkover or default
+    pctspd[getBand(spread, bandsFor(matchUp))] += 1;
+  }
   const total: number = Object.keys(pctspd).reduce((a, k) => (pctspd[k] || 0) + a, 0);
 
   const competitiveBands = Object.keys(pctspd).map((k) => {

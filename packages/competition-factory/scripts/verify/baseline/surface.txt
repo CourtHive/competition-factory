@@ -874,6 +874,7 @@ ReportContext
 ReportDefinition
 ReportParameters
 ReportResult
+ReportWrapperArgs
 RequiredStateProviderMembers
 RequirementItem
 ResizeBlockOptions
@@ -1904,7 +1905,6 @@ mergeIndividualParticipants
 mergeOverlappingAvailability
 mergeParticipants
 migrateTournamentRecord
-mintCollectionIds
 minutesToHhmm
 mocksEngine
 mocksGovernor
@@ -2224,6 +2224,7 @@ snapToGranularity
 sortBlocksByStart
 sortEdges
 sortingConstants
+standings
 stringify
 structureRow
 structureSort
@@ -2303,6 +2304,7 @@ validateSegments
 validateSet
 validateSetScore
 validateStatusTransition
+validateTallyPolicy
 validateTieFormat
 venueConstants
 venueDayKey

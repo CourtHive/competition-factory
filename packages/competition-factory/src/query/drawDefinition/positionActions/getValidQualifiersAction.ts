@@ -127,8 +127,8 @@ function collectEliminationQualifiers({
     const { matchUps } = getAllStructureMatchUps({
       matchUpFilters: {
         roundNumbers: [qualifyingRoundNumber],
+        // not hasWinningSide: a BYE in the qualifying round has no winningSide and still sends its participant on
         isCollectionMatchUp: false,
-        hasWinningSide: true,
       },
       afterRecoveryTimes: false,
       tournamentParticipants,

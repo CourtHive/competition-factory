@@ -103,6 +103,7 @@ export type AsyncEngineDirectMethod =
   | 'mcpValidator'
   | 'mergeAdjacentSegments'
   | 'mergeOverlappingAvailability'
+  | 'mintCollectionIds'
   | 'minutesToHhmm'
   | 'newTournamentRecord'
   | 'off'

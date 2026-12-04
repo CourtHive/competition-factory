@@ -31,13 +31,13 @@ import {
 } from '@Mutate/notifications/drawNotifications';
 
 // types, constants and fixtures
-import { DrawDefinition, Event, MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, MatchUpStatusUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
+import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
-import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
@@ -381,6 +381,39 @@ function applyInProgressStatus({ matchUpStatus, matchUp }) {
   ) {
     matchUp.matchUpStatus = IN_PROGRESS;
   }
+}
+
+/**
+ * A DUAL THAT KEEPS ITS DECISION IS STILL TALLIED. A line written under a dual decided by its own exit or call
+ * (`dualKeepsOwnDecision`) leaves the dual as it stands, so the dual's own write, and the tally that follows it, never
+ * ran: a changed or cleared line left its round robin or ad hoc tally as it was (found by randomized testing)
+ */
+type RetallyDualArgs = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  structure?: Structure;
+  matchUp: MatchUp;
+  event?: Event;
+};
+export function retallyDual({
+  tournamentRecord,
+  drawDefinition,
+  matchUp,
+  structure,
+  event,
+}: RetallyDualArgs): ResultType {
+  const result = updateTallyIfNeeded({
+    matchUpId: matchUp.matchUpId,
+    matchUpFormat: undefined,
+    isDualMatchUp: true,
+    tournamentRecord,
+    drawDefinition,
+    structure,
+    matchUp,
+    event,
+  });
+  if (result && 'error' in result && result.error) return { error: result.error };
+  return { ...SUCCESS };
 }
 
 function updateTallyIfNeeded({
