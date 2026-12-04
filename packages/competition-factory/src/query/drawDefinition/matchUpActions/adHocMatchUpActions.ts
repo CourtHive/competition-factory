@@ -1,6 +1,7 @@
 import { buildIndividualIdsMap } from '@Query/participants/individualParticipantIds';
 import { getEventAlternateParticipantIds } from './getEventAlternateParticipantids';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { sideRemovalRefusal } from '@Query/matchUp/sideRemovalRefusal';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getParticipantId } from '@Functions/global/extractors';
@@ -160,7 +161,7 @@ export function adHocMatchUpActions({
     });
   }
 
-  if (!checkScoreHasValue(matchUp) && sideNumber && sideParticipantId) {
+  if (sideNumber && !sideRemovalRefusal(matchUp, sideNumber)) {
     validActions.push({
       payload: { drawId, matchUpId, structureId, sideNumber },
       method: REMOVE_SIDE_METHOD,
