@@ -63,9 +63,9 @@ function throughContainer(requested: RemoveDrawPositionAssignmentArgs): RemoveDr
 }
 
 export function removeDrawPositionAssignment(
-  requested: RemoveDrawPositionAssignmentArgs,
+  args: RemoveDrawPositionAssignmentArgs,
 ): ResultType & { participantId?: string } {
-  const params = throughContainer(requested);
+  const params = throughContainer(args);
   // a seat a matchUp not yet decided still owes is not given a BYE where its arrival would then be refused
   const { drawDefinition, structureId, drawPosition, replaceWithBye } = params;
   // a consolation or playoff participant who arrived from a result that stands is not removed until it is cleared;
