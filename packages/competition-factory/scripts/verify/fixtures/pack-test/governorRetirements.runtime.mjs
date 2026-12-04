@@ -97,17 +97,11 @@ const sections = {
     mutate: [],
   },
   entriesGovernor: {
-    query: [
-      'getEffectiveRegistrationProfile',
-      'getEntryFeeRange',
-      'getEventEntryFees',
-      'isIndeterminateFee',
-      'resolveEntryFee',
-    ],
+    query: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'],
     mutate: [],
   },
   eventGovernor: {
-    query: ['getEligibleEvents', 'getEventCompleteness'],
+    query: ['getEventCompleteness'],
     mutate: ['removeScaleValues', 'validateCategory'],
   },
 };

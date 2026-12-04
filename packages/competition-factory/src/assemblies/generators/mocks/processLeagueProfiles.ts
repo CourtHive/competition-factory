@@ -83,7 +83,17 @@ export function processLeagueProfiles(params): ResultType | void {
 
     for (const index of teamsRange) {
       const teamName = teamProfiles?.[index]?.teamName ?? `Team ${index + 1}`;
-      const teamId = teamProfiles?.[index]?.teamId || uuids?.pop() || UUID(undefined, random);
+      // generated before the team's individuals, so a profile without an idPrefix draws the same uuid as before
+      const participantType = TEAM;
+      const teamParticipantId =
+        teamProfiles?.[index]?.teamId ||
+        genParticipantId({
+          participantType,
+          idPrefix,
+          random,
+          index,
+          uuids,
+        });
 
       const consideredDate = leagueProfile.startDate ?? params.startDate;
       // a team-only league enumerates no individuals: the competition is between TEAMs and the
@@ -106,16 +116,6 @@ export function processLeagueProfiles(params): ResultType | void {
 
       const individualParticipantIds = participants.map((participant) => participant.participantId);
 
-      const participantType = TEAM;
-      const teamParticipantId =
-        teamId ??
-        genParticipantId({
-          participantType,
-          idPrefix,
-          random,
-          index,
-          uuids,
-        });
       entries.push({ participantId: teamParticipantId, entryStatus: DIRECT_ACCEPTANCE, entryStage: MAIN });
 
       const homeVenueIds = teamProfiles?.[index]?.venueIds ?? [];

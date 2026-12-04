@@ -54,7 +54,7 @@ interface LeagueProfile {
   participantsProfile?: object; // Passed to generateParticipants
 
   // IDs
-  idPrefix?: string; // Prefix for generated participant IDs
+  idPrefix?: string; // TEAM participantIds become `${idPrefix}-T-${index}` (a teamProfile teamId wins)
 }
 ```
 

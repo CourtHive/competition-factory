@@ -27,16 +27,13 @@ const registry = new Map<string, SuggestionFactory>([
   [
     'ERR_MISSING_TOURNAMENT',
     () => [
-      'Call tournamentEngine.setState({ tournamentRecord }) before this method.',
-      'Or pass `tournamentRecord` directly in the method params.',
+      'Load the record first: engine.setState(tournamentRecord).',
+      'With several records loaded, pass `tournamentId` or call engine.setTournamentId(tournamentId).',
     ],
   ],
   [
     'ERR_MISSING_TOURNAMENTS',
-    () => [
-      'Call tournamentEngine.setState({ tournamentRecords }) before this method.',
-      'Or pass `tournamentRecords` directly in the method params.',
-    ],
+    () => ['Load the records first: engine.setState(tournamentRecords), an array or an object keyed by tournamentId.'],
   ],
   [
     'ERR_MISSING_DRAWDEF',
@@ -47,7 +44,7 @@ const registry = new Map<string, SuggestionFactory>([
   ],
   [
     'ERR_MISSING_EVENT_ID',
-    () => ['Pass `eventId` in the method params.', 'Or pass `event` directly (the resolved Event object).'],
+    () => ['Pass `eventId` in the method params; the engine resolves the event from the loaded record.'],
   ],
   [
     'ERR_MISSING_VALUE',
