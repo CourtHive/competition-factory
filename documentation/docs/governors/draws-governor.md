@@ -208,6 +208,19 @@ does not fail or roll back. Assigning the participant to a **different** positio
 returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`; moving a placed participant
 requires clearing the source (or a swap) first.
 
+**A participant the tournament does not have, or has not entered, is refused.** A `participantId` that is not one of the
+tournament's participants, whether it was never added or was deleted, returns `PARTICIPANT_NOT_FOUND`, and nothing
+is written or announced. A tournament participant with no entry in the draw's event or in the draw returns
+`PARTICIPANT_ENTRY_NOT_FOUND`, also writing nothing (`positionActions` never offers that placement). One entered in
+the event but not yet in the draw is placed. The same holds for `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments`. A participant
+already seated in the structure (re-asserted at its own drawPosition, or moved by a swap) is not asked again.
+
+**A round robin group's `structureId` places through its container.** Passing the `structureId` of one of a
+ROUND_ROBIN's groups places the seat exactly as the container's `structureId` does, as `positionActions` does. A
+drawPosition that is not one of that group's seats returns `INVALID_DRAW_POSITION`, and a participant already seated
+in any group returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. A refusal writes nothing.
+
 ---
 
 ## assignDrawPositionBye

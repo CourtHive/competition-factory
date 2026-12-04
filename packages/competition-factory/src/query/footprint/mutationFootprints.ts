@@ -107,7 +107,9 @@ export const mutationFootprints: Record<string, FootprintRule> = {
   applyLineUps: lineUpsRule,
 
   // positions
-  assignDrawPosition: drawScoped(),
+  // a participant placed must be one of the tournament's, asked of every participant: one not yet in the draw is not
+  // among the participants the draw references
+  assignDrawPosition: (params, context) => drawScoped(params?.participantId ? ['participants'] : [])(params, context),
   assignDrawPositionBye: drawScoped(),
   removeDrawPositionAssignment: removeAssignmentRule,
 

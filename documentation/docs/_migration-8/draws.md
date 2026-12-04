@@ -55,6 +55,10 @@
 
 - Handle `INVALID_DRAW_POSITION` from `assignDrawPositionBye`, and from `assignDrawPosition` with `bye: true`, for a drawPosition the structure does not have (including `0`); 8.0.0 writes nothing where 7.x added a stray assignment. A drawPosition one of the structure's matchUps lists still takes a BYE. [#6811](https://github.com/CourtHive/competition-factory/pull/6811)
 
+### Placing a participant who is not in the tournament or not entered
+
+- Handle refusals from `assignDrawPosition` that 7.x did not make. It returns `PARTICIPANT_ENTRY_NOT_FOUND` for a participant entered in neither the event nor the draw, and `PARTICIPANT_NOT_FOUND` for a participantId the tournament does not have, including a deleted one. `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments` refuse the same way. 8.0.0 writes nothing where 7.x seated the participant. Add the participant to the tournament and enter it before placing it. A storage layer that loads `getMutationFootprint` for `assignDrawPosition` with a `participantId` now also loads the participants. [#6841](https://github.com/CourtHive/competition-factory/pull/6841)
+
 <!-- part: records -->
 
 ### Records written before 8.0.0

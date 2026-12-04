@@ -1499,8 +1499,11 @@ export function assignDrawPosition({
     }));
   }
 
-  // both present: refused above otherwise
-  const structure = findStructure({ drawDefinition, structureId }).structure as Structure;
+  // both present: refused above otherwise. A round robin group's seat is placed through its container: its seat is
+  // one of the container's, and only the container's path updates the groups' matchUps (`placementStructureId`)
+  const found = findStructure({ drawDefinition, structureId });
+  const structure = (found.containingStructure ?? found.structure) as Structure;
+  const placedStructureId = structure.structureId;
   const positionAssignments: PositionAssignment[] =
     structureAssignedDrawPositions({ structure }).positionAssignments ?? [];
   // a seat its matchUps list but the record stored no assignment for gets one (refused above if it is no seat at all)
@@ -1518,11 +1521,11 @@ export function assignDrawPosition({
 
   if (containsBye) {
     const result = clearDrawPosition({
+      structureId: placedStructureId,
       inContextDrawMatchUps,
       tournamentRecord,
       drawDefinition,
       drawPosition,
-      structureId,
       matchUpsMap,
       event,
     }) as { error?: ErrorType };
@@ -1531,8 +1534,8 @@ export function assignDrawPosition({
 
   if (containsParticipant && positionAssignment.participantId !== participantId) {
     const { activeDrawPositions } = getStructureDrawPositionProfiles({
+      structureId: placedStructureId,
       drawDefinition,
-      structureId,
     });
     const drawPositionIsActive = activeDrawPositions.includes(drawPosition);
     if (drawPositionIsActive) {
@@ -1558,8 +1561,8 @@ export function assignDrawPosition({
     tournamentRecord,
     drawDefinition,
     seedingProfile,
+    structureId: placedStructureId,
     participantId,
-    structureId,
     structure,
     event,
   });
