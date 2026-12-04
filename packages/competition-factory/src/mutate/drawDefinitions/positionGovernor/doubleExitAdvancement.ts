@@ -87,7 +87,7 @@ import type {
  *
  * A matchUp won over a produced exit has nobody to lose, so its loser seat in the connected structure becomes a BYE
  * nobody can fill (`propagateUnfillableLoserBye`). When it then becomes a double exit, its loser target receives a
- * produced exit under the policy off, so that BYE is taken back here before the exit is produced (census S6 Class B
+ * produced exit under the policy off, so that BYE is taken back here before the exit is produced (census
  * 20694910, COMPASS 32/30 policy-off: `East|1|11` re-scored as a walkover converged `West|1|6`, and `South|1|3` kept its
  * BYE on dp 6). This used to take back only a BYE the matchUp alone claimed, and a seat that already held a BYE was
  * otherwise settled, so the same double exit left a BYE or a produced exit there depending on the order the results
@@ -508,7 +508,7 @@ function handleLoserMatchUp({
    * for a double exit entered, `serveConvergedLoserLink` for one converged), so what stays is
    * a BYE the draw placed at generation, or one a fed-in seat takes whatever the policy.
    *
-   * Before that a propagated BYE was settled here too: two opposed debate agents had concluded it stays (census S6 Class B
+   * Before that a propagated BYE was settled here too: two opposed debate agents had concluded it stays (census
    * 20694910, COMPASS 32/30 policy-off: `South|1|2` dp 3), and the same double exit then left a BYE or the produced exit
    * on its seat depending on the order the results were entered (COMPASS 8/8 20853116, `South|1|1`).
    *
@@ -788,7 +788,7 @@ function handleEmptyExitLoser(
     if (onward?.error) return onward;
 
     // ...and under the policy off its loser seat shows the exit it produced, not a BYE placed there while it was a single
-    // exit (census S8 COMPASS 8/8 20853116: `South|1|1` kept `West|1|1`'s BYE when its two
+    // exit (census COMPASS 8/8 20853116: `South|1|1` kept `West|1|1`'s BYE when its two
     // produced exits converged, where the re-scored order left the produced walkover)
     if (!propagatesByeOnDoubleExit(params.appliedPolicies)) {
       const converged = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps?.find(
@@ -1138,11 +1138,11 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
   // re-scored from a played win to a DOUBLE_DEFAULT produced a DEFAULTED onto its old loser's seat in
   // `Consolation|1|2`, opposite `Main|1|3`'s walkover loser carrying their WALKOVER, and awarded it to that loser.
   // The occupant's side as derived above, not only as a caller passed it: a double exit producing straight into its
-  // winner target passes none, and the carrier there was awarded the exit (census F2, DOUBLE_ELIMINATION 8/7,
+  // winner target passes none, and the carrier there was awarded the exit (census DOUBLE_ELIMINATION 8/7,
   // 20522496: Julian carried `Main|1|2`'s walkover into `Backdraw|3|1`, `Backdraw|2|1`'s double walkover then produced
   // onto the other side, and Julian went on; a later correction was refused placing the real winner after him).
   // Whatever kind of exit the target holds: a double exit left standing from an earlier pass, whose produced side this
-  // exit now replaces, is an exit too, and its occupant still carries theirs (census S8 on arm, OLYMPIC 32/30,
+  // exit now replaces, is an exit too, and its occupant still carries theirs (census, `allowChangePropagation` on, OLYMPIC 32/30,
   // 20625776: `West|3|1` still read DOUBLE_WALKOVER when `West|2|2` converged again, and its carrier was awarded).
   const currentReceipts = currentSideReceipts(noContextTargetMatchUp, targetMatchUp, drawDefinition);
   const occupantCarriesExit =
@@ -1249,7 +1249,7 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
   // A BYE ORIGIN WAITS FOR ITS FEEDER TO DELIVER. A paired feeder reading `BYE` beside a seat nobody has reached yet
   // has delivered nothing: whoever reaches that seat advances through the BYE, so the side it feeds is not decided.
   // "A side that has not been decided has no origin" (exit-propagation.md). Read as decided, the side recorded
-  // `{ BYE }` only when the BYE was placed before this exit, never when it came after (census A1 case 26,
+  // `{ BYE }` only when the BYE was placed before this exit, never when it came after (census
   // FIRST_MATCH_LOSER_CONSOLATION 8/7, `propagateExitStatus: false`, seed 20498521: `Consolation|3|1` side 2 in 8 of
   // 12 entry orders).
   // The same pending-not-dead reading `opponentFeederCanDeliver` makes of a BYE feeder.
@@ -1649,7 +1649,7 @@ function advanceFromTarget({
      * This hop wrote the convergence and may have released positions on the way (`withdrawOwnAdvancement` follows a
      * released position across its winner link), so the in-context view in `params` and the targets read from it
      * describe the draw before both. Carried into the recursion, the produced exit's winner was read off a seat
-     * that had moved: DOUBLE_ELIMINATION 8/6 under `doubleExitPropagateBye: false` (census F2 fixture, 20506968),
+     * that had moved: DOUBLE_ELIMINATION 8/6 under `doubleExitPropagateBye: false` (census fixture, 20506968),
      * `Main|1|3` re-scored as a walkover made `Backdraw|3|1` and then `Backdraw|4|1` double walkovers; the Backdraw
      * finalist was taken back out of `Main|4|1`, leaving the Main winner alone on side 2, and the produced WALKOVER
      * there was awarded to side 1, the seat the stale view still showed them in. The final read WALKOVER won by
@@ -1966,7 +1966,7 @@ function exitTravelsToEmptyTarget({
  * side. Read as an exit meeting a standing one, the matchUp was advanced FROM as though decided: a WALKOVER nobody
  * won was sent on into the next round, which became an exit stamped with an arrival from a matchUp nobody had won,
  * and the participant who later did win it arrived into a TO_BE_PLAYED matchUp still carrying that origin.
- * Census S8 21030358 (DOUBLE_ELIMINATION 16/11): `Backdraw|3|1` re-settled when `Main|2|2`'s double walkover was
+ * Census 21030358 (DOUBLE_ELIMINATION 16/11): `Backdraw|3|1` re-settled when `Main|2|2`'s double walkover was
  * corrected to a default, and `Backdraw|5|1`'s pending walkover was sent on into the backdraw final.
  */
 function advanceFromStandingExit({
@@ -2003,7 +2003,7 @@ function advanceFromStandingExit({
 
   // A PENDING EXIT OPPOSITE THE ARRIVAL, in a matchUp nobody has reached, meets the exit carried in: the matchUp converges,
   // as it does when the pending exit is the one to arrive second. Advanced from as though it were the double exit, it
-  // recorded nothing (census A1 wave 4, COMPASS 32/29 21129718: `aCarryPastAByeMeetsAPendingExit`).
+  // recorded nothing (census COMPASS 32/29 21129718: `aCarryPastAByeMeetsAPendingExit`).
   if (arrivalSideNumber && !noContextNextWinnerMatchUp.drawPositions?.filter(Boolean).length) {
     const converged = convergeWithStandingExit({
       feeder: targetMatchUp,
@@ -2184,7 +2184,7 @@ function advanceByeAdvancedDrawPosition({
     // ...OR THE PARTICIPANT STANDING OPPOSITE IS A CARRIER. Somebody who arrived carrying an exit of their own (the matchUp
     // waited, pending, for the seat awaiting them) has not won anything here; the exit arriving now meets theirs, and
     // the two converge (RULE 4) exactly as on an empty seat. Read as an ordinary participant they were awarded the
-    // produced exit and advanced: census F2, DOUBLE_ELIMINATION 16/14 (20460396), Cimorene carried `Main|1|2`'s walkover
+    // produced exit and advanced: census DOUBLE_ELIMINATION 16/14 (20460396), Cimorene carried `Main|1|2`'s walkover
     // into `Backdraw|3|2`, `Backdraw|1|3`'s double walkover then arrived past a BYE, she went on into `4|2`, and a later
     // correction was refused seating the real winner there after the draw had been written.
     const opponentCarriesExit = occupantOppositeCarriesExit({
@@ -2478,7 +2478,7 @@ function opponentFeederCanDeliver({ inContextDrawMatchUps, nextWinnerMatchUp, so
     if (feeder.matchUpStatus === BYE) return !!feeder.sides?.some((side) => side && !side.participantId && !side.bye);
     // An exit already awarded to a seat nobody has reached yet delivers whoever reaches it. Read as finished, a held
     // exit opposite it was never sent on, and the matchUp they both feed read TO_BE_PLAYED only when the exit came last
-    // (census run 17 Class A, COMPASS and OLYMPIC 32 policy off: 20630712 `Southeast|1|2` won by `South|1|4`'s loser).
+    // (census run 17, COMPASS and OLYMPIC 32 policy off: 20630712 `Southeast|1|2` won by `South|1|4`'s loser).
     if (awardsASeatAwaitingArrival(feeder)) return true;
     if (pendingExitAwaitsArrival(feeder)) return true;
     return !isAnyExit(feeder.matchUpStatus);
@@ -2516,7 +2516,7 @@ function deliveredStatus({
  * awarded to a seat awaiting its arrival, it has sent nobody on: whoever reaches that seat wins it, and until then the
  * side it feeds has no origin ("a side that has not been decided has no origin", exit-propagation.md). Recorded, the
  * side kept an arrival entry naming an undecided source, and only in the orders where the seat was still empty as the
- * exit opposite arrived (census A1 residue F3b, COMPASS 32/31 policy-off 20551581: `South|2|2` side 1 from
+ * exit opposite arrived (census COMPASS 32/31 policy-off 20551581: `South|2|2` side 1 from
  * `South|1|3`'s DEFAULTED, pending in the census order and awarded to its empty dp 6 round by round;
  * `anExitThatDeliveredNobodyIsNoOrigin`).
  */
@@ -2725,7 +2725,7 @@ function carryExitOnward({
       // all read off the draw as the release left it. With both positions present the side was read from that BYE's
       // seat (`draw-positions.md` rule 3: side 1 is the lower drawPosition); with it released, the position that
       // stays reads its own side and what it carries moves with it. Read before the release, the arrival took the side
-      // the staying position now holds, and two exits meeting there were read as one (census F2 SETTLE-B,
+      // the staying position now holds, and two exits meeting there were read as one (census
       // FIRST_MATCH_LOSER_CONSOLATION 16 policy-off: `Consolation|3|1` held `[2, 6]`, the BYE dp2 on side 1); and an
       // opponent read from the stale sides was the BYE, so a participant standing there was never awarded the exit
       // (stall census 20147549, FEED_IN_CHAMPIONSHIP 16/11, `Consolation|5|1`).
@@ -2785,7 +2785,7 @@ function carryExitOnward({
    * it was empty. Its exit is coming to that seat (the BYE stays; the exit travels), so this one lands PENDING and the
    * two meet when it arrives (RULE 4; `opponentFeederHoldsAnExit`, `twoHeldExitsMeet`). Read as a BYE, this exit was
    * carried straight through and on into the next round, taking its seat with it, and the other exit found the
-   * matchUp already passed and stayed held: census F2 SETTLE-B, FIRST_MATCH_LOSER_CONSOLATION 16 under
+   * matchUp already passed and stayed held: census FIRST_MATCH_LOSER_CONSOLATION 16 under
    * `doubleExitPropagateBye: false` (20515211, 20496326), `Consolation|3|1`.
    */
   const awaitsHeldExit = opponentFeederHoldsAnExit({
@@ -3176,7 +3176,7 @@ function serveConvergedLoserLink({
   /**
    * The converged matchUp's FIRST carrier, sent on as its loser when their exit alone decided it (RULE 2), no longer
    * loses anything: a double exit has no loser. Released, so the seat is served as forward play serves it — the order
-   * the two exits were recorded in does not change the draw (census run-17 baseline F3, COMPASS 16/13 seed 20632071,
+   * the two exits were recorded in does not change the draw (census run-17 baseline, COMPASS 16/13 seed 20632071,
    * policy off: `East|1|2`'s walkover then `East|1|4`'s double walkover left d4e82f in `Southwest|1|1`, where the other
    * order leaves the convergence's produced exit).
    */
@@ -3324,7 +3324,7 @@ function releaseCarrier({
  * The carrier went on from its seat only AS a carrier: past a BYE, or out of a matchUp its exit decided, into matchUps
  * where nothing was played and every decision is one a carried exit made. Nobody won anything there, so the release
  * takes the whole carry back with it, as the position clear would, without the clear's refusal of a position that an
- * exit's award made active (census A1 wave 5, COMPASS 32/27 21155795 and 32/30 21063079: `West|2|4` converged after its
+ * exit's award made active (census COMPASS 32/27 21155795 and 32/30 21063079: `West|2|4` converged after its
  * carrier had gone past `Southwest|1|2`'s BYE and been awarded `Southwest|2|1` by its opponent's carried default, and
  * the call was refused ERR_ACTIVE_DRAW_POSITION after the draw had moved; `aCarrierPastAByeIsReleasedWhenItsExitConverges`).
  */
@@ -3657,7 +3657,7 @@ function produceConvergence({
   });
   if (result?.error) return result;
   // ...and serves its loser link as a convergence does: an arrival that converged a single exit awarded to its seat
-  // had already sent the first carrier on as that exit's loser, and a double exit has no loser (census A1 wave 3 G5,
+  // had already sent the first carrier on as that exit's loser, and a double exit has no loser (census
   // COMPASS 16/16 20672521: `West|2|1`'s first carrier stayed in `Southwest|1|1` when the second came through a BYE;
   // `aByeRecordsNoArrivalByResult`)
   const served = serveConvergedLoserLink({
@@ -4251,7 +4251,7 @@ function getHeldExit({
   const opponentSide = target.sides?.find((side) => side.sideNumber === 3 - arrivalSideNumber);
   // an entry on a side that is itself a BYE is no exit waiting there: its carrier went home when the BYE took the seat
   const exitSideIsBye = !!matchUp.sides?.find((side) => side.sideNumber === exitSideNumber)?.bye;
-  // A PARTICIPANT'S OWN CARRY on that side is no held exit at all (F2, 2026-10-17). A BYE matchUp records the carry of
+  // A PARTICIPANT'S OWN CARRY on that side is no held exit at all (2026-10-17). A BYE matchUp records the carry of
   // a carrier who passed it (RULE 1, `recordCarryBesideBye`), and the entry stays when a correction makes the carrier's
   // origin a double exit and gives their seat to a BYE. It names nobody now. Sent on, it met the produced exit that
   // double exit sent to the next matchUp and made that BYE matchUp a double walkover (census s14, COMPASS 32/27 seed
