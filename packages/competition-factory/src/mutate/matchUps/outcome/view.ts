@@ -313,7 +313,7 @@ function carriesExitFrom(matchUp?: HydratedMatchUp, sourceMatchUpId?: string): b
 }
 
 /**
- * S6 tail: the loser's matchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to the
+ * the loser's matchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to the
  * side opposite the carrier (somebody, or nobody yet), this matchUp's entry its only provenance, no loser link out of it
  * (the carrier carried nothing further), and nothing played on from it (the next matchUp, where the awardee may stand,
  * to be played with no result). v1's `relabelsTheCarry` rewrites it in place and the same exit entered again leaves it;
@@ -450,7 +450,7 @@ function byePassage(
  * the seat it feeds and the matchUp holding it. Only for a call that may carry. Past a BYE opposite the seat (RULE 1) the
  * walk goes on from the matchUp beyond it (`throughBye`). It stops where nothing is linked on, at a BYE it cannot pass,
  * and at v1's bound (`SETTLE_PASS_LIMITS.exitLevels`), where it
- * says so: v1 refuses there (`SETTLE_BOUND_REACHED`), and v2 abstains (F9).
+ * says so: v1 refuses there (`SETTLE_BOUND_REACHED`), and v2 abstains.
  */
 function carryLevels(
   draw: DrawContext,
@@ -2116,7 +2116,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
-      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is S2's `setEdges`
+      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is v2's `setEdges`
       storesEdges: !goesTo,
       isAdHoc: !!isAdHoc({ structure }),
       perMatchUpCompetition:
@@ -2282,7 +2282,7 @@ function projectedDualStatus({
 }
 
 /**
- * S7: a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
+ * a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
  * where they change the stored ones
  */
 function dualCallSides({

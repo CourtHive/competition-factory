@@ -29,7 +29,7 @@ import {
  * status, winner, score, format, `scoredTime`. It is what every route funnels into
  * `applyScoreAndStatus` with, resolved from the spec's rules, so the differential can ask the
  * matchUp after v1 ran whether v1 wrote the same thing. What a route does to OTHER matchUps
- * (direction, exit propagation, the double-exit cascade) is S2c and is not planned here.
+ * (direction, exit propagation, the double-exit cascade) is planned elsewhere, not here.
  *
  * `undefined` means the route refused (§ 3's `unrecognized`, `notDirecting`, `fallthrough`): that
  * refusal is raised at the apply, and the differential records it as deferred.

@@ -354,7 +354,7 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
  * The refusals v1's two writers raise after the dispatch, before their first write (both were apply-stage codes,
  * deferred, until then). `removeDirectedParticipants` refuses a score without a winner, or a winner's removal, on a
  * matchUp (a line's dual) holding no drawPositions and not ad hoc: row 24's removal clause, which v1 asks before the
- * dual's writes since S7 (`removesDirected`). `attemptToSetMatchUpStatus`
+ * dual's writes (`removesDirected`). `attemptToSetMatchUpStatus`
  * refuses the routes § 3 names `refused`: a BYE on a matchUp none of whose drawPositions holds a bye assignment
  * (`attemptToSetMatchUpStatusBYE`, row 28), and the fallthrough no route accepts (an exit named with no winner, row 6).
  * § 3's `unrecognized` and `not directing` rows are not reached: every status row 6 lets through is directing or

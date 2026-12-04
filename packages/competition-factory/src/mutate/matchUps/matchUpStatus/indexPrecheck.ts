@@ -13,7 +13,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
  * `settleUnlessIdle` runs the pass unless the index says it is IDLE: the index answers and the pass's own detector
  * finds no work there. Idle, it returns `idle`, what the pass returns when its first hydration finds nothing. The index
  * is built with what the pass hydrates with: the draw alone, no tournament or event (so no participant record either,
- * as there). A TEAM draw is indexed too since S7 (`team`: a dual and its lines, built through it as hydration builds
+ * as there). A TEAM draw is indexed too (`team`: a dual and its lines, built through it as hydration builds
  * them).
  */
 const hasWork = (found: unknown) => (Array.isArray(found) ? found.length > 0 : !!found);

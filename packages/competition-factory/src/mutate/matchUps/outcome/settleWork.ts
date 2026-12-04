@@ -26,15 +26,15 @@ import type { WorkingView } from './overlay';
 import type { OutcomeOp } from './ops';
 
 /**
- * THE SETTLE PASSES' HAS-WORK PREDICATES (executor plan § 6 S2: mirror v1's passes, each skipped
+ * THE SETTLE PASSES' HAS-WORK PREDICATES (executor plan § 6: mirror v1's passes, each skipped
  * when it has no work). Asked of the working view, the draw as the plan's ops leave it, after v1's write and before its
- * settle passes would run. In S2, v2 owns a call only if every predicate is false.
+ * settle passes would run. v2 owns a call only if every predicate is false.
  *
  * A predicate is one of two kinds:
  *  - EXACT: the pass's own detector, exported from the pass and run on the working view, so the two cannot drift;
  *  - SCOPE: where the pass decides inside the writer that acts (`propagateConsolationBye`, the double-exit settles,
  *    the decider), the call's ops say whether it is in the pass's reach. True whenever it could have work.
- * A false true only makes S2 abstain; a false false is a miss, and the census tallies both per pass against v1's
+ * A false true only makes v2 abstain; a false false is a miss, and the census tallies both per pass against v1's
  * per-pass write reports (`settleTelemetry`).
  *
  * The site names are `setMatchUpStatus`'s `observePass` sites.

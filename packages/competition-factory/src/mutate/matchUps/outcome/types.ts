@@ -50,9 +50,9 @@ export type OutcomeRequest = {
   matchUpFormat?: string;
   flags: OutcomeFlags;
   /**
-   * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone (S7,
-   * `scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes (S7,
-   * `notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
+   * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone
+   * (`scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes
+   * (`notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
    * fixture `{ testing: true }` that `addNotes` also writes, which v2 does not plan (deferred, `notesReason`)
    */
   carries?: { schedule?: MatchUpScheduleRequest; notes?: string | { testing?: boolean } };
@@ -286,7 +286,7 @@ export type OutcomeView = {
     onwardLoserSeat?: WinnerLoserSeat & { levels?: { levels: CarryLevel[]; bounded: boolean } };
     /**
      * a double exit's call whose loser seat lands on a pending exit (1b): the loser seat of the matchUp the convergence
-     * there produces into, which takes a BYE (F3), and the levels a BYE there goes on to
+     * there produces into, which takes a BYE, and the levels a BYE there goes on to
      */
     convergedLoserSeat?: WinnerLoserSeat & { levels?: { levels: CarryLevel[]; bounded: boolean } };
     /**
@@ -342,7 +342,7 @@ export type OutcomeView = {
      * recorded below it. A carried exit arriving there is carried past it, as past a BYE, rather than converging.
      */
     loserMatchUpDecidedForArrival: boolean;
-    /** a side of the loserMatchUp carries THIS matchUp's exit in: a relabel to a played result withdraws it (F2) */
+    /** a side of the loserMatchUp carries THIS matchUp's exit in: a relabel to a played result withdraws it */
     loserMatchUpCarriesSourceExit: boolean;
     /**
      * the loserMatchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to
@@ -528,14 +528,14 @@ export type WithdrawnCarry = { matchUpStatus: MatchUpStatusUnion; loserWins: boo
 
 export type DirectionPlan = {
   winner?: { matchUpId: string; participantId: string };
-  /** S2c: the exit a double exit produces in the matchUp it feeds, in its own structure; `winningSide` is
+  /** the exit a double exit produces in the matchUp it feeds, in its own structure; `winningSide` is
    * the side it is awarded to once that side is occupied (pending, and unawarded, until then) */
   produced?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion; winningSide: 1 | 2 };
-  /** S2c: a final's decider, settled once the final's winner changes (spec § 5 effect 5) */
+  /** a final's decider, settled once the final's winner changes (spec § 5 effect 5) */
   decider?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion };
-  /** S2c: the double exit a produced exit makes where an exit already stands, with no winner */
+  /** the double exit a produced exit makes where an exit already stands, with no winner */
   converged?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion };
-  /** S2c: the loser stands in `matchUpId` (`arrives`), or must not (a first-match-loser feed with prior wins) */
+  /** the loser stands in `matchUpId` (`arrives`), or must not (a first-match-loser feed with prior wins) */
   loser?: {
     matchUpId: string;
     participantId: string;
@@ -544,9 +544,9 @@ export type DirectionPlan = {
     retainedCarry?: true;
     /** when the loser is kept out of an FMLC feed: the propagated BYE that takes their place */
     bye?: { structureId: string; drawPosition: number };
-    /** S2c: the exit the loser carries into the target, which the side opposite them wins */
+    /** the exit the loser carries into the target, which the side opposite them wins */
     exit?: MatchUpStatusUnion;
-    /** S2c: the double exit the carried exit makes where an exit already stands */
+    /** the double exit the carried exit makes where an exit already stands */
     converged?: MatchUpStatusUnion;
     /** the exit the loser carries past a matchUp already decided for their seat, onward */
     carriedPast?: MatchUpStatusUnion;
@@ -703,9 +703,9 @@ export type OutcomePlan =
 /**
  * The view of the draw as `ops` leave it, with the direction a route plans on it: the working view (§ 3.2) folded and
  * read again, on the call's one hydration (the structural index re-indexed where the ops touched it). How a plan composes
- * one step on another (S6: a result turned into a double exit plans the double exit on the draw its removal leaves).
+ * one step on another (a result turned into a double exit plans the double exit on the draw its removal leaves).
  */
-/** S7: the dual's own call a deciding line makes, planned on a view of the dual (`decide.ts` `decidedDualCall`) */
+/** the dual's own call a deciding line makes, planned on a view of the dual (`decide.ts` `decidedDualCall`) */
 export type DualCall = {
   request: OutcomeRequest;
   direction?: DirectionPlan;
@@ -761,9 +761,9 @@ export type PlanArgs = {
   recordWhole?: () => { ops: OutcomeOp[]; written: ResultType; provesSettled?: () => boolean } | undefined;
   /** with no captured instant: whether `ops` is a program the ordered temporal executor certifies (`compileTemporalPhases`) */
   certifiesPhases?: (ops: OutcomeOp[]) => boolean;
-  /** S7: the dual's call a deciding line makes */
+  /** the dual's call a deciding line makes */
   dual?: DualCall;
-  /** S7: this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */
+  /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */
   asDual?: true;
   /**
    * whether ops leave a settle pass work on the view they leave (`decide.ts` `carrySettles`): C27's whole-or-nothing, and

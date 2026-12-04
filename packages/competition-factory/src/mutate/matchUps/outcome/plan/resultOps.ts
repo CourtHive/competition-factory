@@ -6,7 +6,7 @@ import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The call's own result on its matchUp (S7): the score as v1 stores it, the auto-calc stamp a dual's call writes,
+ * The call's own result on its matchUp: the score as v1 stores it, the auto-calc stamp a dual's call writes,
  * and the result op with the notes v1 adds inside `modifyMatchUpScore`.
  */
 
@@ -20,7 +20,7 @@ export function writtenScore(request: OutcomeRequest, write: MatchUpWrite): Scor
 
 /** the call's own result on its matchUp, and the matchUp's stamp */
 /**
- * S7: a dual's own call that disables auto-calc writes `disableAutoCalc` on the dual, one that enables it removes it
+ * a dual's own call that disables auto-calc writes `disableAutoCalc` on the dual, one that enables it removes it
  * (`handleTeamAutoCalc`, through `setFirstClassOrExtension`); enabling also projects the dual's winner and score from its
  * lines, which the route and the write read (`dualProjection`)
  */

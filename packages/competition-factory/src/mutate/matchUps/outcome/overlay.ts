@@ -13,14 +13,14 @@ import type { OutcomeOp, TemporalProjection } from './ops';
 /**
  * The outcome pipeline, v2: THE WORKING VIEW (executor plan § 3.2).
  *
- * The view is built from the structural index of the draw (§ 3.1.1), a TEAM draw included since S7, or from a hydrated
+ * The view is built from the structural index of the draw (§ 3.1.1), a TEAM draw included, or from a hydrated
  * array its caller hands it. As a plan's ops are folded, the working view is the draw as it will
  * stand once they are written: what the settle passes' has-work predicates read, where v1 reads the draw it has
  * written. Nothing here writes the record.
  *
  * COPY ON WRITE. A matchUp an op writes, and a structure whose assignments or stamp an op writes, get stored-shape
  * working copies; the draw itself is a shallow copy. Untouched objects are the live stored ones, read only. Each op is
- * folded into the copies by `applyOutcomeOps`, the one reducer the shadow apply uses (F3): the overlay is that fold,
+ * folded into the copies by `applyOutcomeOps`, the one reducer the shadow apply uses: the overlay is that fold,
  * not a second model of the write.
  *
  * RE-DERIVATION, LOCAL. The matchUps an op wrote, and those whose sides read a reassigned drawPosition, are derived
@@ -207,7 +207,7 @@ export function createWorkingView({
       if (applied.error) return applied;
 
       // a reassigned, emptied, BYE-given or BYE-freed drawPosition changes the sides of every matchUp in that structure
-      // that holds it (a BYE withdrawn beside a standing BYE leaves its matchUp a BYE, unwritten: S6 tail)
+      // that holds it (a BYE withdrawn beside a standing BYE leaves its matchUp a BYE, unwritten)
       const seatOps = new Set(['assignPosition', 'clearPosition', 'relabelPosition', 'assignBye', 'withdrawBye']);
       for (const op of ops) {
         if (!seatOps.has(op.op) || !('drawPosition' in op) || !('structureId' in op)) continue;

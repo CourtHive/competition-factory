@@ -36,7 +36,7 @@ import type {
 } from './types';
 
 /**
- * THE SHAPES v2 OWNS (§ 3.7: one place, so reverting a slice's PR takes its shapes out). S2: the local write, the
+ * THE SHAPES v2 OWNS (§ 3.7: one place, so reverting a slice's PR takes its shapes out). The local write, the
  * matchUp's own result with no winner before or after, no exit, nothing directed, no tally and no settle work.
  */
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
@@ -178,7 +178,7 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   const view = buildOutcomeView(args);
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
-  // S2: a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (F1 (a), fail-closed)
+  // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const { outcome, phases, route, refusedOnCopy } = planCall(args, view, teamLedger);
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
@@ -192,14 +192,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   return { owned: outcome.recordedResult, recorded: true };
 }
 
-/** S7: the dual's own call a line's result makes: deciding it (`winner`), or un-deciding it (`line-score`) */
+/** the dual's own call a line's result makes: deciding it (`winner`), or un-deciding it (`line-score`) */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   if (route === 'winner') return decidedDualCall(args, view);
   return route === 'line-score' ? undecidedDualCall(args, view) : undefined;
 }
 
 /**
- * S7: a line whose result leaves its decided dual's lines projecting no winner un-decides the dual: v1
+ * a line whose result leaves its decided dual's lines projecting no winner un-decides the dual: v1
  * (`scoreModification`, `removeDirectedParticipants` through the line) takes the dual's winner back out of the next
  * dual and writes its tally. v2 plans that as the dual's own removal, from a view of the dual whose request is its
  * projected tally with no winner (routed `remove-directed`, vetted as any removal).
@@ -232,7 +232,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 }
 
 /**
- * S7: a line whose projection decides its dual makes the dual's own call, which v2 plans as it plans any call: from a
+ * a line whose projection decides its dual makes the dual's own call, which v2 plans as it plans any call: from a
  * view of the dual taken on the line's own index (no hydration), the dual's request is its projected winner, COMPLETED,
  * with its projected score. Routed, written and directed by the same functions a singles result is.
  */
@@ -285,7 +285,7 @@ function toResult(refusal: Refusal, args: BuildViewArgs): ResultType {
 }
 
 /** Fold the complete program, append final cleanup, and return the authoritative executable plan and view. */
-/** S2's has-work predicates on a working view the call's ops leave, as `finalizePlan` reads them */
+/** the settle has-work predicates on a working view the call's ops leave, as `finalizePlan` reads them */
 function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
   if (!args.drawDefinition || !view.inContextDrawMatchUps) return [];
   // SETTLED BY PROOF: v1's settle passes, run again on the copy this recording was read off, changed nothing at all
@@ -400,7 +400,7 @@ function finalizePlan({
     if (cleared.error) return { error: cleared.error };
   }
   const completedOps = cleanup.length ? [...ops, ...cleanup] : ops;
-  // S2's has-work predicates, recorded for the census to set against v1's per-pass writes (nothing outside telemetry)
+  // the settle has-work predicates, recorded for the census to set against v1's per-pass writes (nothing outside telemetry)
   // the sites `settles` read stand unless cleanup was appended, which the predicates are asked again after
   const settle = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);
   recordSettleEvent({ kind: 'predicted', site: PREDICTED_CALL });

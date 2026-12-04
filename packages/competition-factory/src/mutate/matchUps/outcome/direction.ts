@@ -49,7 +49,7 @@ export function planDirection(request: OutcomeRequest, view: OutcomeView, route:
 }
 
 /**
- * S2c, the loser's half (§ 5 rule 1). A first-match-loser feed (the link's condition FIRST_MATCHUP,
+ * the loser's half (§ 5 rule 1). A first-match-loser feed (the link's condition FIRST_MATCHUP,
  * landing in the target's round 2) takes the loser only if this was their first match: no wins in
  * the source structure besides this one. Every other loser link takes the loser. Planned only when
  * the loser has a participant; when they do not arrive, a propagated BYE takes their place on the
@@ -175,7 +175,7 @@ function withdrawnCarry(request: OutcomeRequest, view: OutcomeView): WithdrawnCa
 }
 
 /**
- * S2c (exit-propagation § propagateExitStatus): with propagation on, a WALKOVER or DEFAULTED, and a
+ * (exit-propagation § propagateExitStatus): with propagation on, a WALKOVER or DEFAULTED, and a
  * RETIRED when the policy says a retirement propagates, follows the loser into the target, written
  * as itself (a retirement as a WALKOVER). Where an exit already stands in the target the two
  * converge (planLoser); a target already a double exit is a third arrival and is not modelled.
@@ -205,7 +205,7 @@ function carriedExit(request: OutcomeRequest, view: OutcomeView, relabelled: boo
 }
 
 /**
- * S6 tail: a relabel where the winner already stands (the `apply-values` route: the same winner, downstream active). v1
+ * a relabel where the winner already stands (the `apply-values` route: the same winner, downstream active). v1
  * writes the matchUp and directs nothing again (`winningSideWithDownstreamDependencies`); under `propagateExitStatus`
  * it settles the loser's carry where they stand (`relabelWithoutDirection`): carried for an exit, withdrawn for a played
  * result, rewritten for the other exit. So the plan is the loser's half alone, and no placement.
@@ -326,7 +326,7 @@ export function convergence(statuses: string[]): MatchUpStatusUnion {
 }
 
 /**
- * S2c (exit-propagation § "What a double exit produces downstream keeps its flavour"): in its own
+ * (exit-propagation § "What a double exit produces downstream keeps its flavour"): in its own
  * structure a double exit ALWAYS produces an exit in the matchUp it feeds (the
  * `doubleExitPropagateBye` policy governs only the connected structure). A DOUBLE_WALKOVER produces
  * a WALKOVER, a DOUBLE_DEFAULT a DEFAULTED, awarded to the side the double exit does not feed: at once
@@ -368,7 +368,7 @@ function planProducedExit(request: OutcomeRequest, view: OutcomeView): Direction
 }
 
 /**
- * S2c: the swap (spec § 3, `allowChangePropagation` with a different winner). The two participants
+ * the swap (spec § 3, `allowChangePropagation` with a different winner). The two participants
  * exchange paths downstream, so the new winner stands where direction sends a winner and the new
  * loser where the loser link sends one: the winner's and loser's plans, applied to the new result.
  * A convergence or a carry past a decided seat is left out; the plain carry is kept.
@@ -378,7 +378,7 @@ function planSwap(request: OutcomeRequest, view: OutcomeView): DirectionPlan | u
   const plan = planDirection(request, swapped, 'winner');
   if (!plan?.loser) return plan;
   const { exit, converged: _converged, carriedPast: _carriedPast, ...loser } = plan.loser;
-  // S6 tail: the new loser's carry, onto the seat the old loser held (relabelled to them), is kept where it lands as a
+  // the new loser's carry, onto the seat the old loser held (relabelled to them), is kept where it lands as a
   // fresh carry does (the seat's matchUp to be played, holding no exit, no BYE beside it), or rewrites this matchUp's own
   // carry standing there (`loserMatchUpCarryHeld`). An exit standing there is not met by a carry: the new loser arrives
   // at it and wins it (DOUBLE_ELIMINATION's Main final flipped over a pending walkover), which is v1's. A matchUp
@@ -392,7 +392,7 @@ function planSwap(request: OutcomeRequest, view: OutcomeView): DirectionPlan | u
 }
 
 /**
- * S2c, decider settlement (spec § 5 effect 5, `reconcileDeciders`). A final whose winner and loser
+ * decider settlement (spec § 5 effect 5, `reconcileDeciders`). A final whose winner and loser
  * both go to one matchUp in ANOTHER structure feeds a decider. Once the final's winner changes, the
  * decider is needed only if the final's loser has lost just that once (no loss before it, the
  * decider left out): needed, it stands TO_BE_PLAYED; not needed, it is a DEAD_RUBBER; any result it

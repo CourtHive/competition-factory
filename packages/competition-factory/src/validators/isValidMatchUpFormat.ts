@@ -78,7 +78,7 @@ export function isWellFormedMatchUpFormat({ matchUpFormat }: { matchUpFormat: st
 type SetSpec = { setTo?: number; tiebreakAt?: number | string; tiebreakFormat?: object } | undefined;
 
 function refusedForNewUse(parsed: ParsedFormat, matchUpFormat: string): boolean {
-  // Overtime is offered for new use exactly where the scoring engine scores it (activation S6): one predicate, so a
+  // Overtime is offered for new use exactly where the scoring engine scores it: one predicate, so a
   // tournament cannot assign an overtime code the engine refuses (a match clock, a tiebreak-bearing or untimed
   // segment, a standard-set decider), and no code the engine scores is refused. A shootout decider opens with it.
   if (parsed.overtimeFormat) return !resolveFormat(matchUpFormat, { allowOvertime: true });

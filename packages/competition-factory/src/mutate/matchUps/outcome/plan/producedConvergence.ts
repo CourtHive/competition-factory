@@ -46,7 +46,7 @@ export type ProducedConvergence = {
 
 // The produced twin of `convergenceAt`: a separate RULE 4 by the same ruling (see the comment there).
 /**
- * S5: a double exit whose produced exit meets an exit standing in the next matchUp (`conditionallyAdvanceDrawPosition`'s
+ * a double exit whose produced exit meets an exit standing in the next matchUp (`conditionallyAdvanceDrawPosition`'s
  * `existingExit`): the two converge there (`collapseDoubleExitStatus`: two defaults a `DOUBLE_DEFAULT`, anything else a
  * `DOUBLE_WALKOVER`), with no winner, the arriving side's origin merged beside the standing one, and that double exit
  * produces on as one entered there would (`advanceConvergedWinner`). Planned where the standing exit is a pending one a

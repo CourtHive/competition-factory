@@ -18,12 +18,12 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * RULE 4 of v1's `progressExitStatus` (S6 tail): a CARRIED exit meeting the exit standing where a carrier
+ * RULE 4 of v1's `progressExitStatus`: a CARRIED exit meeting the exit standing where a carrier
  * lands, written as `setMatchUpState` writes it, the double exit they make and what it produces on.
  */
 
 /**
- * S5: RULE 4 of v1's `progressExitStatus`. The loser carries an exit onto the seat a carried exit standing there was
+ * RULE 4 of v1's `progressExitStatus`. The loser carries an exit onto the seat a carried exit standing there was
  * awarded to: the two meet and the matchUp becomes the double exit (`collapseDoubleExitStatus`), its award taken away,
  * codes as they stood and a DOUBLE_WALKOVER's score blanked, the arriving side's entry merged beside the standing one; and that double exit then
  * produces its exit onward, as a double exit entered there would (`producedTarget`). Planned where the landing holds a

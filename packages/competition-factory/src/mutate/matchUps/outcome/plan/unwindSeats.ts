@@ -15,7 +15,7 @@ import type { ProducedTarget } from './producedTarget';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The seat programs of a cleared or re-decided double exit's unwind (S7): the BYE withdrawn at each seat and what
+ * The seat programs of a cleared or re-decided double exit's unwind: the BYE withdrawn at each seat and what
  * it sent on taken back, the carrier a BYE sent on brought home, the relay copies a produced exit left behind each BYE,
  * the standing BYE, the double BYE and the round-one cascade.
  */
@@ -41,7 +41,7 @@ export function pendingRelayedWinner(view: OutcomeView, matchUpId: string, reder
 }
 
 /**
- * S6 tail: the double exit's produced exit met its paired matchUp's in the next matchUp, which stands a double exit by
+ * the double exit's produced exit met its paired matchUp's in the next matchUp, which stands a double exit by
  * convergence (two origins, this matchUp's among them) producing on in turn. v1's unwind re-derives that matchUp to the
  * kept origin's pending exit (`getUnwoundState` under `pairedPreviousDoubleExit`: the status its retained provenance
  * derives, no winner, the score kept, codes re-derived), and its id joins the withdrawn origins, so what it produced
@@ -412,7 +412,7 @@ function carrierHomeOps({ carrier, relays, landing, released }: CarrierSentOn, d
 /**
  * Under `doubleExitPropagateBye: false`, a matchUp holding this double exit's own carried exit and nothing else of a
  * result: one provenance entry, a carried exit naming the double exit as its source, no winner, scoreless, no codes; the
- * matchUp a BYE (the relay a passage records beside a BYE it passed) or pending that exit (the passage's landing). S7.
+ * matchUp a BYE (the relay a passage records beside a BYE it passed) or pending that exit (the passage's landing).
  */
 function ownCarryAlone(matchUp: HydratedMatchUp, sourceId: string): boolean {
   const [entry, ...more] = Object.values(matchUp.sideExitProvenance ?? {});
@@ -963,7 +963,7 @@ function cascadedSeatOps(
 
 /**
  * v1's `removeDirectedBye` at a seat whose BYE stands beside another BYE (the loser seats of two paired double exits, a
- * double BYE: S6 tail, family 4): the BYE withdrawn; the position the double BYE had sent on (the other BYE's) taken back
+ * double BYE, family 4): the BYE withdrawn; the position the double BYE had sent on (the other BYE's) taken back
  * out of the next matchUp, which is to be played again, and what that matchUp, a BYE until then, had sent on in turn
  * released out of the matchUp beyond (`releaseAdvancedDrawPosition`); then, after the call's own write, the standing
  * BYE advances the freed seat into the next matchUp (`reconcileByeAdvancements`, announced `advanceWinner`; deferred by

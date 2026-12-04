@@ -96,7 +96,7 @@ import { BYE } from '@Constants/matchUpStatusConstants';
  * `removeDoubleExit`, `positionClear` and `withdrawByeSeats`); nothing records who placed it (the `byeClaims` ledger
  * is retired). The measurement above holds for correcting the ORIGINATING exit; a BYE a dissolved convergence
  * no longer owes is withdrawn by `withdrawByeSeats`, not here, and only while nothing else beside it still sends nobody
- * (census S7, 20964176: `aByeClaimSurvivesTheExitWithdrawnBesideIt.test.ts`).
+ * (seed 20964176: `aByeClaimSurvivesTheExitWithdrawnBesideIt.test.ts`).
  */
 export function propagateUnfillableLoserBye({
   tournamentRecord,
