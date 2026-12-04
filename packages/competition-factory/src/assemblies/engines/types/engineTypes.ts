@@ -370,6 +370,7 @@ type RemovedEngineMethodNames =
   | 'getParticipantPoints'
   | 'getQualityWinPoints'
   | 'validateTieFormat'
+  | 'mintCollectionIds'
   | 'remapDrawDefinitionMatchUpIds'
   | 'setMatchUpState'
   | 'validateCollectionDefinition'
@@ -562,6 +563,8 @@ export type FactoryEngineTyped = MethodSignatures &
     /** @deprecated Use `tools.formats.validateTieFormat`. Returns `METHOD_REMOVED`. */
     validateTieFormat(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
+    mintCollectionIds(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
     remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
     validateCollectionDefinition(...removed: unknown[]): MethodRemovedResult;
@@ -671,7 +674,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Subscribers are never notified. See `src/forge/dryRun.ts`.
      *
      *   const { wouldSucceed, patch, willEmitNotices } = engine.dryRun([
-     *     { method: 'deleteDrawDefinition', params: { drawId } },
+     *     { method: 'deleteDrawDefinitions', params: { drawIds: [drawId] } },
      *   ]);
      */
     dryRun<Custom extends string = never>(directives: QueueDirectives<Custom>): Forge.DryRunResult;
@@ -684,7 +687,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Plus `detail` carrying the full dryRun result for callers that
      * need the patch.
      *
-     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinition', { drawId });
+     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinitions', { drawIds: [drawId] });
      */
     explain(method: string, params?: Record<string, unknown>): Forge.ExplainResult;
   };

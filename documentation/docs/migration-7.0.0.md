@@ -122,7 +122,7 @@ A tieFormat whose collections have no `collectionId` is refused with `ERR_INVALI
 `generateEventsFromTieFormat`, is refused. `generateDrawDefinition` and `addEvent` still accept a fixture: they
 mint the ids before validating.
 
-To mint ids yourself, use `mintCollectionIds`. Supply `uuids` whenever the same mutation runs in more than one
+To mint ids yourself, use `mintCollectionIds` (removed in 8.0.0; see [Migration to 8.0.0](./migration-8.0.0.md)). Supply `uuids` whenever the same mutation runs in more than one
 place, such as on a client and on a server, so both mint the same ids:
 
 ```js

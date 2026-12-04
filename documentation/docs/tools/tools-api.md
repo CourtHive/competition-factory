@@ -1051,6 +1051,18 @@ The entry fees that apply to an event, most specific selector first. See
 const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
 ```
 
+### tools.standings.validateTallyPolicy
+
+Checks a round robin tally policy against the rules that `attachPolicies` and `validateSeason` apply when a policy is
+saved, so you can check one before saving it. Returns `{ valid: true }`, or `INVALID_VALUES` with every failing rule
+in `context.errors`. See [Validation](/docs/policies/roundRobinTallyPolicy#validation).
+
+```js
+import { tools } from 'competition-factory';
+
+const { valid, error, context } = tools.standings.validateTallyPolicy({ tallyPolicy });
+```
+
 ---
 
 ## Draw Links
