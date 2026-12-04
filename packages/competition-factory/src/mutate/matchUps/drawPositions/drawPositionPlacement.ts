@@ -645,14 +645,14 @@ function applyPositionToMatchUp({
     // policy off: `West|2|1`, DEFAULTED to the vacant side, reached by the empty position of `East|1|3`'s double
     // default, left its loser in `Southwest|1|1` — ADVANCED_ACROSS_LINK_FROM_UNDECIDED; the other order kept the award).
     // The award names a SEAT, so it changes side with the sides re-keyed above when the empty position's arrival moves
-    // the occupant across (census run 18 F2, FEED_IN_CHAMPIONSHIP 8/7 seed 20698096: `Consolation|3|1` awarded to the
+    // the occupant across (census run 18, FEED_IN_CHAMPIONSHIP 8/7 seed 20698096: `Consolation|3|1` awarded to the
     // seat dp 3 then reached, kept as side 2 once dp 3 sorted to side 1, so it named the carrier who walked over; the
     // reservation could not be released when its exit was withdrawn, and the real winner was refused the seat).
     winningSide:
       exitWinningSide ?? (holdsStandingExit && emptyArrival ? keptAward(matchUp.winningSide, sideChanged) : undefined),
     // We keep the current status if it is already marked as WO. Deliberately the BROADER flag: an
     // empty drawPosition arriving delivers no participant and so gives no reason to change
-    // anything, but it was clearing the exit outright (SIGNAL 1, census 2026-09-20).
+    // anything, but it was clearing the exit outright (census 2026-09-20).
     matchUpStatus: holdsStandingExit ? matchUp?.matchUpStatus : matchUpStatus,
   });
 
@@ -1303,7 +1303,7 @@ function directWinnerViaLink({
    * attempt used to be made and refused (`ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`) and the refusal dropped,
    * so the draw was right by accident. Measured 2026-10-22 (factory `dev` `01ce40e544`): the only two refusals these
    * placements returned over the suite and the frozen census windows w1, w2 and de (both BYE arms) were this case, census
-   * de 9304558 under `doubleExitPropagateBye: false` and census F2 20477784 (`censusF2RefusalRegression20261011`).
+   * de 9304558 under `doubleExitPropagateBye: false` and census seed 20477784 (`censusF2RefusalRegression20261011`).
    */
   const winnerSeatedInTarget =
     !!winnerExistingDrawPosition && targetMatchUpDrawPositions.includes(winnerExistingDrawPosition);
