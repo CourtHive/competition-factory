@@ -7,8 +7,10 @@ import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDraw
 import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
+import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { sendAwardedLosers, waitingExitIds } from './positionGovernor/sendAwardedLosers';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
@@ -61,9 +63,17 @@ export type RemoveDrawPositionAssignmentArgs = ClearDrawPositionArgs & {
   drawId?: string;
 };
 
+/** a round robin group's seat is removed through the group's container, as it is placed (`placementStructureId`) */
+function throughContainer(requested: RemoveDrawPositionAssignmentArgs): RemoveDrawPositionAssignmentArgs {
+  const { drawDefinition, drawPosition, structureId } = requested;
+  if (!drawDefinition || !structureId) return requested;
+  return { ...requested, structureId: placementStructureId({ drawDefinition, drawPosition, structureId }) };
+}
+
 export function removeDrawPositionAssignment(
-  params: RemoveDrawPositionAssignmentArgs,
+  args: RemoveDrawPositionAssignmentArgs,
 ): ResultType & { participantId?: string } {
+  const params = throughContainer(args);
   // a seat a matchUp not yet decided still owes is not given a BYE where its arrival would then be refused
   const { drawDefinition, structureId, drawPosition, replaceWithBye } = params;
   // a consolation or playoff participant who arrived from a result that stands is not removed until it is cleared;
@@ -147,7 +157,7 @@ export function removeDrawPositionAssignment(
     if (seat?.bye)
       Object.assign(seat, { declinedParticipantId: decline.participantId, declinedMatchUpId: decline.matchUpId });
   }
-  return result;
+  return withRoundRobinTallies(params, result);
 }
 
 /**
