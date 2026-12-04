@@ -15,7 +15,6 @@ import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelL
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
-import { applyScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -62,6 +61,11 @@ import {
   refusesStatusRoute,
   removesDirected,
 } from '@Mutate/drawDefinitions/matchUpGovernor/noDownstreamDependencies';
+import {
+  applyScoredTime,
+  dualHoldsOwnResult,
+  entersOwnDualResult,
+} from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 
 // constants and types
 import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -906,6 +910,8 @@ function resolveAndApplyOutcome({
     matchUpTieId,
     matchUp,
   } = params;
+  // read before the dual's own writes below: a result entered on it replaces the time its lines gave it
+  const heldOwnBefore = dualHoldsOwnResult(matchUp);
 
   // VALIDATE the schedule here; APPLY it below, once the outcome has been accepted.
   //
@@ -1055,16 +1061,21 @@ function resolveAndApplyOutcome({
     if (scheduleResult.error) return decorateResult({ result: scheduleResult, stack });
   }
 
-  if (!result?.error) applyScoredTimes(params);
+  if (!result?.error) applyScoredTimes(params, heldOwnBefore);
 
   return decorateResult({ result, stack });
 }
 
 /**
  * The written matchUp's time, and its dual's: a dual decided by its lines follows its last line's time, written with
- * the dual rather than after the call settles, as v2 writes it.
+ * the dual rather than after the call settles, as v2 writes it. A result entered on a dual itself is stamped with the
+ * time of the call (`entersOwnDualResult`), as v2 writes it.
  */
-function applyScoredTimes({ matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0]): void {
+function applyScoredTimes(
+  { matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0],
+  heldOwnBefore: boolean,
+): void {
+  if (entersOwnDualResult(matchUp, heldOwnBefore) && matchUp.schedule) delete matchUp.schedule.scoredTime;
   applyScoredTime(matchUp);
   const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpTieId);
   if (dual?.schedule?.scoredTime) applyScoredTime(dual, 'retain');
