@@ -234,6 +234,7 @@ const retiredGovernorMethods = [
   'getParticipantPoints',
   'getQualityWinPoints',
   'validateTieFormat',
+  'mintCollectionIds',
   'remapDrawDefinitionMatchUpIds',
   'validateCollectionDefinition',
 ] as const;
@@ -472,6 +473,8 @@ describe('the sync engine', () => {
     expect(governors.tieFormatGovernor).not.toHaveProperty('validateCollectionDefinition');
     expect(governors.tieFormatGovernor.query).not.toHaveProperty('validateCollectionDefinition');
     expect(governors.queryGovernor).not.toHaveProperty('validateCollectionDefinition');
+    expect(governors.tieFormatGovernor).not.toHaveProperty('mintCollectionIds');
+    expect(governors.tieFormatGovernor.mutate).not.toHaveProperty('mintCollectionIds');
   });
 
   it('setMatchUpState returns METHOD_REMOVED and writes nothing', () => {

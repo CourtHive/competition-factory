@@ -21,11 +21,11 @@ type CheckTieFormatArgs = {
 /**
  * Mint any missing `collectionId`s, in place.
  *
- * Published on the tieFormat governor as `mintCollectionIds`. A `collectionId` identifies a
- * collection INSTANCE within a record, so a published tie format cannot carry
- * one — and since 7.0.0 `validateTieFormat` enforces their presence by default. A caller holding a
- * hand-written or published tieFormat mints here before validating or passing it to an API that
- * validates at the door.
+ * Internal: 7.x published it on the tieFormat governor as `mintCollectionIds`, and 8.0.0 removed that name, which
+ * hid the validation below. A `collectionId` identifies a collection INSTANCE within a record, so a published tie
+ * format cannot carry one — and since 7.0.0 `validateTieFormat` enforces their presence by default. Draw generation
+ * and `addEvent` mint here before validating; a caller holding a hand-written or published tieFormat assigns the ids
+ * itself (`tools.UUIDS`).
  *
  * Validates with `checkCollectionIds: false` on purpose: this runs BEFORE the ids exist.
  *

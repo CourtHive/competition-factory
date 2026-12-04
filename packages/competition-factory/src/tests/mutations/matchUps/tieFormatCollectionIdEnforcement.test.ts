@@ -1,8 +1,9 @@
-import { generationGovernor, tieFormatGovernor } from '@Assemblies/governors';
 import { validateTieFormat } from '@Validators/validateTieFormat';
+import { generationGovernor } from '@Assemblies/governors';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
+import { UUIDS } from '@Tools/UUID';
 
 // constants and fixtures
 import { INVALID_TIE_FORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -16,8 +17,9 @@ import { SINGLES } from '@Constants/matchUpTypes';
  * all-clear while every generated line carried `collectionId: null` and the tie never scored. The
  * detector existed and was switched off.
  *
- * Reject-and-tell-them-to-mint was chosen over mint-then-validate, so the mint is published as
- * `mintCollectionIds` — an instruction a consumer cannot follow is not an instruction.
+ * Reject-and-tell-them-to-mint was chosen over mint-then-validate. 7.x published the mint as `mintCollectionIds`;
+ * 8.0.0 removed it, because it also validated under a name that did not say so. A consumer mints by giving each
+ * collection a `collectionId`, which `tools.UUIDS` supplies.
  */
 
 const idLessTieFormat = () => ({
@@ -33,6 +35,13 @@ const idLessTieFormat = () => ({
   winCriteria: { valueGoal: 2 },
 });
 
+// what a consumer writes in place of the removed helper
+const mintByHand = <T extends { collectionDefinitions: Record<string, unknown>[] }>(tieFormat: T): T => {
+  const collectionIds = UUIDS(tieFormat.collectionDefinitions.length);
+  tieFormat.collectionDefinitions.forEach((definition, index) => (definition.collectionId = collectionIds[index]));
+  return tieFormat;
+};
+
 it('refuses a tieFormat with no collectionIds, and says what to do about it', () => {
   const result: any = validateTieFormat({ tieFormat: idLessTieFormat() });
   expect(result.valid).not.toEqual(true);
@@ -47,10 +56,8 @@ it('still reports valid when the caller opts out, for validation that runs befor
   expect(result.valid).toEqual(true);
 });
 
-it('is satisfied once the published mint helper has run', () => {
-  const tieFormat = idLessTieFormat();
-  const minted: any = tieFormatGovernor.mintCollectionIds({ tieFormat: tieFormat as any });
-  expect(minted.error).toBeUndefined();
+it('is satisfied once every collection has a collectionId', () => {
+  const tieFormat = mintByHand(idLessTieFormat());
   expect(
     tieFormat.collectionDefinitions.every((definition: any) => typeof definition.collectionId === 'string'),
   ).toEqual(true);
@@ -65,8 +72,7 @@ it('rejects an id-less tieFormat at the API boundary', () => {
   expect(result.error).toEqual(INVALID_VALUES);
 
   // and accepts it once minted — the two lines a consumer writes after upgrading
-  const tieFormat = idLessTieFormat();
-  tournamentEngine.mintCollectionIds({ tieFormat });
+  const tieFormat = mintByHand(idLessTieFormat());
   const accepted: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat });
   expect(accepted.error).toBeUndefined();
 });
