@@ -5,9 +5,9 @@ import { nowIso } from '@Tools/clock';
 // constants and types
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SEEDING_PERFORMANCE_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { ErrorType } from '@Constants/errorConditionConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
-import { ReportResult } from '@Types/reportTypes';
 
 function getPerformanceLabel(finishMin: number, seedValue: number): string {
   if (!finishMin || !seedValue) return '';
@@ -64,14 +64,19 @@ function buildDrawRows(
 
 export function wrapSeedingPerformanceReport({
   tournamentRecord,
+  context,
 }: {
   tournamentRecord: Tournament;
+  context?: ReportContext;
 }): ReportResult | { error: ErrorType | string } {
-  const { participantMap } = getParticipants({
-    withSeeding: true,
-    withDraws: true,
-    tournamentRecord,
-  });
+  // the context's participantMap is built with seeding and draws (and more)
+  const participantMap =
+    context?.participantMap ??
+    getParticipants({
+      withSeeding: true,
+      withDraws: true,
+      tournamentRecord,
+    }).participantMap;
 
   const columns = [
     { key: 'participantName', title: 'Participant', type: 'string' as const },

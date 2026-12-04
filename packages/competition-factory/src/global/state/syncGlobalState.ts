@@ -140,12 +140,7 @@ export function setTournamentId(tournamentId) {
 
 export function setTournamentRecords(tournamentRecords: { [key: string]: Tournament }): void {
   syncGlobalState.tournamentRecords = tournamentRecords;
-  const tournamentIds = Object.keys(tournamentRecords);
-  if (tournamentIds.length === 1) {
-    syncGlobalState.tournamentId = tournamentIds[0];
-  } else if (!tournamentIds.length) {
-    syncGlobalState.tournamentId = undefined;
-  }
+  syncGlobalState.tournamentId = activeTournamentId(syncGlobalState.tournamentId, tournamentRecords);
 }
 
 export function removeTournamentRecord(tournamentId) {
@@ -153,12 +148,7 @@ export function removeTournamentRecord(tournamentId) {
   if (!syncGlobalState.tournamentRecords[tournamentId]) return { error: NOT_FOUND };
 
   delete syncGlobalState.tournamentRecords[tournamentId];
-  const tournamentIds = Object.keys(syncGlobalState.tournamentRecords);
-  if (tournamentIds.length === 1) {
-    syncGlobalState.tournamentId = tournamentIds[0];
-  } else if (!tournamentIds.length) {
-    syncGlobalState.tournamentId = undefined;
-  }
+  syncGlobalState.tournamentId = activeTournamentId(syncGlobalState.tournamentId, syncGlobalState.tournamentRecords);
   return { success: true };
 }
 
@@ -305,4 +295,12 @@ export function handleCaughtError({ engineName, methodName, params, err }: Handl
   });
 
   return { error };
+}
+
+// The active id always names a loaded record: the sole loaded record, else the current id while it is still loaded,
+// else undefined. A removed or replaced record never stays active.
+function activeTournamentId(currentId: string | undefined, tournamentRecords: { [key: string]: unknown }) {
+  const tournamentIds = Object.keys(tournamentRecords);
+  if (tournamentIds.length === 1) return tournamentIds[0];
+  return currentId && tournamentRecords[currentId] ? currentId : undefined;
 }

@@ -1,18 +1,24 @@
-import { getEntryStatusReports } from '@Query/entries/entryStatusReport';
+import { buildEntryStatusReports } from '@Query/entries/entryStatusReport';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
 import { ENTRY_STATUS_REPORT } from '@Constants/reportConstants';
+import { ReportContext, ReportResult } from '@Types/reportTypes';
 import { ErrorType } from '@Constants/errorConditionConstants';
 import { Tournament } from '@Types/tournamentTypes';
-import { ReportResult } from '@Types/reportTypes';
 
 export function wrapEntryStatusReport({
   tournamentRecord,
+  context,
 }: {
   tournamentRecord: Tournament;
+  context?: ReportContext;
 }): ReportResult | { error: ErrorType | string } {
-  const result = getEntryStatusReports({ tournamentRecord });
+  const result = buildEntryStatusReports({
+    participantMap: context?.participantMap,
+    matchUps: context?.matchUps,
+    tournamentRecord,
+  });
   if (result.error) return result;
 
   // Build lookup maps for human-readable names
