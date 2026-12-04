@@ -16,6 +16,7 @@ import { groupEntryDestructionError } from '@Mutate/entries/destroyGroupEntry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { modifyEntriesStatus } from '@Mutate/entries/modifyEntriesStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
@@ -92,6 +93,9 @@ export function removeDrawPositionAssignment(
     // removing nothing succeeds and writes nothing; replaced with a BYE, an empty seat is given one
     if (isEmptySeat(seat) && !replaceWithBye) return { ...SUCCESS };
   }
+  // a BYE whose opponent has played on from it is not removed, nor replaced (`heldByeSeatRefusal`)
+  const held = heldByeRemovalRefusal({ drawDefinition, structureId, seat });
+  if (held) return held;
   if (
     structure &&
     drawPosition &&
@@ -138,6 +142,25 @@ export function removeDrawPositionAssignment(
       Object.assign(seat, { declinedParticipantId: decline.participantId, declinedMatchUpId: decline.matchUpId });
   }
   return result;
+}
+
+/** a BYE whose opponent has a result since it is held (`heldByeSeatRefusal`); a seat holding anything else is not asked */
+function heldByeRemovalRefusal({
+  drawDefinition,
+  structureId,
+  seat,
+}: {
+  seat?: { drawPosition: number; bye?: boolean };
+  drawDefinition?: DrawDefinition;
+  structureId?: string;
+}): ResultType | undefined {
+  if (!seat?.bye) return undefined;
+  return heldByeSeatRefusal({
+    stack: 'removeDrawPositionAssignment',
+    drawPositions: [seat.drawPosition],
+    drawDefinition,
+    structureId,
+  });
 }
 
 /** a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`) */
