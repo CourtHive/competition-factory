@@ -89,6 +89,17 @@ module.exports = {
         },
       };
     },
+    // llms.txt, llms-full.txt and /skills/<name>/SKILL.md, generated from the repository's skills/ after every build
+    // (agent-files.cjs). A docs page they link to that the build lacks fails the build, as onBrokenLinks does.
+    function agentFiles() {
+      return {
+        name: 'agent-files',
+        postBuild({ outDir, siteConfig }) {
+          const { writeAgentFiles } = require('./agent-files.cjs');
+          writeAgentFiles({ outDir, siteUrl: `${siteConfig.url}${siteConfig.baseUrl}` });
+        },
+      };
+    },
     [
       require.resolve('@cmfcmf/docusaurus-search-local'),
       {

@@ -8,8 +8,9 @@
  * Catches `.d.ts` referencing internal paths that don't survive publish.
  * Runs in ~30s on a warm cache.
  */
-import { cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { REPO_ROOT } from '../lib/repoRoot.mjs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -73,6 +74,33 @@ try {
   run('pnpm install --silent --ignore-workspace --config.confirmModulesPurge=false', { cwd: fixture });
 } catch (err) {
   fail('pnpm install of packed tarball failed', err);
+}
+
+// The agent skills ship in the tarball: every skills/<name>/SKILL.md in the repository is in the installed package,
+// byte for byte (scripts/copySkills.mjs copies them at build and pack time).
+log('agent skills in the tarball and the installed package…');
+try {
+  const listing = run(`tar -tzf "${join(fixture, 'factory-tarball.tgz')}"`).split('\n');
+  const skillsDir = join(REPO_ROOT, 'skills');
+  const names = readdirSync(skillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(skillsDir, entry.name, 'SKILL.md')))
+    .map((entry) => entry.name);
+  if (!names.length) throw new Error(`no skills/<name>/SKILL.md under ${skillsDir}`);
+  for (const name of names) {
+    if (!listing.includes(`package/skills/${name}/SKILL.md`))
+      throw new Error(`the tarball lacks package/skills/${name}/SKILL.md`);
+    const installed = join(fixture, 'node_modules', PACKAGE_NAME, 'skills', name, 'SKILL.md');
+    if (!existsSync(installed)) throw new Error(`no ${installed} after install`);
+    if (readFileSync(installed, 'utf8') !== readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'))
+      throw new Error(`the packed skills/${name}/SKILL.md differs from the repository's`);
+  }
+  const extra = listing.filter(
+    (entry) => /^package\/skills\/[^/]+\/SKILL\.md$/.test(entry) && !names.includes(entry.split('/')[2]),
+  );
+  if (extra.length) throw new Error(`the tarball carries skills the repository does not: ${extra.join(', ')}`);
+  log(`agent skills: ${names.length} packed and installed (${names.join(', ')})`);
+} catch (err) {
+  fail('agent skills did not ship in the tarball', err);
 }
 
 log('running tsc against smoke.ts…');
