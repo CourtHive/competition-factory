@@ -1,7 +1,8 @@
+import { getMatchUpDependencies, ResolvedMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getContainedStructures } from '@Query/drawDefinition/getContainedStructures';
-import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
@@ -31,6 +32,9 @@ import type { HydratedMatchUp } from '@Types/hydrated';
  * DRAW-fed link into MAIN and has played there (`heldAcrossDrawLinks`). An active BYE seat is otherwise cleared, its
  * opponent's advancement unwound with it (`positionClear`); one of these is not, since that would un-decide a
  * qualifying matchUp a MAIN result depends on.
+ *
+ * `heldByeDrawPositions` are the BYE seats whose opponent has a result since the BYE (`byeSeatsHeldByLaterResults`).
+ * They are refused to a placement, a removal or a swap (`heldByeSeatRefusal`), and nothing is offered at them.
  */
 
 type GetStructureDrawPositionProfilesArgs = {
@@ -166,6 +170,15 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
   const inactiveDrawPositions =
     drawPositions?.filter((drawPosition) => !activeDrawPositions.includes(drawPosition)) ?? [];
 
+  const heldByeDrawPositions = byeSeatsHeldByLaterResults({
+    inContextStructureMatchUps: inContextStructureMatchUps ?? [],
+    inContextDrawMatchUps: inContextDrawMatchUps ?? [],
+    byeDrawPositions: byeDrawPositions ?? [],
+    drawPositionInitialRounds,
+    matchUpDependencies,
+    structure,
+  });
+
   return {
     allDrawPositions: drawPositions,
     inContextStructureMatchUps,
@@ -176,6 +189,7 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
     positionAssignments,
     activeDrawPositions,
     playedDrawPositions,
+    heldByeDrawPositions,
     exitedDrawPositions,
     heldDrawPositions,
     byeDrawPositions,
@@ -256,4 +270,64 @@ function heldAcrossDrawLinks({
     }
   }
   return held;
+}
+
+/**
+ * A BYE SEAT IS HELD ONCE ITS OPPONENT HAS A RESULT SINCE THE BYE.
+ *
+ * A BYE wins nothing, so its seat is exempt from the active-position refusal (`positionClear`): clearing it takes back
+ * its opponent's advancement, and nothing more is owed while that advancement is all there is. Once the opponent has
+ * played on from it, in this structure or one a link carried them to, or has a WALKOVER or DEFAULTED recorded against
+ * them there, clearing or replacing the BYE un-decides that result: a placement nobody was offered reset a completed
+ * second round to TO_BE_PLAYED, and no check reported it (found by randomized testing).
+ *
+ * A later result is a matchUp that depends on the BYE's matchUp (its `matchUpIds`, every matchUp it waits for), where the
+ * opponent is a side and which is active (`isActiveMatchUp`) or has an exit recorded against them (`exitedDrawPosition`).
+ * A round robin group is not read: a BYE there decides no matchUp another follows from.
+ */
+function byeSeatsHeldByLaterResults({
+  inContextStructureMatchUps,
+  drawPositionInitialRounds,
+  inContextDrawMatchUps,
+  matchUpDependencies,
+  byeDrawPositions,
+  structure,
+}: {
+  matchUpDependencies?: ResolvedMatchUpDependencies;
+  inContextStructureMatchUps: HydratedMatchUp[];
+  drawPositionInitialRounds: Record<number, number>;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  byeDrawPositions: number[];
+  structure?: Structure;
+}): number[] {
+  if (!byeDrawPositions.length || structuresOf(structure)) return [];
+
+  // by participantId, the matchUps that are a result for them: active, or recording their exit
+  const resultsFor = new Map<string, HydratedMatchUp[]>();
+  for (const matchUp of inContextDrawMatchUps) {
+    const active = isActiveMatchUp(matchUp);
+    const exited = exitedDrawPosition(matchUp);
+    for (const side of matchUp.sides ?? []) {
+      if (!side?.participantId || (!active && (!exited || side.drawPosition !== exited))) continue;
+      resultsFor.set(side.participantId, [...(resultsFor.get(side.participantId) ?? []), matchUp]);
+    }
+  }
+
+  return byeDrawPositions
+    .filter((drawPosition) => {
+      const byeMatchUp = inContextStructureMatchUps.find(
+        (matchUp) =>
+          matchUp.roundNumber === drawPositionInitialRounds[drawPosition] &&
+          matchUp.drawPositions?.includes(drawPosition),
+      );
+      if (byeMatchUp?.matchUpStatus !== BYE) return false;
+      const participantId = byeMatchUp.sides?.find(
+        (side) => side?.participantId && side.drawPosition !== drawPosition,
+      )?.participantId;
+      if (!participantId) return false;
+      return (resultsFor.get(participantId) ?? []).some((matchUp) =>
+        matchUpDependencies?.[matchUp.matchUpId]?.matchUpIds.includes(byeMatchUp.matchUpId),
+      );
+    })
+    .sort(numericSort);
 }

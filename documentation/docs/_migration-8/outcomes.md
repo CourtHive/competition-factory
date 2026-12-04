@@ -8,6 +8,7 @@
 ### Scores after a BYE advance
 
 - Treat a blank score and an absent score as equivalent when a position advances through a BYE. [#6835](https://github.com/CourtHive/competition-factory/pull/6835)
+- Expect `removeDrawPositionAssignment` with `replaceWithBye`, `assignDrawPositionBye` and `assignDrawPosition` with `bye` to carry on a `WALKOVER` or `DEFAULTED` waiting for an opponent the BYE now stands in for: the participant who exited advances past the BYE and the exit is written where they land, as when the BYE is placed before the exit. 7.x left that matchUp `TO_BE_PLAYED` until a later result settled the draw. [#6901](https://github.com/CourtHive/competition-factory/pull/6901)
 
 ### The outcome pipeline selector is removed
 

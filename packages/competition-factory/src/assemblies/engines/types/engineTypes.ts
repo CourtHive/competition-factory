@@ -674,7 +674,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Subscribers are never notified. See `src/forge/dryRun.ts`.
      *
      *   const { wouldSucceed, patch, willEmitNotices } = engine.dryRun([
-     *     { method: 'deleteDrawDefinition', params: { drawId } },
+     *     { method: 'deleteDrawDefinitions', params: { drawIds: [drawId] } },
      *   ]);
      */
     dryRun<Custom extends string = never>(directives: QueueDirectives<Custom>): Forge.DryRunResult;
@@ -687,7 +687,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Plus `detail` carrying the full dryRun result for callers that
      * need the patch.
      *
-     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinition', { drawId });
+     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinitions', { drawIds: [drawId] });
      */
     explain(method: string, params?: Record<string, unknown>): Forge.ExplainResult;
   };

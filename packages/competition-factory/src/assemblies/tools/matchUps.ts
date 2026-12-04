@@ -1,13 +1,13 @@
 /**
- * MatchUp shape validators over a matchUp the caller holds: stateless and positional. Their home is
- * `tools.matchUps` (the `contracts` package at 8.0.0); `matchUpGovernor` also exports them in 7.x, and that placement
- * goes at 8.0.0.
+ * MatchUp shape validators over a matchUp the caller holds: stateless and positional. Their home is `tools.matchUps`:
+ * the `matchUpGovernor` placement was removed in 8.0.0, and an engine returns `METHOD_REMOVED` for them.
  *
  * Below them, readers of matchUps the caller holds that take one params object and read no state (confirmed
  * stateless by the statelessGovernorTools test): analysis, margins and upsets, check-in, home
  * participant, context ids, round grouping and filtering, the matchUps to schedule, schedule locks and the court
- * grid. `matchUpGovernor` (and `scheduleGovernor` for `getMatchUpsToSchedule`, `matchUpScheduleLocked` and
- * `courtGridRows`) keeps them in 7.x; their engine routes are unchanged.
+ * grid. In 8.0.0 `matchUpGovernor` (and `scheduleGovernor` for `getMatchUpsToSchedule`, `matchUpScheduleLocked` and
+ * `courtGridRows`) still exports them, and their engine routes are unchanged, except `participantScheduledMatchUps`,
+ * `calculateMatchUpMargin` and `getMatchUpType`: those are here only, and an engine returns `METHOD_REMOVED` for them.
  */
 export { validMatchUp, validMatchUps } from '@Validators/validMatchUp';
 
