@@ -773,7 +773,7 @@ nothing in the draw is playable — is an `error`, so a stalled draw is not
 `valid`. It shipped as a `warning` and was promoted once randomised play at scale (40,000
 scenarios per arm, three arms) and a randomized early-exit test both read zero.
 
-Six states are not reported, because nobody in them is waiting for an opponent who cannot arrive:
+Seven states are not reported, because nobody in them is waiting for an opponent who cannot arrive:
 
 - a matchUp that is `DEAD_RUBBER`, `CANCELLED` or `ABANDONED` — it will never be played;
 - any matchUp one of those feeds, all the way downstream;
@@ -796,6 +796,10 @@ Six states are not reported, because nobody in them is waiting for an opponent w
   a DOUBLE_ELIMINATION main structure receives the backdraw winner in its final, and its
   first-round positions are still placed by a director. A seat owed by a matchUp that can
   never produce anybody is still reported in the same draw.
+- an empty side of an ad hoc matchUp (`AD_HOC`, `SWISS`, `LADDER`). Nothing feeds an ad hoc
+  matchUp: a director fills each side with `assignMatchUpSideParticipant`, so a side left empty
+  by `removeMatchUpSideParticipant`, or a matchUp with only one side assigned, is waiting on a
+  person, not on a result.
 
 :::
 
