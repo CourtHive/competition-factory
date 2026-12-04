@@ -3960,7 +3960,7 @@ export const SCENARIOS: [string, Scenario][] = [
     },
   ],
   [
-    'AD_HOC: two results in a one-round structure, each re-tallying it (assignments rebuilt from its matchUps)',
+    'AD_HOC: two results in a one-round structure, each re-tallying its roster',
     {
       drawProfile: { drawSize: 8, drawType: AD_HOC, roundsCount: 1, automated: true },
       steps: [

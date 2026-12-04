@@ -22,6 +22,26 @@ Round 2: P1 vs P3, P2 vs P5
 Round 3: P3 vs P5, P1 vs P6, P2 vs P4
 ```
 
+## The Roster
+
+An Ad Hoc structure's `positionAssignments` (Swiss and league draws included) is its **roster**: one entry per
+participant, without `drawPosition`, in the order they joined, each carrying that participant's `tally`. Every
+entrant is listed and tallied, at 0–0 until they have a decided matchUp.
+
+Only roster writers add or remove an entry:
+
+- generating the draw, which lists the stage's entrants (and, for Swiss, [reserves qualifier seats](./swiss.md#the-generated-roster-and-qualifier-seats));
+- adding draw entries (`addDrawEntries`, `addEventEntries` with a `drawId`) and removing them (`removeDrawEntries`, `removeEventEntries`); a participant in one of the draw's matchUps cannot be removed;
+- placing a qualifier in a reserved seat;
+- assigning a participant who is not on the roster to a matchUp side (`assignMatchUpSideParticipant`, adding a round). Removing a participant from a side does not remove them from the roster.
+
+A score, a change or a clear updates each entry's `tally` and nothing else: no entry is added, removed or reordered,
+and clearing a result restores the list exactly. `LADDER` is the exception: its `positionAssignments` are the
+[standing](./ladder.md), never tallied.
+
+A record stored before 8.0.0, whose list a score rebuilt from its matchUps, is read as it is and brought into this
+shape by its next roster write.
+
 ## Use Cases
 
 - Informal or social tournaments without a fixed bracket.

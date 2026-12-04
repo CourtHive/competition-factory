@@ -41,7 +41,6 @@ import type {
   MatchUp,
   MatchUpSchedule,
   MatchUpStatusUnion,
-  PositionAssignment,
   Score,
   SideExitProvenance,
   Structure,
@@ -373,13 +372,11 @@ export type OutcomeOp =
       op: 'setParticipantResults';
       /** a round robin's group or an ad hoc structure: its assignments take the tallies (`writeAssignmentResults`) */
       structureId: string;
-      /** each participant's tally after the call, as `tallyParticipantResults` gives it */
-      participantResults: { [participantId: string]: TallyResult };
       /**
-       * an ad hoc structure's assignments, rebuilt first as v1's `updateTallyIfNeeded` rebuilds them: one per
-       * participant its matchUps hold, in the order they appear, holding nothing else
+       * each participant's tally after the call, as `tallyParticipantResults` gives it; an ad hoc roster's every
+       * entrant among them (`withEntrantTallies`), as its list is never rebuilt
        */
-      participantIds?: string[];
+      participantResults: { [participantId: string]: TallyResult };
     }
   | {
       op: 'setSideLineUp';
@@ -1012,10 +1009,6 @@ function clearOrderOfFinishUnlessCompleted(matchUp: MatchUp): void {
 
 function foldParticipantResults(op: OpOf<'setParticipantResults'>, { groups, structures }: DrawIndex): Folded {
   const structure = groups.get(op.structureId) ?? structures.get(op.structureId);
-  if (structure && op.participantIds)
-    Object.assign(structure, {
-      positionAssignments: op.participantIds.map((participantId) => ({ participantId }) as PositionAssignment),
-    });
   const positionAssignments = positionAssignmentsOf(structure);
   if (!positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
   writeAssignmentResults({ positionAssignments, participantResults: op.participantResults });

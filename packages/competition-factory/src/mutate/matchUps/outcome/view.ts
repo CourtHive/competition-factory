@@ -1,6 +1,3 @@
-import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
-import { holdsReasons } from './reasons';
-import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { scheduleRefusal as scheduleWriteRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -8,8 +5,8 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
+import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
-import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
@@ -17,6 +14,8 @@ import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getM
 import { dualKeepsOwnDecision } from '@Mutate/matchUps/matchUpStatus/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
+import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
+import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
@@ -49,12 +48,14 @@ import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
-import { overlap, unique } from '@Tools/arrays';
 import { isObject } from '@Tools/objects';
+import { holdsReasons } from './reasons';
+import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,
   carriedExitStatus,
@@ -90,7 +91,6 @@ import type {
   Event,
   MatchUp,
   MatchUpStatusUnion,
-  PositionAssignment,
   Score,
   SideExitProvenanceEntry,
   Structure,
@@ -1568,6 +1568,8 @@ function tallyGroup({
   const written = dualId ? matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === dualId) : matchUp;
   const structureId = anchor?.containerStructureId ?? anchor?.structureId;
   if (!structureId || !anchor || !written || written.collectionId) return undefined;
+  // v1's `updateTallyIfNeeded`: a LADDER's positionAssignments are its standing, never tallied by a score
+  if (isLadder(drawDefinition.drawType)) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return undefined;
   const roundRobin = structure.structureType === CONTAINER;
@@ -1586,12 +1588,8 @@ function tallyGroup({
   const matchUps = ordered.map((candidate) => byId.get(candidate.matchUpId));
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);
-  // unique keeps the LAST occurrence, including across rounds; a Set changes v1's assignment order.
-  const positionAssignments = adHoc
-    ? unique(
-        inputs.flatMap((candidate) => (candidate.sides ?? []).map((side) => side.participantId)).filter(Boolean),
-      ).map((participantId) => ({ participantId }) as PositionAssignment)
-    : positionAssignmentsOf(selected);
+  // an ad hoc structure's list is its roster (`isAdHocRoster`): tallied as it stands, never rebuilt
+  const positionAssignments = positionAssignmentsOf(selected);
   if (!positionAssignments) return undefined;
   const { tournamentRecord, event, request } = args;
   const { policyDefinitions } = getPolicyDefinitions({
@@ -2110,9 +2108,10 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     draw: {
       // v1's `updateTallyIfNeeded`, on the structure it reads: the container a round-robin group sits in
       tallied:
-        !!inContextMatchUp?.containerStructureId ||
-        !!isAdHoc({ structure }) ||
-        !!isLucky({ drawDefinition, structure }),
+        !isLadder(drawDefinition?.drawType) &&
+        (!!inContextMatchUp?.containerStructureId ||
+          !!isAdHoc({ structure }) ||
+          !!isLucky({ drawDefinition, structure })),
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
