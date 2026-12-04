@@ -75,7 +75,12 @@ export function drawPositionAssignmentRefusal({
   const structure = found.structure;
   if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
 
-  if (isAdHoc({ structure })) return decorateResult({ result: { error: INVALID_MATCHUP }, stack });
+  // an AD_HOC or LADDER structure has no seats: a drawPosition it does not have is named as such, as the position
+  // removals name it, before anything else is read
+  if (isAdHoc({ structure })) {
+    const error = isStructureDrawPosition({ structure, drawPosition }) ? INVALID_MATCHUP : INVALID_DRAW_POSITION;
+    return decorateResult({ result: { error }, context: { drawPosition }, stack });
+  }
 
   // a round robin group is placed through its CONTAINER (`placementStructureId`): its seats, its seeds and every
   // participant already seated are the container's, across all of its groups
