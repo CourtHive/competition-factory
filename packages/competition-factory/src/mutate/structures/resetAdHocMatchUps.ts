@@ -4,9 +4,11 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resetMatchUpLineUps } from '@Mutate/matchUps/lineUps/resetMatchUpLineUps';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { hasSideParticipant } from '@Query/matchUp/sideRemovalRefusal';
 import { getAdHocStructureDetails } from './getAdHocStructureDetails';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { resetScorecard } from '@Mutate/matchUps/resetScorecard';
+import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { bulkItem } from '@Mutate/bulkItem';
 
 // constants and types
@@ -119,7 +121,9 @@ function resetMatchUp({ params, records, matchUpId, isTeam }: ResetMatchUpArgs):
   });
   if (result.error) return result;
 
-  if (params.removeAssignments) {
+  // a matchUp with nobody assigned has nothing to remove, and the removal refuses it
+  const { matchUp } = findDrawMatchUp({ drawDefinition, matchUpId, event });
+  if (params.removeAssignments && hasSideParticipant(matchUp)) {
     const removeResult = removeMatchUpSideParticipant({ ...params, ...records, matchUpId });
     if (removeResult.error) return removeResult;
   }

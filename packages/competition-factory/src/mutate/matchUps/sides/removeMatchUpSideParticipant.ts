@@ -1,5 +1,6 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
+import { sideRemovalRefusal } from '@Query/matchUp/sideRemovalRefusal';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 
@@ -37,6 +38,8 @@ export function removeMatchUpSideParticipant(params: RemoveMatchUpSideParticipan
 
   if (!matchUp) return { error: MATCHUP_NOT_FOUND };
   if (!isAdHoc({ structure })) return { error: INVALID_DRAW_TYPE };
+  const refusal = sideRemovalRefusal(matchUp, sideGiven ? sideNumber : undefined);
+  if (refusal) return refusal;
 
   matchUp.sides?.forEach((side) => {
     if (!sideGiven || side.sideNumber === sideNumber) delete side.participantId;
