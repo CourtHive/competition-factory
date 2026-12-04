@@ -2,6 +2,7 @@ import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
@@ -713,7 +714,7 @@ function applyResultScoredTime(
   } else if (action === 'clear') {
     pendingScoredTimes?.delete(matchUp);
     temporal?.scoredTimes.delete(matchUp.matchUpId);
-    if (matchUp.schedule) delete matchUp.schedule.scoredTime;
+    deleteScheduleAttributes(matchUp, 'scoredTime');
   } else if (lastLine) {
     if (pending) pendingScoredTimes?.set(matchUp, lastLine);
     else if (matchUp.schedule?.scoredTime) matchUp.schedule.scoredTime = lastLine;
@@ -909,7 +910,7 @@ function foldSchedule(
     // The public writer adds a new schedule after its outcome, before the scored-time write.
     if (pendingSchedules && !Object.hasOwn(matchUp, 'schedule')) pendingSchedules.set(matchUp, schedule);
     else matchUp.schedule = schedule;
-  } else if (matchUp.schedule) delete matchUp.schedule.scoredTime;
+  } else deleteScheduleAttributes(matchUp, 'scoredTime');
   return {};
 }
 

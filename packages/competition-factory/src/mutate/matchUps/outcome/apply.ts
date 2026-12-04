@@ -1,4 +1,5 @@
 import { announceChangedAssignments, announcesAssignments, plannedAssignmentSnapshot } from './assignmentNotices';
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { UNANNOUNCED_WRITE, UNNAMED_TOURNAMENT } from '@Global/state/noticeIdentity';
 import { applyOutcomeOps, RECORDED_ENTITY, splitScoredTimeCleanup } from './ops';
@@ -147,7 +148,7 @@ export function applyTemporalPhases(
     source.schedule.scoredTime = new Date(
       effects.notices.readClock({ kind: 'scoredTime', target: source }),
     ).toISOString();
-  } else if (action === 'clear' && source.schedule) delete source.schedule.scoredTime;
+  } else if (action === 'clear') deleteScheduleAttributes(source, 'scoredTime');
   return planResult(shape, [phases.result]);
 }
 
