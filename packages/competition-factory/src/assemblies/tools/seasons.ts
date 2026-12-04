@@ -3,8 +3,8 @@
  * take one params object and read no state (confirmed stateless by the statelessGovernorTools test).
  * Standings, movement between tiers, advancement, the next period's plan, season validation, and a competitor's tier
  * movement between two seasons. A domain of their own: none of the others holds seasons, and the 8.0.0 plan puts them
- * with standings. `seasonGovernor` (and `tournamentGovernor` for `getTierMovement`) keeps them in 7.x; their engine
- * routes are unchanged.
+ * with standings. In 8.0.0 `seasonGovernor` (and `tournamentGovernor` for `getTierMovement`) still exports them, and
+ * their engine routes are unchanged.
  */
 export { getSeasonAdvancement } from '@Query/season/getSeasonAdvancement';
 export { getSeasonStandings } from '@Query/season/getSeasonStandings';

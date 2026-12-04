@@ -525,7 +525,7 @@ const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipa
   matchUpsLimit, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
   winsLimit, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
   requireLoss, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
-  requirePlay, // optional boolean - defaults to true; if false then all participants who appear in MAIN draw are considered
+  requirePlay, // optional boolean - defaults to true; if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
   allEntries, // optional boolean - consider all entries, regardless of whether placed in draw
   includeEventParticipants, // optional boolean - consider event entries rather than draw entries (if event is present)
   drawId,
