@@ -108,9 +108,14 @@ export function getEnabledStructures({
   return { enabledStructures, actionsDisabled, actionsPolicy };
 }
 
-export function activePositionsCheck({ activePositionOverrides, activeDrawPositions, action }) {
+/**
+ * Whether a structure-wide action is still open: until play has begun in the structure, or when the policy overrides it.
+ * Play is read from `playedDrawPositions`, not `activeDrawPositions`: an exit recorded against one participant makes
+ * their seat active, and does not start play everywhere else (`getStructureDrawPositionProfiles`).
+ */
+export function activePositionsCheck({ activePositionOverrides, playedDrawPositions, action }) {
   if (action && activePositionOverrides.includes(action)) return true;
-  return !activeDrawPositions.length;
+  return !playedDrawPositions.length;
 }
 
 export function getPolicyActions({ enabledStructures, drawDefinition, structure }) {
