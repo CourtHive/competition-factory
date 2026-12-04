@@ -2034,7 +2034,10 @@ Behavior:
   leaves an unstamped dual's result unchanged gives it none. A result entered on
   the dual itself (a double walkover or double default, or COMPLETED with no
   winner) takes the time it is entered, and a dual decided by hand
-  (`disableAutoCalc`) keeps its own.
+  (`disableAutoCalc`) keeps its own. A correction never replaces a dual's time:
+  a result entered on a dual that already holds one (COMPLETED with a winner,
+  whether its lines decided it or not, or a result entered on the dual) keeps
+  the time the dual holds.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
   stamp. A `schedule` left with no attribute is removed, never stored as `{}`.
