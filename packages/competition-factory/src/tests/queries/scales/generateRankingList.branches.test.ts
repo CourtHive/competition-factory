@@ -3,6 +3,7 @@ import { setClock } from '@Tools/clock';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 import { MALE, FEMALE } from '@Constants/genderConstants';
 
@@ -277,7 +278,7 @@ describe('generateRankingList — branch coverage', () => {
       const result = generateRankingList({ pointAwards: awards });
 
       const p1 = result.find((e) => e.personId === 'p1');
-      // Default pointComponents are ['points', 'qualityWinPoints']
+      // Default pointComponents are ['points', 'qualityWinPoints', 'linePoints']
       // (200+25) + (100+50) = 375
       expect(p1?.totalPoints).toEqual(375);
     });
@@ -320,18 +321,17 @@ describe('generateRankingList — branch coverage', () => {
       expect(result[1].rank).toEqual(2);
     });
 
-    it('returns 0 for unknown tiebreaker criterion', () => {
+    it('refuses an unknown tiebreaker criterion', () => {
       const awards = [makeAward({ personId: 'p1', points: 500 }), makeAward({ personId: 'p2', points: 500 })];
 
-      const result = generateRankingList({
+      const result: any = generateRankingList({
         pointAwards: awards,
-        // @ts-expect-error -- deliberately not a TiebreakCriterion: this test is about the runtime fallback for one
+        // @ts-expect-error -- deliberately not a TiebreakCriterion: this test is about the refusal of one
         aggregationRules: { tiebreakCriteria: ['unknownCriterion'] },
       });
 
-      // Tied — unknown criterion returns 0, so ranks should be tied
-      expect(result[0].rank).toEqual(1);
-      expect(result[1].rank).toEqual(1);
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(result.info).toMatchObject({ param: 'tiebreakCriteria', criterion: 'unknownCriterion' });
     });
 
     it('falls through multiple tiebreakers until one resolves', () => {
@@ -495,7 +495,7 @@ describe('generateRankingList — branch coverage', () => {
         makeAward({ personId: 'p2', points: undefined, qualityWinPoints: 500 }),
       ];
 
-      // Uses default pointComponents ['points', 'qualityWinPoints'] → both get 500
+      // Uses default pointComponents ['points', 'qualityWinPoints', 'linePoints'] → both get 500
       const result = generateRankingList({
         pointAwards: awards,
         aggregationRules: { tiebreakCriteria: ['highestSingleResult'] },

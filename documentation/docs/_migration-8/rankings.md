@@ -12,3 +12,8 @@
 - Omit `updateParticipantRatings` from `drawMatic` and `generateDrawMaticRound` even when false. [#6806](https://github.com/CourtHive/competition-factory/pull/6806)
 - Save each selected `ratingChanges` batch atomically in round order with `addDynamicRatings({ modifiedScaleValues: ratingChanges, removePriorValues: true })`. [#6806](https://github.com/CourtHive/competition-factory/pull/6806)
 - Store generated pairings independently with `addAdHocMatchUps`. [#6806](https://github.com/CourtHive/competition-factory/pull/6806)
+
+##### Ranking points
+
+- Expect a counting bucket with no `pointComponents` to sum `['points', 'qualityWinPoints', 'linePoints']`, so a team line award now counts toward the total and its best-of slot. Name `pointComponents` on the bucket to keep the old sum. [#6893](https://github.com/CourtHive/competition-factory/pull/6893)
+- Remove the `'rating'` tiebreak criterion, which no ranking applied. `generateRankingList` refuses any criterion other than `headToHead`, `mostWins`, `highestSingleResult`, `mostCountingResults` or a `levelPoints` countback with levels, with `INVALID_VALUES`. [#6893](https://github.com/CourtHive/competition-factory/pull/6893)

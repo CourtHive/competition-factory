@@ -1,6 +1,3 @@
-import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
-
-import POLICY_COMPETITIVE_BANDS_DEFAULT from '@Fixtures/policies/POLICY_COMPETITIVE_BANDS_DEFAULT';
 import { POLICY_TYPE_COMPETITIVE_BANDS } from '@Constants/policyConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { ContextProfile, PolicyDefinitions } from '@Types/factoryTypes';
@@ -12,30 +9,24 @@ type GetContextContentArgs = {
   contextProfile?: ContextProfile | null; // null is handled as absent
   event?: Event;
 };
-export function getContextContent({
-  policyDefinitions,
-  tournamentRecord,
-  contextProfile,
-  drawDefinition,
-  event,
-}: GetContextContentArgs) {
-  const contextContent = { policies: {} };
+
+/**
+ * Content shared by every matchUp hydrated in one call.
+ *
+ * With `withCompetitiveness`, it carries only a competitive bands policy the CALLER passed in
+ * `policyDefinitions`. Attached policies are not read here: each matchUp resolves its bands where it
+ * sits (structure, draw, event, tournament, nearest first, then the default) through
+ * `resolveCompetitiveBands`, so a policy attached to a draw or an event is not hidden by one
+ * resolved once at a higher level.
+ */
+export function getContextContent({ policyDefinitions, contextProfile }: GetContextContentArgs) {
+  const contextContent: { policies: PolicyDefinitions } = { policies: {} };
 
   if (!contextProfile) return contextContent;
 
-  const policies = getPolicyDefinitions({
-    tournamentRecord,
-    drawDefinition,
-    event,
-  }).policyDefinitions;
-
-  if (contextProfile.withCompetitiveness) {
-    const policy =
-      policyDefinitions?.[POLICY_TYPE_COMPETITIVE_BANDS] ??
-      policies?.[POLICY_TYPE_COMPETITIVE_BANDS] ??
-      POLICY_COMPETITIVE_BANDS_DEFAULT[POLICY_TYPE_COMPETITIVE_BANDS];
-
-    contextContent.policies[POLICY_TYPE_COMPETITIVE_BANDS] = policy;
+  const explicit = policyDefinitions?.[POLICY_TYPE_COMPETITIVE_BANDS];
+  if (contextProfile.withCompetitiveness && explicit) {
+    contextContent.policies[POLICY_TYPE_COMPETITIVE_BANDS] = explicit;
   }
 
   return contextContent;
