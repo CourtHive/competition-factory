@@ -13,6 +13,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { addNotes } from '@Mutate/base/addRemoveNotes';
@@ -393,6 +394,9 @@ function updateTallyIfNeeded({
   event,
 }) {
   if (matchUp.collectionId) return undefined;
+  // A LADDER's positionAssignments are its standing, not an AD_HOC roster: a score never rewrites or tallies them,
+  // and the standing moves only through `applyLadderMovement`
+  if (isLadder(drawDefinition?.drawType)) return undefined;
 
   const isRoundRobin = structure?.structureType === CONTAINER;
   const isAdHocStructure = isAdHoc({ structure });

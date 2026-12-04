@@ -37,8 +37,8 @@ type GetValidAssignmentActionsArgs = {
   returnParticipants?: boolean;
   drawDefinition: DrawDefinition;
   isByePosition?: boolean;
-  /** a BYE here would meet a BYE in a matchUp whose winner crosses a WINNER link (`byeBesideByeAcrossWinnerLink`) */
-  byeBesideBye?: boolean;
+  /** a BYE here would meet a BYE across a WINNER link, or take a seat reserved for an arrival (`positionActions`) */
+  byeWithheld?: boolean;
   drawPosition: number;
   structureId: string;
   event?: Event;
@@ -56,7 +56,7 @@ export function getValidAssignmentActions({
   drawDefinition,
   seedingProfile,
   isByePosition,
-  byeBesideBye,
+  byeWithheld,
   drawPosition,
   structureId,
   event,
@@ -96,7 +96,7 @@ export function getValidAssignmentActions({
     positionAssignments,
     drawPosition,
   });
-  if (!isByePosition && !luckyByeLimitReached && !byeBesideBye) {
+  if (!isByePosition && !luckyByeLimitReached && !byeWithheld) {
     validAssignmentActions.push({
       payload: {
         drawId,

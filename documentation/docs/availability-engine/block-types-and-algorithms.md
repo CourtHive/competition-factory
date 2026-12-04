@@ -350,7 +350,7 @@ snapToGranularity(minutes: number, granularity: number, mode?: 'floor' | 'ceil' 
 snapIsoToGranularity(iso: string, granularity: number, mode?: 'floor' | 'ceil' | 'round'): string
 
 // Iterate time ticks at granularity intervals
-function* iterateDayTicks(startHhmm: string, endHhmm: string, granularity: number): Generator<string>
+iterateDayTicks(startHhmm: string, endHhmm: string, granularity: number): Generator<string>
 // [...iterateDayTicks('08:00', '10:00', 30)] → ['08:00', '08:30', '09:00', '09:30', '10:00']
 ```
 

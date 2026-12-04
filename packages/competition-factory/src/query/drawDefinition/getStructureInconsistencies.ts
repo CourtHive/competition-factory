@@ -6,6 +6,7 @@ import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getByeCrossings } from '@Query/drawDefinition/getByeCrossings';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import {
   isPropagatedExit as sharedIsPropagatedExit,
   getSideExitProvenance,
@@ -214,6 +215,18 @@ function collectRoundRobinGroupStructureIds(structures: Structure[] | undefined,
       for (const child of structuresOf(structure) ?? []) ids.add(child.structureId);
     }
     if (structuresOf(structure)?.length) collectRoundRobinGroupStructureIds(structuresOf(structure), ids);
+  }
+}
+
+/**
+ * The structureIds of AD HOC structures (`isAdHoc`: AD_HOC, SWISS, LADDER, and a WIN_RATIO voluntary consolation).
+ * Nothing feeds an ad hoc matchUp: each side is filled by `assignMatchUpSideParticipant`, so an empty side is waiting
+ * on a director, never on a result, and `STALLED_POSITION` has nothing to report there.
+ */
+function collectAdHocStructureIds(structures: Structure[] | undefined, ids: Set<string>): void {
+  for (const structure of structures ?? []) {
+    if (isAdHoc({ structure })) ids.add(structure.structureId);
+    if (structuresOf(structure)?.length) collectAdHocStructureIds(structuresOf(structure), ids);
   }
 }
 
@@ -911,11 +924,15 @@ function getStalledPositionInconsistencies(
   const neverToBePlayed = getNeverToBePlayed(drawMatchUps);
   const behindLuckyDoubleExit = getBehindLuckyDoubleExit(drawMatchUps, drawType);
   const awaitingAssignment = getAwaitingAssignment(drawMatchUps, drawDefinition);
+  const adHocStructureIds = new Set<string>();
+  collectAdHocStructureIds(drawDefinition.structures, adHocStructureIds);
 
   const inconsistencies: StructureInconsistency[] = [];
   for (const matchUp of scoped as any[]) {
     // round-robin groups have no feeds: a vacant seat there is an entry problem, not a stall
     if (roundRobinGroupStructureIds.has(matchUp.structureId)) continue;
+    // an ad hoc side (AD_HOC, SWISS, LADDER) is fed by nothing: a director fills it, so an empty one is not a stall
+    if (adHocStructureIds.has(matchUp.structureId)) continue;
     // NO `winningSide` is the whole test. Deliberately NOT gated on `matchUpStatus` -- see above.
     if (matchUp.winningSide) continue;
     if ((matchUp.sides ?? []).some((side: any) => side?.bye)) continue;

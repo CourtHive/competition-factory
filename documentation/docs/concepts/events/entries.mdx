@@ -256,7 +256,7 @@ When `enforceCategory: true` and participants don't meet criteria, the error res
         ]
       }
     ],
-    mismatchedGender?: [...],  // Gender validation rejections
+    mismatchedGender?: { participantId: string, sex?: string }[],  // Gender validation rejections
   }
 }
 ```

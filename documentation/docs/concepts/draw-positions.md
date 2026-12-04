@@ -7,6 +7,8 @@ slots, and everything a draw sheet renders is derived from that reference. This 
 rules that govern the `drawPositions` array — the ones that are load-bearing, easy to violate, and
 not obvious from the type.
 
+<!-- docs-fences:partial — one field of a matchUp and its type -->
+
 ```ts
 matchUp.drawPositions: number[]   // at most two, stored ASCENDING, usually compacted (round robin excepted: § 2)
 ```
@@ -157,6 +159,8 @@ The Main structure is generated as a feed-in of `drawSize + 1` with
 `linkFedFinishingRoundNumbers: [1]` — the only use of that parameter anywhere. It tells
 `feedInMatchUps` that the final round is fed **by a link from another structure**, and link-fed
 positions are subtracted from the local allocation:
+
+<!-- docs-fences:partial — one line quoted from feedInMatchUps -->
 
 ```ts
 positionsFed = positionsFed - positionsFedByLinks;

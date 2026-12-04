@@ -206,14 +206,14 @@ if (result.error) {
 
 ```ts
 // at least one pair destroyed
-{
+| {
   success: true;
   destroyedCount: number;               // Number of pairs successfully destroyed
   context?: { errors: ErrorType[] };    // present only when some pairs could not be destroyed
 }
 
 // none destroyed
-{
+| {
   error: ErrorType;                     // the first failure (PARTICIPANT_ENTRY_NOT_FOUND if none was recorded)
   context: { errors: ErrorType[] };     // every failure
 }

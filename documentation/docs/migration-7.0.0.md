@@ -325,8 +325,8 @@ anyone out at the end of a day, so use the as-of-date queries to ask who is here
 
 ```ts
 engine.getParticipantPresenceHistory({ participantId }); // { presence }, oldest first
-engine.getParticipantSignedInOnDate({ participantId, date, timeZone? }); // { signedIn, entries, timeZone, zoneSource }
-engine.getParticipantsStillSignedInOnDate({ date, timeZone? }); // { participantIds, timeZone, zoneSource }
+engine.getParticipantSignedInOnDate({ participantId, date: '2026-06-01' }); // timeZone optional; { signedIn, entries, timeZone, zoneSource }
+engine.getParticipantsStillSignedInOnDate({ date: '2026-06-01' }); // timeZone optional; { participantIds, timeZone, zoneSource }
 ```
 
 - `getParticipantSignInStatus` and `participant.signedIn` still return the latest state, and keep the

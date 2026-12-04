@@ -53,12 +53,12 @@ confirmation modal and decide whether to proceed.
 
 ```ts
 {
-  success: true,
-  registration: { registrationId, participantId, startTime, endTime, status, ... },
+  success: true;
+  registration: PracticeRegistration; // { registrationId, participantId, startTime, endTime, status, ... }
   conflicts?: {
-    matchUps: [{ matchUpId, scheduledDate, scheduledTime }],
-    practiceRegistrations: [{ registrationId, courtId, date, startTime, endTime }],
-  }
+    matchUps: MatchUpConflict[]; // { matchUpId, scheduledDate, scheduledTime }
+    practiceRegistrations: PracticeConflict[]; // { registrationId, courtId, date, startTime, endTime }
+  };
 }
 ```
 
@@ -134,14 +134,15 @@ filtered. Cancelled registrations are excluded by default.
 
 ```ts
 {
-  registrations: [
-    {
-      registration: { ... },
-      venueId, courtId, date, bookingId,
-      bookingStartTime, bookingEndTime,
-    },
-    ...
-  ]
+  registrations: {
+    registration: PracticeRegistration;
+    venueId: string;
+    courtId: string;
+    date: string;
+    bookingId: string;
+    bookingStartTime?: string;
+    bookingEndTime?: string;
+  }[];
 }
 ```
 
