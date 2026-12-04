@@ -220,11 +220,18 @@ function doUndo({ drawId, matchUp, op, random }: { drawId: string; matchUp: any;
     ...draw,
     structures: draw.structures.map(({ positionAssignments, ...structure }: any) => structure),
   });
-  // the roster's round trip is this change's; anything else a round trip leaves is reported beside it
-  return {
-    roster: firstDifference(rosters(before), rosters(after)),
-    residue: firstDifference(rest(before), rest(after)),
-  };
+  // the roster's round trip is this change's; anything else a round trip leaves is reported beside it. A re-tally also
+  // corrects another matchUp's stale tally (a dual decided by a walkover whose lines were cleared after it): that is
+  // reported beside it too, and the round trip judged on the entries and on this matchUp's sides' tallies
+  const sideIds = new Set((matchUp.sides ?? []).map((side: any) => side.participantId));
+  const ownTallies = (draw: any) =>
+    rosters(draw).map((roster: any) =>
+      roster?.map(({ tally, ...entry }: any) => (sideIds.has(entry.participantId) ? { ...entry, tally } : entry)),
+    );
+  const roster = firstDifference(ownTallies(before), ownTallies(after));
+  const stale = !roster && firstDifference(rosters(before), rosters(after));
+  const residue = firstDifference(rest(before), rest(after));
+  return { roster, residue: [stale && `stale tally corrected ${stale}`, residue].filter(Boolean).join('; ') };
 }
 
 function sweep(kind: Kind, seed: number) {
@@ -248,8 +255,10 @@ function sweep(kind: Kind, seed: number) {
       op = ops[Math.floor(random() * ops.length)];
       if (kind === 'LEAGUE' && op === 'doubleWalkover') op = 'score';
 
-      // a result on an undecided matchUp is undone at once and the record compared: a do/undo round trip
-      if (!decided) {
+      // a result on a matchUp with none, not even on a line, is undone at once and the record compared: a do/undo
+      // round trip (a dual whose lines are part-scored is cleared line by line, taking those lines' results too)
+      const linesScored = matchUp.tieMatchUps?.some((line: any) => line.winningSide || line.score?.sets?.length);
+      if (!decided && !linesScored) {
         const { roster, residue } = doUndo({ drawId, matchUp, op, random: prng(seed + step) });
         if (roster) failures.push(`ROSTER_DO_UNDO ${kind} seed ${seed} step ${step} ${op}: ${roster}`);
         if (residue) residues.push(`RECORD_DO_UNDO ${kind} seed ${seed} step ${step} ${op}: ${residue}`);
