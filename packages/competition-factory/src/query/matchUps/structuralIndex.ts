@@ -46,7 +46,7 @@ import type {
  * completing a draw it is still generating) hydrates no participant at all, and the index answers the same. Of the
  * tournament, only its participants' ids are read.
  *
- * TEAM, on request (`team`, the outcome view; S7): a dual is indexed as any matchUp, with its lines nested
+ * TEAM, on request (`team`, the outcome view): a dual is indexed as any matchUp, with its lines nested
  * (`tieMatchUps`) and listed beside it, each line as hydration builds it through its dual (`processTieMatchUps`): the
  * dual's drawPositions, round and finishing positions, the collection's matchUpType and format, a BYE where the dual
  * is one, and sides from the dual's line-ups (`getCollectionAssignment`). Without `team`, a draw holding a TEAM matchUp

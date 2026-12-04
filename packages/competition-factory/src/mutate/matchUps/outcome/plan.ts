@@ -108,7 +108,7 @@ import type {
 } from './types';
 
 /**
- * The outcome pipeline, v2: `planOutcome`, the plan as ops behind a fail-closed allowlist (executor plan § 3.7, S1).
+ * The outcome pipeline, v2: `planOutcome`, the plan as ops behind a fail-closed allowlist (executor plan § 3.7).
  *
  * A plan is COMPLETE only when every write the call makes is an op v2 holds. Otherwise `planOutcome` ABSTAINS, naming
  * why, and the call stays v1's whole (F1 (a), fail-closed). S1 writes nothing: a complete plan is shadow-applied in
@@ -169,7 +169,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   if (clearedSingleExit(view, route, write)) return undefined;
   if (correctedSingleExit(args)) return undefined;
   if (route === APPLY_VALUES || route === 'swap') return relabelledExit(args) ? undefined : 'exit';
-  // a TEAM line's own single exit (S7): the line directs nothing of the draw's; v1 writes it as a line result, and what
+  // a TEAM line's own single exit: the line directs nothing of the draw's; v1 writes it as a line result, and what
   // it does to the dual is the dual's own call (`decidingLineOps`, `undecidingLineOps`)
   if (view.line) return lineExitReason(view, write);
   if (route !== 'winner' || !write?.winningSide || !SINGLE_EXITS.has(write.matchUpStatus)) return 'exit';
@@ -265,10 +265,10 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
   // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
   // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
-  // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled (S7)
+  // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled
   if ((removing || changing) && view.draw.winRatio && !args.asDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
-  // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`, S7)
+  // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
     const removal = view.line ? undefined : removalReason(view, direction, carryOf(args));
     if (removal) return removal;
@@ -277,7 +277,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
   if (shape) return arrivalDecision(args, shape);
   if (view.existing.hasSideExitProvenance || view.existing.carriedExit) return 'provenance';
-  // a round robin group's tally is planned (`setParticipantResults`, S3; a TEAM group's, S7); an ad hoc or lucky tally
+  // a round robin group's tally is planned (`setParticipantResults`, S3; a TEAM group's); an ad hoc or lucky tally
   // that `view.group` does not hold is not yet
   if (view.draw.tallied && !view.group) return 'tallied';
   return exit;
@@ -913,7 +913,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const terminalWinner = terminalOccupiedWinnerOps(args);
   if (terminalWinner) return { ops: terminalWinner, shape: 'direction' };
   const score = writtenScore(request, write);
-  // a cleared double exit's unwind, announced before the clear's own write, as v1 makes it first (S6)
+  // a cleared double exit's unwind, announced before the clear's own write, as v1 makes it first
   const { ops: unwound, reannounced, seatPrograms } = unwoundOps(view, request, args.route, drawDefinition);
   const retainedAward = retainedCarriedAwardOps(args, unwound);
   if (!retainedAward) return { abstain: 'exit' };
@@ -921,13 +921,13 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...swapOps(view, args.route),
     ...replacedLoserOps(view, args.route, write, carryOf(args)),
     ...unwound,
-    // a dual's own call writes its sides first (S7); for the dual a line decides they are its line's (`dualTally`), by the
+    // a dual's own call writes its sides first; for the dual a line decides they are its line's (`dualTally`), by the
     // same rule (`ensuredDualSides`)
-    // a schedule the call carries, written before the result as v1 writes it before `applyScoredTime` (S7)
+    // a schedule the call carries, written before the result as v1 writes it before `applyScoredTime`
     ...scheduleOps(args, matchUpId),
     ...ownResultOps(args, write, matchUpId),
     ...(refreshedArrivalOps(args) ?? []),
-    // a convergence the unwind dissolved, re-announced by v1's settle pass after the call's own write (S6 tail)
+    // a convergence the unwind dissolved, re-announced by v1's settle pass after the call's own write
     ...reannounced,
     ...dualTallyOps(view.line, args.route),
   ];
@@ -964,13 +964,13 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     !plainPassage?.through;
   const winnerThrough =
     winner && view.targets.winner?.hasBye ? view.targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;
-  // a dual's own call: its loser's assignment writes the team's line-up where it lands (S7)
+  // a dual's own call: its loser's assignment writes the team's line-up where it lands
   const dualCall = view.isTeam && !view.line && !args.asDual;
   const lineUps = dualCall
     ? quietUnderReconcile(dualLineUpOps({ ...args, drawDefinition }, loser, loserThrough), withdrawnThrough, ops)
     : [];
   if (!lineUps) return { abstain: 'team' };
-  // a carried exit's write on the matchUp the loser lands in (S5)
+  // a carried exit's write on the matchUp the loser lands in
   // The carrier's assignment returns before progressExitStatus announces its provenance beside the BYE.
   const carried = unwoundCarriedFor(view, args, loser);
   const landing = dualCall ? carriedDualLanding(view, drawDefinition, carried.landing, loser) : carried.landing;
@@ -1004,7 +1004,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // the FIRST_MATCHUP reservation the winner's arrival makes (v1's `propagateConsolationBye`)
   const reservation = write.winningSide ? view.targets.reservations?.[write.winningSide as 1 | 2] : undefined;
   const reserved = reservation?.kind === 'reserve' ? seatBye(reservation) : [];
-  // seated beside a carried exit whose carrier the unwind released back, awarded it and sent on (S7)
+  // seated beside a carried exit whose carrier the unwind released back, awarded it and sent on
   const seated = [
     ...arrival,
     ...producedLoserArrivalOps(view, loser),
@@ -1012,7 +1012,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...keptOutBye,
     ...reserved,
   ];
-  // two exits meeting where the loser lands (RULE 4), and what the double exit they make produces (S5)
+  // two exits meeting where the loser lands (RULE 4), and what the double exit they make produces
   const convergence = unwoundConvergedFor(view, args, loser);
   if (!convergence) return { abstain: 'exit' };
   const converging = convergence.ops;
@@ -1045,7 +1045,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   if (recordedExit) return recordedExit;
   if (!producedExit) return { abstain: 'exit' };
   const line = view.line;
-  // a TEAM line's group is its dual's: the dual is tallied with the line's result in place, its lines and its tally (S7)
+  // a TEAM line's group is its dual's: the dual is tallied with the line's result in place, its lines and its tally
   const tallied = line
     ? {
         matchUpId: line.dualMatchUpId,

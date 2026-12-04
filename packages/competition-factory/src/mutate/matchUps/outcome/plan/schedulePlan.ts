@@ -9,7 +9,7 @@ import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A schedule or notes the call carries (S7): planned where v1's own writer leaves them on the matchUp alone, abstained
+ * A schedule or notes the call carries: planned where v1's own writer leaves them on the matchUp alone, abstained
  * otherwise.
  */
 
@@ -30,7 +30,7 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   return !NOTED_ROUTES.has(route);
 }
 
-/** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone (S7) */
+/** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone */
 const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder']);
 
 /**

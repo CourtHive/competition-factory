@@ -944,7 +944,7 @@ function resolveAndApplyOutcome({
   // § 2 row 24's removal clause: `removeDirectedParticipants` refuses a score with no winner on a matchUp (a line's
   // dual) holding no drawPositions. A first entry (nothing holds a winner there) reaches it after the dual's writes
   // below, which left `sides` on an unfed dual under the error (measured 2026-11-01, TEAM SINGLE_ELIMINATION 4, the
-  // final's bare score). Asked here, with what that function reads, so the error leaves the record unchanged (S7).
+  // final's bare score). Asked here, with what that function reads, so the error leaves the record unchanged.
   if (removesDirected(params) && removalMissingDrawPositions(params))
     return decorateResult({ result: { error: MISSING_DRAW_POSITIONS }, stack });
 

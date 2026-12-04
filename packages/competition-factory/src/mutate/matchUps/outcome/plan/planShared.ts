@@ -181,7 +181,7 @@ export function onwardFrom(
   // the next matchUp as an earlier write of this call leaves it (another BYE's chain sent a position there)
   const positions = heldNext && heldNext.matchUpId === next?.matchUpId ? heldNext.drawPositions : next?.drawPositions;
   const held = (positions ?? []).filter((position): position is number => !!position);
-  // a held carry rewritten in place (S6 tail): the awardee already stands onward, and v1 re-announces them there
+  // a held carry rewritten in place: the awardee already stands onward, and v1 re-announces them there
   const already = !!standing && held.includes(drawPosition) && held.length <= 2;
   const clean =
     !!next &&
@@ -368,12 +368,12 @@ export function unwoundClean(matchUp: HydratedMatchUp, withdrawn: Set<string>): 
   );
 }
 
-/** the stored winner entered again on the winner's route (S4) */
+/** the stored winner entered again on the winner's route */
 export function reentersWinner(view: OutcomeView, route: Route | undefined, write?: MatchUpWrite): boolean {
   return route === 'winner' && !view.line && !!write?.winningSide && write.winningSide === view.existing.winningSide;
 }
 
-/** a stored winner replaced by the other side on the winner's route (S4) */
+/** a stored winner replaced by the other side on the winner's route */
 export function changesWinner(view: OutcomeView, route: Route | undefined, write?: MatchUpWrite): boolean {
   return (
     route === 'winner' &&
@@ -389,9 +389,9 @@ export function relabelsWhereWinnerStands(view: OutcomeView, route: Route | unde
   return route === APPLY_VALUES && !!write?.winningSide && write.winningSide === view.existing.winningSide;
 }
 
-/** a cleared result taking back a winner it stored (S4) */
+/** a cleared result taking back a winner it stored */
 export function removesDirection(view: OutcomeView, route: Route | undefined, write: MatchUpWrite): boolean {
-  // a line directs nothing: its targets are its dual's (S7)
+  // a line directs nothing: its targets are its dual's
   return route === REMOVE_DIRECTED && !view.line && !!view.existing.winningSide && !write.winningSide;
 }
 

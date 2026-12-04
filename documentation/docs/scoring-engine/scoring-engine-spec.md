@@ -13,7 +13,7 @@ decision and of v1's divergence from it.
 
 First version, 2026-10-18, written from the rules first and the
 source second: the conformance suite (79 matrix cells: 75 held by independent cases written from
-rulebooks and format definitions, 4 refused), the engine tests the S1–S13 fixes added, the scoring
+rulebooks and format definitions, 4 refused), the engine tests added by the fixes of #5511–#5521, the scoring
 corpus (72 seeded streams) and probes run against factory `dev` at `0fcd079843`. Where v1 and a
 rule disagree, this page states the rule and records v1's behaviour as **a v1 defect to fix before
 cutover** (the differential of v1 against v2 surfaces each one); it does not encode a v1 accident as
@@ -90,9 +90,9 @@ A side is named two ways: 0-indexed (`winner`, `server`: 0 is side 1) and 1-inde
 `serverSideNumber`: 1 is side 1). An input may use either spelling or both; both spellings must name
 the same side (§ 2.1); both may be given when they agree. A materialized point carries both.
 
-### 1.4 R2: calculated values are never inputs
+### 1.4 Calculated values are never inputs
 
-**A value the engine calculates is never an input, and never recorded as one** (R2, decided
+**A value the engine calculates is never an input, and never recorded as one** (decided
 2026-10-17). The calculated point fields are `pointNumber`, `index`, `set`, `game`, `number`, `score`,
 `pointsToGame`, `pointsToSet`, `pointsToMatch`, `gamesToSet`, `isBreakpoint`, `serveSide`, and the
 1-indexed spellings `winningSide` and `serverSideNumber` (which are inputs only when the caller
@@ -101,7 +101,7 @@ of the timeline, so the entry and the point cannot disagree (`publicBoundary.tes
 field passed as input is not recorded as one"). A server the engine derives, by the format (§ 10.1–10.4)
 or by the competition's rule (§ 10.7), is calculated: it is a snapshot on the materialized point and a
 rebuild derives it again (`replayLossless.test.ts`, "a calculated server is still not recorded as an
-input (R2)"; `scoringAgreement.test.ts`, "a server the rule supplied is calculated"). A multiplier's
+input"; `scoringAgreement.test.ts`, "a server the rule supplied is calculated"). A multiplier's
 value is not on this list: the entry records it as the point's `scoreValue`, so a point keeps the value it
 was scored at when the multipliers change (§ 12.2).
 
@@ -126,7 +126,7 @@ change.
 
 **Every action refuses invalid facts before anything is written, as `point` does**:
 a side out of range, a score that is not a non-negative integer, a format that does not parse (for
-every action that scores or names a server). v1 validates only `addPoint` and `editPoint` (S9):
+every action that scores or names a server). v1 validates only `addPoint` and `editPoint`:
 `addGame({ winner: 2 })` scores for side 2, and `addSet`, `endSegment` and `setInitialScore` are not
 validated, a v1 defect (§ 16, 10).
 
@@ -149,11 +149,11 @@ holds an entry v1 accepted and this page now refuses is replayed as v1 replayed 
 point's value where a segment counts points, § 5–6), `timestamp`, `observedServeSide` (`deuce` or `ad`,
 recorded beside the expected `serveSide`), the flags `penaltyPoint`, `wrongSide`, `wrongServer`, and
 any other field a host passes (`result`, `stroke`, `rallyLength`, `penaltyType`, annotations). Every
-supplied field is recorded and replayed (`replayLossless.test.ts`, "S1: every recorded point input
+supplied field is recorded and replayed (`replayLossless.test.ts`, "every recorded point input
 survives a rebuild").
 
-**Refused, before anything is written** (`publicBoundary.test.ts`, "S9: invalid input is refused before
-anything is written"; `substitutionAndService.test.ts`, "S7: an observed court half is a recorded
+**Refused, before anything is written** (`publicBoundary.test.ts`, "invalid input is refused before
+anything is written"; `substitutionAndService.test.ts`, "an observed court half is a recorded
 input"; `inputLevels.test.ts`):
 
 1. the format does not parse;
@@ -252,7 +252,7 @@ type widens from `'time' | 'mercy' | 'manual'` to `string`. v1 accepts `endSegme
 A late-start baseline: the sets already played (each with its winner, or one inferred), the set in
 play's games, and the game in play's points. It replaces the score as it stands and makes the matchUp
 `IN_PROGRESS`. It is a timeline action: a rebuild replays it where it was set, it survives `setState`
-alone, and `undo` removes it (`replayLossless.test.ts`, "S2: a late-start baseline survives reload and
+alone, and `undo` removes it (`replayLossless.test.ts`, "a late-start baseline survives reload and
 is part of the timeline").
 
 **The baseline's rules**:
@@ -295,7 +295,7 @@ Replaces `outParticipantId` with `inParticipantId` in the side's lineUp, from th
 Points already played keep the players recorded on them (§ 11.1). Refused with a result, recording
 nothing and keeping the redo stack: `SAME_PARTICIPANT`, `NO_LINEUP` (the side has none),
 `OUT_NOT_ON_SIDE`, `IN_ALREADY_ON_COURT` (on either side). A history recorded before these refusals
-replays as it was (`substitutionAndService.test.ts`, "S6: substitute checks who is on court and says
+replays as it was (`substitutionAndService.test.ts`, "substitute checks who is on court and says
 what it did").
 
 **The competition's substitution rules are advisory**. A substitution is never refused
@@ -304,7 +304,7 @@ by them: a required substitution (a player out of time, a penalty removal) is th
 (`allowed: false`), `MAX_PER_MATCHUP`, `MAX_PER_SEGMENT` (counted in the set in play; an event recorded
 before `setNumber` existed is placed by the point it preceded), `TIMING` (`BETWEEN_GAMES` while a game
 has points in it), and `MATCHUP_TYPE`. Roster sizes and other timings are not reported
-(`substitutionAndService.test.ts`, "S6: the competition rules are advisory").
+(`substitutionAndService.test.ts`, "the competition rules are advisory").
 
 ### 2.8 challenge and annotation
 
@@ -324,7 +324,7 @@ it without replaying it, and `undo` pops it, which is already the rule.
 - **`setLineUp`** sets a side's lineUp and its initial snapshot, outside the timeline.
 - **`reset`** starts a new matchUp with the same format and identity: no history, no redo, no lineUps.
 - **`markHardBoundary`**, a set annotation a rebuild discarded, was removed in 8.0.0
-  (`inputLevels.test.ts`, "S8: the hard boundary annotation is removed").
+  (`inputLevels.test.ts`, "the hard boundary annotation is removed").
 - **A match-level stop** (`RETIRED`, `ABANDONED`, `DEFAULTED`) is a `matchUpStatus`, not a scoring
   action (§ 2.4).
 
@@ -377,7 +377,7 @@ A set format is exactly one kind, recognised in this order:
 | standard       | `{setTo}[NOAD][WB{n}][/TB{n}[NOAD]][@N]` | yes   | yes  | yes | § 4   |
 
 The input levels are reported by `getInputLevels()` for the set in play, and `addPoint` and `addGame`
-refuse what it reports unavailable (S4; `inputLevels.test.ts`). **A parser-valid format is not a
+refuse what it reports unavailable (`inputLevels.test.ts`). **A parser-valid format is not a
 promise of a point model**: a kind with no point model refuses point input rather than scoring it as
 another sport.
 
@@ -581,7 +581,7 @@ rally past it for `DP`, and never past a lead of m for `WB{m}`.
 
 A segment of outs (`O{n}`: innings, halves) has no point or game model here. **Point and game input is
 refused, before anything is written; it is scored with set totals** (`addSet`: an inning's runs), the
-side with more winning the set (S4, #5518). A final set of outs refuses points only once it is the set
+side with more winning the set (#5518). A final set of outs refuses points only once it is the set
 in play: the ordinary sets before it score by the point (`finalSegments`, "a final set of outs refuses
 points only once it is the set in play"; `inputLevels.test.ts`). The four refused matrix cells are held
 by the matrix gate itself, which checks every harvested code in them refuses point and game input
@@ -813,7 +813,7 @@ refused on load before changing the current record. Native saved timelines remai
 ## 10. Service
 
 The server is **side-level**. The engine derives the side due to serve the next point, records it on
-the point as a calculated snapshot unless the caller supplied one (R2, § 1.4), and corrects the
+the point as a calculated snapshot unless the caller supplied one (§ 1.4), and corrects the
 derivation only when told to (`setServer`). A server supplied on one point is recorded as played and
 does not change the derivation of later points, except as the orientation of § 10.6.
 
@@ -827,7 +827,7 @@ does not change the derivation of later points, except as the orientation of § 
    (o + ⌊(k + 1)/2⌋) mod 2, giving 0, 1, 1, 0, 0, 1, 1, … for opener 0. The tiebreak counts as one game,
    so its opener receives first in the next set (`tiebreakServiceOrder.test.ts`, "tiebreak service order
    (ITF Rule 5(b))", including a final-set tiebreak at another games-all and an ordinary-set tiebreak
-   when the final set has none; S3 and R1, #5512).
+   when the final set has none; #5512).
 
 ### 10.2 Tiebreak-only segments and match tiebreaks
 
@@ -881,7 +881,7 @@ none in a timed segment that is not aggregate. v1 writes
 the aggregate rule for INTENNSE, whose segments are timed, and never reaches it for a timed segment
 (`SET7XA-S:T10P` points carry no `serveSide`): a v1 defect (§ 16, 14). A No-Ad deciding point,
 where the receiver chooses, is still reported as `deuce`. A caller that saw the half supplies `observedServeSide`, recorded beside it
-(`substitutionAndService.test.ts`, "S7").
+(`substitutionAndService.test.ts`).
 
 ### 10.6 Orientation: the first explicit server and setServer
 
@@ -905,8 +905,8 @@ Under `serverRule: WINNER_SERVES` the server of a point is the winner of the poi
 1 for the first point. A `setServer(side)` names the next point's server only; the rule resumes after
 that point, and a correction naming the side already named changes nothing and records nothing. The engine supplies that server to the scorer, so the server shown
 (`getNextServer()`), the server recorded and the server a rebuild derives agree; it is calculated, not
-recorded (S5, #5517). A server the caller supplies is recorded as played, and the rule resumes after it
-(`scoringAgreement.test.ts`, "S5: the competition server rule decides the recorded server too").
+recorded (#5517). A server the caller supplies is recorded as played, and the rule resumes after it
+(`scoringAgreement.test.ts`, "the competition server rule decides the recorded server too").
 
 ### 10.8 The S/R code
 
@@ -972,8 +972,8 @@ one half to love and 10-0 reports a match point; `SET3A-S:TB11` at two games to 
 - `getEpisodes()` enriches each point with its game, set and match context; a game interrupted by
   `addGame` or `addSet` is credited to no point, and a set is complete on the point that won it
   (`getEpisodesInterruptedGames.test.ts`).
-- Statistics count each point result in exactly its own categories (S12, `scoringAgreement.test.ts`);
-  standalone enrichment keeps what a point recorded and fills only missing context (S13).
+- Statistics count each point result in exactly its own categories (`scoringAgreement.test.ts`);
+  standalone enrichment keeps what a point recorded and fills only missing context.
 
 ### 11.4 Input levels and input mode
 
@@ -986,19 +986,19 @@ substitution as inputs, so a point-only match with one correction is `mixed`: a 
 
 Handlers fire synchronously after the action, with the state and the score.
 
-| event                         | fires                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| `onPoint`                     | a point is recorded (never for a refused or ignored point)                                        |
-| `onGameComplete`              | that point completed a game, with `gameWinner` the side that won the point (either spelling, S11) |
-| `onSetComplete`               | that point completed a set with a winner, with `setWinner`                                        |
-| `onMatchComplete`             | that point completed the match with a winner, with `matchWinner`                                  |
-| `onMatchTie`                  | that point completed the match without a winner (§ 7, § 9.7)                                      |
-| `onUndo`, `onRedo`, `onReset` | their action succeeded; a rebuild re-emits no historical point events                             |
+| event                         | fires                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `onPoint`                     | a point is recorded (never for a refused or ignored point)                                   |
+| `onGameComplete`              | that point completed a game, with `gameWinner` the side that won the point (either spelling) |
+| `onSetComplete`               | that point completed a set with a winner, with `setWinner`                                   |
+| `onMatchComplete`             | that point completed the match with a winner, with `matchWinner`                             |
+| `onMatchTie`                  | that point completed the match without a winner (§ 7, § 9.7)                                 |
+| `onUndo`, `onRedo`, `onReset` | their action succeeded; a rebuild re-emits no historical point events                        |
 
 They fire in that order on one point. Game, set, baseline and segment-end actions fire no scoring
 events, with one exception: the action that ends a match level by § 9.7 (an `endSegment` closing the
 last timed segment level, a set total completing a level count) fires `onMatchTie`, as the last rally
-of a combined-total tie does (`scoringAgreement.test.ts`, "S11"; `event-handlers`
+of a combined-total tie does (`scoringAgreement.test.ts`; `event-handlers`
 page). `onGameComplete` fires only where a point completes a game; a points-based timed segment has none. v1 fires it on every point of such a
 segment (`SET3-S:T10P`: three points, three events): a v1 defect (§ 16, 13).
 
@@ -1017,7 +1017,7 @@ players who played it (`aRebuildKeepsActivePlayers.test.ts`). An entry of a type
 is kept in place and not replayed (§ 12.6); a `challenge` or `annotation` is replayed and changes no
 score (§ 2.8).
 
-An entry's `data` is the caller's facts only (R2): the engine adds nothing it can derive, such as the set an
+An entry's `data` is the caller's facts only (§ 1.4): the engine adds nothing it can derive, such as the set an
 `endSegment` closes, which the replay finds where the entry stands. Input that records nothing starts no
 history. A record that kept a substitution list keeps one, emptied when nothing is replayed into it, and a
 timeline a removal empties is still the record's timeline.
@@ -1026,9 +1026,9 @@ timeline a removal empties is still the record's timeline.
 
 Every field the caller supplied, including fields beyond the typed options, and no calculated field
 (§ 1.4). A rebuild replays the entry as recorded: its value, flags and decorations survive undo, redo,
-`editPoint`, `removePoint` and a reload (`replayLossless.test.ts`, "S1"). **The entry is authoritative
+`editPoint`, `removePoint` and a reload (`replayLossless.test.ts`). **The entry is authoritative
 over the materialized point**: a point's calculated values are a cache, and a rebuild recomputes them
-(R2, decision 4; `tiebreakServiceOrder.test.ts`, "tiebreak servers on records saved under the old
+(`tiebreakServiceOrder.test.ts`, "tiebreak servers on records saved under the old
 rotation").
 
 One value is recorded: **a point keeps the value it was scored at**. Where a multiplier gives a point its
@@ -1075,8 +1075,8 @@ it, and every rebuild, undo, redo and reload of the history scores it as it was 
 
 The host saves two things: the matchUp (`getState()`, a copy) and the supplementary envelope
 (`getSupplementaryState()`), and restores them with `setState` then `loadSupplementaryState`. Both take
-and return copies: what crosses the boundary is never the engine's own object (S9,
-`publicBoundary.test.ts`, "S9: ownership"). `setState` adopts the matchUp's format and identity, clears
+and return copies: what crosses the boundary is never the engine's own object
+(`publicBoundary.test.ts`, "ownership"). `setState` adopts the matchUp's format and identity, clears
 the redo stack, and takes the initial lineUps from the current ones with the substitutions on the
 timeline undone.
 
@@ -1089,7 +1089,7 @@ and a fresh v1 must name the next server a fresh v2 names when each loads v2's r
 ### 12.6 Every persisted shape v2 must read
 
 1. **An entries-based record** (`history.entries` present): rebuilt from its entries. Its point entries
-   may predate S1 (#5515) and hold fewer fields; the entry is still authoritative. **Its timeline is
+   may predate #5515 and hold fewer fields; the entry is still authoritative. **Its timeline is
    authoritative over its stored score**: loaded, the record is returned as
    stored, but the next action, and every view, are taken on the score its timeline rebuilds to (with
    the configuration then loaded; `loadSupplementaryState` prepares it again). That action writes the
@@ -1115,7 +1115,7 @@ and a fresh v1 must name the next server a fresh v2 names when each loads v2's r
 6. **The supplementary envelope, version 1**: `version: 1`, `redoStack`, `initialLineUps` (keyed by side
    number as a string), and the scoring configuration the history was scored under,
    `competitionFormat` and `pointMultipliers`, which **replace the constructor's** so a rebuild scores
-   the history the same way (S10; "the saved configuration is what the history was scored under").
+   the history the same way ("the saved configuration is what the history was scored under").
 7. **Host-written `challenge` entries** (epixodic's `{ type: 'challenge', data: { sideNumber } }`): read
    unchanged as `challenge` actions (§ 2.8). Any other foreign entry: kept, not replayed.
 8. **`hardBoundaries`** on a set (written by `markHardBoundary` before 8.0.0): read and ignored; the next recorded
@@ -1209,8 +1209,8 @@ an additive action, not a format change.
 
 | decision                                                                                                                                                      | where         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| R2: a timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)                            | § 1.4, § 12.2 |
-| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (S4, #5518)                                           | § 3.3, § 8    |
+| A timeline entry records a server only when supplied; calculated values are snapshots; the entry is authoritative (2026-10-17)                                | § 1.4, § 12.2 |
+| The input-level contract: a kind with no point model refuses point input; `getInputLevels()` reports it (#5518)                                               | § 3.3, § 8    |
 | Substitution rules are advisory; `substitute()` refuses only identity errors                                                                                  | § 2.7         |
 | `observedServeSide` is recorded; the participant-level model is deferred                                                                                      | § 10.5, § 13  |
 | A one-point tiebreak (`TB1`) is sudden death (#5529)                                                                                                          | § 4.3, § 9.4  |
@@ -1230,7 +1230,7 @@ an additive action, not a format change.
 | conformance matrix | 81 cells from the factory's harvested formats: 77 held by independent cases, 4 refused, none missing (`formatMatrix.test.ts`); every cell placed in § 17                               |
 | conformance cases  | about 300, written from rulebooks (ITF, USA Pickleball, World Squash, ITTF, BWF, FIVB, VALORANT) or from the format definitions, each held five ways (see the opening)                 |
 | v1/v2 differential | retired with v1 on 2026-10-22; until then every v1 call was made on the v2 engine too, and the outcome and the whole record compared                                                   |
-| engine tests       | the S1–S13 fixes (#5511–#5521), the defects the cases found (#5529, #5530, #5533) and the replay, boundary and service tests cited above                                               |
+| engine tests       | the fixes of #5511–#5521, the defects the cases found (#5529, #5530, #5533) and the replay, boundary and service tests cited above                                                     |
 | scoring corpus     | 72 seeded streams (8 formats × 3 biases × 3 seeds) through the pure `createMatchUp`/`addPoint`, each step's result pinned by the manifest (#5511), and one point after completion each |
 | class timeline     | undo, redo, edits, baselines, segment ends, server corrections, substitutions, save and load, as corpus scenarios, with every conformance cell (#5658)                                 |
 

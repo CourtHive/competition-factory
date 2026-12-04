@@ -71,7 +71,7 @@ export function producedConvergedReason(
       ? pendingConvergence(view, sourceSeatFrame(view, request), request, source, context)
       : undefined;
   if (linked && !view.draw.propagatesByeOnDoubleExit && !pending) return undefined;
-  // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it (S6 tail)
+  // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it
   const walkedOwn = view.targets.byeWalk?.own;
   const own = linked && !pending ? (ownByeChain(view) ?? (walkedOwn ? walkChain(walkedOwn) : undefined)) : undefined;
   if (linked && !own && !pending) return undefined;
