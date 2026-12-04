@@ -30,6 +30,7 @@
 - Expect `getStructureInconsistencies` and `getDrawInconsistencies` not to report `STALLED_POSITION` for a participant waiting on the winner of an exit awarded to an unplaced qualifier's seat, or on a first-round position of a DOUBLE_ELIMINATION main structure that a director fills; such a draw is `valid`. [#6863](https://github.com/CourtHive/competition-factory/pull/6863)
 - Expect `getStructureInconsistencies` and `getDrawInconsistencies` not to report `STALLED_POSITION` for an empty side of an `AD_HOC`, `SWISS` or `LADDER` matchUp, such as a side emptied by `removeMatchUpSideParticipant` or a matchUp with one side assigned; a director fills that side with `assignMatchUpSideParticipant`, and such a draw is `valid`. [#6878](https://github.com/CourtHive/competition-factory/pull/6878)
 - Implement `getPayloads` on a custom state provider; a 7.x provider adds `getPayloads: getNotices`. `setStateProvider` refuses a provider without it and names each missing member, and `GetNoticesArgs` is renamed `GetPayloadsArgs`. [#6826](https://github.com/CourtHive/competition-factory/pull/6826)
+- Expect `getStructureReports` without a `tournamentRecord` to return `MISSING_TOURNAMENT_RECORD`, as every other report does; 7.x returned `MISSING_TOURNAMENT_ID`. [#6889](https://github.com/CourtHive/competition-factory/pull/6889)
 
 <!-- part: options -->
 
