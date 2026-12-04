@@ -4,9 +4,10 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { MAIN, QUALIFYING, ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { LADDER, MAIN, QUALIFYING, ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { BYE_ADVANCEMENT_PLAYED } from '@Query/drawDefinition/positionActionRefusal';
 import { SWAP_PARTICIPANTS } from '@Constants/positionActionConstants';
+import { topicConstants } from '@Constants/topicConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import {
   CONTRADICTORY_POSITION_ACTION,
@@ -315,5 +316,69 @@ describe('drawPositions that are not two seats of the structure are refused, wri
     const seats = structureOf(drawId).positionAssignments;
     expect(seats.find(({ drawPosition }: any) => drawPosition === 3).participantId).toEqual(participantId);
     expect(kindAt(structureOf(drawId), 4)).toEqual('E');
+  });
+});
+
+describe('LADDER: a rank the structure does not have', () => {
+  it('is refused, writing nothing and sending no notices', () => {
+    // found by randomized testing: this call reported success and wrote to the record
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          drawId: 'd',
+          drawType: LADDER,
+          drawSize: 8,
+          participantsCount: 5,
+          alternatesCount: 2,
+          automated: true,
+        },
+      ],
+      startDate: '2026-04-01',
+      endDate: '2026-04-07',
+      nonRandom: 12,
+      setState: true,
+    });
+    const drawId = 'd';
+    for (const { participantId } of recordNow().participants.slice(0, 4)) {
+      const added: any = tournamentEngine.addLadderParticipant({
+        participantId,
+        addedAt: '2026-03-01T10:00:00Z',
+        drawId,
+      });
+      expect(added.success).toEqual(true);
+    }
+    const [defender, challenger] = recordNow().participants;
+    const issued: any = tournamentEngine.issueChallenge({
+      challengerParticipantId: challenger.participantId,
+      defenderParticipantId: defender.participantId,
+      issuedAt: '2026-03-01T11:00:00Z',
+      drawId,
+    });
+    expect(issued.success).toEqual(true);
+    const accepted: any = tournamentEngine.acceptChallenge({
+      respondedAt: '2026-03-02T10:00:00Z',
+      matchUpId: issued.matchUpId,
+      drawId,
+    });
+    expect(accepted.success).toEqual(true);
+
+    const structure = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0];
+    expect(structure.positionAssignments.map(({ drawPosition }: any) => drawPosition)).toEqual([1, 2, 3, 4]);
+    const matchUps = tournamentEngine.allDrawMatchUps({ drawId }).matchUps;
+    expect(matchUps.length).toBeGreaterThan(0);
+    expect(matchUps.some((matchUp: any) => matchUp.drawPositions?.includes(100012))).toEqual(false);
+
+    const before = JSON.stringify(recordNow());
+    const notices: any[] = [];
+    const subscriptions = Object.fromEntries(
+      Object.values(topicConstants).map((topic) => [topic, (payloads: any) => notices.push({ topic, payloads })]),
+    );
+    setSubscriptions({ subscriptions });
+    const result: any = swap(drawId, structure.structureId, [1, 100012]);
+    setSubscriptions({ subscriptions: {} });
+
+    expect(result.error).toEqual(INVALID_DRAW_POSITION);
+    expect(JSON.stringify(recordNow())).toEqual(before);
+    expect(notices).toEqual([]);
   });
 });

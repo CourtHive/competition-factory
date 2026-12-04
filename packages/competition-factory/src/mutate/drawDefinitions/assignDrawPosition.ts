@@ -1,7 +1,9 @@
 import { assignDrawPositionQualifier as assignPositionQualifier } from '@Mutate/matchUps/drawPositions/assignDrawPositionQualifier';
 import { assignDrawPosition as assignPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
+import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye as assignPositionBye } from './assignDrawPositionBye';
+import { placeThenSettle } from './positionGovernor/sendAwardedLosers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 
 // constants and types
@@ -25,19 +27,31 @@ type AssignDrawPositionArgs = {
   bye?: boolean;
 };
 
-export function assignDrawPosition({
+/**
+ * What the seating sends on across the draw's links is sent as forward play sends it (`placeThenSettle`): a participant
+ * placed beside a BYE that advances them into an exit recorded before they arrived is awarded it, and the participant
+ * who exited goes over that matchUp's loser link.
+ */
+export function assignDrawPosition(params: AssignDrawPositionArgs): ResultType {
+  return placeThenSettle(params, placeDrawPosition);
+}
+
+function placeDrawPosition({
   tournamentRecord,
   drawDefinition,
   participantId,
   drawPosition,
-  structureId,
+  structureId: requestedStructureId,
   qualifier,
   event,
   bye,
 }: AssignDrawPositionArgs): ResultType {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!drawPosition) return { error: MISSING_DRAW_POSITION };
-  if (!structureId) return { error: MISSING_STRUCTURE_ID };
+  if (!requestedStructureId) return { error: MISSING_STRUCTURE_ID };
+
+  // a round robin group's seat is asked and placed through the group's container
+  const structureId = placementStructureId({ drawDefinition, drawPosition, structureId: requestedStructureId });
 
   // a seat a matchUp not yet decided still owes is not given a participant by hand where its arrival would then be
   // refused (a BYE is asked by its own planner; a qualifier's seat is filled by its own action)

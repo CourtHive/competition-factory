@@ -15,7 +15,7 @@ import type { ProducedTarget } from './producedTarget';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The seat programs of a cleared or re-decided double exit's unwind (S6, S7): the BYE withdrawn at each seat and what
+ * The seat programs of a cleared or re-decided double exit's unwind: the BYE withdrawn at each seat and what
  * it sent on taken back, the carrier a BYE sent on brought home, the relay copies a produced exit left behind each BYE,
  * the standing BYE, the double BYE and the round-one cascade.
  */
@@ -41,7 +41,7 @@ export function pendingRelayedWinner(view: OutcomeView, matchUpId: string, reder
 }
 
 /**
- * S6 tail: the double exit's produced exit met its paired matchUp's in the next matchUp, which stands a double exit by
+ * the double exit's produced exit met its paired matchUp's in the next matchUp, which stands a double exit by
  * convergence (two origins, this matchUp's among them) producing on in turn. v1's unwind re-derives that matchUp to the
  * kept origin's pending exit (`getUnwoundState` under `pairedPreviousDoubleExit`: the status its retained provenance
  * derives, no winner, the score kept, codes re-derived), and its id joins the withdrawn origins, so what it produced
@@ -217,7 +217,7 @@ function indirectProducedRelaySeatOps(
 
 /**
  * Under `doubleExitPropagateBye: false`, what the deeper seats' withdrawals leave for the own seat's passage to read
- * (`unwoundPassage`, S7): the BYE matchUps they wrote back to be played (`cleared`), and the matchUps whose pending exit
+ * (`unwoundPassage`): the BYE matchUps they wrote back to be played (`cleared`), and the matchUps whose pending exit
  * went with the position taken out (`reset`), as v1's chain finds them once the unfillable seat's BYE has gone
  */
 export type UnwindRelay = { sourceId: string; cleared: Set<string>; reset: Set<string>; retained: Map<string, string> };
@@ -232,7 +232,7 @@ export type UnwindRelay = { sourceId: string; cleared: Set<string>; reset: Set<s
 // onward paths are never shared: the carry walks the carrier's position through BYE relays; the copy is read one hop
 // by source id, and `producedRelayAfterOps` recomputes that hop from the home.
 /**
- * A participant's carried exit standing beside the BYE in the structure's last round (S7): the one provenance entry, on
+ * A participant's carried exit standing beside the BYE in the structure's last round: the one provenance entry, on
  * the side opposite the BYE's, a carried exit a participant brought (not a double exit's produced one), the matchUp a
  * BYE with no winner, score or codes, and no next matchUp (the carrier passed nothing on). Once the BYE goes, v1
  * re-derives the matchUp to that exit, pending over the seat the BYE leaves, as `updateMatchUpStatusAfterRemoval` does;
@@ -268,7 +268,7 @@ function carriedOpposite(
 }
 
 /**
- * The carrier a withdrawn BYE had sent on (S7): a participant's carried exit beside the BYE, whose BYE matchUp has a
+ * The carrier a withdrawn BYE had sent on: a participant's carried exit beside the BYE, whose BYE matchUp has a
  * next matchUp. The BYE advanced the carrier on, past each matchUp another standing BYE holds (a relay: the carry
  * recorded beside that BYE, RULE 1), to the landing where the carry stands pending over an empty seat (RULE 2: the
  * carried status, the side opposite the carrier winning, scoreless, no codes, the carry its one entry), the award having
@@ -412,7 +412,7 @@ function carrierHomeOps({ carrier, relays, landing, released }: CarrierSentOn, d
 /**
  * Under `doubleExitPropagateBye: false`, a matchUp holding this double exit's own carried exit and nothing else of a
  * result: one provenance entry, a carried exit naming the double exit as its source, no winner, scoreless, no codes; the
- * matchUp a BYE (the relay a passage records beside a BYE it passed) or pending that exit (the passage's landing). S7.
+ * matchUp a BYE (the relay a passage records beside a BYE it passed) or pending that exit (the passage's landing).
  */
 function ownCarryAlone(matchUp: HydratedMatchUp, sourceId: string): boolean {
   const [entry, ...more] = Object.values(matchUp.sideExitProvenance ?? {});
@@ -422,7 +422,7 @@ function ownCarryAlone(matchUp: HydratedMatchUp, sourceId: string): boolean {
   return matchUp.matchUpStatus === BYE || matchUp.matchUpStatus === status;
 }
 
-/** A produced exit directly feeding this feed-round BYE, retained beside its empty seat (S7). */
+/** A produced exit directly feeding this feed-round BYE, retained beside its empty seat. */
 function producedBesideBye(
   view: OutcomeView,
   bye: HydratedMatchUp,
@@ -491,7 +491,7 @@ function terminalProducedRelaySeatOps(
   return retainedHomeOps(bye, drawPosition, status, withdraw);
 }
 
-/** An awarded copy loses its exit on the unwind, before the arriving loser can read it (S7). */
+/** An awarded copy loses its exit on the unwind, before the arriving loser can read it. */
 function awardedProducedRelaySeatOps(
   view: OutcomeView,
   bye: HydratedMatchUp,
@@ -811,7 +811,7 @@ function unwoundSeatProgram(
   clearOnly = false,
 ): OutcomeOp[] | undefined {
   const { structureId, drawPosition, matchUpId, seat } = loserSeat;
-  // a BYE the round-1 loser cascade takes back: v1 announces no assignments for it (`drawPositionRemovals`, S6 tail)
+  // a BYE the round-1 loser cascade takes back: v1 announces no assignments for it (`drawPositionRemovals`)
   const withdraw: OutcomeOp = {
     op: 'withdrawBye',
     structureId,
@@ -828,7 +828,7 @@ function unwoundSeatProgram(
     ...(cascaded ? { announcesAssignments: false as const } : {}),
   };
   // a BYE this double exit placed went in behind a FIRST_MATCHUP link too (`advanceByeToLoserMatchUp` asks no condition),
-  // and comes out the same way (S6 tail); a seat further on behind one may hold a standing reservation, not this double
+  // and comes out the same way; a seat further on behind one may hold a standing reservation, not this double
   // exit's to take back: v1's
   const conditioned = loserSeat.linkCondition && !(placedBye && loserSeat.linkCondition === FIRST_MATCHUP);
   if (!seat || conditioned) return undefined;
@@ -846,22 +846,22 @@ function unwoundSeatProgram(
     (clearing ? occupiedFinalRelaySeatOps(view, byeMatchUp, drawPosition, withdraw, withdrawn) : undefined);
   if (produced) return produced;
   // an exit carried onto the BYE matchUp's other side stands once the BYE goes: v1 re-derives the matchUp to it (a
-  // final's consolation seat beside a carried walkover, S6 tail): v1's. Under `doubleExitPropagateBye: false` the carry
-  // may be this double exit's own, relayed past the BYE on its way from the own seat (S7): the passage withdraws it
+  // final's consolation seat beside a carried walkover): v1's. Under `doubleExitPropagateBye: false` the carry
+  // may be this double exit's own, relayed past the BYE on its way from the own seat: the passage withdraws it
   // after this seat (`unwoundPassage`, which reads the matchUp as this withdrawal leaves it: `UnwindRelay`)
   const relayed = !!relay && ownCarryAlone(byeMatchUp, relay.sourceId);
   // ...or a participant's carried exit beside the BYE in the structure's last round, which stands once the BYE goes: v1
-  // re-derives the matchUp to it (S7, `carriedBesideBye`); a carrier the BYE sent on (a next matchUp) is v1's
+  // re-derives the matchUp to it (`carriedBesideBye`); a carrier the BYE sent on (a next matchUp) is v1's
   const rederived = relayed ? undefined : carriedBesideBye(byeMatchUp, drawPosition);
   // ...or a carrier the BYE sent on into the next matchUp, whom v1 releases back out of it, the carry with them, and the
-  // loser then arrives beside the carry and is awarded it (S7, `carrierSentOn`, `unwoundAwardOps`)
+  // loser then arrives beside the carry and is awarded it (`carrierSentOn`, `unwoundAwardOps`)
   const sentOn = relayed || rederived ? undefined : carrierSentOn(view, byeMatchUp, drawPosition, withdrawn);
   if (!relayed && !rederived && !sentOn && Object.keys(byeMatchUp.sideExitProvenance ?? {}).length) return undefined;
-  // the BYE beside another (two paired double exits' loser seats, S6 tail): the standing BYE then advances the freed seat
+  // the BYE beside another (two paired double exits' loser seats): the standing BYE then advances the freed seat
   if (seat.opponentBye) return doubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw);
   if (byeMatchUp.matchUpStatus !== BYE) return undefined;
   // the BYE matchUp links its own loser on: to be played again, it takes back the BYE it had sent to that seat
-  // (`handleLoserMatchUpRemoval`): planned at a first-round seat holding a propagated BYE behind no condition (S6 tail)
+  // (`handleLoserMatchUpRemoval`): planned at a first-round seat holding a propagated BYE behind no condition
   const cascade = byeMatchUp.loserMatchUpId ? cascadedSeatOps(view, loserSeat.beyond, withdrawn, released) : [];
   if (!cascade) return undefined;
   const opposite = loserSeat.drawPositions.filter((position) => position !== drawPosition);
@@ -875,13 +875,13 @@ function unwoundSeatProgram(
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];
-  // a structure's last round (COMPASS's one-round structures): the BYE sent nothing on (S6 tail)
+  // a structure's last round (COMPASS's one-round structures): the BYE sent nothing on
   if (!byeMatchUp.winnerMatchUpId) return [...ops, ...cascade];
   const next = indexed(view, byeMatchUp.winnerMatchUpId);
   const held = (next?.drawPositions ?? []).filter((position): position is number => !!position);
   // a BYE alone in its matchUp sent nobody on; a next matchUp holding a position is rewritten by v1's position clear
   // all the same, and announced (census 20660398, FEED_IN_CHAMPIONSHIP_TO_SF 16): v1's, unless the own seat's
-  // withdrawal releases that position out of it and writes it last, the rewrite's notice superseded (S6 tail)
+  // withdrawal releases that position out of it and writes it last, the rewrite's notice superseded
   if (!opposite.length) return held.some((position) => !released.has(position)) ? undefined : [...ops, ...cascade];
   if (opposite.length > 1 || !next || !held.includes(opposite[0])) return undefined;
   if (sentOn) return [...ops, ...carrierHomeOps(sentOn, drawPosition), ...cascade];
@@ -891,14 +891,14 @@ function unwoundSeatProgram(
 
 /**
  * The next matchUp of a withdrawn BYE's matchUp, which the BYE had sent the opposite position on into (`unwoundSeatOps`):
- * the position taken back out of it. Where it is the passage's landing, the own carry pending there (S7), v1's removal
+ * the position taken back out of it. Where it is the passage's landing, the own carry pending there, v1's removal
  * takes the position and the pending exit with it, named for the withdrawn BYE whether or not a position stays
  * (`updateMatchUpStatusAfterRemoval`; the release path leaves a pending exit alone), and the passage then finds nothing
  * of this unwind's there. Otherwise planned where it is to be played with no result or provenance: where another
  * position stands, as v1's position clear writes it, named for the withdrawn BYE; alone there, the matchUp is left with
  * no position, which v1 releases instead (`releaseAdvancedDrawPosition`, with neither event nor tournament):
  * FIRST_MATCH_LOSER_CONSOLATION's own seat beside an unfilled fed seat, the double BYE its unfillable seat makes behind
- * FIRST_MATCHUP (S6 tail). Undefined for anything else.
+ * FIRST_MATCHUP. Undefined for anything else.
  */
 function withdrawnByeNextOps(
   next: HydratedMatchUp,
@@ -945,7 +945,7 @@ function withdrawnByeNextOps(
   return [taken, stamp];
 }
 
-/** the seat a BYE matchUp's loser link feeds, its BYE taken back as v1's round-1 loser cascade takes it (S6 tail) */
+/** the seat a BYE matchUp's loser link feeds, its BYE taken back as v1's round-1 loser cascade takes it */
 function cascadedSeatOps(
   view: OutcomeView,
   beyond: WinnerLoserSeat | undefined,
@@ -963,13 +963,13 @@ function cascadedSeatOps(
 
 /**
  * v1's `removeDirectedBye` at a seat whose BYE stands beside another BYE (the loser seats of two paired double exits, a
- * double BYE: S6 tail, family 4): the BYE withdrawn; the position the double BYE had sent on (the other BYE's) taken back
+ * double BYE, family 4): the BYE withdrawn; the position the double BYE had sent on (the other BYE's) taken back
  * out of the next matchUp, which is to be played again, and what that matchUp, a BYE until then, had sent on in turn
  * released out of the matchUp beyond (`releaseAdvancedDrawPosition`); then, after the call's own write, the standing
  * BYE advances the freed seat into the next matchUp (`reconcileByeAdvancements`, announced `advanceWinner`; deferred by
  * `unwoundOps`). Planned where the next matchUp holds the other BYE's position and one more, nothing else, and the
  * matchUp beyond is to be played holding that one, alone or beside a position standing there (a feed round's fed seat:
- * the one taken out as v1's position clear takes it, named for the withdrawn BYE, S7). A next matchUp kept a BYE by
+ * the one taken out as v1's position clear takes it, named for the withdrawn BYE). A next matchUp kept a BYE by
  * another standing BYE
  * (FIRST_MATCH_LOSER_CONSOLATION, the advance going on through it) is v1's.
  */
@@ -980,7 +980,7 @@ function doubleByeSeatOps(
   withdraw: OutcomeOp,
 ): OutcomeOp[] | undefined {
   const { drawPosition } = loserSeat;
-  // the BYE matchUp keeps a BYE (the other one), so v1 cascades nothing from it, whatever it links its loser to (S6 tail)
+  // the BYE matchUp keeps a BYE (the other one), so v1 cascades nothing from it, whatever it links its loser to
   if (byeMatchUp.matchUpStatus !== BYE) return undefined;
   // the one other position of the BYE matchUp (a filtered list, not a side read by index)
   const [other, ...more] = loserSeat.drawPositions.filter((position) => position !== drawPosition);
@@ -1032,7 +1032,7 @@ function doubleByeSeatOps(
     ...taken,
     { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
     // alone there it is released; beside a position standing there (a feed round's fed seat) it is taken out as v1's
-    // position clear takes it, named for the withdrawn BYE (S7)
+    // position clear takes it, named for the withdrawn BYE
     stood.length
       ? {
           op: 'setMatchUpDrawPositions',

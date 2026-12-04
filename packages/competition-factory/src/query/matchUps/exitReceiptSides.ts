@@ -1,5 +1,5 @@
+import { feederReceiptKey, sideOfFedSeatKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { getDrawPositionSides } from '@Query/matchUps/getDrawPositionSides';
-import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { getRoundLinks } from '@Query/drawDefinition/linkGetter';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
@@ -190,6 +190,7 @@ function resolvedFeederKeys(
   for (const key of Object.keys(stored)) {
     let side: number | undefined;
     if (key.startsWith('["winner",')) side = sideOfWinnerFeederKey(key, target, structure, drawDefinition);
+    else if (key.startsWith('["fed",')) side = sideOfFedSeatKey(key, target, structure);
     else if (key.startsWith('["loser",') && (target.roundNumber === 1 || target.hasFedDrawPosition) && drawDefinition)
       side = linkedSide(key, target, structure, drawDefinition);
     if (!side || Object.hasOwn(stored, side)) continue;

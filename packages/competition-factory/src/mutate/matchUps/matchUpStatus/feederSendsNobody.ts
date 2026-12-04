@@ -170,7 +170,7 @@ export function byeSeatPositionsOwedTo({
  * exit's loser seat shows the exit it produced when `doubleExitPropagateBye` is false, whether the double exit was
  * entered or two exits converged into it, unless the seat is a fed-in position (`hasFedDrawPosition`), which takes a BYE
  * whatever the policy. Before this rule a converged double exit's seat held a BYE or the produced exit depending on the
- * order the results were entered (`reclaimSingleExitBye` against the settled-seat rule of census S6 20694910).
+ * order the results were entered (`reclaimSingleExitBye` against the settled-seat rule, seed 20694910).
  */
 export function seatShowsBye({
   appliedPolicies,

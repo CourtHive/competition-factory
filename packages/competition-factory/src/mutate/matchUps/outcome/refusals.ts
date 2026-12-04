@@ -259,7 +259,7 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
  * rows 16, 25 and 27: the schedule the call carries, refused by v1's writer before the outcome lands, after the draw's
  * checks and before the dispatch, where v1 asks it (`setMatchUpState`'s `validateOnly` pass). v1's result is returned
  * whole. Row 29: any other code that pass raises (a stop, resume or end time out of order, a venue not found, a court
- * order not a number, ...), which v1 returns as it stands (`if (check.error) return check`), so v2 does too (S7). It
+ * order not a number, ...), which v1 returns as it stands (`if (check.error) return check`), so v2 does too. It
  * was left to `scheduleReason`'s abstention, but the decision is compared before any abstention: v1 refused, v2
  * accepted, a divergence
  */
@@ -351,10 +351,10 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
 }
 
 /**
- * The refusals v1's two writers raise after the dispatch, before their first write (S7; both were apply-stage codes,
+ * The refusals v1's two writers raise after the dispatch, before their first write (both were apply-stage codes,
  * deferred, until then). `removeDirectedParticipants` refuses a score without a winner, or a winner's removal, on a
  * matchUp (a line's dual) holding no drawPositions and not ad hoc: row 24's removal clause, which v1 asks before the
- * dual's writes since S7 (`removesDirected`). `attemptToSetMatchUpStatus`
+ * dual's writes (`removesDirected`). `attemptToSetMatchUpStatus`
  * refuses the routes § 3 names `refused`: a BYE on a matchUp none of whose drawPositions holds a bye assignment
  * (`attemptToSetMatchUpStatusBYE`, row 28), and the fallthrough no route accepts (an exit named with no winner, row 6).
  * § 3's `unrecognized` and `not directing` rows are not reached: every status row 6 lets through is directing or

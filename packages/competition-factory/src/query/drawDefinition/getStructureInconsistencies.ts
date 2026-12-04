@@ -1,6 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { finalize, hasErrorSeverity, Inconsistency } from '@Query/integrity/inconsistency';
+import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getByeCrossings } from '@Query/drawDefinition/getByeCrossings';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
@@ -15,7 +16,7 @@ import {
 // constants and types
 import { DrawDefinition, Event, MatchUp, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
-import { CONTAINER } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -696,6 +697,127 @@ function getBehindLuckyDoubleExit(drawMatchUps: any[], drawType?: string): Set<s
 }
 
 /**
+ * THE MATCHUPS WAITING ON A SEAT THAT IS FILLED BY ASSIGNMENT.
+ *
+ * A draw position that holds neither a participant nor a BYE, and that no matchUp feeds, is owed by no matchUp: a
+ * director fills it with `qualifierDrawPositionAssignment`, `alternateDrawPositionAssignment`,
+ * `luckyLoserDrawPositionAssignment`, `assignDrawPosition` or a BYE. That covers a qualifier seat whose qualifier has
+ * not been placed and a position vacated by a withdrawal or a removal. A participant opposite such a seat is waiting for
+ * a decision a person can still make, not for an opponent who can never arrive.
+ *
+ * WHICH POSITIONS A LINK FEEDS is read per round, not per structure. A link from anything but a qualifying structure
+ * feeds its target round: the positions that first appear in that round are owed by the matchUps whose winners or
+ * losers they receive (a COMPASS direction, a consolation, a backdraw, a playoff), so they are not exempt, and a seat a
+ * dead matchUp never fills there is still reported. Every other position of the structure is placed by assignment. A
+ * DOUBLE_ELIMINATION main structure is the target of the backdraw winner's link into its final, and its first-round
+ * positions are still placed by a director: exempting the whole structure from the rule reported everybody waiting on
+ * a removed first-round participant as stranded. A qualifying structure's link into its main draw feeds nothing by
+ * this rule either: its qualifiers are placed by a director, so the main draw's qualifier seats stay exempt.
+ *
+ * Returned: every undecided matchUp holding such a position, every undecided matchUp a DECIDED matchUp sends that
+ * position's occupant to (an exit recorded against the participant opposite an unplaced qualifier's seat awards the
+ * seat, `exitAwardable`, and whoever is placed there takes the walkover and advances), and every undecided matchUp fed
+ * (`winnerMatchUpId`, `loserMatchUpId`) by one of those, all the way down — a seat owed by a matchUp that is itself
+ * waiting on an assignment is waiting on the same decision. A matchUp with a `winningSide` ends the walk (it has already sent
+ * somebody on), and so does a double exit, which has finished and is not waiting on anything.
+ *
+ * Found by randomized testing, SINGLE_ELIMINATION with a qualifying stage: once the qualifying matchUps were decided,
+ * the draw read as started, nothing in the main draw was playable until the qualifiers were placed, and every
+ * participant opposite a qualifier seat was reported as stranded. Again with a walkover awarded to an unplaced
+ * qualifier's seat, and in a DOUBLE_ELIMINATION draw after a first-round removal: filling the seats through the
+ * offered position actions and playing on reaches a champion with nothing reported.
+ */
+function getAwaitingAssignment(drawMatchUps: HydratedMatchUp[], drawDefinition: DrawDefinition): Set<string> {
+  const fedRounds = getFedRounds(drawDefinition);
+  const unfilled = new Set<string>();
+  const collect = (structures: Structure[] | undefined) => {
+    for (const structure of structures ?? []) {
+      const rounds = fedRounds.get(structure.structureId);
+      const matchUps = matchUpsOf(structure) ?? [];
+      for (const assignment of positionAssignmentsOf(structure) ?? []) {
+        if (assignment.participantId || assignment.bye) continue;
+        if (rounds && isFedPosition({ rounds, matchUps, drawPosition: assignment.drawPosition })) continue;
+        unfilled.add(`${structure.structureId}|${assignment.drawPosition}`);
+      }
+      collect(structuresOf(structure));
+    }
+  };
+  collect(drawDefinition.structures);
+
+  const isUnfilled = (matchUp: HydratedMatchUp, drawPosition: unknown) =>
+    typeof drawPosition === 'number' && unfilled.has(`${matchUp.structureId}|${drawPosition}`);
+  const open = (matchUp?: HydratedMatchUp) => !!matchUp && !matchUp.winningSide && !isDoubleExit(matchUp.matchUpStatus);
+  const awaiting = new Set<string>();
+  const matchUpById = new Map(drawMatchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
+  const pending = drawMatchUps.filter(
+    (matchUp) =>
+      open(matchUp) && (matchUp.drawPositions ?? []).some((drawPosition) => isUnfilled(matchUp, drawPosition)),
+  );
+  for (const matchUp of drawMatchUps) {
+    if (!matchUp.winningSide) continue;
+    for (const side of matchUp.sides ?? []) {
+      if (!isUnfilled(matchUp, side.drawPosition)) continue;
+      const targetId = side.sideNumber === matchUp.winningSide ? matchUp.winnerMatchUpId : matchUp.loserMatchUpId;
+      const target = targetId ? matchUpById.get(targetId) : undefined;
+      if (target && open(target)) pending.push(target);
+    }
+  }
+
+  while (pending.length) {
+    const matchUp = pending.pop();
+    if (!matchUp || awaiting.has(matchUp.matchUpId)) continue;
+    awaiting.add(matchUp.matchUpId);
+    for (const targetId of [matchUp.winnerMatchUpId, matchUp.loserMatchUpId]) {
+      const target = targetId && matchUpById.get(targetId);
+      if (target && open(target)) pending.push(target);
+    }
+  }
+
+  return awaiting;
+}
+
+/**
+ * The rounds of each structure a link feeds from anything but a qualifying structure. `undefined` in a structure's
+ * set means a link that names no round, which feeds every position of the structure.
+ */
+function getFedRounds(drawDefinition: DrawDefinition): Map<string, Set<number | undefined>> {
+  const stageOf = new Map<string, string | undefined>();
+  const stages = (structures: Structure[] | undefined) => {
+    for (const structure of structures ?? []) {
+      stageOf.set(structure.structureId, structure.stage);
+      stages(structuresOf(structure));
+    }
+  };
+  stages(drawDefinition.structures);
+
+  const fedRounds = new Map<string, Set<number | undefined>>();
+  for (const link of drawDefinition.links ?? []) {
+    const sourceId = link.source?.structureId;
+    const targetId = link.target?.structureId;
+    if (!targetId || (sourceId && stageOf.get(sourceId) === QUALIFYING)) continue;
+    const rounds = fedRounds.get(targetId) ?? new Set<number | undefined>();
+    rounds.add(link.target?.roundNumber);
+    fedRounds.set(targetId, rounds);
+  }
+  return fedRounds;
+}
+
+/** A position is fed when it first appears in a fed round, or when the round it first appears in cannot be read. */
+function isFedPosition({
+  drawPosition,
+  matchUps,
+  rounds,
+}: {
+  rounds: Set<number | undefined>;
+  drawPosition: number;
+  matchUps: MatchUp[];
+}): boolean {
+  if (rounds.has(undefined)) return true;
+  const { initialRoundNumber } = getInitialRoundNumber({ drawPosition, matchUps });
+  return !initialRoundNumber || rounds.has(initialRoundNumber);
+}
+
+/**
  * STALLED_POSITION — a participant in a match that can never be played, in a draw that has stopped.
  *
  * ## Why every other rule here is blind to it
@@ -769,8 +891,9 @@ function getStalledPositionInconsistencies(
    */
   allDrawMatchUps: MatchUp[],
   roundRobinGroupStructureIds: Set<string>,
-  drawType?: string,
+  drawDefinition: DrawDefinition,
 ): StructureInconsistency[] {
+  const { drawType } = drawDefinition;
   // A scheduled or in-progress match with two occupants can still supply a winner.
   // A double walkover can also have two occupants and no winning side, but has finished.
   const playableShape = ({ winningSide, matchUpStatus }: MatchUp) =>
@@ -786,6 +909,7 @@ function getStalledPositionInconsistencies(
 
   const neverToBePlayed = getNeverToBePlayed(drawMatchUps);
   const behindLuckyDoubleExit = getBehindLuckyDoubleExit(drawMatchUps, drawType);
+  const awaitingAssignment = getAwaitingAssignment(drawMatchUps, drawDefinition);
 
   const inconsistencies: StructureInconsistency[] = [];
   for (const matchUp of scoped as any[]) {
@@ -798,6 +922,8 @@ function getStalledPositionInconsistencies(
     if (neverToBePlayed.has(matchUp.matchUpId)) continue;
     // a lucky draw's double exit advances nobody: the seat left open behind it is the intended state
     if (behindLuckyDoubleExit.has(matchUp.matchUpId)) continue;
+    // a seat filled by assignment (an unplaced qualifier, a vacated position) is owed by a person, not by a matchUp
+    if (awaitingAssignment.has(matchUp.matchUpId)) continue;
 
     const present = occupants(matchUp);
     if (present.length !== 1) continue;
@@ -894,12 +1020,7 @@ export function getStructureInconsistencies(
   collectRoundRobinGroupStructureIds(drawDefinition.structures, roundRobinGroupStructureIds);
 
   inconsistencies.push(
-    ...getStalledPositionInconsistencies(
-      scoped,
-      inContextDrawMatchUps,
-      roundRobinGroupStructureIds,
-      drawDefinition.drawType,
-    ),
+    ...getStalledPositionInconsistencies(scoped, inContextDrawMatchUps, roundRobinGroupStructureIds, drawDefinition),
   );
 
   const linkTargetRounds = new Set(

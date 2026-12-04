@@ -44,6 +44,7 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { makeTimingResolver, SchedulingTiming } from './schedulingTiming';
 import { commitmentOf, TimeCommitment } from './timeCommitment';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
+import { countedIds } from './matchUpIndividuals';
 
 // constants and types
 import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
@@ -140,20 +141,6 @@ export function parseClockMinutes(value?: string): number | null {
 export function minutesToClock(minutes: number): string {
   const wrapped = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
-}
-
-/** Individual participantIds on a matchUp — expands doubles/team sides to their members. */
-export function individualIds(matchUp: HydratedMatchUp): string[] {
-  const ids = new Set<string>();
-  for (const side of matchUp.sides ?? []) {
-    for (const id of side.participant?.individualParticipantIds ?? []) ids.add(id);
-    const sideId = side.participantId ?? side.participant?.participantId;
-    // A side's own participantId substitutes for its members only when the
-    // members are unknown — otherwise a pair is counted twice, as itself and as
-    // its players, and never matches the individuals on another side.
-    if (sideId && !side.participant?.individualParticipantIds?.length) ids.add(sideId);
-  }
-  return [...ids];
 }
 
 // a side supplied by a caller may carry its own name; hydration never writes one
@@ -366,16 +353,24 @@ type ParticipantClash = {
   notBefore?: string;
 };
 
-/** Other same-day matchUps that share an individual with the target. */
+/**
+ * Other same-day matchUps that share an individual with the target.
+ *
+ * Both are read through `countedIds`, the rule rest follows: a TEAM dual puts no individual on court, its lines do.
+ * So a line's player meets the lines they play and never the dual those lines belong to; a squad member who plays
+ * no line, or whose dual has no lines assigned yet, meets nothing in it; and a dual asked about meets nobody, its
+ * own lines included. A dual still depends on the duals that feed it (`dependencyFindings`), which reads the draw,
+ * not the squad.
+ */
 function sameDayNeighbours(target: HydratedMatchUp, matchUps: HydratedMatchUp[]): HydratedMatchUp[] {
   const date = target.schedule?.scheduledDate;
-  const targetIndividuals = new Set(individualIds(target));
+  const targetIndividuals = new Set(countedIds(target));
   if (!targetIndividuals.size) return [];
   return matchUps.filter((matchUp) => {
     if (matchUp.matchUpId === target.matchUpId) return false;
     if (matchUp.matchUpStatus === BYE) return false;
     if (matchUp.schedule?.scheduledDate !== date) return false;
-    return individualIds(matchUp).some((id) => targetIndividuals.has(id));
+    return countedIds(matchUp).some((id) => targetIndividuals.has(id));
   });
 }
 
@@ -385,8 +380,8 @@ function clashesBetween(
   neighbour: HydratedMatchUp,
   matchUps: HydratedMatchUp[],
 ): ParticipantClash[] {
-  const targetIndividuals = new Set(individualIds(target));
-  return individualIds(neighbour)
+  const targetIndividuals = new Set(countedIds(target));
+  return countedIds(neighbour)
     .filter((id) => targetIndividuals.has(id))
     .map((participantId) => ({
       participantId,

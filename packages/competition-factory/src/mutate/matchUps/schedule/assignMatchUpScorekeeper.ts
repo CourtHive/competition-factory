@@ -27,7 +27,7 @@ type AssignMatchUpScorekeeperArgs = {
 
 /**
  * Nominate a tournament participant as the official scorekeeper of a matchUp
- * (crowd-scoring Phase D). Stored the same way as court/official assignments —
+ * (crowd scoring). Stored the same way as court/official assignments —
  * a `SCHEDULE.ASSIGNMENT.SCOREKEEPER` first-class value (`matchUp.schedule.scorekeeper`)
  * / legacy timeItem. The scorekeeper must be an INDIVIDUAL participant in the
  * tournament; unlike an official there is no role restriction — a competitor

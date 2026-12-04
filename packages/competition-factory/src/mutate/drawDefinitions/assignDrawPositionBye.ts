@@ -1,7 +1,10 @@
+import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
+import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
-import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
+import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import {
   assignDrawPositionBye as placeDrawPositionBye,
   AssignDrawPositionByeArgs,
@@ -10,8 +13,9 @@ import {
 // constants and types
 import { BYE_WRITER_PARAMS } from '@Constants/internalParamsConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { WINNER } from '@Constants/drawDefinitionConstants';
 import type { ResultType } from '@Types/factoryTypes';
+import { HydratedMatchUp } from '@Types/hydrated';
 
 /** a public placement's params: ids and the caller's options, never the writer's own */
 export type PublicAssignDrawPositionByeArgs = Omit<AssignDrawPositionByeArgs, (typeof BYE_WRITER_PARAMS)[number]>;
@@ -42,7 +46,36 @@ export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): 
   return placeRequestedBye(params);
 }
 
+/**
+ * What a BYE's advancement sends across the draw's links is sent as forward play sends it:
+ * - a BYE placed beside a participant at the source round of a WINNER link sends them across it
+ *   (`crossByeAdvancementsAcrossLinks`);
+ * - a participant the BYE advances into an exit recorded before their arrival is awarded it, and the participant who
+ *   exited goes over that matchUp's loser link (`sendAwardedLosers`), as when the BYE is placed before the exit.
+ *
+ * Both are made after the placement has written, so where the draw has either the placement is composed on a working
+ * copy first and written only if the whole of it composed: a crossing or direction that refused leaves the record as it
+ * was.
+ */
 function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
+  const crosses = params.drawDefinition?.links?.some((link) => link.linkType === WINNER);
+  const settles = crosses || waitingExitIds(params.drawDefinition).size > 0;
+  return settles ? composeDrawMutation(params, placeAndSettle) : placeBye(params);
+}
+
+function placeAndSettle(params: PublicAssignDrawPositionByeArgs): ResultType {
+  const waiting = waitingExitIds(params.drawDefinition);
+  const placed = placeBye(params);
+  if (placed.error || !params.drawDefinition) return placed;
+  const { tournamentRecord, drawDefinition, event } = params;
+  if (drawDefinition.links?.some((link) => link.linkType === WINNER)) {
+    const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+    if (crossed.error) return crossed;
+  }
+  return sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event }) ?? placed;
+}
+
+function placeBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const planned = planDrawPositionBye(params);
   if (planned.unplanned !== undefined) return placeOnTheExitWalk(params, planned.seatHydration);
   planned.commit?.();

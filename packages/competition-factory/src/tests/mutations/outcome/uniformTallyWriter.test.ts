@@ -326,7 +326,8 @@ it.each([true, false])('tally composes with final scored-time cleanup with deepC
     expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
     expect(v2.notices).toEqual(v1.notices);
     const matches = JSON.parse(v1.record).events[0].drawDefinitions[0].structures[0].matchUps;
-    expect(matches.find((matchUp) => matchUp.matchUpId === other.matchUpId).schedule.scoredTime).toBeUndefined();
+    // the stale time was the schedule's only attribute, so the schedule goes with it
+    expect(matches.find((matchUp) => matchUp.matchUpId === other.matchUpId)).not.toHaveProperty('schedule');
     expect(matches.find((matchUp) => matchUp.matchUpId === source.matchUpId).schedule.scoredTime).toEqual(
       '2026-11-08T00:01:00.000Z',
     );

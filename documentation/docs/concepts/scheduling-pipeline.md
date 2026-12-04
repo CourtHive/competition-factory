@@ -308,7 +308,7 @@ Dates are taken in order. On each date:
    `allowInactiveEventDates`); the plan reads the view alone and is unchanged (`kernel.scheduling.plan@2`). A
    `roundSegment` applies only when the round has a
    power-of-two count of matchUps, the segment count is a power of two smaller than it, and the round lists no
-   `matchUpIds`. Each round's matchUps take the minutes of the round's **first** matchUp's format (**OPEN**, C7: a round
+   `matchUpIds`. Each round's matchUps take the minutes of the round's **first** matchUp's format (**OPEN**: a round
    of mixed formats is timed by its first). A round none of whose matchUps has a format cannot be timed: nothing of
    it is placed, and its matchUps not yet timed are reported in `noFormatMatchUpIds`. The venue's **slots** are its
    Garman times: with `C` courts available, average minutes `T` and period length `L`, the matchUps expected by period
@@ -562,7 +562,7 @@ the calls that decide placements; the bulk and reschedule mutations write the ti
 4. **The parameter refusals** of § 2 other than `NO_VALID_DATES` are not yet pinned by corpus scenarios
    (`authored/scheduling/profile-no-valid-dates`, `empty-profile-places-nothing` and `profile-out-of-order` pin the
    rest of § 2).
-5. **C7: a round of mixed formats is timed by its first matchUp's format** (§ 4, step 2). Should each matchUp take its
+5. **A round of mixed formats is timed by its first matchUp's format** (§ 4, step 2). Should each matchUp take its
    own format's minutes?
 6. ~~**The first Garman period is counted twice.**~~ Decided 2026-10-24, after research: the period
    numbering was Garman's own, period 0 at the opening taking `C` and period 1 adding none, as every one of his

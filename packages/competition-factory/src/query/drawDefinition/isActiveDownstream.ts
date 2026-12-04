@@ -235,7 +235,7 @@ function activeBelow(params, walk: Walk): boolean {
    */
   const winnerSideResolved =
     !!winnerMatchUp?.sides?.find((s: HydratedSide) => s?.sideNumber === winnerMatchUp.winningSide)?.participant &&
-    !isPropagatedExit({ matchUp: winnerMatchUp });
+    !carriedHere(winnerMatchUp);
 
   /**
    * An exit RECORDED at the winnerMatchUp is a result against this source's winner, whatever the other
@@ -275,7 +275,7 @@ function activeBelow(params, walk: Walk): boolean {
   const recordedWinnerExit =
     (!!winnerMatchUp?.winningSide &&
       isExit(winnerMatchUp.matchUpStatus) &&
-      !isPropagatedExit({ matchUp: winnerMatchUp }) &&
+      !carriedHere(winnerMatchUp) &&
       (winningSideOccupied || exitedCameFromSource)) ||
     (pendingRecordedExit && exitedCameFromSource);
 
@@ -327,6 +327,18 @@ function activeBelow(params, walk: Walk): boolean {
       walk,
     })
   );
+}
+
+/**
+ * AN EXIT CARRIED HERE, not one recorded here. An exit recorded before the opponent arrives is stamped with provenance
+ * naming this matchUp as its own source (`isRecordedHere`), so `isPropagatedExit` alone read it as carried once the
+ * opponent had arrived and taken it. The recorded exit then counted as inert, and the result that fed the exited
+ * participant could be flipped as if nothing downstream were decided: the writer took that participant back out, found
+ * the decided matchUp full and refused `ERR_EXISTING_POSITION_ASSIGNMENT` (found by randomized testing). This is the
+ * predicate `getStructureDrawPositionProfiles`, `matchUpActions` and `setMatchUpState` already read.
+ */
+function carriedHere(matchUp?: HydratedMatchUp): boolean {
+  return isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 }
 
 /** the statuses of a matchUp whose play has started and has no result yet */

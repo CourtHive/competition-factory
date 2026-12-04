@@ -333,13 +333,13 @@ type PositionedMatchUp =
  * source and sits in the target was sent on by the target's result as its winner if it has also reached the target's
  * next winner matchUp. The target's exit can stand while that advance cannot: the walk goes on to take it back.
  *
- * Census S8 policy-off, DOUBLE_ELIMINATION 8/6 (20590443): `Main|1|3`'s double walkover let the participant past
+ * Under `doubleExitPropagateBye: false`, DOUBLE_ELIMINATION 8/6 (20590443): `Main|1|3`'s double walkover let the participant past
  * `Main|1|4`'s BYE win `Main|2|2`, then `Main|3|1` on `Main|2|1`'s produced walkover, then the Main final, and so into
  * the Decider. Re-scoring `Main|1|3` as a played win reached `Main|3|1`, whose walkover is `Main|2|1`'s and stands, and
  * stopped: the participant stayed in the Decider, and the next Main final result was refused after a write.
  *
  * Across a link the next winner matchUp numbers its positions in its own structure, so there the participant is
- * followed instead (census S8 `allowChangePropagation`, DOUBLE_ELIMINATION 8/6, 20701264: the walk stopped at the Main
+ * followed instead (under `allowChangePropagation`, DOUBLE_ELIMINATION 8/6, 20701264: the walk stopped at the Main
  * final, whose walkover had sent the participant the unwind takes back on into the Decider).
  */
 function sentOnThrough({
@@ -975,7 +975,7 @@ function getUnwoundState({
     //
     // The label is the KEPT exit's, read from what it retains: a mixed convergence is stored as a DOUBLE_WALKOVER
     // (the weaker claim), so reading the stored status relabelled a DOUBLE_DEFAULT's produced DEFAULTED as a WALKOVER
-    // once the walkover side was withdrawn (census S6 Class B 20521366, COMPASS 32/27: `East|2|4`). The stored status
+    // once the walkover side was withdrawn (seed 20521366, COMPASS 32/27: `East|2|4`). The stored status
     // decides only where nothing is retained.
     const status = noContextTargetMatchUp.matchUpStatus;
     const kept = deriveExitStateFromProvenance(onCurrentSides)?.matchUpStatus;

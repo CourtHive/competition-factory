@@ -298,7 +298,7 @@ function deciderChangedByCascade({
  * result was later refused seating its loser (`ERR_OCCUPIED_DRAW_POSITION`) after the draw had been written. So the
  * decider's two seats are written from the final: winner first, loser (or nobody) second.
  *
- * AND A FINAL WITH NO WINNER SEATS NOBODY (census S8 off arm, DOUBLE_ELIMINATION 8/5, 20722665). A participant can be
+ * AND A FINAL WITH NO WINNER SEATS NOBODY (`allowChangePropagation` off, DOUBLE_ELIMINATION 8/5, 20722665). A participant can be
  * carried into the decider by a cascade that is then taken back: `Main|2|1` re-scored from a double default to a played
  * win sent its loser into the Backdraw, where they went on through the exits a converged `Backdraw|3|1` had produced,
  * across the Main final (still holding the produced walkover) and into the decider's first seat. The convergence then

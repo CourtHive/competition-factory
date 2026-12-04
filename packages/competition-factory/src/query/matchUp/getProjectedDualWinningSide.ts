@@ -92,7 +92,7 @@ export function getProjectedDualWinningSide({
     event,
   });
 
-  // the dual's score as `updateTieMatchUpScore` writes it from the same tally: the outcome view plans that write (S7)
+  // the dual's score as `updateTieMatchUpScore` writes it from the same tally: the outcome view plans that write
   const projectedScore = { scoreStringSide1, scoreStringSide2, sets: set ? [set] : [] };
   // A BYE can receive line credits but cannot win the derived dual or advance into its next seat.
   const projectsByeWinner =

@@ -2026,10 +2026,14 @@ Behavior:
   scored line, and moves with it: a line scored after the dual is decided (a dead
   rubber) moves the dual's time on, and a line's score removed moves it back to the
   latest line remaining. A dual not yet decided keeps the time of its first score,
-  and a dual decided by hand (`disableAutoCalc`) keeps its own.
+  its earliest scored line's, also when it was stored without a time; a line that
+  leaves an unstamped dual's result unchanged gives it none. A result entered on
+  the dual itself (a double walkover or double default, or COMPLETED with no
+  winner) takes the time it is entered, and a dual decided by hand
+  (`disableAutoCalc`) keeps its own.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
-  stamp.
+  stamp. A `schedule` left with no attribute is removed, never stored as `{}`.
 - **Proxy for completion time.** It is a lightweight stand-in for "when did this
   match actually finish" when no explicit `END_TIME` time-item was recorded —
   useful for analytics on tournament-director behaviour (how promptly results are
@@ -2123,6 +2127,13 @@ recovery, omitted when recovery is zero ("finishes ~15:30 → ready ~16:30"). An
 the neighbour actually went on (`startTime`, then `scheduledTime`), and a neighbour nobody played (a
 `WALKOVER` or `DOUBLE_WALKOVER`) projects no recovery window. The payload types are exported by name —
 `ReadinessResult`, `ReadinessFinding` — so a consumer can type against them.
+
+A TEAM dual follows the rule `getParticipantRest` follows: it puts no individual on court, its lines do.
+An `overlap` or `recovery` finding for a line player names the lines they play and never the dual those
+lines belong to. A squad member who plays no line, or whose dual has no lines assigned yet, gets no
+finding from the dual, and a dual asked about gets no `overlap` or `recovery` for any individual, its
+own lines included. A dual keeps its `dependency` findings on the duals that feed it, and a side whose
+members are unknown still stands for itself by its own participantId.
 
 ### getParticipantRest
 

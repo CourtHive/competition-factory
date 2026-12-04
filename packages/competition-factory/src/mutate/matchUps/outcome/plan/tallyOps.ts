@@ -10,12 +10,12 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A round robin group's tally after the call (S3, S7): the group re-tallied with the call's result in place, as v1's
+ * A round robin group's tally after the call: the group re-tallied with the call's result in place, as v1's
  * `updateAssignmentParticipantResults` computes it, written through the reducer.
  */
 
 /**
- * A dual's projected lines with the call's line holding its score as a round robin group's tally reads it (S7): as
+ * A dual's projected lines with the call's line holding its score as a round robin group's tally reads it: as
  * written, then annotated as hydration annotates it under the line's format (`annotateScoreSets`: a tiebreak-only set
  * read as 1-0), since v1 tallies the group's hydrated duals. A call that brings no score and blanks none leaves the
  * line the score it holds (`kept`), which the projection replaced with the call's (`getProjectedDualWinningSide`).

@@ -97,5 +97,17 @@ test('drawPositionAssignmentRefusal agrees with assignDrawPosition on an AD_HOC 
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const { structureId } = drawDefinition.structures[0];
   const participantId = drawDefinition.entries[0].participantId;
-  expect(agreement({ drawId, structureId, drawPosition: 1, participantId })).toEqual(INVALID_MATCHUP);
+  // an AD_HOC structure has no seats, so every drawPosition is one it does not have
+  expect(agreement({ drawId, structureId, drawPosition: 1, participantId })).toEqual(INVALID_DRAW_POSITION);
+
+  // a seat an ad hoc structure does hold is still not placed into: the structure is refused
+  const drawDefinitionCopy = structuredClone(drawDefinition);
+  drawDefinitionCopy.structures[0].positionAssignments = [{ drawPosition: 1 }];
+  const result: any = drawPositionAssignmentRefusal({
+    drawDefinition: drawDefinitionCopy,
+    drawPosition: 1,
+    participantId,
+    structureId,
+  });
+  expect(result.error).toEqual(INVALID_MATCHUP);
 });

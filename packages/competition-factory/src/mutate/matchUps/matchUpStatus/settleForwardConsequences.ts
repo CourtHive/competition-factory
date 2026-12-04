@@ -149,15 +149,39 @@ export function hasForwardWork(params: SettleArgs & Hydrated): boolean {
 /** a map and hydration of this draw already taken (the working view's), so none is taken here */
 type Hydrated = { matchUpsMap?: MatchUpsMap; inContextDrawMatchUps?: HydratedMatchUp[] };
 
-function findOwed(
-  params: SettleArgs & Hydrated & { drawDefinition: DrawDefinition; done: Set<string> },
-): Owed | undefined {
+/**
+ * QUESTION 2 ALONE, ASKED OF THE MATCHUPS NAMED: each decided one's losing participant stands in the structure its
+ * loser link targets, placed there by `directLoser` as `owedLoser` places them.
+ *
+ * For a position action that awards an exit recorded before the opponent arrived (`sendAwardedLosers`): the placement
+ * decides those matchUps and nothing else, so nothing else is asked, and a draw the placement did not decide anything
+ * in is not read at all.
+ */
+export function directAwardedLosers(params: SettleArgs & { matchUpIds: Set<string> }): ResultType | undefined {
+  const { drawDefinition, matchUpIds } = params;
+  if (!drawDefinition || !matchUpIds.size || isLuckyBasedDraw(drawDefinition.drawType)) return undefined;
+  const done = new Set<string>();
+  for (let pass = 0; pass < PASS_LIMIT; pass += 1) {
+    const reading = readingOf({ ...params, drawDefinition, done });
+    const owed = reading.inContextDrawMatchUps
+      .filter((matchUp) => matchUpIds.has(matchUp.matchUpId) && matchUp.sides && matchUp.matchUpType !== TEAM)
+      .map((matchUp) => owedLoser(reading, matchUp))
+      .find(Boolean);
+    if (!owed) return undefined;
+    done.add(owed.key);
+    const result = owed.act();
+    if (result?.error) return result;
+  }
+  return undefined;
+}
+
+function readingOf(params: SettleArgs & Hydrated & { drawDefinition: DrawDefinition; done: Set<string> }): Reading {
   const { drawDefinition } = params;
   const matchUpsMap = params.matchUpsMap ?? getMatchUpsMap({ drawDefinition });
   const inContextDrawMatchUps =
     params.inContextDrawMatchUps ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
   const assignments = new Map<string, PositionAssignment[]>();
-  const reading: Reading = {
+  return {
     ...params,
     byId: new Map(inContextDrawMatchUps.map((matchUp) => [matchUp.matchUpId, matchUp])),
     assignmentsOf: (structureId) => {
@@ -173,7 +197,13 @@ function findOwed(
     inContextDrawMatchUps,
     matchUpsMap,
   };
-  for (const matchUp of inContextDrawMatchUps) {
+}
+
+function findOwed(
+  params: SettleArgs & Hydrated & { drawDefinition: DrawDefinition; done: Set<string> },
+): Owed | undefined {
+  const reading = readingOf(params);
+  for (const matchUp of reading.inContextDrawMatchUps) {
     if (matchUp.collectionId || matchUp.matchUpType === TEAM || !matchUp.sides) continue;
     const owed =
       owedWinnerAdvance(reading, matchUp) ??

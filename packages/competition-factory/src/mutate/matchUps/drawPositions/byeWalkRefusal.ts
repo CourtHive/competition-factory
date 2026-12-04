@@ -1,7 +1,7 @@
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -9,6 +9,7 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { drawPositionFilled } from './drawPositionFilled';
+import { loserByeSeat } from './assignDrawPositionBye';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -100,10 +101,7 @@ function placementRefusal(
     const assignment = positionAssignments?.find((candidate) => candidate.drawPosition === drawPosition);
     // a seat that is a BYE already is the writer's success, and its walk stops there
     if (assignment?.bye) return {};
-    if (
-      isLuckyBasedDraw(drawDefinition.drawType) &&
-      positionAssignments?.some((candidate) => candidate.bye && candidate.drawPosition !== drawPosition)
-    )
+    if (luckyDrawByeLimitReached({ drawType: drawDefinition.drawType, positionAssignments, drawPosition }))
       return decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack });
     // DRAW_POSITION_ACTIVE is not asked again here: it is answered already. A seat is active when its matchUp, or one
     // its result feeds, is active (`getStructureDrawPositionProfiles`: active matchUps and every matchUp upstream of
@@ -163,7 +161,12 @@ function advanceRefusal(walk: ByeWalk, matchUp: MatchUp, structureId: string): R
   )
     return placementRefusal(walk, {
       structureId: loserTargetLink.target.structureId,
-      drawPosition: loserTargetDrawPosition,
+      drawPosition: loserByeSeat({
+        structureId: loserTargetLink.target.structureId,
+        drawPosition: loserTargetDrawPosition,
+        drawDefinition: walk.drawDefinition,
+        matchUp: loserMatchUp,
+      }),
     });
   return {};
 }
@@ -205,5 +208,13 @@ function loserTargetRefusal(walk: ByeWalk, matchUp: MatchUp): ResultType {
   });
   if (!targetDrawPosition)
     return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
-  return placementRefusal(walk, { structureId: loserTargetLink.target.structureId, drawPosition: targetDrawPosition });
+  return placementRefusal(walk, {
+    structureId: loserTargetLink.target.structureId,
+    drawPosition: loserByeSeat({
+      structureId: loserTargetLink.target.structureId,
+      drawPosition: targetDrawPosition,
+      matchUp: loserMatchUp,
+      drawDefinition,
+    }),
+  });
 }
