@@ -6,6 +6,7 @@ import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAd
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { sendAwardedLosers, waitingExitIds } from './positionGovernor/sendAwardedLosers';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
@@ -167,6 +168,7 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
     matchUpsMap,
     drawId,
   } = params;
+  const waiting = waitingExitIds(drawDefinition);
   const result = clearDrawPosition(params);
   if (result.error) return decorateResult({ result, stack });
 
@@ -240,6 +242,9 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
   // and a participant now beside a BYE at the source of a WINNER link crosses it
   const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
   if (crossed.error) return decorateResult({ result: crossed, stack });
+  // and an exit waiting for an opponent that the BYE's advancement awarded sends its loser on (`sendAwardedLosers`)
+  const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
+  if (sent) return decorateResult({ result: sent, stack });
 
   const { structure } = findStructure({ drawDefinition, structureId });
   conditionallyDisableLinkPositioning({

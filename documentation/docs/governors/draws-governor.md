@@ -1190,6 +1190,11 @@ record unchanged and sends no notices. Removing a drawPosition that holds nothin
 placeholder), without `entryStatus` or `replaceWithBye`, removes nothing: it succeeds, writes nothing and sends no
 notices.
 
+A BYE that advances a participant into a `WALKOVER` or `DEFAULTED` recorded before they arrived awards it to them, and
+the participant who exited goes over that matchUp's loser link, as when the BYE is placed before the exit is recorded.
+The same holds for `assignDrawPositionBye`, `assignDrawPosition` and `alternateDrawPositionAssignment`; see
+[A placement that awards a waiting exit sends its loser on](../concepts/exit-propagation.md#a-placement-that-awards-a-waiting-exit-sends-its-loser-on).
+
 ```js
 engine.removeDrawPositionAssignment({
   drawDefinition,
