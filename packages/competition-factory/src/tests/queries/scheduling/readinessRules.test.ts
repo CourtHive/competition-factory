@@ -1,7 +1,7 @@
+import { individualIds } from '@Query/matchUps/scheduling/matchUpIndividuals';
 import { describe, expect, it } from 'vitest';
 import {
   analyzeMatchUpReadiness,
-  individualIds,
   matchUpLabel,
   minutesToClock,
   nameFor,
