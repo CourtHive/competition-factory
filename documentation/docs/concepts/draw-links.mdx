@@ -236,6 +236,21 @@ Draw:
 4. **Fed participants at each round** can come from different qualifying structures
 5. **Links define the flow** from qualifying structures to main draw positions
 
+### What a placed qualifier holds in qualifying
+
+A qualifier stands in MAIN because a qualifying matchUp sent them there, whether they won it or passed a BYE. While
+they are placed, what can change that matchUp is limited:
+
+- **A swap** in the qualifying structure that moves the placed qualifier, or the BYE beside them, is refused with
+  `CONTRADICTORY_POSITION_ACTION`, before or after any qualifying result. Its `context.mustClear` names the placement in
+  MAIN to remove first, and `positionActions` does not offer the swap.
+- **A BYE beside a qualifier who has played in MAIN** (a result there, or a `WALKOVER` or `DEFAULTED` recorded against
+  them) is an active position. Placing a participant or an alternate at it, or removing it, is refused with
+  `ERR_ACTIVE_DRAW_POSITION` and is not offered. Before they play in MAIN, a participant placed at the BYE takes the
+  qualifier back out of MAIN, as clearing a qualifying result does.
+
+Every refusal writes nothing and sends no notices.
+
 ### Real-World Example: ITF Tournament
 
 ```js

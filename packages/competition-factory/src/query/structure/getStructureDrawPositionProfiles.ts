@@ -10,9 +10,10 @@ import { numericSort } from '@Tools/sorting';
 import { unique } from '@Tools/arrays';
 
 // constants and types
+import { BYE, DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { INVALID_DRAW_POSITION } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Structure } from '@Types/tournamentTypes';
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DRAW, WINNER } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 // active drawPositions occur in activeMatchUps...
@@ -25,6 +26,11 @@ import type { HydratedMatchUp } from '@Types/hydrated';
  * - `exitedDrawPositions`: seats whose participant has a WALKOVER or DEFAULTED recorded against them
  *   (`exitedDrawPosition`), including one still waiting for its opponent. That makes THE SEAT active, and nothing more:
  *   a pending exit is a result for one participant, not the start of play across the structure.
+ *
+ * `heldDrawPositions`, a part of `playedDrawPositions`, are the seats of a BYE's matchUp whose participant crossed a
+ * DRAW-fed link into MAIN and has played there (`heldAcrossDrawLinks`). An active BYE seat is otherwise cleared, its
+ * opponent's advancement unwound with it (`positionClear`); one of these is not, since that would un-decide a
+ * qualifying matchUp a MAIN result depends on.
  */
 
 type GetStructureDrawPositionProfilesArgs = {
@@ -114,11 +120,23 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
   const activeDependentMatchUpIds = unique(activeDependentMatchUpIdsCollection);
 
   // seats whose participant has played (or whose result another result depends on)
+  // seats of a BYE's matchUp whose participant crossed a DRAW-fed link and has played since (`heldAcrossDrawLinks`)
+  const heldDrawPositions = heldAcrossDrawLinks({
+    inContextStructureMatchUps: inContextStructureMatchUps ?? [],
+    activeDependentMatchUpIds,
+    inContextDrawMatchUps,
+    drawDefinition,
+    structureId,
+  });
+
+  // ...and those held across a DRAW-fed link
   const playedDrawPositions = unique(
-    (inContextStructureMatchUps ?? [])
-      .map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
-      .flat()
-      .filter(Boolean),
+    [
+      ...(inContextStructureMatchUps ?? [])
+        .map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
+        .flat(),
+      ...heldDrawPositions,
+    ].filter(Boolean),
   ).sort(numericSort);
 
   // seats whose participant has an exit recorded against them that is not yet decided (`exitedDrawPosition`)
@@ -157,6 +175,7 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
     activeDrawPositions,
     playedDrawPositions,
     exitedDrawPositions,
+    heldDrawPositions,
     byeDrawPositions,
     activeMatchUps,
     structure,
@@ -185,4 +204,54 @@ function exitedDrawPosition(matchUp: HydratedMatchUp): number | undefined {
   if (exitingSides.length !== 1) return undefined;
   const [exitingSide] = exitingSides;
   return exitingSide.participantId ? exitingSide.drawPosition : undefined;
+}
+
+/**
+ * A QUALIFIER WHO PASSED A BYE AND HAS PLAYED IN MAIN HOLDS THE BYE BESIDE THEM.
+ *
+ * A link whose target `feedProfile` is DRAW (a qualifying structure's final round into MAIN) names no target matchUp,
+ * so a MAIN result is never a dependent of the qualifying matchUp that sent its participant there. A qualifying
+ * matchUp decided by a result is active anyway; one decided by a BYE is not. Its two seats read as inactive after the
+ * qualifier it advanced had played in MAIN, so an assignment, an alternate or a removal at the BYE's seat was offered
+ * and accepted. It un-decided the qualifying matchUp and left the qualifier in MAIN past a result they had played,
+ * having qualified from nothing (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized testing).
+ *
+ * The seats of such a source-round matchUp are now played when its winner (the participant beside a BYE) stands at a
+ * MAIN seat that is itself active: in an active matchUp or one an active result depends on, or with an exit recorded
+ * against them. Before that, a participant placed at the BYE takes the qualifier back out of MAIN. A swap is refused
+ * either way while the qualifier stands in MAIN (`swapRefusal`).
+ */
+function heldAcrossDrawLinks({
+  inContextStructureMatchUps,
+  activeDependentMatchUpIds,
+  inContextDrawMatchUps,
+  drawDefinition,
+  structureId,
+}: {
+  inContextStructureMatchUps: HydratedMatchUp[];
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  activeDependentMatchUpIds: string[];
+  drawDefinition: DrawDefinition;
+  structureId?: string;
+}): number[] {
+  const held: number[] = [];
+  for (const link of drawDefinition.links ?? []) {
+    const { source, target } = link;
+    if (link.linkType !== WINNER || target?.feedProfile !== DRAW || source?.structureId !== structureId) continue;
+    const targetMatchUps = (inContextDrawMatchUps ?? []).filter(
+      (matchUp) => matchUp.structureId === target.structureId && !matchUp.collectionId,
+    );
+    const activeTargetSeat = (participantId: string) =>
+      targetMatchUps.some((matchUp) => {
+        const seat = matchUp.sides?.find((side) => side?.participantId === participantId)?.drawPosition;
+        if (!seat) return false;
+        return activeDependentMatchUpIds.includes(matchUp.matchUpId) || exitedDrawPosition(matchUp) === seat;
+      });
+    for (const matchUp of inContextStructureMatchUps) {
+      if (matchUp.roundNumber !== source.roundNumber || matchUp.matchUpStatus !== BYE) continue;
+      const participantId = matchUp.sides?.find((side) => side?.participantId)?.participantId;
+      if (participantId && activeTargetSeat(participantId)) held.push(...(matchUp.drawPositions ?? []).filter(Boolean));
+    }
+  }
+  return held;
 }
