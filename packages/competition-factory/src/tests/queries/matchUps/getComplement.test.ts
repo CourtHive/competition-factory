@@ -257,7 +257,7 @@ describe('getMaxSetScore', () => {
     // use: a ceiling of 6 refuses every legitimate 7-6 under it. On a set format `NoAD` is
     // no-advantage GAME scoring — a game at deuce decided by one point — and says nothing about how
     // the SET ends.
-    expect(getMaxSetScore({ setTo: 6, tiebreakAt: 6, NoAD: true })).toBe(7);
+    expect(getMaxSetScore({ ...{ NoAD: true }, setTo: 6, tiebreakAt: 6 })).toBe(7);
 
     // The authority for that, rather than an opinion about it: the sibling function, asked the
     // neighbouring question about the same format, says a 6 completes to a 7.
@@ -268,7 +268,7 @@ describe('getMaxSetScore', () => {
     // `NoAD` is no-advantage GAMES. It does not settle the set at `setTo`: a 5 completes to a 7 and the
     // set runs on, with no ceiling — the same answer as without the token. This pinned 6 and [5, 6]
     // until 2026-10-01; the one-game set margin is `WB1`, pinned above.
-    expect(getMaxSetScore({ setTo: 6, NoAD: true })).toBeUndefined();
+    expect(getMaxSetScore({ ...{ NoAD: true }, setTo: 6 })).toBeUndefined();
     expect(getSetComplement({ lowValue: 5, setTo: 6, NoAD: true, isSide1: true })).toEqual([5, 7]);
 
     expect(getSetComplement({ lowValue: 5, setTo: 6, isSide1: true })).toEqual([5, 7]);
