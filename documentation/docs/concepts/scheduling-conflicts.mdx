@@ -312,48 +312,134 @@ When conflicts exist:
 
 ## Common Scenarios
 
+A participant's `matchUps` (with `withMatchUps: true`) are references, not matchUps: each entry carries the
+`matchUpId`, `eventId`, `drawId`, `structureId`, `stage`, `matchUpType`, `sideNumber` and whether the participant won,
+and nothing else: no schedule, round name or status. Read a matchUp's schedule from the participant's `scheduleItems`
+(with `withScheduleItems: true`), and anything else from the matchUp itself, looked up by its `matchUpId`.
+
+Each example below builds its own tournament: a SINGLES draw and a DOUBLES draw of four, some players in both, with
+every semifinal at 10:00 and every final at 11:00.
+
 ### Multi-Event Players
 
 Players in both singles and doubles often face conflicts:
 
+**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
+
 ```js
-// Find multi-event players with conflicts
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['INDIVIDUAL'] },
+  scheduleAnalysis: true,
+  withMatchUps: true,
+});
+
+// Find players in more than one event who have conflicts
 const multiEventPlayers = participants.filter((p) => {
-  const eventTypes = new Set(p.matchUps?.map((m) => m.eventType));
-  return eventTypes.size > 1 && p.scheduleConflicts?.length > 0;
+  const eventIds = new Set(p.matchUps?.map((m) => m.eventId));
+  return eventIds.size > 1 && p.scheduleConflicts?.length > 0;
 });
 
 multiEventPlayers.forEach((player) => {
   console.log(`${player.participantName} has ${player.scheduleConflicts.length} cross-event conflicts`);
 });
-```
 
-**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
+expect(multiEventPlayers.length).toBeGreaterThan(0);
+```
 
 ### Back-to-Back Matches
 
-Players scheduled on multiple courts simultaneously:
+Players scheduled on two courts at the same time:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['INDIVIDUAL'] },
+  withScheduleItems: true,
+});
+
 // Detect impossible simultaneous scheduling
 const simultaneousMatches = participants.filter((p) => {
-  const matches = p.matchUps || [];
-  const times = matches.map((m) => m.schedule?.scheduledTime).filter(Boolean);
+  const times = (p.scheduleItems ?? [])
+    .filter((item) => !item.potential && item.scheduledTime)
+    .map((item) => `${item.scheduledDate}T${item.scheduledTime}`);
   return new Set(times).size < times.length; // Duplicate times = simultaneous
 });
+
+expect(simultaneousMatches.length).toBeGreaterThan(0);
 ```
 
 ### Finals Day Conflicts
 
-Semifinals too close to finals:
+Semifinals too close to finals. A participant's `potentialMatchUps` are the matchUps they reach by winning (or
+losing) the one they are in; their round names come from the matchUps themselves:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  scheduleAnalysis: true,
+  withMatchUps: true,
+});
+
+// Look matchUps up by id for what a participant's entries do not carry
+const roundNameOf = Object.fromEntries(matchUps.map((m) => [m.matchUpId, m.roundName]));
+
 // Check specific round scheduling
 const finalists = participants.filter((p) => {
-  const hasSemifinal = p.matchUps?.some((m) => m.roundName === 'Semifinals');
-  const hasFinal = p.potentialMatchUps?.some((m) => m.roundName === 'Finals');
+  const hasSemifinal = p.matchUps?.some((m) => roundNameOf[m.matchUpId] === 'Semifinal');
+  const hasFinal = p.potentialMatchUps?.some((m) => roundNameOf[m.matchUpId] === 'Final');
   return hasSemifinal && hasFinal && p.scheduleConflicts?.length > 0;
 });
+
+expect(finalists.length).toBeGreaterThan(0);
 ```
 
 ## Validation Workflow
@@ -361,6 +447,23 @@ const finalists = participants.filter((p) => {
 Complete validation before publishing schedules:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
 // Comprehensive schedule validation
 function validateSchedule(tournamentEngine) {
   const validation = {
@@ -372,7 +475,7 @@ function validateSchedule(tournamentEngine) {
   // 1. Check for scheduling conflicts
   const { participantIdsWithConflicts, participants } = tournamentEngine.getParticipants({
     scheduleAnalysis: true,
-    withMatchUps: true,
+    withScheduleItems: true,
     withPotentialMatchUps: true,
   });
 
@@ -389,10 +492,14 @@ function validateSchedule(tournamentEngine) {
     });
   }
 
-  // 2. Check daily limits
+  // 2. Check daily limits: a player's own scheduled matches (not the ones they might reach) per day
   const overLimitPlayers = participants.filter((p) => {
-    const matchesByDate = groupBy(p.matchUps, (m) => m.schedule?.scheduledDate);
-    return Object.values(matchesByDate).some((matches) => matches.length > 3);
+    const matchesByDate = {};
+    for (const item of p.scheduleItems ?? []) {
+      if (item.potential || !item.scheduledDate) continue;
+      matchesByDate[item.scheduledDate] = (matchesByDate[item.scheduledDate] ?? 0) + 1;
+    }
+    return Object.values(matchesByDate).some((count) => count > 3);
   });
 
   if (overLimitPlayers.length > 0) {
@@ -403,7 +510,7 @@ function validateSchedule(tournamentEngine) {
   }
 
   // 3. Check for unscheduled matches
-  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const unscheduled = matchUps.filter((m) => !m.schedule?.scheduledTime);
 
   if (unscheduled.length > 0) {
@@ -428,6 +535,8 @@ if (validation.errors.length > 0) {
 } else {
   console.log('Schedule validation passed - ready to publish');
 }
+
+expect(validation.errors[0].type).toEqual('SCHEDULE_CONFLICT');
 ```
 
 ## Per-matchUp answers: readiness and rest
