@@ -16,6 +16,7 @@
 - Import `addFinishingRounds` from `competition-factory/finishing-rounds` and pass `{ matchUps, finishingPositionOffset }` to update the supplied matchUps in place. [#6752](https://github.com/CourtHive/competition-factory/pull/6752)
 - Replace `remapDrawDefinitionMatchUpIds` with `generateDrawDefinition({ targetMatchUpIds, ...params })` to preserve external matchUp IDs. [#6741](https://github.com/CourtHive/competition-factory/pull/6741)
 - Pass `swapDrawPositionAssignments` two different drawPositions of the structure: a repeated drawPosition is refused with `INVALID_VALUES` and one the structure does not have with `INVALID_DRAW_POSITION`, where 7.x reported success and emptied the other seat. [#6842](https://github.com/CourtHive/competition-factory/pull/6842)
+- Call `withdrawParticipantAtDrawPosition`, or `removeDrawPositionAssignment` with an `entryStatus`, only at a drawPosition holding a participant or a qualifier placeholder: at a BYE or an emptied drawPosition it is refused with `NO_PARTICIPANT_REMOVED`, writing nothing and sending no notices, where 7.x reported success and rewrote the draw. [#6852](https://github.com/CourtHive/competition-factory/pull/6852)
 
 <!-- part: generationGovernor -->
 
