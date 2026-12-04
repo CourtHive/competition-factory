@@ -79,6 +79,11 @@
       "raw": 6071,
       "gzip": 2555,
       "seeded": "2026-11-30"
+    },
+    "tools/standings subpath": {
+      "raw": 8692,
+      "gzip": 3229,
+      "seeded": "2026-12-04"
     }
   }
 }

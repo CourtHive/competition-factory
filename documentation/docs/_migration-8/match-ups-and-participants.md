@@ -8,6 +8,8 @@
 - Call `tools.matchUps.validMatchUp(matchUp)` and `tools.matchUps.validMatchUps(matchUps)` with positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Remove `getMatchUpRatingDelta` and `predictMatchUpCompetitiveBands` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Replace `setMatchUpState` with `setMatchUpStatus`. [#6719](https://github.com/CourtHive/competition-factory/pull/6719)
+- Expect `matchUpFilters.hasWinningSide` to filter: `true` keeps matchUps with a winningSide, `false` those without. Omit it to keep both. [#6891](https://github.com/CourtHive/competition-factory/pull/6891)
+- Expect `matchUpFilters.hasParticipantsCount` to filter (at least N participants); with it, an `inContext: false` call returns hydrated matchUps. [#6891](https://github.com/CourtHive/competition-factory/pull/6891)
 
 <!-- part: participantGovernor -->
 

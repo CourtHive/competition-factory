@@ -110,6 +110,7 @@ export {
 export * as officiating from './officiating';
 export * as sanctioning from './sanctioning';
 export * as publishing from './publishing';
+export * as standings from './standings';
 export * as rankings from './rankings';
 export * as matchUps from './matchUps';
 export * as formats from './formats';

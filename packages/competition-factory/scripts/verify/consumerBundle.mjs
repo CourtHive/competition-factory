@@ -143,6 +143,7 @@ const TOOLS_DOMAINS = [
   'sanctioning',
   'scoring',
   'seasons',
+  'standings',
 ];
 const toolsSubpathFixtures = Object.fromEntries(
   TOOLS_DOMAINS.map((domain) => [

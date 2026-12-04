@@ -17,6 +17,7 @@ import { getRoundContextProfile } from './getRoundContextProfile';
 import { withContextExclusion } from './contextExclusion';
 import { addMatchUpContext } from './addMatchUpContext';
 import { filterMatchUps } from '@Query/filterMatchUps';
+import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 
 // constants and types
@@ -87,6 +88,8 @@ type GetAllStructureMatchUps = {
   exitProfiles?: ExitProfiles;
   matchUpsMap?: MatchUpsMap;
   structure?: Structure;
+  /** the structure to read, when `structure` is not given; found in `drawDefinition` */
+  structureId?: string;
   publishStatus?: EventPublishStatus;
   inContext?: boolean;
   event?: Event;
@@ -113,6 +116,16 @@ export function getAllStructureMatchUps(params: GetAllStructureMatchUps): AllStr
   return withContextExclusion(params, getAllStructureMatchUpsUnredacted);
 }
 
+/** An engine call names the structure by `structureId`; it is found in the draw the engine resolved from `drawId`. */
+function resolveStructure({ structure, structureId, drawDefinition }: GetAllStructureMatchUps): {
+  structure?: Structure;
+  error?: ErrorType;
+} {
+  if (structure || !structureId || !drawDefinition) return { structure };
+  const result = findStructure({ drawDefinition, structureId });
+  return { structure: result.structure, error: result.error };
+}
+
 function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): AllStructureMatchUpsResult {
   const {
     provisionalPositioning,
@@ -122,20 +135,25 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     contextProfile,
     drawDefinition,
     context = {},
-    structure,
     event,
   } = params;
-  const inContext = params.inContext || matchUpFilters?.readyToScore || contextFilters?.readyToScore;
+  // readiness and the participants of a matchUp are read from the hydrated matchUp
+  const inContext =
+    params.inContext ||
+    matchUpFilters?.readyToScore ||
+    contextFilters?.readyToScore ||
+    !!matchUpFilters?.hasParticipantsCount;
 
   let { seedAssignments, contextContent, exitProfiles, matchUpsMap } = params;
 
   let collectionPositionMatchUps: Record<number, MatchUp[]> = {};
   let roundMatchUps: Record<number, MatchUp[]> = {};
 
+  const { structure, error } = resolveStructure(params);
   if (!structure) {
     return {
       collectionPositionMatchUps,
-      error: MISSING_STRUCTURE,
+      error: error ?? MISSING_STRUCTURE,
       roundMatchUps,
       matchUps: [],
     };
