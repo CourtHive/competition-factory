@@ -149,10 +149,26 @@ describe('ADAPTIVE draw structure generation', () => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 describe('ADAPTIVE draw size validation', () => {
-  test('rejects drawSize 3 (non-power-of-2 < 5)', () => {
+  test('rejects drawSize 3 (non-power-of-2 < 5) without drawTypeCoercion', () => {
     const drawDefinition = newDrawDefinition();
-    const result = generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType: ADAPTIVE, drawSize: 3 });
+    const result = generateDrawTypeAndModifyDrawDefinition({
+      drawTypeCoercion: false,
+      drawType: ADAPTIVE,
+      drawDefinition,
+      drawSize: 3,
+    });
     expect(result.error).toEqual(INVALID_DRAW_SIZE);
+  });
+
+  // drawTypeCoercion (default true) generates a multi-structure draw type below drawSize 4 as SINGLE_ELIMINATION,
+  // its drawSize rounded up to a power of 2
+  test('coerces drawSize 3 to a SINGLE_ELIMINATION of 4', () => {
+    const drawDefinition: DrawDefinition = newDrawDefinition();
+    const result: any = populateDrawTopology({ drawDefinition, drawType: ADAPTIVE, drawSize: 3 });
+    expect(result.error).toBeUndefined();
+    const { structures } = getDrawStructures({ drawDefinition, stages: [MAIN, PLAY_OFF] });
+    expect(structures.length).toEqual(1);
+    expect(positionAssignmentsOf(structures[0])?.length).toEqual(4);
   });
 
   test('accepts drawSize 4 (power-of-2)', () => {
