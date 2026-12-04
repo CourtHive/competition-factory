@@ -219,10 +219,6 @@ describe('an exit recorded before the opponent arrives sends the exiting partici
         const north = northSeats(drawId);
         expect(north).toContain(side.participantId);
         expect(north.every((seat) => seat && seat !== 'BYE')).toEqual(true);
-        // `getInvariantViolations` is not asked here: advancement gives each advancing participant a second, virtual
-        // drawPosition in East, which its PARTICIPANT_DUPLICATED_IN_STRUCTURE rule reads as a duplicate in every lucky draw
-        expect(tournamentEngine.getDrawInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
-        expect(tournamentEngine.getStructureInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
-        expect(checkLoserSeatsDerived(drawId)).toEqual([]);
+        clean(drawId);
       });
 });
