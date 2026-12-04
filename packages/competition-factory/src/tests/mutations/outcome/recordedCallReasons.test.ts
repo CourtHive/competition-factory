@@ -138,7 +138,8 @@ it('clears the scored time from the stored schedule', () => {
     expect(stamped.schedule.scoredTime).toBeDefined();
     expect(JSON.stringify(stamped.timeItems ?? [])).not.toContain('2026-10-25T00:01');
     const unstamped = first(play({ ...scored, steps: [...scored.steps, { target: R1(1), outcome: cleared }] }).record);
-    expect(unstamped.schedule).toEqual({});
+    // the scored time was its schedule's only attribute, so the schedule goes with it
+    expect(unstamped).not.toHaveProperty('schedule');
     expect(JSON.stringify(unstamped)).not.toContain('2026-10-25T00:01');
   }
 });

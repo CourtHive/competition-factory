@@ -1,3 +1,4 @@
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -139,7 +140,7 @@ export function applyScoredTime(matchUp: MatchUp, action = scoredTimeAction(matc
     matchUp.schedule ??= {};
     matchUp.schedule.scoredTime = dualFirstScoredTime(matchUp) ?? nowIso({ kind: 'scoredTime', target: matchUp });
   } else if (action === 'clear') {
-    if (matchUp.schedule) delete matchUp.schedule.scoredTime;
+    deleteScheduleAttributes(matchUp, 'scoredTime');
   } else if (matchUp.schedule && hasStaleDualScoredTime(matchUp)) {
     matchUp.schedule.scoredTime = lastLineScoredTime(matchUp);
   }

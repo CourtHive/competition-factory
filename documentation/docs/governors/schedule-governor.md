@@ -2033,7 +2033,7 @@ Behavior:
   (`disableAutoCalc`) keeps its own.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
-  stamp.
+  stamp. A `schedule` left with no attribute is removed, never stored as `{}`.
 - **Proxy for completion time.** It is a lightweight stand-in for "when did this
   match actually finish" when no explicit `END_TIME` time-item was recorded —
   useful for analytics on tournament-director behaviour (how promptly results are
