@@ -226,8 +226,7 @@ it.each(CASES)('$seed: $label is refused, and the draw stays consistent', ({ dra
     } else {
       const result: any = apply(step);
       expect(result.error, JSON.stringify(step)).toBeUndefined();
-      // a seat left vacant by a withdrawal stalls its opponent until it is filled: that is not this family's defect
-      expect(issues().filter((issue) => issue !== 'STALLED_POSITION')).toEqual([]);
+      expect(issues(), JSON.stringify(step)).toEqual([]);
     }
   }
   expect(issues()).toEqual([]);
