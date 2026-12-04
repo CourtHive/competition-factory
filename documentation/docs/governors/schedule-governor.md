@@ -2151,6 +2151,13 @@ decides it: `onCourt`, a projected `readyAt`, a `pending:<feederMatchUpId>` sour
 load, so a UI can show who is still to come. Both sides undecided gives two rows. `nameFor` returns a
 doubles entrant's own name rather than the pair's. `RestResult` and `RestRow` are exported by name.
 
+A TEAM dual adds no load and no rest of its own. An individual's `load` counts only the lines
+(tieMatchUps) they played, and their rest runs only from those lines: the dual is never their previous
+match. A squad member who played no line gets neither from the dual, and a dual whose result was
+entered directly, with no line played, counts for no one. The one exception is a side whose members
+are unknown, which stands for itself by its own participantId: that team participant is a row, and a
+dual it played counts toward its load and rest as before.
+
 `getParticipantRest` answers one matchUp. To answer many, which a schedule does once per card, use
 `getParticipantsRest`; a single call is answered as a batch of one, so the two cannot disagree.
 
