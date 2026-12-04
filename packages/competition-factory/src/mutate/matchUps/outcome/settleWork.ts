@@ -26,15 +26,15 @@ import type { WorkingView } from './overlay';
 import type { OutcomeOp } from './ops';
 
 /**
- * THE SETTLE PASSES' HAS-WORK PREDICATES (executor plan § 6 S2: mirror v1's passes, each skipped
+ * THE SETTLE PASSES' HAS-WORK PREDICATES (executor plan § 6: mirror v1's passes, each skipped
  * when it has no work). Asked of the working view, the draw as the plan's ops leave it, after v1's write and before its
- * settle passes would run. In S2, v2 owns a call only if every predicate is false.
+ * settle passes would run. v2 owns a call only if every predicate is false.
  *
  * A predicate is one of two kinds:
  *  - EXACT: the pass's own detector, exported from the pass and run on the working view, so the two cannot drift;
  *  - SCOPE: where the pass decides inside the writer that acts (`propagateConsolationBye`, the double-exit settles,
  *    the decider), the call's ops say whether it is in the pass's reach. True whenever it could have work.
- * A false true only makes S2 abstain; a false false is a miss, and the census tallies both per pass against v1's
+ * A false true only makes v2 abstain; a false false is a miss, and the census tallies both per pass against v1's
  * per-pass write reports (`settleTelemetry`).
  *
  * The site names are `setMatchUpStatus`'s `observePass` sites.
@@ -96,7 +96,7 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
   const staleOrigins = () =>
     (stale ??= hasStaleExitOrigins({ inContextDrawMatchUps: view, drawDefinition: draw, matchUpsMap: map }));
 
-  // a convergence the plan dissolves and writes as the pass would, re-announced under its name (S6 tail): planned
+  // a convergence the plan dissolves and writes as the pass would, re-announced under its name: planned
   const rederived = new Set(
     ops.flatMap((op) =>
       op.op === 'setMatchUpResult' && (op.announcedAs === 'settleRederivedDoubleExit' || op.retainedExitPlanned)
@@ -166,8 +166,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };
   // an exit the call propagates (`propagateExitFrom`), which no local call does: every pass is in reach, unless the plan
-  // holds the propagation as ops (a carried exit's entry, S5), when each pass is asked of the draw the carry leaves; or
-  // the carry already stands where the loser is, the same exit entered again, which v1 leaves as it is (S6 tail)
+  // holds the propagation as ops (a carried exit's entry), when each pass is asked of the draw the carry leaves; or
+  // the carry already stands where the loser is, the same exit entered again, which v1 leaves as it is
   const carryPlanned = ops.some((op) => op.op === 'mergeSideExitProvenance') || carryStands(view, args.matchUpId);
   if (
     !carryPlanned &&

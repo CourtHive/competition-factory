@@ -732,7 +732,7 @@ export interface MatchUpSchedule {
   lock?: ScheduleLock;
   // participantId of the assigned official
   official?: string;
-  // participantId of a nominated scorekeeper for this matchUp (crowd-scoring Phase D).
+  // participantId of a nominated scorekeeper for this matchUp (crowd scoring).
   // SCHEDULE.ASSIGNMENT.SCOREKEEPER first-class value; not cleared by rescheduling.
   scorekeeper?: string;
   // participantId of an assigned timekeeper (timed matchUpFormats).
@@ -934,7 +934,7 @@ export type SideExitProvenanceEntry = {
   sourceMatchUpId?: string;
 };
 
-/** A stored feeder key, or a positional side on an older record or an in-context query. */
+/** A stored feeder key (a fed seat's draw position, where no feeder exists), or a positional side on an older record or an in-context query. */
 export type SideExitProvenance = { [feederOrSide: string]: SideExitProvenanceEntry };
 
 /**

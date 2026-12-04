@@ -1178,13 +1178,13 @@ shape the cascade.
 - Relational suites check undo, idempotence, monotonicity and order independence.
 - A route differential enters the same outcome with and without `allowChangePropagation` and
   compares the draws.
-- A randomized census runs three arms: `allowChangePropagation` off, `allowChangePropagation` on,
+- A randomized play-forward test runs three arms: `allowChangePropagation` off, `allowChangePropagation` on,
   and `doubleExitPropagateBye: false`. It plays each draw forward in a random order,
   at 135,000 seeds per arm per run, and checks every resulting draw for
   inconsistencies.
 
 The qualifier settings and `requireParticipantsForScoring` are covered by ordinary unit tests and
-not by the census.
+not by the randomized play-forward test.
 
 **Warnings.** A successful call can return `warnings`. When the recorded score holds a set decided by
 its tiebreak with no tiebreak points (`7-6`), the result carries
@@ -1292,6 +1292,13 @@ would re-score it, name another winner, relabel it as a played result or clear i
 An exit **recorded** against a vacant side, rather than carried there, is active whatever the other
 side holds. Flipping the winner of the matchUp that feeds it is refused with
 `CANNOT_CHANGE_WINNING_SIDE`.
+
+That holds after the opponent arrives too. A `WALKOVER` or `DEFAULTED` recorded against the one
+participant present stays a result for them once an opponent arrives and takes it. The matchUp that
+sent that participant there therefore has a decided matchUp downstream. Changing its winner is refused
+with `CANNOT_CHANGE_WINNING_SIDE`, and clearing it is refused with `INCOMPATIBLE_MATCHUP_STATUS`.
+`matchUpActions` still offers `SCORE` there, for a score that keeps the winner, and does not offer
+`CLEAR_SCORE`.
 
 ### Reverting a completed matchUp to a live status
 

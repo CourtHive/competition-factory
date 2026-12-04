@@ -35,9 +35,18 @@
 
 - Read the immediate feeder from the stored receipt key and the originating matchUp from `sourceMatchUpId`. [#6737](https://github.com/CourtHive/competition-factory/pull/6737)
 - Read side 1 or 2 from an in-context matchUp and preserve string feeder keys when copying stored `sideExitProvenance`. [#6739](https://github.com/CourtHive/competition-factory/pull/6739)
+- Expect a receipt key `["fed", structureId, drawPosition]` for an exit recorded on a fed seat, a FEED_IN position no matchUp delivers; in-context queries resolve it to its side as they resolve feeder keys. [#6843](https://github.com/CourtHive/competition-factory/pull/6843)
 - Correct the draw links or stored positions when a scoring write refuses with `ERR_INVALID_VALUES` because it cannot tie the receiving side to the feeder that sends the participant there; `force: true` does not bypass it. [#6737](https://github.com/CourtHive/competition-factory/pull/6737) [#6823](https://github.com/CourtHive/competition-factory/pull/6823)
 
 ### Migrate stored side exit receipts offline
 
 - Dry-run `pnpm migrate:side-exit-receipts /absolute/export.jsonl` from a built checkout against tournament records wrapped in `data`. [#6738](https://github.com/CourtHive/competition-factory/pull/6738)
 - Review unresolved receipts before adding `--output /absolute/new.jsonl` to write a separate migrated export. [#6738](https://github.com/CourtHive/competition-factory/pull/6738)
+
+<!-- part: team-line-actions -->
+
+### TEAM line action payloads
+
+- Fill `newParticipantId`, not `participantId`, in the `REPLACE_PARTICIPANT` payload that `matchUpActions` offers for a TEAM line. [#6847](https://github.com/CourtHive/competition-factory/pull/6847)
+- Expect `matchUpActions` not to offer `REMOVE_PARTICIPANT` on a TEAM line decided by a winner given without a score, unless the side has substituted; `removeTieMatchUpParticipantId` refuses it with `EXISTING_OUTCOME`. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
+- Expect a TEAM dual side to lose its `lineUp` when the team's drawPosition is released from that dual, so its lines no longer name the team's players. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)

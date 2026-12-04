@@ -9,12 +9,12 @@ import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A schedule or notes the call carries (S7): planned where v1's own writer leaves them on the matchUp alone, abstained
+ * A schedule or notes the call carries: planned where v1's own writer leaves them on the matchUp alone, abstained
  * otherwise.
  */
 
 /**
- * S7: the call's notes. v1 writes them inside `modifyMatchUpScore` (`addNotes`), on every matchUp a writer reaches with
+ * the call's notes. v1 writes them inside `modifyMatchUpScore` (`addNotes`), on every matchUp a writer reaches with
  * the call's params: the call's own on the winner, score-only, removal and clear routes (`attemptToModifyScore`,
  * `removeDirectedParticipants`), which v2 plans (`resultOps`). Deferred: a TEAM call (the dual's tally write), a double
  * exit before or after (`doubleExitAdvancement` and `removeDoubleExit` forward the params to the exits they write), and
@@ -30,11 +30,11 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   return !NOTED_ROUTES.has(route);
 }
 
-/** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone (S7) */
+/** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone */
 const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder']);
 
 /**
- * S7: a call carrying a schedule. v1 asks its writer's refusals before the outcome (`addMatchUpScheduleItems`,
+ * a call carrying a schedule. v1 asks its writer's refusals before the outcome (`addMatchUpScheduleItems`,
  * `validateOnly`) and writes it after (`disableNotice`), before `applyScoredTime` stamps onto it. v2 plans it where the
  * write lands on the matchUp alone, a date, a time, a court, a venue or a court order, as v1's own writer leaves it on a
  * copy of the matchUp (`scheduledFor`). Stays v1's: a schedule v1 refuses (an apply-stage refusal), any other attribute

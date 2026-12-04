@@ -1,5 +1,6 @@
 import { getSourceStructureIdsAndRelevantLinks } from '@Query/structure/getSourceStructureIdsAndRelevantLinks';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getValidQualifierPlaceholderAction } from './getValidQualifierPlaceholderAction';
@@ -9,7 +10,7 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getValidSeedCascadeAction } from './getValidSeedCascadeAction';
 import { getValidLuckyLosersAction } from './getValidLuckyLoserAction';
@@ -33,10 +34,10 @@ import {
 
 // constants and types
 import { INVALID_DRAW_POSITION, MISSING_DRAW_POSITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { DrawDefinition, Event, Participant, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { CONSOLATION, MAIN, POSITION, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition, Event, Participant, Tournament } from '@Types/tournamentTypes';
+import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -178,8 +179,24 @@ function addQualifyingActions({
   }
 }
 
+type RemoveAssignmentActionsArgs = {
+  positionAssignment?: PositionAssignment;
+  isLuckyDrawAdvancedPosition: boolean;
+  luckyByeLimitReached: boolean;
+  validActions: PositionAction[];
+  policyActions: ReturnType<typeof getPolicyActions>['policyActions'];
+  isActiveDrawPosition: boolean;
+  drawId: string;
+  structureId: string;
+  drawPosition: number;
+  possiblyDisablingAction: boolean;
+  isByePosition: boolean;
+};
+
 function addRemoveAssignmentActions({
   isLuckyDrawAdvancedPosition,
+  luckyByeLimitReached,
+  positionAssignment,
   validActions,
   policyActions,
   isActiveDrawPosition,
@@ -188,7 +205,7 @@ function addRemoveAssignmentActions({
   drawPosition,
   possiblyDisablingAction,
   isByePosition,
-}) {
+}: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
     validActions.push({
       type: REMOVE_ASSIGNMENT,
@@ -197,7 +214,9 @@ function addRemoveAssignmentActions({
       willDisableLinks: possiblyDisablingAction,
     });
 
-    if (!isByePosition && !isLuckyDrawAdvancedPosition) {
+    // a withdrawal needs an entry to withdraw: a BYE is nobody's (`seatRemovalRefusal`)
+    const withdrawable = !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
+    if (withdrawable && !isLuckyDrawAdvancedPosition) {
       validActions.push({
         type: WITHDRAW_PARTICIPANT,
         method: WITHDRAW_PARTICIPANT_METHOD,
@@ -206,7 +225,9 @@ function addRemoveAssignmentActions({
       });
     }
 
-    if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && !isByePosition && !isLuckyDrawAdvancedPosition) {
+    // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered
+    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached;
+    if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && byeAllowed) {
       validActions.push({
         type: ASSIGN_BYE,
         method: REMOVE_ASSIGNMENT_METHOD,
@@ -635,6 +656,11 @@ function resolvePositionContext(params: PositionActionsArgs) {
   // Restrict actions: no withdraw, bye assignment, or seeding for these positions.
   const isLuckyDrawAdvancedPosition =
     isLuckyBasedDraw(drawDefinition.drawType) && drawPositionInitialRounds?.[drawPosition] > 1;
+  const luckyByeLimitReached = luckyDrawByeLimitReached({
+    drawType: drawDefinition.drawType,
+    positionAssignments,
+    drawPosition,
+  });
 
   if (actionsDisabled) {
     return {
@@ -654,6 +680,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
     isLuckyDrawAdvancedPosition,
     drawPositionInitialRounds,
     unassignedParticipantIds,
+    luckyByeLimitReached,
     sourceStructuresComplete,
     activePositionOverrides,
     tournamentParticipants,
@@ -695,6 +722,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     isLuckyDrawAdvancedPosition,
     drawPositionInitialRounds,
     unassignedParticipantIds,
+    luckyByeLimitReached,
     sourceStructuresComplete,
     activePositionOverrides,
     tournamentParticipants,
@@ -767,6 +795,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   if (positionAssignment) {
     addRemoveAssignmentActions({
       isLuckyDrawAdvancedPosition,
+      luckyByeLimitReached,
+      positionAssignment,
       validActions,
       policyActions,
       isActiveDrawPosition,

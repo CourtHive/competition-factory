@@ -139,12 +139,26 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 
 ### Team Event Actions
 
-| Action                  | Constant              | Method                          | Description                            |
-| ----------------------- | --------------------- | ------------------------------- | -------------------------------------- |
-| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`         | Substitute participant in team matchUp |
-| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | Reverse substitution            | Remove substitution                    |
-| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | Team position change            | Replace team position participant      |
-| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId` | Remove participant from team position  |
+| Action                  | Constant              | Method                           | Description                            |
+| ----------------------- | --------------------- | -------------------------------- | -------------------------------------- |
+| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`          | Substitute participant in team matchUp |
+| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | `removeTieMatchUpParticipantId`  | Remove substitution                    |
+| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | `replaceTieMatchUpParticipantId` | Replace team position participant      |
+| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId`  | Remove participant from team position  |
+
+Each payload names its method's parameters, so the caller fills the declared fields and calls the method with the
+payload as it stands:
+
+- `SUBSTITUTION`: `existingParticipantId` from `existingParticipantIds`, `substituteParticipantId` from `availableParticipantIds`.
+- `REPLACE_PARTICIPANT`: `existingParticipantId` from `existingParticipantIds`, `newParticipantId` from `availableParticipantIds`.
+- `REMOVE_PARTICIPANT`: `participantId` from `existingParticipantIds`.
+- `REMOVE_SUBSTITUTION`: `participantId` from `substitutedParticipantIds`.
+- `ASSIGN_PARTICIPANT` (`assignTieMatchUpParticipantId`): `participantId` from `availableParticipantIds`.
+
+`REMOVE_PARTICIPANT` is not offered on a line with an outcome, a score or a winner given without one, unless the side
+has substituted: `removeTieMatchUpParticipantId` refuses that removal with `EXISTING_OUTCOME`. A team that leaves a
+dual it had advanced into, as when the BYE it passed is replaced by a participant, takes its lineUp with it, so the
+dual's lines name nobody for that side and nothing is offered there.
 
 ### Team Collection Position Actions
 

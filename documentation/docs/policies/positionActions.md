@@ -79,6 +79,10 @@ The following actions can be controlled by this policy:
 - **Clearing** the position (**REMOVE**, `removeDrawPositionAssignment`) removes the flag along with the participant.
 - **Swapping** positions (**SWAP**, `swapDrawPositionAssignments`) moves the flag with the qualifier it belongs to, including when the other position is a BYE. Two seats that are both still waiting for a qualifier are not swapped.
 
+#### Swaps that contradict results
+
+**SWAP** lists in `availableAssignments` only the positions that `swapDrawPositionAssignments` accepts without `CONTRADICTORY_POSITION_ACTION`. For example, a BYE whose opponent has played on through it is not offered, and that includes an opponent with a `WALKOVER` or `DEFAULTED` recorded in the next round. Positions the BYE could swap with before that result are offered again once the result is cleared. When no position qualifies, **SWAP** is not offered.
+
 ### Seeding Actions
 
 | Action           | Constant       | Method                                                                              | Description                                                 |
@@ -506,6 +510,8 @@ Position actions are automatically restricted based on position state:
 
 **Definition:** Positions where the participant has completed at least one match.
 
+A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So an alternate, lucky loser or qualifier cannot replace a participant with a recorded exit. To replace them, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+
 **Default Restrictions:**
 
 - Cannot remove participant
@@ -540,6 +546,12 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 - Cannot withdraw (BYE can't withdraw)
 - Can remove BYE assignment
 - Can replace with participant
+
+### Lucky Draws
+
+A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the
+draw holds its BYE, **BYE** is not offered at any other position, empty or occupied. While it holds none, **BYE** is
+offered as in any other draw.
 
 ---
 

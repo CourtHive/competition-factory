@@ -21,7 +21,7 @@ export const V1_PRIMARY_KEYS = [
   'matchUpsPct',
 ];
 
-/** measures added by the standings engine (S3c): differences and ratios; any of them may be a primary measure */
+/** measures added by the standings engine: differences and ratios; any of them may be a primary measure */
 export const V2_MEASURES = [
   'setsDiff',
   'gamesDiff',
@@ -29,7 +29,7 @@ export const V2_MEASURES = [
   'setsRatio',
   'gamesRatio',
   'pointsRatio',
-  // from `resultPoints` (S4b)
+  // from `resultPoints`
   'classificationPoints',
 ];
 

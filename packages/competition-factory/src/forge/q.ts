@@ -40,7 +40,21 @@ type QueryRegistryEntry = {
   key: string;
   /** fallback when the call errors or the key is missing */
   fallback?: any;
+  /** the arguments passed on, where the facade narrows what the underlying method would read */
+  params?: (args?: Record<string, unknown>) => Record<string, unknown>;
 };
+
+/**
+ * `getTimeItem` reads the time item of whatever the call names: a participant, a draw, an event, else the tournament.
+ * The tournament's own item is asked with the item selectors alone (and the tournamentId, for a competition engine).
+ * 8.0.0 removed `getTournamentTimeItem` from the engine, which this facade called: every call returned the fallback.
+ */
+const TOURNAMENT_TIME_ITEM_SELECTORS = ['tournamentId', 'itemType', 'itemSubTypes', 'returnPreviousValues'];
+function tournamentTimeItemParams(args: Record<string, unknown> = {}): Record<string, unknown> {
+  return Object.fromEntries(
+    TOURNAMENT_TIME_ITEM_SELECTORS.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]),
+  );
+}
 
 /**
  * Registry of facade name → underlying engine call. Curated from the top ~30
@@ -52,7 +66,7 @@ const QUERY_REGISTRY: Record<string, QueryRegistryEntry> = {
   // tournament-level
   tournament: { method: 'getTournament', key: 'tournamentRecord' },
   tournamentInfo: { method: 'getTournamentInfo', key: 'tournamentInfo' },
-  tournamentTimeItem: { method: 'getTournamentTimeItem', key: 'timeItem' },
+  tournamentTimeItem: { method: 'getTimeItem', key: 'timeItem', params: tournamentTimeItemParams },
   linkedTournamentIds: { method: 'getLinkedTournamentIds', key: 'linkedTournamentIds' },
   policyDefinitions: { method: 'getPolicyDefinitions', key: 'policyDefinitions' },
   participants: { method: 'getParticipants', key: 'participants', fallback: [] },
@@ -174,7 +188,7 @@ export function buildQueryFacade(engine: any): QueryFacade {
     facade[facadeName] = (args?: any) => {
       const fn = engine?.[entry.method];
       if (typeof fn !== 'function') return entry.fallback;
-      const result = fn(args);
+      const result = fn(entry.params ? entry.params(args) : args);
       if (!result || result.error !== undefined) return entry.fallback;
       const value = result[entry.key];
       return value !== undefined ? value : entry.fallback;

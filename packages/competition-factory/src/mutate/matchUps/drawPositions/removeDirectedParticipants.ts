@@ -8,6 +8,7 @@ import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
+import { releaseAcrossWinnerLinks } from './releaseLinkedWinnerAdvancement';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
@@ -30,7 +31,7 @@ import { HydratedMatchUp } from '@Types/hydrated';
 /**
  * The refusal below as a question: a matchUp (a line's dual: `targetData.matchUp`) holding no drawPositions, not ad
  * hoc. `setMatchUpState` asks it before the dual's writes, so the error leaves the record unchanged, and the outcome
- * view asks it of a call (outcome-pipeline.md § 2 row 24's removal clause; S7).
+ * view asks it of a call (outcome-pipeline.md § 2 row 24's removal clause).
  */
 export function removalMissingDrawPositions({
   structure,
@@ -323,6 +324,20 @@ export function removeDirectedWinner({
           delete assignment.participantId;
         }
       });
+      // they have left the target structure, so what its own WINNER links carried for them through a BYE comes back
+      // too: a PAGE_PLAYOFF's Eliminator winner beside a BYE in Qualifier 2 was sent on to the Final, and a corrected
+      // Eliminator result left them there (found by randomized testing)
+      if (winnerParticipantId)
+        releaseAcrossWinnerLinks({
+          participantId: winnerParticipantId,
+          drawPosition: winnerDrawPosition,
+          clearDrawPosition,
+          tournamentRecord,
+          drawDefinition,
+          matchUpsMap,
+          structureId,
+          event,
+        });
     } else {
       // a TEAM structure's lines carry no drawPositions
       const drawPositionMatchUps = matchUps.filter((matchUp) => includesDrawPosition(matchUp, winnerDrawPosition));

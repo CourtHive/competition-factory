@@ -24,7 +24,7 @@ type OvertimeOutcomeParams = {
 };
 
 /**
- * An overtime format's outcome, played as the scoring engine plays it (overtime activation S3): regulation, then
+ * An overtime format's outcome, played as the scoring engine plays it: regulation, then
  * overtime periods, then the decider, every set numbered in order and stamped with its phase by the write path.
  *
  * Where the result is decided is drawn first (regulation most often, the decider least), then each phase is

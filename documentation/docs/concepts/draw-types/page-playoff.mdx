@@ -169,6 +169,14 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 This creates round robin groups where each group winner advances to a Page Playoff bracket. With 4 groups, the 4 group winners form the PPS field.
 
+### BYEs
+
+A BYE in Qualifier 1 or the Eliminator advances its opponent across the link at once, as a result would: Qualifier 1's opponent goes to the Final, and the Eliminator's to Qualifier 2. Qualifier 1's loser is a BYE, so Qualifier 2 holds a BYE, and the participant who meets it there goes on to the Final. This holds whichever call leaves a participant beside the BYE: placing the BYE, replacing a removed participant with one, assigning a participant or an alternate beside it, swapping a participant with the BYE, or a result that sends a participant to Qualifier 2.
+
+Qualifier 2 takes one participant from each of two links, and whoever arrives first takes its first seat. The BYE Qualifier 1 sends there takes whichever seat is left, so it never displaces the Eliminator winner.
+
+When somebody else takes the place of a participant who went on through a BYE (an alternate, a participant placed on the BYE's seat, or a corrected Eliminator result), the participant who went on comes back out of the Final while the Final has no result.
+
 ### Validation
 
 `PAGE_PLAYOFF` requires exactly 4 participants. If a different number is provided, generation returns an `INVALID_CONFIGURATION` error.

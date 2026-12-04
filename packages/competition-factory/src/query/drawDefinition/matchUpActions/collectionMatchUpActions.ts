@@ -144,7 +144,11 @@ export function collectionMatchUpActions({
     });
   }
 
-  if (existingParticipantIds?.length && (!checkScoreHasValue(matchUp) || side?.substitutions?.length)) {
+  // A line with an outcome keeps its participants: a winner given without a score is an outcome as much as a score is,
+  // and `removeTieMatchUpParticipantId` refuses the removal with EXISTING_OUTCOME. A side that has substituted can
+  // still be unwound.
+  const hasOutcome = checkScoreHasValue(matchUp) || !!matchUp.winningSide;
+  if (existingParticipantIds?.length && (!hasOutcome || side?.substitutions?.length)) {
     validActions.push({
       method: REMOVE_TEAM_POSITION_METHOD,
       type: REMOVE_PARTICIPANT,
@@ -163,9 +167,10 @@ export function collectionMatchUpActions({
       availableParticipants: available,
       type: REPLACE_PARTICIPANT,
       existingParticipantIds,
+      // the writer's own parameter names: `newParticipantId` is the player coming in
       payload: {
         existingParticipantId: undefined,
-        participantId: undefined,
+        newParticipantId: undefined,
         tieMatchUpId: matchUpId,
         drawId,
       },

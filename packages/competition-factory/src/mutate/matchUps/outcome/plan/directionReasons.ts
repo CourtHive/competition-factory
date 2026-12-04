@@ -26,7 +26,7 @@ import { keptOutByeChain } from './byeChain';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
- * The detectors of the plain shapes (S3, S4): a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
+ * The detectors of the plain shapes: a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
  * kept-out loser, a cleared result taken back, the same winner re-entered, a changed winner, a swap, and values applied
  * beneath an active downstream.
  */
@@ -63,7 +63,7 @@ export function plainLoserReason(
     // A produced exit is never awarded to a free seat before its arrival: it waits there, pending
     return producedLoserArrival(view, loser) ? undefined : 'cascade';
   // opposite a BYE the loser goes on at once: planned when the matchUp they go on into is clean (`loserThroughBye`), or a
-  // carried exit's loser goes on through the BYE-held matchUps past it (`loserByePassage`, S6 tail)
+  // carried exit's loser goes on through the BYE-held matchUps past it (`loserByePassage`)
   if (
     targets.loserTargetSeat.opponentBye &&
     !targets.loserThroughBye &&
@@ -129,7 +129,7 @@ function reservationReason(view: OutcomeView, winningSide: 1 | 2): boolean {
  * A cleared result's direction taken back, planned only where all it directed is the winner's position in a clean next
  * matchUp of the same structure, and the loser, if a link took them, on the seat it fed in a matchUp they have not
  * played (`removedLoserReason`): nothing across a winner link, no FIRST_MATCHUP reservation the draw may hold, and the
- * next matchUp `TO_BE_PLAYED` with no BYE, exit, carry or result. Anything else is v1's (S4).
+ * next matchUp `TO_BE_PLAYED` with no BYE, exit, carry or result. Anything else is v1's.
  */
 export function removalReason(
   view: OutcomeView,
@@ -183,7 +183,7 @@ function removedLoserReason(view: OutcomeView, carry?: CarrySource): AbstainReas
  * (`attemptToSetWinningSide` → `directParticipants`), and each placement finds its participant where the first entry put
  * them. Planned only where that is all there is: the winner held in a clean next matchUp of the same structure (or a
  * final), and the loser, if the link takes one, on the seat it feeds, in a matchUp holding no result or exit. Anything
- * else is v1's (S4).
+ * else is v1's.
  */
 export function reenteredReason(
   view: OutcomeView,
@@ -191,7 +191,7 @@ export function reenteredReason(
   direction?: DirectionPlan,
 ): AbstainReason | undefined {
   const { targets } = view;
-  // S6: a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
+  // a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
   // the arrivals the first entry sent on (v1's `refreshArrivals`), and an arrival records it only beside a double
   // exit's produced exit, where the target carries an exit (`cascade` below)
   if (!directedBothSides(view, write)) return 'route';
@@ -223,7 +223,7 @@ export function reenteredReason(
  * back what the old result directed (`removeDirectedParticipants`) and directs the new one (`directParticipants`), so it
  * is planned where both halves are clean: the old direction as a removal would take it back (`removalReason`), and the
  * new winner into the same next matchUp, the new loser onto the seat the old one leaves, carrying nothing. Anything else
- * is v1's (S4). S6: either result may be a single exit that carries nothing on (`correctedSingleExit`).
+ * is v1's. Either result may be a single exit that carries nothing on (`correctedSingleExit`).
  */
 export function changedWinnerReason(
   view: OutcomeView,
@@ -251,7 +251,7 @@ export function changedWinnerReason(
  * structure the two positions are exchanged in every later round that holds either, a decided matchUp's winner carried
  * across the re-sort, and nothing is placed or removed. Planned where that is all there is: a played result before and
  * after, a structure with no link out of it (so nothing downstream is relabelled and no FIRST_MATCHUP feed reconciled),
- * and no exit or exit provenance on the path. Anything else is v1's (S4).
+ * and no exit or exit provenance on the path. Anything else is v1's.
  */
 export function swapReason(view: OutcomeView, write?: MatchUpWrite): AbstainReason | undefined {
   const swap = view.targets.swap;
@@ -264,7 +264,7 @@ export function swapReason(view: OutcomeView, write?: MatchUpWrite): AbstainReas
 }
 
 /**
- * The values written beneath an active downstream: a played result, nothing directed; or a single exit (S6 tail), the
+ * The values written beneath an active downstream: a played result, nothing directed; or a single exit, the
  * loser's carry settled where they stand (`relabelledExit`), nobody placed
  */
 export function applyValuesReason({
@@ -291,7 +291,7 @@ export function directionReason(args: {
   const { targets } = view;
   // a single exit reaches here only as `exitReason` admits it: directed as a played result
   // a TEAM line that un-decides its dual (`line-score`) directs nothing of its own either: the dual's removal is its
-  // dual call's (`undecidingLineOps`, S7)
+  // dual call's (`undecidingLineOps`)
   if (route === LINE_SCORE && view.line && !direction) return undefined;
   if (route !== 'winner' || !write || !DIRECTED_STATUSES.has(write.matchUpStatus) || !write.winningSide) return 'route';
   // a final: the winner has nowhere to go (no winner target or winner link, so no winner direction); only a loser
@@ -302,12 +302,12 @@ export function directionReason(args: {
   // nor does a lucky draw's pre-feed round: v1 advances no one from it (`directParticipants`), the advancement is chosen
   // later (`luckyDrawAdvancement`)
   if (targets.luckyPreFeed && !direction) return undefined;
-  // nor does a TEAM line: its result reaches the draw through its dual's tally, which `teamReason` vetted (S7). Its
+  // nor does a TEAM line: its result reaches the draw through its dual's tally, which `teamReason` vetted. Its
   // targets are its dual's (a line takes the dual's positions), and `planDirection` directs no line
   if (view.line && !direction) return undefined;
   const unreached = unreachedWinner(view, write, direction);
   if (!direction || (!direction.winner && !final && !unreached)) return 'route';
-  // S6: a double exit given a winner unwinds first (`givenWinnerReason`): the next matchUp held only its produced exit,
+  // a double exit given a winner unwinds first (`givenWinnerReason`): the next matchUp held only its produced exit,
   // and is to be played again when the winner arrives; the loser's seat, freed of the double exit's BYE, was vetted there
   const unwound = isDoubleExit(view.existing.matchUpStatus);
   const loserReason = unwound ? undefined : plainLoserReason(view, direction, propagatesSingleExit(args.request));

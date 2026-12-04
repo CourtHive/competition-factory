@@ -48,7 +48,7 @@ export function enrichPoint(
 ): PointWithMetadata {
   const point: PointWithMetadata = { ...rawPoint };
 
-  // Context fills what the point did not record; a server, set or game it recorded stands (S13)
+  // Context fills what the point did not record; a server, set or game it recorded stands
   const server: 0 | 1 = rawPoint.server ?? context.server;
   point.server = server;
   point.index = context.index;
@@ -157,7 +157,7 @@ export function categorizePoint(point: PointWithMetadata): { winner: string[]; l
   if (result.includes('double fault')) {
     loser.push('doubleFaults');
   }
-  // "forced error" is a substring of "unforced error": a point is one or the other (S12)
+  // "forced error" is a substring of "unforced error": a point is one or the other
   if (result.includes('unforced error')) {
     loser.push('unforcedErrors');
   } else if (result.includes('forced error')) {

@@ -170,6 +170,20 @@ export function releaseLinkedWinnerAdvancement({
       drawDefinition,
       event,
     });
+    // They have left the target structure too, so what its own WINNER links carried for them comes back: beside a BYE
+    // they were sent straight on (`crossLinksThroughByes`). A PAGE_PLAYOFF's Eliminator winner reaches the Final through
+    // a BYE in Qualifier 2, and a corrected Eliminator result took them out of Qualifier 2 only, leaving them in the
+    // Final opposite nobody's arrival (found by randomized testing).
+    releaseAcrossWinnerLinks({
+      structureId: targetStructure.structureId,
+      participantId: resolvedParticipantId,
+      drawPosition: targetDrawPosition,
+      matchUpsMap: resolvedMap,
+      clearDrawPosition,
+      tournamentRecord,
+      drawDefinition,
+      event,
+    });
     return;
   }
 
@@ -230,7 +244,7 @@ export function releaseAdvancedDrawPositionAcrossLinks({
  * A participant has left a structure: release whatever any WINNER link out of it carried for them.
  *
  * For a removal that runs no round release at all, because the seat keeps its BYE advancement: the
- * participant leaves, the seat stays advanced, and nothing asked the link (mode D, census de 9304251). The
+ * participant leaves, the seat stays advanced, and nothing asked the link (census de 9304251). The
  * participant is named by the caller, which has already emptied their assignment. Each link releases only
  * what it fed (see `releaseLinkedWinnerAdvancement`), so asking a link that carried nothing is a no-op.
  */

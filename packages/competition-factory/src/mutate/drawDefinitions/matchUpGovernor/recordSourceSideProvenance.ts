@@ -109,7 +109,7 @@ export function recordSourceSideProvenance({
     // take. Where that matchUp is a BYE the winner's arrival entry is not admitted (`admissibleOn`), so the stale
     // record stood beside them and was carried past the BYE with them. Before #5444 it then converged with the exit
     // waiting there into a double exit nobody entered; since #5444 it is withdrawn as a carry stranded from its
-    // carrier, and the withdrawal took back the winner's advancement with it (census S8, FEED_IN_CHAMPIONSHIP 16/11
+    // carrier, and the withdrawal took back the winner's advancement with it (FEED_IN_CHAMPIONSHIP 16/11
     // 20532286 `Consolation|2|3` and COMPASS 32/27 20585407 `West|1|4`, each relabelled from a played win to a
     // walkover or default the other way: WINNER_NOT_ADVANCED). Only a double exit decides anything for that seat.
     if (sourceMatchUpStatus && sourceMatchUpStatus !== TO_BE_PLAYED) {

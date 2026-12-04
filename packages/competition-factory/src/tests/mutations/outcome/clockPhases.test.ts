@@ -53,13 +53,13 @@ it('projects an unknown scored time outside the record without reading the provi
   expect(projection.scoredTimes).toEqual(new Set(['source']));
   expect(projection.updatedAt).toEqual(new Set(['matchUp:source', 'structure:structure', 'drawDefinition:draw']));
 
-  // A later clear removes the pending fact, while keeping the empty schedule v1 leaves behind.
+  // A later clear removes the pending fact and the schedule it leaves empty, as v1 does.
   expect(
     applyOutcomeOps(draw, [{ op: 'setMatchUpResult', matchUpId: 'source', matchUpStatus: 'TO_BE_PLAYED' }], undefined, {
       temporal: projection,
     }),
   ).toEqual({});
   expect(projection.scoredTimes.size).toBe(0);
-  expect(matchUp.schedule).toEqual({});
+  expect(matchUp).not.toHaveProperty('schedule');
   expect(reads).toBe(0);
 });

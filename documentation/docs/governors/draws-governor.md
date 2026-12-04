@@ -208,6 +208,24 @@ does not fail or roll back. Assigning the participant to a **different** positio
 returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`; moving a placed participant
 requires clearing the source (or a swap) first.
 
+**A participant the tournament does not have, or has not entered, is refused.** A `participantId` that is not one of the
+tournament's participants, whether it was never added or was deleted, returns `PARTICIPANT_NOT_FOUND`, and nothing
+is written or announced. A tournament participant with no entry in the draw's event or in the draw returns
+`PARTICIPANT_ENTRY_NOT_FOUND`, also writing nothing (`positionActions` never offers that placement). One entered in
+the event but not yet in the draw is placed. The same holds for `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments`. A participant
+already seated in the structure (re-asserted at its own drawPosition, or moved by a swap) is not asked again.
+
+**A round robin group's `structureId` places through its container.** Passing the `structureId` of one of a
+ROUND_ROBIN's groups places the seat exactly as the container's `structureId` does, as `positionActions` does. A
+drawPosition that is not one of that group's seats returns `INVALID_DRAW_POSITION`, and a participant already seated
+in any group returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. A refusal writes nothing.
+
+**A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`.** That includes every
+drawPosition of a `LADDER` or `AD_HOC` structure, which has no seats. The refusal writes nothing and sends no notices.
+The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment` and
+`qualifierDrawPositionAssignment`.
+
 ---
 
 ## assignDrawPositionBye
@@ -1166,6 +1184,17 @@ Clear draw position and optionally replace with a BYE, change entryStatus, or de
 
 Clearing a position removes its `qualifier` flag along with the participant or BYE.
 
+A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`. An `entryStatus` needs an entry to
+change: at a drawPosition holding a BYE or nothing it is refused with `NO_PARTICIPANT_REMOVED`. Every refusal leaves the
+record unchanged and sends no notices. Removing a drawPosition that holds nothing (no participant, BYE or qualifier
+placeholder), without `entryStatus` or `replaceWithBye`, removes nothing: it succeeds, writes nothing and sends no
+notices.
+
+A BYE that advances a participant into a `WALKOVER` or `DEFAULTED` recorded before they arrived awards it to them, and
+the participant who exited goes over that matchUp's loser link, as when the BYE is placed before the exit is recorded.
+The same holds for `assignDrawPositionBye`, `assignDrawPosition` and `alternateDrawPositionAssignment`; see
+[A placement that awards a waiting exit sends its loser on](../concepts/exit-propagation.md#a-placement-that-awards-a-waiting-exit-sends-its-loser-on).
+
 ```js
 engine.removeDrawPositionAssignment({
   drawDefinition,
@@ -1542,7 +1571,9 @@ Swaps the `participantIds` of two `drawPositions`. A placed qualifier's `qualifi
 
 Either position may be empty, a BYE, or reserved for a qualifier. A participant swapped with an empty position moves there and leaves its own position empty. A BYE swapped with an empty or reserved position moves there, and the other position's state takes the BYE's place: the opponent the BYE had advanced is taken back, and its new opponent advances.
 
-The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything.
+The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything. A round robin group's `structureId` names that group's positions, and they are swapped through the group's container, as they are placed.
+
+The swap sends on what the new seating owes, as placing the same participants would. A participant now beside a BYE at the source of a cross-structure `WINNER` link crosses it (a `PAGE_PLAYOFF`'s Qualifier 1 participant goes to the Final). A participant moved onto a position whose matchUp is already decided for that position, such as a seat reserved for a qualifier whose opponent was defaulted, goes on to the next round.
 
 ```js
 engine.swapDrawPositionAssignments({
@@ -1556,7 +1587,8 @@ A swap that would contradict the draw's results is refused before anything is wr
 `CONTRADICTORY_POSITION_ACTION`. That covers a seat whose occupant a result has sent on to another structure, such as
 a loser in the consolation, a seat holding results swapped with an empty one, and a BYE moved away from an opponent who
 has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
-[Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps).
+[Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
+position that a swap would be refused with in this way.
 
 ---
 
@@ -1567,6 +1599,9 @@ has played on through it. `context.mustClear` lists the results and placements t
 ## withdrawParticipantAtDrawPosition
 
 Thin wrapper around [removeDrawPositionAssignment](#removedrawpositionassignment). This method is included in `validActions` for [positionActions](../policies/positionActions.md).
+
+A withdrawal needs an entry to withdraw: at a drawPosition holding a BYE or nothing it is refused with
+`NO_PARTICIPANT_REMOVED`, and `positionActions` does not offer **WITHDRAW** there.
 
 ```js
 engine.withdrawParticipantAtDrawPosition({

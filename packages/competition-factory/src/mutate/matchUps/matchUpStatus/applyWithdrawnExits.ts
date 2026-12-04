@@ -142,7 +142,7 @@ export function applyWithdrawnExits({
      * A double exit advances its seats structurally — the empty position that carries its produced exit on, under
      * `doubleExitPropagateBye: false` — and the seat its exit's carrier held went with them. Re-derived, that carrier is
      * the LOSER, and their position stood in the next round after the exit it carried there had been withdrawn (census
-     * S4 run 16, COMPASS 16/14 seed 20586104 policy off: `West|2|1` dissolved to the WALKOVER the arrival wins, and
+     * COMPASS 16/14 seed 20586104 policy off: `West|2|1` dissolved to the WALKOVER the arrival wins, and
      * `West|3|1` still held its carrier's dp 2, so the arrival was refused ERR_EXISTING_POSITION_ASSIGNMENT). Released
      * here, from the round after; `releaseAdvancedDrawPosition`'s own scopes keep a BYE advancement and any decided
      * matchUp.
