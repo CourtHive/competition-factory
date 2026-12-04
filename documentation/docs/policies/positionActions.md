@@ -656,10 +656,12 @@ const swapAction = validActions.find((action) => action.type === 'SWAP');
 
 // 3. Execute using method and payload
 if (swapAction) {
-  const { method, payload } = swapAction;
+  const { method, payload, availableAssignments } = swapAction;
 
-  // Add required parameters
-  payload.swapDrawPositions = [5, 9];
+  // Add the second drawPosition: payload.drawPositions holds the selected one ([5]);
+  // the other must be one of availableAssignments
+  const target = availableAssignments.find((assignment) => assignment.drawPosition === 9);
+  payload.drawPositions = [...payload.drawPositions, target.drawPosition];
 
   // Execute
   const result = tournamentEngine[method](payload);
