@@ -1,3 +1,4 @@
+import { findParticipantSeedAssignment } from '@Query/structure/findParticipantSeedAssignment';
 import { modifySeedAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { decorateResult } from '@Functions/global/decorateResult';
 
@@ -45,7 +46,7 @@ export function removeSeededParticipant({
     return decorateResult({ result: { error: INVALID_STRUCTURE }, stack });
   }
 
-  const seedAssignment = structure.seedAssignments?.find((assignment) => assignment.participantId === participantId);
+  const seedAssignment = findParticipantSeedAssignment({ structure, participantId });
 
   if (!seedAssignment)
     return decorateResult({
