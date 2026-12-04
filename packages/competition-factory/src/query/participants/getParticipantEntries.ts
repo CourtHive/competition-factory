@@ -2,7 +2,7 @@ import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyPa
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getEventSeedAssignments } from '@Query/event/getEventSeedAssignments';
-import { getDrawId, getParticipantId } from '@Functions/global/extractors';
+import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
 import { processEventEntry } from '@Query/participant/processEventEntry';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
@@ -15,6 +15,7 @@ import { timeSort, timeStringMinutes } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
+import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { stringSort } from '@Functions/sorters/stringSort';
 import { idRecord, ownArray } from '@Tools/plainRecord';
 import { isExit } from '@Validators/isExit';
@@ -400,17 +401,27 @@ function processEvent({
         event: eventWithDerivedGoesTo(readEvent),
       })?.matchUps ?? [];
 
+    // a line is listed for its players once, with its dual, which gives it its team context; its own flattened copy
+    // stands for it only when its dual is not among these matchUps
+    const linesWithDual = new Set(eventMatchUps.flatMap((matchUp) => matchUp.tieMatchUps ?? []).map(getMatchUpId));
+
     for (const matchUp of eventMatchUps) {
+      recordEventMatchUp({
+        withRankingProfile,
+        drawDefinitions,
+        rrContainerInfo,
+        rrGroupMatchUps,
+        mappedMatchUps,
+        matchUp,
+      });
+      if (linesWithDual.has(matchUp.matchUpId)) continue;
+
       processEventMatchUp({
         getRelevantParticipantIds,
         withScheduleItems,
         tournamentRecord,
         drawDefinitions,
         scheduleAnalysis,
-        withRankingProfile,
-        rrContainerInfo,
-        rrGroupMatchUps,
-        mappedMatchUps,
         participantMap,
         nextMatchUps,
         withOpts,
@@ -638,16 +649,41 @@ function processDrawEntries({
   };
 }
 
+/** every matchUp of an event is kept by matchUpId, and a round robin group's matchUps by group, for the tallies */
+function recordEventMatchUp({
+  withRankingProfile,
+  drawDefinitions,
+  rrContainerInfo,
+  rrGroupMatchUps,
+  mappedMatchUps,
+  matchUp,
+}: {
+  withRankingProfile?: boolean;
+  drawDefinitions: DrawDefinition[];
+  rrContainerInfo: RRContainerInfo;
+  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
+  mappedMatchUps: { [key: string]: HydratedMatchUp };
+  matchUp: HydratedMatchUp;
+}) {
+  const { containerStructureId, structureId, matchUpId, drawId } = matchUp;
+  mappedMatchUps[matchUpId] = matchUp;
+
+  if (withRankingProfile && containerStructureId && structureId && drawId) {
+    if (!rrGroupMatchUps[structureId]) rrGroupMatchUps[structureId] = [];
+    rrGroupMatchUps[structureId].push(matchUp);
+    if (!rrContainerInfo[containerStructureId]) {
+      const drawDef = drawDefinitions.find((dd) => dd.drawId === drawId);
+      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId };
+    }
+  }
+}
+
 function processEventMatchUp({
   getRelevantParticipantIds,
   withScheduleItems,
   tournamentRecord,
   drawDefinitions,
   scheduleAnalysis,
-  withRankingProfile,
-  rrContainerInfo,
-  rrGroupMatchUps,
-  mappedMatchUps,
   participantMap,
   nextMatchUps,
   withOpts,
@@ -675,17 +711,6 @@ function processEventMatchUp({
     score,
     stage,
   } = matchUp;
-
-  mappedMatchUps[matchUpId] = matchUp;
-
-  if (withRankingProfile && containerStructureId && structureId && drawId) {
-    if (!rrGroupMatchUps[structureId]) rrGroupMatchUps[structureId] = [];
-    rrGroupMatchUps[structureId].push(matchUp);
-    if (!rrContainerInfo[containerStructureId]) {
-      const drawDef = drawDefinitions.find((dd) => dd.drawId === drawId);
-      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId };
-    }
-  }
 
   const baseAttrs = {
     finishingPositionRange,
@@ -730,8 +755,8 @@ function processEventMatchUp({
     processSides({
       ...baseAttrs,
       ...withOpts,
-      // a line scheduled on its own is on court at its own time; a line with no date or time stands at its dual's
-      schedule: lineSchedule?.scheduledDate || lineSchedule?.scheduledTime ? lineSchedule : schedule,
+      // a line is on court where and when its own schedule says; what it does not say is its dual's
+      schedule: lineScheduleOf({ lineSchedule, dualSchedule: schedule }),
       // whether a walked-over line was played is read from its own score, never from the dual's
       score: lineScore,
       winningSide: tieMatchUpWinningSide,
@@ -957,6 +982,9 @@ function computeRRFinishingPositions(
   return { rrFinishingPositions, rrGroupPlaces };
 }
 
+const isUnplayedExit = (scheduleItem: { matchUpStatus?: string; checkScoreHasValue?: boolean }) =>
+  isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
+
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
   const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
   const scheduleConflicts: { [key: string]: ScheduleConflict } = {};
@@ -977,10 +1005,11 @@ function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAna
     const scheduleItemsToConsider = dateItems[scheduledDate];
     const scheduledMinutes = timeStringMinutes(scheduledTime);
 
+    // a walkover or a default with no score was not played: it is passed over, before or after the other matchUp
+    if (isUnplayedExit(scheduleItem)) continue;
+
     for (const consideredItem of scheduleItemsToConsider) {
-      const ignoreItem =
-        consideredItem.matchUpId === scheduleItem.matchUpId ||
-        (isExit(consideredItem.matchUpStatus) && !consideredItem.checkScoreHasValue);
+      const ignoreItem = consideredItem.matchUpId === scheduleItem.matchUpId || isUnplayedExit(consideredItem);
       if (ignoreItem) continue;
 
       const typeChange = scheduleItem.matchUpType !== consideredItem.matchUpType;

@@ -325,7 +325,7 @@ if (participantIdsWithConflicts.length > 0) {
 
     // Conflicts available in participant.scheduleConflicts
     participant.scheduleConflicts.forEach((conflict) => {
-      console.log(`    Conflict: ${conflict.matchUpId1} vs ${conflict.matchUpId2}`);
+      console.log(`    Conflict: ${conflict.priorScheduledMatchUpId} vs ${conflict.matchUpIdWithConflict}`);
     });
   });
 }

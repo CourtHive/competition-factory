@@ -28,12 +28,20 @@ Where:
 - **Recovery time** = Policy-defined rest period (format and category specific)
 - **Match 2 start time** = Next scheduled match for the player
 
+A walkover or a default with no score was not played, and is passed over whether it is scheduled before or after the
+other match. A default with a score was played up to the point of the default, and is judged like any other match.
+
 ### TEAM lines
 
-In a TEAM event a player's matches are the lines they play. A line scheduled on its own, with a
-`scheduledDate` or `scheduledTime` of its own, is listed at its own time in the player's `scheduleItems`, and
-its conflicts are judged there, not at its dual's time. A line with neither stands at its dual's date and
-time. Whether a walked-over or defaulted line was played is read from the line's own score, not the dual's.
+In a TEAM event a player's matches are the lines they play, and each line is listed once in the player's
+`scheduleItems`. A line is listed where and when its own schedule says, and its conflicts are judged there: what
+the line's schedule does not say is taken from its dual, field by field. A line with a `scheduledTime` of its own and
+no `scheduledDate` is on its dual's date at its own time; a line with a `scheduledDate` of its own and no time is at
+its dual's time on that date; a line with neither stands at its dual's date and time. A line with no court of its own
+is on its dual's court, and a line with a venue or court of its own takes none of its dual's. Recovery times go with
+the scheduled time they follow from, the line's or the dual's. When the line was called, started, ended or scored is
+the line's own and is never taken from its dual. Whether a walked-over or defaulted line was played is read from the
+line's own score, not the dual's.
 
 ## Retrieving Conflict Information
 
@@ -60,7 +68,7 @@ if (participantIdsWithConflicts.length > 0) {
   conflictedPlayers.forEach((player) => {
     console.log(`${player.participantName}:`);
     player.scheduleConflicts.forEach((conflict) => {
-      console.log(`  Match ${conflict.matchUpId1} conflicts with ${conflict.matchUpId2}`);
+      console.log(`  Match ${conflict.priorScheduledMatchUpId} conflicts with ${conflict.matchUpIdWithConflict}`);
     });
   });
 }
@@ -89,7 +97,8 @@ This approach:
 
 ## Conflict Data Structure
 
-Participants with conflicts include a `scheduleConflicts` array:
+With `scheduleAnalysis`, every participant carries a `scheduleConflicts` array, empty when it has none. Each conflict
+names the two matchUps by id, the earlier first:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
@@ -98,15 +107,17 @@ type Participant = {
   participantId: string;
   participantName: string;
   scheduleConflicts?: Array<{
-    matchUpId1: string;
-    matchUpId2: string;
-    gap?: number; // Minutes between matches (if calculable)
-    required?: number; // Required minutes based on policy
+    priorScheduledMatchUpId: string; // the earlier of the two matches
+    matchUpIdWithConflict: string; // the later match, scheduled before the earlier one's recovery ends
   }>;
-  matchUps?: MatchUp[]; // Player's scheduled matches
-  potentialMatchUps?: MatchUp[]; // Future possible matches
+  scheduleItems?: object[]; // with withScheduleItems: the player's scheduled matches, one item each
+  potentialMatchUps?: object[]; // Future possible matches
 };
 ```
+
+A conflict carries no minutes: the times it was judged by are in the player's `scheduleItems` (with
+`withScheduleItems: true`), whose `scheduledTime`, `timeAfterRecovery` and `typeChangeTimeAfterRecovery` give each
+match's start and the end of its recovery.
 
 ### Conflict Types
 
@@ -114,10 +125,8 @@ type Participant = {
 
 ```js
 {
-  matchUpId1: 'match-123',  // First match
-  matchUpId2: 'match-456',  // Second match
-  gap: 45,                  // Actual minutes between matches
-  required: 60              // Required recovery time
+  priorScheduledMatchUpId: 'match-123', // First match
+  matchUpIdWithConflict: 'match-456', // Second match, starting before the first one's recovery ends
 }
 ```
 
@@ -125,10 +134,8 @@ type Participant = {
 
 ```js
 {
-  matchUpId1: 'match-123',  // Current match
-  matchUpId2: 'match-789',  // Potential future match (if player wins)
-  gap: 30,
-  required: 60
+  priorScheduledMatchUpId: 'match-123', // Current match
+  matchUpIdWithConflict: 'match-789', // Potential future match (if player wins)
 }
 ```
 
@@ -152,9 +159,14 @@ Example scenario:
 ```js
 const { participants, participantIdsWithConflicts } = tournamentEngine.getParticipants({
   scheduleAnalysis: true,
-  withMatchUps: true,
+  withScheduleItems: true,
   withPotentialMatchUps: true,
 });
+
+const minutes = (time) => {
+  const [hours, mins] = time.split(':').map(Number);
+  return hours * 60 + mins;
+};
 
 // Group conflicts by severity
 const criticalConflicts = [];
@@ -163,13 +175,21 @@ const minorConflicts = [];
 participants
   .filter((p) => p.scheduleConflicts?.length > 0)
   .forEach((player) => {
+    const itemFor = (matchUpId) => player.scheduleItems.find((item) => item.matchUpId === matchUpId);
+
     player.scheduleConflicts.forEach((conflict) => {
-      const shortfall = (conflict.required || 0) - (conflict.gap || 0);
+      const prior = itemFor(conflict.priorScheduledMatchUpId);
+      const later = itemFor(conflict.matchUpIdWithConflict);
+
+      // the later match should not start before the earlier one's recovery ends
+      const typeChange = prior.matchUpType !== later.matchUpType;
+      const notBefore = (typeChange && prior.typeChangeTimeAfterRecovery) || prior.timeAfterRecovery;
+      const shortfall = minutes(notBefore) - minutes(later.scheduledTime);
 
       if (shortfall > 30) {
-        criticalConflicts.push({ player, conflict, shortfall });
+        criticalConflicts.push({ player, conflict, later, notBefore, shortfall });
       } else {
-        minorConflicts.push({ player, conflict, shortfall });
+        minorConflicts.push({ player, conflict, later, notBefore, shortfall });
       }
     });
   });
@@ -183,24 +203,12 @@ console.log(`Minor conflicts: ${minorConflicts.length}`);
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
 ```js
-// Reschedule one of the conflicting matches
-criticalConflicts.forEach(({ player, conflict }) => {
-  // Get match details
-  const match1 = player.matchUps.find((m) => m.matchUpId === conflict.matchUpId1);
-  const match2 = player.matchUps.find((m) => m.matchUpId === conflict.matchUpId2);
-
-  // Determine which match to move (usually the later one)
-  const matchToReschedule = match2;
-
-  // Calculate new time with sufficient recovery
-  const match1End = addMinutes(match1.schedule.scheduledTime, 90); // avg match time
-  const newTime = addMinutes(match1End, conflict.required);
-
-  // Apply new schedule
+// Move the later match of each conflict to the end of the earlier one's recovery
+criticalConflicts.forEach(({ later, notBefore }) => {
   tournamentEngine.addMatchUpScheduledTime({
-    matchUpId: matchToReschedule.matchUpId,
-    scheduledTime: newTime,
-    scheduledDate: matchToReschedule.schedule.scheduledDate,
+    matchUpId: later.matchUpId,
+    drawId: later.drawId,
+    scheduledTime: notBefore,
   });
 });
 
@@ -289,9 +297,9 @@ tournamentEngine.addDrawDefinitionExtension({
 
 ### Conflict Resolution Priority
 
-1. **Critical conflicts** (gap < required by 60+ minutes) - immediate resolution
-2. **Moderate conflicts** (gap < required by 30-60 minutes) - high priority
-3. **Minor conflicts** (gap < required by < 30 minutes) - evaluate case-by-case
+1. **Critical conflicts** (the later match starts 60+ minutes before the earlier one's recovery ends) - immediate resolution
+2. **Moderate conflicts** (30-60 minutes before) - high priority
+3. **Minor conflicts** (less than 30 minutes before) - evaluate case-by-case
 
 ### Communication
 
