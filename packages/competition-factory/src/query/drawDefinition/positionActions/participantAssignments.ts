@@ -1,3 +1,4 @@
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getNumericSeedValue } from '@Query/drawDefinition/getNumericSeedValue';
 import { getNextSeedBlock } from '@Query/drawDefinition/seedGetter';
 import { getParticipantId } from '@Functions/global/extractors';
@@ -83,7 +84,13 @@ export function getValidAssignmentActions({
       .map((assignment) => assignment.drawPosition);
   }
 
-  if (!isByePosition) {
+  // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered
+  const luckyByeLimitReached = luckyDrawByeLimitReached({
+    drawType: drawDefinition.drawType,
+    positionAssignments,
+    drawPosition,
+  });
+  if (!isByePosition && !luckyByeLimitReached) {
     validAssignmentActions.push({
       payload: { drawId, structureId, drawPosition, isPositionAction: true },
       willDisableLinks: possiblyDisablingAction,

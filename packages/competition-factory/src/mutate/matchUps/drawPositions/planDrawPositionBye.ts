@@ -6,13 +6,13 @@ import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTo
 import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -371,11 +371,8 @@ function seatRefusal(
   const currentAssignment = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
   if (currentAssignment?.bye) return { done: { ...SUCCESS }, positionAssignments };
 
-  if (isLuckyBasedDraw(drawDefinition.drawType)) {
-    const existingByes = positionAssignments?.filter((a) => a.bye && a.drawPosition !== drawPosition);
-    if (existingByes?.length)
-      return { done: decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack: STACK }), positionAssignments };
-  }
+  if (luckyDrawByeLimitReached({ drawType: drawDefinition.drawType, positionAssignments, drawPosition }))
+    return { done: decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack: STACK }), positionAssignments };
 
   // a propagation placement never reaches the planner (the public wrapper keeps the writer for it), and no loserMatchUp
   // reaches a public placement or its nested ones, so the topology inference is false: this is no propagation placement

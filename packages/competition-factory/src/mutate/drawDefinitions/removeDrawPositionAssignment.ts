@@ -4,24 +4,24 @@ import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryE
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
 import { groupEntryDestructionError } from '@Mutate/entries/destroyGroupEntry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyEntriesStatus } from '@Mutate/entries/modifyEntriesStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
 import { destroyPairEntry } from '@Mutate/entries/destroyPairEntry';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { findStructure } from '@Acquire/findStructure';
 import {
   arrivedParticipantRefusal,
   reservedSeatRefusal,
   declineSource,
 } from '@Query/drawDefinition/positionActionRefusal';
-import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -250,10 +250,13 @@ function removalRefusal(params): { error?: ErrorType } | undefined {
   );
   if (!seat) return undefined;
 
-  if (replaceWithBye && !seat.bye && isLuckyBasedDraw(drawDefinition.drawType)) {
-    const otherByes = positionAssignments.filter((assignment) => assignment.bye && assignment !== seat);
-    if (otherByes.length) return { error: LUCKY_DRAW_BYE_LIMIT };
-  }
+  const { drawType } = drawDefinition;
+  if (
+    replaceWithBye &&
+    !seat.bye &&
+    luckyDrawByeLimitReached({ drawType, positionAssignments, drawPosition: seat.drawPosition })
+  )
+    return { error: LUCKY_DRAW_BYE_LIMIT };
 
   const participantId = params.participantId ?? seat.participantId;
   if (!destroyPair || !participantId || ![ALTERNATE, WITHDRAWN].includes(entryStatus)) return undefined;
