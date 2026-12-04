@@ -818,7 +818,7 @@ function withdrawFromMatchUp(
     // ...or that the same exit now goes to the OTHER side. A WALKOVER awarded to a participant standing opposite a
     // produced exit re-derives, once that exit is withdrawn, to a WALKOVER pending against the empty seat: the
     // status is unchanged and the winner is not. Compared on status alone, the stale award stood and the participant
-    // it had advanced stayed one round on (census S4 run 16, DOUBLE_ELIMINATION 16/14 seed 20617910 `on`:
+    // it had advanced stayed one round on (DOUBLE_ELIMINATION 16/14 seed 20617910 `on`:
     // `Backdraw|3|2` kept ws 2 when `Backdraw|2|3`'s double walkover dissolved, and the arrival forward play sends
     // into `Backdraw|4|2` was refused ERR_EXISTING_POSITION_ASSIGNMENT after the correction had written).
     const derived = drawDefinition
@@ -829,8 +829,8 @@ function withdrawFromMatchUp(
     //
     // ...and only when an EXIT was withdrawn. Withdrawing an arrival record (the side a result now being taken back sent
     // somebody to) changes no exit here: that result's own withdrawal releases the position it sent. Re-read anyway, the
-    // award moved onto a position that had arrived through the stale result and kept it as the winner (census S8
-    // policy-off, CURTIS_CONSOLATION 16/13, 20669990: `Consolation 1|4|1` kept the loser `Main|1|2`'s correction sent
+    // award moved onto a position that had arrived through the stale result and kept it as the winner (with
+    // `doubleExitPropagateBye: false`, CURTIS_CONSOLATION 16/13, 20669990: `Consolation 1|4|1` kept the loser `Main|1|2`'s correction sent
     // through `Consolation 1|3|1`, and the next result there was refused ERR_EXISTING_POSITION_ASSIGNMENT after a write).
     const winnerChanged =
       removedAnExit && !!derived && !!matchUp.winningSide && derived.winningSide !== matchUp.winningSide;
@@ -838,8 +838,8 @@ function withdrawFromMatchUp(
       // read structurally, as the undecided branch below does: a lone position sits at index 0 whatever its side
       const previousWinnerDrawPosition = getWinningSideDrawPosition({ drawDefinition, structureId, matchUp });
       matchUp.matchUpStatus = derived.matchUpStatus as any;
-      // ...and a PRODUCED exit left alone awards no empty seat: it stands pending, as forward play lands it (census S8
-      // policy-off, FEED_IN_CHAMPIONSHIP 16/11 21123326: `Consolation|5|1`, a double walkover dissolved to the walkover
+      // ...and a PRODUCED exit left alone awards no empty seat: it stands pending, as forward play lands it (with
+      // `doubleExitPropagateBye: false`, FEED_IN_CHAMPIONSHIP 16/11 21123326: `Consolation|5|1`, a double walkover dissolved to the walkover
       // `Consolation|3|1` produced, was awarded to the side nobody had reached)
       if (derived.winningSide) matchUp.winningSide = derived.winningSide;
       else delete matchUp.winningSide;

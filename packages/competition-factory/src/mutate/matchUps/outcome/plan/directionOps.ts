@@ -33,7 +33,7 @@ import type { SideExitProvenance } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The builders of the plain shapes (S4): the winner's placement, a swap's relabel, a cleared result's removal, and
+ * The builders of the plain shapes: the winner's placement, a swap's relabel, a cleared result's removal, and
  * the plain loser arrival.
  */
 
@@ -145,7 +145,7 @@ export function removedOps(
 }
 
 /**
- * S4's removal of the stored result's direction, whatever the route: the winner's position out of the next
+ * the removal of the stored result's direction, whatever the route: the winner's position out of the next
  * matchUp, if there is one, then the loser's seat. The two reasons in front of it (`removalReason` on a cleared result,
  * `resultRemovalReason` on a result turned double exit) stay apart; this is only what they both take back. A final's
  * loser leg alone is emitted on both routes (the cleared route since C17).

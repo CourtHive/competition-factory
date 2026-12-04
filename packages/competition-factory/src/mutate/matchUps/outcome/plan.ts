@@ -111,11 +111,11 @@ import type {
  * The outcome pipeline, v2: `planOutcome`, the plan as ops behind a fail-closed allowlist (executor plan § 3.7).
  *
  * A plan is COMPLETE only when every write the call makes is an op v2 holds. Otherwise `planOutcome` ABSTAINS, naming
- * why, and the call stays v1's whole (F1 (a), fail-closed). S1 writes nothing: a complete plan is shadow-applied in
+ * why, and the call stays v1's whole (fail-closed). Planning writes nothing: a complete plan is shadow-applied in
  * `differential` and compared with what v1 wrote (`shadow.ts`). The allowlist grows by slice; each reason below is a
  * shape a later slice takes on, and the abstention tally (`abstain:<reason>`) is the work list.
  *
- * S1 holds two shapes, both without an exit, without anything the score write clears or attributes, and without a
+ * holds two shapes, both without an exit, without anything the score write clears or attributes, and without a
  * tally:
  *  - the LOCAL write: the matchUp's own result is the only write, with no winner before or after;
  *  - the FIRST DIRECTION: a played result naming a winner where none stood, whose only consequence is the winner's
@@ -138,7 +138,7 @@ const unstampedDoubleExit = ({ view, request, route }: Pick<PlanArgs, 'view' | '
   satisfiedDoubleExit(view, request, route) && !view.existing.scoredTime;
 
 /**
- * S5: an exit is planned only as a single WALKOVER, DEFAULTED or RETIRED entered with a winner on a matchUp that holds
+ * an exit is planned only as a single WALKOVER, DEFAULTED or RETIRED entered with a winner on a matchUp that holds
  * no result, whose loser carries nothing on: `propagateExitStatus` off, or on with nothing to carry (no loser link, or a
  * retirement the policy does not propagate). v1 then directs it as a played result (`directParticipants`): the winner
  * goes on, the loser crosses their link plainly, and the arrival records no provenance in a target outside the exit
@@ -244,7 +244,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   if (notesReason(request, view, args.route)) return 'notes';
   if (request.statusReasons?.input.submitted) return 'status-codes';
   if (view.draw.perMatchUpCompetition && (request.winningSide || write?.winningSide)) return 'competition';
-  // S7: a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
+  // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
@@ -252,16 +252,16 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;
   if (satisfiedDoubleExit(view, request, args.route)) return undefined;
-  // S4: a score changed beneath an active downstream keeps its winner and re-directs nothing (`apply-values`)
+  // a score changed beneath an active downstream keeps its winner and re-directs nothing (`apply-values`)
   const sameWinner =
     args.route === 'apply-values' && !!write?.winningSide && write.winningSide === view.existing.winningSide;
-  // S4: the same winner entered again with nothing downstream active, re-directed where they already stand
+  // the same winner entered again with nothing downstream active, re-directed where they already stand
   const reentered = reentersWinner(view, args.route, write);
-  // S4: another winner with nothing downstream active: the old direction taken back, the new one made
+  // another winner with nothing downstream active: the old direction taken back, the new one made
   const changing = changesWinner(view, args.route, write);
-  // S4: a swap, the two participants' paths exchanged in their structure
+  // a swap, the two participants' paths exchanged in their structure
   const swapping = args.route === 'swap';
-  // S4: a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
+  // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
   // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
   // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
@@ -277,7 +277,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
   if (shape) return arrivalDecision(args, shape);
   if (view.existing.hasSideExitProvenance || view.existing.carriedExit) return 'provenance';
-  // a round robin group's tally is planned (`setParticipantResults`, S3; a TEAM group's); an ad hoc or lucky tally
+  // a round robin group's tally is planned (`setParticipantResults`; a TEAM group's); an ad hoc or lucky tally
   // that `view.group` does not hold is not yet
   if (view.draw.tallied && !view.group) return 'tallied';
   return exit;
@@ -302,7 +302,7 @@ function shapeReason(
   }
   if (shape.changing) return changedWinnerReason(view, write, direction, carryOf(args));
   if (shape.swapping) return swapReason(view, write);
-  // S5: a double exit's produced exit, vetted by `producedReason`
+  // a double exit's produced exit, vetted by `producedReason`
   if (args.route === DOUBLE_EXIT) return undefined;
   const directing = !!(request.winningSide || write?.winningSide || direction);
   return directing ? directionReason(args) : localReason(args);
@@ -314,10 +314,10 @@ function shapeReason(
  * its structure and the draw, each once).
  */
 /**
- * S6: a decided result turned into a double exit (the `completed-to-double-exit` route). v1 takes back what the result
+ * a decided result turned into a double exit (the `completed-to-double-exit` route). v1 takes back what the result
  * directed (`removeDirectedParticipants`: the winner's position out of the next matchUp, the loser out of the seat their
- * link fed), then writes the double exit and advances it as a fresh one. So the plan is S4's removal, planned on the draw
- * as the call found it (`resultRemovalReason`), then S5's double exit, planned on the draw as the removal leaves it: the
+ * link fed), then writes the double exit and advances it as a fresh one. So the plan is the removal, planned on the draw
+ * as the call found it (`resultRemovalReason`), then the double exit, planned on the draw as the removal leaves it: the
  * removal and the matchUp left with no result are folded into the working view, which is read again (`rebuild`), and the
  * double exit is planned there as on a matchUp holding no result. The write is the route's own: a DOUBLE_WALKOVER blanks
  * the score, a DOUBLE_DEFAULT keeps it.
@@ -382,7 +382,7 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
 }
 
 /**
- * The result's direction taken back as S4 takes back a cleared result (`removalReason`): the winner alone in a clean
+ * The result's direction taken back as a cleared result's is (`removalReason`): the winner alone in a clean
  * next matchUp of the same structure, the loser, if a link took them, on the seat it fed in a matchUp they have not
  * played. Not a result in a group (its tally), a WIN_RATIO structure, nor one with side provenance or a carried exit.
  */
@@ -432,10 +432,10 @@ function wholeCarry(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * the abstentions a whole-call recording answers: an exit, a cascade or a loser seat the planners do not write; a route
  * or a link they do not plan; the client's positional codes; provenance on the matchUp; LEGACY or BRIDGE write mode; a
  * tally the planners do not write (a group's is among the group's own fields, which a recording carries); a TEAM dual
- * or line the planners do not write (S7 plans a line's result, and the dual it decides); a call with no stamp ledger
+ * or line the planners do not write (a line's result, and the dual it decides, are planned); a call with no stamp ledger
  * (`clock`: no captured instant, or one captured without it); a draw stored without its edges, which v1 writes first
  * (`edges`: they are among the matchUps the copy's run changed);
- * a stored winner taken away by a call that names none (`winner`: what S4 does not plan);
+ * a stored winner taken away by a call that names none (`winner`: what the correction planner does not plan);
  * a result under a per-matchUp competition policy (`competition`: the state v1 re-derives is the draw's own field);
  * a schedule `scheduleOps` does not plan (`schedule`: timeItems, the matchUp's own field);
  * notes the planners do not write (`notes`: a matchUp's own field wherever v1 writes them)
@@ -508,7 +508,7 @@ function carriedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
 }
 
 /**
- * S7: a line that decides its dual. v1 writes the line, then the dual (`updateTieMatchUpScore`: COMPLETED, its winner,
+ * a line that decides its dual. v1 writes the line, then the dual (`updateTieMatchUpScore`: COMPLETED, its winner,
  * its tally), then directs the dual as any winner is directed (`directParticipants`), writing the winning team's
  * line-up onto its side of the next dual (`updateSideLineUp`). v2 plans the line's write, then the dual's own call as
  * a call (`planOps`, on the dual's view): its result op takes the dual's form (`dualTally`), and the
@@ -516,7 +516,7 @@ function carriedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * last notice. A loser link out of the dual (its line-up carried onto a consolation seat) stays v1's until probed.
  */
 /**
- * S7: the dual's own call a line's result makes, planned from the view of the dual (`DualCall`) as any call is, and
+ * the dual's own call a line's result makes, planned from the view of the dual (`DualCall`) as any call is, and
  * re-stated as v1's tally writes the dual (`updateTieMatchUpScore`): no status codes, the sides and the
  * tieFormat the line's write ensures. A dual in a round robin is tallied in its group with the line in place among its
  * lines.
@@ -574,7 +574,7 @@ function lineDualPlan(
 }
 
 /**
- * S7: a line whose result leaves its decided dual's lines projecting no winner (`line-score`): v1 takes the dual's
+ * a line whose result leaves its decided dual's lines projecting no winner (`line-score`): v1 takes the dual's
  * winner back out of the next dual and writes its tally (`scoreModification`), so the plan is the line's result, then
  * the dual's own removal (`undecidedDualCall`, routed `remove-directed`) as v1's tally writes it. A removal that is not
  * clean abstains as any removal does (`removalReason`).
@@ -624,7 +624,7 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   };
 }
 
-/** S7: a line's result that makes its dual's own call: deciding it, or un-deciding it (`line-score`) */
+/** a line's result that makes its dual's own call: deciding it, or un-deciding it (`line-score`) */
 function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
   return args.route === LINE_SCORE ? undecidingLineOps(args) : decidingLineOps(args);
 }

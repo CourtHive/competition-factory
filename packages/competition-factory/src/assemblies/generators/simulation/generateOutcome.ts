@@ -70,7 +70,7 @@ function validateOutcomeParams({
 
 /**
  * An overtime format the scoring engine scores. A mock outcome is not a new use of the format: it is generated
- * for one a matchUp already carries, so the new-use refusal does not apply (overtime activation S3).
+ * for one a matchUp already carries, so the new-use refusal does not apply.
  */
 function overtimeRule(matchUpFormat: string) {
   return parse(matchUpFormat)?.overtimeFormat ? resolveFormat(matchUpFormat, { allowOvertime: true }) : undefined;

@@ -369,9 +369,10 @@ arriving does not resolve it. This holds past a BYE and on every path
 that writes a produced exit. It also holds when a position is cleared out of a matchUp:
 a produced exit on the other side stands, pending, rather than being won by the emptied seat. And an
 empty position advanced into a matchUp holding a pending exit takes its seat; it is not moved on as
-that exit's winner. Nor does it take back an award already standing there: a carried exit awarded to
-the side nobody had reached stays awarded when the empty position reaches that side, as it is when the
-empty position arrives first, and the loser it sent on stays where it went (COMPASS under `doubleExitPropagateBye: false`).
+that exit's winner. Nor does it decide a carried exit already standing there: a carried exit facing the side nobody had
+reached stays pending when the empty position reaches that side, as it does when the empty position arrives
+first (COMPASS under `doubleExitPropagateBye: false`). In 7.x that exit had been awarded to the empty side and
+its loser sent on, and the award and the loser stayed where they were.
 
 An award kept this way names a seat, not a side. In a fed round a lone position sits on its
 bracket side and two positions sort by drawPosition, so the empty position's arrival can move the
@@ -417,8 +418,8 @@ cannot be fed) is a decision about a decided matchUp, and is no longer withdrawn
 opponent arrives afterwards and takes the walkover (seeds 9700053 and 9700084, from the randomized early-exit tests).
 
 A produced exit can also be replaced rather than withdrawn: when its double exit dissolves and a carrier passes a BYE
-into the matchUp, the carrier's own exit takes the produced exit's place there. That exit is awarded to the seat nobody
-has reached, and an award to an empty seat advances nobody, so the reservation the produced exit made is released just
+into the matchUp, the carrier's own exit takes the produced exit's place there. That exit waits for the seat nobody
+has reached (in 7.x it was awarded to it); either way it advances nobody, so the reservation the produced exit made is released just
 as a withdrawal releases it (COMPASS 32/30, 20715025: `South|3|1` kept the reservation and the carrier,
 going on past a BYE later, met it there).
 
@@ -491,14 +492,14 @@ held both of `South|2|2`'s positions, TWO_POSITIONS_FROM_ONE_FEEDER).
 ### A held exit goes on to a seat awaiting its arrival
 
 A held exit is sent on once the matchUp it feeds can be played, and that includes a matchUp whose
-other feeder is an exit already awarded to a seat nobody has reached yet: whoever reaches that seat
+other feeder is an exit already waiting for a seat nobody has reached yet: whoever reaches that seat
 is delivered, so the held exit goes on and waits for them, pending. Before this such a feeder was
 read as finished, the exit stayed beside its BYE, and the matchUp read TO_BE_PLAYED when the exit
 came last but held the pending exit when it came first (COMPASS and OLYMPIC 32 under
 `doubleExitPropagateBye: false`).
 
 More generally, a held exit goes on at once, pending, whenever the matchUp it feeds can still receive an
-opponent: its other feeder is still to be played, or is an exit awarded to a seat nobody has reached: a produced walkover that meets a BYE propagates on while the opponent's feeder is
+opponent: its other feeder is still to be played, or is an exit waiting for a seat nobody has reached: a produced walkover that meets a BYE propagates on while the opponent's feeder is
 pending. This holds whichever arrived first, the exit or the BYE beside it, and whether the exit is sent on as
 it arrives or when the mutation settles; until 2026-10-15 the settle held it back until the other side was
 decided, so the same results left a pending exit in one order and a TO_BE_PLAYED matchUp with the exit held
@@ -605,10 +606,12 @@ same seed, `West|2|2` returns to a match to be played and its walkover's winner 
 
 ### Two carried exits converge over what they carried
 
-A carried exit decides the matchUp it reaches for the seat still awaiting its
-opponent (RULE 2), and its carrier goes on as that matchUp's loser, carrying the exit into the next structure
-and beyond. When the awaited participant then arrives carrying an exit of their own, the two exits meet (RULE 4):
-the matchUp becomes a double exit, and what the first exit carried onward is re-derived.
+A carried exit waits in the matchUp it reaches for the seat still awaiting its opponent (RULE 2), and nothing
+goes on from it yet. When the awaited participant arrives carrying an exit of their own, the two exits meet
+(RULE 4): the matchUp becomes a double exit with no winner. In 7.x the first exit had already decided the matchUp
+for the empty seat and sent its carrier on as the loser, so the convergence also re-derived what the carrier had
+taken onward. The rules below about what blocks a convergence date from then, and apply to records written that
+way.
 
 Whether anything downstream blocks that convergence is asked the way a clear asks it (only
 **genuinely active** downstream blocks, never **advanced active**), with one difference: a carried exit downstream
@@ -687,7 +690,7 @@ left `Consolation|3|4` a BYE).
 
 ### A loser who is nobody holds no seat
 
-A matchUp an exit decided for an empty seat has nobody on its losing side. When that matchUp becomes a
+In a record written under 7.x, a matchUp an exit decided for an empty seat has nobody on its losing side. When that matchUp becomes a
 double exit, the loser it had sent on is taken back, and there is no participant to take. Before this
 the removal looked for a participant with no id, which matched every BYE and open seat in the loser
 structure: each BYE's advancement there was released while the BYEs themselves stood, and an unfilled
@@ -827,6 +830,14 @@ When two exits have converged into a double exit and nothing downstream is activ
 either origin can be cleared, and the draw afterwards is the draw the kept origin alone would have
 produced: the double exit and whatever it produced downstream are unwound, and the kept origin's
 carried exit is replayed forward.
+
+### Dated rules and the 8.0.0 waiting exit
+
+The dated rules below were settled before 8.0.0, when a carried exit facing an empty side was awarded to that side
+at once and its carrier sent on. Since 8.0.0 such an exit waits with no `winningSide` until the opponent arrives
+(see [the pending propagated exit](#the-pending-propagated-exit)). Where a rule below speaks of an exit awarded to a
+seat nobody has reached, or decided for an empty seat, it describes a record written under 7.x; in an 8.0.0 draw
+that exit stands pending.
 
 ### Rules for loser-seat BYEs, kept labels and unwinds (2026-10-15)
 

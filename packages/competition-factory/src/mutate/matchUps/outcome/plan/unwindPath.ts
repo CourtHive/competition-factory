@@ -31,7 +31,7 @@ import type { ProducedTarget } from './producedTarget';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The path of a double exit's unwind (S7): the produced exit taken back and the path to the final written back to
+ * The path of a double exit's unwind: the produced exit taken back and the path to the final written back to
  * be played, level by level, the deeper seats first under `doubleExitPropagateBye: false`, the walk and the plain
  * readings of each seat, and the view with the unwind folded in.
  */
@@ -88,7 +88,7 @@ export type UnwoundLevel = {
 type PendingRemoval = { drawPosition: number; provenance: SideExitProvenance };
 
 /**
- * S6: a double exit cleared (the `clear-score` route): v1's `removeDoubleExit`, then the clear's own write. Planned where
+ * a double exit cleared (the `clear-score` route): v1's `removeDoubleExit`, then the clear's own write. Planned where
  * all the double exit sent on is its produced exit, still pending, in a structure whose only links out are loser links
  * with no condition: the next matchUp holds that exit alone (no winner, positions, score or codes, and this matchUp's
  * origin, on the side it fed, as its only provenance), and every matchUp beyond it on the winner's path to the final is

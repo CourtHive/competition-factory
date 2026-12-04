@@ -44,7 +44,7 @@ import type {
  */
 
 /**
- * S5: an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
+ * an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
  * opposite, or a participant who goes on into a clean next matchUp (RULE 3). v1's `progressExitStatus` then takes RULE 2: the loser's matchUp is written the carried status (a retirement
  * as a WALKOVER), pending with no winningSide, its codes derived from provenance (`[]`, no reason recorded), and the
  * carrier's side given the carried entry. Its winner is nobody, so nothing advances (`directParticipants`'
@@ -79,7 +79,7 @@ export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainRe
 }
 
 /**
- * S6: the same winner relabelled an exit its loser carries across their link (`propagateExitStatus`: a played result
+ * the same winner relabelled an exit its loser carries across their link (`propagateExitStatus`: a played result
  * re-entered as a WALKOVER or DEFAULTED). v1 directs nothing again (the loser already stands on the seat the link fed,
  * the winner in the next matchUp) and carries the exit to the loser where they stand, as a fresh entry does: the
  * loser's matchUp written the carried status, awarded to the side opposite, with the carry's provenance (`carriedOps`).
@@ -102,7 +102,7 @@ export function relabelCarryReason(view: OutcomeView, write: MatchUpWrite): Abst
 }
 
 /**
- * S6 (F2): an exit its loser carried, relabelled a played result for the same winner. v1 takes the carry back off the
+ * an exit its loser carried, relabelled a played result for the same winner. v1 takes the carry back off the
  * loser's matchUp: to be played again, no winner, its carry provenance gone and its score as it was, and its
  * `scoredTime` taken by the `reconcileScoredTimes` pass, under whose name the matchUp is announced. Planned where the
  * carry is all that matchUp holds: this matchUp's provenance alone, nobody awarded it and gone on, and no loser link out

@@ -357,7 +357,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   if (v2.refused) return decorateResult({ result: v2.refused, stack });
   // refused by v1 itself, on a copy: its result has been through `runV1`, and is returned as v1 returns it
   if (v2.refusedOnCopy) return v2.refusedOnCopy;
-  // S2: a call v2 owns has been written by it (`outcome/apply.ts`); v1 is not asked, and the warnings are v1's own
+  // a call v2 owns has been written by it (`outcome/apply.ts`); v1 is not asked, and the warnings are v1's own
   // a call recorded whole returns what v1 returned for it on the copy, its warnings among them
   if (v2.owned)
     return v2.recorded || v2.finished
@@ -759,7 +759,7 @@ function preflightOutcome(params: SetMatchUpStatusArgs, matchUpsMap: MatchUpsMap
  * (e.g., East → West → South → Southeast). Iteration is safer than deep recursion.
  * Failsafe prevents infinite loops if there's a circular reference or bug.
  *
- * A REFUSED WRITE IS RETURNED, never dropped (F3). The loop used to read only `context`, so a
+ * A REFUSED WRITE IS RETURNED, never dropped. The loop used to read only `context`, so a
  * refusal here reported success over a draw the cascade had left half-written.
  */
 function propagateExitFrom({

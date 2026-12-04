@@ -282,7 +282,7 @@ function removeDrawPosition(sim: Sim, matchUps: SimMatchUp[], matchUp: SimMatchU
   if (!keeps && first && (matchUp.roundNumber ?? 0) > first) {
     matchUp.positions = matchUp.positions.filter((position) => position !== drawPosition);
     // a participant's position across a WINNER link out of this round (`releaseLinkedWinnerAdvancement`): v1's. A BYE's
-    // position names nobody to release there, and v1 returns without a write (S7: DOUBLE_ELIMINATION's Backdraw final)
+    // position names nobody to release there, and v1 returns without a write (DOUBLE_ELIMINATION's Backdraw final)
     if (
       sim.winnerLinkRounds.has(roundKey(structureId, matchUp.roundNumber)) &&
       sim.participants.has(seatKey(structureId, drawPosition))

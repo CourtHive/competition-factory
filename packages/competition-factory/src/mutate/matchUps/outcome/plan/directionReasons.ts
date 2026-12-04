@@ -26,7 +26,7 @@ import { keptOutByeChain } from './byeChain';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
- * The detectors of the plain shapes (S4): a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
+ * The detectors of the plain shapes: a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
  * kept-out loser, a cleared result taken back, the same winner re-entered, a changed winner, a swap, and values applied
  * beneath an active downstream.
  */
@@ -191,7 +191,7 @@ export function reenteredReason(
   direction?: DirectionPlan,
 ): AbstainReason | undefined {
   const { targets } = view;
-  // S6: a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
+  // a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
   // the arrivals the first entry sent on (v1's `refreshArrivals`), and an arrival records it only beside a double
   // exit's produced exit, where the target carries an exit (`cascade` below)
   if (!directedBothSides(view, write)) return 'route';
@@ -223,7 +223,7 @@ export function reenteredReason(
  * back what the old result directed (`removeDirectedParticipants`) and directs the new one (`directParticipants`), so it
  * is planned where both halves are clean: the old direction as a removal would take it back (`removalReason`), and the
  * new winner into the same next matchUp, the new loser onto the seat the old one leaves, carrying nothing. Anything else
- * is v1's. S6: either result may be a single exit that carries nothing on (`correctedSingleExit`).
+ * is v1's. Either result may be a single exit that carries nothing on (`correctedSingleExit`).
  */
 export function changedWinnerReason(
   view: OutcomeView,
@@ -307,7 +307,7 @@ export function directionReason(args: {
   if (view.line && !direction) return undefined;
   const unreached = unreachedWinner(view, write, direction);
   if (!direction || (!direction.winner && !final && !unreached)) return 'route';
-  // S6: a double exit given a winner unwinds first (`givenWinnerReason`): the next matchUp held only its produced exit,
+  // a double exit given a winner unwinds first (`givenWinnerReason`): the next matchUp held only its produced exit,
   // and is to be played again when the winner arrives; the loser's seat, freed of the double exit's BYE, was vetted there
   const unwound = isDoubleExit(view.existing.matchUpStatus);
   const loserReason = unwound ? undefined : plainLoserReason(view, direction, propagatesSingleExit(args.request));

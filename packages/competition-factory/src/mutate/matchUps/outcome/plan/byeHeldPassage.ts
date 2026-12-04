@@ -64,7 +64,7 @@ const cleanBeyond = (matchUp: HydratedMatchUp) =>
   !matchUp.sides?.some((side) => side.participantId || side.bye);
 
 /**
- * S7: a produced exit arriving past a BYE where a produced exit stands pending on the other side: the two converge
+ * a produced exit arriving past a BYE where a produced exit stands pending on the other side: the two converge
  * (`collapseDoubleExitStatus`), and that double exit produces on (v1's `doubleExitAdvancement` again), into a clean
  * matchUp where it stands pending, or into another pending exit, converging again, to the structure's end. Each level is
  * recorded on the side its exit arrives at, its source the matchUp that exit came from. Undefined where anything else
@@ -111,7 +111,7 @@ function firstPendingExit(matchUp: HydratedMatchUp, relays: ByeHeldPassage['rela
 }
 
 /**
- * S7: a double exit whose next matchUp holds a BYE on the side its produced exit is awarded to (a consolation feed round
+ * a double exit whose next matchUp holds a BYE on the side its produced exit is awarded to (a consolation feed round
  * whose fed seat took a BYE, or a plain round's double BYE). v1 leaves that matchUp a BYE: it records the produced exit
  * beside its BYE, on the side the double exit feeds (in a plain round the BYE's own origin, the matchUp beside, too), and
  * sends the exit on (`advanceByeAdvancedDrawPosition`) into the matchUp beyond, where it stands PENDING, no winner,

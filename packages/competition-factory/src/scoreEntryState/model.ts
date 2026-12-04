@@ -376,7 +376,7 @@ export function clearAll(model: ScoreEntryModel): ScoreEntryModel {
  * clears the region on a walkover and keeps the string aside for the band; here the selectors suppress
  * the score while such an ending is chosen (`scoreString` answers nothing, `discardedScore` names what
  * was typed) and it comes back if the ending is un-chosen. Keeping the keystrokes is the point of the
- * model; whether the card should ALSO clear explicitly is S5's decision, and `clearAll` is there for it.
+ * model; whether the card should ALSO clear explicitly is a later decision, and `clearAll` is there for it.
  */
 export function chooseEnding(model: ScoreEntryModel, intent: EndingIntent): ScoreEntryModel {
   const ending = nextEnding(model.ending, intent);
