@@ -155,6 +155,11 @@ payload as it stands:
 - `REMOVE_SUBSTITUTION`: `participantId` from `substitutedParticipantIds`.
 - `ASSIGN_PARTICIPANT` (`assignTieMatchUpParticipantId`): `participantId` from `availableParticipantIds`.
 
+`REMOVE_PARTICIPANT` is not offered on a line with an outcome, a score or a winner given without one, unless the side
+has substituted: `removeTieMatchUpParticipantId` refuses that removal with `EXISTING_OUTCOME`. A team that leaves a
+dual it had advanced into, as when the BYE it passed is replaced by a participant, takes its lineUp with it, so the
+dual's lines name nobody for that side and nothing is offered there.
+
 ### Team Collection Position Actions
 
 | Action                    | Method                           | Description                                     |
