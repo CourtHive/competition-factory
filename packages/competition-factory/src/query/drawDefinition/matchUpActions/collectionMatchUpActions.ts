@@ -163,9 +163,10 @@ export function collectionMatchUpActions({
       availableParticipants: available,
       type: REPLACE_PARTICIPANT,
       existingParticipantIds,
+      // the writer's own parameter names: `newParticipantId` is the player coming in
       payload: {
         existingParticipantId: undefined,
-        participantId: undefined,
+        newParticipantId: undefined,
         tieMatchUpId: matchUpId,
         drawId,
       },
