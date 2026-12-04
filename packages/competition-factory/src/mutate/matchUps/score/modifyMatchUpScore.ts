@@ -5,6 +5,7 @@ import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/p
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRoster';
+import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -381,9 +382,6 @@ function applyInProgressStatus({ matchUpStatus, matchUp }) {
     matchUp.matchUpStatus = IN_PROGRESS;
   }
 }
-
-/** a TEAM dual's round robin group is tallied under this one format, whatever its lines' (the outcome view reads it) */
-export const DUAL_TALLY_FORMAT = 'SET1-S:T100';
 
 function updateTallyIfNeeded({
   isDualMatchUp,

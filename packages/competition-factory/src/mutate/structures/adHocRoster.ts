@@ -1,7 +1,7 @@
 import { updateAssignmentParticipantResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { DUAL_TALLY_FORMAT } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { isAdHocRoster } from '@Query/drawDefinition/isAdHocRoster';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 

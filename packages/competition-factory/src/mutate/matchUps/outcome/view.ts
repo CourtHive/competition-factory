@@ -17,6 +17,7 @@ import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinn
 import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
+import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
@@ -28,7 +29,6 @@ import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
-import { DUAL_TALLY_FORMAT } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
