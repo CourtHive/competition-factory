@@ -117,7 +117,14 @@ function resolveDecider(
 
   const participantOn = (sideNumber?: number) =>
     (final.sides ?? []).find((side) => side.sideNumber === sideNumber)?.participantId;
-  const winnerId = participantOn(final.winningSide);
+  // a final whose other seat is a BYE (a Backdraw that sends nobody, `sendsNobody`) is won by its lone finalist, with no
+  // loser, as one won against an exit is
+  const finalists = (final.sides ?? []).filter((side) => side.participantId);
+  const byeWinnerId =
+    !final.winningSide && final.matchUpStatus === BYE && finalists.length === 1 && final.sides?.some((side) => side.bye)
+      ? finalists[0].participantId
+      : undefined;
+  const winnerId = participantOn(final.winningSide) ?? byeWinnerId;
   const loserId = final.winningSide ? participantOn(3 - final.winningSide) : undefined;
 
   const seats =

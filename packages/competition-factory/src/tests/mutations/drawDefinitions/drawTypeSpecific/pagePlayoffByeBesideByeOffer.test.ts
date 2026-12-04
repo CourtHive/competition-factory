@@ -5,7 +5,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { DRAW_POSITION_ASSIGNED } from '@Constants/errorConditionConstants';
+import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
 import { PAGE_PLAYOFF } from '@Constants/drawDefinitionConstants';
 import { topicConstants } from '@Constants/topicConstants';
 
@@ -31,8 +31,8 @@ import {
  *    participant whose opponent could never arrive (STALLED_POSITION);
  *  - after the Eliminator was played, Qualifier 2 had no open seat for the second loser BYE, and the offer, submitted
  *    unchanged, was refused (ERR_EXISTING_POSITION_ASSIGNMENT), both as a replacement and at an emptied seat.
- * The same holds for the Eliminator, whose winner goes to Qualifier 2. Such a seat is not offered ASSIGN_BYE; a direct
- * call is answered as before.
+ * The same holds for the Eliminator, whose winner goes to Qualifier 2. Such a seat is not offered ASSIGN_BYE, and a
+ * direct call is refused with CONTRADICTORY_POSITION_ACTION (`pagePlayoffDirectByeRefused.test.ts`).
  */
 
 afterEach(() => {
@@ -187,7 +187,7 @@ describe('a BYE at a seat whose opponent is a BYE, where the winner crosses a WI
     expectRefusedUnchanged(
       'removeDrawPositionAssignment',
       { structureId: draw.q1, drawPosition: 2, replaceWithBye: true },
-      DRAW_POSITION_ASSIGNED,
+      CONTRADICTORY_POSITION_ACTION,
     );
     expect(expectEveryOfferSucceeds('after the Eliminator')).toBeGreaterThan(0);
   });
@@ -202,7 +202,7 @@ describe('a BYE at a seat whose opponent is a BYE, where the winner crosses a WI
     expectRefusedUnchanged(
       'assignDrawPositionBye',
       { structureId: draw.q1, drawPosition: 2, isPositionAction: true },
-      DRAW_POSITION_ASSIGNED,
+      CONTRADICTORY_POSITION_ACTION,
     );
     expect(expectEveryOfferSucceeds('an emptied seat')).toBeGreaterThan(0);
   });

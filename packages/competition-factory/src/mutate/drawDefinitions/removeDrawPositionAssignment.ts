@@ -1,4 +1,5 @@
 import { conditionallyDisableLinkPositioning } from './positionGovernor/conditionallyDisableLinkPositioning';
+import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPositions/positionClear';
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
@@ -29,8 +30,8 @@ import {
 
 // constants and types
 import { ErrorType, INVALID_DRAW_POSITION, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConstants';
+import { DrawDefinition, EntryStatusUnion, MatchUp, Structure } from '@Types/tournamentTypes';
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
-import { DrawDefinition, EntryStatusUnion, MatchUp } from '@Types/tournamentTypes';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -117,6 +118,10 @@ export function removeDrawPositionAssignment(
     });
     if (reserved) return reserved;
   }
+  const besideBye = replaceWithBye
+    ? replacementBesideBye({ drawDefinition, structure, drawPosition, seat })
+    : undefined;
+  if (besideBye) return besideBye;
   // a removal to a BYE of a participant a result sent here is a declined consolation: the BYE records it, so the
   // decline lapses with that result (`resetDrawDefinition`)
   const decline =
@@ -132,6 +137,28 @@ export function removeDrawPositionAssignment(
       Object.assign(seat, { declinedParticipantId: decline.participantId, declinedMatchUpId: decline.matchUpId });
   }
   return result;
+}
+
+/** a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`) */
+function replacementBesideBye({
+  drawDefinition,
+  drawPosition,
+  structure,
+  seat,
+}: {
+  drawDefinition?: DrawDefinition;
+  seat?: { drawPosition: number };
+  drawPosition?: number;
+  structure?: Structure;
+}): ResultType | undefined {
+  const byeSeat = seat?.drawPosition ?? drawPosition;
+  if (!drawDefinition || !structure || !byeSeat) return undefined;
+  return byeBesideByeRefusal({
+    stack: 'removeDrawPositionAssignment',
+    drawPosition: byeSeat,
+    drawDefinition,
+    structure,
+  });
 }
 
 /** The removal itself, against the draw it is given. Not atomic on its own: callers compose first. */
