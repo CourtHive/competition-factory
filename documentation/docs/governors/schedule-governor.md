@@ -2026,7 +2026,11 @@ Behavior:
   scored line, and moves with it: a line scored after the dual is decided (a dead
   rubber) moves the dual's time on, and a line's score removed moves it back to the
   latest line remaining. A dual not yet decided keeps the time of its first score,
-  and a dual decided by hand (`disableAutoCalc`) keeps its own.
+  its earliest scored line's, also when it was stored without a time; a line that
+  leaves an unstamped dual's result unchanged gives it none. A result entered on
+  the dual itself (a double walkover or double default, or COMPLETED with no
+  winner) takes the time it is entered, and a dual decided by hand
+  (`disableAutoCalc`) keeps its own.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
   stamp. A `schedule` left with no attribute is removed, never stored as `{}`.

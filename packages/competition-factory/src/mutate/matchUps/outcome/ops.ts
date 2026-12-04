@@ -1,6 +1,5 @@
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { lastLineScoredTime, scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
@@ -23,6 +22,14 @@ import {
   clearResolvedSideExitProvenance,
   clearSideExitProvenance,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import {
+  dualFirstScoredTime,
+  dualHoldsOwnResult,
+  entersOwnDualResult,
+  lastLineScoredTime,
+  scoredTimeAction,
+  storedResult,
+} from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 
 // constants and types
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
@@ -599,6 +606,7 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
 
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
+  const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';
   if (op.replaysCarriedExit) {
     const provenance = matchUp.sideExitProvenance;
@@ -644,7 +652,38 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (op.statusReasons?.matchUpId === matchUp.matchUpId) writeStatusReasons(matchUp, op.statusReasons);
   if (op.notes) matchUp.notes = op.notes;
   // The ordinary phased writer applies its time after the arrival notice.
-  if (!ordinary) applyResultScoredTime(matchUp, context);
+  if (ordinary) return;
+  if (dualBefore?.tally && dualBefore.unstamped && dualBefore.result === storedResult(matchUp)) return;
+  if (dualBefore && !dualBefore.tally && entersOwnDualResult(matchUp, dualBefore.heldOwn))
+    withdrawScoredTime(matchUp, context);
+  applyResultScoredTime(matchUp, context);
+}
+
+/**
+ * A TEAM dual as it stood before its write: its stored result, whether that was entered on the dual itself, and whether
+ * the write is its lines' tally (`dualTally`) or the dual's own call. A tally that leaves an unstamped dual's result as
+ * it was gives it no time: an untouched historical result keeps its stored schedule. Undefined for any other matchUp.
+ */
+function dualResultBefore(
+  matchUp: MatchUp,
+  op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>,
+  { pendingScoredTimes, temporal }: FoldContext,
+) {
+  if (!matchUp.tieMatchUps?.length) return undefined;
+  const pending = pendingScoredTimes?.has(matchUp) || temporal?.scoredTimes.has(matchUp.matchUpId);
+  return {
+    unstamped: !pending && !matchUp.schedule?.scoredTime,
+    heldOwn: dualHoldsOwnResult(matchUp),
+    result: storedResult(matchUp),
+    tally: !!op.dualTally,
+  };
+}
+
+/** a result entered on the dual itself replaces the time its lines gave it (`entersOwnDualResult`) */
+function withdrawScoredTime(matchUp: MatchUp, { pendingScoredTimes, temporal }: FoldContext): void {
+  pendingScoredTimes?.delete(matchUp);
+  temporal?.scoredTimes.delete(matchUp.matchUpId);
+  if (matchUp.schedule) delete matchUp.schedule.scoredTime;
 }
 
 /** A native result's schedule lands after finishing order and its result notice's stamp. */
@@ -654,10 +693,11 @@ function applyResultScoredTime(
 ): void {
   const pending = pendingScoredTimes?.has(matchUp);
   const action = scoredTimeAction(matchUp, pending || temporal?.scoredTimes.has(matchUp.matchUpId));
-  // a dual decided by its lines takes its last line's time; a line written in this call may hold it pending
-  const lastLine = temporal
-    ? undefined
-    : lastLineScoredTime(matchUp, (line) => pendingScoredTimes?.get(line) ?? line.schedule?.scoredTime);
+  // a dual takes its time from its lines (its first score's, or once decided its last line's); a line written in this
+  // call may hold its time pending
+  const lineTime = (line: MatchUp) => pendingScoredTimes?.get(line) ?? line.schedule?.scoredTime;
+  const lastLine = temporal ? undefined : lastLineScoredTime(matchUp, lineTime);
+  const firstLine = temporal ? undefined : dualFirstScoredTime(matchUp, lineTime);
   if (action === 'initialize') {
     if (temporal) {
       matchUp.schedule ??= {};
@@ -666,10 +706,10 @@ function applyResultScoredTime(
       pendingScoredTimes &&
       (matchUp.collectionId || !Object.hasOwn(matchUp, 'updatedAt') || pendingSchedules?.has(matchUp))
     )
-      pendingScoredTimes.set(matchUp, lastLine ?? nowIso({ kind: 'scoredTime', target: matchUp }));
+      pendingScoredTimes.set(matchUp, firstLine ?? nowIso({ kind: 'scoredTime', target: matchUp }));
     else {
       matchUp.schedule ??= {};
-      matchUp.schedule.scoredTime = lastLine ?? nowIso({ kind: 'scoredTime', target: matchUp });
+      matchUp.schedule.scoredTime = firstLine ?? nowIso({ kind: 'scoredTime', target: matchUp });
     }
   } else if (action === 'clear') {
     pendingScoredTimes?.delete(matchUp);
