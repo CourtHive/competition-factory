@@ -46,13 +46,13 @@ import type {
 } from '../types';
 
 /**
- * A double exit given a winner (S7): the unwind first, then the result and its direction on the draw as the unwind
+ * A double exit given a winner: the unwind first, then the result and its direction on the draw as the unwind
  * leaves it: the loser's plain arrival, kept-out BYE, carry or convergence on the freed seat, the retained relay, the
  * loser going on through a standing BYE, and the produced exit resting where its BYE went.
  */
 
 /**
- * S6: a double exit given a winner (the `winner` route, a single exit or a played result). v1 first unwinds the double
+ * a double exit given a winner (the `winner` route, a single exit or a played result). v1 first unwinds the double
  * exit as a clear does (`removeDoubleExit`: the produced exit taken back and the path to the final written back to be
  * played, `unwoundPath`, and the BYEs it placed on loser seats withdrawn), then writes the result and directs it as a
  * played result, the winner into the next matchUp the unwind left to be played (`unwoundOps`, then the direction).
@@ -241,7 +241,7 @@ export function unwoundKeptOutOps(
 }
 
 /**
- * S7: a double exit given a single exit whose loser carries it across their link (`propagateExitStatus`), onto the seat
+ * a double exit given a single exit whose loser carries it across their link (`propagateExitStatus`), onto the seat
  * the unwind has just freed of the double exit's BYE (or, under `doubleExitPropagateBye: false`, in the matchUp the
  * unwind wrote back to be played). v1 directs the loser against the draw as its unwind leaves it, and the carry lands
  * there as a fresh carry lands (`progressExitStatus`: RULES 1 to 3, then each further level). So the unwind's ops are
@@ -265,7 +265,7 @@ function unwoundCarryReason(
 }
 
 /**
- * S7: the loser's carry meets the carry the unwind brought home. Read RULE 4 against the rebuilt view: the BYE is
+ * the loser's carry meets the carry the unwind brought home. Read RULE 4 against the rebuilt view: the BYE is
  * gone, its matchUp re-derived to the standing carry, and the relay it produces into is left as the unwind wrote it.
  * Everything a fresh convergence refuses stays v1's, including an occupied seat or an unclean produced target.
  */

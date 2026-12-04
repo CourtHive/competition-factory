@@ -63,7 +63,7 @@ type RelabelArgs = {
  * CONVERGED with another exit, and not where a director recorded a result over it (see `onlyThisCarry`).
  * Withdrawn from a convergence, only this source's entry goes: the matchUp re-derives to the kept origin's
  * single exit, and `settleRederivedDoubleExits` (at the end of `setMatchUpStatus`) directs that exit's
- * carrier onward, replacing what the double exit produced (F2).
+ * carrier onward, replacing what the double exit produced.
  *
  * "Where the loser now stands" is the earliest matchUp of the target structure holding them that is
  * not a BYE: a loser fed opposite a BYE has already passed it, and their next opponent is there.
@@ -305,7 +305,7 @@ export function standingMatchUp(matchUps: HydratedMatchUp[] | undefined, structu
  * `Consolation|2|2` as a WALKOVER whose winner never advanced, and `Consolation|3|1` stalled.
  *
  * EVERY one, not the first. A carry passing late BYEs is written on each matchUp it passes, so BYEs claiming two
- * consecutive rounds leave it recorded on two BYE-held matchUps. Census S8 off arm, FEED_IN_CHAMPIONSHIP 8/6
+ * consecutive rounds leave it recorded on two BYE-held matchUps. With `allowChangePropagation` off, FEED_IN_CHAMPIONSHIP 8/6
  * (20576342): `Main|1|3`'s walkover stood on `Consolation|2|2` and `Consolation|3|1`; relabelled as played, only
  * `2|2` was cleared, and the entry left on `3|1` later converged with another loser's own carry and stalled
  * `Consolation|4|1`. In 16/11 (20544709) the settle relayed the entry left on `Consolation|3|1` back onto

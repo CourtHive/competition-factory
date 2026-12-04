@@ -10,7 +10,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A round robin group's tally after the call (S7): the group re-tallied with the call's result in place, as v1's
+ * A round robin group's tally after the call: the group re-tallied with the call's result in place, as v1's
  * `updateAssignmentParticipantResults` computes it, written through the reducer.
  */
 

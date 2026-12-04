@@ -48,8 +48,8 @@ type CarriedExit = {
  * Settle every matchUp that was a double exit when this call began and has since RE-DERIVED to a single
  * carried exit — the shape a convergence takes when one of its two origins is taken back (clearing
  * either origin of a converged double exit cannot be refused while nothing
- * downstream is active), whichever correction took it back: a clear of the origin, a relabel of it
- * (F2), or a re-score.
+ * downstream is active), whichever correction took it back: a clear of the origin, a relabel of it,
+ * or a re-score.
  *
  * Asked once, at the end of `setMatchUpStatus`, of the stored draw, like `reconcileStaleExitOrigins`:
  * it needs no record of which writer re-derived the matchUp, so a writer added later is covered too.
@@ -105,7 +105,7 @@ function liveExitReceipts(matchUp: MatchUp | undefined, drawMatchUps: MatchUp[])
  *     leave it a BYE where the lost origin's seat became one, the carrier then passing through it;
  *  4. replay the kept origin's carry (RULE 1 carries it past a BYE), and on through every loser link.
  *
- * Exported for the relabel route (F2), which withdraws one origin of a convergence the same way.
+ * Exported for the relabel route, which withdraws one origin of a convergence the same way.
  */
 export function settleRederivedDoubleExit({
   tournamentRecord,
@@ -219,7 +219,7 @@ export function settleRederivedDoubleExit({
     });
     // ... and where the convergence had already given that BYE up, it is owed again: a double exit takes back the BYE its
     // single exit claimed (`reclaimSingleExitBye`), so when the convergence dissolves the seat is left empty, and the
-    // re-derived single exit, whose losing side is the produced exit, can never send it a loser (census S8, COMPASS 8/8
+    // re-derived single exit, whose losing side is the produced exit, can never send it a loser (COMPASS 8/8
     // policy-off 20853116: `South|1|1` dp 1 after `East|1|2` went from a walkover back to a played result).
     if (overLoserLink) {
       const owed = propagateUnfillableLoserBye({
@@ -455,7 +455,7 @@ export function carryExitOnward({
       drawDefinition,
       event,
     });
-    // a refused write is returned, never dropped, exactly as `setMatchUpStatus`'s own loop returns it (F3)
+    // a refused write is returned, never dropped, exactly as `setMatchUpStatus`'s own loop returns it
     if (progressResult?.error) return progressResult;
     immediateFeederId = current.loserMatchUp.matchUpId;
     current = progressResult?.context?.loserMatchUp ? { ...current, ...progressResult.context } : undefined;

@@ -54,12 +54,12 @@ import type {
  *
  * An op says what a stored object holds once the call has written. The vocabulary is closed and is what the spec and
  * a port share. The REDUCER folds each op into a stored-shape draw: the overlay, the `differential` shadow apply and
- * (from S2) apply itself all use it, so what a plan says and what lands are one thing.
+ * apply itself all use it, so what a plan says and what lands are one thing.
  *
  * The reducer decides nothing: it does not branch on draw state and raises no refusals. Whether an op is the right
  * one is the planner's question; the allowlist (`plan.ts`) admits only shapes whose every write is an op here.
  *
- * Ops grow by slice. S1 holds the result of the matchUp and the stamps: what a call that touches only its own
+ * The first ops hold the result of the matchUp and the stamps: what a call that touches only its own
  * matchUp writes (measured 2026-10-24: status, score, winner, codes, `schedule.scoredTime`, and `updatedAt`).
  *
  * A match notice stamps the match, the draw and the top-level structure that owns the match. Each
@@ -108,7 +108,7 @@ export type OutcomeOp =
        * context is read without the tournament
        */
       announcesContext?: false;
-      /** A later actual score writer restores event/tournament identity after a quiet unwind (S7 certified relay). */
+      /** A later actual score writer restores event/tournament identity after a quiet unwind (certified relay). */
       restoresNoticeIdentity?: true;
       /**
        * true where v1's notice names the tournament and the event but the matchUp it defers in context is read without
@@ -335,7 +335,7 @@ export type OutcomeOp =
       drawPosition: number;
       /**
        * false where v1 announces no assignments for it: a BYE its round-1 loser cascade takes back
-       * (`handleLoserMatchUpRemoval` → `drawPositionRemovals`, S6 tail, the unwind walk)
+       * (`handleLoserMatchUpRemoval` → `drawPositionRemovals`, the unwind walk)
        */
       announcesAssignments?: false;
     }
@@ -360,7 +360,7 @@ export type OutcomeOp =
        * `serveConvergedLoserLink`, `reclaimSingleExitBye`): the withdrawal's notices name both
        */
       namesContext?: true;
-      /** A final retains the actual carrier's award while this relay's produced copy is withdrawn (S7 clear or certified plain winner). */
+      /** A final retains the actual carrier's award while this relay's produced copy is withdrawn (clear or certified plain winner). */
       retainedCarriedAward?: {
         matchUpId: string;
         carrierDrawPosition: number;

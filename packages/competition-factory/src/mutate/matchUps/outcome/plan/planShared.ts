@@ -55,7 +55,7 @@ export const SINGLE_EXITS = new Set<string | undefined>([WALKOVER, DEFAULTED, RE
 export const DIRECTED_STATUSES = new Set<string | undefined>([COMPLETED, ...SINGLE_EXITS]);
 
 /**
- * S6: a double exit asked for again (the `noop` route: the status it already holds, no winner). v1 treats it as
+ * a double exit asked for again (the `noop` route: the status it already holds, no winner). v1 treats it as
  * satisfied, not repeated (`attemptToSetMatchUpStatus`, `alreadyInRequestedDoubleExit`): it writes, stamps and announces
  * nothing, whatever score the call carries, and returns success. Planned as that: no ops.
  */
@@ -88,7 +88,7 @@ export function heldInTarget(view: OutcomeView, winningSide: 1 | 2): boolean {
 
 /**
  * Both sides of a correction are directed results: the write names a winner with a played or single-exit status, over
- * a stored one. The frame every correction detector opens with, S4 and S6 alike.
+ * a stored one. The frame every correction detector opens with, for corrections and unwinds alike.
  */
 export const directedBothSides = (
   view: OutcomeView,
@@ -308,7 +308,7 @@ export function pairedFeeder(
 /** the exit a loser carries across the link (`progressExitStatus`): a WALKOVER or DEFAULTED as itself, else a WALKOVER */
 export const carriedStatus = (status?: string): MatchUpStatusUnion => (status === DEFAULTED ? DEFAULTED : WALKOVER);
 
-/** the first reason this call is not S1's, or undefined when it is */
+/** the first reason this call is not a local write or first direction, or undefined when it is */
 export const blankScore = (): Score => toBePlayed.score;
 export const scoreless = (matchUp: HydratedMatchUp) =>
   !matchUp.score?.scoreStringSide1 && !matchUp.score?.scoreStringSide2 && !matchUp.score?.sets?.length;
@@ -384,7 +384,7 @@ export function changesWinner(view: OutcomeView, route: Route | undefined, write
   );
 }
 
-/** S6 tail: a relabel where the winner already stands (the `apply-values` route, the same winner) */
+/** a relabel where the winner already stands (the `apply-values` route, the same winner) */
 export function relabelsWhereWinnerStands(view: OutcomeView, route: Route | undefined, write?: MatchUpWrite): boolean {
   return route === APPLY_VALUES && !!write?.winningSide && write.winningSide === view.existing.winningSide;
 }

@@ -18,12 +18,12 @@ import type { PassageOrigin } from './byeHeldPassage';
 import type { OutcomeOp } from '../ops';
 
 /**
- * What a double exit produces in the next matchUp (S7): pending or awarded, beside a fed seat, past a BYE-held
+ * What a double exit produces in the next matchUp: pending or awarded, beside a fed seat, past a BYE-held
  * matchUp, converging past the BYE, as v1's `doubleExitAdvancement` and `advanceByeAdvancedDrawPosition` write it.
  */
 
 /**
- * S5: a double exit entered on a matchUp holding no result, in a structure it links nothing out of, whose next matchUp
+ * a double exit entered on a matchUp holding no result, in a structure it links nothing out of, whose next matchUp
  * receives the exit it produces (`doubleExitAdvancement`: a DOUBLE_WALKOVER produces a WALKOVER, a DOUBLE_DEFAULT a
  * DEFAULTED, on the side the double exit feeds). Planned where the next matchUp is to be played and holds no result,
  * BYE, exit, codes or provenance, and links no loser on, in two shapes:

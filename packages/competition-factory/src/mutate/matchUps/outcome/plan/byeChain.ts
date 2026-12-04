@@ -33,7 +33,7 @@ import type {
 } from '../types';
 
 /**
- * The BYEs a double exit with loser links places and what they send on (S6): the chain from a seat, double
+ * The BYEs a double exit with loser links places and what they send on: the chain from a seat, double
  * BYEs, the walk of v1's recursion, held losers under `doubleExitPropagateBye: false`, and the produced loser on its
  * structure's final.
  */
@@ -258,7 +258,7 @@ function byeResultOps(entry: MatchUp, quiet: { announcesEvent?: false }): Outcom
  * position going on into a clean matchUp with room (or nowhere, a final), and each further seat (`levels`, read before the
  * call) behind a link with no condition, in a first round, free with nobody and no BYE beside it, its matchUp to be played
  * holding no result, exit, codes or provenance. A matchUp holding no other position that links its loser on, and a walk
- * that reached v1's bound (F9), are v1's. `announced`: whether v1 names the event for the first seat (deeper seats are
+ * that reached v1's bound, are v1's. `announced`: whether v1 names the event for the first seat (deeper seats are
  * placed with none)
  */
 function byeChain(...args: Parameters<typeof byeChainProgram>): ReturnType<typeof byeChainProgram> {
@@ -954,8 +954,8 @@ function heldLanding(view: OutcomeView, from: HydratedMatchUp, landing: Hydrated
 }
 
 /**
- * The held exit's landing made a BYE by the unfillable seat's BYE (FIRST_MATCH_LOSER_CONSOLATION, behind FIRST_MATCHUP,
- * S7): the landing keeps the exit's origin as it becomes a BYE, and once the produced exit is written v1 advances the
+ * The held exit's landing made a BYE by the unfillable seat's BYE (FIRST_MATCH_LOSER_CONSOLATION, behind FIRST_MATCHUP):
+ * the landing keeps the exit's origin as it becomes a BYE, and once the produced exit is written v1 advances the
  * position on into the matchUp after it and writes the exit there, pending, with the tournament and no event. Planned
  * where that matchUp is a clean landing in the structure, the position arriving beside another in their order, or alone
  * on the side its feeder's place sends it to. A landing in the structure's last round is v1's (no call measured reaches it)
