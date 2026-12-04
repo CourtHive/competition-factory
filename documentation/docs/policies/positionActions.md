@@ -543,6 +543,12 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 - Can remove BYE assignment
 - Can replace with participant
 
+### Lucky Draws
+
+A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the
+draw holds its BYE, **BYE** is not offered at any other position, empty or occupied. While it holds none, **BYE** is
+offered as in any other draw.
+
 ---
 
 ## Using positionActions
