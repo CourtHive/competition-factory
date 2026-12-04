@@ -20,7 +20,7 @@ the same functions as `tools.<domain>`, under ESM, CommonJS and TypeScript (incl
 Bundlers read the ESM build, where a subpath loads only that domain's own modules. The CommonJS subpath reads its
 domain from the main bundle, so global state such as the competition clock is shared with the rest of the package.
 
-The aggregate `tools` export stays in 7.x. It holds every domain and the general utilities below, and importing it
+The aggregate `tools` export remains in 8.0.0. It holds every domain and the general utilities below, and importing it
 loads every domain:
 
 ```js
@@ -58,8 +58,9 @@ so a positional function cannot be called correctly through an engine.
 
 Some governor queries take one params object and read no tournament state: a test calls each through an engine with
 no record, with a record loaded, and directly, and requires the same answer. They are also on `tools`, by domain, the
-same functions called the same way, so a caller that holds the values needs no engine. Their engine routes are
-unchanged in 7.x.
+same functions called the same way, so a caller that holds the values needs no engine. Where a governor still exports
+one in 8.0.0, its engine route is unchanged; where 8.0.0 removed the governor placement, an engine returns
+`METHOD_REMOVED` and the function is called through `tools`.
 
 - **`tools.scoring`:** `analyzeScore`, `analyzeSet`, `checkScoreHasValue`, `checkSetIsComplete`, `getMaxSetScore`,
   `getSetComplement`, `getTiebreakComplement`, `keyValueScore`, `repairScore`, `retainScoreForFormat`, `validateScore`,
