@@ -139,7 +139,8 @@ function activeBelow(params, walk: Walk): boolean {
     targetLinks,
   } = targetData;
   const winnerMatchUp =
-    targetData.targetMatchUps.winnerMatchUp ?? drawFedWinnerMatchUp({ targetData, inContextDrawMatchUps });
+    targetData.targetMatchUps.winnerMatchUp ?? drawFedMatchUp({ targetData, inContextDrawMatchUps });
+  if (luckyLoserActive(params, walk)) return true;
 
   const loserTargetData =
     loserMatchUp &&
@@ -431,30 +432,63 @@ function beyondByes({
 }
 
 /**
+ * A LUCKY LOSER'S MAIN RESULT HOLDS THE RESULT THEY LOST. A lucky loser stands in MAIN because they lost the qualifying
+ * matchUp, so their MAIN matchUp is downstream of it exactly as the qualifier's is: clearing or
+ * changing the qualifying result takes them back out of MAIN. Asked only of the winner, the clear was let
+ * through over a MAIN result the lucky loser had played, and left them there having lost nothing
+ * (ADVANCED_ACROSS_LINK_FROM_UNDECIDED), or took them out and left a walkover in MAIN naming nobody
+ * (WINNING_SIDE_WITHOUT_PARTICIPANT, EXIT_WITHOUT_LOSER); found by randomized testing. Their MAIN matchUp is asked as a
+ * winner's would be, with the qualifying matchUp as its source.
+ */
+function luckyLoserActive(
+  params: {
+    targetData: ReturnType<typeof positionTargets>;
+    inContextDrawMatchUps?: HydratedMatchUp[];
+    drawDefinition: DrawDefinition;
+  },
+  walk: Walk,
+): boolean {
+  const { inContextDrawMatchUps, drawDefinition, targetData } = params;
+  const luckyLoserMatchUp = drawFedMatchUp({ targetData, inContextDrawMatchUps, loser: true });
+  if (!luckyLoserMatchUp) return false;
+  const fedTargetData = {
+    targetMatchUps: { winnerMatchUp: luckyLoserMatchUp },
+    matchUp: targetData.matchUp,
+    targetLinks: {},
+  };
+  return activeBelow({ inContextDrawMatchUps, drawDefinition, targetData: fedTargetData }, walk);
+}
+
+/**
  * WHERE A WINNER FED INTO A DRAW STANDS. A link whose target `feedProfile` is DRAW (a qualifying structure's final round
  * into MAIN) names no target matchUp: its winner is placed at a drawPosition chosen when they are placed, so
  * `positionTargets` returns no `winnerMatchUp`, and nothing the qualifier had played in MAIN was asked. Clearing the
  * qualifying result was then let through over a MAIN result the qualifier had played, and left them there having won
  * nothing (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized testing). The matchUp asked is the one of the link's
  * target round that holds the source matchUp's winner, as `removeQualifier` finds it; a winner not placed yet stands
- * nowhere and nothing is asked.
+ * nowhere and nothing is asked. With `loser`, the one holding its loser placed there as a lucky loser
+ * (`luckyLoserActive`).
  */
-function drawFedWinnerMatchUp({
+function drawFedMatchUp({
   inContextDrawMatchUps,
   targetData,
+  loser,
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData: ReturnType<typeof positionTargets>;
+  loser?: boolean;
 }): HydratedMatchUp | undefined {
   const target = targetData?.targetLinks?.winnerTargetLink?.target;
   const source = targetData?.matchUp;
   if (target?.feedProfile !== DRAW || !source?.winningSide) return undefined;
-  const winnerId = source.sides?.find((side: HydratedSide) => side?.sideNumber === source.winningSide)?.participantId;
-  if (!winnerId) return undefined;
+  const participantId = source.sides?.find(
+    (side: HydratedSide) => side?.sideNumber && (side.sideNumber === source.winningSide) !== !!loser,
+  )?.participantId;
+  if (!participantId) return undefined;
   return (inContextDrawMatchUps ?? []).find(
     (matchUp) =>
       matchUp.structureId === target.structureId &&
       matchUp.roundNumber === target.roundNumber &&
-      matchUp.sides?.some((side) => side?.participantId === winnerId),
+      matchUp.sides?.some((side) => side?.participantId === participantId),
   );
 }
