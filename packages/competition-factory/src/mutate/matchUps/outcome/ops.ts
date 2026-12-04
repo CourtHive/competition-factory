@@ -1,10 +1,10 @@
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { lastLineScoredTime, scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
@@ -653,6 +653,10 @@ function applyResultScoredTime(
 ): void {
   const pending = pendingScoredTimes?.has(matchUp);
   const action = scoredTimeAction(matchUp, pending || temporal?.scoredTimes.has(matchUp.matchUpId));
+  // a dual decided by its lines takes its last line's time; a line written in this call may hold it pending
+  const lastLine = temporal
+    ? undefined
+    : lastLineScoredTime(matchUp, (line) => pendingScoredTimes?.get(line) ?? line.schedule?.scoredTime);
   if (action === 'initialize') {
     if (temporal) {
       matchUp.schedule ??= {};
@@ -661,15 +665,18 @@ function applyResultScoredTime(
       pendingScoredTimes &&
       (matchUp.collectionId || !Object.hasOwn(matchUp, 'updatedAt') || pendingSchedules?.has(matchUp))
     )
-      pendingScoredTimes.set(matchUp, nowIso({ kind: 'scoredTime', target: matchUp }));
+      pendingScoredTimes.set(matchUp, lastLine ?? nowIso({ kind: 'scoredTime', target: matchUp }));
     else {
       matchUp.schedule ??= {};
-      matchUp.schedule.scoredTime = nowIso({ kind: 'scoredTime', target: matchUp });
+      matchUp.schedule.scoredTime = lastLine ?? nowIso({ kind: 'scoredTime', target: matchUp });
     }
   } else if (action === 'clear') {
     pendingScoredTimes?.delete(matchUp);
     temporal?.scoredTimes.delete(matchUp.matchUpId);
     if (matchUp.schedule) delete matchUp.schedule.scoredTime;
+  } else if (lastLine) {
+    if (pending) pendingScoredTimes?.set(matchUp, lastLine);
+    else if (matchUp.schedule?.scoredTime) matchUp.schedule.scoredTime = lastLine;
   }
 }
 

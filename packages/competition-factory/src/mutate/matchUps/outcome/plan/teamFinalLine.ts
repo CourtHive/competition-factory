@@ -320,7 +320,8 @@ function playPhases(
     if (placed.error) return;
   }
   applyScoredTime(source);
-  if (ids.winnerId) applyScoredTime(dual);
+  // a dual already decided keeps its winner, and still moves to the time of the line just scored
+  applyScoredTime(dual, ids.winnerId ? undefined : 'retain');
   return {
     success: true,
     tieMatchUpResult,
