@@ -36,6 +36,7 @@ import type {
   DrawTypeUnion,
   EventTypeUnion,
   GenderUnion,
+  MatchUpStatusUnion,
   PositionAssignment,
   SeedAssignment,
   StageTypeUnion,
@@ -982,7 +983,7 @@ function computeRRFinishingPositions(
   return { rrFinishingPositions, rrGroupPlaces };
 }
 
-const isUnplayedExit = (scheduleItem: { matchUpStatus?: string; checkScoreHasValue?: boolean }) =>
+const isUnplayedExit = (scheduleItem: { matchUpStatus?: MatchUpStatusUnion; checkScoreHasValue?: boolean }) =>
   isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
 
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
