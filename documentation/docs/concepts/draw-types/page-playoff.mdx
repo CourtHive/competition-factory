@@ -177,6 +177,8 @@ Qualifier 2 takes one participant from each of two links, and whoever arrives fi
 
 When somebody else takes the place of a participant who went on through a BYE (an alternate, a participant placed on the BYE's seat, or a corrected Eliminator result), the participant who went on comes back out of the Final while the Final has no result.
 
+`positionActions` does not offer **BYE** at a Qualifier 1 or Eliminator seat whose opponent is already a BYE. A matchUp of two BYEs has nobody to send on: the Final, or Qualifier 2, would wait for an opponent who never arrives, and once the Eliminator is played Qualifier 2 has no seat left for a second BYE from Qualifier 1. The same applies at any seat whose matchUp sends its winner across a `WINNER` link. Calling `assignDrawPositionBye` or `removeDrawPositionAssignment` with `replaceWithBye` directly is answered as before.
+
 ### Validation
 
 `PAGE_PLAYOFF` requires exactly 4 participants. If a different number is provided, generation returns an `INVALID_CONFIGURATION` error.

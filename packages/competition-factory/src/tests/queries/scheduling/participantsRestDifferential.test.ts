@@ -1,14 +1,20 @@
 import { getParticipantRest, getParticipantsRest } from '@Query/matchUps/scheduling/getParticipantRest';
 import { getParticipantRest as oracleParticipantRest } from './oracle/participantRestOracle';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { afterEach, describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { describe, expect, it } from 'vitest';
+import { setClock } from '@Tools/clock';
 
 // constants and fixtures
+import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
-import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
+import { INDIVIDUAL } from '@Constants/participantConstants';
 import { WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPETITOR } from '@Constants/participantRoles';
+import { TEAM } from '@Constants/matchUpTypes';
 
 /**
  * The batch (`getParticipantsRest`) must answer every request exactly as the single-call implementation
@@ -239,5 +245,184 @@ describe('getParticipantsRest — answer for answer, the single-call implementat
     seedLadderTournament();
     const { tournamentRecord } = tournamentEngine.getTournament();
     expect(getParticipantsRest({ tournamentRecord: tournamentRecord as any, requests: [] })).toEqual({ rests: [] });
+  });
+});
+
+/**
+ * A TEAM draw of eight, DOMINANT_DUO (one doubles line, two singles lines), with line-ups and a reserve on one squad
+ * who plays no line. Round 1 covers each way a dual reaches the day: decided by its lines, under way with a line
+ * still to play, decided by a result entered directly, and lines scheduled on their own times. Round 2 waits later
+ * in the day, so its rows measure squads from round 1. A dual counts for nobody's load or rest; its lines do.
+ */
+function seedTeamTournament() {
+  const drawId = 'team';
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawSize: 8, eventType: TEAM_EVENT, tieFormat: resolveTieFormat('DOMINANT_DUO') }],
+    policyDefinitions: POLICY_SCHEDULING_DEFAULT,
+    venueProfiles: [{ courtsCount: 6 }],
+    startDate: day1,
+    endDate: day2,
+    nonRandom: 1,
+    setState: true,
+  });
+  expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+
+  const matchUps = () => tournamentEngine.allTournamentMatchUps({ inContext: true }).matchUps as any[];
+  const courtIds = (tournamentEngine.getVenuesAndCourts().courts ?? []).map((court: any) => court.courtId);
+  const duals = (roundNumber: number) =>
+    matchUps()
+      .filter((matchUp) => matchUp.matchUpType === TEAM && matchUp.roundNumber === roundNumber)
+      .sort((a, b) => a.roundPosition - b.roundPosition);
+  const [decided, underWay, direct, apart] = duals(1);
+
+  const participant = {
+    person: { standardFamilyName: 'Reserve', standardGivenName: 'Squad' },
+    participantRole: COMPETITOR,
+    participantType: INDIVIDUAL,
+    participantId: 'reserve',
+  };
+  expect(tournamentEngine.addParticipant({ participant }).success).toBe(true);
+  const added = tournamentEngine.addIndividualParticipantIds({
+    groupingParticipantId: decided.sides[0].participantId,
+    individualParticipantIds: ['reserve'],
+  });
+  expect(added.success).toBe(true);
+
+  const scoreLine = (matchUp: any, winningSide: 1 | 2 = 1) => {
+    const outcome = { winningSide };
+    const result = tournamentEngine.setMatchUpStatus({ matchUpId: matchUp.matchUpId, drawId, outcome });
+    expect(result.success, JSON.stringify(result.error)).toEqual(true);
+  };
+  const scoreAt = (matchUp: any, clock: string, winningSide: 1 | 2 = 1) => {
+    setClock(utc(day1, clock));
+    scoreLine(matchUp, winningSide);
+    setClock();
+  };
+
+  // decided by its lines, which carry the clock: the dual takes its scoredTime from the last
+  schedule(decided, { scheduledDate: day1, scheduledTime: '09:00', courtId: courtIds[0] });
+  const [doubles, singles1, singles2] = decided.tieMatchUps;
+  scoreAt(doubles, '09:40');
+  scoreAt(singles1, '10:10');
+  scoreAt(singles2, '10:50', 2);
+
+  // under way: one line scored, one on court, one still to come
+  schedule(underWay, { scheduledDate: day1, scheduledTime: '09:00', courtId: courtIds[1], startTime: '09:00' });
+  scoreAt(underWay.tieMatchUps[0], '09:50');
+  schedule(underWay.tieMatchUps[1], {
+    scheduledDate: day1,
+    scheduledTime: '10:00',
+    courtId: courtIds[2],
+    startTime: '10:00',
+  });
+
+  // a result entered directly: nobody is known to have played it
+  schedule(direct, { scheduledDate: day1, scheduledTime: '09:30', courtId: courtIds[3] });
+  setClock(utc(day1, '11:00'));
+  const result = tournamentEngine.setMatchUpStatus({
+    outcome: { winningSide: 1 },
+    matchUpId: direct.matchUpId,
+    disableAutoCalc: true,
+    drawId,
+  });
+  expect(result.success, JSON.stringify(result.error)).toEqual(true);
+  setClock();
+
+  // lines placed on their own times, away from their dual: one recorded finish, one called, one scheduled
+  schedule(apart, { scheduledDate: day1, scheduledTime: '08:00' });
+  const [apartDoubles, apartSingles1, apartSingles2] = apart.tieMatchUps;
+  schedule(apartDoubles, { scheduledDate: day1, scheduledTime: '09:00', courtId: courtIds[4] });
+  scoreLine(apartDoubles);
+  schedule(apartDoubles, { scheduledDate: day1, scheduledTime: '09:00', startTime: '09:00', endTime: '10:20' });
+  schedule(apartSingles1, { scheduledDate: day1, scheduledTime: '11:00', calledAt: utc(day1, '11:00') });
+  schedule(apartSingles2, { scheduledDate: day1, scheduledTime: '12:00', courtId: courtIds[5] });
+
+  duals(2).forEach((matchUp, i) =>
+    schedule(matchUp, { scheduledDate: day1, scheduledTime: `${14 + i}:00`, courtId: courtIds[i % courtIds.length] }),
+  );
+  schedule(duals(3)[0], { scheduledDate: day2, scheduledTime: '10:00', courtId: courtIds[0] });
+
+  return { matchUps: matchUps(), teamId: decided.sides[0].participantId };
+}
+
+/** The same matchUps with one team's members unknown, so its side stands for itself and its duals count for it. */
+function withoutMembers(matchUps: any[], teamId: string) {
+  return matchUps.map((matchUp) =>
+    matchUp.matchUpType === TEAM
+      ? {
+          ...matchUp,
+          sides: matchUp.sides.map((side: any) =>
+            side.participantId === teamId
+              ? { ...side, participant: { ...side.participant, individualParticipantIds: [] } }
+              : side,
+          ),
+        }
+      : matchUp,
+  );
+}
+
+describe('getParticipantsRest — TEAM duals and their lines, answer for answer with the oracle', () => {
+  afterEach(() => setClock());
+
+  it('a batch over every dual and line, instant, day and frame deep-equals the oracle per request', () => {
+    const { matchUps, teamId } = seedTeamTournament();
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    const ids = matchUps.map((matchUp) => matchUp.matchUpId);
+    const dualIds = new Set(matchUps.filter((matchUp) => matchUp.matchUpType === TEAM).map((m) => m.matchUpId));
+
+    let compared = 0;
+    let evaluated = 0;
+    let measuredFromLines = 0;
+    let measuredFromDuals = 0;
+    for (const hydrated of [undefined, withoutMembers(matchUps, teamId)]) {
+      for (const frame of FRAMES) {
+        const requests = ids.flatMap((matchUpId) =>
+          INSTANTS.flatMap((asOf) => DAYS.map((scheduledDate) => ({ matchUpId, asOf, scheduledDate }))),
+        );
+        const batch: any = getParticipantsRest({
+          tournamentRecord: tournamentRecord as any,
+          ...(hydrated && { matchUps: hydrated }),
+          requests,
+          ...frame,
+        });
+        expect(batch.error).toBeUndefined();
+        expect(batch.rests).toHaveLength(requests.length);
+
+        requests.forEach((request, i) => {
+          const oracle: any = oracleParticipantRest({
+            tournamentRecord: tournamentRecord as any,
+            ...(hydrated && { matchUps: hydrated }),
+            ...request,
+            ...frame,
+          });
+          expect(batch.rests[i], JSON.stringify({ request, frame, memberless: !!hydrated })).toEqual(oracle.rest);
+          compared += 1;
+          if (!oracle.rest?.evaluated) return;
+          evaluated += 1;
+          for (const row of oracle.rest.rows) {
+            if (!row.fromMatchUpId || row.pendingUpstream) continue;
+            if (dualIds.has(row.fromMatchUpId)) measuredFromDuals += 1;
+            else measuredFromLines += 1;
+          }
+        });
+      }
+    }
+
+    // The scenario must reach players measured from their lines, and a memberless team measured from its dual.
+    expect(compared).toBeGreaterThan(1000);
+    expect(evaluated).toBeGreaterThan(200);
+    expect(measuredFromLines).toBeGreaterThan(0);
+    expect(measuredFromDuals).toBeGreaterThan(0);
+  });
+
+  it('the single call deep-equals the oracle on every dual and line', () => {
+    const { matchUps } = seedTeamTournament();
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    for (const matchUp of matchUps) {
+      for (const asOf of INSTANTS) {
+        const params = { tournamentRecord: tournamentRecord as any, matchUpId: matchUp.matchUpId, asOf };
+        expect(getParticipantRest(params)).toEqual(oracleParticipantRest(params));
+      }
+    }
   });
 });
