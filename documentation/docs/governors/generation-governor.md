@@ -238,7 +238,8 @@ const drawDefinitionValues = {
   enforcePolicyLimits, // optional boolean - defaults to true - constrains seedsCount to policyDefinition limits
   voluntaryConsolation, // optional { structureName, structureAbbreviation } - causes voluntary consolation structure to be added
   enforceMinimumDrawSize, // optional boolean - defaults to true - false will allow generation of multi-structure drawTypes with only 2 participants
-  drawTypeCoercion, // optional boolean - coerce multi-structure drawTypes to SINGLE_ELIMINATION for drawSize: 2
+  drawTypeCoercion, // optional boolean - overrides the draws policy; true generates drawSize 2, and multi-structure drawTypes below drawSize 4, as SINGLE_ELIMINATION (drawSize rounded up to a power of 2)
+  roundOffsetLimit, // optional number - ADAPTIVE only: how many levels of child structures are generated; defaults to 3
   ignoreStageSpace, // optional boolean - ignore wildcards count & etc.
 
   compassAttributes, // optional - provide translations for name mappings
