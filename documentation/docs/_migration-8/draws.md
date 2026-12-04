@@ -55,7 +55,7 @@
 
 ### Placing a participant the tournament does not have
 
-- Handle `PARTICIPANT_NOT_FOUND` from `assignDrawPosition`, `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments` for a participantId the tournament does not have, including a deleted one, and `PARTICIPANT_ENTRY_NOT_FOUND` for a participant entered in neither the event nor the draw. 8.0.0 writes nothing where 7.x seated them. Add the participant and its entry first. A storage layer that loads `getMutationFootprint` for `assignDrawPosition` with a `participantId` now loads the participants too. [#6841](https://github.com/CourtHive/competition-factory/pull/6841)
+- Handle `PARTICIPANT_NOT_FOUND` from `assignDrawPosition`, `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments` for a participantId the tournament does not have, including a deleted one. 8.0.0 writes nothing where 7.x seated it. Add the participant to the tournament first. A storage layer that loads `getMutationFootprint` for `assignDrawPosition` with a `participantId` now loads the participants too. [#6841](https://github.com/CourtHive/competition-factory/pull/6841)
 
 <!-- part: records -->
 

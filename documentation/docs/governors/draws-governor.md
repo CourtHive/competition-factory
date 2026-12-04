@@ -208,11 +208,11 @@ does not fail or roll back. Assigning the participant to a **different** positio
 returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`; moving a placed participant
 requires clearing the source (or a swap) first.
 
-**A participant the tournament does not have, or has not entered, is refused.** A `participantId` that is not one of the
+**A participant the tournament does not have is refused.** A `participantId` that is not one of the
 tournament's participants, whether it was never added or was deleted, returns `PARTICIPANT_NOT_FOUND`, and nothing
-is written or announced. A tournament participant with no entry in the draw's event or in the draw returns
-`PARTICIPANT_ENTRY_NOT_FOUND`, also writing nothing; one entered in the event but not yet in the draw is placed and
-given a draw entry. The same holds for `alternateDrawPositionAssignment`,
+is written or announced. A tournament participant is placed whether or not it is entered: one entered in the event
+but not yet in the draw is also given a draw entry, and one entered in neither is placed with no entry added. The
+same holds for `alternateDrawPositionAssignment`,
 `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments`. A participant
 already seated in the structure (re-asserted at its own drawPosition, or moved by a swap) is not asked again.
 
