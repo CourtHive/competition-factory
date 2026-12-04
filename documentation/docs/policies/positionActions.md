@@ -91,7 +91,7 @@ The following actions can be controlled by this policy:
 | **REMOVE_SEED**  | `REMOVE_SEED`  | [`removeSeededParticipant`](../governors/draws-governor.md#removeseededparticipant) | Remove only the seeding; keep the participant in position   |
 | **SEED_CASCADE** | `SEED_CASCADE` | [`seedWithdrawalCascade`](../governors/draws-governor.md#seedwithdrawalcascade)     | Withdraw a seeded participant and cascade replacement seeds |
 
-`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure with no active draw positions and assigned seeds in a lower block. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
+`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure in which no matchUp has been played and a lower block has assigned seeds. It is not offered when the cascade would change a seat whose participant has a recorded exit. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
 
@@ -510,7 +510,9 @@ Position actions are automatically restricted based on position state:
 
 **Definition:** Positions where the participant has completed at least one match.
 
-A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So an alternate, lucky loser or qualifier cannot replace a participant with a recorded exit. To replace them, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So that seat loses what any active seat loses: BYE, REMOVE, WITHDRAW and SWAP are not offered there, an alternate, lucky loser or qualifier cannot replace the participant, and a seed withdrawal cascade that would change the seat is not offered. To do any of these, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+
+A recorded exit that is still waiting for its opponent makes only that seat active. It does not count as play in the structure: seeding actions (`SEED_VALUE`, `REMOVE_SEED`) and `SEED_CASCADE` stay available at the other seats until a matchUp is played.
 
 **Default Restrictions:**
 
@@ -527,7 +529,7 @@ A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result 
 **Override:** Use `activePositionOverrides` to enable specific actions even when position is active.
 
 ```js
-// Enable seeding even for active positions
+// Enable seeding even after play has begun in the structure
 activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 ```
 

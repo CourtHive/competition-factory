@@ -81,8 +81,11 @@ The `SEED_CASCADE` action appears in `positionActions` when:
 1. The draw position contains a **seeded participant**
 2. The structure is **MAIN stage, sequence 1** (not consolation or playoff)
 3. The structure is **not round robin**
-4. **No draw positions are active**, including matchUps in progress
+4. **No matchUp has been played**, including matchUps in progress
 5. At least one **lower seed block has assigned seeds**
+6. **No seat the cascade changes has a recorded exit**: neither the withdrawing seed's seat nor any seat a seed moves up from holds a participant with a `WALKOVER` or `DEFAULTED` recorded against them
+
+A recorded exit that is still waiting for its opponent does not count as play. It stops only a cascade that would change that participant's seat, because moving another seed onto the seat would hand them the exit. Elsewhere in the structure the cascade is offered as before.
 
 Consumers should display the returned `SEED_CASCADE` action separately from `REMOVE_SEED` and dispatch its supplied `method` and `payload`. If no lower block has replacements, the cascade action is omitted; the mutation itself can still withdraw a seed from the lowest populated block and return their vacated position without moving other seeds.
 
@@ -133,7 +136,7 @@ Per World Tennis (formerly the ITF), ATP and WTA regulations:
 - **Before order of play released**: Full cascade applies — seeds move into higher seed positions
 - **After order of play released**: No cascade — the vacancy is filled directly by an alternate or lucky loser using the standard `withdrawParticipantAtDrawPosition` action
 
-The `seedWithdrawalCascade` mutation enforces the pre-play constraint by checking that no matchUps have active draw positions.
+The `seedWithdrawalCascade` mutation enforces the pre-play constraint by checking that no matchUp has been played. It also refuses, with `ERR_ACTIVE_DRAW_POSITION` and nothing written, a cascade that would change a seat whose participant has a `WALKOVER` or `DEFAULTED` recorded against them; `context.drawPositions` names those seats. Clear the exit first.
 
 ## Governing Body References
 

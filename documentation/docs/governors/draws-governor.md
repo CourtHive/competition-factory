@@ -1442,7 +1442,7 @@ const { success, error, vacatedDrawPosition } = engine.seedWithdrawalCascade({
 });
 ```
 
-The method applies to MAIN stage sequence 1, non-round-robin structures with no active draw positions. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
+The method applies to MAIN stage sequence 1, non-round-robin structures in which no matchUp has been played. A cascade that would change a seat whose participant has a `WALKOVER` or `DEFAULTED` recorded against them, the withdrawing seed's own or one a seed moves up from, is refused with `ERR_ACTIVE_DRAW_POSITION` before anything is written; `context.drawPositions` names those seats. An exit elsewhere in the structure does not stop it. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
 
 The `SEED_CASCADE` position action exposes this operation when a lower seed block has assigned replacements. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for eligibility, examples, notices and follow-up placement.
 

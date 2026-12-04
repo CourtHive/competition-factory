@@ -1,13 +1,15 @@
 import { modifyPositionAssignmentsNotice, modifySeedAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { cascadeExitedSeats, getSeedCascadeChain } from '@Query/drawDefinition/seedCascadeChain';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { DRAW_POSITION_ACTIVE, INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { CONTAINER, MAIN } from '@Constants/drawDefinitionConstants';
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
@@ -56,9 +58,9 @@ export function seedWithdrawalCascade({
     return { error: INVALID_VALUES };
   }
 
-  // Verify no matchUps are active
+  // Verify play has not begun: an exit recorded against one participant does not stop the cascade elsewhere
   const profileResult = getStructureDrawPositionProfiles({ drawDefinition, structureId });
-  if (profileResult.activeDrawPositions?.length) {
+  if (profileResult.playedDrawPositions?.length) {
     return { error: INVALID_VALUES };
   }
 
@@ -82,51 +84,30 @@ export function seedWithdrawalCascade({
   const { validSeedBlocks } = getValidSeedBlocks({ drawDefinition, structure });
   if (!validSeedBlocks?.length) return { error: INVALID_VALUES };
 
-  // Build a flat list of seed blocks in order: [[1],[2],[3,4],[5,6,7,8],...]
-  // getValidSeedBlocks returns SeedBlock { seedNumbers: number[], drawPositions: number[] }
-  // Find which block the withdrawn seed belongs to
+  // one seed from each lower block moves up (`getSeedCascadeChain`)
   const withdrawnSeedNumber = withdrawnSeed.seedNumber;
-  const withdrawnBlockIndex = validSeedBlocks.findIndex((block) => block.seedNumbers.includes(withdrawnSeedNumber));
-  if (withdrawnBlockIndex < 0) return { error: INVALID_VALUES };
+  if (!validSeedBlocks.some((block) => block.seedNumbers.includes(withdrawnSeedNumber)))
+    return { error: INVALID_VALUES };
+  const cascadeChain = getSeedCascadeChain({
+    positionAssignments,
+    withdrawnSeedNumber,
+    seedAssignments,
+    validSeedBlocks,
+    drawPosition,
+  });
 
-  // Build the cascade chain: one replacement from each lower block
-  type CascadeStep = {
-    replacementParticipantId: string;
-    replacementSeedNumber: number;
-    targetSeedNumber: number;
-    sourceDrawPosition: number;
-    targetDrawPosition: number;
-  };
-
-  const cascadeChain: CascadeStep[] = [];
-  let currentTargetDrawPosition = drawPosition;
-  let currentTargetSeedNumber = withdrawnSeedNumber;
-
-  for (let blockIdx = withdrawnBlockIndex + 1; blockIdx < validSeedBlocks.length; blockIdx++) {
-    const lowerBlock = validSeedBlocks[blockIdx];
-
-    // Find assigned seeds in this lower block, sorted by seedNumber ascending
-    const blockSeeds = seedAssignments
-      .filter((s) => lowerBlock.seedNumbers.includes(s.seedNumber) && s.participantId)
-      .sort((a, b) => a.seedNumber - b.seedNumber);
-
-    if (!blockSeeds.length) break; // No more seeds to cascade
-
-    const replacement = blockSeeds[0];
-    const replacementPid = replacement.participantId as string; // guaranteed by filter above
-    const replacementPosition = positionAssignments.find((a) => a.participantId === replacementPid);
-    if (!replacementPosition) break;
-
-    cascadeChain.push({
-      replacementParticipantId: replacementPid,
-      replacementSeedNumber: replacement.seedNumber,
-      targetSeedNumber: currentTargetSeedNumber,
-      sourceDrawPosition: replacementPosition.drawPosition,
-      targetDrawPosition: currentTargetDrawPosition,
+  // a seat with an exit recorded against its participant keeps them: refused before any write
+  const exitedSeats = cascadeExitedSeats({
+    exitedDrawPositions: profileResult.exitedDrawPositions,
+    cascadeChain,
+    drawPosition,
+  });
+  if (exitedSeats.length) {
+    return decorateResult({
+      result: { error: DRAW_POSITION_ACTIVE },
+      context: { drawPositions: exitedSeats },
+      stack: 'seedWithdrawalCascade',
     });
-
-    currentTargetDrawPosition = replacementPosition.drawPosition;
-    currentTargetSeedNumber = replacement.seedNumber;
   }
 
   // Execute the cascade: move participantIds through positions and seed assignments
