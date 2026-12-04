@@ -23,6 +23,7 @@ import { getParticipants } from '@Query/participants/getParticipants';
 import { getValidAssignmentActions } from './participantAssignments';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { getValidSwapAction } from './getValidSwapAction';
+import { byeAtReservedSeat } from './byeAtReservedSeat';
 import { findStructure } from '@Acquire/findStructure';
 import {
   activePositionsCheck,
@@ -64,6 +65,7 @@ import {
   MODIFY_PAIR_ASSIGNMENT,
   REMOVE_SEED,
   REMOVE_SEED_METHOD,
+  SEED_CASCADE,
 } from '@Constants/positionActionConstants';
 
 type PositionActionsArgs = {
@@ -99,7 +101,7 @@ function addAssignmentActions({
   disablePlacementActions,
   positionAssignment,
   isByePosition,
-  byeBesideBye,
+  byeWithheld,
   getValidAssignmentActions,
   positionSourceStructureIds,
   unassignedParticipantIds,
@@ -131,7 +133,7 @@ function addAssignmentActions({
       appliedPolicies,
       drawDefinition,
       isByePosition,
-      byeBesideBye,
+      byeWithheld,
       drawPosition,
       structureId,
       event,
@@ -195,7 +197,7 @@ type RemoveAssignmentActionsArgs = {
   drawPosition: number;
   possiblyDisablingAction: boolean;
   isByePosition: boolean;
-  byeBesideBye: boolean;
+  byeWithheld: boolean;
 };
 
 function addRemoveAssignmentActions({
@@ -210,7 +212,7 @@ function addRemoveAssignmentActions({
   drawPosition,
   possiblyDisablingAction,
   isByePosition,
-  byeBesideBye,
+  byeWithheld,
 }: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
     validActions.push({
@@ -232,8 +234,8 @@ function addRemoveAssignmentActions({
     }
 
     // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered;
-    // nor is a BYE beside a BYE whose matchUp's winner crosses a WINNER link (`byeBesideByeAcrossWinnerLink`)
-    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached && !byeBesideBye;
+    // nor is a BYE beside a BYE across a WINNER link, or at a seat reserved for an arrival (`byeWithheld`)
+    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached && !byeWithheld;
     if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && byeAllowed) {
       validActions.push({
         type: ASSIGN_BYE,
@@ -774,7 +776,21 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   } = context;
 
   const validActions: PositionAction[] = [];
-  const byeBesideBye = byeBesideByeAcrossWinnerLink({ byeDrawPositions, drawDefinition, drawPosition, structure });
+  // a BYE is not offered beside a BYE across a WINNER link (`byeBesideByeAcrossWinnerLink`), nor at a seat a matchUp
+  // not yet decided still owes (`byeAtReservedSeat`): the writers refuse both (`byeBesideByeRefusal`,
+  // `reservedSeatRefusal`); both BYE offers need an inactive seat
+  const byeWithheld =
+    byeBesideByeAcrossWinnerLink({ byeDrawPositions, drawDefinition, drawPosition, structure }) ||
+    (!isActiveDrawPosition &&
+      !isByePosition &&
+      byeAtReservedSeat({
+        inContextDrawMatchUps: params.inContextDrawMatchUps,
+        matchUpsMap: params.matchUpsMap,
+        vacating: hasPositionAssigned,
+        drawDefinition,
+        drawPosition,
+        structureId,
+      }));
 
   addAssignmentActions({
     validActions,
@@ -784,7 +800,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     disablePlacementActions,
     positionAssignment,
     isByePosition,
-    byeBesideBye,
+    byeWithheld,
     getValidAssignmentActions,
     positionSourceStructureIds,
     unassignedParticipantIds,
@@ -832,7 +848,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       drawPosition,
       possiblyDisablingAction,
       isByePosition,
-      byeBesideBye,
+      byeWithheld,
     });
 
     if (!isLuckyDrawAdvancedPosition) {
@@ -854,8 +870,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     }
 
     // Seed withdrawal cascade: available when a seeded participant can be
-    // withdrawn and seeds from lower blocks can cascade up
-    if (!isLuckyDrawAdvancedPosition && !isByePosition) {
+    // withdrawn and seeds from lower blocks can cascade up, and the policy's enabledActions and disabledActions allow it
+    if (!isLuckyDrawAdvancedPosition && !isByePosition && isAvailableAction({ policyActions, action: SEED_CASCADE })) {
       const { validSeedCascadeAction } = getValidSeedCascadeAction({
         positionAssignments,
         playedDrawPositions,
