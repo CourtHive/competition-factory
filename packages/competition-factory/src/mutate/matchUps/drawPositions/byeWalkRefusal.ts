@@ -9,6 +9,7 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { drawPositionFilled } from './drawPositionFilled';
+import { loserByeSeat } from './assignDrawPositionBye';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -163,7 +164,12 @@ function advanceRefusal(walk: ByeWalk, matchUp: MatchUp, structureId: string): R
   )
     return placementRefusal(walk, {
       structureId: loserTargetLink.target.structureId,
-      drawPosition: loserTargetDrawPosition,
+      drawPosition: loserByeSeat({
+        structureId: loserTargetLink.target.structureId,
+        drawPosition: loserTargetDrawPosition,
+        drawDefinition: walk.drawDefinition,
+        matchUp: loserMatchUp,
+      }),
     });
   return {};
 }
@@ -205,5 +211,13 @@ function loserTargetRefusal(walk: ByeWalk, matchUp: MatchUp): ResultType {
   });
   if (!targetDrawPosition)
     return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
-  return placementRefusal(walk, { structureId: loserTargetLink.target.structureId, drawPosition: targetDrawPosition });
+  return placementRefusal(walk, {
+    structureId: loserTargetLink.target.structureId,
+    drawPosition: loserByeSeat({
+      structureId: loserTargetLink.target.structureId,
+      drawPosition: targetDrawPosition,
+      matchUp: loserMatchUp,
+      drawDefinition,
+    }),
+  });
 }

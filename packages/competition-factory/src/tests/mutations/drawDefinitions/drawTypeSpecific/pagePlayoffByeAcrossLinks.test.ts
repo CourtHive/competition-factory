@@ -1,4 +1,5 @@
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
+import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -277,5 +278,13 @@ describe('whoever crossed beside a BYE comes back when somebody else takes their
       }),
       expected: () => ({ final: ['-', '-'], q2: ['-', sides('Eliminator')[0]] }),
     });
+  });
+
+  it('the walk check before a BYE is placed reads the same open Qualifier 2 seat as the writer', () => {
+    const fresh = freshDraw(324);
+    for (const step of [removal(2), scoreEliminator(2)]) expect(step(fresh).success).toBe(true);
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const { refusal } = byeWalkRefusal({ drawDefinition, structureId: fresh.q1, drawPosition: 2 });
+    expect(refusal).toBeUndefined();
   });
 });
