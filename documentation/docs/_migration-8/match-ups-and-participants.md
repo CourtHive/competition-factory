@@ -50,3 +50,8 @@
 - Fill `newParticipantId`, not `participantId`, in the `REPLACE_PARTICIPANT` payload that `matchUpActions` offers for a TEAM line. [#6847](https://github.com/CourtHive/competition-factory/pull/6847)
 - Expect `matchUpActions` not to offer `REMOVE_PARTICIPANT` on a TEAM line decided by a winner given without a score, unless the side has substituted; `removeTieMatchUpParticipantId` refuses it with `EXISTING_OUTCOME`. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
 - Expect a TEAM dual side to lose its `lineUp` when the team's drawPosition is released from that dual, so its lines no longer name the team's players. [#6862](https://github.com/CourtHive/competition-factory/pull/6862)
+
+### TEAM line schedule conflicts
+
+- Expect `getParticipants` to list a TEAM line scheduled on its own, with its own `scheduledDate` or `scheduledTime`, at that time only in a player's `scheduleItems`, and `scheduleAnalysis` to stop reporting conflicts for it at its dual's time. A line with neither still stands at its dual's date and time. [#6867](https://github.com/CourtHive/competition-factory/pull/6867)
+- Expect `scheduleAnalysis` to read whether a walked-over or defaulted TEAM line was played from the line's own score, not its dual's, so such a line with no score is passed over as any other unplayed exit is. [#6867](https://github.com/CourtHive/competition-factory/pull/6867)
