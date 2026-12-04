@@ -35,7 +35,7 @@ For each matchUp, the first found:
 3. the `ratingsPolicy` of the matchUp's `competitionFormat` (its structure's, then its drawDefinition's, then its event's): a policy inline, such as the catalogue package's `ratingsPresets.TEMPLATE_RATINGS_ELO_538_NHL`;
 4. `POLICY_RATINGS_DEFAULT`.
 
-An inline policy without `expectation`, `k` and `actual` refuses the run with `INVALID_VALUES` before anything is written. So does a preset name: the factory holds no ratings presets, so a string selects nothing. `info` names it and `context` carries it as `ratingsPolicy`, with the `matchUpId`.
+A policy without `expectation`, `k` and `actual` refuses the run with `INVALID_VALUES` before anything is written, wherever it comes from: passed as `ratingsPolicy`, attached, or in a `competitionFormat`. So does a preset name: the factory holds no ratings presets, so a string selects nothing. `info` names the source. For a `competitionFormat` policy, `context` carries it as `ratingsPolicy`, with the `matchUpId`.
 
 A record that 7.x stored with a preset's full policy (and the name beside it as `ratingsPolicyName`, a label) rates as it did. A record stored with only a name is read unchanged; to rate it, attach the policy object (`modifyEvent` with the `competitionFormat`) or pass `ratingsPolicy` to `generateDynamicRatings` (see [Migration to 8.0.0](../migration-8.0.0.md#named-catalogue-inputs)).
 

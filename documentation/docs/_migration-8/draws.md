@@ -51,6 +51,7 @@
 ### Seats a pending result still owes
 
 - Delay hand placement on a reserved seat until the feeders in `context.reservedFor` are decided or their links are disabled. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- Expect `setPositionAssignments` to refuse, as the direct path does, a BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (such as a `DOUBLE_ELIMINATION` Backdraw final's seat for the Main final's loser), and a participant still playing in a linked structure, with `CONTRADICTORY_POSITION_ACTION`, writing nothing and sending no notices; `context.reservedFor` names the matchUps that owe the seat (`LOSER_DUE`, `WINNER_DUE`) or that the participant is still due in (`PARTICIPANT_DUE`). 7.x accepted them, and the result owed to the seat, or the participant's next result, could then not be entered. A fresh draw's positioning computed apart places nothing on such a seat and is accepted. With `provisionalPositioning`, `setPositionAssignments` and `assignDrawPosition` alike skip only the participant-still-due question, so a provisional playoff positioning of round robin finishers whose group is still playing is accepted; pass `provisionalPositioning: true` to `assignDrawPosition` for such a placement. [#6899](https://github.com/CourtHive/competition-factory/pull/6899)
 - Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 - Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
@@ -67,6 +68,10 @@
 ### The ad hoc roster
 
 - Read an `AD_HOC` structure's `positionAssignments` (SWISS and league draws included) as its [roster](/docs/concepts/draw-types/ad-hoc#the-roster). A score, change or clear no longer rebuilds it from the matchUps; it only updates each entry's `tally`. Only generation, draw entries, qualifier placement and side assignment add or remove entries. Every entrant is listed and tallied, at 0–0 until they play. Expect `generateDrawDefinition` with `drawType: SWISS` to list one entry per entered participant, with no `drawPosition` and no `drawSize` numbered seats. A seat reserved for a qualifier is `{ qualifier: true }` until the qualifier is placed. An ad hoc qualifying structure attached with `attachQualifyingStructure` lists the qualifying stage's entrants. Records stored before 8.0.0 (an empty list, a list rebuilt by a score, or SWISS numbered seats) are read as they are. The first score or clear on the structure, or any other roster write, brings the list into this shape once, listing and tallying every entrant. [#6885](https://github.com/CourtHive/competition-factory/pull/6885)
+
+### TEAM duals decided by walkover
+
+- Expect a TEAM dual decided by `WALKOVER` in a round robin or ad hoc (league) draw to be tallied as a [walkover](/docs/policies/roundRobinTallyPolicy): a win, a loss and a walkover, with none of its lines' sets, games or `tieMatchUpsWon`/`tieMatchUpsLost`, even where lines were scored before the walkover. `excludeMatchUpStatuses` containing `WALKOVER` excludes it. A line scored, changed or cleared under a dual that keeps its own decision now tallies the group or roster again. A stored tally that counted a walkover dual's lines changes on the next re-tally of its structure. [#6905](https://github.com/CourtHive/competition-factory/pull/6905)
 
 <!-- part: records -->
 

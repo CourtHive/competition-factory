@@ -22,7 +22,7 @@ describe('getContextContent', () => {
     expect(result).toEqual({ policies: {} });
   });
 
-  it('returns competitive bands policy when withCompetitiveness is true', () => {
+  it('carries no attached or default bands policy when withCompetitiveness is true', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 
     const result = getContextContent({
@@ -30,7 +30,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('uses policyDefinitions when provided', () => {
@@ -51,7 +52,7 @@ describe('getContextContent', () => {
     expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toEqual(customPolicy[POLICY_TYPE_COMPETITIVE_BANDS]);
   });
 
-  it('falls back to tournament policy when policyDefinitions not provided', () => {
+  it('does not resolve the tournament policy when policyDefinitions are not provided', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 
     const result = getContextContent({
@@ -59,8 +60,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    // Should get some policy (either from tournament or default)
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('handles drawDefinition parameter', () => {
@@ -74,7 +75,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('handles event parameter', () => {
@@ -88,7 +90,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('handles all parameters together', () => {
@@ -103,7 +106,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('handles missing tournamentRecord', () => {
@@ -111,8 +115,8 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    // Should still return default policy
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
   it('handles null contextProfile', () => {
@@ -152,7 +156,7 @@ describe('getContextContent', () => {
     expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 
-  it('uses default policy when no policies found', () => {
+  it('does not add the default policy when no policies are passed', () => {
     // Create tournament with no policies
     const { tournamentRecord }: any = mocksEngine.generateTournamentRecord();
     delete tournamentRecord.policyDefinitions;
@@ -162,7 +166,7 @@ describe('getContextContent', () => {
       contextProfile: { withCompetitiveness: true },
     });
 
-    // Should fall back to default competitive bands policy
-    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeDefined();
+    // attached policies and the default resolve per matchUp, where it sits, not here
+    expect(result.policies[POLICY_TYPE_COMPETITIVE_BANDS]).toBeUndefined();
   });
 });

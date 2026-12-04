@@ -599,7 +599,7 @@ export interface CountingBucket {
    * Which components of an award to sum for this bucket.
    * See {@link PointComponent} for the vocabulary and for why `'points'`
    * must not be mixed with the granular components.
-   * If omitted, defaults to `['points', 'qualityWinPoints']`.
+   * If omitted, defaults to `['points', 'qualityWinPoints', 'linePoints']`.
    */
   pointComponents?: PointComponent[];
 
@@ -657,12 +657,13 @@ export interface MandatoryRule {
 /**
  * A summable component of an award.
  *
- * `'points'` is the award's own pre-summed total rather than a fifth granular
+ * `'points'` is the award's own pre-summed total rather than a sixth granular
  * component, and it is a legitimate bucket component: `generateRankingList`
- * and `getParticipantPoints` both default to `['points', 'qualityWinPoints']`
- * when a policy declares none. That pairing does not double-count — a
- * quality-win bonus is emitted as its OWN award carrying `qualityWinPoints`
- * and no `points`, so the two names address disjoint award populations.
+ * and `getParticipantPoints` both default to
+ * `['points', 'qualityWinPoints', 'linePoints']` when a policy declares none.
+ * `points` never includes the quality-win bonus or a team line award: each is
+ * carried by its own value (`qualityWinPoints`, `linePoints`), so all three are
+ * summed.
  *
  * Do not, however, mix `'points'` with the granular components in one bucket:
  * there it would count the same award's total twice.
@@ -672,8 +673,9 @@ export type PointComponent =
 
 export type DoublesAttribution = 'fullToEach' | 'splitEven' | 'teamOnly';
 
+/** A criterion outside this union is refused by `generateRankingList` with INVALID_VALUES. */
 export type TiebreakCriterion =
-  'headToHead' | 'mostWins' | 'highestSingleResult' | 'mostCountingResults' | 'rating' | LevelPointsCountback;
+  'headToHead' | 'mostWins' | 'highestSingleResult' | 'mostCountingResults' | LevelPointsCountback;
 
 /**
  * A countback by level: tied entries are separated by the points of their counting results at each level in turn,
