@@ -15,6 +15,7 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
   INVALID_DRAW_POSITION_FOR_SEEDING,
   INVALID_DRAW_POSITION,
+  PARTICIPANT_ENTRY_NOT_FOUND,
   MISSING_PARTICIPANT_ID,
   PARTICIPANT_NOT_FOUND,
   STRUCTURE_NOT_FOUND,
@@ -94,6 +95,20 @@ export function drawPositionAssignmentRefusal({
     !findTournamentParticipant({ tournamentRecord, participantId }).participant
   )
     return decorateResult({ result: { error: PARTICIPANT_NOT_FOUND }, context: { participantId }, stack });
+
+  // ...and entered in the event or the draw: a tournament participant with no entry is refused rather than seated
+  // with no entry to account for them
+  const hasEntry = (entries?: { participantId?: string }[]) =>
+    entries?.some((entry) => entry.participantId === participantId);
+  const entryLists = [event?.entries, drawDefinition.entries].filter(Boolean);
+  if (
+    participantId &&
+    tournamentRecord &&
+    !seatedHere &&
+    entryLists.length &&
+    !entryLists.some((entries) => hasEntry(entries))
+  )
+    return decorateResult({ result: { error: PARTICIPANT_ENTRY_NOT_FOUND }, context: { participantId }, stack });
 
   const { seedAssignments } = getStructureSeedAssignments({
     structure: seatStructure,

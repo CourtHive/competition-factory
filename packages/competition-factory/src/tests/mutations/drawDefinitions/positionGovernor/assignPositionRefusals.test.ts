@@ -4,18 +4,21 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants and types
-import { INVALID_DRAW_POSITION, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { PAGE_PLAYOFF, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { topicConstants } from '@Constants/topicConstants';
+import {
+  PARTICIPANT_ENTRY_NOT_FOUND,
+  INVALID_DRAW_POSITION,
+  PARTICIPANT_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 
 /**
  * A position writer that refuses writes nothing and announces nothing. Found by randomized testing:
  * - a round robin GROUP's structureId reached the elimination path, which wrote the seat and then refused
  *   (ERR_NOT_FOUND_STRUCTURE) with the write left in the record;
- * - a participantId the tournament does not have (never added, or deleted) was written into a seat, with notices.
- * A tournament participant with no entry in the event or the draw is still placed, as in 7.x: whether to refuse it is
- * an open contract decision, pinned below so that any change to it is explicit.
+ * - a participantId the tournament does not have (never added, or deleted) was written into a seat, with notices;
+ *   so was a tournament participant with no entry in the event or the draw.
  */
 
 const UNKNOWN = 'no-such-participant';
@@ -153,13 +156,14 @@ const targets: Target[] = [
   ['ROUND_ROBIN group', roundRobin, ({ structureId }) => structureId],
 ];
 
-// each participant the tournament does not have, and the refusal
+// each participant who may not be seated, and the refusal
 const absent: [string, (drawn: Drawn) => string, { code: string }][] = [
   ['unknown', () => UNKNOWN, PARTICIPANT_NOT_FOUND],
   ['deleted', ({ deletedId }) => deletedId, PARTICIPANT_NOT_FOUND],
+  ['unentered', ({ unenteredId }) => unenteredId, PARTICIPANT_ENTRY_NOT_FOUND],
 ];
 
-describe('a participant the tournament does not have is refused, writing nothing', () => {
+describe('a participant the tournament does not have, or has not entered, is refused, writing nothing', () => {
   const rows = writers.flatMap(([writer, write]) =>
     targets.flatMap(([target, draw, structureIdOf]) =>
       absent.map(([kind, participantOf, error]) => ({
@@ -194,23 +198,6 @@ describe('a participant the tournament does not have is refused, writing nothing
       }),
     );
     expectRefused(observed, PARTICIPANT_NOT_FOUND);
-  });
-});
-
-describe('a tournament participant with no entry in the event or the draw is placed, as in 7.x', () => {
-  const rows = writers.flatMap(([writer, write]) =>
-    targets.map(([target, draw, structureIdOf]) => ({ writer, write, target, draw, structureIdOf })),
-  );
-  it.each(rows)('$writer: unentered participant, $target', ({ write, draw, structureIdOf }) => {
-    const drawn = draw();
-    const result = write(drawn, structureIdOf(drawn), drawn.unenteredId);
-    expect(result.success).toEqual(true);
-    const { drawDefinition }: any = tournamentEngine.getEvent({ drawId: drawn.drawId });
-    const seats = [...drawDefinition.structures, ...(drawDefinition.structures[0].structures ?? [])].flatMap(
-      ({ positionAssignments }) => positionAssignments ?? [],
-    );
-    const seat = seats.find(({ participantId }) => participantId === drawn.unenteredId);
-    expect(seat?.drawPosition).toEqual(drawn.drawPosition);
   });
 });
 
