@@ -39,6 +39,10 @@ Removes a tournamentRecord from shared state.
 removeTournamentRecord(tournamentId);
 ```
 
+The active tournament id always names a loaded record. When one record remains it becomes active. When two or more
+remain and the removed record was active, no tournament is active until `setTournamentId` names one. `setState`
+clears the active id, and a single loaded record becomes active.
+
 ---
 
 ## setState

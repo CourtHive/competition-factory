@@ -13,6 +13,7 @@ import {
   INVALID_DATE,
   INVALID_DATE_AVAILABILITY,
   INVALID_TIME,
+  INVALID_VALUES,
   MISSING_COURT_ID,
 } from '@Constants/errorConditionConstants';
 
@@ -195,8 +196,9 @@ it('can add events, venues, and modify court availbility', () => {
     ],
     courtId,
   });
-  expect(result.success).toEqual(true);
-  expect(result.totalMergeCount).toEqual(0);
+  // two windows that stay apart leave the date with more than one window, which is refused
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.context).toEqual({ date: d220202 });
 
   result = tournamentEngine.modifyCourtAvailability({
     dateAvailability: [
@@ -438,7 +440,7 @@ it('merges overlapping availability where only the second entry has bookings', (
   expect(court.dateAvailability[0].bookings).toBeDefined();
 });
 
-it('does not merge non-overlapping availability and preserves bookings on each', () => {
+it('refuses non-overlapping availability on one date instead of storing two windows', () => {
   mocksEngine.generateTournamentRecord({
     venueProfiles: [{ courtsCount: 1 }],
     setState: true,
@@ -463,13 +465,13 @@ it('does not merge non-overlapping availability and preserves bookings on each',
     ],
     courtId,
   });
-  expect(result.success).toEqual(true);
-  expect(result.totalMergeCount).toEqual(0);
+  // windows that stay apart are not merged: the date would hold two windows, so the availability is refused
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.context).toEqual({ date: d210102 });
 
   const updatedCourts = tournamentEngine.getCourts().courts;
   const court = updatedCourts.find((c) => c.courtId === courtId);
-  expect(court.dateAvailability.length).toEqual(2);
-  expect(court.dateAvailability[0].bookings.length).toEqual(1);
+  expect(court.dateAvailability.some((availability) => availability.date === d210102)).toEqual(false);
 });
 
 it('handles merging when overlapping entries have no bookings', () => {
