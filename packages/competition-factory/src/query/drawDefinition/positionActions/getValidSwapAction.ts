@@ -10,6 +10,7 @@ import { overlap } from '@Tools/arrays';
 import { SWAP_PARTICIPANTS, SWAP_PARTICIPANT_METHOD } from '@Constants/positionActionConstants';
 import { DrawDefinition, Event, PositionAssignment, Structure } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import { DRAW } from '@Constants/drawDefinitionConstants';
 
 type GetValidSwapActionArgs = {
   tournamentParticipants?: HydratedParticipant[];
@@ -177,9 +178,10 @@ function activeSeatSwap({
 /**
  * Whether the writer would refuse a swap of `drawPosition` with a given seat because the swap contradicts the draw's
  * results: the same predicate `swapDrawPositionAssignments` asks before it writes (`swapRefusal`), so an offered swap
- * submitted unchanged is not refused with CONTRADICTORY_POSITION_ACTION. Every such refusal starts from a result in the
- * structure, so a structure with none answers without hydrating the draw. Found by randomized testing: a BYE offered
- * in a swap after the opponent it advanced was defaulted in the next round.
+ * submitted unchanged is not refused with CONTRADICTORY_POSITION_ACTION. Such a refusal starts from a result in the
+ * structure, or from a placement across a link out of it (a qualifier a BYE sent into the main draw), so a structure
+ * with neither answers without hydrating the draw. Found by randomized testing: a BYE offered in a swap after the
+ * opponent it advanced was defaulted in the next round, and a swap offered that moved a qualifier placed past a BYE.
  */
 function contradictingSwap({
   drawDefinition,
@@ -192,7 +194,11 @@ function contradictingSwap({
   drawPosition: number;
   structure: Structure;
 }): (target: number) => boolean {
-  if (!matchUps.some(hasResult)) return () => false;
+  // a qualifying structure places into the main draw (a DRAW-fed link), a BYE's winner included
+  const placesAcross = drawDefinition.links?.some(
+    (link) => link?.source?.structureId === structure.structureId && link.target?.feedProfile === DRAW,
+  );
+  if (!placesAcross && !matchUps.some(hasResult)) return () => false;
   const inContextDrawMatchUps = getAllDrawMatchUps({ drawDefinition, inContext: true }).matchUps ?? [];
   return (target: number) =>
     !!swapRefusal({ drawPositions: [drawPosition, target], inContextDrawMatchUps, drawDefinition, structure });

@@ -8,8 +8,8 @@ import { MAIN, PLAY_OFF, QUALIFYING, VOLUNTARY_CONSOLATION } from '@Constants/dr
 import { ErrorType, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_VOLUNTARY_CONSOLATION } from '@Constants/policyConstants';
 import { UNGROUPED, WITHDRAWN } from '@Constants/entryStatusConstants';
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import { HydratedParticipant, HydratedSide } from '@Types/hydrated';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -93,15 +93,14 @@ export function getEligibleVoluntaryConsolationParticipants({
     event,
   });
 
-  const { participantMatchUps, losingParticipants, matchUpParticipants, participantWins } = buildParticipantMatchUpData(
-    {
+  const { participantMatchUps, participantPlayed, losingParticipants, matchUpParticipants, participantWins } =
+    buildParticipantMatchUpData({
       excludedMatchUpStatuses: resolvedPolicy.excludedMatchUpStatuses,
       finishingRoundLimit: resolvedPolicy.finishingRoundLimit,
       roundNumberLimit: resolvedPolicy.roundNumberLimit,
       requirePlay: resolvedPolicy.requirePlay,
       matchUps,
-    },
-  );
+    });
 
   const losingParticipantIds = Object.keys(losingParticipants);
 
@@ -125,6 +124,7 @@ export function getEligibleVoluntaryConsolationParticipants({
         voluntaryConsolationEntryIds,
         losingParticipantIdSet,
         participantMatchUps,
+        participantPlayed,
         participantWins,
         resolvedPolicy,
         participant,
@@ -146,13 +146,23 @@ function isParticipantEligible({
   voluntaryConsolationEntryIds,
   losingParticipantIdSet,
   participantMatchUps,
+  participantPlayed,
   participantWins,
   resolvedPolicy,
   participant,
+}: {
+  voluntaryConsolationEntryIds: Set<string>;
+  losingParticipantIdSet: Set<string>;
+  participantMatchUps: Record<string, number>;
+  participantPlayed: Record<string, number>;
+  participantWins: Record<string, number>;
+  resolvedPolicy: ReturnType<typeof resolvePolicy>;
+  participant: Participant | HydratedParticipant;
 }) {
   const pid = participant.participantId;
   const lossOk = resolvedPolicy.requireLoss ? losingParticipantIdSet.has(pid) : true;
-  const playOk = resolvedPolicy.requirePlay ? (participantMatchUps[pid] || 0) >= 0 : true;
+  // requirePlay: at least one matchUp actually played; a walkover is not play, nor is a matchUp whose status is excluded
+  const playOk = resolvedPolicy.requirePlay ? (participantPlayed[pid] || 0) > 0 : true;
   // winsLimit 0 means "no wins" (an unset limit is no limit): the TypeScript conversion's `!winsLimit` made 0 unlimited
   const winsLimited = typeof resolvedPolicy.winsLimit === 'number' && !Number.isNaN(resolvedPolicy.winsLimit);
   const winsOk = winsLimited ? (participantWins[pid] || 0) <= resolvedPolicy.winsLimit : true;
@@ -238,37 +248,32 @@ function buildParticipantMatchUpData({
   matchUps,
 }) {
   const participantMatchUps = {};
+  const participantPlayed: Record<string, number> = {};
   const losingParticipants = {};
   const matchUpParticipants = {};
   const participantWins = {};
 
-  const excludedSet = new Set(excludedMatchUpStatuses);
+  const excludedSet = new Set<string>(excludedMatchUpStatuses);
 
   for (const matchUp of matchUps) {
-    if (!isMatchUpRelevant({ matchUp, requirePlay, finishingRoundLimit, roundNumberLimit })) continue;
+    if (!isMatchUpRelevant({ matchUp, finishingRoundLimit, roundNumberLimit })) continue;
 
     processMatchUpSides({
       matchUp,
       requirePlay,
       excludedSet,
       participantMatchUps,
+      participantPlayed,
       losingParticipants,
       matchUpParticipants,
       participantWins,
     });
   }
 
-  return { participantMatchUps, losingParticipants, matchUpParticipants, participantWins };
+  return { participantMatchUps, participantPlayed, losingParticipants, matchUpParticipants, participantWins };
 }
 
-function isMatchUpRelevant({ matchUp, requirePlay, finishingRoundLimit, roundNumberLimit }) {
-  if (
-    requirePlay &&
-    matchUp.winningSide &&
-    ![1, 2].includes(matchUp.winningSide) &&
-    matchUp.matchUpStatus !== DOUBLE_WALKOVER
-  )
-    return false;
+function isMatchUpRelevant({ matchUp, finishingRoundLimit, roundNumberLimit }) {
   // Both limits bound the considered rounds to the early part of the draw, from opposite ends. finishingRound counts
   // back from the final (final = 1), so finishingRoundLimit 3 considers the QF and earlier ("doesn't consider past QF");
   // roundNumberLimit 2 considers rounds 1 and 2. Up to 7.42.0 the first comparison was inverted and the second read
@@ -283,10 +288,27 @@ function processMatchUpSides({
   requirePlay,
   excludedSet,
   participantMatchUps,
+  participantPlayed,
   losingParticipants,
   matchUpParticipants,
   participantWins,
+}: {
+  matchUp: HydratedMatchUp;
+  requirePlay?: boolean;
+  excludedSet: Set<string>;
+  participantMatchUps: Record<string, number>;
+  participantPlayed: Record<string, number>;
+  losingParticipants: Record<string, HydratedParticipant>;
+  matchUpParticipants: Record<string, HydratedParticipant>;
+  participantWins: Record<string, number>;
 }) {
+  const status = matchUp.matchUpStatus;
+  const counted = !!status && !excludedSet.has(status);
+  const played = counted && status !== WALKOVER && status !== DOUBLE_WALKOVER;
+  const countPlay = (participantId: string) => {
+    if (played) participantPlayed[participantId] = (participantPlayed[participantId] || 0) + 1;
+  };
+
   const losingSide = matchUp.sides?.find(
     ({ sideNumber }) => matchUp.winningSide && sideNumber === 3 - matchUp.winningSide,
   ) as HydratedSide;
@@ -295,11 +317,12 @@ function processMatchUpSides({
   ) as HydratedSide;
 
   matchUp.sides?.forEach((side: HydratedSide) => {
-    const participantId = side?.participant?.participantId;
-    if (participantId) {
-      matchUpParticipants[participantId] = side.participant;
+    const participant = side?.participant;
+    const participantId = participant?.participantId;
+    if (participant && participantId) {
+      matchUpParticipants[participantId] = participant;
       if (matchUp.matchUpStatus === DOUBLE_WALKOVER && !requirePlay) {
-        losingParticipants[participantId] = side.participant;
+        losingParticipants[participantId] = participant;
         if (!participantMatchUps[participantId]) participantMatchUps[participantId] = 0;
         if (!matchUp.matchUpStatus || !excludedSet.has(matchUp.matchUpStatus)) participantMatchUps[participantId] += 1;
       }
@@ -310,7 +333,8 @@ function processMatchUpSides({
     const participantId = losingSide.participant.participantId;
     losingParticipants[participantId] = losingSide.participant;
     if (!participantMatchUps[participantId]) participantMatchUps[participantId] = 0;
-    if (matchUp.matchUpStatus && !excludedSet.has(matchUp.matchUpStatus)) participantMatchUps[participantId] += 1;
+    if (counted) participantMatchUps[participantId] += 1;
+    countPlay(participantId);
   }
 
   if (winningSide?.participant) {
@@ -318,7 +342,8 @@ function processMatchUpSides({
     if (!participantWins[participantId]) participantWins[participantId] = 0;
     participantWins[participantId] += 1;
     if (!participantMatchUps[participantId]) participantMatchUps[participantId] = 0;
-    if (matchUp.matchUpStatus && !excludedSet.has(matchUp.matchUpStatus)) participantMatchUps[participantId] += 1;
+    if (counted) participantMatchUps[participantId] += 1;
+    countPlay(participantId);
   }
 }
 

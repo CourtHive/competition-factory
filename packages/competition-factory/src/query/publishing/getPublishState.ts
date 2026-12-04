@@ -319,7 +319,7 @@ function getPubStatus({ event, status }: { event: Event; status: string }): Even
 
   const publishedSeeding = {
     published: undefined, // seeding can be present for all entries in an event when no flights have been defined
-    seedingScaleNames: [],
+    seedingScaleNames: {},
     drawIds: [], // seeding can be specific to drawIds
   };
 

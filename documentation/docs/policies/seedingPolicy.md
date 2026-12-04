@@ -326,8 +326,12 @@ Controls whether seed positioning uses deterministic (non-random) placement with
 **Notes:**
 
 - When `false` (default): Seeds randomized within their block
-- When `true`: Seeds placed deterministically
+- When `true`: Seeds placed deterministically, in elimination, qualifying and round robin structures alike. Within a
+  seed block the lowest seed value takes the block's lowest draw position, and a tied seed value is broken by seed
+  number: in a 32 draw seeds 3 and 4 take positions 9 and 24, and seeds 5-8 take 5, 13, 20 and 28 (8, 16, 17 and 25
+  with `CLUSTER`)
 - Does not affect which positions are valid for seeds, only their assignment order
+- Until 8.0.0 elimination structures ignored `nonRandom` and shuffled seeds within their blocks
 
 ---
 
@@ -548,19 +552,19 @@ Automatically adjusts seeds count based on the minimum draw size that accommodat
 **Type:** `boolean` (optional)  
 **Default:** `false`
 
-Controls whether BYEs in container structures (Round Robin with Playoff) respect seed positions.
+Controls whether BYEs in round robin groups (container structures: ROUND_ROBIN and the groups of
+ROUND_ROBIN_WITH_PLAYOFF) go to seeds in seed order. It has no effect on elimination structures, whose BYEs always go
+to the seeds' opponents' positions in seed order.
 
 **When `true`:**
 
-- BYEs are placed randomly or by other criteria
-- Seed positions do not influence BYE placement
+- BYEs in round robin groups are not allocated in seed order
 - Used in POLICY_SEEDING_BYES
 
 **When `false` (default):**
 
-- BYEs are placed to avoid seeded positions where possible
-- Protects seeds from BYE positions
-- Standard behavior for most tournaments
+- BYEs go to seeds in seed order: seed 1's group (or opponent position) takes the first BYE, seed 2's the next
+- A BYE never takes a seed's own position
 
 **Examples:**
 
@@ -1509,7 +1513,6 @@ Engine randomly distributes duplicate seeds within their appropriate blocks.
 **Large Draws:**
 
 - 256+ draws with 64 seeds: complex calculations
-- Recommendation: Use `nonRandom: false` (default) for faster generation
 
 **Many Participants:**
 

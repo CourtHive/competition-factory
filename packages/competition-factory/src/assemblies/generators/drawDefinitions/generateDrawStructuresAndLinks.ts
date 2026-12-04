@@ -83,8 +83,6 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return decorateResult({ result: storedRefusal, stack: 'generateDrawStructuresAndLinks' });
-  const drawSize = ensureInt(params.drawSize);
-
   const drawTypeCoercion =
     params.drawTypeCoercion ?? getDrawTypeCoercion({ appliedPolicies, drawType: params.drawType });
 
@@ -94,10 +92,12 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     drawType: params.drawType,
     enforceMinimumDrawSize,
     drawTypeCoercion,
-    drawSize,
+    drawSize: ensureInt(params.drawSize),
   });
   if (coercedDrawType.error) return coercedDrawType;
   const drawType = coercedDrawType.drawType;
+  // a draw coerced to SINGLE_ELIMINATION has its drawSize rounded up to a power of 2
+  const drawSize = coercedDrawType.drawSize ?? ensureInt(params.drawSize);
 
   const structures: Structure[] = [],
     links: DrawLink[] = [];
