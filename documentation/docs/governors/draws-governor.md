@@ -196,10 +196,19 @@ engine.assignDrawPosition({
   drawPosition,
   structureId,
   qualifier, // optional boolean, if assigning a space for a qualifier
+  provisionalPositioning, // optional boolean, placing a participant whose structure is still playing
   drawId,
   bye, // optional boolean, if assigning a bye
 });
 ```
+
+**A seat still owed, or a participant still due, is refused.** A BYE or a participant on a seat that a matchUp not
+yet decided still owes its loser or winner, and a participant still playing in a structure linked with this one, are
+refused with `CONTRADICTORY_POSITION_ACTION`, writing nothing; `context.reservedFor` names the matchUps that owe the
+seat (`LOSER_DUE`, `WINNER_DUE`) or that the participant is still due in (`PARTICIPANT_DUE`). With
+`provisionalPositioning`, which places round robin finishers whose group is still playing (as
+`automatedPlayoffPositioning({ provisionalPositioning: true })` positions them), only the question of a participant
+still due is not asked. `setPositionAssignments` refuses the same placements the same way.
 
 **Idempotent for the same position.** Re-asserting a participant at the `drawPosition` it
 already occupies is a no-op success — not an error — so a bulk re-sync or retry that
@@ -1514,7 +1523,13 @@ reported success with no qualifier in the structure.
 A BYE in the submitted assignments advances its opponent as `assignDrawPositionBye` does. Where the BYE's matchUp sends
 its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
 reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
-assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. The call is
+assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. So is a
+BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (a `DOUBLE_ELIMINATION`
+Backdraw final's seat for the Main final's loser, a consolation seat fed by a pending result), as `assignDrawPositionBye`
+and `assignDrawPosition` refuse it, and a participant still playing in a linked structure, as `assignDrawPosition`
+refuses them (unless `provisionalPositioning` is set, as for `assignDrawPosition`): `context.reservedFor`
+names the matchUps that owe the seat or that the participant is still due in. A
+positioning computed apart for a fresh draw places nothing on such a seat and is accepted. The call is
 all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
 are sent.
 

@@ -86,31 +86,34 @@ const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
 **Example Score Classifications:**
 
+The spread is the games the match loser won as a percentage of the games the winner won, over the whole match:
+`round(loserGames / winnerGames × 100)`. A tiebreak inside a games set is already counted in its 7-6. A set decided by
+a tiebreak alone (a match tiebreak such as `[10-8]`) has no games, so it counts as one game to the side that won it.
+
 ```js
-// Set score: 6-0 (opponent won 0 of 6 games = 0%)
-// Spread: 0% → DECISIVE
-
-// Set score: 6-1 (opponent won 1 of 7 games = 14%)
-// Spread: 14% → DECISIVE
-
-// Set score: 6-2 (opponent won 2 of 8 games = 25%)
-// Spread: 25% → ROUTINE
-
-// Set score: 6-4 (opponent won 4 of 10 games = 40%)
-// Spread: 40% → ROUTINE
-
-// Set score: 7-5 (opponent won 5 of 12 games = 42%)
-// Spread: 42% → ROUTINE
-
-// Set score: 7-6 (opponent won 6 of 13 games = 46%)
-// Spread: 46% → ROUTINE
-
-// Set score: 7-6(8) (tiebreak 10-8, total games won: 6.5/13.5 = 48%)
-// Spread: 48% → ROUTINE
-
-// Match that goes to 3rd set tiebreak
-// Spread: >50% → COMPETITIVE
+// 6-0 6-0: 0 of 12 → spread 0 → DECISIVE
+// 6-1 6-1: 2 of 12 → spread 17 → DECISIVE
+// 6-2 6-2: 4 of 12 → spread 33 → ROUTINE
+// 6-3 6-3: 6 of 12 → spread 50 → ROUTINE
+// 6-4 6-4: 8 of 12 → spread 67 → COMPETITIVE
+// 7-6(5) 6-1: 7 of 13 → spread 54 → COMPETITIVE (the tiebreak game is the 7th game of the first set)
+// 6-3 3-6 [10-8]: the winner's 9 games + 1 for the match tiebreak, the loser's 9 → 9 of 10 → spread 90 → COMPETITIVE
 ```
+
+### Where the bands come from
+
+Every path resolves the bands the same way, for each matchUp where it sits:
+
+1. `profileBands` passed to the call (`getMatchUpCompetitiveProfile`, `getMatchUpsStats`)
+2. a competitive bands policy passed in `policyDefinitions`
+3. the policy attached to the matchUp's structure, then its draw, its event and the tournament (nearest first)
+4. `POLICY_COMPETITIVE_BANDS_DEFAULT`
+
+The inContext and `inContext: false` matchUp queries with `contextProfile: { withCompetitiveness: true }`,
+`getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats` and the competitiveness report all follow this
+order. An inContext matchUp carries its `eventId`, `drawId` and `structureId`, which is how the engine methods find the
+policy attached where it was played. `getCompetitiveProfile` reads no tournament: it takes `profileBands` or
+`policyDefinitions`, else the default.
 
 ---
 
@@ -592,10 +595,10 @@ tools.resolveDeltaBoundaries(deltaBands, 'WTN'); // → { boundaries: [{ key: 'A
 - **Default thresholds** (20%, 50%) are based on typical tennis match distributions
 - **Walkover matches** are excluded from competitive analysis
 - **Retired matches** are classified based on completed score
-- **Tiebreaks** are included in spread calculations (fractional games)
+- **Tiebreaks**: a tiebreak inside a games set is already in its 7-6; a set decided by a tiebreak alone counts as one game to its winner
 - Thresholds are percentages (0-100 scale)
 - Policy affects analytics only - does not impact match progression
 - Used by `getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats`, `getCompetitiveProfile`
-- Can be attached at tournament, event, or draw level
+- Can be attached at tournament, event, draw or structure level; the nearest attached policy applies (see [Where the bands come from](#where-the-bands-come-from))
 - More decisive matches (lower spread) suggest better seeding or skill gaps
 - `deltaBands` is a **second axis**, not a widening of the three realized bands; enabling it moves no Competitive Ratio

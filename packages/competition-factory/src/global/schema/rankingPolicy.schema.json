@@ -190,6 +190,10 @@
           "type": "array",
           "items": { "type": "number" }
         },
+        "drawSize": {
+          "type": "number",
+          "description": "Exact draw-size match; drawSizes: [N] is the preferred form"
+        },
         "maxDrawSize": {
           "type": "number"
         },
@@ -815,7 +819,7 @@
       "oneOf": [
         {
           "type": "string",
-          "enum": ["headToHead", "mostWins", "highestSingleResult", "mostCountingResults", "rating"]
+          "enum": ["headToHead", "mostWins", "highestSingleResult", "mostCountingResults"]
         },
         {
           "type": "object",

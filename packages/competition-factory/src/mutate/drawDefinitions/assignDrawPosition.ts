@@ -19,6 +19,8 @@ import {
 } from '@Constants/errorConditionConstants';
 
 type AssignDrawPositionArgs = {
+  /** places a participant whose structure is still playing (a provisional playoff positioning): not refused as due */
+  provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
   participantId?: string;
@@ -39,6 +41,7 @@ export function assignDrawPosition(params: AssignDrawPositionArgs): ResultType {
 }
 
 function placeDrawPosition({
+  provisionalPositioning,
   tournamentRecord,
   drawDefinition,
   participantId,
@@ -78,13 +81,16 @@ function placeDrawPosition({
       structureId,
     });
     if (reserved) return reserved;
-    const due = dueParticipantRefusal({
-      inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
-      stack: 'assignDrawPosition',
-      drawDefinition,
-      participantId,
-      structureId,
-    });
+    // a provisional positioning places participants whose structure is still playing, which is what it is for
+    const due =
+      !provisionalPositioning &&
+      dueParticipantRefusal({
+        inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
+        stack: 'assignDrawPosition',
+        drawDefinition,
+        participantId,
+        structureId,
+      });
     if (due) return due;
   }
 
@@ -109,6 +115,7 @@ function placeDrawPosition({
   } else {
     const result = assignPosition({
       participantId: participantId!,
+      provisionalPositioning,
       tournamentRecord,
       drawDefinition,
       drawPosition,

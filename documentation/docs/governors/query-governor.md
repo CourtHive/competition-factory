@@ -1427,10 +1427,12 @@ const result = engine.getMatchUpDependencies({
   matchUps, // optional — pre-fetched matchUps (must be inContext); avoids re-fetching
   matchUpIds, // optional — restrict dependency checking to specific matchUpIds
   drawIds, // optional — restrict to specific drawIds
+  linkedStructures, // optional boolean (default true) — false: follow only winner and loser edges, not the
+  // qualifying and POSITION links between structures
 });
 ```
 
-When called via a competition engine, `tournamentRecords` is supplied automatically. When calling the governor directly, pass either `tournamentRecord` or `tournamentRecords`.
+When called via a competition engine, `tournamentRecords` is supplied automatically. When calling the governor directly, pass either `tournamentRecord` or `tournamentRecords`. A `drawDefinition` passed without the record that holds it has its own links followed too.
 
 ### Return Value
 
@@ -1480,12 +1482,12 @@ positionDependencies = {
 
 `getMatchUpDependencies` follows **all** draw link types:
 
-| Link Type                                               | How It's Captured                                                                                                                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Winner progression** (elimination draws)              | `winnerMatchUpId` on each matchUp                                                                                                                                                           |
-| **Loser progression** (consolation, compass, feed-in)   | `loserMatchUpId` on each matchUp                                                                                                                                                            |
-| **POSITION links** (RR → Playoff, Swiss → Playoff)      | `positionDependencies` — all matchUps in the source structure become dependencies of every matchUp in the target structure                                                                  |
-| **WINNER links between structures** (Qualifying → Main) | every matchUp of the linked qualifying round becomes a dependency of every target-round matchUp holding a qualifier position: any qualifying winner can be placed in any qualifier position |
+| Link Type                                               | How It's Captured                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Winner progression** (elimination draws)              | `winnerMatchUpId` on each matchUp                                                                                                                                                                                                                                                                                                                                                 |
+| **Loser progression** (consolation, compass, feed-in)   | `loserMatchUpId` on each matchUp                                                                                                                                                                                                                                                                                                                                                  |
+| **POSITION links** (RR → Playoff, Swiss → Playoff)      | `positionDependencies` — all matchUps in the source structure become dependencies of every matchUp in the target structure                                                                                                                                                                                                                                                        |
+| **WINNER links between structures** (Qualifying → Main) | an unfilled qualifier position depends on every matchUp of the linked qualifying round, since any qualifying winner can be placed there; a filled one depends only on the matchUp of that round its occupant won (all of them when none is found, such as for a lucky loser). The dependency includes the matchUps before those, and every matchUp after the position inherits it |
 
 This means a consolation Round 1 matchUp will correctly list the main draw Round 1 matchUp it depends on (via `loserMatchUpId`), and a playoff matchUp after a Round Robin will list every RR group matchUp as a dependency.
 
