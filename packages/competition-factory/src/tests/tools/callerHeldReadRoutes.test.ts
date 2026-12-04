@@ -19,7 +19,8 @@ import { MALE } from '@Constants/genderConstants';
  *   and `tools.entries.getEligibleEvents` (also an `eventGovernor` query).
  *
  * A tool is called on what the caller holds, so it must leave that untouched: each call below is checked against a
- * structuredClone of its inputs taken before it.
+ * structuredClone of its inputs taken before it. `cleanExpiredMutationLocks` writes, so it is a `tournamentGovernor`
+ * mutation and not on `queryGovernor`.
  */
 
 const ENTRY_FEES = [
@@ -165,5 +166,27 @@ describe('the registration helpers: engine queries and tools.entries', () => {
     expect(profile.error).toBeUndefined();
     expect(profile.entryUrl).toEqual('https://entries.example');
     expect(await engine.getEventEntryFees({ eventId })).toEqual([ENTRY_FEES[0]]);
+  });
+});
+
+describe('cleanExpiredMutationLocks is a tournamentGovernor mutation only', () => {
+  it('is not on queryGovernor', () => {
+    expect(governors.queryGovernor).not.toHaveProperty('cleanExpiredMutationLocks');
+    expect(governors.tournamentGovernor.query).not.toHaveProperty('cleanExpiredMutationLocks');
+    expect(typeof governors.tournamentGovernor.mutate.cleanExpiredMutationLocks).toEqual('function');
+    expect(typeof governors.tournamentGovernor.cleanExpiredMutationLocks).toEqual('function');
+  });
+
+  it('is absent from an engine that imports only the query governor, present with the tournament governor', () => {
+    const queryOnly = createAsyncEngine(true);
+    queryOnly.importMethods(governors.queryGovernor);
+    expect(Object.hasOwn(queryOnly, 'cleanExpiredMutationLocks')).toEqual(false);
+
+    const withMutations = createAsyncEngine(true);
+    withMutations.importMethods(governors.tournamentGovernor.mutate);
+    expect(Object.hasOwn(withMutations, 'cleanExpiredMutationLocks')).toEqual(true);
+
+    loadRecord();
+    expect(tournamentEngine.cleanExpiredMutationLocks()).toMatchObject({ success: true });
   });
 });

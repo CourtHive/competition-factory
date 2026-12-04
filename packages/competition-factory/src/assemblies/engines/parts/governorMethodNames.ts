@@ -450,7 +450,6 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'categoryCanContain',
     'checkMatchUpIsComplete',
     'checkValidEntries',
-    'cleanExpiredMutationLocks',
     'compareTieFormats',
     'competitionScheduleMatchUps',
     'courtGridRows',
