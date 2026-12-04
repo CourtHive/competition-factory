@@ -33,7 +33,7 @@ import type { SideExitProvenance } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The builders of the plain shapes (S3, S4): the winner's placement, a swap's relabel, a cleared result's removal, and
+ * The builders of the plain shapes (S4): the winner's placement, a swap's relabel, a cleared result's removal, and
  * the plain loser arrival.
  */
 

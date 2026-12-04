@@ -78,7 +78,7 @@ const SPELLINGS: [string, string][] = [
   ['server', 'serverSideNumber'],
 ];
 
-/** a JSON round trip: what crosses the boundary is never the engine's own object (S9) */
+/** a JSON round trip: what crosses the boundary is never the engine's own object */
 // eslint-disable-next-line no-restricted-syntax
 const copy = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 

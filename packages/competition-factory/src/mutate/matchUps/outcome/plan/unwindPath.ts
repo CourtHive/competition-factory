@@ -31,7 +31,7 @@ import type { ProducedTarget } from './producedTarget';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The path of a double exit's unwind (S6, S7): the produced exit taken back and the path to the final written back to
+ * The path of a double exit's unwind (S7): the produced exit taken back and the path to the final written back to
  * be played, level by level, the deeper seats first under `doubleExitPropagateBye: false`, the walk and the plain
  * readings of each seat, and the view with the unwind folded in.
  */
@@ -79,7 +79,7 @@ export type UnwoundLevel = {
   seatOps: OutcomeOp[];
   /** the drawPosition the level before sent on into this matchUp (an award, a fed seat's reservation), taken back out */
   released?: number;
-  /** a convergence this unwind dissolves, re-derived to the kept origin's pending exit (S6 tail) */
+  /** a convergence this unwind dissolves, re-derived to the kept origin's pending exit */
   rederived?: Rederived;
   pendingRemoval?: PendingRemoval;
 };
@@ -176,16 +176,16 @@ export function unwoundPath(
   const linksOut = (drawDefinition?.links ?? []).filter((link) => link.source?.structureId === structureId);
   // the links out that the unwind reads: loser links, plain or FIRST_MATCHUP (the double exit placed its BYE behind one
   // regardless, `advanceByeToLoserMatchUp`); a WINNER link out (DOUBLE_ELIMINATION's Main to its Decider) matters only
-  // once the final has sent across it, which the undecided path below excludes (S6 tail)
+  // once the final has sent across it, which the undecided path below excludes
   const unread = (link: (typeof linksOut)[number]) =>
     link.linkType === LOSER ? !!link.linkCondition && link.linkCondition !== FIRST_MATCHUP : link.linkType !== WINNER;
   if (linksOut.some(unread)) return undefined;
   // under `doubleExitPropagateBye: false` the seats the loser links feed show no BYE: v1 visits them as matchUps and
-  // walks on from them (`unwoundBranch`, S6 tail)
+  // walks on from them (`unwoundBranch`)
   const branched = linksOut.some((link) => link.linkType === LOSER) && !view.draw.propagatesByeOnDoubleExit;
   const seats = view.targets.unwindLoserSeats ?? [];
   // a structure's final (or the one matchUp of a one-round structure) produced nothing: the path is the call's matchUp
-  // alone, its own seat visited as any first level's (S6 tail, family 6). A final whose winner link leads on
+  // alone, its own seat visited as any first level's (family 6). A final whose winner link leads on
   // (DOUBLE_ELIMINATION's Decider) has a next matchUp, and is read as any path
   const produced: ProducedUnwind | undefined = source.winnerMatchUpId
     ? unwoundProducedPath(view, source, structureId, clearOnly)
@@ -408,7 +408,7 @@ function collectUnwound(seatOps: OutcomeOp[], released: Set<number>, relay: Unwi
  * removes their BYEs (`unwindWalk`): the deeper seat first, on the draw that removal leaves, then the own seat. Keyed by
  * the level each seat belongs to. Under `doubleExitPropagateBye: false` the own seat holds the carry, not a BYE, and is
  * read plainly (`unwoundBranch`, `unwoundPassage`): the walk takes the seats that do hold a propagated BYE (the
- * unfillable seat's, S7). Undefined where a seat the walk takes holds no propagated BYE, where no seat is walked, or where
+ * unfillable seat's). Undefined where a seat the walk takes holds no propagated BYE, where no seat is walked, or where
  * the walk abstains.
  */
 function walkedSeatOps(
@@ -465,12 +465,12 @@ function unwoundProducedPath(
   const target = producedTarget(view, source, source.matchUpStatus as MatchUpStatusUnion);
   if (!target) return undefined;
   const { entry } = target;
-  // the produced exit met its paired matchUp's there: a convergence this unwind dissolves (`convergedChain`, S6 tail)
+  // the produced exit met its paired matchUp's there: a convergence this unwind dissolves (`convergedChain`)
   const converged = entry.matchUpStatus === target.matchUpStatus ? undefined : convergedChain(view, source, target);
   if (entry.matchUpStatus !== target.matchUpStatus && !converged) return undefined;
   const awardee = converged ? undefined : awardedReason(view, source, target);
   if (awardee === false) return undefined;
-  // in a feed round the produced exit lands beside the fed seat (S6 tail, family 7): pending, it stands with that seat's
+  // in a feed round the produced exit lands beside the fed seat (family 7): pending, it stands with that seat's
   // structural position, which went ahead as the reservation (awarded to the loser fed there, its arrival names no paired
   // matchUp and `awardedReason` refuses it; a feed matchUp has one feeder, so no convergence forms there)
   const start = [source.matchUpId, ...(converged?.map((level) => level.matchUpId) ?? [entry.matchUpId])];
@@ -558,7 +558,7 @@ function awardedReason(
     if (origins.length !== 1) return false;
     if (!target.feed) return undecided(entry, true) ? undefined : false;
     // a feed round: the fed seat's structural position stands beside the pending exit (anyone on it would have won the
-    // exit, the exit's own side holds no position, and a BYE there makes the matchUp a BYE, refused before this, S6 tail)
+    // exit, the exit's own side holds no position, and a BYE there makes the matchUp a BYE, refused before this)
     return scoreless(entry) && !holdsReasons(entry) ? undefined : false;
   }
   const awarded = entry.sides?.find((side) => side.sideNumber === awardedSide);
@@ -567,7 +567,7 @@ function awardedReason(
   const held = (entry.drawPositions ?? []).filter(Boolean);
   if (entry.winningSide !== awardedSide || !awarded?.participantId || !awarded.drawPosition) return false;
   // the awardee's arrival entry: none of a status where they won the paired matchUp, or the BYE-origin pair the produced
-  // exit wrote opposite itself where they came through the paired matchUp's BYE (S6 tail, family 5: the one entry of
+  // exit wrote opposite itself where they came through the paired matchUp's BYE (family 5: the one entry of
   // BYE status, naming the BYE matchUp, which the paired read below asks)
   const throughBye = arrival?.matchUpStatus === BYE;
   if (origins.length !== 2 || (arrival?.matchUpStatus && !throughBye) || !paired) return false;
@@ -611,7 +611,7 @@ function unwoundLevelSeatOps(
 /**
  * Under `doubleExitPropagateBye: false`, the double exit's carried exit placed opposite a generated BYE: it passed the
  * BYE (RULE 1), recorded beside it and beside each BYE-held matchUp after, and stands pending where it landed. The unwind
- * takes it back as v1's `removeDoubleExit` visits the seat (S7): each BYE matchUp passed keeps its BYE, its provenance
+ * takes it back as v1's `removeDoubleExit` visits the seat: each BYE matchUp passed keeps its BYE, its provenance
  * withdrawn by a score write that names neither event nor tournament; then the landing is written back to be played,
  * quietly, the carrier's position standing in it (the BYE sent it there). Undefined where the walk meets anything else:
  * another origin beside the carry, an award at the landing (somebody stood opposite and went on), a result.
@@ -625,7 +625,7 @@ function unwoundPassage(view: OutcomeView, loserSeat: WinnerLoserSeat, relay?: U
   let at: HydratedMatchUp | undefined = start;
   let landing: HydratedMatchUp | undefined;
   // the landing a deeper seat's withdrawal already wrote back (`clearsPendingExit`): v1's chain finds nothing of this
-  // unwind's there and stops (S7)
+  // unwind's there and stops
   while (at && !landing && !relay?.reset.has(at.matchUpId)) {
     const side = sideOf(at, drawPosition);
     const entry = side ? at.sideExitProvenance?.[side] : undefined;
@@ -652,7 +652,7 @@ function unwoundPassage(view: OutcomeView, loserSeat: WinnerLoserSeat, relay?: U
     : [];
   // each BYE matchUp passed, its provenance withdrawn by v1's score write (the blank score, codes `[]`), which names
   // neither event nor tournament; one whose BYE a deeper seat's withdrawal took (the unfillable seat's, `cleared`) is to
-  // be played by then, and v1 writes it so (S7)
+  // be played by then, and v1 writes it so
   const relayed = passed.flatMap((matchUp): OutcomeOp[] => [
     {
       op: 'setMatchUpResult',
@@ -958,7 +958,7 @@ export function unwoundOps(
 }
 
 /**
- * The produced exit rests where its BYE went (S7). A pending copy is withdrawn after the arrival; an awarded copy was
+ * The produced exit rests where its BYE went. A pending copy is withdrawn after the arrival; an awarded copy was
  * already reset on the unwind, so the arrival joins its legitimate occupant without repeating that withdrawal.
  */
 export function producedRelayAfterOps(

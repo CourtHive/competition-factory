@@ -771,9 +771,9 @@ The default severity is `error`, so a check is blocking unless it deliberately o
 `STALLED_POSITION` — a participant facing a seat that can never be filled, reported once
 nothing in the draw is playable — is an `error`, so a stalled draw is not
 `valid`. It shipped as a `warning` and was promoted once randomised play at scale (40,000
-scenarios per arm, three arms) and the early-exit census both read zero.
+scenarios per arm, three arms) and a randomized early-exit test both read zero.
 
-Five states are not reported, because nobody in them is waiting:
+Six states are not reported, because nobody in them is waiting for an opponent who cannot arrive:
 
 - a matchUp that is `DEAD_RUBBER`, `CANCELLED` or `ABANDONED` — it will never be played;
 - any matchUp one of those feeds, all the way downstream;
@@ -787,6 +787,11 @@ Five states are not reported, because nobody in them is waiting:
   open is the intended state: the matchUps the double exit feeds (winner and loser side), and
   what those feed in turn while they hold no winner, are not reported. Any other open seat
   in a lucky draw is still reported, and so is the same shape in every other draw type.
+- a lone occupant waiting on a draw position that holds neither a participant nor a BYE —
+  a qualifier seat whose qualifier has not been placed, or a position vacated by a withdrawal
+  or a removal — and anyone waiting, through undecided matchUps, on such a matchUp. That seat
+  is filled by assignment, not by a result, so the draw has not stopped. A seat owed by a
+  matchUp that can never produce anybody is still reported in the same draw.
 
 :::
 

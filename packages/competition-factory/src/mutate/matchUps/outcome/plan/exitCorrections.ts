@@ -21,7 +21,7 @@ import type { ExitReasonArgs, MatchUpWrite, OutcomeView, Route } from '../types'
 import type { OutcomeOp } from '../ops';
 
 /**
- * A stored single exit or played result corrected on the winner's route (S6): cleared, re-entered, relabelled or given
+ * A stored single exit or played result corrected on the winner's route: cleared, re-entered, relabelled or given
  * to the other side, where neither side carries anything on.
  */
 
@@ -44,7 +44,7 @@ import type { OutcomeOp } from '../ops';
  */
 export function clearedSingleExit(view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean {
   const { existing } = view;
-  // a dual decided by its own exit, un-decided by a line (`undecidingLineOps`, S7): v1's tally writes the dual as its
+  // a dual decided by its own exit, un-decided by a line (`undecidingLineOps`): v1's tally writes the dual as its
   // lines leave it, in progress or to be played, the winner removed (`updateTieMatchUpScore`); only a dual's tally
   // writes IN_PROGRESS here
   const cleared = write?.matchUpStatus === TO_BE_PLAYED || write?.matchUpStatus === IN_PROGRESS;
