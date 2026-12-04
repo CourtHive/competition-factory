@@ -122,6 +122,10 @@ For each participant, the following attributes are calculated from match results
 - `tieDoublesWon` - Doubles matches won
 - `tieDoublesLost` - Doubles matches lost
 
+A TEAM matchUp decided by `WALKOVER` counts as a walkover, without its lines: none of the line counts above, nor its
+lines' sets or games, are credited, even for lines scored before the walkover. `excludeMatchUpStatuses` excludes it as
+it excludes any other walkover.
+
 **Final result:**
 
 - `groupOrder` - Final placement (1-based, lower is better)
@@ -1141,6 +1145,8 @@ Order: A, B, C/D tied (use tiebreakers)
 - Excluded matches don't count toward wins/losses
 - Not included in percentage calculations
 - Treated as if they never happened
+- A TEAM matchUp is counted by its lines whatever its own status, and each line's status is checked here. A TEAM
+  matchUp decided by `WALKOVER` is a walkover, so `WALKOVER` in this list excludes it too
 
 ---
 
