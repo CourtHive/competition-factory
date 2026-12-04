@@ -8,9 +8,11 @@ import { addNotice } from '@Global/state/globalState';
 import { PUBLISH_EVENT_SEEDING, UNPUBLISH_EVENT_SEEDING } from '@Constants/topicConstants';
 import type { Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, EVENT } from '@Constants/attributeConstants';
-import type { SeedingScaleNames } from '@Types/factoryTypes';
+import type { EventPublishedSeeding } from '@Types/factoryTypes';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+
+type SeedingScaleNames = EventPublishedSeeding['seedingScaleNames'];
 
 type PublishEventSeedingArgs = {
   removePriorValues?: boolean;

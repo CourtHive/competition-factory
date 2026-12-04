@@ -643,7 +643,7 @@ export type EventPublishStatus = {
 };
 
 /** The scale names `publishEventSeeding` publishes: a list, or a map keyed as the caller chooses. */
-export type SeedingScaleNames = string[] | { [key: string]: string };
+type SeedingScaleNames = string[] | { [key: string]: string };
 
 /**
  * `EventPublishStatus.seeding`. publishEventSeeding stores `seedingScaleNames` as a map (a list is keyed by the names
