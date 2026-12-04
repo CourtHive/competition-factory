@@ -44,6 +44,8 @@ type Reading = {
   inContextDrawMatchUps: HydratedMatchUp[];
   /** `structureId|roundNumber` of every round a LOSER link leaves */
   loserRounds: Set<string>;
+  /** LUCKY_DRAW or ADAPTIVE (`isLuckyBasedDraw`) */
+  luckyBased: boolean;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
   done: Set<string>;
@@ -98,15 +100,18 @@ type Reading = {
  * still owed is never silent: it is logged and `exhausted` names the matchUp, which `setMatchUpStatus` returns as a
  * `FORWARD_SETTLE_EXHAUSTED` warning.
  *
- * Not asked: a TEAM dual, whose lineUps a direction carries (a line is directed by its dual); a lucky draw, whose
- * pre-feed rounds defer advancement to the director (`directParticipants`' `shouldAdvance`); a round robin, which has
- * no winner or loser links.
+ * Not asked: a TEAM dual, whose lineUps a direction carries (a line is directed by its dual); a round robin, which has
+ * no winner or loser links. A lucky-based draw (LUCKY_DRAW, ADAPTIVE) is asked question 2 only, and not of a pre-feed
+ * round, which defers advancement to the director (`directParticipants`' `shouldAdvance`): its winners are advanced by
+ * its own rules. Without question 2, an ADAPTIVE round-2 exit recorded before the opponent arrived never sent the
+ * participant who exited to their loser structure, where an exit recorded after the arrival does (found by randomized
+ * testing).
  */
 export function settleForwardConsequences(
   params: SettleArgs,
 ): (ResultType & { exhausted?: string; settled?: number }) | undefined {
   const { drawDefinition } = params;
-  if (!drawDefinition || isLuckyBasedDraw(drawDefinition.drawType)) return undefined;
+  if (!drawDefinition) return undefined;
   // nothing owed on the structural index: the pass's first hydration would find the same, and write nothing
   return settleUnlessIdle({
     detect: (inContextDrawMatchUps) => hasForwardWork({ ...params, inContextDrawMatchUps }),
@@ -142,7 +147,7 @@ function settleForward(
  */
 export function hasForwardWork(params: SettleArgs & Hydrated): boolean {
   const { drawDefinition } = params;
-  if (!drawDefinition || isLuckyBasedDraw(drawDefinition.drawType)) return false;
+  if (!drawDefinition) return false;
   return !!findOwed({ ...params, drawDefinition, done: new Set() });
 }
 
@@ -159,12 +164,18 @@ type Hydrated = { matchUpsMap?: MatchUpsMap; inContextDrawMatchUps?: HydratedMat
  */
 export function directAwardedLosers(params: SettleArgs & { matchUpIds: Set<string> }): ResultType | undefined {
   const { drawDefinition, matchUpIds } = params;
-  if (!drawDefinition || !matchUpIds.size || isLuckyBasedDraw(drawDefinition.drawType)) return undefined;
+  if (!drawDefinition || !matchUpIds.size) return undefined;
   const done = new Set<string>();
   for (let pass = 0; pass < PASS_LIMIT; pass += 1) {
     const reading = readingOf({ ...params, drawDefinition, done });
     const owed = reading.inContextDrawMatchUps
-      .filter((matchUp) => matchUpIds.has(matchUp.matchUpId) && matchUp.sides && matchUp.matchUpType !== TEAM)
+      .filter(
+        (matchUp) =>
+          matchUpIds.has(matchUp.matchUpId) &&
+          matchUp.sides &&
+          matchUp.matchUpType !== TEAM &&
+          !defersToDirector(reading, matchUp),
+      )
       .map((matchUp) => owedLoser(reading, matchUp))
       .find(Boolean);
     if (!owed) return undefined;
@@ -189,6 +200,7 @@ function readingOf(params: SettleArgs & Hydrated & { drawDefinition: DrawDefinit
         assignments.set(structureId, getPositionAssignments({ drawDefinition, structureId }).positionAssignments ?? []);
       return assignments.get(structureId) ?? [];
     },
+    luckyBased: isLuckyBasedDraw(drawDefinition.drawType),
     loserRounds: new Set(
       (drawDefinition.links ?? [])
         .filter((link) => link.linkType === LOSER)
@@ -205,6 +217,12 @@ function findOwed(
   const reading = readingOf(params);
   for (const matchUp of reading.inContextDrawMatchUps) {
     if (matchUp.collectionId || matchUp.matchUpType === TEAM || !matchUp.sides) continue;
+    if (reading.luckyBased) {
+      // a lucky-based draw advances its own winners (`luckyDrawAdvancement`); only its losers are asked here
+      const owed = defersToDirector(reading, matchUp) ? undefined : owedLoser(reading, matchUp);
+      if (owed) return owed;
+      continue;
+    }
     const owed =
       owedWinnerAdvance(reading, matchUp) ??
       owedReservation(reading, matchUp) ??
@@ -213,6 +231,18 @@ function findOwed(
     if (owed) return owed;
   }
   return undefined;
+}
+
+/**
+ * A lucky-based draw's pre-feed round (an odd number of matchUps) defers its advancement to the director, who picks the
+ * lucky loser (`directParticipants`' `shouldAdvance`), so nothing is owed from it.
+ */
+function defersToDirector(reading: Reading, matchUp: HydratedMatchUp): boolean {
+  if (!reading.luckyBased || !matchUp.roundNumber) return false;
+  const roundMatchUpsCount = reading.inContextDrawMatchUps.filter(
+    (other) => other.structureId === matchUp.structureId && other.roundNumber === matchUp.roundNumber,
+  ).length;
+  return roundMatchUpsCount % 2 !== 0;
 }
 
 const positionsOf = (matchUp?: HydratedMatchUp): number[] =>
