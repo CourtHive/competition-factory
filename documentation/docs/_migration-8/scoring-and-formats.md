@@ -22,3 +22,4 @@
 - Use the matchUp returned by `addPoint` for subsequent scoring. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 - Remove uses of `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
 - Set `scoring.stage.MAIN.stageSequence[1].requireAllPositionsAssigned` to `false` if scoring must be available before all MAIN positions are filled. [#6717](https://github.com/CourtHive/competition-factory/pull/6717)
+- Drop `NoAD` from `getSetComplement` arguments; it was never read, and no-advantage games do not change a set's complement. [#6902](https://github.com/CourtHive/competition-factory/pull/6902)

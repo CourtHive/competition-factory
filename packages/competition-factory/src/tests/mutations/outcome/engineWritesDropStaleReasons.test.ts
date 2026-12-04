@@ -8,7 +8,8 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-
+import { CONTRADICTORY_POSITION_ACTION, DRAW_POSITION_ACTIVE } from '@Constants/errorConditionConstants';
+import { ARRIVED_FROM_RESULT } from '@Query/drawDefinition/positionActionRefusal';
 import {
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
@@ -31,8 +32,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
-import { ARRIVED_FROM_RESULT } from '@Query/drawDefinition/positionActionRefusal';
 
 /**
  * AN ENGINE WRITE KEEPS ONLY THE REASONS THAT STILL DESCRIBE THE RESULT IT LEAVES.
@@ -170,7 +169,7 @@ const ROWS: [string, Row][] = [
     },
   ],
   [
-    'a produced walkover removed with the position it was carried to',
+    'a produced walkover kept when the BYE it was carried past is put back',
     {
       drawType: FEED_IN_CHAMPIONSHIP_TO_SF,
       drawSize: 8,
@@ -181,7 +180,24 @@ const ROWS: [string, Row][] = [
         { at: 'Main|1|2', outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } } },
         { removeWithBye: ['Consolation', 3] },
       ],
-      then: ['Consolation|2|1', TO_BE_PLAYED],
+      // drawPosition 3 already held a BYE: the BYE put back carries the walkover on again, as a later result would
+      then: ['Consolation|2|1', WALKOVER],
+      kept: { 2: 'W1' },
+    },
+  ],
+  [
+    'a produced walkover removed with the position it was carried to',
+    {
+      drawType: FEED_IN_CHAMPIONSHIP_TO_SF,
+      drawSize: 8,
+      participantsCount: 5,
+      nonRandom: 252,
+      propagateExitStatus: true,
+      steps: [
+        { at: 'Main|1|2', outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } } },
+        { removeWithBye: ['Consolation', 4] },
+      ],
+      then: ['Consolation|2|1', BYE],
     },
   ],
   [
@@ -536,41 +552,6 @@ const defaulted = (winningSide: 1 | 2) => ({
 const doubleDefault = { matchUpStatus: DOUBLE_DEFAULT, sideStatusCodes: { 1: 'DM', 2: 'DM' } };
 const REDUCTION_ROWS: [string, Row][] = [
   [
-    "a double walkover reduced to a walkover when one exit's position is removed",
-    {
-      drawType: FEED_IN_CHAMPIONSHIP,
-      drawSize: 8,
-      participantsCount: 4,
-      nonRandom: 7372,
-      propagateExitStatus: true,
-      steps: [
-        { at: 'Main|2|1', outcome: walkover(1) },
-        { at: 'Main|2|2', outcome: walkover(1) },
-        { remove: ['Main', 4] },
-      ],
-      then: ['Consolation|3|1', WALKOVER],
-      kept: { 2: 'W1' },
-    },
-  ],
-  [
-    "a double exit reduced to a default when the walkover's position is removed",
-    {
-      drawType: DOUBLE_ELIMINATION,
-      drawSize: 8,
-      participantsCount: 6,
-      nonRandom: 7315,
-      propagateExitStatus: true,
-      steps: [
-        { at: 'Main|1|2', outcome: defaulted(1) },
-        { at: 'Main|2|1', outcome: walkover(2) },
-        { at: 'Main|1|3', outcome: doubleDefault },
-        { remove: ['Main', 7] },
-      ],
-      then: ['Backdraw|3|1', DEFAULTED],
-      kept: { 2: 'DM' },
-    },
-  ],
-  [
     "a double walkover reduced to a pending walkover when one exit's source is cleared keeps the standing exit's reason",
     {
       drawType: MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -645,6 +626,67 @@ describe('an exit reduced or relabelled keeps only the reasons that describe it'
     expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
+    expect(v2.divergence).toBeUndefined();
+  });
+});
+
+/**
+ * A removal that would reduce a double exit by clearing a BYE is refused in 8.0.0 once the BYE's opponent has a result
+ * since it (`aByeHeldByALaterResult.test.ts`): here a `WALKOVER` or a produced `DEFAULTED` in the round after the BYE.
+ * The refusal is `ERR_ACTIVE_DRAW_POSITION`, writes nothing, and the double exit stands, the same under each pipeline.
+ * These rows reduced the double exit before 8.0.0.
+ */
+const HELD_BYE_REDUCTIONS: [string, Row][] = [
+  [
+    "a double walkover reduced to a walkover when one exit's position is removed",
+    {
+      drawType: FEED_IN_CHAMPIONSHIP,
+      drawSize: 8,
+      participantsCount: 4,
+      nonRandom: 7372,
+      propagateExitStatus: true,
+      steps: [
+        { at: 'Main|2|1', outcome: walkover(1) },
+        { at: 'Main|2|2', outcome: walkover(1) },
+        { remove: ['Main', 4] },
+      ],
+      then: ['Consolation|3|1', WALKOVER],
+    },
+  ],
+  [
+    "a double exit reduced to a default when the walkover's position is removed",
+    {
+      drawType: DOUBLE_ELIMINATION,
+      drawSize: 8,
+      participantsCount: 6,
+      nonRandom: 7315,
+      propagateExitStatus: true,
+      steps: [
+        { at: 'Main|1|2', outcome: defaulted(1) },
+        { at: 'Main|2|1', outcome: walkover(2) },
+        { at: 'Main|1|3', outcome: doubleDefault },
+        { remove: ['Main', 7] },
+      ],
+      then: ['Backdraw|3|1', DEFAULTED],
+    },
+  ],
+];
+
+describe('a removal that would reduce an exit by clearing a BYE its opponent played on from is refused', () => {
+  it.each(HELD_BYE_REDUCTIONS)('%s', (_label, row) => {
+    const v1 = play(row);
+    const v2 = play(row);
+    const before = play({ ...row, steps: row.steps.slice(0, -1) });
+
+    expect(v1.results.at(-1).error).toEqual(DRAW_POSITION_ACTIVE);
+    expect(v1.results.slice(0, -1).map((result: any) => result.success)).toEqual(
+      row.steps.slice(0, -1).map(() => true),
+    );
+    expect(v1.record).toEqual(before.record);
+    expect(v1.then?.matchUpStatus).toEqual(before.then?.matchUpStatus);
+
+    expect(v2.results).toEqual(v1.results);
+    expect(v2.record).toEqual(v1.record);
     expect(v2.divergence).toBeUndefined();
   });
 });
