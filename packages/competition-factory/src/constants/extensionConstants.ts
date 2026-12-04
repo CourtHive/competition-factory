@@ -10,8 +10,6 @@ export const DISABLE_LINKS = 'disableLinks';
 export const DISPLAY = 'display';
 export const DRAFT_STATE = 'draftState';
 export const DRAW_DELETIONS = 'drawDeletions';
-export const DRAW_PROFILE = 'drawProfile';
-export const EVENT_PROFILE = 'eventProfile';
 export const EVENT_WITHDRAWAL_REQUESTS = 'eventWithdrawalRequests';
 export const FACTORY = 'factory';
 export const FLIGHT_PROFILE = 'flightProfile';
@@ -22,7 +20,6 @@ export const MUTATION_LOCKS = 'mutationLocks';
 export const PARTICIPANT_REPRESENTATIVES = 'participantRepresentatives';
 export const PERSON_REQUESTS = 'personRequests';
 export const POSITION_ACTIONS = 'positionActions';
-export const RANKING_POINTS = 'rankingPoints';
 export const REGISTRATION = 'registration';
 export const ROUND_TARGET = 'roundTarget';
 export const SANCTIONING_CONSTRAINTS = 'sanctioningConstraints';
@@ -47,8 +44,6 @@ export const extensionConstants = {
   DISPLAY,
   DRAFT_STATE,
   DRAW_DELETIONS,
-  DRAW_PROFILE,
-  EVENT_PROFILE,
   EVENT_WITHDRAWAL_REQUESTS,
   FLIGHT_PROFILE,
   GROUPING_ATTRIBUTE, // for generating teams; not relevant for anonymized tournaments
@@ -58,7 +53,6 @@ export const extensionConstants = {
   PARTICIPANT_REPRESENTATIVES,
   PERSON_REQUESTS,
   POSITION_ACTIONS,
-  RANKING_POINTS, // for attaching points awarded to tournamentRecord
   REGISTRATION,
   ROUND_TARGET,
   SANCTIONING_CONSTRAINTS,

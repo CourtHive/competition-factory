@@ -490,7 +490,6 @@ import type { addEvaluation } from '@Mutate/officiating/addEvaluation';
 import type { addSuspension } from '@Mutate/officiating/addSuspension';
 import type { addReviewNote } from '@Mutate/sanctioning/addReviewNote';
 import type { meetCondition } from '@Mutate/sanctioning/meetCondition';
-import type { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import type { resetTieFormat } from '@Mutate/tieFormat/resetTieFormat';
 import type { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import type { getVenueTransits } from '@Query/venues/getVenueTransits';
@@ -1076,7 +1075,6 @@ export interface MethodSignatures {
   mergeIndividualParticipants: EngineMethod<typeof mergeIndividualParticipants>;
   mergeParticipants: EngineMethod<typeof mergeParticipants>;
   migrateTournamentRecord: EngineMethod<typeof migrateTournamentRecord>;
-  mintCollectionIds: EngineMethod<typeof checkTieFormat>;
   modifyCertification: EngineMethod<typeof modifyCertification>;
   modifyCollectionDefinition: EngineMethod<typeof modifyCollectionDefinition>;
   modifyCourt: EngineMethod<typeof modifyCourt>;
