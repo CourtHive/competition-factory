@@ -153,6 +153,10 @@ sanctioningEngine.updateEventProposal({
 sanctioningEngine.removeEventProposal({ eventProposalId });
 ```
 
+A proposal becomes an event on activation, so its `eventType` must be `SINGLES`, `DOUBLES`, `TEAM` or `HYBRID`.
+Any other value is refused with `INVALID_EVENT_TYPE`, and the record is left unchanged, by `createSanctioningRecord`,
+`addEventProposal` and `updateEventProposal`, and by `activateFromSanctioning` for a proposal changed by amendment.
+
 ---
 
 ## Endorsement

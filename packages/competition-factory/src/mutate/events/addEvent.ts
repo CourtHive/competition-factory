@@ -5,6 +5,7 @@ import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { normalizeGender } from '@Helpers/coercedGender';
@@ -53,6 +54,10 @@ function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventA
 } {
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT_ATTR]);
   if (paramsCheck.error) return paramsCheck;
+
+  // absent takes the SINGLES default; anything supplied must be an EventTypeEnum member
+  const typeRefusal = eventTypeRefusal(event.eventType);
+  if (typeRefusal) return typeRefusal;
 
   // adding an event is new use of its matchUpFormat: a refused format stored here reached every draw that
   // inherits it, unvalidated (checkFormatScopeEquivalence skips a draw format equal to the event's)
