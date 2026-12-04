@@ -11,6 +11,7 @@ import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositio
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
@@ -87,7 +88,7 @@ type SeatSwapArgs = {
 };
 
 export function swapDrawPositionAssignments(params: SwapDrawPositionAssignmentsArgs): ResultType {
-  return composeDrawMutation(params, swapAssignments);
+  return withRoundRobinTallies(params, composeDrawMutation(params, swapAssignments));
 }
 
 function swapAssignments({

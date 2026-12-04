@@ -2,6 +2,7 @@ import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positio
 import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
@@ -41,9 +42,9 @@ export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): 
   const internal = BYE_WRITER_PARAMS.filter((key) => (params as Record<string, unknown>)?.[key] !== undefined);
   if (internal.length) return { error: INVALID_VALUES, context: { params: internal } };
   if (params.force === true && params.drawDefinition) {
-    return forceProvenanceWrite({ records: params, run: placeRequestedBye });
+    return withRoundRobinTallies(params, forceProvenanceWrite({ records: params, run: placeRequestedBye }));
   }
-  return placeRequestedBye(params);
+  return withRoundRobinTallies(params, placeRequestedBye(params));
 }
 
 /**

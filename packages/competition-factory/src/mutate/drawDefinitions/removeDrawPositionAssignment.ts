@@ -8,6 +8,7 @@ import { addPositionActionTelemetry } from './positionGovernor/addPositionAction
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { sendAwardedLosers, waitingExitIds } from './positionGovernor/sendAwardedLosers';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
@@ -136,7 +137,7 @@ export function removeDrawPositionAssignment(
     if (seat?.bye)
       Object.assign(seat, { declinedParticipantId: decline.participantId, declinedMatchUpId: decline.matchUpId });
   }
-  return result;
+  return withRoundRobinTallies(params, result);
 }
 
 /** a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`) */
