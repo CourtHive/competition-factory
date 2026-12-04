@@ -338,7 +338,7 @@ TO_BE_PLAYED`, `score` with empty `scoreStringSide1` / `scoreStringSide2` and `s
    winner, the score and the provenance (`swapSideFacts`).
 4. **`scoredTime`** is stamped on `schedule` the first time the matchUp becomes scored (a score with
    value, a winner, or a completed status), kept through corrections, and deleted when the result is
-   removed. Results set automatically follow the same rule. An awarded walkover or scoreless default is stamped, but rest and scheduling queries skip it as unplayed. A TEAM dual decided by its lines takes the time of its first scored line, so rest counts it on that day. One exception: a DOUBLE_ELIMINATION decider made a DEAD_RUBBER was not played, so it is
+   removed. Results set automatically follow the same rule. An awarded walkover or scoreless default is stamped, but rest and scheduling queries skip it as unplayed. A TEAM dual decided by its lines takes the time of its last scored line and follows it as lines are scored or removed (a dual not yet decided keeps its first score's time, its earliest line's; a result entered on the dual itself takes the time it is entered). Rest counts the dual for no individual: a player's load and rest come from the lines they played. One exception: a DOUBLE_ELIMINATION decider made a DEAD_RUBBER was not played, so it is
    never stamped and keeps no stamp from a result it held before. A rubber of a team tie is not the
    exception; its DEAD_RUBBER is stamped like an ABANDONED line. It is first-class
    in NATIVE and has no timeItem mirror.

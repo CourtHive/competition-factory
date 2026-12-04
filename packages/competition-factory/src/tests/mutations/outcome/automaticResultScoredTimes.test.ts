@@ -55,7 +55,7 @@ function awardedWalkover(replay = false) {
   return { drawId, origin, opponent, award, final, route };
 }
 
-it('dates a TEAM dual its lines decide from its first score, and measures a teammate rest from it', () => {
+it('dates a TEAM dual its lines decide from its last line, and measures no teammate rest from it', () => {
   const drawId = 'd';
   mocksEngine.generateTournamentRecord({
     policyDefinitions: POLICY_SCHEDULING_DEFAULT,
@@ -71,7 +71,7 @@ it('dates a TEAM dual its lines decide from its first score, and measures a team
     .matchUps.filter((m) => m.matchUpType === TEAM);
   const dual = duals.find((m) => m.roundNumber === 1)!;
   const final = duals.find((m) => m.roundNumber === 2)!;
-  // a squad member who plays no line: only the dual's own result can date their day
+  // a squad member who plays no line
   const reserve = 'reserve';
   const participant = {
     participantId: reserve,
@@ -90,20 +90,18 @@ it('dates a TEAM dual its lines decide from its first score, and measures a team
     setClock(at(clocks[index]));
     const outcome = { winningSide: 1 };
     expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: line.matchUpId, outcome }).success).toBe(true);
-    // each later line corrects the dual's tally and keeps the time of its first score
-    expect(matchUp(dual.matchUpId).schedule?.scoredTime).toBe(at('09:00'));
+    // undecided, the dual keeps its first score's time; decided, it takes the time of its latest line
+    expect(matchUp(dual.matchUpId).schedule?.scoredTime).toBe(at(clocks[index]));
   });
-  expect(matchUp(dual.matchUpId)).toMatchObject({ winningSide: 1, schedule: { scoredTime: at('09:00') } });
+  expect(matchUp(dual.matchUpId)).toMatchObject({ winningSide: 1, schedule: { scoredTime: at('11:00') } });
   setClock();
   const schedule = { scheduledDate: day, scheduledTime: '15:00' };
   expect(tournamentEngine.addMatchUpScheduleItems({ drawId, matchUpId: final.matchUpId, schedule }).success).toBe(true);
   const result = tournamentEngine.getParticipantRest({ matchUpId: final.matchUpId, asOf: at('13:00') });
-  expect(result.rest!.rows.find((row) => row.participantId === reserve)).toMatchObject({
-    fromMatchUpId: dual.matchUpId,
-    source: 'scoredTime',
-    status: 'rested',
-    restMinutes: 240,
-  });
+  // a squad member who played no line played nothing: the dual is no one's match
+  const row = result.rest!.rows.find((row) => row.participantId === reserve);
+  expect(row).toMatchObject({ status: 'none', load: { total: 0, ordinal: 1 } });
+  expect(row).not.toHaveProperty('fromMatchUpId');
 });
 
 it('stamps a walkover award that asks no rest of the participant it advances', () => {

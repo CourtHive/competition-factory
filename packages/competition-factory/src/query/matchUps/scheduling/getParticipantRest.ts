@@ -69,9 +69,9 @@ import { zonedWallClockToMs, zonedParts } from '@Tools/zonedDateTime';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
 
 // constants and types
-import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
-import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
+import { DOUBLES_MATCHUP, SINGLES_MATCHUP, TEAM } from '@Constants/matchUpTypes';
 import { ARRAY, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
+import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import { Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -423,6 +423,23 @@ type RestContext = {
 };
 
 /**
+ * Who a begun matchUp counts for: the individuals in it, except for a TEAM dual.
+ *
+ * A dual lists its whole squad, but nobody is known to have played it: a player's matches are the lines they
+ * played, which are matchUps of their own and count for them. So a dual counts toward no individual's load and is
+ * no individual's previous match, whether its lines were played or its result was entered directly. The one
+ * exception keeps what a side has always been when its members are unknown: `individualIds` lets such a side
+ * stand for itself by its own participantId, and a dual still counts for that participant.
+ */
+function countedIds(matchUp: HydratedMatchUp): string[] {
+  if (matchUp.matchUpType !== TEAM && !matchUp.tieMatchUps) return individualIds(matchUp);
+  return (matchUp.sides ?? []).flatMap((side) => {
+    const sideId = side.participantId ?? side.participant?.participantId;
+    return sideId && !side.participant?.individualParticipantIds?.length ? [sideId] : [];
+  });
+}
+
+/**
  * The matchUps on the measured day that have already begun — finished or
  * currently under way — grouped by the individuals who played them. A match
  * that has not started yet is not load the director has already spent, so it
@@ -456,7 +473,7 @@ function dayPriorByIndividual(context: RestContext): Map<string, PriorMatchUp[]>
     const underWay = isUnderWay(matchUp, times, asOfMs);
     if (!isFinished(matchUp) && !underWay) continue;
     const entry: PriorMatchUp = {
-      individuals: new Set(individualIds(matchUp)),
+      individuals: new Set(countedIds(matchUp)),
       normalizedTimes: times,
       underWay,
       matchUp,

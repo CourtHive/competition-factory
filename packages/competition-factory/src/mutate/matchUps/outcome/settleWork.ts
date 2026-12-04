@@ -1,22 +1,22 @@
+import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
-import {
-  deciderHasWork,
-  getDeciderTriggers,
-  getDeciderSnapshot,
-} from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
-import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import {
+  deciderHasWork,
+  getDeciderTriggers,
+  getDeciderSnapshot,
+} from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 
 // constants and types
 import type { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
@@ -162,7 +162,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
       !!getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
-    reconcileScoredTimes: () => map.drawMatchUps.some(hasStaleScoredTime),
+    reconcileScoredTimes: () =>
+      map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };
   // an exit the call propagates (`propagateExitFrom`), which no local call does: every pass is in reach, unless the plan
   // holds the propagation as ops (a carried exit's entry, S5), when each pass is asked of the draw the carry leaves; or

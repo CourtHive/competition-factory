@@ -15,6 +15,7 @@
 - Remove calls to `getDrawCompleteness`, `getDrawDefinitionTimeItem`, `getDrawStructures`, `getPositionsPlayedOff`, `hasLuckyRounds`, `predictDrawCompetitiveBands` and `updateTeamLineUp`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
 - Import `addFinishingRounds` from `competition-factory/finishing-rounds` and pass `{ matchUps, finishingPositionOffset }` to update the supplied matchUps in place. [#6752](https://github.com/CourtHive/competition-factory/pull/6752)
 - Replace `remapDrawDefinitionMatchUpIds` with `generateDrawDefinition({ targetMatchUpIds, ...params })` to preserve external matchUp IDs. [#6741](https://github.com/CourtHive/competition-factory/pull/6741)
+- Pass `swapDrawPositionAssignments` two different drawPositions of the structure: a repeated drawPosition is refused with `INVALID_VALUES` and one the structure does not have with `INVALID_DRAW_POSITION`, where 7.x reported success and emptied the other seat. [#6842](https://github.com/CourtHive/competition-factory/pull/6842)
 
 <!-- part: generationGovernor -->
 

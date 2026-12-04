@@ -477,6 +477,11 @@ or a `calledAt`, or, failing both, one that **holds a court** and whose `schedul
 matchUp on no court, or one scheduled at or after the matchUp being asked about, is not counted
 against it until it is called or started.
 
+In a TEAM event a player's matches are the lines they played. A dual counts toward no individual's
+daily load and is never the match their rest runs from: a player is measured from their own lines, and a
+squad member who played no line gets no load or rest from the dual. A dual whose result was entered
+directly counts for no one, since nobody is known to have played it.
+
 Rest is scoped to one day — the matchUp's own `scheduledDate`, or a `scheduledDate` the caller names
 for a matchUp that has not been scheduled yet. For the whole-tournament, across-days view, see the
 Participant Recovery report, which spans overnight turnaround this deliberately does not.

@@ -2022,6 +2022,15 @@ Behavior:
 - **Captured once.** The first scored mutation stamps the timestamp; later score
   corrections preserve the original value (it records when the result first
   entered the system, not the latest edit).
+- **A TEAM dual decided by its lines** carries the `scoredTime` of its last
+  scored line, and moves with it: a line scored after the dual is decided (a dead
+  rubber) moves the dual's time on, and a line's score removed moves it back to the
+  latest line remaining. A dual not yet decided keeps the time of its first score,
+  its earliest scored line's, also when it was stored without a time; a line that
+  leaves an unstamped dual's result unchanged gives it none. A result entered on
+  the dual itself (a double walkover or double default, or COMPLETED with no
+  winner) takes the time it is entered, and a dual decided by hand
+  (`disableAutoCalc`) keeps its own.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
   stamp.
@@ -2145,6 +2154,13 @@ The result adds one `pendingUpstream` row per undecided side, built from the fee
 decides it: `onCourt`, a projected `readyAt`, a `pending:<feederMatchUpId>` source and an all-zero
 load, so a UI can show who is still to come. Both sides undecided gives two rows. `nameFor` returns a
 doubles entrant's own name rather than the pair's. `RestResult` and `RestRow` are exported by name.
+
+A TEAM dual adds no load and no rest of its own. An individual's `load` counts only the lines
+(tieMatchUps) they played, and their rest runs only from those lines: the dual is never their previous
+match. A squad member who played no line gets neither from the dual, and a dual whose result was
+entered directly, with no line played, counts for no one. The one exception is a side whose members
+are unknown, which stands for itself by its own participantId: that team participant is a row, and a
+dual it played counts toward its load and rest as before.
 
 `getParticipantRest` answers one matchUp. To answer many, which a schedule does once per card, use
 `getParticipantsRest`; a single call is answered as a batch of one, so the two cannot disagree.
