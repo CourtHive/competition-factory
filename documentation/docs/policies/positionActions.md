@@ -547,6 +547,37 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 - Can remove BYE assignment
 - Can replace with participant
 
+### A BYE at a Scheduled Seat
+
+`assignDrawPositionBye` refuses an operator's BYE with `MATCHUP_HAS_SCHEDULING` when a matchUp the BYE would decide
+already holds a court, a venue, a date, a time or an order of play, and `preserveScheduling` is not given. Keeping the
+placement or giving it back is the operator's decision, so the engine does not guess.
+
+The **BYE** offered at such an empty seat says so: its payload carries `preserveScheduling` with no value.
+
+```js
+{
+  type: 'BYE',
+  method: 'assignDrawPositionBye',
+  payload: { drawId, structureId, drawPosition, isPositionAction: true, preserveScheduling: undefined },
+}
+```
+
+Test for the key with `'preserveScheduling' in action.payload`, since its value is `undefined`. `JSON.stringify` drops
+a key whose value is `undefined`, so read the marker from the result itself, not from a serialized copy. When the key is
+present, ask the operator and send the payload with a value:
+
+- `preserveScheduling: true` places the BYE and keeps the placement. A BYE that holds a court is shown on the schedule
+  and flagged `CONFLICT_BYE_SCHEDULED`.
+- `preserveScheduling: false` places the BYE and releases the placement (`allocatedCourts`, `courtId`, `venueId`,
+  `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime`, `timeModifiers`). Start, stop, resume and end
+  times are never touched. The decision also covers every matchUp the BYE advances into.
+
+Sent unchanged, the payload is refused with `MATCHUP_HAS_SCHEDULING`, and the record is left as it was. At a seat whose
+matchUps hold no scheduling, the payload has no `preserveScheduling` key and succeeds as offered. The **BYE** offered at
+an occupied seat (`removeDrawPositionAssignment` with `replaceWithBye: true`) keeps the placement without asking, and
+carries no marker. See [Assigning a BYE preserves scheduling](../governors/schedule-governor.md#assigning-a-bye-preserves-scheduling).
+
 ### Lucky Draws
 
 A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the

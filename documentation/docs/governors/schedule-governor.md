@@ -1930,6 +1930,10 @@ default, so entering a score can never hard-fail because the draw happened to be
 An explicit `preserveScheduling: false` propagates through the cascade: one operator decision
 covers every matchUp that BYE reaches.
 
+The **BYE** that `positionActions` offers at a seat where this refusal would fire carries
+`preserveScheduling: undefined` in its payload, a placeholder for the operator's answer: see
+[A BYE at a Scheduled Seat](../policies/positionActions.md#a-bye-at-a-scheduled-seat).
+
 ### A BYE that holds a court is shown, not hidden
 
 BYE matchUps are excluded from `competitionScheduleMatchUps` by default. Pass
