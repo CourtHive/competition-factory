@@ -34,11 +34,9 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Reference
 
-Extracts the context ids of the matchUp with the supplied `matchUpId` from an array of in-context `matchUps` the caller holds. The ids are returned at the top level, not under `contextIds`. An invalid matchUp array returns `INVALID_VALUES`.
+Extracts the context ids of the matchUp with the supplied `matchUpId` from an array of in-context `matchUps` the caller holds. The ids are returned at the top level, not under `contextIds`. An invalid matchUp array returns `INVALID_VALUES`. Import `tools` from `competition-factory`.
 
 ```js
-import { tools } from 'competition-factory';
-
 const { drawId, eventId, structureId, tournamentId, error } = tools.matchUps.getMatchUpContextIds({
   matchUpId,
   matchUps,
