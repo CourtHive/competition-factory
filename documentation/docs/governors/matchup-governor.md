@@ -1302,6 +1302,15 @@ with `CANNOT_CHANGE_WINNING_SIDE`, and clearing it is refused with `INCOMPATIBLE
 `matchUpActions` still offers `SCORE` there, for a score that keeps the winner, and does not offer
 `CLEAR_SCORE`.
 
+### A qualifying result held by MAIN
+
+A qualifier and a lucky loser both stand in MAIN because of a qualifying result: one won it, the other
+lost it. Before either has a result in MAIN, clearing the qualifying result takes them back out of MAIN.
+Once either has a result there (a win, a loss, or a `WALKOVER` or `DEFAULTED` recorded against them, even
+before their opponent arrives), the qualifying result is held: clearing or changing it is refused with
+`INCOMPATIBLE_MATCHUP_STATUS`, nothing is written, and `matchUpActions` does not offer `CLEAR_SCORE`
+there. Clear the MAIN result first.
+
 ### Reverting a completed matchUp to a live status
 
 A `COMPLETED` matchUp whose score **validates as a completed outcome** (a decisive
