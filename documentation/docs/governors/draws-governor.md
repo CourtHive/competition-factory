@@ -1590,6 +1590,12 @@ has played on through it. `context.mustClear` lists the results and placements t
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
 position that a swap would be refused with in this way.
 
+The BYE rule applies in a round robin group as in an elimination structure. A BYE in a group is not swapped with
+another position once the participant who meets the BYE in the group's first round has a result recorded in a
+later round of the group. A direct call is refused with `CONTRADICTORY_POSITION_ACTION` and writes nothing;
+`context.mustClear` lists that result with the reason `BYE_ADVANCEMENT_PLAYED`. `positionActions` does not offer the
+swap. Once the result is cleared, the swap is offered and accepted again.
+
 ---
 
 ## updateTeamLineUp
