@@ -1,3 +1,4 @@
+import { advanceDrawPosition as advancePastBye, assignDrawPositionBye } from './assignDrawPositionBye';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 /**
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -54,7 +55,6 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { normalizeDrawPositions } from './normalizeDrawPositions';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { assignDrawPositionBye } from './assignDrawPositionBye';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
@@ -1521,6 +1521,8 @@ export function assignDrawPosition({
 
   if (containsBye) {
     const result = clearDrawPosition({
+      // a loser seat emptied beside a BYE goes on as generation places it (`carryEmptiedSeatPastBye`)
+      advanceDrawPosition: advancePastBye,
       structureId: placedStructureId,
       inContextDrawMatchUps,
       tournamentRecord,
