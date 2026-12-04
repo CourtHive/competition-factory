@@ -32,7 +32,7 @@ export function* walkDocs(dir) {
 const reasonOf = (line, marker) =>
   line
     .slice(line.indexOf(marker) + marker.length)
-    .replace(/(-->|\*\/\})\s*$/, '')
+    .replace(/(--!?>|\*\/\})\s*$/, '')
     .replace(/^\s*[—:-]?\s*/, '')
     .trim();
 
