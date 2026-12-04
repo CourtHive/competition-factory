@@ -1,6 +1,7 @@
 import { getSourceStructureIdsAndRelevantLinks } from '@Query/structure/getSourceStructureIdsAndRelevantLinks';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { findParticipantSeedAssignment } from '@Query/structure/findParticipantSeedAssignment';
 import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getValidQualifierPlaceholderAction } from './getValidQualifierPlaceholderAction';
@@ -289,7 +290,11 @@ function addSeedActions({
     });
   }
 
+  // a seat whose participant holds no seed assignment has no seed to remove: `removeSeededParticipant` refuses it
+  // (NOT_FOUND) by the same lookup, so it is not offered
+  const seeded = !!participantId && !!findParticipantSeedAssignment({ structure, participantId });
   if (
+    seeded &&
     !isByePosition &&
     activePositionsCheck({
       activePositionOverrides,

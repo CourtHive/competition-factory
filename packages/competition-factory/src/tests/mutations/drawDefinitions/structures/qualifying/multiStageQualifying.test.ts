@@ -17,7 +17,6 @@ import {
   QUALIFYING_PARTICIPANT,
   ASSIGN_BYE,
   ADD_PENALTY,
-  REMOVE_SEED,
   SEED_VALUE,
   SWAP_PARTICIPANTS,
   WITHDRAW_PARTICIPANT,
@@ -141,7 +140,7 @@ it('supports multi-sequence qualifying structures', () => {
   // prettier-ignore
   expect(validTypes).toEqual([
     ASSIGN_BYE, ADD_NICKNAME, ADD_PENALTY,
-    REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   const preQualifyingMatchUps = tournamentEngine.allTournamentMatchUps({
