@@ -1,5 +1,7 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getParticipantId } from '@Functions/global/extractors';
 import { getPositionAssignments } from './positionsGetter';
+import { isAdHocRoster } from './isAdHocRoster';
 import { unique } from '@Tools/arrays';
 
 // constants and types
@@ -26,6 +28,10 @@ export function getAssignedParticipantIds({ drawDefinition, stages }: GetAssigne
   const assignedParticipantIds = unique(
     stageStructures
       .map((structure) => {
+        // an AD HOC ROSTER lists every entrant, played or not: the participants placed in the structure are the ones
+        // its matchUps' sides hold, which is what the list held while a score rebuilt it from them
+        if (isAdHocRoster({ drawDefinition, structure }))
+          return (matchUpsOf(structure) ?? []).flatMap((matchUp) => (matchUp.sides ?? []).map(getParticipantId));
         const { positionAssignments } = getPositionAssignments({
           structure,
         });

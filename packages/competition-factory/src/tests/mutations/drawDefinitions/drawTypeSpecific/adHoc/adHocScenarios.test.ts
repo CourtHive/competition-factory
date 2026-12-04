@@ -191,9 +191,13 @@ test('adHoc matchUpActions can restrict adHoc round participants to diallow recu
   });
   expect(scoringResult.success).toEqual(true);
 
+  // the list is the roster, in entry order: the scored participant's entry is found by participantId
   const drawDefinition = tournamentEngine.getEvent({ drawId }).drawDefinition;
+  const scoredParticipantId = modifiedMatchUp.sides.find(({ sideNumber }) => sideNumber === 2).participantId;
   const tally = firstClassOrExtension({
-    element: drawDefinition.structures[0].positionAssignments[0],
+    element: drawDefinition.structures[0].positionAssignments.find(
+      ({ participantId }) => participantId === scoredParticipantId,
+    ),
     attribute: 'tally',
     name: 'tally',
   });

@@ -1019,7 +1019,8 @@ const isLadder = tools.draws.isLadder({ drawType }); // or tools.draws.isLadder(
 **Returns:** `boolean`.
 
 **Use this rather than `isAdHocType` wherever the difference matters.** A ladder shares the AD_HOC
-structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a **roster**,
+structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a
+**[roster](../concepts/draw-types/ad-hoc.md#the-roster)** (every entrant, tallied; a score never adds or removes one),
 while a ladder's are an **ordered standing** and `drawPosition` is read as rank. Code that treats
 the two alike will render a ladder's standing as though the order were arbitrary.
 

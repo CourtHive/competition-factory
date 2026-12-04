@@ -4,10 +4,11 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getAdHocStructureDetails } from './getAdHocStructureDetails';
+import { isAdHocRoster } from '@Query/drawDefinition/isAdHocRoster';
 import { getMissingSequenceNumbers, unique } from '@Tools/arrays';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { pushGlobalLog } from '@Functions/global/globalLog';
-import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
+import { isLadder } from '@Query/drawDefinition/isLadder';
 import { xa } from '@Tools/extractAttributes';
 
 // constants and types
@@ -104,13 +105,9 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
       }
     }
 
-    if (matchUpIdsWithScoreValue.length) {
-      structure.positionAssignments = unique(
-        structure.matchUps
-          .flatMap((matchUp) => (matchUp.sides ?? []).map((side) => side.participantId))
-          .filter(Boolean),
-      ).map((participantId) => ({ participantId }));
-
+    // the roster keeps every entrant (`isAdHocRoster`): deleting matchUps re-tallies its entries and removes none. A
+    // LADDER's list is its standing, which no tally writes
+    if (matchUpIdsWithScoreValue.length && structure.positionAssignments && !isLadder(drawDefinition?.drawType)) {
       const matchUpFormat = structure?.matchUpFormat ?? drawDefinition?.matchUpFormat ?? event?.matchUpFormat;
 
       const isDualMatchUp = structureResult.existingMatchUps.some((matchUp) => matchUp.matchUpType === TEAM_MATCHUP);
@@ -123,14 +120,8 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
         event,
       });
 
-      const isAdHocStructure = isAdHoc({ structure });
-      if (isAdHocStructure) {
-        structure.positionAssignments = unique(
-          matchUps.flatMap((matchUp) => (matchUp.sides ?? []).map((side) => side.participantId)).filter(Boolean),
-        ).map((participantId) => ({ participantId }));
-      }
-
       const result = updateAssignmentParticipantResults({
+        tallyEveryEntrant: isAdHocRoster({ drawDefinition, structure }),
         positionAssignments: structure.positionAssignments,
         tournamentRecord,
         drawDefinition,
