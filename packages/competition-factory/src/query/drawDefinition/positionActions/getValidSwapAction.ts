@@ -17,6 +17,8 @@ type GetValidSwapActionArgs = {
   inactiveDrawPositions?: number[];
   onlyAssignedPositions?: boolean;
   activeDrawPositions: number[];
+  /** the policy lists SWAP in `activePositionOverrides`: seats with results are offered too */
+  activeSwapOverride?: boolean;
   returnParticipants?: boolean;
   drawDefinition: DrawDefinition;
   byeDrawPositions: number[];
@@ -30,6 +32,7 @@ type GetValidSwapActionArgs = {
 
 export function getValidSwapAction({
   onlyAssignedPositions = true,
+  activeSwapOverride,
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
@@ -45,7 +48,8 @@ export function getValidSwapAction({
   drawId,
   event,
 }: GetValidSwapActionArgs) {
-  if (activeDrawPositions.includes(drawPosition)) return {};
+  const isActive = activeDrawPositions.includes(drawPosition);
+  if (isActive && !activeSwapOverride) return {};
 
   // assignmentCheck is used to filter out unassigned drawPositions
   const assignmentCheck = (assignment) =>
@@ -53,9 +57,14 @@ export function getValidSwapAction({
 
   // availableDrawPositions filters out selectedDrawPosition
   // and if selectedDrawPosition is a BYE it filters out other drawPositions which are assigned BYEs
-  const availableDrawPositions = inactiveDrawPositions?.filter(
+  // under the override, seats with results are candidates too (`activeSeatSwappable`)
+  const candidateDrawPositions = activeSwapOverride
+    ? [...(inactiveDrawPositions ?? []), ...activeDrawPositions]
+    : inactiveDrawPositions;
+  const availableDrawPositions = candidateDrawPositions?.filter(
     (position) => position !== drawPosition && !(isByePosition && byeDrawPositions.includes(position)),
   );
+  const activeSeatSwappable = activeSeatSwap({ activeDrawPositions, positionAssignments, drawPosition });
   const { matchUps } = getAllStructureMatchUps({
     afterRecoveryTimes: false,
     inContext: true,
@@ -73,6 +82,7 @@ export function getValidSwapAction({
       (assignment) =>
         assignmentCheck(assignment) &&
         availableDrawPositions?.includes(assignment.drawPosition) &&
+        activeSeatSwappable(assignment) &&
         !contradicts(assignment.drawPosition),
     ) ?? [];
 
@@ -129,6 +139,31 @@ export function getValidSwapAction({
   }
 
   return {};
+}
+
+/**
+ * A swap that involves a seat with a result (allowed only under `activePositionOverrides`) is offered only between two
+ * seats that each hold a participant. The swap then exchanges who stands at each seat and the results stay with the
+ * seats, so the moved participants take them over: the way to correct a misplaced player after play has started. A
+ * seat with a result swapped with a BYE, an empty seat or a seat waiting for a qualifier would leave results with
+ * nobody, or take back an advancement already played on, and the writer refuses those (`DRAW_POSITION_ACTIVE`,
+ * CONTRADICTORY_POSITION_ACTION).
+ */
+function activeSeatSwap({
+  activeDrawPositions,
+  positionAssignments,
+  drawPosition,
+}: {
+  positionAssignments?: PositionAssignment[];
+  activeDrawPositions: number[];
+  drawPosition: number;
+}): (target: PositionAssignment) => boolean {
+  const own = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
+  return (target: PositionAssignment) => {
+    const involvesActive =
+      activeDrawPositions.includes(drawPosition) || activeDrawPositions.includes(target.drawPosition);
+    return !involvesActive || (!!own?.participantId && !!target.participantId);
+  };
 }
 
 /**

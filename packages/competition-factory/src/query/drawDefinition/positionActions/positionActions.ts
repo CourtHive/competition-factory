@@ -250,7 +250,7 @@ function addSeedActions({
   policyActions,
   activePositionsCheck,
   activePositionOverrides,
-  activeDrawPositions,
+  playedDrawPositions,
   drawDefinition,
   structureId,
   drawPosition,
@@ -267,7 +267,7 @@ function addSeedActions({
     !isByePosition &&
     activePositionsCheck({
       activePositionOverrides,
-      activeDrawPositions,
+      playedDrawPositions,
       action: SEED_VALUE,
     }) &&
     isAvailableAction({ policyActions, action: SEED_VALUE }) &&
@@ -304,7 +304,7 @@ function addSeedActions({
     !isByePosition &&
     activePositionsCheck({
       activePositionOverrides,
-      activeDrawPositions,
+      playedDrawPositions,
       action: REMOVE_SEED,
     }) &&
     isAvailableAction({ policyActions, action: REMOVE_SEED }) &&
@@ -375,6 +375,7 @@ function addSwapAction({
   validActions,
   policyActions,
   getValidSwapAction,
+  activePositionOverrides,
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
@@ -391,6 +392,8 @@ function addSwapAction({
 }) {
   if (isAvailableAction({ policyActions, action: SWAP_PARTICIPANTS })) {
     const { validSwapAction } = getValidSwapAction({
+      // a policy's `activePositionOverrides` can offer SWAP at a seat with a result: the swap moves results with the seat
+      activeSwapOverride: activePositionOverrides.includes(SWAP_PARTICIPANTS),
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,
@@ -569,7 +572,14 @@ function resolvePositionContext(params: PositionActionsArgs) {
   if (result.isAdHoc) return { earlyReturn: matchUpActions(params) };
   if (result.error) return { earlyReturn: result };
 
-  const { drawPositionInitialRounds, inactiveDrawPositions, activeDrawPositions, byeDrawPositions } = result;
+  const {
+    drawPositionInitialRounds,
+    inactiveDrawPositions,
+    activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
+    byeDrawPositions,
+  } = result;
 
   const appliedPolicies =
     getAppliedPolicies({
@@ -704,6 +714,8 @@ function resolvePositionContext(params: PositionActionsArgs) {
     hasPositionAssigned,
     positionAssignment,
     activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
     returnParticipants,
     byeDrawPositions,
     appliedPolicies,
@@ -746,6 +758,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     hasPositionAssigned,
     positionAssignment,
     activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
     returnParticipants,
     byeDrawPositions,
     appliedPolicies,
@@ -827,7 +841,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
         policyActions,
         activePositionsCheck,
         activePositionOverrides,
-        activeDrawPositions,
+        playedDrawPositions,
         drawDefinition,
         structureId,
         drawPosition,
@@ -844,7 +858,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     if (!isLuckyDrawAdvancedPosition && !isByePosition) {
       const { validSeedCascadeAction } = getValidSeedCascadeAction({
         positionAssignments,
-        activeDrawPositions,
+        playedDrawPositions,
+        exitedDrawPositions,
         drawDefinition,
         isByePosition,
         structure,
@@ -868,6 +883,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       validActions,
       policyActions,
       getValidSwapAction,
+      activePositionOverrides,
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,

@@ -95,7 +95,7 @@ The same holds in a round robin group: a BYE is not offered for a swap once the 
 
 **REMOVE_SEED** is offered only at a seat whose participant holds a seed assignment in that structure, which is what `removeSeededParticipant` looks up. An unseeded participant, an empty seat or a qualifier placeholder has no seed to remove, and a direct call there is refused with `NOT_FOUND`. `activePositionOverrides` can make **REMOVE_SEED** available at an active seat, but only a seeded one.
 
-`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure with no active draw positions and assigned seeds in a lower block. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
+`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure in which no matchUp has been played and a lower block has assigned seeds. It is not offered when the cascade would change a seat whose participant has a recorded exit. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
 
@@ -448,9 +448,9 @@ const clubPolicy = {
     otherFlightEntries: true, // Can pull from any flight
     disableRoundRestrictions: true, // Flexible qualifier placement
     activePositionOverrides: [
-      'SWAP_PARTICIPANTS', // Can fix mistakes after play starts
-      'ASSIGN_PARTICIPANT',
-      'REMOVE_ASSIGNMENT',
+      SWAP_PARTICIPANTS, // 'SWAP': can fix a misplaced player after play starts
+      SEED_VALUE,
+      REMOVE_SEED,
     ],
   },
 };
@@ -514,7 +514,9 @@ Position actions are automatically restricted based on position state:
 
 **Definition:** Positions where the participant has completed at least one match.
 
-A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So an alternate, lucky loser or qualifier cannot replace a participant with a recorded exit. To replace them, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So that seat loses what any active seat loses: BYE, REMOVE, WITHDRAW and SWAP are not offered there, an alternate, lucky loser or qualifier cannot replace the participant, and a seed withdrawal cascade that would change the seat is not offered. To do any of these, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+
+A recorded exit that is still waiting for its opponent makes only that seat active. It does not count as play in the structure: seeding actions (`SEED_VALUE`, `REMOVE_SEED`) and `SEED_CASCADE` stay available at the other seats until a matchUp is played.
 
 **Default Restrictions:**
 
@@ -528,12 +530,24 @@ A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result 
 - `ADD_NICKNAME`
 - `ADD_PENALTY`
 
-**Override:** Use `activePositionOverrides` to enable specific actions even when position is active.
+**Override:** Use `activePositionOverrides` to enable specific actions even when position is active. It lists action
+types as `positionActionConstants` defines them, and three are read:
+
+- `SEED_VALUE` and `REMOVE_SEED` stay available after play has begun in the structure.
+- `SWAP_PARTICIPANTS` (`'SWAP'`) offers **SWAP** at an active seat, to correct a misplaced player after play has started.
+  It is offered only between two seats that each hold a participant and that `swapDrawPositionAssignments` accepts.
+  The swap exchanges who stands at the two seats and the results stay with the seats, so each moved participant takes
+  over the results recorded at their new seat, including a `WALKOVER` or `DEFAULTED` recorded there. An active seat
+  is not offered for a swap with a BYE, an empty seat or a seat waiting for a qualifier.
 
 ```js
-// Enable seeding even for active positions
-activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
+// Enable seeding after play has begun in the structure, and swaps at active seats
+activePositionOverrides: [SEED_VALUE, REMOVE_SEED, SWAP_PARTICIPANTS];
 ```
+
+`swapDrawPositionAssignments` does not read the policy: called directly, it swaps two seats that each hold a participant
+whether or not they are active, with the same effect on their results, unless the swap would contradict the draw's
+results (`CONTRADICTORY_POSITION_ACTION`).
 
 ### Inactive Draw Positions
 
@@ -642,10 +656,12 @@ const swapAction = validActions.find((action) => action.type === 'SWAP');
 
 // 3. Execute using method and payload
 if (swapAction) {
-  const { method, payload } = swapAction;
+  const { method, payload, availableAssignments } = swapAction;
 
-  // Add required parameters
-  payload.swapDrawPositions = [5, 9];
+  // Add the second drawPosition: payload.drawPositions holds the selected one ([5]);
+  // the other must be one of availableAssignments
+  const target = availableAssignments.find((assignment) => assignment.drawPosition === 9);
+  payload.drawPositions = [...payload.drawPositions, target.drawPosition];
 
   // Execute
   const result = tournamentEngine[method](payload);

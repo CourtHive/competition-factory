@@ -1455,7 +1455,7 @@ const { success, error, vacatedDrawPosition } = engine.seedWithdrawalCascade({
 });
 ```
 
-The method applies to MAIN stage sequence 1, non-round-robin structures with no active draw positions. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
+The method applies to MAIN stage sequence 1, non-round-robin structures in which no matchUp has been played. A cascade that would change a seat whose participant has a `WALKOVER` or `DEFAULTED` recorded against them, the withdrawing seed's own or one a seed moves up from, is refused with `ERR_ACTIVE_DRAW_POSITION` before anything is written; `context.drawPositions` names those seats. An exit elsewhere in the structure does not stop it. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
 
 The `SEED_CASCADE` position action exposes this operation when a lower seed block has assigned replacements. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for eligibility, examples, notices and follow-up placement.
 
@@ -1585,6 +1585,8 @@ Swaps the `participantIds` of two `drawPositions`. A placed qualifier's `qualifi
 Either position may be empty, a BYE, or reserved for a qualifier. A participant swapped with an empty position moves there and leaves its own position empty. A BYE swapped with an empty or reserved position moves there, and the other position's state takes the BYE's place: the opponent the BYE had advanced is taken back, and its new opponent advances.
 
 The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything. A round robin group's `structureId` names that group's positions, and they are swapped through the group's container, as they are placed.
+
+Two seats that each hold a participant are swapped even when one has a result, such as a played match or a `WALKOVER` or `DEFAULTED` recorded against its participant: the results stay with the seats, so each participant takes over the results of the seat they move to. This is how a misplaced player is corrected after play has started. `positionActions` offers it only when the policy lists **SWAP** in `activePositionOverrides`.
 
 The swap sends on what the new seating owes, as placing the same participants would. A participant now beside a BYE at the source of a cross-structure `WINNER` link crosses it (a `PAGE_PLAYOFF`'s Qualifier 1 participant goes to the Final). A participant moved onto a position whose matchUp is already decided for that position, such as a seat reserved for a qualifier whose opponent was defaulted, goes on to the next round.
 

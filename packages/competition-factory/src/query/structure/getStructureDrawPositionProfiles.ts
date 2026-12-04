@@ -18,6 +18,15 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 // active drawPositions occur in activeMatchUps...
 // ...which have a winningSide, a scoreString, or a completed matchUpStatus
 
+/**
+ * `activeDrawPositions` is the union of two sets, returned separately because they answer different questions:
+ * - `playedDrawPositions`: seats in active matchUps (or matchUps an active result depends on). Whether the STRUCTURE
+ *   has begun play is read from this set: seeding actions and the seed withdrawal cascade stop once it is not empty.
+ * - `exitedDrawPositions`: seats whose participant has a WALKOVER or DEFAULTED recorded against them
+ *   (`exitedDrawPosition`), including one still waiting for its opponent. That makes THE SEAT active, and nothing more:
+ *   a pending exit is a result for one participant, not the start of play across the structure.
+ */
+
 type GetStructureDrawPositionProfilesArgs = {
   /**
    * the draw's matchUps in context, when the caller already holds them (outcome v2 passes its structural index): read in
@@ -104,14 +113,20 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
 
   const activeDependentMatchUpIds = unique(activeDependentMatchUpIdsCollection);
 
-  const activeDrawPositions = unique(
-    [
-      ...(inContextStructureMatchUps ?? [])
-        .map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
-        .flat(),
-      ...(inContextStructureMatchUps ?? []).map(exitedDrawPosition),
-    ].filter(Boolean),
+  // seats whose participant has played (or whose result another result depends on)
+  const playedDrawPositions = unique(
+    (inContextStructureMatchUps ?? [])
+      .map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
+      .flat()
+      .filter(Boolean),
   ).sort(numericSort);
+
+  // seats whose participant has an exit recorded against them that is not yet decided (`exitedDrawPosition`)
+  const exitedDrawPositions = unique(
+    (inContextStructureMatchUps ?? []).map(exitedDrawPosition).filter(Boolean) as number[],
+  ).sort(numericSort);
+
+  const activeDrawPositions = unique([...playedDrawPositions, ...exitedDrawPositions]).sort(numericSort);
 
   const { positionAssignments } = getPositionAssignments({
     drawDefinition,
@@ -140,6 +155,8 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
     inactiveDrawPositions,
     positionAssignments,
     activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
     byeDrawPositions,
     activeMatchUps,
     structure,
