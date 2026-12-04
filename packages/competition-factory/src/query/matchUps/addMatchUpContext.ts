@@ -298,7 +298,15 @@ export function addMatchUpContext({
   });
 
   const competitiveProfile =
-    contextProfile?.withCompetitiveness && getMatchUpCompetitiveProfile({ ...contextContent, matchUp });
+    contextProfile?.withCompetitiveness &&
+    getMatchUpCompetitiveProfile({
+      policyDefinitions: contextContent?.policies,
+      tournamentRecord,
+      drawDefinition,
+      structure,
+      matchUp,
+      event,
+    });
 
   // necessry for SINGLES/DOUBLES matchUps that are part of TEAM tournaments
   const finishingPositionRange = matchUp.finishingPositionRange ?? additionalContext.finishingPositionRange;

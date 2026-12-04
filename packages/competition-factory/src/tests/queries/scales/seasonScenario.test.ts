@@ -1,3 +1,4 @@
+import { checkTieFormat, type UnmintedTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
@@ -8,12 +9,11 @@ import fs from 'fs';
 
 // constants
 import { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
-import type { UnmintedTieFormat } from '@Mutate/tieFormat/checkTieFormat';
+import type { DrawTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { FEMALE, MALE, MIXED } from '@Constants/genderConstants';
-import type { DrawTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 
 const displayAggregateResults = false;
@@ -112,8 +112,8 @@ it.each(scenarios.slice(1))('can aggregate team scores across SINGLES/DOUBLES ev
 
   // Since 7.0.0 `validateTieFormat` enforces collectionIds, and `generateEventsFromTieFormat`
   // validates its `tieFormat` param at the door. A hand-written tieFormat carries none, so it is
-  // minted first — the same two lines a consumer writes after upgrading.
-  const minted = defined(tournamentEngine.mintCollectionIds({ tieFormat }).tieFormat, 'minted tieFormat');
+  // minted first.
+  const minted = defined(checkTieFormat({ tieFormat }).tieFormat, 'minted tieFormat');
 
   const result = tournamentEngine.generateEventsFromTieFormat({
     uuids: ['e-1', 'e-2', 'e-3'], // used for eventIds to facilitate testing

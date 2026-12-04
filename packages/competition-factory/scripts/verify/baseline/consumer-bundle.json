@@ -2262,5 +2262,26 @@
       "constants/resultConstants.mjs": 20,
       "constants/matchUpTypes.mjs": 13
     }
+  },
+  "tools/standings subpath": {
+    "raw": 8692,
+    "gzip": 3229,
+    "modules": 9,
+    "acknowledged": {
+      "date": "2026-12-04",
+      "reason": "tools/standings: new subpath holding validateTallyPolicy",
+      "previousGzip": null
+    },
+    "areas": {
+      "validators/validateTallyPolicy.mjs": 6196,
+      "constants/tallyMeasureConstants.mjs": 933,
+      "tools/runtime.mjs": 461,
+      "tools/definedAttributes.mjs": 389,
+      "functions/global": 347,
+      "scoring/analysis": 118,
+      "constants/errorConditionConstants.mjs": 59,
+      "assemblies/tools": 42,
+      "constants/resultConstants.mjs": 19
+    }
   }
 }

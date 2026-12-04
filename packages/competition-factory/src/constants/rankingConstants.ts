@@ -4,10 +4,11 @@ import type { PointComponent } from '@Types/rankingTypes';
 export const RANKING_POINTS = 'RANKING_POINTS';
 
 // What a counting bucket sums when the policy names no `pointComponents`.
-// A quality-win bonus arrives as its own award carrying `qualityWinPoints`
-// and no `points`, so this pair addresses disjoint awards rather than
-// counting either one twice.
-export const DEFAULT_POINT_COMPONENTS: PointComponent[] = ['points', 'qualityWinPoints'];
+// `points` is an award's pre-summed total and never includes the quality-win
+// bonus or a team line award: a quality-win bonus carries `qualityWinPoints`
+// and a line award carries `linePoints`, each with no `points`, so all three
+// are summed. The default totals agree with applyTournamentRankingPoints.
+export const DEFAULT_POINT_COMPONENTS: PointComponent[] = ['points', 'qualityWinPoints', 'linePoints'];
 
 // Bonus type identifiers
 export const QUALITY_WIN = 'QUALITY_WIN';

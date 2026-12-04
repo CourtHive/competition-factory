@@ -71,12 +71,13 @@ const rankingList = generateRankingList({
 Counting buckets define how awards are grouped and counted. Each bucket filters awards by `eventTypes` and extracts point values from `pointComponents`:
 
 Valid `pointComponents` are `positionPoints`, `perWinPoints`, `bonusPoints`,
-`qualityWinPoints`, and `points`. The last is the award's own pre-summed total rather
-than a fifth granular component — it is what a bucket sums when the policy names no
-`pointComponents` at all (the default is `['points', 'qualityWinPoints']`). That pair
-does not double-count, because a quality-win bonus is emitted as its **own** award
-carrying `qualityWinPoints` and no `points`. Do not mix `'points'` with the granular
-components in one bucket, though: there it would count the same award's total twice.
+`qualityWinPoints`, `linePoints` and `points`. The last is the award's own pre-summed total rather
+than a sixth granular component. When the policy names no `pointComponents`, a bucket sums
+`['points', 'qualityWinPoints', 'linePoints']`. `points` never includes the quality-win bonus or a
+team line award: a quality-win bonus carries `qualityWinPoints` and a line award carries `linePoints`,
+each with no `points`, so the default counts each once and totals what `applyTournamentRankingPoints`
+writes. Do not mix `'points'` with the granular components in one bucket, though: there it would
+count the same award's total twice.
 
 ```js
 aggregationRules: {
@@ -405,7 +406,8 @@ aggregationRules: {
 | `'headToHead'`                | The winner of the two players' head-to-head record, from the caller's `headToHead` function |
 | `{ levelPoints, eventTypes }` | A countback by level: the points of counting results at each listed level in turn           |
 
-Tied entries that remain unresolved after all criteria share the same rank.
+Tied entries that remain unresolved after all criteria share the same rank. Any other criterion, or a `levelPoints`
+object with no levels, is refused: `generateRankingList` returns `INVALID_VALUES` naming the criterion.
 
 ### levelPoints countback
 

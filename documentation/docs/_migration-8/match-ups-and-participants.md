@@ -62,3 +62,8 @@
 - Expect a TEAM line to appear once per player in `scheduleItems`, and its result to count once in `statistics` and in ranking-profile `structureParticipation`, not twice. [#6874](https://github.com/CourtHive/competition-factory/pull/6874)
 - Expect `scheduleAnalysis` to pass over a walkover or default with no score when it is scheduled before the other matchUp, as it already did when it was scheduled after. [#6874](https://github.com/CourtHive/competition-factory/pull/6874)
 - Expect `getParticipants({ withScheduleItems: true })` to list each participant's scheduled matchUps in `scheduleItems` when it is asked for on its own; before, the items were filled only when another option such as `withMatchUps` or `scheduleAnalysis` was also given. [#6874](https://github.com/CourtHive/competition-factory/pull/6874)
+
+### Competitive bands
+
+- Expect every competitive-band path (inContext and `inContext: false` matchUps with `withCompetitiveness`, `getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats`, the competitiveness report) to band a matchUp by the policy attached nearest to it (structure, draw, event, then tournament), after `profileBands` or a passed policy. Labels change wherever a draw or event carries its own bands. [#6893](https://github.com/CourtHive/competition-factory/pull/6893)
+- Expect a higher `pctSpread` for a match with a tiebreak set: the tiebreak game is no longer counted twice (`7-6(5) 6-1` reads 13-7, spread 54, COMPETITIVE). A set decided by a tiebreak alone still counts one game to its winner. [#6893](https://github.com/CourtHive/competition-factory/pull/6893)

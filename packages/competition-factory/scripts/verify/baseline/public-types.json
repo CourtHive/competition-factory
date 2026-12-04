@@ -984,6 +984,9 @@
       "param:index": 5,
       "ret:index": 2
     },
+    "standings.validateTallyPolicy": {
+      "param:index": 1
+    },
     "visualizeScheduledMatchUps": {
       "param:index": 1
     }

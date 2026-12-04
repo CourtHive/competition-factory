@@ -196,10 +196,19 @@ engine.assignDrawPosition({
   drawPosition,
   structureId,
   qualifier, // optional boolean, if assigning a space for a qualifier
+  provisionalPositioning, // optional boolean, placing a participant whose structure is still playing
   drawId,
   bye, // optional boolean, if assigning a bye
 });
 ```
+
+**A seat still owed, or a participant still due, is refused.** A BYE or a participant on a seat that a matchUp not
+yet decided still owes its loser or winner, and a participant still playing in a structure linked with this one, are
+refused with `CONTRADICTORY_POSITION_ACTION`, writing nothing; `context.reservedFor` names the matchUps that owe the
+seat (`LOSER_DUE`, `WINNER_DUE`) or that the participant is still due in (`PARTICIPANT_DUE`). With
+`provisionalPositioning`, which places round robin finishers whose group is still playing (as
+`automatedPlayoffPositioning({ provisionalPositioning: true })` positions them), only the question of a participant
+still due is not asked. `setPositionAssignments` refuses the same placements the same way.
 
 **Idempotent for the same position.** Re-asserting a participant at the `drawPosition` it
 already occupies is a no-op success — not an error — so a bulk re-sync or retry that
@@ -225,6 +234,16 @@ in any group returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. A refusal 
 drawPosition of a `LADDER` or `AD_HOC` structure, which has no seats. The refusal writes nothing and sends no notices.
 The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment` and
 `qualifierDrawPositionAssignment`.
+
+**A BYE whose opponent has played on from it is held.** Once the participant a BYE advanced has a result since the BYE
+(a completed or in-progress matchUp, or a `WALKOVER` or `DEFAULTED` recorded against them), in its structure or in one a
+link carried them to, a write that would clear or replace that BYE is refused with `ERR_ACTIVE_DRAW_POSITION`:
+placing a participant or a qualifier there (`assignDrawPosition`, `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment`), removing it (`removeDrawPositionAssignment`,
+with or without `replaceWithBye`), or a payload that replaces it (`setPositionAssignments`). A swap moving it is refused
+too (see [swapDrawPositionAssignments](#swapdrawpositionassignments)). The refusal writes nothing and sends no notices,
+and `positionActions` offers nothing at the seat. Before any such result the BYE is replaced as before, and its
+opponent's advancement through it is taken back. Clear the later result first.
 
 ---
 
@@ -1202,7 +1221,8 @@ A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITIO
 change: at a drawPosition holding a BYE or nothing it is refused with `NO_PARTICIPANT_REMOVED`. Every refusal leaves the
 record unchanged and sends no notices. Removing a drawPosition that holds nothing (no participant, BYE or qualifier
 placeholder), without `entryStatus` or `replaceWithBye`, removes nothing: it succeeds, writes nothing and sends no
-notices.
+notices. A BYE whose opponent has played on from it is not removed, and is refused with `ERR_ACTIVE_DRAW_POSITION` (see
+[assignDrawPosition](#assigndrawposition)).
 
 A BYE that advances a participant into a `WALKOVER` or `DEFAULTED` recorded before they arrived awards it to them, and
 the participant who exited goes over that matchUp's loser link, as when the BYE is placed before the exit is recorded.
@@ -1503,7 +1523,13 @@ reported success with no qualifier in the structure.
 A BYE in the submitted assignments advances its opponent as `assignDrawPositionBye` does. Where the BYE's matchUp sends
 its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
 reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
-assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. The call is
+assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. So is a
+BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (a `DOUBLE_ELIMINATION`
+Backdraw final's seat for the Main final's loser, a consolation seat fed by a pending result), as `assignDrawPositionBye`
+and `assignDrawPosition` refuse it, and a participant still playing in a linked structure, as `assignDrawPosition`
+refuses them (unless `provisionalPositioning` is set, as for `assignDrawPosition`): `context.reservedFor`
+names the matchUps that owe the seat or that the participant is still due in. A
+positioning computed apart for a fresh draw places nothing on such a seat and is accepted. The call is
 all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
 are sent.
 
@@ -1612,6 +1638,10 @@ a loser in the consolation, a seat holding results swapped with an empty one, an
 has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
 position that a swap would be refused with in this way.
+
+A BYE whose opponent has a result since it is not swapped with a seat that holds no BYE: where the check above does not
+read the swap as a contradiction, it is refused with `ERR_ACTIVE_DRAW_POSITION`, writing nothing and sending no notices
+(see [assignDrawPosition](#assigndrawposition)). `positionActions` offers neither seat to the other.
 
 The BYE rule applies in a round robin group as in an elimination structure. A BYE in a group is not swapped with
 another position once the participant who meets the BYE in the group's first round has a result recorded in a
