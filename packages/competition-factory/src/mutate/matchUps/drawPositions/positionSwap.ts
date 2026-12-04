@@ -15,6 +15,7 @@ import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTalli
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { updateSideLineUp } from '@Mutate/matchUps/lineUps/updateSideLineUp';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { resetLineUps } from '@Mutate/matchUps/lineUps/resetLineUps';
@@ -129,6 +130,18 @@ function swapAssignments({
     structure,
   });
   if (contradiction) return contradiction;
+  // a BYE whose opponent has played on from it is not moved to a seat that holds no BYE (`heldByeSeatRefusal`): asked
+  // after `swapRefusal`, whose refusal names the results to clear first where it reads the swap as a contradiction
+  const seats = (positionAssignmentsOf(structure) ?? []).filter((seat) => drawPositions.includes(seat.drawPosition));
+  const held =
+    seats.filter((seat) => seat.bye).length === 1 &&
+    heldByeSeatRefusal({
+      drawPositions: seats.filter((seat) => seat.bye).map((seat) => seat.drawPosition),
+      stack: 'swapDrawPositionAssignments',
+      drawDefinition,
+      structureId,
+    });
+  if (held) return held;
   // a BYE moved beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it
   const besideBye = swapByeBesideByeRefusal({
     stack: 'swapDrawPositionAssignments',

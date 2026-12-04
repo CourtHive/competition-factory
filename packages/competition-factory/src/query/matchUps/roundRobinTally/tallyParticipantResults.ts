@@ -1,11 +1,11 @@
+import { buildParticipantResults, countsLines } from './getParticipantResults';
 import { matchUpCompletion } from '@Query/matchUp/checkMatchUpIsComplete';
-import { plainRecord } from '@Tools/plainRecord';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { buildParticipantResults } from './getParticipantResults';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { getDevContext } from '@Global/state/globalState';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { getTallyReport } from './getTallyReport';
+import { plainRecord } from '@Tools/plainRecord';
 import { getGroupOrder } from './getGroupOrder';
 import { unique } from '@Tools/arrays';
 
@@ -228,8 +228,9 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
   const excluded = (tallyPolicy?.excludeMatchUpStatuses as string[] | undefined) ?? [];
   const expected: Record<string, number> = {};
   for (const matchUp of matchUps) {
-    // getParticipantResults counts a TEAM matchUp's lines whatever its status, and skips any other excluded status
-    if (!matchUp.tieMatchUps && excluded.includes(matchUp.matchUpStatus as string)) continue;
+    // getParticipantResults counts a TEAM matchUp's lines whatever its status, and skips any other excluded status; a
+    // dual decided by walkover is a walkover (`countsLines`)
+    if (!countsLines(matchUp) && excluded.includes(matchUp.matchUpStatus as string)) continue;
     for (const side of matchUp.sides ?? []) {
       if (side?.participantId) expected[side.participantId] = (expected[side.participantId] ?? 0) + 1;
     }

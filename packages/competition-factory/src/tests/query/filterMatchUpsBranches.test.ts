@@ -198,7 +198,8 @@ test('filterMatchUps with hasWinningSide', () => {
   const { matchUps } = tournamentEngine.allTournamentMatchUps({
     matchUpFilters: { hasWinningSide: true },
   });
-  expect(matchUps).toBeDefined();
+  expect(matchUps.length).toEqual(4);
+  expect(matchUps.every(({ winningSide }) => [1, 2].includes(winningSide))).toBe(true);
 });
 
 test('contextFilters with scheduledDate', () => {
