@@ -1,6 +1,7 @@
 import { generateRoundRobinWithPlayOff } from './drawTypes/roundRobin/generateRoundRobinWithPlayoff';
 import { firstRoundLoserConsolation } from './drawTypes/firstRoundLoserConsolation';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
+import { feedInMatchUps, isValidFeedRoundsProfile } from './feedInMatchUps';
 import { generateDoubleElimination } from './drawTypes/doubleEliminattion';
 import { generateCurtisConsolation } from './drawTypes/curtisConsolation';
 import { generatePlayoffStructures } from './drawTypes/playoffStructures';
@@ -12,12 +13,11 @@ import { generatePagePlayoff } from './drawTypes/pagePlayoff';
 import { feedInChampionship } from './drawTypes/feedInChamp';
 import { treeMatchUps } from './drawTypes/eliminationTree';
 import { luckyDraw } from './drawTypes/luckyDraw';
-import { feedInMatchUps, isValidFeedRoundsProfile } from './feedInMatchUps';
 import { constantToString } from '@Tools/strings';
 
 // constants
-import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
 import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // prettier-ignore
@@ -93,10 +93,10 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
       });
 
       // A ladder generates NO matchUps — every one is created later by `issueChallenge` — and NO
-      // positionAssignments either, which is where it parts company with SWISS above.
+      // positionAssignments either: its list is a standing, not a roster (`isAdHocRoster`).
       //
-      // A ladder drawPosition is a RANK, not a slot. Pre-creating `drawSize` empty positions the
-      // way SWISS does would put phantom ranks 1..n at the TOP of the standing and seat the first
+      // A ladder drawPosition is a RANK, not a slot. Pre-creating `drawSize` empty positions
+      // would put phantom ranks 1..n at the TOP of the standing and seat the first
       // real member below all of them, because `addLadderParticipant` appends after the highest
       // existing position. Rank 1 would belong to nobody.
       //
@@ -116,10 +116,8 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
         stage,
       });
 
-      // Swiss structures need positionAssignments based on drawSize for entry tracking and qualifier reservation
-      if (drawSize) {
-        structure.positionAssignments = Array.from({ length: drawSize }, (_, i) => ({ drawPosition: i + 1 }));
-      }
+      // A SWISS list is a roster, not seats: its entries, one per entrant and one per seat reserved for a qualifier,
+      // are written once the entries are known (`prepareStage`, `writeAdHocRoster`), with no drawPosition numbers
 
       return { structures: [structure], links: [], ...SUCCESS };
     },
