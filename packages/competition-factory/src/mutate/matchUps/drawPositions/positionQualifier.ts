@@ -1,3 +1,4 @@
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { positionParticipantAction } from './positionParticipantAction';
 
@@ -22,7 +23,7 @@ export function qualifierDrawPositionAssignment({
   structureId,
   event,
 }: QualifierDrawPositionAssignmentArgs) {
-  return positionParticipantAction({
+  const result = positionParticipantAction({
     positionActionName: 'qualifierDrawPositionAssignment',
     participantId: qualifyingParticipantId,
     isQualifierPosition: true,
@@ -32,4 +33,5 @@ export function qualifierDrawPositionAssignment({
     structureId,
     event,
   });
+  return withRoundRobinTallies({ tournamentRecord, drawDefinition, structureId, event }, result);
 }

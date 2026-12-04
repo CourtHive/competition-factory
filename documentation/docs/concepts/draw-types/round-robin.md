@@ -38,6 +38,17 @@ Finishing positions within each group are determined by the `roundRobinTallyPoli
 
 The tally policy is configurable. See the [Round Robin Tally Policy](/docs/policies/roundRobinTallyPolicy) documentation.
 
+Each group's tally is stored on its `positionAssignments`. A complete group's tallies carry `groupOrder` (and
+`rankOrder`); a group with matchUps still to play carries `provisionalOrder` instead. Tallies are written when a score
+is saved or cleared, and again after any placement in a group whose tallies have been written: assigning, removing or
+swapping a participant or a BYE, or seating an alternate, qualifier or lucky loser. A placement can complete a group (a
+BYE in place of a participant turns that participant's unplayed matchUps into BYEs) or reopen one (a participant in
+place of a BYE has matchUps to play), and the stored order follows. A placement that is refused writes nothing.
+
+A group's seat can be named by the group's own `structureId` or by its container's: placing, swapping and removing
+(`removeDrawPositionAssignment`) all go through the container, so both end the same. Before, a removal given the
+group's `structureId` also stripped drawPositions from the group's round 2 and 3 matchUps (found by randomized testing).
+
 A combined-point format that permits a tie (for example `SET1-S:P32`) can complete without a winner. Such a match
 counts as **drawn**, with configurable draw credit and optional standings points; see
 [Drawn Matches and Standings Points](/docs/policies/tallyPolicy#drawn-matches-and-standings-points).

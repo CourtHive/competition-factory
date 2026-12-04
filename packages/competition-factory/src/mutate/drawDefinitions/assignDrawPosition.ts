@@ -3,6 +3,7 @@ import { assignDrawPosition as assignPosition } from '@Mutate/matchUps/drawPosit
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye as assignPositionBye } from './assignDrawPositionBye';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { placeThenSettle } from './positionGovernor/sendAwardedLosers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -36,7 +37,7 @@ type AssignDrawPositionArgs = {
  * who exited goes over that matchUp's loser link.
  */
 export function assignDrawPosition(params: AssignDrawPositionArgs): ResultType {
-  return placeThenSettle(params, placeDrawPosition);
+  return withRoundRobinTallies(params, placeThenSettle(params, placeDrawPosition));
 }
 
 function placeDrawPosition({
