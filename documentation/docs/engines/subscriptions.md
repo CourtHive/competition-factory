@@ -227,8 +227,10 @@ off1();
 tournamentEngine.off('addMatchUps', off2 as never); // by reference no longer needed
 tournamentEngine.off('addMatchUps'); // clears any remaining
 
-// promise-based, with optional predicate
-const matchUp = await tournamentEngine.waitFor('modifyMatchUp', (p) => p.matchUp.matchUpId === targetId);
+// promise-based, with optional predicate: settles when a later call modifies that matchUp
+const modified = tournamentEngine.waitFor('modifyMatchUp', (p) => p.matchUp.matchUpId === matchUpId);
+tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: 'WALKOVER', winningSide: 1 } });
+const matchUp = await modified;
 ```
 
 `TopicPayloadMap` (exported from the package as a type) precisely types the highest-traffic topics — `addEvent`, `addDrawDefinition`, `modifyDrawDefinition`, `deletedDrawIds`, `addMatchUps`, `modifyMatchUp`, `deletedMatchUpIds`, `addParticipants`, `modifyParticipants`, `deleteParticipants`, `publishEvent`, `modifyTournamentDetail`. Topics outside the map are still subscribable; their payload arrives as `unknown` and the caller narrows at the call site.

@@ -35,6 +35,8 @@ For a custom governor assembly, configure the async state provider and create th
 request context, as in [Custom Engines](./custom-engines.md). Handle initialization refusal before
 importing methods:
 
+<!-- docs-fences:partial — runs only under the application's async state provider -->
+
 ```ts
 import { asyncEngine, governors } from 'competition-factory';
 

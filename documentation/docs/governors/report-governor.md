@@ -874,7 +874,7 @@ Generates comprehensive reports about draw structures including size, format, pa
         seedValue: string;
       };
       wtn?: number;                       // WTN rating
-      draw Position?: number;              // Assigned position
+      drawPosition?: number;               // Assigned position
     }>;
 
     // Custom extensions (if extensionProfiles provided)

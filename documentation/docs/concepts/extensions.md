@@ -19,14 +19,14 @@ title: Extensions
 
 ```typescript
 type Extension = {
-  name: string;    // Unique identifier within the extensions array
-  value: any;      // Any JSON-serializable data
+  name: string; // Unique identifier within the extensions array
+  value: any; // Any JSON-serializable data
 };
 
 // On any CODES element
-{
-  extensions: Extension[];
-}
+type WithExtensions = {
+  extensions?: Extension[];
+};
 ```
 
 ### Location in CODES

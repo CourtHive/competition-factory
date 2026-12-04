@@ -324,7 +324,10 @@ const active = engine.getActivePlayers();
 When lineups are set, each `addPoint()` call automatically snapshots the active players at that moment and stores it on the `Point` record:
 
 ```ts
-// After addPoint, the stored point contains:
+engine.addPoint({ winner: 0 });
+
+// the stored point contains:
+const point = engine.getState().history.points.at(-1);
 point.activePlayers;
 // Singles: ['player-A', 'player-C']
 // Doubles: [['player-A', 'player-B'], ['player-C', 'player-D']]

@@ -91,25 +91,28 @@ Withdrawal risk is exposed separately via `withdrawalRiskFactor` (0–1) — rou
 
 ```ts
 type RankedPlan = {
-  rank: number;                   // 1 = best
-  score: number;                  // 0..1
+  rank: number; // 1 = best
+  score: number; // 0..1
   strategy: 'EQUAL_COUNT' | 'EQUAL_BAND' | 'NATURAL_CLUSTER' | 'STAGGERED_SINGLE';
   variant?: string;
   flightStructures: Array<{
-    flight: { label, participantIds, ratings };
+    flight: { label: string; participantIds: string[]; ratings: number[]; category?: string; gender?: string };
     structure: {
-      kind,
-      variantId?,
-      minMatchesPerPlayer,        // integer; structural guarantee
-      withdrawalRiskFactor,       // 0..1
-      voluntaryConsolation?,      // when true, this is a "+VC" twin
-      totalMatches,
-      ...
+      kind: StructureKind; // 'SINGLE_ELIMINATION', 'ROUND_ROBIN', 'COMPASS', ...
+      variantId?: string;
+      minMatchesPerPlayer: number; // integer; structural guarantee
+      withdrawalRiskFactor: number; // 0..1
+      voluntaryConsolation?: boolean; // when true, this is a "+VC" twin
+      totalMatches: number;
+      groupSize?: number;
+      rounds?: number;
     };
-    predictedBands: { competitive, decisive, routine };
+    predictedBands: { competitive: number; decisive: number; routine: number };
   }>;
   aggregate: {
-    competitive: number; decisive: number; routine: number;
+    competitive: number;
+    decisive: number;
+    routine: number;
     totalMatches: number;
     minMatchesPerPlayer: number;
     courtHoursRequired: number;

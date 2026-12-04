@@ -714,6 +714,8 @@ Real-world dual/multi-sanctioning takes three distinct forms:
 
 The factory already has the `LINKED_TOURNAMENTS` extension pattern (`mutate/tournaments/tournamentLinks.ts`) for cross-document references, and `tournamentOtherIds` for external identifiers. Apply the same pattern:
 
+<!-- docs-fences:partial — a design sketch, not the shipped API -->
+
 ```typescript
 // On SanctioningRecord:
 interface SanctioningRecord {
@@ -754,6 +756,8 @@ Calendar conflict detection for sanctioning requires knowledge of **all sanction
 The USTA "Serve Tennis" platform and BWF's sanctioning portal both handle calendar conflict detection server-side, where the full calendar is available. World Tennis similarly maintains a centralized calendar. No sport handles calendar conflicts client-side.
 
 **Recommendation: Hybrid — engine provides the algorithm, server injects the data.**
+
+<!-- docs-fences:partial — a design sketch, not the shipped API -->
 
 ```typescript
 // The engine query accepts injected calendar context:
