@@ -1,4 +1,6 @@
+import { hasResult, swapRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { overlap } from '@Tools/arrays';
@@ -6,7 +8,7 @@ import { overlap } from '@Tools/arrays';
 // constants and types
 import { SWAP_PARTICIPANTS, SWAP_PARTICIPANT_METHOD } from '@Constants/positionActionConstants';
 import { DrawDefinition, Event, PositionAssignment, Structure } from '@Types/tournamentTypes';
-import { HydratedParticipant } from '@Types/hydrated';
+import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 
 type GetValidSwapActionArgs = {
   tournamentParticipants?: HydratedParticipant[];
@@ -54,14 +56,6 @@ export function getValidSwapAction({
   const availableDrawPositions = inactiveDrawPositions?.filter(
     (position) => position !== drawPosition && !(isByePosition && byeDrawPositions.includes(position)),
   );
-  // filteredAssignments are all assignements which are availble and pass assignmentCheck
-  const filteredAssignments =
-    positionAssignments?.filter(
-      (assignment) => assignmentCheck(assignment) && availableDrawPositions?.includes(assignment.drawPosition),
-    ) ?? [];
-
-  // get relevant drawPositions => relevantMatchUps => sides => sourceDrawPositionRanges
-  const filteredDrawPositions = filteredAssignments.map(({ drawPosition }) => drawPosition);
   const { matchUps } = getAllStructureMatchUps({
     afterRecoveryTimes: false,
     inContext: true,
@@ -69,6 +63,21 @@ export function getValidSwapAction({
     structure,
     event,
   });
+
+  // a seat the swap would be refused with (`swapRefusal`, CONTRADICTORY_POSITION_ACTION) is not offered
+  const contradicts = contradictingSwap({ drawDefinition, drawPosition, structure, matchUps });
+
+  // filteredAssignments are all assignements which are availble and pass assignmentCheck
+  const filteredAssignments =
+    positionAssignments?.filter(
+      (assignment) =>
+        assignmentCheck(assignment) &&
+        availableDrawPositions?.includes(assignment.drawPosition) &&
+        !contradicts(assignment.drawPosition),
+    ) ?? [];
+
+  // get relevant drawPositions => relevantMatchUps => sides => sourceDrawPositionRanges
+  const filteredDrawPositions = filteredAssignments.map(({ drawPosition }) => drawPosition);
   const relevantMatchUps = matchUps.filter(({ drawPositions }) => overlap(drawPositions, filteredDrawPositions));
   const sourceDrawPositionRangeMap = Object.assign(
     {},
@@ -120,4 +129,28 @@ export function getValidSwapAction({
   }
 
   return {};
+}
+
+/**
+ * Whether the writer would refuse a swap of `drawPosition` with a given seat because the swap contradicts the draw's
+ * results: the same predicate `swapDrawPositionAssignments` asks before it writes (`swapRefusal`), so an offered swap
+ * submitted unchanged is not refused with CONTRADICTORY_POSITION_ACTION. Every such refusal starts from a result in the
+ * structure, so a structure with none answers without hydrating the draw. Found by randomized testing: a BYE offered
+ * in a swap after the opponent it advanced was defaulted in the next round.
+ */
+function contradictingSwap({
+  drawDefinition,
+  drawPosition,
+  structure,
+  matchUps,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUps: HydratedMatchUp[];
+  drawPosition: number;
+  structure: Structure;
+}): (target: number) => boolean {
+  if (!matchUps.some(hasResult)) return () => false;
+  const inContextDrawMatchUps = getAllDrawMatchUps({ drawDefinition, inContext: true }).matchUps ?? [];
+  return (target: number) =>
+    !!swapRefusal({ drawPositions: [drawPosition, target], inContextDrawMatchUps, drawDefinition, structure });
 }
