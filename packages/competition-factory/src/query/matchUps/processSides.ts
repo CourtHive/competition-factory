@@ -278,12 +278,9 @@ function processPairParticipants({
   eventId,
 }) {
   individualParticipantIds.forEach((id) => participantMap[id] && addMatchUp(id, opponentParticipantId));
-  individualParticipantIds.forEach((id, i) => {
-    const partnerParticipantId = individualParticipantIds[1 - i];
-    const participant = participantMap[id];
-    if (participant) addPartner({ participant, partnerParticipantId });
-  });
 
+  // a pair playing a TEAM line is in its team's event: its players take the team's entry, keeping the partners they
+  // have played with in it, before this line's partner is added
   if (withEvents && matchUpSides) {
     const teamParticipantId = matchUpSides.find((s) => s.sideNumber === sideNumber)?.participant?.participantId;
     if (teamParticipantId) {
@@ -291,17 +288,23 @@ function processPairParticipants({
 
       if (teamEntry) {
         participantMap[participantId].events[eventId] = { ...teamEntry };
-        individualParticipantIds.forEach(
-          (individualParticiapntId) =>
-            (participantMap[individualParticiapntId].events[eventId] = {
-              ...teamEntry,
-            }),
-        );
+        individualParticipantIds.forEach((individualParticipantId) => {
+          const events = participantMap[individualParticipantId]?.events;
+          if (!events) return;
+          const partnerParticipantIds = events[eventId]?.partnerParticipantIds;
+          events[eventId] = { ...teamEntry, ...(partnerParticipantIds && { partnerParticipantIds }) };
+        });
       } else {
         pushGlobalLog({ method: 'processSides', issue: 'missing teamEntry', eventId, teamParticipantId });
       }
     }
   }
+
+  individualParticipantIds.forEach((id, i) => {
+    const partnerParticipantId = individualParticipantIds[1 - i];
+    const participant = participantMap[id];
+    if (participant) addPartner({ participant, partnerParticipantId });
+  });
 }
 
 function updateWinLossCounters({

@@ -326,6 +326,53 @@ function afterRecovery({ endTime, scheduledTime, scheduledDate, minutes }: After
   };
 }
 
+type RecoveryWindowsArgs = {
+  typeChangeRecoveryMinutes?: number;
+  recoveryMinutes?: number;
+  averageMinutes?: number;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  endTime?: string;
+};
+/**
+ * When a matchUp's recovery ends, by time and date, and when it ends before a matchUp of another type: from the
+ * recorded end of play plus the recovery minutes, else from the start plus the average and the recovery minutes.
+ */
+export function recoveryWindows({
+  typeChangeRecoveryMinutes = 0,
+  recoveryMinutes = 0,
+  averageMinutes = 0,
+  scheduledDate,
+  scheduledTime,
+  endTime,
+}: RecoveryWindowsArgs): {
+  typeChangeTimeAfterRecovery?: string;
+  typeChangeDateAfterRecovery?: string;
+  timeAfterRecovery?: string;
+  dateAfterRecovery?: string;
+} {
+  let timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery;
+  if (averageMinutes || recoveryMinutes) {
+    const minutes = endTime ? recoveryMinutes : averageMinutes + recoveryMinutes;
+    ({ time: timeAfterRecovery, date: dateAfterRecovery } = afterRecovery({
+      scheduledDate,
+      scheduledTime,
+      endTime,
+      minutes,
+    }));
+  }
+  if (typeChangeRecoveryMinutes) {
+    const minutes = endTime ? typeChangeRecoveryMinutes : averageMinutes + typeChangeRecoveryMinutes;
+    ({ time: typeChangeTimeAfterRecovery, date: typeChangeDateAfterRecovery } = afterRecovery({
+      scheduledDate,
+      scheduledTime,
+      endTime,
+      minutes,
+    }));
+  }
+  return { timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery };
+}
+
 type ComputeRecoveryTimesArgs = {
   scheduleTiming?: unknown;
   afterRecoveryTimes?: boolean;
@@ -370,24 +417,15 @@ function computeRecoveryTimes({
       eventType,
     }));
 
-    if (averageMinutes || recoveryMinutes) {
-      const minutes = endTime ? recoveryMinutes : averageMinutes + recoveryMinutes;
-      ({ time: timeAfterRecovery, date: dateAfterRecovery } = afterRecovery({
+    ({ timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery } =
+      recoveryWindows({
+        typeChangeRecoveryMinutes,
+        recoveryMinutes,
+        averageMinutes,
         scheduledDate,
         scheduledTime,
         endTime,
-        minutes,
       }));
-    }
-    if (typeChangeRecoveryMinutes) {
-      const minutes = endTime ? typeChangeRecoveryMinutes : averageMinutes + typeChangeRecoveryMinutes;
-      ({ time: typeChangeTimeAfterRecovery, date: typeChangeDateAfterRecovery } = afterRecovery({
-        scheduledDate,
-        scheduledTime,
-        endTime,
-        minutes,
-      }));
-    }
   }
 
   return {

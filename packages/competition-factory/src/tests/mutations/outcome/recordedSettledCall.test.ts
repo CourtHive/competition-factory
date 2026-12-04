@@ -1,8 +1,10 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
 import { addNotice, deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { createSeededRandom, randomSource, withRandomSource } from '@Tools/prng';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -11,7 +13,6 @@ import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { nowIso, setClock } from '@Tools/clock';
-import { randomSource } from '@Tools/prng';
 import {
   expectPlayedParity,
   expectRecordedWhole,
@@ -23,7 +24,8 @@ import {
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 
-import { COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -97,8 +99,13 @@ vi.mock('@Mutate/matchUps/matchUpStatus/settleAfterWrite', async (original) => {
  *
  * What that proves, family by family (the batch 5 ledger's settle family):
  *
- * - `reconcileLinkAdvancements` found work the pass does not have (a qualifier's removal held back by play
- *   downstream; a TEAM line in a FIRST_MATCH_LOSER_CONSOLATION): the second run changes nothing, and the call is v2's.
+ * - `reconcileLinkAdvancements` found work the pass does not have. That family has no valid member left: its
+ *   predicate is the ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency, so work the pass cannot release is a draw
+ *   already inconsistent, and its last two members are refused now. A qualifier's clear held back by play in MAIN is
+ *   refused (the qualifier's MAIN result holds the qualifying result), and a TEAM line in a dual won by WALKOVER no
+ *   longer un-decides the dual. The proof is still asked of that predicate, so it is covered on a PLANTED record: the
+ *   stored record is edited to leave a qualifier in MAIN from a qualifying final with no result, which no call makes,
+ *   and a legal call is then made on it. Those rows say PLANTED; they are not v1 producing the state on its own.
  * - `settleHeldExits` found work the pass DOES have (a DOUBLE_ELIMINATION Main final converged, its Decider a BYE):
  *   asked again, the pass announces the Decider it writes over itself. That is a change, the recording is dropped, and
  *   the call stays v1's, as before: the FAULT rows here stand for it (`aSettledByeTargetIsNotProducedAgain.test.ts`
@@ -120,8 +127,22 @@ const won = (winningSide: number, scoreString = '6-1 6-1') =>
 const score = (params: Record<string, unknown>) =>
   expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', ...params }).success, JSON.stringify(params)).toEqual(true);
 
-/** `link`: a qualifier placed in the main draw has played there; the qualifying final is cleared, its removal asked */
-function qualifierHeldBack() {
+/** the checker and the invariants, by issue: the planted rows read the planted inconsistency here, and nothing else */
+const issues = () => [
+  ...((tournamentEngine.getStructureInconsistencies({ drawId: 'd' }) as any).inconsistencies ?? []).map(
+    (issue: any) => issue.issueType,
+  ),
+  ...getInvariantViolations({
+    drawDefinition: (tournamentEngine.getEvent({ drawId: 'd' }) as any).drawDefinition,
+    matchUps: matchUps(),
+  }).map((issue) => issue.rule),
+];
+
+/**
+ * a qualifier placed in the main draw has played there; returns the qualifying final that placed them, and the other.
+ * With `placeOther` the other qualifying final is cleared and re-scored too, so its qualifier is placed in MAIN as well
+ */
+function qualifierPlayedInMain(placeOther = false) {
   mocksEngine.generateTournamentRecord({
     drawProfiles: [
       {
@@ -140,16 +161,20 @@ function qualifierHeldBack() {
     if (!ready.length) break;
     for (const { matchUpId } of ready) score({ matchUpId, outcome: won(1) });
   }
-  const final = matchUps().find(
-    (m) => m.structureId === structureId && m.finishingRound === 1 && m.matchUpStatus === COMPLETED,
-  );
-  const { matchUpId } = final;
-  score({ matchUpId, outcome: structuredClone(toBePlayed) });
-  score({
-    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { autoPlaceQualifiers: true } },
-    outcome: won(1, '6-2 6-2'),
-    matchUpId,
-  });
+  const [matchUpId, otherId] = matchUps()
+    .filter((m) => m.structureId === structureId && m.finishingRound === 1 && m.matchUpStatus === COMPLETED)
+    .map((m) => m.matchUpId);
+  const place = (id: string) => {
+    score({ matchUpId: id, outcome: structuredClone(toBePlayed) });
+    score({
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { autoPlaceQualifiers: true } },
+      outcome: won(1, '6-2 6-2'),
+      matchUpId: id,
+    });
+    expect(issues()).toEqual([]);
+  };
+  place(matchUpId);
+  if (placeOther) place(otherId);
   const placed = matchUps().find((m) => m.matchUpId === matchUpId);
   const qualifier = placed.sides.find((side: any) => side.sideNumber === placed.winningSide).participantId;
   const main = matchUps().find(
@@ -157,12 +182,48 @@ function qualifierHeldBack() {
   );
   expect(main.readyToScore).toEqual(true);
   score({ matchUpId: main.matchUpId, outcome: won(1) });
-  return {
-    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { autoRemoveQualifiers: true } },
-    outcome: structuredClone(toBePlayed),
-    drawId: 'd',
-    matchUpId,
-  };
+  expect(issues()).toEqual([]);
+  return { matchUpId, otherId, qualifier };
+}
+
+const PLANTED_ISSUES = ['ADVANCED_ACROSS_LINK_FROM_UNDECIDED'];
+
+const removal = (matchUpId: string) => ({
+  policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { autoRemoveQualifiers: true } },
+  outcome: structuredClone(toBePlayed),
+  drawId: 'd',
+  matchUpId,
+});
+
+/** a qualifier placed in the main draw has played there; the qualifying final that placed them is cleared */
+function qualifierHeldBack() {
+  return removal(qualifierPlayedInMain().matchUpId);
+}
+
+/**
+ * PLANTED, NOT A RECORDED STATE (`link`). As `qualifierHeldBack`, then the stored record is edited: the qualifying final
+ * that placed the qualifier loses its result, and the qualifier stays in MAIN past the result they played there, an
+ * unearned advancement across the link that `reconcileLinkAdvancements` cannot release. No call leaves this; the clear
+ * that once did is refused. The call is the other qualifying final cleared, its own qualifier (placed, not yet played)
+ * taken back out: legal, and a recording on which the pass's predicate still finds the planted advancement
+ */
+function plantedHeldBack() {
+  // the qualifiers' MAIN seats are drawn at random (`placeQualifier`): seeded, so the plant is the same draw every run
+  const { matchUpId, otherId, qualifier } = withRandomSource(createSeededRandom(1), () => qualifierPlayedInMain(true));
+  const tournamentRecord: any = tournamentEngine.getTournament().tournamentRecord;
+  const stored = tournamentRecord.events[0].drawDefinitions[0].structures
+    .flatMap((structure: any) => structure.matchUps ?? [])
+    .find((matchUp: any) => matchUp.matchUpId === matchUpId);
+  stored.matchUpStatus = TO_BE_PLAYED;
+  delete stored.winningSide;
+  delete stored.score;
+  expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
+  // CONTROL: the plant reads as what it is, and breaks no invariant: the qualifier across the link from a final with
+  // no result, in the MAIN matchUp they played (and lost, in this seeded draw)
+  expect(issues()).toEqual(PLANTED_ISSUES);
+  const across = (tournamentEngine.getStructureInconsistencies({ drawId: 'd' }) as any).inconsistencies;
+  expect(across.map((issue: any) => [issue.participantId, issue.sourceMatchUpId])).toEqual([[qualifier, matchUpId]]);
+  return removal(otherId);
 }
 
 /** `team`: a dual won by WALKOVER, its winner fed to the consolation on losing; a line of the WALKOVER dual is scored */
@@ -211,8 +272,18 @@ function walkoverDualLine() {
 
 describe('a recording a settle predicate finds work on, where the passes themselves find none, is v2s', () => {
   const PROVED: [string, AbstainReason, () => Record<string, unknown>][] = [
-    ['a qualifier whose removal play downstream holds back', 'link', qualifierHeldBack],
+    ['PLANTED: a qualifier left in MAIN by an edited record, another qualifier removed', 'link', plantedHeldBack],
   ];
+
+  // The `link` family's last recorded member: the clear is refused, and nothing is recorded, written or announced
+  it('a qualifier whose removal play downstream holds back is refused, the record left as it was', () => {
+    const call = prepareCall(qualifierHeldBack);
+    const refused = playCall(call);
+    expect(refused.result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(refused.record).toEqual(canonicalJson(call.prepared));
+    expect(refused.notices).toEqual([]);
+    expect(issues()).toEqual([]);
+  });
 
   // Class 4: a dual decided by its own exit keeps its winner while its lines project none. The line no
   // longer un-decides the WALKOVER dual, so nothing is taken back from the consolation, no settle predicate finds work on
@@ -235,9 +306,13 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     // the proof was asked for, and its run buffered nothing: v1's settle on the copy, then the passes once more
     settle.onCopy = 0;
     settle.noticed = [];
-    expect(playCall(call).v1Writes).toEqual(0);
+    const played = playCall(call);
+    expect(played.result.success, JSON.stringify(played.result)).toEqual(true);
+    expect(played.v1Writes).toEqual(0);
     expect(settle.onCopy).toEqual(2);
     expect(settle.noticed[1]).toEqual(0);
+    // the planted advancement is left as it was planted (the pass cannot release it), and nothing else is
+    expect(issues()).toEqual(PLANTED_ISSUES);
   });
 
   // FAULT: whatever the second settle does, the recording is dropped and the call is v1's, as it was
@@ -299,8 +374,8 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
     };
   }
 
-  it('a call with no captured instant, proved settled, stamps what v1 stamps and reads the source as often', () => {
-    const call = prepareCall(qualifierHeldBack);
+  it('PLANTED: a call with no captured instant, proved settled, stamps what v1 stamps and reads the source as often', () => {
+    const call = prepareCall(plantedHeldBack);
     const v1 = direct(call);
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
     expect(v1.reads).toBeGreaterThan(1);
@@ -314,9 +389,9 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
   });
 
   it.each(['a clock read', 'a random draw'] as Fault[])(
-    'CONTROL: a second settle that makes %s is not handed the source, and the call stays v1s at v1s instants',
+    'PLANTED CONTROL: a second settle that makes %s is not handed the source, and the call stays v1s at v1s instants',
     (fault) => {
-      const call = prepareCall(qualifierHeldBack);
+      const call = prepareCall(plantedHeldBack);
       const v1 = direct(call);
       {
         settle.onCopy = 0;
