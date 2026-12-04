@@ -1,4 +1,5 @@
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
+import { removeSubsequentRoundsParticipant } from '@Mutate/matchUps/drawPositions/removeSubsequentRoundsParticipant';
 import { releaseHoldersByeFromTarget } from '@Mutate/drawDefinitions/positionGovernor/releaseHoldersByeFromTarget';
 import { advanceDrawPosition, assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { currentSideReceipts, directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
@@ -13,7 +14,6 @@ import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getE
 import { removeDirectedBye } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
-import { getByeCrossing, matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
@@ -37,6 +37,12 @@ import { pushGlobalLog } from '@Functions/global/globalLog';
 import { isDrawPosition } from '@Validators/isDrawPosition';
 import { findStructure } from '@Acquire/findStructure';
 import { overlap } from '@Tools/arrays';
+import {
+  getStaleByeCrossing,
+  getByeOnlyCrossing,
+  matchUpHoldsBye,
+  getByeCrossing,
+} from '@Query/drawDefinition/getByeCrossings';
 import {
   carriedExitStatus,
   exitReceiptSides,
@@ -3938,10 +3944,66 @@ function crossLinksThroughByes({
     return { inContextDrawMatchUps, crossing };
   };
 
+  const byeCrossingOwed = () => {
+    const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
+    return inContextDrawMatchUps.some(
+      (matchUp) =>
+        !!getByeOnlyCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
+        !!getStaleByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }),
+    );
+  };
+
   let pass = 0;
   for (; pass < SETTLE_PASS_LIMITS.linkCrossings; pass++) {
     const { inContextDrawMatchUps, crossing } = nextCrossing();
-    if (!crossing) break;
+    // a BYE its source no longer sends leaves first, so whoever is owed the seat can take it
+    const stale = inContextDrawMatchUps
+      .map((matchUp) => getStaleByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }))
+      .find(Boolean);
+    if (stale) {
+      logAdvancement(stack, {
+        color: 'cyan',
+        decision: 'BYE_withdrawn_across_winner_link',
+        winnerMatchUpId: stale.target.matchUpId,
+      });
+      removeSubsequentRoundsParticipant({
+        targetDrawPosition: stale.drawPosition,
+        roundNumber: stale.target.roundNumber as number,
+        structureId: stale.target.structureId,
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        matchUpsMap,
+        event,
+      });
+      currentDrawMatchUps = undefined;
+      continue;
+    }
+    if (!crossing) {
+      // nobody to cross: a source that sends nobody sends its BYE (`sendsNobody`), and whoever it meets is asked again
+      const byeCrossing = inContextDrawMatchUps
+        .map((matchUp) => getByeOnlyCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }))
+        .find(Boolean);
+      if (!byeCrossing) break;
+      logAdvancement(stack, {
+        color: 'cyan',
+        decision: 'BYE_crosses_winner_link',
+        fromMatchUpId: byeCrossing.matchUp.matchUpId,
+        winnerMatchUpId: byeCrossing.target.matchUpId,
+      });
+      const placed = assignMatchUpDrawPosition({
+        drawPosition: byeCrossing.drawPosition,
+        matchUpId: byeCrossing.target.matchUpId,
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        matchUpsMap,
+        event,
+      });
+      if (placed.error) return decorateResult({ result: placed, stack });
+      currentDrawMatchUps = undefined;
+      continue;
+    }
     if ('error' in crossing) return decorateResult({ result: crossing, stack });
 
     logAdvancement(stack, {
@@ -3977,7 +4039,7 @@ function crossLinksThroughByes({
   }
   // a `break` leaves the counter short of the bound. At it, refused only if a crossing is still found, and
   // recorded for the census
-  if (pass === SETTLE_PASS_LIMITS.linkCrossings && nextCrossing().crossing) {
+  if (pass === SETTLE_PASS_LIMITS.linkCrossings && (nextCrossing().crossing || byeCrossingOwed())) {
     recordSettleEvent({ kind: 'bound', site: 'crossLinksThroughByes' });
     return { error: SETTLE_BOUND_REACHED, info: 'crossLinksThroughByes' };
   }
@@ -4074,6 +4136,8 @@ export function hasHeldExitWork({
       !!getHeldExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp }) ||
       strandsItsExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp, context }) ||
       !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
+      !!getByeOnlyCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
+      !!getStaleByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
       isHolderBesideBye({ drawDefinition, matchUp }),
   );
 }

@@ -1,8 +1,10 @@
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 
 // constants and types
 import type { DrawDefinition, DrawLink, MatchUp } from '@Types/tournamentTypes';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 /**
@@ -104,4 +106,139 @@ export function matchUpHoldsBye({
   if (!drawPositions.length) return false;
   const { positionAssignments } = getPositionAssignments({ structureId: matchUp.structureId, drawDefinition });
   return !!positionAssignments?.some((assignment) => assignment.bye && drawPositions.includes(assignment.drawPosition));
+}
+
+/**
+ * A STRUCTURE THAT SENDS NOBODY ACROSS ITS WINNER LINK SENDS A BYE, as a BYE beside a BYE sends a BYE on inside a
+ * structure. DOUBLE_ELIMINATION's Backdraw can be emptied by BYEs alone (double exits whose losers it never receives,
+ * and BYEs fed from the Main structure), so that its final is a BYE against a BYE; the Main final then waited for a
+ * Backdraw champion who could never arrive, with nothing in the draw left to play (found by randomized testing:
+ * `aBackdrawThatSendsNobodySendsABye`). Its Backdraw seat becomes a BYE, and the Main finalist goes on as champion.
+ *
+ * SETTLED is the whole test: a BYE against a BYE whose every feeder in its own structure is one too. A matchUp whose
+ * other seat is still open advances its lone BYE position structurally, so a source can read BYE against BYE while
+ * somebody can still arrive behind it; that is not a structure that sends nobody, and its target is left open.
+ *
+ * A drawPosition is a number in one structure, so the BYE crosses as one of the target structure's own BYE positions:
+ * one that stands only in its first round, the lowest numbered. A target structure with none receives nothing.
+ */
+export function sendsNobody({
+  inContextDrawMatchUps,
+  drawDefinition,
+  matchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  matchUp: HydratedMatchUp;
+}): boolean {
+  if (matchUp.collectionId || matchUp.matchUpStatus !== BYE) return false;
+  if (matchUp.sides?.some((side) => side.participantId)) return false;
+  const drawPositions = (matchUp.drawPositions ?? []).filter(Boolean);
+  if (drawPositions.length !== 2) return false;
+  const { positionAssignments } = getPositionAssignments({ structureId: matchUp.structureId, drawDefinition });
+  const isBye = (drawPosition: number) =>
+    !!positionAssignments?.some((assignment) => assignment.drawPosition === drawPosition && assignment.bye);
+  if (!drawPositions.every(isBye)) return false;
+  return inContextDrawMatchUps
+    .filter(
+      (feeder) =>
+        feeder.winnerMatchUpId === matchUp.matchUpId &&
+        feeder.structureId === matchUp.structureId &&
+        !feeder.collectionId,
+    )
+    .every((feeder) => sendsNobody({ inContextDrawMatchUps, drawDefinition, matchUp: feeder }));
+}
+
+/** the target structure's BYE position a source that sends nobody places in its winner target (`sendsNobody`) */
+function crossingByePosition({
+  inContextDrawMatchUps,
+  drawDefinition,
+  target,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  target: HydratedMatchUp;
+}): number | undefined {
+  const { positionAssignments } = getPositionAssignments({ structureId: target.structureId, drawDefinition });
+  const structureMatchUps = inContextDrawMatchUps.filter(
+    (candidate) => candidate.structureId === target.structureId && !candidate.collectionId,
+  );
+  return (positionAssignments ?? [])
+    .filter((assignment) => assignment.bye && !assignment.participantId)
+    .map(({ drawPosition }) => drawPosition)
+    .filter(
+      (drawPosition) =>
+        structureMatchUps.filter((candidate) => candidate.drawPositions?.includes(drawPosition)).length === 1,
+    )
+    .sort((a, b) => a - b)[0];
+}
+
+export type ByeOnlyCrossing = { matchUp: HydratedMatchUp; target: HydratedMatchUp; drawPosition: number };
+
+/**
+ * A source at a cross-structure WINNER link that sends nobody (`sendsNobody`), whose undecided target does not yet
+ * hold a BYE: the BYE crossing it owes.
+ */
+export function getByeOnlyCrossing({
+  inContextDrawMatchUps,
+  drawDefinition,
+  matchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  matchUp: HydratedMatchUp;
+}): ByeOnlyCrossing | undefined {
+  if (!matchUp.winnerMatchUpId || matchUp.matchUpStatus !== BYE) return undefined;
+  const target = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === matchUp.winnerMatchUpId);
+  if (!target || target.structureId === matchUp.structureId || target.winningSide) return undefined;
+  if (checkScoreHasValue({ score: target.score }) || target.sides?.some((side) => side.bye)) return undefined;
+  if ((target.drawPositions ?? []).filter(Boolean).length > 1) return undefined;
+  if (!sendsNobody({ inContextDrawMatchUps, drawDefinition, matchUp })) return undefined;
+  const drawPosition = crossingByePosition({ inContextDrawMatchUps, drawDefinition, target });
+  return drawPosition ? { matchUp, target, drawPosition } : undefined;
+}
+
+/**
+ * A BYE a source placed across its WINNER link (`getByeOnlyCrossing`) that the source no longer sends: it sends
+ * somebody again, or somebody can still arrive behind it. The BYE leaves the target and the seat opens again, with
+ * whatever the BYE decided there (a double exit that emptied the Backdraw corrected or cleared).
+ *
+ * Read from the target: a BYE position standing there that is none of its own structure's feeders' and is not a seat
+ * fed in at that round, while no cross-structure feeder of the target sends nobody.
+ */
+export function getStaleByeCrossing({
+  inContextDrawMatchUps,
+  drawDefinition,
+  matchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  matchUp: HydratedMatchUp;
+}): ByeOnlyCrossing | undefined {
+  if (matchUp.collectionId || !matchUp.sides?.some((side) => side.bye)) return undefined;
+  const feeders = inContextDrawMatchUps.filter(
+    (feeder) => feeder.winnerMatchUpId === matchUp.matchUpId && !feeder.collectionId,
+  );
+  const crossFeeders = feeders.filter((feeder) => feeder.structureId !== matchUp.structureId);
+  if (!crossFeeders.length) return undefined;
+  const ownFeederPositions = new Set(
+    feeders
+      .filter((feeder) => feeder.structureId === matchUp.structureId)
+      .flatMap((feeder) => feeder.drawPositions ?? []),
+  );
+  const structureMatchUps = inContextDrawMatchUps.filter(
+    (candidate) => candidate.structureId === matchUp.structureId && !candidate.collectionId,
+  );
+  const crossed = (matchUp.sides ?? [])
+    .filter((side) => side.bye && side.drawPosition && !ownFeederPositions.has(side.drawPosition))
+    .map(({ drawPosition }) => drawPosition as number)
+    .find((drawPosition) =>
+      structureMatchUps.some(
+        (candidate) =>
+          (candidate.roundNumber ?? 0) < (matchUp.roundNumber ?? 0) && candidate.drawPositions?.includes(drawPosition),
+      ),
+    );
+  if (!crossed) return undefined;
+  const source = crossFeeders.find((feeder) => sendsNobody({ inContextDrawMatchUps, drawDefinition, matchUp: feeder }));
+  return source ? undefined : { matchUp: crossFeeders[0], target: matchUp, drawPosition: crossed };
 }
