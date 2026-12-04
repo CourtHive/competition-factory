@@ -87,5 +87,6 @@ export function groupTally(
         participantResults: tallied,
       })
     : tallied;
-  return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults }];
+  const roster = group.roster ? { roster: group.roster } : {};
+  return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults, ...roster }];
 }

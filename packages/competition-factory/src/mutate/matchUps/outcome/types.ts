@@ -395,6 +395,8 @@ export type OutcomeView = {
     policyDefinitions?: PolicyDefinitions;
     /** an ad hoc structure: its assignments are its roster, every entrant on it tallied and none added or removed */
     adHoc?: boolean;
+    /** an ad hoc roster stored before 8.0.0, brought into shape by this write (`shapedAdHocRoster`): the list it takes */
+    roster?: PositionAssignment[];
   };
   draw: {
     isAdHoc: boolean;

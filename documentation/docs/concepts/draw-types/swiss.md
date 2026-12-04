@@ -81,8 +81,8 @@ round's matchUp (as `generateSwissRound` does with the qualifying's winners). Th
 `{ qualifier: true, participantId, tally }`, and keeps `qualifier: true`. A qualifier whose entry is later removed
 gives the seat back. Round generation pairs only the entrants listed, including filled qualifier seats.
 
-Records stored before 8.0.0 hold `drawSize` numbered seats instead. They are read as they are, and the next
-roster write (a round, a draw entry, a side assignment) brings them into this shape.
+Records stored before 8.0.0 hold `drawSize` numbered seats instead. They are read as they are, and the first
+score or clear, or any other roster write (a round, a draw entry, a side assignment), brings them into this shape.
 
 ### SwissPolicy Options
 

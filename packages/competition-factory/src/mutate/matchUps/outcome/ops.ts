@@ -41,6 +41,7 @@ import type {
   MatchUp,
   MatchUpSchedule,
   MatchUpStatusUnion,
+  PositionAssignment,
   Score,
   SideExitProvenance,
   Structure,
@@ -377,6 +378,8 @@ export type OutcomeOp =
        * entrant among them (`withEntrantTallies`), as its list is never rebuilt
        */
       participantResults: { [participantId: string]: TallyResult };
+      /** an ad hoc roster stored before 8.0.0: the shaped list the structure takes before its tallies are written */
+      roster?: PositionAssignment[];
     }
   | {
       op: 'setSideLineUp';
@@ -1011,6 +1014,12 @@ function foldParticipantResults(op: OpOf<'setParticipantResults'>, { groups, str
   const structure = groups.get(op.structureId) ?? structures.get(op.structureId);
   const positionAssignments = positionAssignmentsOf(structure);
   if (!positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
+  if (op.roster) {
+    const roster = cloneData(op.roster);
+    Object.assign(structure as Structure, { positionAssignments: roster });
+    writeAssignmentResults({ positionAssignments: roster, participantResults: op.participantResults });
+    return {};
+  }
   writeAssignmentResults({ positionAssignments, participantResults: op.participantResults });
   return {};
 }

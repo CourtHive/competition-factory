@@ -9,6 +9,7 @@ import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import type { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { QUALIFIER, STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
 import { MAIN, QUALIFYING, ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
+import { TALLY } from '@Constants/extensionConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 /**
@@ -21,7 +22,8 @@ import { TEAM } from '@Constants/matchUpTypes';
  * placement, and a participant put on a matchUp side who is not yet listed. A score or a clear tallies the entries
  * there are (`updateTallyIfNeeded`) and never adds, removes or reorders one. A record stored before 8.0.0, whose list
  * a score rebuilt from its matchUps (or a SWISS list of `drawSize` numbered seats), is read as it is and brought into
- * this shape by its next roster write.
+ * this shape once, by its first score or clear (`rosterNeedsShaping`: the roster write runs before the tally, in the
+ * same write) or by any other roster write.
  */
 
 type RosterWriteArgs = {
@@ -68,6 +70,19 @@ export function writeAdHocRoster(params: RosterWriteArgs): { changed: boolean } 
   if (!isRosterWritten({ drawDefinition, structure })) return { changed: false };
 
   const before = JSON.stringify(rosterShape(positionAssignmentsOf(structure)));
+  const kept = shapedAdHocRoster(params);
+  Object.assign(structure, { positionAssignments: kept });
+  tallyAdHocRoster(params);
+
+  return { changed: JSON.stringify(rosterShape(kept)) !== before };
+}
+
+/**
+ * The list a roster write leaves, computed without writing it: the stored entries copied and brought into shape, with
+ * the write's leaving participants, qualifiers and reserved seats applied (`writeAdHocRoster`)
+ */
+export function shapedAdHocRoster(params: RosterWriteArgs): PositionAssignment[] {
+  const { drawDefinition, structure } = params;
   const roster = normalizedRoster(positionAssignmentsOf(structure) ?? []);
 
   const leaving = new Set(params.removeParticipantIds ?? []);
@@ -77,9 +92,7 @@ export function writeAdHocRoster(params: RosterWriteArgs): { changed: boolean } 
   for (const assignment of kept) if (isLeaving(assignment)) delete assignment.participantId;
 
   const listed = new Set(kept.map(({ participantId }) => participantId).filter(Boolean));
-  const sideIds = (matchUpsOf(structure) ?? []).flatMap((matchUp) =>
-    (matchUp.sides ?? []).map((side) => side.participantId),
-  );
+  const sideIds = sideParticipantIds(structure);
   // a qualifier takes a reserved seat: one named by the write, a QUALIFIER entry of the stage, or a participant of the
   // qualifying stage put on a side (a SWISS round pairs the qualifying's winners)
   const qualifyingEntrantIds = new Set(
@@ -110,11 +123,38 @@ export function writeAdHocRoster(params: RosterWriteArgs): { changed: boolean } 
   }
 
   for (let i = 0; i < (params.reserveQualifiers ?? 0); i++) kept.push({ qualifier: true } as PositionAssignment);
+  return kept;
+}
 
-  Object.assign(structure, { positionAssignments: kept });
-  tallyAdHocRoster(params);
+/**
+ * Whether a roster is in the shape stored before 8.0.0, which its first score or clear brings into shape (a roster
+ * write before the tally): a numbered seat or a `drawPosition`; a listed participant without a tally, which a score's
+ * rebuild left on everyone not yet decided; or an empty list where the stage has entrants or the matchUps have sides.
+ * A list a roster writer keeps holds none of these.
+ */
+export function rosterNeedsShaping({
+  drawDefinition,
+  structure,
+}: {
+  drawDefinition?: DrawDefinition;
+  structure?: Structure;
+}) {
+  if (!drawDefinition || !structure || !isRosterWritten({ drawDefinition, structure })) return false;
+  const roster = positionAssignmentsOf(structure) ?? [];
+  const numbered = (assignment: PositionAssignment) =>
+    (assignment as Partial<PositionAssignment>).drawPosition !== undefined ||
+    (!assignment.participantId && !assignment.qualifier);
+  const untallied = (assignment: PositionAssignment) =>
+    !!assignment.participantId && !assignment.tally && !assignment.extensions?.some(({ name }) => name === TALLY);
+  if (roster.some((assignment) => numbered(assignment) || untallied(assignment))) return true;
+  return (
+    !roster.length &&
+    (stageEntries(drawDefinition, structure).length > 0 || sideParticipantIds(structure).some(Boolean))
+  );
+}
 
-  return { changed: JSON.stringify(rosterShape(kept)) !== before };
+function sideParticipantIds(structure: Structure) {
+  return (matchUpsOf(structure) ?? []).flatMap((matchUp) => (matchUp.sides ?? []).map((side) => side.participantId));
 }
 
 /** Applies a roster write to every roster structure of the draw: what the draw's entries changing does */
@@ -173,10 +213,7 @@ function stageEntries(drawDefinition: DrawDefinition, structure: Structure) {
 function normalizedRoster(positionAssignments: PositionAssignment[]): PositionAssignment[] {
   return positionAssignments
     .filter((assignment) => assignment.participantId || assignment.qualifier)
-    .map((assignment) => {
-      if ('drawPosition' in assignment) delete (assignment as Partial<PositionAssignment>).drawPosition;
-      return assignment;
-    });
+    .map(({ drawPosition, ...assignment }) => ({ ...assignment }) as PositionAssignment);
 }
 
 /** the list as the roster writers compare it: who is listed where, and which seats are reserved */

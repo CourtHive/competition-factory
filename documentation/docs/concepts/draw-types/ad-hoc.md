@@ -40,8 +40,11 @@ A score, a change or a clear updates each entry's `tally` and nothing else: no e
 and clearing a result restores the list exactly. `LADDER` is the exception: its `positionAssignments` are the
 [standing](./ladder.md), never tallied.
 
-A record stored before 8.0.0, whose list a score rebuilt from its matchUps, is read as it is and brought into this
-shape by its next roster write.
+A record stored before 8.0.0 is read as it is. Its list may be empty (no score had reached it), rebuilt by a score
+from its matchUps, or, for Swiss, `drawSize` numbered seats. It is brought into this shape once, by the first score or
+clear on the structure (a roster write before the tally) or by any other roster write, whichever comes first. The
+entries it held keep their order and every missing entrant is appended, so its standings list every entrant without
+anyone editing entries. A refused score writes nothing, so the list stays as stored.
 
 ## Use Cases
 

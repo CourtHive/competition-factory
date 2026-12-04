@@ -14,6 +14,7 @@ import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getM
 import { dualKeepsOwnDecision } from '@Mutate/matchUps/matchUpStatus/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
+import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -1588,8 +1589,11 @@ function tallyGroup({
   const matchUps = ordered.map((candidate) => byId.get(candidate.matchUpId));
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);
-  // an ad hoc structure's list is its roster (`isAdHocRoster`): tallied as it stands, never rebuilt
-  const positionAssignments = positionAssignmentsOf(selected);
+  // an ad hoc structure's list is its roster (`isAdHocRoster`): tallied as it stands, never rebuilt. One stored before
+  // 8.0.0 is brought into shape by its first score or clear, in the same write: the shaped list goes with the tally
+  const shaped = adHoc && rosterNeedsShaping({ drawDefinition, structure: selected });
+  const roster = shaped ? shapedAdHocRoster({ drawDefinition, structure: selected }) : undefined;
+  const positionAssignments = roster ?? positionAssignmentsOf(selected);
   if (!positionAssignments) return undefined;
   const { tournamentRecord, event, request } = args;
   const { policyDefinitions } = getPolicyDefinitions({
@@ -1612,6 +1616,7 @@ function tallyGroup({
         event?.matchUpFormat),
     policyDefinitions,
     ...(adHoc ? { adHoc: true } : {}),
+    ...(roster ? { roster } : {}),
   };
 }
 

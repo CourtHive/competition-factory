@@ -411,19 +411,22 @@ describe('SWISS generation and qualifier reservation', () => {
 });
 
 describe('records stored before the roster', () => {
-  it('a rebuilt list is read as it is, and the next roster write brings it into shape', () => {
+  it('a rebuilt list is read as it is, and its first score or clear brings it into shape', () => {
     const drawId = adHocDraw();
     const matchUp = firstRoundMatchUp(drawId);
     expect(decide(drawId, matchUp)[0].success).toEqual(true);
 
-    // 7.x rebuilt the list on every score: one bare entry per participant in a matchUp, tallied
+    // 7.x rebuilt the list on every score: one bare entry per participant in a matchUp, a tally only on those decided
     const record = tournamentEngine.getTournament().tournamentRecord;
     const structure = record.events[0].drawDefinitions[0].structures[0];
     const sides = structure.matchUps.flatMap((m: any) => m.sides.map((side: any) => side.participantId));
+    const decided = new Set(matchUp.sides.map((side: any) => side.participantId));
     const tallies = new Map(structure.positionAssignments.map((entry: any) => [entry.participantId, entry.tally]));
     const rebuilt = [...new Set(sides)]
       .reverse()
-      .map((participantId) => ({ participantId, tally: tallies.get(participantId) }));
+      .map((participantId) =>
+        decided.has(participantId) ? { participantId, tally: tallies.get(participantId) } : { participantId },
+      );
     structure.positionAssignments = rebuilt;
     tournamentEngine.setState(record);
 
@@ -432,20 +435,56 @@ describe('records stored before the roster', () => {
     expect(eventData.drawsData[0].structures[0].participantResults.length).toEqual(rebuilt.length);
     expect(tournamentEngine.matchUpActions({ drawId, matchUpId: matchUp.matchUpId }).success).toEqual(true);
 
-    // a score on the old shape tallies the entries it holds and adds none
+    // its first clear brings it into shape: the entries it held, in order, then every entrant missing, each tallied
     expect(clear(drawId, matchUp)[0].success).toEqual(true);
-    expect(rosterOf(drawId).map(({ participantId }: any) => participantId)).toEqual(
-      rebuilt.map(({ participantId }) => participantId),
-    );
-
-    // a roster write lists every entrant
-    const round = tournamentEngine.generateAdHocMatchUps({ drawId, matchUpsCount: 1, newRound: true });
-    expect(tournamentEngine.addAdHocMatchUps({ drawId, matchUps: round.matchUps }).success).toEqual(true);
     const listed = rosterOf(drawId).map(({ participantId }: any) => participantId);
     expect(new Set(listed)).toEqual(new Set(entrantIdsOf(drawId)));
     expect(listed.slice(0, rebuilt.length)).toEqual(rebuilt.map(({ participantId }) => participantId));
-    expect(rosterOf(drawId).every((entry: any) => entry.tally)).toEqual(true);
+    expect(rosterOf(drawId).every((entry: any) => entry.tally && entry.drawPosition === undefined)).toEqual(true);
+
+    // and, in shape, the next score only tallies it
+    const shaped = withoutTally(rosterOf(drawId));
+    expect(decide(drawId, firstRoundMatchUp(drawId))[0].success).toEqual(true);
+    expect(withoutTally(rosterOf(drawId))).toEqual(shaped);
     expectCheckersClean(drawId);
+  });
+
+  /** an AD_HOC record from 7.x that no score had reached: generation stored an empty list */
+  function emptyListDraw() {
+    const drawId = adHocDraw();
+    const record = tournamentEngine.getTournament().tournamentRecord;
+    record.events[0].drawDefinitions[0].structures[0].positionAssignments = [];
+    tournamentEngine.setState(record);
+    return drawId;
+  }
+
+  it('an empty list scored once lists every entrant, each tallied', () => {
+    const drawId = emptyListDraw();
+    const matchUp = firstRoundMatchUp(drawId);
+    expect(decide(drawId, matchUp)[0].success).toEqual(true);
+
+    const roster = rosterOf(drawId);
+    expect(new Set(roster.map(({ participantId }: any) => participantId))).toEqual(new Set(entrantIdsOf(drawId)));
+    expect(roster.length).toEqual(entrantIdsOf(drawId).length);
+    expect(roster.every((entry: any) => entry.tally && entry.drawPosition === undefined)).toEqual(true);
+    const tallyOf = (participantId: string) => roster.find((entry: any) => entry.participantId === participantId).tally;
+    const [side1, side2] = matchUp.sides.map((side: any) => side.participantId);
+    expect([tallyOf(side1).matchUpsWon, tallyOf(side2).matchUpsLost]).toEqual([1, 1]);
+    const { eventData } = tournamentEngine.getEventData({ drawId, refreshResults: true });
+    expect(eventData.drawsData[0].structures[0].participantResults.length).toEqual(entrantIdsOf(drawId).length);
+    expectCheckersClean(drawId);
+  });
+
+  it('a refused score on an empty list leaves the record exactly as it was', () => {
+    const drawId = emptyListDraw();
+    const { matchUpId } = firstRoundMatchUp(drawId);
+    const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+    // a score whose sets the other side won
+    const outcome = { ...won('6-1 6-2', 1), winningSide: 2 };
+    const result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
+    expect(result.error).toBeDefined();
+    expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
+    expect(rosterOf(drawId)).toEqual([]);
   });
 
   it('a SWISS list of numbered seats is read as it is, and the next roster write brings it into shape', () => {

@@ -4,6 +4,7 @@ import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/ma
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
+import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -21,6 +22,7 @@ import { getTopics } from '@Global/state/globalState';
 import { isAnyExit } from '@Validators/isExit';
 import { unique } from '@Tools/arrays';
 import {
+  modifyDrawNotice,
   modifyMatchUpNotice,
   deferInContextMatchUp,
   deferredQuery,
@@ -436,6 +438,13 @@ function updateTallyIfNeeded({
     drawDefinition,
     event,
   });
+
+  // A ROSTER STORED BEFORE 8.0.0 is brought into shape by its first score or clear: the roster write, which tallies it
+  if (isAdHocStructure && rosterNeedsShaping({ drawDefinition, structure: tallyStructure })) {
+    writeAdHocRoster({ tournamentRecord, drawDefinition, structure: tallyStructure, event });
+    modifyDrawNotice({ drawDefinition, structureIds: [tallyStructure.structureId] });
+    return { matchUpFormat: resolvedFormat };
+  }
 
   // AN AD HOC STRUCTURE'S LIST IS ITS ROSTER: a score tallies the entries it holds, every entrant among them, and never
   // adds, removes or reorders one (`isAdHocRoster`). A stored structure holding no list has nothing to tally
