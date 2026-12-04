@@ -210,9 +210,18 @@ const DOMAINS = {
 };
 
 const extraTools: Record<string, string[]> = {
-  entries: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'],
+  entries: [
+    'getEffectiveRegistrationProfile',
+    'getEligibleEvents',
+    'getEntryFeeRange',
+    'getEventEntryFees',
+    'isIndeterminateFee',
+    'resolveEntryFee',
+  ],
   matchUps: [
     'calculateMatchUpMargin',
+    'getMatchUpContextIds',
+    'getMatchUpsToSchedule',
     'getMatchUpType',
     'participantScheduledMatchUps',
     'validMatchUp',
