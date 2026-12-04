@@ -49,6 +49,7 @@ import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
@@ -1568,6 +1569,8 @@ function tallyGroup({
   const written = dualId ? matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === dualId) : matchUp;
   const structureId = anchor?.containerStructureId ?? anchor?.structureId;
   if (!structureId || !anchor || !written || written.collectionId) return undefined;
+  // v1's `updateTallyIfNeeded`: a LADDER's positionAssignments are its standing, never tallied by a score
+  if (isLadder(drawDefinition.drawType)) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return undefined;
   const roundRobin = structure.structureType === CONTAINER;
@@ -2110,9 +2113,10 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     draw: {
       // v1's `updateTallyIfNeeded`, on the structure it reads: the container a round-robin group sits in
       tallied:
-        !!inContextMatchUp?.containerStructureId ||
-        !!isAdHoc({ structure }) ||
-        !!isLucky({ drawDefinition, structure }),
+        !isLadder(drawDefinition?.drawType) &&
+        (!!inContextMatchUp?.containerStructureId ||
+          !!isAdHoc({ structure }) ||
+          !!isLucky({ drawDefinition, structure })),
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
