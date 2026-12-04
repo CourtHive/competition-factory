@@ -4,7 +4,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
 // constants
-import { LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { AD_HOC, LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_DRAW_POSITION } from '@Constants/errorConditionConstants';
 import { ALTERNATE } from '@Constants/entryStatusConstants';
 import { topicConstants } from '@Constants/topicConstants';
@@ -55,8 +55,8 @@ it.each([LADDER, SINGLE_ELIMINATION])(
   },
 );
 
-// the participant placements refuse the seat too; on a LADDER they name it ERR_INVALID_MATCHUP rather than
-// ERR_INVALID_DRAW_POSITION, so the code is not pinned here, only that they refuse without writing
+// the participant placements refuse the seat too, with the same code: on a LADDER or AD_HOC structure, which has no
+// seats, they named it INVALID_MATCHUP until 8.0.0 (found by randomized testing)
 const PLACEMENTS: [string, string][] = [
   ['alternateDrawPositionAssignment', 'alternateParticipantId'],
   ['luckyLoserDrawPositionAssignment', 'luckyLoserParticipantId'],
@@ -64,7 +64,7 @@ const PLACEMENTS: [string, string][] = [
   ['assignDrawPosition', 'participantId'],
 ];
 
-it.each([LADDER, SINGLE_ELIMINATION])(
+it.each([LADDER, AD_HOC, SINGLE_ELIMINATION])(
   '%s: a participant placement refuses a drawPosition not in the structure',
   (drawType) => {
     const { tournamentRecord }: any = mocksEngine.generateTournamentRecord({
@@ -94,7 +94,7 @@ it.each([LADDER, SINGLE_ELIMINATION])(
           [attribute]: alternate.participantId,
         });
       }, method).not.toThrow();
-      expect(result.error, method).toBeDefined();
+      expect(result.error, method).toEqual(INVALID_DRAW_POSITION);
       expect(recordCopy(), method).toEqual(before);
       expect(notices, method).toEqual([]);
     }

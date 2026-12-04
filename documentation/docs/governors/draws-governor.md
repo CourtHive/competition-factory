@@ -221,6 +221,11 @@ ROUND_ROBIN's groups places the seat exactly as the container's `structureId` do
 drawPosition that is not one of that group's seats returns `INVALID_DRAW_POSITION`, and a participant already seated
 in any group returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. A refusal writes nothing.
 
+**A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`.** That includes every
+drawPosition of a `LADDER` or `AD_HOC` structure, which has no seats. The refusal writes nothing and sends no notices.
+The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment` and
+`qualifierDrawPositionAssignment`.
+
 ---
 
 ## assignDrawPositionBye
