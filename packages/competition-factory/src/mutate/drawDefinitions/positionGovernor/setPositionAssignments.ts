@@ -226,7 +226,24 @@ function payloadRefusal({
       ? { ...structure, seedAssignments, seedLimit: seedAssignments.length }
       : structure;
     const seats: PositionAssignment[] = recordedAssignments.map((assignment) => ({ ...assignment }));
-    const { activeDrawPositions } = getStructureDrawPositionProfiles({ drawDefinition, structureId });
+    const { activeDrawPositions, heldByeDrawPositions } = getStructureDrawPositionProfiles({
+      drawDefinition,
+      structureId,
+    });
+
+    // a BYE whose opponent has played on from it stays a BYE (`heldByeSeatRefusal`)
+    const replacedHeldBye = positionAssignments.find(
+      ({ drawPosition, participantId, qualifier, bye }) =>
+        !bye && (participantId || qualifier) && heldByeDrawPositions?.includes(drawPosition),
+    );
+    if (replacedHeldBye)
+      return decorateResult({
+        info: "the BYE's opponent has a result since the BYE",
+        context: { drawPosition: replacedHeldBye.drawPosition },
+        result: { error: DRAW_POSITION_ACTIVE },
+        stack,
+      });
+
     const context = {
       structure: seededStructure,
       provisionalPositioning,

@@ -98,12 +98,12 @@ for (const award of result.eventAwards) {
 
 **Parameters:**
 
-| Parameter           | Type                | Description                                                                                                                                                                             |
-| ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `policyDefinitions` | `PolicyDefinitions` | Ranking policy (must include `POLICY_TYPE_RANKING_POINTS`)                                                                                                                              |
-| `policyName`        | `string`            | Resolved via `policyRegistry.lookup` as a last-resort fallback when neither `policyDefinitions` nor a tournament-attached policy is available. Used for CFS-served federation policies. |
-| `eventId`           | `string`            | Event to scope results to                                                                                                                                                               |
-| `level`             | `number`            | Tournament level for level-keyed point values. Omit for level-independent policies like Basic.                                                                                          |
+| Parameter           | Type                | Description                                                                                                                                                                   |
+| ------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policyDefinitions` | `PolicyDefinitions` | Optional ranking policy (`POLICY_TYPE_RANKING_POINTS`). Without one, the policy attached to the event, else to the tournament, is used, as `getTournamentPoints` does.        |
+| `policyName`        | `string`            | Resolved via `policyRegistry.lookup` as a last-resort fallback when neither `policyDefinitions` nor an attached policy is available. Used for CFS-served federation policies. |
+| `eventId`           | `string`            | Event to scope results to                                                                                                                                                     |
+| `level`             | `number`            | Tournament level for level-keyed point values. Omit for level-independent policies like Basic.                                                                                |
 
 **Returns:** `eventAwards` is a flat array sorted by points descending, then by participant name. Each award includes `participantId`, `participantName`, `personId`, `points`, `positionPoints`, `perWinPoints`, `bonusPoints`, `winCount`, `rangeAccessor`, `drawId`, `drawType`, and `eventType`. The response also includes `eventName`, `eventType`, and `isDoubles` for display purposes.
 
@@ -208,7 +208,7 @@ getAwardPoints(params: {
 }): { awardPoints: number; requireWin?: boolean }
 ```
 
-Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors.
+Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors. Without `drawSize`, only a definition that names no `drawSize` or `drawSizes` applies. A flight number with no matching flight entry falls back to the level or default value.
 
 ---
 

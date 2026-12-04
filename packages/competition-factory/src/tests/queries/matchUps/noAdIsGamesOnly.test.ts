@@ -69,9 +69,11 @@ describe('a set with no-advantage games still needs two clear games or its tiebr
   });
 
   it('a 5 completes to a 7, not a 6, under no-ad games with no tiebreak', () => {
-    expect(getSetComplement({ lowValue: 5, setTo: 6, NoAD: true })).toEqual([7, 5]);
-    expect(getSetComplement({ lowValue: 5, setTo: 6, tiebreakAt: 6, NoAD: true })).toEqual([7, 5]);
-    expect(getSetComplement({ lowValue: 3, setTo: 6, NoAD: true })).toEqual([6, 3]);
+    // `NoAD` is not a getSetComplement parameter; a set format spread into the call carries it and changes nothing
+    const noAdSet = { setTo: 6, NoAD: true };
+    expect(getSetComplement({ lowValue: 5, ...noAdSet })).toEqual([7, 5]);
+    expect(getSetComplement({ lowValue: 5, tiebreakAt: 6, ...noAdSet })).toEqual([7, 5]);
+    expect(getSetComplement({ lowValue: 3, ...noAdSet })).toEqual([6, 3]);
   });
 
   it('an advantage set with no-ad games has no ceiling, and a tiebreak set to six caps at seven', () => {

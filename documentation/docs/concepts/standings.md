@@ -86,7 +86,7 @@ The full policy reference, with every field, is [Round Robin Tally Policy](../po
 }
 ```
 
-A policy is checked where it is saved (`attachPolicies`, `validateSeason`, or `validateTallyPolicy` on its own): an
+A policy is checked where it is saved (`attachPolicies`, `validateSeason`, or `tools.standings.validateTallyPolicy` on its own): an
 unknown measure, a malformed directive or invalid result rules are refused before anything is written.
 
 ## Sports and competitions
@@ -169,6 +169,11 @@ outcome: {
   aggregate kept, and `matchUpsDrawn` for both teams. It stays in progress while any line is still to be played, and it
   returns there if a line is cleared. In elimination a level dual stays in progress until a decider or a recorded
   decision names its winner.
+- A TEAM dual decided by `WALKOVER` is tallied as a walkover: a win and a loss, and a walkover for the team that
+  conceded it. Its lines count nowhere, not their sets or games and not the lines won or lost, even where some were
+  scored before the walkover; the lines keep their scores on the record. A dual decided by `DEFAULTED` or `RETIRED`
+  was played until it stopped, so its lines count. A line scored, changed or cleared under a dual that keeps its
+  decision tallies the dual's group or roster again.
 - A winner on a level TEAM dual, in any draw type, records how it was decided, as a single matchUp's does: without
   `score.overtime` (`decidedIn: 'EXTERNAL'`, `decidedBy`) it is refused with `INVALID_SCORE`, whether the winner is
   given alone or with a level team score typed by hand, and with or without `disableAutoCalc`. The record is refused too

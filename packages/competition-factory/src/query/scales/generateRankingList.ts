@@ -2,11 +2,13 @@ import { computeAwardWindow, isAwardInWindow, rollingPeriodDaysFrom, type AwardW
 import { applyRetentionAfterAging, RankingParticipantContext } from './retentionAfterAging';
 import { applyAuthorityRules, type AuthorityRules } from './authorityRules';
 import { DEFAULT_POINT_COMPONENTS } from '@Constants/rankingConstants';
-import { paramRefusal } from '@Helpers/parameters/paramRefusal';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { applyEligibleSourceWindow } from './eligibleSourceWindow';
+import { decorateResult } from '@Functions/global/decorateResult';
+import { paramRefusal } from '@Helpers/parameters/paramRefusal';
 import { processBucketResults } from './processBucketResults';
-import { applyPointDecay } from './applyPointDecay';
 import type { ResultType } from '@Types/factoryTypes';
+import { applyPointDecay } from './applyPointDecay';
 import type {
   RankingListBucketBreakdown,
   RankingListWarning,
@@ -97,6 +99,18 @@ export function generateRankingList(params?: Partial<GenerateRankingListArgs>): 
     bestOfCount,
     categoryAggregation = [],
   } = aggregationRules;
+
+  // a criterion the ranking cannot apply is refused rather than read as a tie
+  const unknownCriterion = Array.isArray(tiebreakCriteria)
+    ? tiebreakCriteria.find((criterion) => !isTiebreakCriterion(criterion))
+    : tiebreakCriteria;
+  if (unknownCriterion !== undefined) {
+    return decorateResult({
+      result: { error: INVALID_VALUES },
+      info: { param: 'tiebreakCriteria', criterion: unknownCriterion },
+      stack: 'generateRankingList',
+    });
+  }
 
   // the rank list's authority rules first, so native and carried awards are scoped and weighted alike (authorityRules.ts)
   const pointAwards = applyAuthorityRules(awards, { authorityFilter, authorityWeights });
@@ -534,6 +548,14 @@ function sortAndRankEntries(
     }
     currentRank = i + 2;
   }
+}
+
+const TIEBREAK_CRITERIA = new Set(['headToHead', 'mostWins', 'highestSingleResult', 'mostCountingResults']);
+
+function isTiebreakCriterion(criterion: unknown): boolean {
+  if (typeof criterion === 'string') return TIEBREAK_CRITERIA.has(criterion);
+  const levelPoints = (criterion as LevelPointsCountback | undefined)?.levelPoints;
+  return !!criterion && typeof criterion === 'object' && Array.isArray(levelPoints) && levelPoints.length > 0;
 }
 
 function applyTiebreaker(

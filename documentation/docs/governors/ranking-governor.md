@@ -70,12 +70,12 @@ const result = rankingGovernor.getEventRankingPoints({
 
 **Purpose:** Convenience wrapper around `getTournamentPoints` oriented toward event-level display. Filters awards to only those from draws in the specified event, enriches each award with `participantId` and `participantName`, and returns a flat sorted array ready for table rendering. Handles SINGLES person points, DOUBLES pair points (with attribution), and TEAM points.
 
-| Parameter           | Type                | Description                                                |
-| ------------------- | ------------------- | ---------------------------------------------------------- |
-| `tournamentRecord`  | `Tournament`        | Tournament record                                          |
-| `policyDefinitions` | `PolicyDefinitions` | Ranking policy (must include `POLICY_TYPE_RANKING_POINTS`) |
-| `eventId`           | `string`            | Event to scope results to                                  |
-| `level`             | `number`            | Optional tournament level for level-keyed point values     |
+| Parameter           | Type                | Description                                                                                             |
+| ------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `tournamentRecord`  | `Tournament`        | Tournament record                                                                                       |
+| `policyDefinitions` | `PolicyDefinitions` | Optional ranking policy; without one, the policy attached to the event, else to the tournament, is used |
+| `eventId`           | `string`            | Event to scope results to                                                                               |
+| `level`             | `number`            | Optional tournament level for level-keyed point values                                                  |
 
 **Returns:**
 

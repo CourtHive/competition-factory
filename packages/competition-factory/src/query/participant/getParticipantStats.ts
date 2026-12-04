@@ -170,7 +170,9 @@ export function getParticipantStats({
     if (!sideParticipantIds.filter(Boolean).length) continue;
 
     const competitiveness =
-      withCompetitiveProfiles && winningSide && getMatchUpCompetitiveProfile({ matchUp })?.competitiveness;
+      withCompetitiveProfiles &&
+      winningSide &&
+      getMatchUpCompetitiveProfile({ tournamentRecord, matchUp })?.competitiveness;
 
     relevantMatchUps.push(matchUp);
 

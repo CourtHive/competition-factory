@@ -618,6 +618,20 @@ whose opponent could never arrive (`STALLED_POSITION`), with no action offered a
 placement instead left a BYE in the loser's seat. Found by randomized testing
 (`aPlacementSendsOnTheLoserOfTheExitItAwards`).
 
+### A BYE placed beside a waiting exit carries it on
+
+A position action can also fill the other side of a waiting exit with a BYE: the seats feeding it emptied and given
+BYEs (`removeDrawPositionAssignment` with `replaceWithBye`, `assignDrawPositionBye`, or `assignDrawPosition` with
+`bye`), so the opponent the exit waited for can never arrive. The matchUp becomes a BYE, the participant who exited
+advances past it, and the exit goes with them to where they land, as when the BYE is placed before the exit is
+recorded ("A carry comes home with its carrier"). This holds in any draw, linked or not. The placement is composed on
+a working copy first, so a refusal writes nothing.
+
+Before this, the placement advanced the participant and stopped: the matchUp they reached stayed `TO_BE_PLAYED`, and
+the exit was written there only when an unrelated result later settled the draw, so scoring and then clearing a
+matchUp elsewhere did not return the draw to where it was. Found by randomized testing
+(`aByeBesideAWaitingExitCarriesItOn`).
+
 ### An exit arriving at a seat already decided for it is carried past
 
 A participant carrying an exit into a matchUp that another exit has already

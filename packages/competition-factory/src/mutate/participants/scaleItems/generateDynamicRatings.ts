@@ -1,4 +1,4 @@
-import { kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
+import { isRatingsPolicy, kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleItem';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
@@ -78,6 +78,17 @@ export function generateDynamicRatings(
     asDynamic, // when true, return dynamic scaleName; otherwise return ratingType
   } = params;
 
+  // a passed policy is checked before anything is computed or written: `{}` or a name is refused, not read
+  if (ratingsPolicy !== undefined && !isRatingsPolicy(ratingsPolicy)) {
+    return {
+      error: INVALID_VALUES,
+      info:
+        typeof ratingsPolicy === 'string'
+          ? `ratingsPolicy: '${ratingsPolicy}' is a preset name, which selects nothing; pass the ratings policy object`
+          : 'ratingsPolicy: a ratings policy needs expectation, k and actual',
+    };
+  }
+
   const sourceRatingParameter = ratingsParameters[ratingType];
   const isEloNative = convertToELO && ratingType !== ELO;
   const computeRatingType = isEloNative ? ELO : ratingType;
@@ -116,7 +127,8 @@ export function generateDynamicRatings(
     if (ratingsPolicy) return ratingsPolicy;
     const event = tournamentRecord.events?.find(({ eventId }) => eventId === matchUp.eventId);
     const { policy } = findPolicy({ tournamentRecord, event, policyType: POLICY_TYPE_RATINGS });
-    if (policy) return policy;
+    // an attached policy that is not a complete ratings policy resolves nothing and is refused below
+    if (policy) return isRatingsPolicy(policy) ? policy : undefined;
     const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
     if (selected === undefined) return POLICY_RATINGS_DEFAULT[POLICY_TYPE_RATINGS];
     return resolveRatingsPolicy(selected);
@@ -464,8 +476,15 @@ function updateRatingsForMatchUp({
  */
 function unresolvedPolicyRefusal(tournamentRecord: Tournament, matchUp: HydratedMatchUp): ResultType {
   const event = tournamentRecord.events?.find(({ eventId }) => eventId === matchUp.eventId);
-  const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
   const { matchUpId } = matchUp;
+  if (findPolicy({ tournamentRecord, event, policyType: POLICY_TYPE_RATINGS }).policy) {
+    return {
+      error: INVALID_VALUES,
+      info: `ratingsPolicy: the attached ratings policy needs expectation, k and actual (matchUp ${matchUpId})`,
+      context: { matchUpId },
+    };
+  }
+  const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
   if (typeof selected === 'string') {
     return {
       error: INVALID_VALUES,

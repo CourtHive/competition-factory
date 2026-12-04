@@ -3,6 +3,7 @@ import { assignDrawPosition as assignPosition } from '@Mutate/matchUps/drawPosit
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye as assignPositionBye } from './assignDrawPositionBye';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { placeThenSettle } from './positionGovernor/sendAwardedLosers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 
@@ -55,6 +56,17 @@ function placeDrawPosition({
 
   // a round robin group's seat is asked and placed through the group's container
   const structureId = placementStructureId({ drawDefinition, drawPosition, structureId: requestedStructureId });
+
+  // a BYE whose opponent has played on from it is not replaced (`heldByeSeatRefusal`)
+  if (!bye) {
+    const held = heldByeSeatRefusal({
+      stack: 'assignDrawPosition',
+      drawPositions: [drawPosition],
+      drawDefinition,
+      structureId,
+    });
+    if (held) return held;
+  }
 
   // a seat a matchUp not yet decided still owes is not given a participant by hand where its arrival would then be
   // refused (a BYE is asked by its own planner; a qualifier's seat is filled by its own action)

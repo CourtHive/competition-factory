@@ -193,14 +193,34 @@ it('can accept a privacy policy to filter tournament participants attributes', (
   personAttributes = Object.keys(participants[0].person);
   expect(personAttributes).toEqual(['standardFamilyName', 'standardGivenName', 'nationalityCode']);
 
+  // the pairs with at least one MALE individual, counted from the stored record
+  const individualSex = new Map(
+    defined(tournamentRecord.participants)
+      .filter(({ participantType }) => participantType === INDIVIDUAL)
+      .map(({ participantId, person }) => [participantId, person?.sex]),
+  );
+  const pairsWithMaleCount = defined(tournamentRecord.participants).filter(
+    ({ participantType, individualParticipantIds }) =>
+      participantType === PAIR && individualParticipantIds?.some((id) => individualSex.get(id) === MALE),
+  ).length;
+  expect(pairsWithMaleCount).toBeGreaterThan(0);
+
   accessorValues = [
     // this only specifies that at least one if the individualParticipants must be MALE
     { accessor: 'individualParticipants.person.sex', value: MALE },
   ];
+
+  // the pairs are filtered by their individuals whether or not the individuals are returned with them
+  ({ participants } = tournamentEngine.getParticipants({
+    participantFilters: { participantTypes: [PAIR], accessorValues },
+  }));
+  expect(participants.length).toEqual(pairsWithMaleCount);
+
   ({ participants } = tournamentEngine.getParticipants({
     participantFilters: { participantTypes: [PAIR], accessorValues },
     withIndividualParticipants: true,
   }));
+  expect(participants.length).toEqual(pairsWithMaleCount);
 
   participants.forEach((participant) => {
     const individualGenders = participant.individualParticipants.map(({ person }) => person.sex);
@@ -213,6 +233,7 @@ it('can accept a privacy policy to filter tournament participants attributes', (
     policyDefinitions: privacyPolicy,
     withIndividualParticipants: true,
   }));
+  expect(participants.length).toEqual(pairsWithMaleCount);
   participants.forEach((participant) => {
     expect(participant.individualParticipants.length).toEqual(2);
     participant.individualParticipants.forEach((individual) => {
@@ -299,5 +320,38 @@ test('withIndividualParticipants skips an individualParticipantId missing from t
     const individuals = defined(participants?.[0]?.individualParticipants, 'individualParticipants');
     expect(individuals.length).toEqual(2);
     expect(individuals.every((individual) => individual?.participantName)).toBe(true);
+  }
+});
+
+it('filters PAIR participants by an accessor on their individualParticipants', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    participantsProfile: { participantsCount: 20, participantType: PAIR, nationalityCodesCount: 5 },
+  });
+  tournamentEngine.setState(tournamentRecord);
+  const recordParticipants = defined(tournamentRecord.participants);
+
+  const individuals = recordParticipants.filter(({ participantType }) => participantType === INDIVIDUAL);
+  const nationalityCode = defined(individuals[0].person?.nationalityCode);
+  const codeById = new Map(individuals.map(({ participantId, person }) => [participantId, person?.nationalityCode]));
+  const expectedPairIds = recordParticipants
+    .filter(
+      ({ participantType, individualParticipantIds }) =>
+        participantType === PAIR && individualParticipantIds?.some((id) => codeById.get(id) === nationalityCode),
+    )
+    .map(({ participantId }) => participantId)
+    .sort();
+  expect(expectedPairIds.length).toBeGreaterThan(0);
+
+  const accessorValues = [{ accessor: 'individualParticipants.person.nationalityCode', value: nationalityCode }];
+  for (const withIndividualParticipants of [false, true]) {
+    const { participants } = tournamentEngine.getParticipants({
+      participantFilters: { participantTypes: [PAIR], accessorValues },
+      withIndividualParticipants,
+    });
+    expect(participants.map(({ participantId }) => participantId).sort()).toEqual(expectedPairIds);
+    // the individuals are only returned when asked for
+    expect(
+      participants.every((participant) => !!participant.individualParticipants === withIndividualParticipants),
+    ).toBe(true);
   }
 });

@@ -1,5 +1,10 @@
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
-import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
+import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import {
+  holdsWaitingExit,
+  sendAwardedLosers,
+  waitingExitIds,
+} from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
@@ -51,15 +56,18 @@ export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): 
  * - a BYE placed beside a participant at the source round of a WINNER link sends them across it
  *   (`crossByeAdvancementsAcrossLinks`);
  * - a participant the BYE advances into an exit recorded before their arrival is awarded it, and the participant who
- *   exited goes over that matchUp's loser link (`sendAwardedLosers`), as when the BYE is placed before the exit.
+ *   exited goes over that matchUp's loser link (`sendAwardedLosers`), as when the BYE is placed before the exit;
+ * - a BYE that meets an exit waiting for an opponent who now cannot arrive moves the participant who exited on, and the
+ *   exit goes with them to where they land (`reconcileCarriesPastByes`), as when the BYE is placed before the exit.
+ *   Found by randomized testing.
  *
- * Both are made after the placement has written, so where the draw has either the placement is composed on a working
- * copy first and written only if the whole of it composed: a crossing or direction that refused leaves the record as it
- * was.
+ * All are made after the placement has written, so where the draw has a WINNER link or a waiting exit the placement is
+ * composed on a working copy first and written only if the whole of it composed: a crossing, direction or carry that
+ * refused leaves the record as it was.
  */
 function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const crosses = params.drawDefinition?.links?.some((link) => link.linkType === WINNER);
-  const settles = crosses || waitingExitIds(params.drawDefinition).size > 0;
+  const settles = crosses || holdsWaitingExit(params.drawDefinition);
   return settles ? composeDrawMutation(params, placeAndSettle) : placeBye(params);
 }
 
@@ -72,7 +80,10 @@ function placeAndSettle(params: PublicAssignDrawPositionByeArgs): ResultType {
     const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
     if (crossed.error) return crossed;
   }
-  return sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event }) ?? placed;
+  const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
+  if (sent) return sent;
+  const carried = reconcileCarriesPastByes({ tournamentRecord, drawDefinition, event });
+  return carried?.error ? carried : placed;
 }
 
 function placeBye(params: PublicAssignDrawPositionByeArgs): ResultType {
