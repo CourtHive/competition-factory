@@ -1166,6 +1166,12 @@ Clear draw position and optionally replace with a BYE, change entryStatus, or de
 
 Clearing a position removes its `qualifier` flag along with the participant or BYE.
 
+A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`. An `entryStatus` needs an entry to
+change: at a drawPosition holding a BYE or nothing it is refused with `NO_PARTICIPANT_REMOVED`. Every refusal leaves the
+record unchanged and sends no notices. Removing a drawPosition that holds nothing (no participant, BYE or qualifier
+placeholder), without `entryStatus` or `replaceWithBye`, removes nothing: it succeeds, writes nothing and sends no
+notices.
+
 ```js
 engine.removeDrawPositionAssignment({
   drawDefinition,
@@ -1567,6 +1573,9 @@ has played on through it. `context.mustClear` lists the results and placements t
 ## withdrawParticipantAtDrawPosition
 
 Thin wrapper around [removeDrawPositionAssignment](#removedrawpositionassignment). This method is included in `validActions` for [positionActions](../policies/positionActions.md).
+
+A withdrawal needs an entry to withdraw: at a drawPosition holding a BYE or nothing it is refused with
+`NO_PARTICIPANT_REMOVED`, and `positionActions` does not offer **WITHDRAW** there.
 
 ```js
 engine.withdrawParticipantAtDrawPosition({
