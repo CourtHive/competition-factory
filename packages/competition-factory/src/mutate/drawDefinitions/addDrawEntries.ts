@@ -4,6 +4,8 @@ import { addDrawEntries as addEntries } from '@Mutate/drawDefinitions/entryGover
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { refreshEntryPositions } from '@Mutate/entries/refreshEntryPositions';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { writeAdHocRosters } from '@Mutate/structures/adHocRoster';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getParticipantId } from '@Functions/global/extractors';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
@@ -13,6 +15,10 @@ import { isUngrouped } from '@Query/entries/isUngrouped';
 // constants and types
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES, LUCKY_LOSER } from '@Constants/entryStatusConstants';
 import { MAIN, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { INDIVIDUAL } from '@Constants/participantConstants';
+import { SUCCESS } from '@Constants/resultConstants';
+import { DOUBLES } from '@Constants/eventConstants';
+import { Flight } from '@Types/factoryTypes';
 import {
   EntryStatusUnion,
   Participant,
@@ -23,10 +29,6 @@ import {
   StageTypeUnion,
   Tournament,
 } from '@Types/tournamentTypes';
-import { INDIVIDUAL } from '@Constants/participantConstants';
-import { SUCCESS } from '@Constants/resultConstants';
-import { DOUBLES } from '@Constants/eventConstants';
-import { Flight } from '@Types/factoryTypes';
 import {
   SHARED_INDIVIDUAL_PARTICIPANT,
   MISSING_PARTICIPANT_IDS,
@@ -153,6 +155,8 @@ export function addDrawEntries({
     if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
       modifyDrawEntriesNotice({ drawDefinition, tournamentId, eventId });
     }
+    // an entrant added to a generated ad hoc draw joins the roster of its stage (`writeAdHocRoster`)
+    if (writeAdHocRosters({ tournamentRecord, drawDefinition, event }).changed) modifyDrawNotice({ drawDefinition });
   }
 
   const { flightProfile } = getFlightProfile({ event });

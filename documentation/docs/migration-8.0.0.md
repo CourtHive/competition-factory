@@ -73,6 +73,8 @@ then change the package name.
 
 <!-- include: release-changes/behaviour -->
 
+<!-- include: draw-generation/behaviour -->
+
 <!-- include: draws/swaps -->
 
 <!-- include: draws/pending -->
