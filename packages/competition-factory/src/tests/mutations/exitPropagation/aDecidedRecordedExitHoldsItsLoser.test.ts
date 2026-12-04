@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest';
 
 // constants
 import { CANNOT_CHANGE_WINNING_SIDE, INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
   CURTIS_CONSOLATION,
@@ -35,11 +35,15 @@ import {
  * Entered after the arrival, the same walkover holds `Main|1|4`: its winner change is refused
  * `ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` (row 14 of the outcome pipeline) and its clear
  * `ERR_INCOMPATIBLE_MATCHUP_STATUS` (row 9). A recorded exit is a result a director entered, whichever order the
- * opponent arrived in, so both orders now refuse alike, before any write. `Main|1|3`, which feeds the winning side,
- * only decides who takes the award, and may still change.
+ * opponent arrived in, so both orders now refuse alike, before any write (the predicate is `carriedHere` in
+ * `isActiveDownstream`). `Main|1|3`, whose winner took the award and advanced, is held in both orders too. The opponent
+ * may arrive by a played win or by an exit of their own.
  */
 
 const drawId = 'decided-recorded-exit';
+const PLAYED = { winningSide: 1 };
+const BY_WALKOVER = { matchUpStatus: WALKOVER, winningSide: 1 };
+const BY_DEFAULT = { matchUpStatus: DEFAULTED, winningSide: 1 };
 const CLEAR = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
 let notices: string[] = [];
@@ -104,44 +108,53 @@ function refused(propagateExitStatus: boolean, position: number[], outcome: any,
 }
 
 /** `Main|1|4` decided, a recorded exit entered against its winner, then `Main|1|3`'s winner arriving to take it */
-function recordBeforeArrival(propagateExitStatus: boolean, exitStatus: string) {
+function recordBeforeArrival(propagateExitStatus: boolean, exitStatus: string, arrival: any) {
   expect(call(propagateExitStatus, [1, 4], { winningSide: 2 }).success).toEqual(true);
   expect(call(propagateExitStatus, [2, 2], { matchUpStatus: exitStatus, winningSide: 1 }).success).toEqual(true);
   expect(outcomeOf(2, 2)).toEqual({ matchUpStatus: exitStatus, winningSide: undefined });
-  expect(call(propagateExitStatus, [1, 3], { winningSide: 1 }).success).toEqual(true);
+  expect(call(propagateExitStatus, [1, 3], arrival).success).toEqual(true);
   expect(outcomeOf(2, 2)).toEqual({ matchUpStatus: exitStatus, winningSide: 1 });
   expect(mainMatchUp(3, 1).drawPositions.filter(Boolean)).toEqual([mainMatchUp(1, 3).drawPositions[0]]);
 }
 
 /** the same result, the exit entered once both opponents stand there */
-function recordAfterArrival(propagateExitStatus: boolean, exitStatus: string) {
+function recordAfterArrival(propagateExitStatus: boolean, exitStatus: string, arrival: any) {
   expect(call(propagateExitStatus, [1, 4], { winningSide: 2 }).success).toEqual(true);
-  expect(call(propagateExitStatus, [1, 3], { winningSide: 1 }).success).toEqual(true);
+  expect(call(propagateExitStatus, [1, 3], arrival).success).toEqual(true);
   expect(call(propagateExitStatus, [2, 2], { matchUpStatus: exitStatus, winningSide: 1 }).success).toEqual(true);
 }
 
 const scenarios = [SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION, CURTIS_CONSOLATION]
   .flatMap((drawType) => [WALKOVER, DEFAULTED].map((exitStatus) => ({ drawType, exitStatus })))
   .flatMap((scenario) => [false, true].map((propagateExitStatus) => ({ ...scenario, propagateExitStatus })))
+  // the opponent arrives by a played win, or by an exit of their own opponent's
+  .flatMap((scenario) => [PLAYED, BY_WALKOVER, BY_DEFAULT].map((arrival) => ({ ...scenario, arrival })))
   .map((scenario) => ({ ...scenario, drawSize: scenario.drawType === CURTIS_CONSOLATION ? 16 : 8 }));
 
 it.each(scenarios)(
-  "the walked-over participant's source keeps its winner: $drawType $exitStatus propagate=$propagateExitStatus",
+  "the walked-over participant's source keeps its winner: $drawType $exitStatus propagate=$propagateExitStatus arrival=$arrival.matchUpStatus",
   (scenario) => {
     for (const record of [recordBeforeArrival, recordAfterArrival]) {
       const propagate = generate(scenario);
-      record(propagate, scenario.exitStatus);
+      record(propagate, scenario.exitStatus, scenario.arrival);
       refused(propagate, [1, 4], { winningSide: 1 }, CANNOT_CHANGE_WINNING_SIDE.code);
     }
   },
 );
 
-it.each(scenarios)(
-  "the walked-over participant's source is not cleared under it: $drawType $exitStatus propagate=$propagateExitStatus",
+// An exit arrival that carries its loser into a consolation `Main|1|4`'s loser also feeds is awarded there to that
+// loser, so `Main|1|4` is not clearable on that account alone (`ERR_PROPAGATED_EXITS_DOWNSTREAM`, row 10)
+const clearable = scenarios.filter(
+  ({ drawType, propagateExitStatus, arrival }) =>
+    drawType === SINGLE_ELIMINATION || !propagateExitStatus || arrival === PLAYED,
+);
+
+it.each(clearable)(
+  "the walked-over participant's source is not cleared under it: $drawType $exitStatus propagate=$propagateExitStatus arrival=$arrival.matchUpStatus",
   (scenario) => {
     for (const record of [recordBeforeArrival, recordAfterArrival]) {
       const propagate = generate(scenario);
-      record(propagate, scenario.exitStatus);
+      record(propagate, scenario.exitStatus, scenario.arrival);
       refused(propagate, [1, 4], CLEAR, INCOMPATIBLE_MATCHUP_STATUS.code);
 
       // the exit cleared first, its winner leaves the next round; then its loser's source clears too
@@ -154,14 +167,13 @@ it.each(scenarios)(
 );
 
 it.each(scenarios)(
-  'the source of the winning side only decides who takes the award: $drawType $exitStatus propagate=$propagateExitStatus',
+  "the award's winner keeps their source too: $drawType $exitStatus propagate=$propagateExitStatus arrival=$arrival.matchUpStatus",
   (scenario) => {
-    const propagate = generate(scenario);
-    recordBeforeArrival(propagate, scenario.exitStatus);
-    expect(call(propagate, [1, 3], { winningSide: 2 }).success).toEqual(true);
-    const [, otherPosition] = mainMatchUp(1, 3).drawPositions;
-    expect(outcomeOf(2, 2)).toEqual({ matchUpStatus: scenario.exitStatus, winningSide: 1 });
-    expect(mainMatchUp(3, 1).drawPositions.filter(Boolean)).toEqual([otherPosition]);
-    expect(mainMatchUp(1, 3).matchUpStatus).toEqual(COMPLETED);
+    for (const record of [recordBeforeArrival, recordAfterArrival]) {
+      const propagate = generate(scenario);
+      record(propagate, scenario.exitStatus, scenario.arrival);
+      refused(propagate, [1, 3], { winningSide: 2 }, CANNOT_CHANGE_WINNING_SIDE.code);
+      refused(propagate, [1, 3], CLEAR, INCOMPATIBLE_MATCHUP_STATUS.code);
+    }
   },
 );

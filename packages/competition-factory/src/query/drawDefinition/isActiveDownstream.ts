@@ -1,13 +1,8 @@
+import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { isDoubleExit, isExit } from '@Validators/isExit';
-import {
-  carriedExitStatus,
-  getSideExitProvenance,
-  isPropagatedExit,
-  isRecordedHere,
-} from '@Helpers/drawTopology/sideExitProvenance';
 
 // constants and types
 import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
@@ -238,7 +233,7 @@ function activeBelow(params, walk: Walk): boolean {
    */
   const winnerSideResolved =
     !!winnerMatchUp?.sides?.find((s: HydratedSide) => s?.sideNumber === winnerMatchUp.winningSide)?.participant &&
-    !isPropagatedExit({ matchUp: winnerMatchUp });
+    !carriedHere(winnerMatchUp);
 
   /**
    * An exit RECORDED at the winnerMatchUp is a result against this source's winner, whatever the other
@@ -275,19 +270,12 @@ function activeBelow(params, walk: Walk): boolean {
     !!targetData?.matchUp?.sides?.some(
       (side: HydratedSide) => side?.participant?.participantId === exitedParticipantId,
     );
-  // ...and it stays recorded once the opponent has arrived and taken it. The arrival gives it a winningSide, while its
-  // provenance still names this matchUp, which `isPropagatedExit` reads as carried. Read that way, the source the
-  // exited participant came from was let go: re-scored to its other winner, that winner joined the decided walkover as
-  // its loser and was advanced beside its winner (TWO_POSITIONS_FROM_ONE_FEEDER); cleared, it left the walkover's
-  // winner advanced out of a matchUp that was pending again (ADVANCED_FROM_UNDECIDED). Found by randomized testing.
-  const decidedRecordedExit =
-    !!winnerMatchUp?.winningSide && isExit(winnerMatchUp.matchUpStatus) && exitRecordedAt(winnerMatchUp);
   const recordedWinnerExit =
     (!!winnerMatchUp?.winningSide &&
       isExit(winnerMatchUp.matchUpStatus) &&
-      !isPropagatedExit({ matchUp: winnerMatchUp }) &&
+      !carriedHere(winnerMatchUp) &&
       (winningSideOccupied || exitedCameFromSource)) ||
-    ((pendingRecordedExit || decidedRecordedExit) && exitedCameFromSource);
+    (pendingRecordedExit && exitedCameFromSource);
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
@@ -340,13 +328,15 @@ function activeBelow(params, walk: Walk): boolean {
 }
 
 /**
- * The exit this matchUp holds was RECORDED here by a director, not carried in: its exit entry names this matchUp as its
- * source. Unlike `isRecordedHere`, an arrival's entry on the other side does not hide it.
+ * AN EXIT CARRIED HERE, not one recorded here. An exit recorded before the opponent arrives is stamped with provenance
+ * naming this matchUp as its own source (`isRecordedHere`), so `isPropagatedExit` alone read it as carried once the
+ * opponent had arrived and taken it. The recorded exit then counted as inert, and the result that fed the exited
+ * participant could be flipped as if nothing downstream were decided: the writer took that participant back out, found
+ * the decided matchUp full and refused `ERR_EXISTING_POSITION_ASSIGNMENT` (found by randomized testing). This is the
+ * predicate `getStructureDrawPositionProfiles`, `matchUpActions` and `setMatchUpState` already read.
  */
-function exitRecordedAt(matchUp: HydratedMatchUp): boolean {
-  const entries = Object.values(getSideExitProvenance({ matchUp }) ?? {});
-  const exitEntries = entries.filter((entry) => !!carriedExitStatus(entry));
-  return !!exitEntries.length && exitEntries.every((entry) => entry?.sourceMatchUpId === matchUp.matchUpId);
+function carriedHere(matchUp?: HydratedMatchUp): boolean {
+  return isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 }
 
 /** the statuses of a matchUp whose play has started and has no result yet */
