@@ -232,10 +232,23 @@ The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAss
 
 ```js
 engine.assignDrawPositionBye({
+  drawPosition,
   structureId,
   drawId,
+  isPositionAction, // optional - set by the BYE that positionActions offers: an operator's action
+  preserveScheduling, // optional - true keeps a placement the BYE's matchUp holds; false releases it
 });
 ```
+
+An operator's BYE (`isPositionAction: true`) at a seat whose matchUp holds a court, a venue, a date, a time or an order
+of play is refused with `MATCHUP_HAS_SCHEDULING` until `preserveScheduling` is given, and the record is left untouched.
+The **BYE** that [positionActions](../policies/positionActions.md#a-bye-at-a-scheduled-seat) offers at such a seat
+carries `preserveScheduling: undefined` to mark that the decision is needed. The client asks the operator, then resends
+the payload with `preserveScheduling: true`, which keeps the placement, or `false`, which releases `allocatedCourts`,
+`courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime` and `timeModifiers` from that
+matchUp and from every matchUp the BYE advances into. Actual start, stop, resume and end times are never released. A
+call with neither `isPositionAction` nor `preserveScheduling` keeps the placement. See
+[Assigning a BYE preserves scheduling](./schedule-governor.md#assigning-a-bye-preserves-scheduling).
 
 A placement is checked against the record as it stands before anything is written. One refused because its walk meets
 an exit (a loser seat downstream already filled, active, missing, or in a structure the draw does not hold), or because
@@ -1589,6 +1602,12 @@ a loser in the consolation, a seat holding results swapped with an empty one, an
 has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
 position that a swap would be refused with in this way.
+
+The BYE rule applies in a round robin group as in an elimination structure. A BYE in a group is not swapped with
+another position once the participant who meets the BYE in the group's first round has a result recorded in a
+later round of the group. A direct call is refused with `CONTRADICTORY_POSITION_ACTION` and writes nothing;
+`context.mustClear` lists that result with the reason `BYE_ADVANCEMENT_PLAYED`. `positionActions` does not offer the
+swap. Once the result is cleared, the swap is offered and accepted again.
 
 ---
 

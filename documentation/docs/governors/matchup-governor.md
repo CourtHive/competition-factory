@@ -864,6 +864,10 @@ engine.removeMatchUpSideParticipant({
 });
 ```
 
+Refused with `CANNOT_REMOVE_PARTICIPANTS`, writing nothing and sending no notice, while the matchUp holds a result (a
+`winningSide`, a score with a value, or a completed or double-exit status; clear the result first), and when the side
+holds no participant. `matchUpActions` offers `REMOVE_PARTICIPANT` only where neither applies.
+
 ---
 
 ## replaceTieMatchUpParticipantId
@@ -1258,8 +1262,10 @@ Two consequences worth knowing:
 ### Recording an exit before the second opponent arrives
 
 A `WALKOVER` or `DEFAULTED` can be recorded against the one participant present before the opponent
-arrives, whether or not `propagateExitStatus` is on. The outcome names no winner, or
-awards the empty side; whoever later arrives takes the walkover and advances. See
+arrives, whether or not `propagateExitStatus` is on. It is stored with no `winningSide`, and nothing
+advances until a participant arrives; whoever arrives takes the walkover and advances. The exception is
+a seat held for a qualifier not yet placed: an exit awarding that seat is stored with its `winningSide`,
+and the qualifier takes the walkover and advances once placed. See
 [Who may receive a directing outcome](../concepts/outcome-pipeline.md#21-who-may-receive-a-directing-outcome)
 and the `EXIT` action in [MatchUp Actions](../policies/matchUpActions.md).
 
