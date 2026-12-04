@@ -74,5 +74,6 @@
   "white",
   "finishingPosition",
   "onlineResources",
-  "NEITHER"
+  "NEITHER",
+  "rating"
 ]
