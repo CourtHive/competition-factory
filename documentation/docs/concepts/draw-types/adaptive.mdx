@@ -19,6 +19,15 @@ Each structure in an Adaptive draw uses **lucky draw** logic internally. This me
 - The remaining losers from each round flow to child structures via LOSER links
 - Child structure sizes are computed from actual round profiles, not simple halving
 
+A `WALKOVER` or `DEFAULTED` recorded before the opponent arrives sends the participant who exited over the LOSER link
+once the opponent arrives and is awarded the matchUp, exactly as when the exit is recorded with both participants
+present: the order the two results are entered in does not change the draw. Clearing the exit takes the participant
+back out of the child structure. A pre-feed round still defers to the director, who picks its lucky loser.
+
+Before this, an exit recorded first left the child structure's seat holding a BYE instead of the participant. Clearing
+the exit left that BYE behind, and when the second matchUp of the same round ended the same way, its result was
+refused with `LUCKY_DRAW_BYE_LIMIT`. Found by randomized testing.
+
 ## Structure
 
 Like Compass, Adaptive generates up to eight structures named after compass directions:
