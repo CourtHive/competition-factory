@@ -1,4 +1,4 @@
-import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { positionParticipantAction } from './positionParticipantAction';
 
 type LuckyLoserDrawPositionAssignmentArgs = {
@@ -7,6 +7,7 @@ type LuckyLoserDrawPositionAssignmentArgs = {
   tournamentRecord?: Tournament;
   drawPosition?: number;
   structureId?: string;
+  event?: Event;
 };
 export function luckyLoserDrawPositionAssignment({
   luckyLoserParticipantId,
@@ -14,6 +15,7 @@ export function luckyLoserDrawPositionAssignment({
   drawDefinition,
   drawPosition,
   structureId,
+  event,
 }: LuckyLoserDrawPositionAssignmentArgs) {
   return positionParticipantAction({
     positionActionName: 'luckyLoserDrawPositionAssignment',
@@ -22,5 +24,6 @@ export function luckyLoserDrawPositionAssignment({
     drawDefinition,
     drawPosition,
     structureId,
+    event,
   });
 }

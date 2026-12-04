@@ -1,5 +1,5 @@
+import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { positionParticipantAction } from './positionParticipantAction';
-import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 
 type QualifierDrawPositionAssignmentArgs = {
   qualifyingParticipantId: string;
@@ -7,6 +7,7 @@ type QualifierDrawPositionAssignmentArgs = {
   drawDefinition: DrawDefinition;
   drawPosition: number;
   structureId: string;
+  event?: Event;
 };
 /**
  * Places a qualifier at a drawPosition. A seat reserved for a qualifier keeps `qualifier: true` when the qualifier is
@@ -19,6 +20,7 @@ export function qualifierDrawPositionAssignment({
   drawDefinition,
   drawPosition,
   structureId,
+  event,
 }: QualifierDrawPositionAssignmentArgs) {
   return positionParticipantAction({
     positionActionName: 'qualifierDrawPositionAssignment',
@@ -28,5 +30,6 @@ export function qualifierDrawPositionAssignment({
     drawDefinition,
     drawPosition,
     structureId,
+    event,
   });
 }

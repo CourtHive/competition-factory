@@ -830,25 +830,25 @@ describe('lucky loser integration flow', () => {
     const drawProfiles = [{ drawSize: 4, participantsCount: 4, alternatesCount: 2 }];
     const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({ drawProfiles });
     tournamentEngine.setState(tournamentRecord);
-    const { drawDefinition } = tournamentEngine.getEvent({ drawId: drawIds[0] });
+    const { drawDefinition, event } = tournamentEngine.getEvent({ drawId: drawIds[0] });
     const structure = drawDefinition.structures.find((s) => s.stage === MAIN);
 
-    const { participants } = tournamentEngine.getParticipants();
-    const drawPids = structure.positionAssignments.filter((a) => a.participantId).map((a) => a.participantId);
-    const outsider = participants.find((p) => !drawPids.includes(p.participantId));
+    // an entered participant with no seat (an alternate): a participant entered in neither the event nor the draw is
+    // refused with PARTICIPANT_ENTRY_NOT_FOUND
+    const drawPids = new Set(structure.positionAssignments.map((a) => a.participantId).filter(Boolean));
+    const outsider = event.entries.find((entry) => !drawPids.has(entry.participantId));
+    expect(outsider).toBeDefined();
 
-    if (outsider) {
-      const targetAssignment = structure.positionAssignments.find((a) => a.participantId);
-
-      let result: any = luckyLoserDrawPositionAssignment({
-        luckyLoserParticipantId: outsider.participantId,
-        drawPosition: targetAssignment.drawPosition,
-        structureId: structure.structureId,
-        tournamentRecord,
-        drawDefinition,
-      });
-      expect(result.success).toBe(true);
-    }
+    const targetAssignment = structure.positionAssignments.find((a) => a.participantId);
+    const result: any = luckyLoserDrawPositionAssignment({
+      luckyLoserParticipantId: outsider.participantId,
+      drawPosition: targetAssignment.drawPosition,
+      structureId: structure.structureId,
+      tournamentRecord,
+      drawDefinition,
+      event,
+    });
+    expect(result.success).toBe(true);
   });
 });
 
