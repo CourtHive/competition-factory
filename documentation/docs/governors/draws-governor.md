@@ -1540,6 +1540,10 @@ tournamentEngine.swapAdHocRounds({
 
 Swaps the `participantIds` of two `drawPositions`. A placed qualifier's `qualifier` flag travels with it to its new position, including when it is swapped with a BYE; two unfilled qualifier seats are not swapped (there is nothing to move).
 
+Either position may be empty, a BYE, or reserved for a qualifier. A participant swapped with an empty position moves there and leaves its own position empty. A BYE swapped with an empty or reserved position moves there, and the other position's state takes the BYE's place: the opponent the BYE had advanced is taken back, and its new opponent advances.
+
+The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything.
+
 ```js
 engine.swapDrawPositionAssignments({
   drawPositions,
@@ -1550,8 +1554,8 @@ engine.swapDrawPositionAssignments({
 
 A swap that would contradict the draw's results is refused before anything is written, with
 `CONTRADICTORY_POSITION_ACTION`. That covers a seat whose occupant a result has sent on to another structure, such as
-a loser in the consolation, and a seat holding results swapped with an empty one. `context.mustClear` lists the results
-and placements to clear first, in order. See
+a loser in the consolation, a seat holding results swapped with an empty one, and a BYE moved away from an opponent who
+has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps).
 
 ---
