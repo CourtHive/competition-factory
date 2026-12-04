@@ -115,17 +115,17 @@ export function dualFirstScoredTime(dual: MatchUp | undefined, lineTime = stored
 }
 
 /**
- * Whether the result a TEAM dual holds before a call was entered on the dual itself: `dualHoldsOwnResult`, or COMPLETED
- * with a winner while no line is scored (its lines' tally gives no winner without a scored line, so they gave it no
- * time). Read before the call, for `entersOwnDualResult`: a dual made COMPLETED with a winner is not read as entering a
- * result of its own, so it keeps a time it already holds. False for any other matchUp.
+ * Whether a TEAM dual holds a result before a call that a result entered on the dual would correct: `dualHoldsOwnResult`,
+ * or COMPLETED with a winner, whether its lines decided it or it was entered on the dual (with or without a scored
+ * line). A correction of a result never replaces its time. A dual still in progress holds no result, so a result
+ * entered on it replaces the time its lines gave it. Read before the call, for `entersOwnDualResult`: a dual made
+ * COMPLETED with a winner is not read as entering a result of its own, so it keeps a time it already holds. False for
+ * any other matchUp.
  */
 export function dualHeldOwnResult(dual?: MatchUp): boolean {
   if (!dual?.tieMatchUps?.length) return false;
   if (dualHoldsOwnResult(dual)) return true;
-  return (
-    dual.matchUpStatus === COMPLETED && !!dual.winningSide && !dual.tieMatchUps.some((line) => matchUpIsScored(line))
-  );
+  return dual.matchUpStatus === COMPLETED && !!dual.winningSide;
 }
 
 /**
