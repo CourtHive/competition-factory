@@ -379,6 +379,7 @@ function processEvent({
 
   if (
     withRankingProfile ||
+    withScheduleItems ||
     scheduleAnalysis ||
     withTeamMatchUps ||
     withStatistics ||
