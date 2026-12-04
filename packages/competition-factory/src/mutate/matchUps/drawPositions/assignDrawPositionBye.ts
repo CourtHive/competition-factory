@@ -402,7 +402,7 @@ export function assignDrawPositionBye({
     : undefined;
 
   // The displaced carrier's carry is recorded in each matchUp their seat reached, the one they landed in and the one a
-  // BYE sent them into, so it goes from each, not only from the furthest (census A1 wave 4, COMPASS 32/31 21079296:
+  // BYE sent them into, so it goes from each, not only from the furthest (census COMPASS 32/31 21079296:
   // `aDisplacedCarrierLeavesNoCarryInAnyRound`)
   // and each matchUp it goes from is announced: only the furthest is rewritten, as a BYE, and announced by that write
   const heldPosition = matchUps.filter((candidate) => candidate.drawPositions?.includes(drawPosition));
@@ -1082,7 +1082,7 @@ function takeBackHoldersBye({
  *
  * `ontoExitingSide`: the matchUp is already awarded to the other side and the carrier arrives on the side whose exit
  * decided it — an exit the FEEDER produced while it was a double exit, which a BYE has since dissolved. The carrier's
- * own exit is then that side's record, as it is when the BYE comes first (census run 17 F3, OLYMPIC 16/16 seed
+ * own exit is then that side's record, as it is when the BYE comes first (census run 17, OLYMPIC 16/16 seed
  * 20738091, policy off: `South|1|1`'s double default took a BYE, and the side of `South|2|1` it had decided kept only
  * the double default's entry, which settle voided, re-opening the matchUp beneath the defaulted carrier).
  *
@@ -1090,7 +1090,7 @@ function takeBackHoldersBye({
  * earlier: the side it arrives on records the dissolved double exit's produced exit, and the carrier's own replaces it
  * there too, so the next hop has a carry to relay or the convergence keeps both its exits. In every case the standing
  * entry is replaced only when it came from the feeder or from a double exit that is one no longer — a live exit
- * standing there is RULE 4's (census run 17 F3, OLYMPIC 32 policy off, 20651826, 20689242, 20740054: `West|1|6`
+ * standing there is RULE 4's (census run 17, OLYMPIC 32 policy off, 20651826, 20689242, 20740054: `West|1|6`
  * converged, `South|1|3`'s double walkover dissolved into a BYE, and its walkover carrier went on through `South|2|2`
  * into the South final as a live participant).
  */
@@ -1130,7 +1130,7 @@ function stampCarriedExitOnArrival({
     (sourceRoundPosition ? candidate.roundPosition === sourceRoundPosition : true) &&
     !!candidate.drawPositions?.includes(drawPositionToAdvance);
   // the STORED feeder, not the hydrated view: a carrier passing more than one BYE in one cascade was written into the
-  // feeder a hop earlier, and only the store has it (census run 17 F3, OLYMPIC 32 policy off, 20651826)
+  // feeder a hop earlier, and only the store has it (census run 17, OLYMPIC 32 policy off, 20651826)
   const storedFeeder = structureId ? matchUpsMap?.mappedMatchUps?.[structureId]?.matchUps?.find(isFeeder) : undefined;
   const feeder =
     storedFeeder ??
@@ -1189,9 +1189,9 @@ function stampCarriedExitOnArrival({
     const fromDissolvedDoubleExit =
       isDoubleExit(standing?.previousMatchUpStatus) && !!standingSource && !isDoubleExit(standingSource.matchUpStatus);
     // a BYE matchUp recording nothing on the carrier's side is passed with the carry written beside the BYE, as when
-    // the BYE stood there before the carrier came (A1: "a carry entry is written in each matchUp it is carried into
+    // the BYE stood there before the carrier came (the documented rule: "a carry entry is written in each matchUp it is carried into
     // past a BYE, in either entry order"). Unwritten, a carrier a late BYE sent on into a BYE-held matchUp left no carry
-    // there, and when that BYE went the exit coming back stood alone (census A1 wave 3 G5, COMPASS 32/27 21137946:
+    // there, and when that BYE went the exit coming back stood alone (census COMPASS 32/27 21137946:
     // `South|3|1`; `aCarrierPassingIntoAByeMatchUpRecordsItsCarry`).
     const passesBye = noContextWinnerMatchUp.matchUpStatus === BYE && !standing;
     if (standing?.sourceMatchUpId !== feeder.matchUpId && !fromDissolvedDoubleExit && !passesBye) return false;
