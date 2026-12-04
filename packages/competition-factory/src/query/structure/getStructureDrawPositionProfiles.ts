@@ -82,10 +82,12 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
     (matchUp) => matchUp.structureId === structureId || containedStructureIds.includes(matchUp.structureId),
   );
 
-  // get a mapping of all matchUpIds to dependent matchUpIds
+  // get a mapping of all matchUpIds to dependent matchUpIds: the edges the matchUps carry. A qualifier seat may be
+  // filled from any qualifying matchUp, so following that link would hold every qualifying seat once one qualifier plays
   const { matchUpDependencies } = getMatchUpDependencies({
     drawIds: [drawDefinition.drawId],
     matchUps: inContextDrawMatchUps,
+    linkedStructures: false,
     drawDefinition,
   });
 
