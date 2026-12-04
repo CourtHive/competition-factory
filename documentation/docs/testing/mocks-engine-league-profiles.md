@@ -42,7 +42,7 @@ interface LeagueProfile {
   tieFormat?: TieFormat; // Tie format object (default: a built-in three-doubles, six-singles format, first to 4)
 
   // Draw Configuration
-  roundsCount?: number | 'DOUBLE_ROUND_ROBIN'; // Number of rounds (default: teamsCount - 1)
+  roundsCount?: number | 'DOUBLE_ROUND_ROBIN'; // Number of rounds (default: a single round robin)
   automated?: boolean; // Auto-generate draw pairings via DrawMatic
   pairingProfile?: PairingProfile; // Apply a pairing shape instead of DrawMatic (see below)
 
@@ -74,13 +74,16 @@ The draw size is determined by `Math.max(teamsCount, teamProfiles.length)`. This
 
 ## Rounds Count
 
-- **Default**: `teamsCount - 1` (single round-robin: every team plays every other team once)
+- **Default**: a single round robin, every team playing every other team once: `teamsCount - 1` rounds, or
+  `teamsCount` when the count is odd (one team sits out each round)
 - **Explicit**: Set `roundsCount` to any integer
-- **Double round-robin**: Set `roundsCount` to `(teamsCount - 1) * 2` or use the `DOUBLE_ROUND_ROBIN` constant
+- **Double round-robin**: Set `roundsCount` to twice the single round robin, or use the `DOUBLE_ROUND_ROBIN` constant
 
-Any `roundsCount` beyond `teamsCount - 1` requires pairings to be replayed, which the default DrawMatic
-pairing permits only when told to — league profiles set that flag automatically. A `roundsCount` beyond
-`(teamsCount - 1) * 2` is reported as an error rather than silently producing an empty draw.
+Any `roundsCount` beyond a single round robin requires pairings to be replayed, which the default DrawMatic
+pairing permits only when told to — league profiles set that flag automatically. A `roundsCount` beyond twice a
+single round robin is reported as an error rather than silently producing an empty draw. Until 8.0.0 the default and
+the limits used `teamsCount - 1` for an odd count too, so a default league of 5 teams left each team one opponent
+short.
 
 ## Pairing Shape
 

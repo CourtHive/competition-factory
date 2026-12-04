@@ -230,19 +230,23 @@ const { participants } = tournamentEngine.getParticipants({
   },
 });
 
-// Get teams with specific club affiliation
+// Get teams with at least one USA member
 const { participants: teams } = tournamentEngine.getParticipants({
   participantFilters: {
     participantTypes: ['TEAM'],
     accessorValues: [
       {
-        accessor: 'teamParticipants.person.club',
-        value: 'Tennis Club America',
+        accessor: 'individualParticipants.person.nationalityCode',
+        value: 'USA',
       },
     ],
   },
 });
 ```
+
+A PAIR or TEAM participant stores only its `individualParticipantIds`. An accessor that starts with
+`individualParticipants` is read through the individuals those ids name, so the filter applies whether or not
+`withIndividualParticipants` is passed.
 
 ## Advanced Patterns
 
@@ -331,7 +335,7 @@ const accessor = 'individualParticipants.person.nationalityCode';
 'individualParticipants.person.nationalityCode';
 
 // ✓ Multiple levels with arrays
-'teamParticipants.person.contacts.value';
+'person.addresses.postalCode';
 ```
 
 ### Invalid Accessor Paths
@@ -490,20 +494,20 @@ Filter team participants by individual member attributes:
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
 ```js
-// Get teams with at least one member from specific region
-const { participants: regionalTeams } = tournamentEngine.getParticipants({
+// Get teams with at least one member of a nationality
+const { participants: nationalTeams } = tournamentEngine.getParticipants({
   participantFilters: {
     participantTypes: ['TEAM'],
     accessorValues: [
       {
-        accessor: 'teamParticipants.person.region',
-        value: 'Northern California',
+        accessor: 'individualParticipants.person.nationalityCode',
+        value: 'USA',
       },
     ],
   },
 });
 
-// Teams where ANY member matches the region will be included
+// Teams where ANY member matches will be included
 ```
 
 ## Related Documentation

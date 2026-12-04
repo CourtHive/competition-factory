@@ -844,7 +844,7 @@ engine.publishEventSeeding({
   eventId, // required
 
   // Scale selection
-  seedingScaleNames, // optional - array of scale names
+  seedingScaleNames, // optional - array of scale names, or a map of them, e.g. { MAIN: 'U18' }
   stageSeedingScaleNames, // optional - { MAIN: 'scale1', QUALIFYING: 'scale2' }
 
   // Draw selection
@@ -871,6 +871,11 @@ engine.publishEventSeeding({
   seedingScaleNames: ['U18', 'WTN'],
 });
 ```
+
+Each scale name is a SEEDING scale of the event's type. `getParticipants({ usePublishState: true, withSeeding: true })`
+then returns the seed values of those scales. The names are stored as a map (a list is keyed by the names
+themselves), so the names published by successive calls are all kept; `unPublishEventSeeding({ seedingScaleNames })`
+removes them by name.
 
 #### Different Scales per Stage
 

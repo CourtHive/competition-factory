@@ -132,7 +132,14 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
   const eventType = event?.eventType;
   const matchUpType = params.matchUpType ?? eventType;
 
-  const drawFormatResult = getDrawFormat({ ...params, enforceGender, eventType, matchUpType });
+  const drawFormatResult = getDrawFormat({
+    ...params,
+    policyDefinitions,
+    appliedPolicies,
+    enforceGender,
+    matchUpType,
+    eventType,
+  });
   if (drawFormatResult.error) return decorateResult({ result: drawFormatResult, stack });
   const { matchUpFormat, tieFormat } = drawFormatResult;
 

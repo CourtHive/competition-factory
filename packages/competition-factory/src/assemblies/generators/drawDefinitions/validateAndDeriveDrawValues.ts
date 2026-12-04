@@ -43,10 +43,12 @@ export function validateAndDeriveDrawValues(params): ResultType & {
   const entriesAreValid = checkEntriesAreValid({ ...params, consideredEntries, appliedPolicies });
   if (entriesAreValid?.error) return decorateResult({ result: entriesAreValid, stack });
 
-  const drawSize = getDerivedDrawSize({ ...params, consideredEntries });
-  const drawTypeResult = getDrawType({ ...params, appliedPolicies, policyDefinitions, drawSize });
+  const derivedDrawSize = getDerivedDrawSize({ ...params, consideredEntries });
+  const drawTypeResult = getDrawType({ ...params, appliedPolicies, policyDefinitions, drawSize: derivedDrawSize });
   if (drawTypeResult.error) return decorateResult({ result: drawTypeResult, stack });
   const drawType: DrawTypeUnion | undefined = drawTypeResult.drawType;
+  // a draw coerced to SINGLE_ELIMINATION has its drawSize rounded up to a power of 2
+  const drawSize = drawTypeResult.drawSize ?? derivedDrawSize;
 
   if (Number.isNaN(drawSize) && !isAdHocType(drawType)) {
     return decorateResult({
@@ -77,7 +79,7 @@ export function validateAndDeriveDrawValues(params): ResultType & {
   return { drawSize, drawType, enforceGender, seedingProfile, appliedPolicies, policyDefinitions };
 }
 
-function getDrawType(params): ResultType & { drawType?: DrawTypeUnion } {
+function getDrawType(params): ResultType & { drawType?: DrawTypeUnion; drawSize?: number } {
   const { policyDefinitions, appliedPolicies, enforceMinimumDrawSize = true, drawSize } = params;
   const drawTypeCoercion =
     params.drawTypeCoercion ??
@@ -94,7 +96,7 @@ function getDrawType(params): ResultType & { drawType?: DrawTypeUnion } {
     drawSize,
   });
   if (coercedDrawType.error) return coercedDrawType;
-  return { drawType: coercedDrawType.drawType };
+  return { drawType: coercedDrawType.drawType, drawSize: coercedDrawType.drawSize };
 }
 
 export function getFilteredEntries(entries?: Entry[]) {

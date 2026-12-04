@@ -4,7 +4,7 @@ title: matchUp Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds), [`getMatchUpType`](/docs/implementation/records/getMatchUpType), [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps), [`validMatchUp`](/docs/implementation/validation/validMatchUp), [`validMatchUps`](/docs/implementation/validation/validMatchUps). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpType`](/docs/implementation/records/getMatchUpType), [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps), [`validMatchUp`](/docs/implementation/validation/validMatchUp), [`validMatchUps`](/docs/implementation/validation/validMatchUps). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -562,7 +562,11 @@ const { profile } = engine.getMatchUpCompetitiveProfile({
 
 ## getMatchUpContextIds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds). Package-export status is a separate decision.
+The `drawId`, `eventId`, `structureId` and `tournamentId` of the matchUp with `matchUpId`, found in the in-context `matchUps` passed. It reads only those params; `tools.matchUps.getMatchUpContextIds` is the same function for matchUps you hold. Full reference: [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds).
+
+```js
+const { drawId, eventId, structureId, tournamentId } = engine.getMatchUpContextIds({ matchUps, matchUpId });
+```
 
 ## getMatchUpDailyLimits
 
@@ -1301,6 +1305,15 @@ sent that participant there therefore has a decided matchUp downstream. Changing
 with `CANNOT_CHANGE_WINNING_SIDE`, and clearing it is refused with `INCOMPATIBLE_MATCHUP_STATUS`.
 `matchUpActions` still offers `SCORE` there, for a score that keeps the winner, and does not offer
 `CLEAR_SCORE`.
+
+### A qualifying result held by MAIN
+
+A qualifier and a lucky loser both stand in MAIN because of a qualifying result: one won it, the other
+lost it. Before either has a result in MAIN, clearing the qualifying result takes them back out of MAIN.
+Once either has a result there (a win, a loss, or a `WALKOVER` or `DEFAULTED` recorded against them, even
+before their opponent arrives), the qualifying result is held: clearing it is refused with
+`INCOMPATIBLE_MATCHUP_STATUS`, changing its winner with `CANNOT_CHANGE_WINNING_SIDE`, nothing is
+written, and `matchUpActions` does not offer `CLEAR_SCORE` there. Clear the MAIN result first.
 
 ### Reverting a completed matchUp to a live status
 

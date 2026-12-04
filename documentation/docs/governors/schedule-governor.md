@@ -4,7 +4,7 @@ title: Schedule Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule), [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -1051,7 +1051,11 @@ const { virtualCourts, assignedBookings, unbookedMatchUpIds } = engine.generateV
 
 ### getMatchUpsToSchedule
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule). Package-export status is a separate decision.
+The matchUps of `orderedMatchUpIds`, in that order, that are still to be scheduled, from the in-context `matchUps` passed: complete matchUps, matchUps with a BYE side and matchUps already timed are left out. It reads only those params and changes none of them; `tools.matchUps.getMatchUpsToSchedule` is the same function. Full reference: [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule).
+
+```js
+const { matchUpsToSchedule } = engine.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
+```
 
 ### getPersonRequests
 

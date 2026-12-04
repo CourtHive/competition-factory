@@ -73,6 +73,7 @@ import type { swapAdHocRounds } from '@Mutate/drawDefinitions/structureGovernor/
 import type { cleanExpiredMutationLocks } from '@Mutate/tournaments/mutationLocks/cleanExpiredMutationLocks';
 import type { getCompetitionLeaderboard } from '@Query/drawDefinition/competition/getCompetitionLeaderboard';
 import type { getRotatingPartnerScoringPolicy } from '@Query/drawDefinition/getRotatingPartnerScoringPolicy';
+import type { getEligibleEvents, getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { getParticipantRest, getParticipantsRest } from '@Query/matchUps/scheduling/getParticipantRest';
 import type { addQualifyingStructure } from '@Generators/drawDefinitions/structures/addQualifyingStructure';
 import type { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
@@ -242,7 +243,6 @@ import type { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatc
 import type { createGroupParticipant } from '@Mutate/participants/createGroupParticipant';
 import type { checkOutParticipant } from '@Mutate/timeItems/matchUps/checkOutParticipant';
 import type { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
-import type { getParticipantEligibility } from '@Query/entries/getParticipantEligibility';
 import type { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import type { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDetails';
 import type { getMatchUpReadiness } from '@Query/matchUps/scheduling/getMatchUpReadiness';
@@ -490,7 +490,6 @@ import type { addEvaluation } from '@Mutate/officiating/addEvaluation';
 import type { addSuspension } from '@Mutate/officiating/addSuspension';
 import type { addReviewNote } from '@Mutate/sanctioning/addReviewNote';
 import type { meetCondition } from '@Mutate/sanctioning/meetCondition';
-import type { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import type { resetTieFormat } from '@Mutate/tieFormat/resetTieFormat';
 import type { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import type { getVenueTransits } from '@Query/venues/getVenueTransits';
@@ -646,6 +645,10 @@ import type {
   assignMatchUpTimekeeper,
   removeMatchUpTimekeeper,
 } from '@Mutate/matchUps/schedule/assignMatchUpTimekeeper';
+import type {
+  getEffectiveRegistrationProfile,
+  getEventEntryFees,
+} from '@Query/entries/getEffectiveRegistrationProfile';
 
 export interface MethodSignatures {
   abandonTournamentMatchUps: EngineMethod<typeof abandonTournamentMatchUps>;
@@ -902,6 +905,8 @@ export interface MethodSignatures {
   getDrawInconsistencies: EngineMethod<typeof getDrawInconsistencies>;
   getDrawParticipantRepresentativeIds: EngineMethod<typeof getDrawParticipantRepresentativeIds>;
   getDualIssues: EngineMethod<typeof getDualIssues>;
+  getEffectiveRegistrationProfile: EngineMethod<typeof getEffectiveRegistrationProfile>;
+  getEligibleEvents: EngineMethod<typeof getEligibleEvents>;
   getEligibleTiers: EngineMethod<typeof getEligibleTiers>;
   getEligibleVoluntaryConsolationParticipants: EngineMethod<typeof getEligibleVoluntaryConsolationParticipants>;
   getEntriesAndSeedsCount: EngineMethod<typeof getEntriesAndSeedsCount>;
@@ -913,6 +918,7 @@ export interface MethodSignatures {
   getEvent: EngineMethod<typeof getEvent>;
   getEventData: EngineMethod<typeof getEventData>;
   getEventDateIssues: EngineMethod<typeof getEventDateIssues>;
+  getEventEntryFees: EngineMethod<typeof getEventEntryFees>;
   getEventEntrySpace: EngineMethod<typeof getEventEntrySpace>;
   getEventInconsistencies: EngineMethod<typeof getEventInconsistencies>;
   getEventMatchUpFormatTiming: EngineMethod<typeof getEventMatchUpFormatTiming>;
@@ -1069,7 +1075,6 @@ export interface MethodSignatures {
   mergeIndividualParticipants: EngineMethod<typeof mergeIndividualParticipants>;
   mergeParticipants: EngineMethod<typeof mergeParticipants>;
   migrateTournamentRecord: EngineMethod<typeof migrateTournamentRecord>;
-  mintCollectionIds: EngineMethod<typeof checkTieFormat>;
   modifyCertification: EngineMethod<typeof modifyCertification>;
   modifyCollectionDefinition: EngineMethod<typeof modifyCollectionDefinition>;
   modifyCourt: EngineMethod<typeof modifyCourt>;

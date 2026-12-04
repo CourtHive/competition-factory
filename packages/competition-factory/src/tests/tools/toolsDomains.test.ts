@@ -210,9 +210,17 @@ const DOMAINS = {
 };
 
 const extraTools: Record<string, string[]> = {
-  entries: ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'],
+  entries: [
+    'getEffectiveRegistrationProfile',
+    'getEntryFeeRange',
+    'getEventEntryFees',
+    'isIndeterminateFee',
+    'resolveEntryFee',
+  ],
   matchUps: [
     'calculateMatchUpMargin',
+    'getMatchUpContextIds',
+    'getMatchUpsToSchedule',
     'getMatchUpType',
     'participantScheduledMatchUps',
     'validMatchUp',
@@ -357,6 +365,15 @@ describe.each(Object.entries(QUERIES))('tools.%s: the confirmed stateless querie
 describe('the new domains hold only the confirmed stateless queries', () => {
   it('tools.seasons retains its stateless queries', () => {
     expect(Object.keys(tools.seasons).sort()).toEqual(queriesOf('seasons').sort());
+  });
+  it('tools.standings holds the tally policy check', () => {
+    expect(Object.keys(tools.standings)).toEqual(['validateTallyPolicy']);
+    expect(tools.standings.validateTallyPolicy({ tallyPolicy: { groupOrderKey: 'matchUpsWon' } })).toEqual({
+      valid: true,
+    });
+    const refused: any = tools.standings.validateTallyPolicy({ tallyPolicy: { groupOrderKey: 'unknownKey' } as any });
+    expect(refused.error).toEqual(INVALID_VALUES);
+    expect(refused.context.errors).toEqual(['unknown groupOrderKey: unknownKey']);
   });
   it('tools.sanctioning retains its two standalone helpers', () => {
     expect(Object.keys(tools.sanctioning).sort()).toEqual(['querySanctioningRecord', 'validateStatusTransition']);

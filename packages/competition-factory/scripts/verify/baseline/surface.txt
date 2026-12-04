@@ -874,6 +874,7 @@ ReportContext
 ReportDefinition
 ReportParameters
 ReportResult
+ReportWrapperArgs
 RequiredStateProviderMembers
 RequirementItem
 ResizeBlockOptions
@@ -1623,6 +1624,8 @@ getDrawInconsistencies
 getDrawParticipantRepresentativeIds
 getDrawTypeCoercion
 getDualIssues
+getEffectiveRegistrationProfile
+getEligibleEvents
 getEligibleTiers
 getEligibleVoluntaryConsolationParticipants
 getEntriesAndSeedsCount
@@ -1636,6 +1639,7 @@ getEvaluations
 getEvent
 getEventData
 getEventDateIssues
+getEventEntryFees
 getEventEntrySpace
 getEventInconsistencies
 getEventMatchUpFormatTiming
@@ -1901,7 +1905,6 @@ mergeIndividualParticipants
 mergeOverlappingAvailability
 mergeParticipants
 migrateTournamentRecord
-mintCollectionIds
 minutesToHhmm
 mocksEngine
 mocksGovernor
@@ -2221,6 +2224,7 @@ snapToGranularity
 sortBlocksByStart
 sortEdges
 sortingConstants
+standings
 stringify
 structureRow
 structureSort
@@ -2300,6 +2304,7 @@ validateSegments
 validateSet
 validateSetScore
 validateStatusTransition
+validateTallyPolicy
 validateTieFormat
 venueConstants
 venueDayKey

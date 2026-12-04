@@ -522,11 +522,11 @@ describe('Mutation Locks', () => {
     });
   });
 
-  it('keeps lock cleanup on its mutation, flat and query-governor routes', () => {
+  it('keeps lock cleanup on its mutation and flat routes, not on the query governor', () => {
     expect(tournamentGovernor.query).not.toHaveProperty('cleanExpiredMutationLocks');
     expect(typeof tournamentGovernor.mutate.cleanExpiredMutationLocks).toBe('function');
     expect(tournamentGovernor.cleanExpiredMutationLocks).toBe(tournamentGovernor.mutate.cleanExpiredMutationLocks);
-    expect(queryGovernor.cleanExpiredMutationLocks).toBe(tournamentGovernor.mutate.cleanExpiredMutationLocks);
+    expect(queryGovernor).not.toHaveProperty('cleanExpiredMutationLocks');
   });
 
   // ─── Lock management methods are never blocked ────────

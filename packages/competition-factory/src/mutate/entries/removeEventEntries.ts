@@ -1,6 +1,8 @@
 import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { writeAdHocRosters } from '@Mutate/structures/adHocRoster';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { refreshEntryPositions } from './refreshEntryPositions';
@@ -129,6 +131,14 @@ export function removeEventEntries({
     if (!disableNotice && (drawDefinition.entries?.length ?? 0) !== before) {
       modifyDrawEntriesNotice({ drawDefinition, tournamentId, eventId: event.eventId });
     }
+    // a participant no longer entered leaves the draw's ad hoc rosters (`writeAdHocRoster`)
+    const { changed } = writeAdHocRosters({
+      tournamentRecord,
+      drawDefinition,
+      event,
+      removeParticipantIds: participantIds,
+    });
+    if (!disableNotice && changed) modifyDrawNotice({ drawDefinition });
   });
 
   // event.entries changed → dispatch MODIFY_EVENT_ENTRIES (draw-scoped changes

@@ -41,7 +41,11 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
   Unset is no limit.
 - **matchUpsLimit**: the most main-draw matchUps an eligible participant may have played.
 - **requireLoss** / **requirePlay**: both default to `true`, so a participant still in the draw, or one who has not
-  played, is not eligible.
+  played, is not eligible. Under `requirePlay` a participant must have played at least one considered matchUp: a
+  `WALKOVER` or `DOUBLE_WALKOVER` is not play, nor is a matchUp whose status is in `excludedMatchUpStatuses`. A
+  first-round loser by walkover is eligible only with `requirePlay: false`. With `requirePlay: false`, both
+  participants of a `DOUBLE_WALKOVER` count as losers, and with `requireLoss: false` and `allEntries: true` as well,
+  every entry is considered.
 
 - **finishingRoundLimit** and **roundNumberLimit**: bound the matchUps considered to the early part of the draw, from
   opposite ends. `finishingRound` counts back from the final (final = 1, semifinal = 2, quarterfinal = 3), so

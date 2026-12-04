@@ -1007,6 +1007,64 @@ On refusal, `error.code` is the factory error code, `reason` identifies the cate
 
 ---
 
+## Reads of Data You Hold
+
+These domain tools read only the params they are passed and leave them unchanged. Each is also an engine method, where
+the engine supplies the loaded tournament record.
+
+### tools.matchUps.getMatchUpContextIds
+
+The `drawId`, `eventId`, `structureId` and `tournamentId` of the matchUp with `matchUpId`, found in in-context
+`matchUps` you hold. See [getMatchUpContextIds](/docs/implementation/records/getMatchUpContextIds).
+
+```js
+import { tools } from 'competition-factory';
+
+const { drawId, eventId, structureId, tournamentId } = tools.matchUps.getMatchUpContextIds({ matchUps, matchUpId });
+```
+
+### tools.matchUps.getMatchUpsToSchedule
+
+The matchUps of `orderedMatchUpIds`, in that order, that are still to be scheduled: complete matchUps, matchUps with a
+BYE side and matchUps already timed are left out. With `matchUpNotBeforeTimes`, `matchUpMap` groups them by tournament
+and draw. See [getMatchUpsToSchedule](/docs/implementation/scheduling/getMatchUpsToSchedule).
+
+```js
+const { matchUpsToSchedule, matchUpMap } = tools.matchUps.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
+```
+
+### tools.entries.getEffectiveRegistrationProfile
+
+The registration facts that apply to an event: the event's `registrationProfile` merged over the tournament's, field by
+field. See [getEffectiveRegistrationProfile](/docs/implementation/records/getEffectiveRegistrationProfile).
+
+```js
+const { entriesClose, entryUrl } = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });
+```
+
+### tools.entries.getEventEntryFees
+
+The entry fees that apply to an event, most specific selector first. See
+[getEventEntryFees](/docs/implementation/records/getEventEntryFees).
+
+```js
+const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
+```
+
+### tools.standings.validateTallyPolicy
+
+Checks a round robin tally policy against the rules that `attachPolicies` and `validateSeason` apply when a policy is
+saved, so you can check one before saving it. Returns `{ valid: true }`, or `INVALID_VALUES` with every failing rule
+in `context.errors`. See [Validation](/docs/policies/roundRobinTallyPolicy#validation).
+
+```js
+import { tools } from 'competition-factory';
+
+const { valid, error, context } = tools.standings.validateTallyPolicy({ tallyPolicy });
+```
+
+---
+
 ## Draw Links
 
 How a link in `drawDefinition.links` TRAVERSES: by finishing position or by round. Ask these instead of comparing `linkType`: out of a round robin, a link labelled `POSITION` or `WINNER` traverses by `finishingPositions`, and only the source structure can tell a round robin's `WINNER` link from an elimination one. Pass the draw; without it a `WINNER` link is read as a round link. See [Rounds and finishing positions](/docs/concepts/draw-links#rounds-and-finishing-positions-how-a-link-traverses).

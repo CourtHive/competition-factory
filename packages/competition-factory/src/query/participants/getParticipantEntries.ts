@@ -1,21 +1,22 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getEventSeedAssignments } from '@Query/event/getEventSeedAssignments';
-import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
+import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { processEventEntry } from '@Query/participant/processEventEntry';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { getPublishState } from '@Query/publishing/getPublishState';
 import { eventWithDerivedGoesTo } from '@Query/matchUps/addGoesTo';
 import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
+import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { timeSort, timeStringMinutes } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
-import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { stringSort } from '@Functions/sorters/stringSort';
 import { idRecord, ownArray } from '@Tools/plainRecord';
 import { isExit } from '@Validators/isExit';
@@ -23,9 +24,10 @@ import { isObject } from '@Tools/objects';
 
 // constants and types
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { PolicyDefinitions, ScheduleConflict } from '@Types/factoryTypes';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
 import type { DrawPublishingDetails } from '@Types/publishingTypes';
-import type { ScheduleConflict } from '@Types/factoryTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { WIN_RATIO } from '@Constants/statsConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -34,6 +36,7 @@ import type {
   Category,
   DrawDefinition,
   DrawTypeUnion,
+  Event,
   EventTypeUnion,
   GenderUnion,
   MatchUpStatusUnion,
@@ -41,6 +44,7 @@ import type {
   SeedAssignment,
   StageTypeUnion,
   Structure,
+  Tournament,
   WheelchairClassUnion,
 } from '@Types/tournamentTypes';
 
@@ -94,7 +98,9 @@ export type EventsPublishStatuses = {
   };
 };
 
-type RRContainerInfo = { [containerStructureId: string]: { drawDefinition: DrawDefinition; drawId: string } };
+type RRContainerInfo = {
+  [containerStructureId: string]: { drawDefinition: DrawDefinition; drawId: string; event: Event };
+};
 type RRGroupPlace = { structureId: string; groupOrder: number; groupSize: number };
 
 export function getParticipantEntries(params) {
@@ -204,11 +210,13 @@ export function getParticipantEntries(params) {
     });
   }
 
-  const { rrFinishingPositions, rrGroupPlaces } = computeRRFinishingPositions(
-    rrGroupMatchUps,
-    rrContainerInfo,
+  const { rrFinishingPositions, rrGroupPlaces } = computeRRFinishingPositions({
+    policyDefinitions,
+    tournamentRecord,
     withRankingProfile,
-  );
+    rrContainerInfo,
+    rrGroupMatchUps,
+  });
 
   if (withStatistics || withRankingProfile || !!scheduleAnalysis) {
     const conflicts = computeStatisticsAndRankingProfile({
@@ -415,6 +423,7 @@ function processEvent({
         rrGroupMatchUps,
         mappedMatchUps,
         matchUp,
+        event,
       });
       if (linesWithDual.has(matchUp.matchUpId)) continue;
 
@@ -659,6 +668,7 @@ function recordEventMatchUp({
   rrGroupMatchUps,
   mappedMatchUps,
   matchUp,
+  event,
 }: {
   withRankingProfile?: boolean;
   drawDefinitions: DrawDefinition[];
@@ -666,6 +676,7 @@ function recordEventMatchUp({
   rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
   mappedMatchUps: { [key: string]: HydratedMatchUp };
   matchUp: HydratedMatchUp;
+  event: Event;
 }) {
   const { containerStructureId, structureId, matchUpId, drawId } = matchUp;
   mappedMatchUps[matchUpId] = matchUp;
@@ -675,7 +686,7 @@ function recordEventMatchUp({
     rrGroupMatchUps[structureId].push(matchUp);
     if (!rrContainerInfo[containerStructureId]) {
       const drawDef = drawDefinitions.find((dd) => dd.drawId === drawId);
-      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId };
+      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId, event };
     }
   }
 }
@@ -889,7 +900,11 @@ function processRRBracket({
   drawDefinition,
   drawPositions,
   groupPlaces,
+  tallyPolicies,
+  matchUpFormat,
 }: {
+  tallyPolicies?: PolicyDefinitions;
+  matchUpFormat?: string;
   containedStructure: Structure;
   rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
   drawPositionsCount: number;
@@ -908,7 +923,13 @@ function processRRBracket({
   const bracketSize = positionAssignments?.length;
   const { subOrderMap } = createSubOrderMap({ positionAssignments });
 
-  const tallyResult = tallyParticipantResults({ matchUps: groupMatchUps, subOrderMap });
+  // the group is ordered as the draw orders it: by the tally policy in force and the group's matchUpFormat
+  const tallyResult = tallyParticipantResults({
+    matchUpFormat: containedStructure.matchUpFormat ?? matchUpFormat,
+    policyDefinitions: tallyPolicies,
+    matchUps: groupMatchUps,
+    subOrderMap,
+  });
   if (!tallyResult?.participantResults) return;
 
   for (const [participantId, result] of Object.entries(tallyResult.participantResults) as any) {
@@ -939,11 +960,19 @@ function processRRBracket({
   }
 }
 
-function computeRRFinishingPositions(
-  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] },
-  rrContainerInfo: RRContainerInfo,
-  withRankingProfile?: boolean,
-) {
+function computeRRFinishingPositions({
+  policyDefinitions,
+  tournamentRecord,
+  withRankingProfile,
+  rrContainerInfo,
+  rrGroupMatchUps,
+}: {
+  policyDefinitions?: PolicyDefinitions;
+  tournamentRecord?: Tournament;
+  withRankingProfile?: boolean;
+  rrContainerInfo: RRContainerInfo;
+  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
+}) {
   // keyed by ids from the record and used only within this query: nothing is inherited, so a drawId, structureId or
   // participantId of "__proto__", "constructor" or "toString" is an ordinary key, never a built-in that writes land on
   const rrFinishingPositions: { [drawId: string]: { [participantId: string]: number[] } } = idRecord();
@@ -952,7 +981,12 @@ function computeRRFinishingPositions(
   if (!withRankingProfile) return { rrFinishingPositions, rrGroupPlaces };
 
   for (const [containerStructureId, containerInfo] of Object.entries(rrContainerInfo)) {
-    const { drawDefinition, drawId } = containerInfo;
+    const { drawDefinition, drawId, event } = containerInfo;
+    // a tally policy passed with the call is used, as refreshParticipantResults uses it; otherwise the one attached
+    const tallyPolicies = policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY]
+      ? policyDefinitions
+      : getPolicyDefinitions({ policyTypes: [POLICY_TYPE_ROUND_ROBIN_TALLY], tournamentRecord, drawDefinition, event })
+          .policyDefinitions;
     const mainStructure = drawDefinition.structures?.find(
       (s) => s.structureType === CONTAINER && s.stage === MAIN && s.stageSequence === 1,
     );
@@ -977,6 +1011,8 @@ function computeRRFinishingPositions(
         drawDefinition,
         drawPositions: rrFinishingPositions[drawId],
         groupPlaces: rrGroupPlaces[drawId],
+        matchUpFormat: mainStructure?.matchUpFormat,
+        tallyPolicies,
       });
     }
   }

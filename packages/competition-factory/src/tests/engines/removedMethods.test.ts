@@ -187,22 +187,11 @@ const retiredParticipantMethods = [
   'validatePresenceAttribution',
 ] as const;
 
-const retiredEntryMethods = [
-  'getEffectiveRegistrationProfile',
-  'getEntryFeeRange',
-  'getEventEntryFees',
-  'isIndeterminateFee',
-  'resolveEntryFee',
-] as const;
+const retiredEntryMethods = ['getEntryFeeRange', 'isIndeterminateFee', 'resolveEntryFee'] as const;
 
-const retiredEventMethods = [
-  'getEligibleEvents',
-  'getEventCompleteness',
-  'removeScaleValues',
-  'validateCategory',
-] as const;
+const retiredEventMethods = ['getEventCompleteness', 'removeScaleValues', 'validateCategory'] as const;
 
-const retiredEventQueries = ['getEligibleEvents', 'getEventCompleteness'] as const;
+const retiredEventQueries = ['getEventCompleteness'] as const;
 const retiredEventMutations = ['removeScaleValues', 'validateCategory'] as const;
 const scopedGovernorMethods = [
   ...positionalScoreMethods,
@@ -245,6 +234,7 @@ const retiredGovernorMethods = [
   'getParticipantPoints',
   'getQualityWinPoints',
   'validateTieFormat',
+  'mintCollectionIds',
   'remapDrawDefinitionMatchUpIds',
   'validateCollectionDefinition',
 ] as const;
@@ -483,6 +473,8 @@ describe('the sync engine', () => {
     expect(governors.tieFormatGovernor).not.toHaveProperty('validateCollectionDefinition');
     expect(governors.tieFormatGovernor.query).not.toHaveProperty('validateCollectionDefinition');
     expect(governors.queryGovernor).not.toHaveProperty('validateCollectionDefinition');
+    expect(governors.tieFormatGovernor).not.toHaveProperty('mintCollectionIds');
+    expect(governors.tieFormatGovernor.mutate).not.toHaveProperty('mintCollectionIds');
   });
 
   it('setMatchUpState returns METHOD_REMOVED and writes nothing', () => {

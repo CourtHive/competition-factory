@@ -356,12 +356,9 @@ type RemovedEngineMethodNames =
   | 'getScaleValues'
   | 'validateLineUp'
   | 'validatePresenceAttribution'
-  | 'getEffectiveRegistrationProfile'
   | 'getEntryFeeRange'
-  | 'getEventEntryFees'
   | 'isIndeterminateFee'
   | 'resolveEntryFee'
-  | 'getEligibleEvents'
   | 'getEventCompleteness'
   | 'removeScaleValues'
   | 'validateCategory'
@@ -373,6 +370,7 @@ type RemovedEngineMethodNames =
   | 'getParticipantPoints'
   | 'getQualityWinPoints'
   | 'validateTieFormat'
+  | 'mintCollectionIds'
   | 'remapDrawDefinitionMatchUpIds'
   | 'setMatchUpState'
   | 'validateCollectionDefinition'
@@ -536,18 +534,12 @@ export type FactoryEngineTyped = MethodSignatures &
     validateLineUp(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
     validatePresenceAttribution(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEffectiveRegistrationProfile(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.getEntryFeeRange`. Returns `METHOD_REMOVED`. */
     getEntryFeeRange(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEventEntryFees(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.isIndeterminateFee`. Returns `METHOD_REMOVED`. */
     isIndeterminateFee(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.entries.resolveEntryFee`. Returns `METHOD_REMOVED`. */
     resolveEntryFee(...removed: unknown[]): MethodRemovedResult;
-    /** @deprecated Returns `METHOD_REMOVED`. */
-    getEligibleEvents(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
     getEventCompleteness(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Returns `METHOD_REMOVED`. */
@@ -570,6 +562,8 @@ export type FactoryEngineTyped = MethodSignatures &
     getQualityWinPoints(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Use `tools.formats.validateTieFormat`. Returns `METHOD_REMOVED`. */
     validateTieFormat(...removed: unknown[]): MethodRemovedResult;
+    /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
+    mintCollectionIds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
     remapDrawDefinitionMatchUpIds(...removed: unknown[]): MethodRemovedResult;
     /** @deprecated Removed in 8.0.0. Returns `METHOD_REMOVED`. */
@@ -680,7 +674,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Subscribers are never notified. See `src/forge/dryRun.ts`.
      *
      *   const { wouldSucceed, patch, willEmitNotices } = engine.dryRun([
-     *     { method: 'deleteDrawDefinition', params: { drawId } },
+     *     { method: 'deleteDrawDefinitions', params: { drawIds: [drawId] } },
      *   ]);
      */
     dryRun<Custom extends string = never>(directives: QueueDirectives<Custom>): Forge.DryRunResult;
@@ -693,7 +687,7 @@ export type FactoryEngineTyped = MethodSignatures &
      * Plus `detail` carrying the full dryRun result for callers that
      * need the patch.
      *
-     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinition', { drawId });
+     *   const { wouldSucceed, reason } = engine.explain('deleteDrawDefinitions', { drawIds: [drawId] });
      */
     explain(method: string, params?: Record<string, unknown>): Forge.ExplainResult;
   };
