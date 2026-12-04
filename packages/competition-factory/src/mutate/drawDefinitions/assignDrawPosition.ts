@@ -3,6 +3,7 @@ import { assignDrawPosition as assignPosition } from '@Mutate/matchUps/drawPosit
 import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPositionBye as assignPositionBye } from './assignDrawPositionBye';
+import { placeThenSettle } from './positionGovernor/sendAwardedLosers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 
 // constants and types
@@ -26,7 +27,16 @@ type AssignDrawPositionArgs = {
   bye?: boolean;
 };
 
-export function assignDrawPosition({
+/**
+ * What the seating sends on across the draw's links is sent as forward play sends it (`placeThenSettle`): a participant
+ * placed beside a BYE that advances them into an exit recorded before they arrived is awarded it, and the participant
+ * who exited goes over that matchUp's loser link.
+ */
+export function assignDrawPosition(params: AssignDrawPositionArgs): ResultType {
+  return placeThenSettle(params, placeDrawPosition);
+}
+
+function placeDrawPosition({
   tournamentRecord,
   drawDefinition,
   participantId,

@@ -603,6 +603,21 @@ advanced them beside its winner (`TWO_POSITIONS_FROM_ONE_FEEDER`); a clear left 
 a matchUp that was pending again (`ADVANCED_FROM_UNDECIDED`). Found by randomized testing
 (`aRecordedExitHoldsTheResultThatFedIt`, `aDecidedRecordedExitHoldsItsLoser`).
 
+### A placement that awards a waiting exit sends its loser on
+
+A position action can advance somebody through BYEs into a matchUp holding a `WALKOVER` or `DEFAULTED` recorded
+before the opponent arrived: a participant replaced with a BYE beside a BYE (`removeDrawPositionAssignment` with
+`replaceWithBye`), a BYE placed on an emptied seat (`assignDrawPositionBye`, or `assignDrawPosition` with `bye`), or a
+participant or alternate placed beside a run of BYEs (`assignDrawPosition`, `alternateDrawPositionAssignment`). The
+arrival is awarded the exit, and the participant who exited goes over the matchUp's loser link, as when the placement
+is made before the exit is recorded. The placement is composed on a working copy first, so a refusal writes nothing.
+
+Before this, the placement wrote the award and stopped. In `FEED_IN_CHAMPIONSHIP` the consolation final waited for the
+main final's loser, and in `CURTIS_CONSOLATION` the play-off waited for a semifinal's loser: each held a participant
+whose opponent could never arrive (`STALLED_POSITION`), with no action offered at the seat or the matchUp. A participant
+placement instead left a BYE in the loser's seat. Found by randomized testing
+(`aPlacementSendsOnTheLoserOfTheExitItAwards`).
+
 ### An exit arriving at a seat already decided for it is carried past
 
 A participant carrying an exit into a matchUp that another exit has already

@@ -1,4 +1,5 @@
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { sendAwardedLosers, waitingExitIds } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
@@ -46,22 +47,32 @@ export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): 
 }
 
 /**
- * A BYE placed beside a participant at the source round of a WINNER link sends them across it
- * (`crossByeAdvancementsAcrossLinks`). The crossing is made after the placement has written, so where the draw has such
- * a link the placement is composed on a working copy first and written only if the whole of it composed: a crossing
- * that refused leaves the record as it was.
+ * What a BYE's advancement sends across the draw's links is sent as forward play sends it:
+ * - a BYE placed beside a participant at the source round of a WINNER link sends them across it
+ *   (`crossByeAdvancementsAcrossLinks`);
+ * - a participant the BYE advances into an exit recorded before their arrival is awarded it, and the participant who
+ *   exited goes over that matchUp's loser link (`sendAwardedLosers`), as when the BYE is placed before the exit.
+ *
+ * Both are made after the placement has written, so where the draw has either the placement is composed on a working
+ * copy first and written only if the whole of it composed: a crossing or direction that refused leaves the record as it
+ * was.
  */
 function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const crosses = params.drawDefinition?.links?.some((link) => link.linkType === WINNER);
-  return crosses ? composeDrawMutation(params, placeAndCross) : placeBye(params);
+  const settles = crosses || waitingExitIds(params.drawDefinition).size > 0;
+  return settles ? composeDrawMutation(params, placeAndSettle) : placeBye(params);
 }
 
-function placeAndCross(params: PublicAssignDrawPositionByeArgs): ResultType {
+function placeAndSettle(params: PublicAssignDrawPositionByeArgs): ResultType {
+  const waiting = waitingExitIds(params.drawDefinition);
   const placed = placeBye(params);
   if (placed.error || !params.drawDefinition) return placed;
   const { tournamentRecord, drawDefinition, event } = params;
-  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
-  return crossed.error ? crossed : placed;
+  if (drawDefinition.links?.some((link) => link.linkType === WINNER)) {
+    const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+    if (crossed.error) return crossed;
+  }
+  return sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event }) ?? placed;
 }
 
 function placeBye(params: PublicAssignDrawPositionByeArgs): ResultType {
