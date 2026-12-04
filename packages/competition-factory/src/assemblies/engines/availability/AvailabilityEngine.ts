@@ -1314,9 +1314,11 @@ export class AvailabilityEngine {
       for (const avail of court.dateAvailability) {
         const day = avail.date || this.tournamentRecord.startDate;
 
+        // A court holds one window per date and one undated window. The undated window is the court's default for
+        // every day without a dated window, as the scheduler reads it (getCourtDateAvailability)
         if (avail.startTime && avail.endTime) {
           const ck = courtKey(courtRef);
-          this.courtDayAvailability.set(`${ck}|${day}`, {
+          this.courtDayAvailability.set(`${ck}|${avail.date || 'DEFAULT'}`, {
             startTime: avail.startTime,
             endTime: avail.endTime,
           });

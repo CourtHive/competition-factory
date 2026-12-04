@@ -1,5 +1,5 @@
 import { getScheduledCourtMatchUps } from '@Query/venues/getScheduledCourtMatchUps';
-import { validDateAvailability } from '@Validators/validateDateAvailability';
+import { severalWindowsPerDate, validDateAvailability } from '@Validators/validateDateAvailability';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { minutesDifference, timeToDate } from '@Tools/dateTime';
@@ -57,10 +57,12 @@ export function planCourtAvailability({
   const paramsCheck = requireParams({ tournamentRecord, courtId }, [TOURNAMENT_RECORD, COURT_ID]);
   if (paramsCheck.error) return paramsCheck;
 
-  const dateResult = validDateAvailability({ dateAvailability });
+  const dateResult = validDateAvailability({ dateAvailability, mergeOverlaps: true });
   if (dateResult.error) return dateResult;
 
   const { updatedDateAvailability, totalMergeCount } = sortAndMergeDateAvailability(dateResult.canonicalAvailability);
+  const windowsRefusal = severalWindowsPerDate(updatedDateAvailability);
+  if (windowsRefusal) return windowsRefusal;
   dateAvailability = updatedDateAvailability;
 
   const courtResult = findCourt({ tournamentRecord, courtId });
@@ -93,18 +95,20 @@ export function planCourtAvailability({
       const { scheduledDate, scheduledTime } = matchUp.schedule ?? {};
       if (!scheduledDate || !scheduledTime) return false;
 
-      // Find availability windows for this date
-      const dateWindows = dateAvailability.filter((a) => a.date === scheduledDate);
+      // The windows for this date; a court with no window for the date falls back to its undated (default) windows,
+      // as getCourtDateAvailability does
+      const datedWindows = dateAvailability.filter((a) => a.date === scheduledDate);
+      const dateWindows = datedWindows.length ? datedWindows : dateAvailability.filter((a) => !a.date);
       if (!dateWindows.length) return true; // no availability for this date
 
-      // Check if the scheduled time falls within any availability window
+      // The matchUp conflicts unless its scheduled time falls within a window: start <= time <= end
       const matchUpTime = timeToDate(scheduledTime, now());
       return !dateWindows.some((window) => {
         const windowStart = timeToDate(window.startTime, now());
         const windowEnd = timeToDate(window.endTime, now());
         return (
-          minutesDifference(windowStart, matchUpTime, false) <= 0 &&
-          minutesDifference(matchUpTime, windowEnd, false) <= 0
+          minutesDifference(windowStart, matchUpTime, false) >= 0 &&
+          minutesDifference(matchUpTime, windowEnd, false) >= 0
         );
       });
     });
@@ -134,15 +138,19 @@ export function planCourtAvailability({
   return { commit, totalMergeCount };
 }
 
-/** An availability as a court stores it: validated, then sorted and merged by date. */
+/** An availability as a court stores it: validated, then sorted and merged by date, with one window per date. */
 export function mergedCourtAvailability(dateAvailability: Availability[]) {
-  const dateResult = validDateAvailability({ dateAvailability });
+  const dateResult = validDateAvailability({ dateAvailability, mergeOverlaps: true });
   if (dateResult.error) return { refusal: dateResult };
-  return { dateAvailability: sortAndMergeDateAvailability(dateResult.canonicalAvailability).updatedDateAvailability };
+  const { updatedDateAvailability } = sortAndMergeDateAvailability(dateResult.canonicalAvailability);
+  const windowsRefusal = severalWindowsPerDate(updatedDateAvailability);
+  if (windowsRefusal) return { refusal: windowsRefusal };
+  return { dateAvailability: updatedDateAvailability };
 }
 
 /**
- * Group by date, merge overlapping windows within each date, and flatten back.
+ * Group by date, merge overlapping or touching windows within each date, and flatten back. Windows that stay apart
+ * leave a date with several windows, which the caller refuses (severalWindowsPerDate).
  *
  * ── Why a Map and not an object ──
  *
@@ -225,7 +233,9 @@ function getMergedAvailability(dateDetails) {
             lastBookings = bookings;
           }
         }
-        lastEndTime = endTime;
+        // a window inside the previous one does not shorten it
+        if (minutesDifference(timeToDate(lastEndTime, now()), timeToDate(endTime, now()), false) > 0)
+          lastEndTime = endTime;
         mergeCount += 1;
       }
     } else {
