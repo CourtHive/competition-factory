@@ -1,3 +1,4 @@
+import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { SCHEDULE_LOCK_ATTRIBUTES } from '@Query/matchUp/isScheduleLocked';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -82,7 +83,7 @@ export function setMatchUpScheduleLock(params: SetMatchUpScheduleLockArgs) {
   if (!matchUp) return decorateResult({ result: { error: MATCHUP_NOT_FOUND }, stack });
 
   if (removing) {
-    if (matchUp.schedule) delete matchUp.schedule.lock;
+    deleteScheduleAttributes(matchUp, 'lock');
   } else {
     matchUp.schedule ??= {};
     matchUp.schedule.lock = lock as ScheduleLock;

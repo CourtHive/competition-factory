@@ -26,7 +26,7 @@ import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
  * On the `winner` route a decided matchUp sends its winner to the matchUp `positionTargets` names,
  * unless it is a line of a dual (the dual directs, not the line), an AD_HOC matchUp (nothing is
  * directed), a lucky draw's pre-feed round, or an exit whose winning side is empty (nobody to
- * send). The loser's half is entangled with exit propagation and is planned with it (S2c).
+ * send). The loser's half is entangled with exit propagation and is planned with it.
  */
 export function planDirection(request: OutcomeRequest, view: OutcomeView, route: Route): DirectionPlan | undefined {
   // a lucky draw's double exit produces nothing (v1's `doubleExitAdvancement` returns at once there)
@@ -189,7 +189,7 @@ function carriedExit(request: OutcomeRequest, view: OutcomeView, relabelled: boo
   // a RELABEL, the winner unchanged (a COMPLETED result re-entered as a WALKOVER): the exit is carried to the
   // loser already directed, except where their next matchUp has a result of its own: but the carry
   // this matchUp made there, standing alone, which the relabel rewrites in place (`relabelsTheCarry`) or leaves as it
-  // is (S6 tail, `loserMatchUpCarryHeld`). C24 reads a clean passage past a held BYE for a played
+  // is (`loserMatchUpCarryHeld`). C24 reads a clean passage past a held BYE for a played
   // result relabelled where its winner stands; other BYE corrections remain unplanned
   if (
     isRelabel(request, view) &&
@@ -336,7 +336,7 @@ export function convergence(statuses: string[]): MatchUpStatusUnion {
  * round in the same structure holds half as many matchUps, so roundPosition n feeds side 1 when odd
  * and side 2 when even; or as many (a feed round), where it feeds side 2 beside the fed position.
  * An exit standing there converges with this one. A TEAM dual's own double exit produces as any
- * matchUp's does (S7). Deferred: a target already a double exit (a third arrival), a decider, a
+ * matchUp's does. Deferred: a target already a double exit (a third arrival), a decider, a
  * dual's line.
  */
 function planProducedExit(request: OutcomeRequest, view: OutcomeView): DirectionPlan | undefined {
@@ -371,7 +371,7 @@ function planProducedExit(request: OutcomeRequest, view: OutcomeView): Direction
  * S2c: the swap (spec § 3, `allowChangePropagation` with a different winner). The two participants
  * exchange paths downstream, so the new winner stands where direction sends a winner and the new
  * loser where the loser link sends one: the winner's and loser's plans, applied to the new result.
- * A convergence or a carry past a decided seat is left out; the plain carry is kept (S6 tail).
+ * A convergence or a carry past a decided seat is left out; the plain carry is kept.
  */
 function planSwap(request: OutcomeRequest, view: OutcomeView): DirectionPlan | undefined {
   const swapped = { ...view, targets: { ...view.targets, priorWins: view.targets.priorWinsBefore } };

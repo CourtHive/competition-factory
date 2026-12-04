@@ -175,7 +175,7 @@ export type SeasonMovementTie = {
   subjects: SeasonSubject[];
 };
 
-/** An operator's decision that replaces a proposal (S9); `toTierId` absent withdraws the subject. */
+/** An operator's decision that replaces a proposal; `toTierId` absent withdraws the subject. */
 export type SeasonMovementOverride = {
   subject: SeasonSubject;
   toTierId?: string;
