@@ -1,5 +1,5 @@
-import { getScheduledCourtMatchUps } from '@Query/venues/getScheduledCourtMatchUps';
 import { severalWindowsPerDate, validDateAvailability } from '@Validators/validateDateAvailability';
+import { getScheduledCourtMatchUps } from '@Query/venues/getScheduledCourtMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { minutesDifference, timeToDate } from '@Tools/dateTime';
