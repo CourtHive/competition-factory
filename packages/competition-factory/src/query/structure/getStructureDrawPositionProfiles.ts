@@ -1,3 +1,4 @@
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getContainedStructures } from '@Query/drawDefinition/getContainedStructures';
 import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -11,6 +12,7 @@ import { unique } from '@Tools/arrays';
 // constants and types
 import { INVALID_DRAW_POSITION } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Structure } from '@Types/tournamentTypes';
+import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 // active drawPositions occur in activeMatchUps...
@@ -103,10 +105,12 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
   const activeDependentMatchUpIds = unique(activeDependentMatchUpIdsCollection);
 
   const activeDrawPositions = unique(
-    inContextStructureMatchUps
-      ?.map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
-      .flat()
-      .filter(Boolean),
+    [
+      ...(inContextStructureMatchUps ?? [])
+        .map(({ matchUpId, drawPositions }) => (activeDependentMatchUpIds.includes(matchUpId) ? drawPositions : []))
+        .flat(),
+      ...(inContextStructureMatchUps ?? []).map(exitedDrawPosition),
+    ].filter(Boolean),
   ).sort(numericSort);
 
   const { positionAssignments } = getPositionAssignments({
@@ -140,4 +144,28 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
     activeMatchUps,
     structure,
   };
+}
+
+/**
+ * THE SEAT OF A PARTICIPANT WHO EXITED HERE IS ACTIVE, whether or not the opponent has arrived.
+ *
+ * An active position is one whose participant has completed a match, and a WALKOVER or DEFAULTED recorded against a
+ * participant is a result for them. `isActiveMatchUp` reads an exit as active only once its winning side holds a
+ * participant, so an exit recorded against the side opposite an unfilled qualifier seat, or one still pending its
+ * opponent, left the exiting seat inactive. Replacing its participant (an alternate, a lucky loser, a qualifier) then
+ * read the newcomer as the arrival the exit waits for: the matchUp was decided for them and they advanced, leaving an
+ * exit with nobody who walked over (found by randomized testing). Only the exiting seat is active: the seat opposite
+ * still waits for whoever arrives to take the exit. An exit carried here from another matchUp is not this matchUp's
+ * result; its participant's seat is active, or not, by the matchUp where they exited.
+ */
+function exitedDrawPosition(matchUp: HydratedMatchUp): number | undefined {
+  if (![WALKOVER, DEFAULTED].includes(matchUp.matchUpStatus as string)) return undefined;
+  if (isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp)) return undefined;
+  const winningSide = matchUp.winningSide;
+  const exitingSides = (matchUp.sides ?? []).filter((side) =>
+    winningSide === 1 || winningSide === 2 ? side.sideNumber !== winningSide : !!side.participantId,
+  );
+  if (exitingSides.length !== 1) return undefined;
+  const [exitingSide] = exitingSides;
+  return exitingSide.participantId ? exitingSide.drawPosition : undefined;
 }

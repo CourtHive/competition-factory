@@ -506,6 +506,8 @@ Position actions are automatically restricted based on position state:
 
 **Definition:** Positions where the participant has completed at least one match.
 
+A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So an alternate, lucky loser or qualifier cannot replace a participant with a recorded exit. To replace them, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+
 **Default Restrictions:**
 
 - Cannot remove participant
