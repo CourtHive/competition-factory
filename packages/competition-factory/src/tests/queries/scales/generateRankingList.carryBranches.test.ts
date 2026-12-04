@@ -171,7 +171,8 @@ describe('generateRankingList — what a carried award keeps', () => {
       [source],
       carryTo14U({ multiplier: 0.5, carryComponents: ['positionPoints', 'perWinPoints'] }),
     );
-    expect(entry.totalPoints).toEqual(100);
+    // the default components sum points (100) and the scaled line points (15)
+    expect(entry.totalPoints).toEqual(115);
     // CONTROL: the one counted result is the carried one
     expect(entry.countingResults).toHaveLength(1);
     const [carried] = entry.countingResults;
