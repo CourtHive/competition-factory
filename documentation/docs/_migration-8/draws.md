@@ -16,6 +16,7 @@
 - Import `addFinishingRounds` from `competition-factory/finishing-rounds` and pass `{ matchUps, finishingPositionOffset }` to update the supplied matchUps in place. [#6752](https://github.com/CourtHive/competition-factory/pull/6752)
 - Replace `remapDrawDefinitionMatchUpIds` with `generateDrawDefinition({ targetMatchUpIds, ...params })` to preserve external matchUp IDs. [#6741](https://github.com/CourtHive/competition-factory/pull/6741)
 - Pass `swapDrawPositionAssignments` two different drawPositions of the structure: a repeated drawPosition is refused with `INVALID_VALUES` and one the structure does not have with `INVALID_DRAW_POSITION`, where 7.x reported success and emptied the other seat. [#6842](https://github.com/CourtHive/competition-factory/pull/6842)
+- Expect positional actions on a draw with a cross-structure `WINNER` link (a `PAGE_PLAYOFF`) to update the linked structure: a participant left beside a BYE crosses the link, and one replaced there, or by a corrected result, comes back out of the undecided target. A BYE sent into a round two links feed takes the seat left open, where 7.x overwrote the other link's participant or refused `ERR_EXISTING_POSITION_ASSIGNMENT`. [#6850](https://github.com/CourtHive/competition-factory/pull/6850)
 
 <!-- part: generationGovernor -->
 
