@@ -1,5 +1,6 @@
-import { nowIso } from '@Tools/clock';
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
+import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -25,6 +26,9 @@ export function addEventProposal({ sanctioningRecord, eventProposal }: AddEventP
   if (!eventProposal) return { error: MISSING_EVENT_PROPOSAL };
   if (!eventProposal.eventName) return { error: INVALID_VALUES, context: { message: 'Missing eventName' } };
   if (!eventProposal.eventType) return { error: INVALID_VALUES, context: { message: 'Missing eventType' } };
+  // the proposal becomes an event on activation: its eventType must be one an event can have
+  const typeRefusal = eventTypeRefusal(eventProposal.eventType);
+  if (typeRefusal) return typeRefusal;
   // a tieFormat describes a TEAM tie: an event proposal of another type that carries one is refused
   const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
   if (tieFormatRefusal) return tieFormatRefusal;
