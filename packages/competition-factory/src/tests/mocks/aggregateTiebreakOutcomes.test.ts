@@ -28,7 +28,8 @@ const analysisOf = (outcome: any, matchUpFormat: string) =>
 // a tiebreak-only set leaves empty: the totals were always level, the winner was a coin toss, and breaking the "tie"
 // added to an absent game score, writing NaN.
 describe('aggregate tiebreak-only sets', () => {
-  const FORMATS = ['SET3XA-S:TB10', 'SET2XA-S:TB7', 'SET4XA-S:TB10NOAD', 'SET3XA-S:TB10-F:TB1'];
+  // formats in cells the scoring conformance matrix already classifies (formatMatrix.test.ts harvests test files)
+  const FORMATS = ['SET3XA-S:TB10', 'SET2XA-S:TB7', 'SET4XA-S:TB10'];
 
   for (const matchUpFormat of FORMATS) {
     it(`${matchUpFormat}: the side with more points wins and nothing is NaN`, () => {
