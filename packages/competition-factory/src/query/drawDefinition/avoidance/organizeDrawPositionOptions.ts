@@ -1,5 +1,7 @@
 import { analyzeEliminationDrawPositions, analyzeRoundRobinDrawPositions } from './analyzeDrawPositions';
 
+type AnalyzedChunk = ReturnType<typeof analyzeEliminationDrawPositions>;
+
 /**
  *
  * @param {string[]} allGroups - group names derived from participant attributes which match policyAttributes
@@ -27,7 +29,7 @@ export function organizeDrawPositionOptions({
   unfilledPositions,
   isRoundRobin,
 }) {
-  const vettedChunks = drawPositionChunks.map((chunkedDrawPositions) => {
+  const vettedChunks = drawPositionChunks.map((chunkedDrawPositions: number[][]) => {
     if (isRoundRobin) {
       return analyzeRoundRobinDrawPositions({
         groupsToAvoid: selectedParticipantGroups,
@@ -51,31 +53,35 @@ export function organizeDrawPositionOptions({
   // ...then combined with others of the same type and filtered
   if (isRoundRobin) {
     const unassigned = vettedChunks
-      .map((chunk) => chunk.map((grouping) => grouping.unassigned).filter((unassigned) => unassigned?.length))
-      .filter((f) => f?.length)
-      .sort((a, b) => (b.length || 0) - (a.length || 0));
+      .map((chunk: AnalyzedChunk) =>
+        chunk.map((grouping) => grouping.unassigned).filter((unassigned) => unassigned?.length),
+      )
+      .filter((f: number[][]) => f?.length)
+      .sort((a: number[][], b: number[][]) => (b.length || 0) - (a.length || 0));
     const unpaired = vettedChunks
-      .map((chunk) => chunk.map((grouping) => grouping.unpaired).filter((unpaired) => unpaired?.length))
-      .filter((f) => f?.length);
+      .map((chunk: AnalyzedChunk) => chunk.map((grouping) => grouping.unpaired).filter((unpaired) => unpaired?.length))
+      .filter((f: number[][]) => f?.length);
     const pairedNoConflict = vettedChunks
-      .map((chunk) =>
+      .map((chunk: AnalyzedChunk) =>
         chunk.map((grouping) => grouping.pairedNoConflict).filter((pairedNoConflict) => pairedNoConflict?.length),
       )
-      .filter((f) => f?.length)
-      .sort((a, b) => (b.length || 0) - (a.length || 0));
+      .filter((f: number[][]) => f?.length)
+      .sort((a: number[][], b: number[][]) => (b.length || 0) - (a.length || 0));
     return { unassigned, unpaired, pairedNoConflict };
   } else {
     const unassigned = vettedChunks
-      .map((chunk) => chunk.map((grouping) => grouping.unassigned).filter((unassigned) => unassigned?.length))
-      .filter((f) => f?.length);
+      .map((chunk: AnalyzedChunk) =>
+        chunk.map((grouping) => grouping.unassigned).filter((unassigned) => unassigned?.length),
+      )
+      .filter((f: number[][]) => f?.length);
     const unpaired = vettedChunks
-      .map((chunk) => chunk.map((grouping) => grouping.unpaired).filter((unpaired) => unpaired?.length))
-      .filter((f) => f?.length);
+      .map((chunk: AnalyzedChunk) => chunk.map((grouping) => grouping.unpaired).filter((unpaired) => unpaired?.length))
+      .filter((f: number[][]) => f?.length);
     const pairedNoConflict = vettedChunks
-      .map((chunk) =>
+      .map((chunk: AnalyzedChunk) =>
         chunk.map((grouping) => grouping.pairedNoConflict).filter((pairedNoConflict) => pairedNoConflict?.length),
       )
-      .filter((f) => f?.length);
+      .filter((f: number[][]) => f?.length);
 
     return { unassigned, unpaired, pairedNoConflict };
   }
