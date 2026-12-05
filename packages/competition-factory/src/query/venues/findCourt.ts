@@ -45,6 +45,7 @@ export function findCourt({ tournamentRecords, tournamentRecord, courtId }: Find
         tournamentRecords,
       }).linkedTournamentIds ?? [];
 
+    // TODO(B10): The query returns a map typed as an array. A record absent from that map throws below.
     const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId];
 
     // if there are linked tournaments search for the court in all linked tournaments. A QUERY: it used to add the

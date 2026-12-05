@@ -1,6 +1,8 @@
 import { sameDay } from '@Tools/dateTime';
 
-export function getCourtDateAvailability({ court, date }) {
+import type { Court } from '@Types/tournamentTypes';
+
+export function getCourtDateAvailability({ court, date }: { court: Pick<Court, 'dateAvailability'>; date?: string }) {
   const targetDateAvailability =
     date && court.dateAvailability?.find((availability) => sameDay(availability.date, date));
   const defaultAvailability = court.dateAvailability?.find((availability) => !availability.date);

@@ -151,7 +151,8 @@ function planVenueModify({ tournamentRecord, modifications, venueId, force }: Mo
   }
 
   const fields: Record<string, unknown> = {};
-  for (const attribute of validReplacementAttributes) fields[attribute] = modifications[attribute];
+  for (const attribute of validReplacementAttributes)
+    fields[attribute] = modifications[attribute as keyof VenueModifications];
   if (modStartTime) fields.defaultStartTime = canonicalTime(modStartTime);
   if (modEndTime) fields.defaultEndTime = canonicalTime(modEndTime);
 
@@ -348,7 +349,8 @@ function modifyPendingCourt({ court, modifications }: { court: Court; modificati
   const availability = modifications.dateAvailability && mergedCourtAvailability(modifications.dateAvailability);
   if (availability && 'refusal' in availability) return availability.refusal;
   for (const attribute of attributes)
-    if (attribute !== 'dateAvailability') Object.assign(court, { [attribute]: modifications[attribute] });
+    if (attribute !== 'dateAvailability')
+      Object.assign(court, { [attribute]: modifications[attribute as keyof Court] });
   if (availability && 'dateAvailability' in availability) court.dateAvailability = availability.dateAvailability;
   return undefined;
 }
