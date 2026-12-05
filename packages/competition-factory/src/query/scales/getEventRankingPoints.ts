@@ -5,7 +5,7 @@ import { policyRegistry } from '@Global/policyRegistry';
 
 // constants and types
 import { EventTypeUnion, TierClassification, Tournament } from '@Types/tournamentTypes';
-import type { NamedPointAward, RankingPolicy } from '@Types/rankingTypes';
+import type { NamedPointAward, PointAward, RankingPolicy } from '@Types/rankingTypes';
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -151,13 +151,28 @@ export function getEventRankingPoints({
   };
 }
 
-function collectPersonAwards({ personPoints, personToParticipant, eventDrawIds, eventAwards }) {
+type AwardCollection = {
+  eventAwards: NamedPointAward[];
+  eventDrawIds: Set<string>;
+};
+type DrawAwards = Record<string, Pick<PointAward, 'drawId'>[]>;
+
+function collectPersonAwards({
+  personPoints,
+  personToParticipant,
+  eventDrawIds,
+  eventAwards,
+}: AwardCollection & {
+  personPoints: DrawAwards;
+  personToParticipant: Record<string, { participantId: string; participantName: string }>;
+}) {
   for (const [personId, awards] of Object.entries(personPoints)) {
     const participant = personToParticipant[personId];
     if (!participant) continue;
 
     for (const award of awards as any[]) {
       if (!eventDrawIds.has(award.drawId)) continue;
+      // TODO(B10): A team line award can enter eventAwards without the points promised by NamedPointAward.
       eventAwards.push({
         ...award,
         participantId: participant.participantId,
@@ -186,7 +201,12 @@ function resolveLevelFromTier(
   return mapped ?? tier.numericRank;
 }
 
-function collectLookupAwards({ points, participantLookup, eventDrawIds, eventAwards }) {
+function collectLookupAwards({
+  points,
+  participantLookup,
+  eventDrawIds,
+  eventAwards,
+}: AwardCollection & { points: DrawAwards; participantLookup: Record<string, { participantName: string }> }) {
   for (const [participantId, awards] of Object.entries(points)) {
     const info = participantLookup[participantId];
     if (!info) continue;

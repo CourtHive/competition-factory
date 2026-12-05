@@ -5,9 +5,30 @@ import { parse } from '@Helpers/matchUpFormatCode/parse';
 
 // constants and types
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
+
+type TeamResult = {
+  teamName?: string;
+  standingPoints: number;
+  pointsPlayed: number;
+  pointsPct: number;
+  points: number;
+  bonus: number;
+  diff: number;
+  loss: number;
+  win: number;
+};
+type ResultField = 'win' | 'loss' | 'diff' | 'points' | 'pointsPlayed';
+type TeamMembership = NonNullable<HydratedParticipant['teams']>[number];
+type TallyInputs = {
+  getTeamParticipant: (participant?: HydratedParticipant) => TeamMembership | false | undefined;
+  initializeResults: (teamName?: string) => TeamResult;
+  increment: (results: TeamResult, key: ResultField, value: number) => void;
+  matchUps?: HydratedMatchUp[];
+};
 
 type GetAggregateTeamResultsArgs = {
   finishingPositionRangeBonusPoints?: { [key: string]: number };
@@ -19,10 +40,13 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
   if (paramsCheck.error) return paramsCheck;
 
   const bonusPoints = params.finishingPositionRangeBonusPoints ?? {};
-  const teamBonusPointHashes = {};
+  const teamBonusPointHashes: Record<string, number> = {};
 
   const getTeamParticipant = (participant) => {
-    const individualTeams = participant?.individualParticipants?.map((i) => i.teams?.length === 1 && i.teams[0]);
+    const individualTeams = participant?.individualParticipants?.map(
+      (i: HydratedParticipant) => i.teams?.length === 1 && i.teams[0],
+    );
+    // TODO(B10): A grouping with fewer than two individual entries can read participantId from a missing entry.
     return (
       (participant?.teams?.length === 1 && participant?.teams?.[0]) ||
       (individualTeams?.[0].participantId === individualTeams?.[1].participantId && individualTeams?.[0])
@@ -59,7 +83,7 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
     }
   }
 
-  const initializeResults = (teamName) => ({
+  const initializeResults = (teamName: string | undefined) => ({
     teamName,
     standingPoints: 0,
     pointsPlayed: 0,
@@ -71,7 +95,7 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
     win: 0,
   });
 
-  const increment = (results, key, value) => {
+  const increment = (results, key: ResultField, value: number) => {
     if (results[key] === undefined) results[key] = 0;
     results[key] += value;
   };
@@ -89,7 +113,7 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
   return { ...SUCCESS, individualResults, teamResults };
 }
 
-function tallyMatchUpResults({ getTeamParticipant, initializeResults, increment, matchUps }) {
+function tallyMatchUpResults({ getTeamParticipant, initializeResults, increment, matchUps }: TallyInputs) {
   const individualResults = {};
   const teamResults = {};
 
@@ -128,7 +152,7 @@ function tallySide({
   const individualParticipantIds =
     side.participant?.individualParticipantIds || ((participantId && [participantId]) ?? []);
 
-  individualParticipantIds.forEach((individualParticipantId) => {
+  individualParticipantIds.forEach((individualParticipantId: string) => {
     if (individualParticipantId && !individualResults[individualParticipantId]) {
       individualResults[individualParticipantId] = initializeResults(teamName);
     }
@@ -138,7 +162,7 @@ function tallySide({
     if (!teamResults[teamParticipantId]) teamResults[teamParticipantId] = initializeResults(teamName);
 
     const resultObjects = [
-      ...individualParticipantIds.map((id) => individualResults[id]),
+      ...individualParticipantIds.map((id: string) => individualResults[id]),
       teamResults[teamParticipantId],
     ];
 
@@ -163,7 +187,13 @@ function tallySide({
   }
 }
 
-function applyBonusPoints({ teamBonusPointHashes, teamResults }) {
+function applyBonusPoints({
+  teamBonusPointHashes,
+  teamResults,
+}: {
+  teamBonusPointHashes: Record<string, number>;
+  teamResults: Record<string, TeamResult>;
+}) {
   for (const hash of Object.keys(teamBonusPointHashes)) {
     const [teamParticipantId] = hash.split('|');
     if (teamResults[teamParticipantId]) {
@@ -177,7 +207,7 @@ function applyBonusPoints({ teamBonusPointHashes, teamResults }) {
   }
 }
 
-function computeIndividualPointsPct(individualResults) {
+function computeIndividualPointsPct(individualResults: Record<string, TeamResult>) {
   for (const individualParticipantId of Object.keys(individualResults)) {
     individualResults[individualParticipantId].pointsPct = parseFloat(
       (

@@ -18,7 +18,7 @@ export function getAwardPoints({
   flights,
   level,
 }: GetAwardPointsArgs) {
-  const getFlightValue = (flightNumber, targetElement) => {
+  const getFlightValue = (flightNumber: number | undefined, targetElement) => {
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
@@ -30,7 +30,7 @@ export function getAwardPoints({
     }
   };
 
-  const getValue = (obj, flightNumber) => {
+  const getValue = (obj, flightNumber: number | undefined) => {
     const objectValue = obj?.value || obj?.v || (isConvertableInteger(obj) ? obj : 0);
     const targetElement = getTargetElement(level, obj?.level);
     const flightValue = getFlightValue(flightNumber, targetElement);
@@ -65,6 +65,7 @@ export function getAwardPoints({
     s = getValue(sizeDefined, flightNumber).value;
     t = getValue(thresholdMatched, flightNumber).value;
     d = getValue(defaultDef, flightNumber).value;
+    // TODO(B10): A draw-size award of zero can fall through to a nonzero threshold or default award.
     awardPoints = s || t || d;
 
     requireWin = (s && sizeDefined.requireWin) || (t && thresholdMatched.requireWin) || defaultDef?.requireWin;
