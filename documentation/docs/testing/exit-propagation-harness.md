@@ -379,6 +379,9 @@ on the property name alone, and keeps only the minimized witness.
 These structured outputs require verdict-aware runners. The older DONE/seed-grep runners must not
 be used as acceptance evidence for this instrument until the Phase 0 runner repair is complete.
 
-The original v1 write pipeline remains the acceptance target. The v2 preparation/differential work
-still delegates accepted writes to v1; it is not an independent write implementation proving v1
-correctness. See [pipeline implementation status](../concepts/outcome-pipeline.md#71-two-implementations-s2).
+The pipeline under test is v2, the only outcome pipeline in 8.0.0: the `v1` and `differential`
+modes were removed with their selector, so there is no second pipeline to compare against. v2
+decides every refusal and writes the calls it owns; every other accepted call it hands whole to the
+v1-era writers, on a copy first and on the stored record only after v2 has found no refusal. A
+finding on such a call is in those writers, and the harness measures the pipeline as shipped, not
+v1 and v2 apart. See [pipeline implementation status](../concepts/outcome-pipeline.md#71-two-implementations).
