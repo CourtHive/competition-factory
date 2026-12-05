@@ -1,3 +1,16 @@
+import type { PositionAssignment } from '@Types/tournamentTypes';
+
+type PositionProfilesArgs = {
+  participantIdGroups?: Record<string, string[]>;
+  positionAssignments: PositionAssignment[];
+  groupsToAvoid: string[];
+};
+
+type AnalyzePositionsArgs = PositionProfilesArgs & {
+  chunkedDrawPositions: number[][];
+  unfilledPositions: number[];
+};
+
 /**
  *
  * @param {string[]} allGroups - group names derived from participant attributes which match policyAttributes
@@ -5,14 +18,14 @@
  * @param {object[]} positionAssignments - array of assignment objects { drawPosition, participantId }
  *
  */
-function getPositionProfiles({ participantIdGroups, positionAssignments, groupsToAvoid }) {
+function getPositionProfiles({ participantIdGroups, positionAssignments, groupsToAvoid }: PositionProfilesArgs) {
   return Object.assign(
     {},
     ...positionAssignments
       .filter((assignment) => assignment?.participantId)
       .map((assginment) => {
         const { drawPosition, participantId } = assginment;
-        const participantGroups = participantIdGroups ? (participantIdGroups[participantId] ?? []) : [];
+        const participantGroups = participantIdGroups ? (participantIdGroups[participantId!] ?? []) : [];
 
         const includesGroupsToAvoid = !!groupsToAvoid.some((group) => participantGroups.includes(group));
         return { [drawPosition]: { participantGroups, includesGroupsToAvoid } };
@@ -34,7 +47,7 @@ function getPositionProfiles({ participantIdGroups, positionAssignments, groupsT
  * 3. unassigned positions which are paired and which have no conflicting groupings (groupings to avoid)
  *
  */
-export function analyzeEliminationDrawPositions(params) {
+export function analyzeEliminationDrawPositions(params: AnalyzePositionsArgs) {
   const { unfilledPositions, chunkedDrawPositions } = params;
   const profiledPositions = getPositionProfiles(params);
 
@@ -51,10 +64,10 @@ export function analyzeEliminationDrawPositions(params) {
 
   return checkedChunk;
 
-  function unpairedPositions(unassigned) {
+  function unpairedPositions(unassigned: number[]) {
     return unassigned.filter((u) => !pairAssigned(u));
 
-    function pairAssigned(drawPosition) {
+    function pairAssigned(drawPosition: number) {
       const pairedPosition = getPairedPosition(drawPosition);
       return !unassigned.includes(pairedPosition);
     }
@@ -76,7 +89,7 @@ export function analyzeEliminationDrawPositions(params) {
  *
  */
 
-export function analyzeRoundRobinDrawPositions(params) {
+export function analyzeRoundRobinDrawPositions(params: AnalyzePositionsArgs) {
   const { unfilledPositions, chunkedDrawPositions } = params;
   const profiledPositions = getPositionProfiles(params);
 
@@ -97,7 +110,7 @@ export function analyzeRoundRobinDrawPositions(params) {
  *
  * Returns paired position for first round matches in elimination structures
  */
-function getPairedPosition(drawPosition) {
+function getPairedPosition(drawPosition: number) {
   return Number(drawPosition % 2 ? drawPosition + 1 : drawPosition - 1);
 }
 
@@ -109,6 +122,12 @@ function getPairedPosition(drawPosition) {
  * Returns the group name for all groups including participantid
  *
  */
-export function getParticipantGroups({ allGroups, participantId }) {
+export function getParticipantGroups({
+  allGroups,
+  participantId,
+}: {
+  allGroups: Record<string, string[]>;
+  participantId: string;
+}) {
   return Object.keys(allGroups).filter((key) => allGroups[key].includes(participantId));
 }
