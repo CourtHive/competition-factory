@@ -39,6 +39,7 @@ export function participantScheduledMatchUps({
       const { schedule } = matchUp;
       const date = extractDate(schedule?.scheduledDate);
       const time = extractTime(schedule?.scheduledTime);
+      // TODO(B10): A date-only match selected by scheduledDate is omitted from the returned schedule.
       if (date && time) {
         if (dateMatchUps[date]) {
           dateMatchUps[date].push(matchUp);
@@ -52,7 +53,7 @@ export function participantScheduledMatchUps({
   // sort all date matchUps
   const dates = Object.keys(scheduledMatchUps);
   dates.forEach((date) => {
-    scheduledMatchUps[date].sort((a, b) =>
+    (scheduledMatchUps as Record<string, (MatchUp | HydratedMatchUp)[]>)[date].sort((a, b) =>
       timeSort(extractTime(a.schedule?.scheduledTime), extractTime(b.schedule?.scheduledTime)),
     );
   });

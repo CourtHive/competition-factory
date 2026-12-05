@@ -2,9 +2,24 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { extractDate, extractTime } from '@Tools/dateTime';
 
 // constants
+import type { ParticipantMap } from '@Types/factoryTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { BYE } from '@Constants/matchUpStatusConstants';
 
-export function addScheduleItem(params) {
+export function addScheduleItem(
+  params: Pick<
+    HydratedMatchUp,
+    | 'matchUpId'
+    | 'structureId'
+    | 'drawId'
+    | 'score'
+    | 'matchUpStatus'
+    | 'matchUpType'
+    | 'roundNumber'
+    | 'roundPosition'
+    | 'schedule'
+  > & { participantId: string; participantMap: ParticipantMap; potential?: boolean },
+) {
   const {
     participantMap,
     participantId,
