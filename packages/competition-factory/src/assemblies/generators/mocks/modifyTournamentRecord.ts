@@ -40,7 +40,8 @@ type EventPolicyArgs = {
   profileIndex: number;
   event: Event;
 };
-type ExistingEventArgs = EventPolicyArgs & { allUniqueParticipantIds: string[]; drawIds: string[] };
+type ProfileIds = { allUniqueParticipantIds: string[]; drawIds: string[] };
+type ExistingEventArgs = EventPolicyArgs & ProfileIds;
 
 /**
  * An existing event's eventProfile `policyDefinitions` replace the event's own policies of those types, but only while
@@ -165,7 +166,7 @@ function processExistingEvent({
   return SUCCESS;
 }
 
-function findEventByProfile(events, eventProfile) {
+function findEventByProfile(events: Tournament['events'], eventProfile: EventPolicyArgs['eventProfile']) {
   return events?.find(
     (event, index) =>
       (eventProfile.eventIndex !== undefined && index === eventProfile.eventIndex) ||
@@ -216,6 +217,12 @@ function handleExistingEvent({
   return result;
 }
 
+type ProfileChanges = ProfileIds & {
+  tournamentRecord: Tournament;
+  eventIds: string[];
+  params: ModifyTournamentRecordArgs;
+};
+
 function handleNewEvent({
   eventProfile,
   tournamentRecord,
@@ -225,7 +232,7 @@ function handleNewEvent({
   params,
   eventIndex,
   profileIndex,
-}) {
+}: ProfileChanges & Pick<EventPolicyArgs, 'eventProfile' | 'profileIndex'> & { eventIndex: number }) {
   const result: any = generateEventWithFlights({
     startDate: tournamentRecord.startDate,
     allUniqueParticipantIds,
@@ -253,7 +260,14 @@ function handleNewEvent({
   return { eventIndexIncrement: 1 };
 }
 
-function processEventProfiles({ eventProfiles, tournamentRecord, allUniqueParticipantIds, eventIds, drawIds, params }) {
+function processEventProfiles({
+  eventProfiles,
+  tournamentRecord,
+  allUniqueParticipantIds,
+  eventIds,
+  drawIds,
+  params,
+}: ProfileChanges & { eventProfiles: NonNullable<ModifyTournamentRecordArgs['eventProfiles']> }) {
   let eventIndex = tournamentRecord.events?.length || 0;
 
   for (const [profileIndex, eventProfile] of eventProfiles.entries()) {
@@ -289,7 +303,14 @@ function processEventProfiles({ eventProfiles, tournamentRecord, allUniquePartic
   return SUCCESS;
 }
 
-function processDrawProfiles({ drawProfiles, tournamentRecord, allUniqueParticipantIds, eventIds, drawIds, params }) {
+function processDrawProfiles({
+  drawProfiles,
+  tournamentRecord,
+  allUniqueParticipantIds,
+  eventIds,
+  drawIds,
+  params,
+}: ProfileChanges & { drawProfiles: NonNullable<ModifyTournamentRecordArgs['drawProfiles']> }) {
   let drawIndex = (tournamentRecord.events ?? [])
     .flatMap((event) => event.drawDefinitions?.map(() => 1) ?? [])
     .reduce((a, b) => a + b, 0);
@@ -401,7 +422,7 @@ export function modifyTournamentRecord(params: ModifyTournamentRecordArgs): Modi
   }
 }
 
-function modifyRecord(params) {
+function modifyRecord(params: ModifyTournamentRecordArgs) {
   if (!params?.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   // checked before anything is written: an option the generators do not read is refused, not ignored
   const unknownOption = checkProfileKeys(params, MODIFY_TOURNAMENT_RECORD_KEYS, ENGINE_SUPPLIED_KEYS);
@@ -428,7 +449,8 @@ function modifyRecord(params) {
   }
 
   // the pool was drawn from a copy: commit what the successful call consumed
-  if (uuids !== params.uuids && Array.isArray(params.uuids)) params.uuids.splice(0, params.uuids.length, ...uuids);
+  if (uuids !== params.uuids && Array.isArray(params.uuids))
+    params.uuids.splice(0, params.uuids.length, ...(uuids as string[]));
   return result;
 }
 
@@ -462,13 +484,13 @@ function applyModifications(params) {
   // the caller's profiles are configuration, not scratch space: the gender and idPrefix adjustments
   // below are made on copies, so passing the same profile twice asks for the same thing twice
   const participantsProfile = { ...params.participantsProfile };
-  const eventProfiles = params.eventProfiles?.map((eventProfile) => ({ ...eventProfile }));
+  const eventProfiles = params.eventProfiles?.map((eventProfile: MockEventProfile) => ({ ...eventProfile }));
 
   const allUniqueParticipantIds: string[] = [];
   const eventIds: string[] = [];
   const drawIds: string[] = [];
 
-  eventProfiles?.forEach((eventProfile) => {
+  eventProfiles?.forEach((eventProfile: MockEventProfile) => {
     const event = findEventByProfile(tournamentRecord.events, eventProfile);
 
     if (event?.gender) {
@@ -535,6 +557,7 @@ function applyModifications(params) {
 
   const { scheduledRounds, schedulerResult } = schedulingResult;
 
+  // TODO(B10): A zero-participant request can succeed without creating the array counted here.
   const totalParticipantsCount = tournamentRecord.participants.length;
 
   return {

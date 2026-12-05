@@ -13,7 +13,7 @@
   "src/assemblies/generators/drawDefinitions/links": 18,
   "src/assemblies/generators/events": 8,
   "src/assemblies/generators/ingestion/buildFromSources": 85,
-  "src/assemblies/generators/mocks": 329,
+  "src/assemblies/generators/mocks": 217,
   "src/assemblies/generators/participants": 10,
   "src/assemblies/generators/simulation": 126,
   "src/assemblies/generators/tournamentRecords": 105,
