@@ -285,6 +285,45 @@ describe('ALTERNATE lists only the participants the writer accepts', () => {
   });
 });
 
+describe('REMOVE is not offered at a BYE that stands', () => {
+  // the BYEs at FIRST_MATCH_LOSER_CONSOLATION seats 1 and 2 are fed by main-draw matchUps that send nobody once every
+  // round-one result is in: `removeDrawPositionAssignment` refuses their removal (`standingByeRefusal`), so the offer
+  // does not make it. Found by randomized testing
+  it('FIRST_MATCH_LOSER_CONSOLATION after every round-one result: the consolation BYEs are not offered for REMOVE', () => {
+    generate(FIRST_MATCH_LOSER_CONSOLATION);
+    complete(mainMatchUps(1));
+    const consolation = structureOf(1);
+    const standing = consolation.positionAssignments.filter(({ bye }) => bye).map(({ drawPosition }) => drawPosition);
+    expect(standing).toEqual([1, 2]);
+
+    for (const drawPosition of standing) {
+      expect(typesAt(consolation.structureId, drawPosition)).not.toContain(REMOVE_ASSIGNMENT);
+
+      // the writer's answer is unchanged: the removal is refused, naming the seat
+      const result: any = tournamentEngine.removeDrawPositionAssignment({
+        structureId: consolation.structureId,
+        drawPosition,
+        drawId,
+      });
+      expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
+      expect(result.context.standingBye).toEqual({ structureId: consolation.structureId, drawPosition });
+    }
+  });
+
+  it('a main-draw BYE whose removal the writer accepts is still offered for REMOVE, and the removal succeeds', () => {
+    setSubscriptions({ subscriptions: {} });
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 6 }],
+      setState: true,
+    });
+    const main = structureOf(0);
+    const byePosition = main.positionAssignments.find(({ bye }) => bye).drawPosition;
+    const remove = actionsAt(main.structureId, byePosition).find(({ type }) => type === REMOVE_ASSIGNMENT);
+    expect(remove).toBeDefined();
+    expect(tournamentEngine[remove.method](remove.payload).success).toEqual(true);
+  });
+});
+
 describe('every position action offered succeeds when submitted unchanged', () => {
   it.each([FIRST_ROUND_LOSER_CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS, PLAYOFF])(
     '%s: before play, after one round-one result, after every round-one result, with alternates entered',
@@ -297,14 +336,8 @@ describe('every position action offered succeeds when submitted unchanged', () =
         stage();
         const sweep = submitEveryOffer();
         submitted += sweep.submitted;
-        // a BYE in a FIRST_MATCH_LOSER_CONSOLATION seat whose feeder sends nobody is offered for REMOVE and refused as
-        // standing (`standingLoserByeRefusal`); the offer cannot yet ask it from @Query (`byeSeatStands` is in @Mutate)
-        const unexpected = sweep.refusals.filter(
-          ({ type, result }) =>
-            !(drawType === FIRST_MATCH_LOSER_CONSOLATION && type === REMOVE_ASSIGNMENT && result.context?.standingBye),
-        );
         expect(
-          unexpected.map(
+          sweep.refusals.map(
             ({ structure, drawPosition, type, result }) => `${structure} ${drawPosition} ${type} ${result.error.code}`,
           ),
         ).toEqual([]);

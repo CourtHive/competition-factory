@@ -1,7 +1,7 @@
-import { feederSendsNobody } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { CorpusWriteError, writeScenario, type Directive } from './writeScenario';
 import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { PRODUCED_EXIT_POLICY } from '../exitPropagation/producedExitPolicy';
+import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { clearOutcome } from '../exitPropagation/transitions';

@@ -1,4 +1,6 @@
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -6,7 +8,7 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, MatchUp, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, DrawLink, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { FIRST_MATCHUP, LOSER, MAIN, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
@@ -652,6 +654,50 @@ export function arrivedRemovalRefusal({
     inContextDrawMatchUps,
     drawDefinition,
     structure,
+    stack,
+  });
+}
+
+/**
+ * A LOSER SEAT'S BYE STANDS WHILE ITS FEEDER SENDS NOBODY. The matchUp feeding the seat across a link holds a BYE, is a
+ * double exit, or was won against nobody (`byeSeatStands`), so nobody will ever arrive there: removed, the BYE would
+ * leave an empty seat its opponent waited on for good (STALLED_POSITION). Asked by `removeDrawPositionAssignment`
+ * before it writes, and by `positionActions` before it offers REMOVE at a BYE, so that an offered removal submitted
+ * unchanged is not refused. The refusal is CONTRADICTORY_POSITION_ACTION, and `context.standingBye` names the seat. A
+ * seat holding anything but a BYE is not asked. The policies are read from the record, as the writer reads them, not
+ * from any `policyDefinitions` handed to the offer.
+ */
+export function standingByeRefusal({
+  inContextDrawMatchUps,
+  tournamentRecord,
+  drawDefinition,
+  structureId,
+  event,
+  stack,
+  seat,
+}: {
+  inContextDrawMatchUps?: () => HydratedMatchUp[];
+  seat?: { drawPosition: number; bye?: boolean };
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  event?: Event;
+  stack: string;
+}): ResultType | undefined {
+  if (!seat?.bye) return undefined;
+  const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, event, drawDefinition });
+  const stands = byeSeatStands({
+    getInContextDrawMatchUps: inContextDrawMatchUps,
+    drawPosition: seat.drawPosition,
+    appliedPolicies,
+    drawDefinition,
+    structureId,
+  });
+  if (!stands) return undefined;
+  return decorateResult({
+    result: { error: CONTRADICTORY_POSITION_ACTION },
+    info: 'the matchUp feeding this seat sends nobody: its BYE stands',
+    context: { standingBye: { structureId, drawPosition: seat.drawPosition } },
     stack,
   });
 }
