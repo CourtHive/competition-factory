@@ -11,7 +11,6 @@
   "src/assemblies/generators/drawDefinitions/drawTypes/roundRobin": 11,
   "src/assemblies/generators/drawDefinitions/generateDrawDefinition": 61,
   "src/assemblies/generators/events": 8,
-  "src/assemblies/generators/ingestion/buildFromSources": 85,
   "src/assemblies/generators/mocks": 201,
   "src/assemblies/generators/participants": 10,
   "src/assemblies/generators/simulation": 32,
