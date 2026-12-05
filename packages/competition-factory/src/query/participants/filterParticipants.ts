@@ -46,6 +46,7 @@ export function filterParticipants({
 
   const tournamentEvents =
     (isValidFilterArray(eventIds) && tournamentRecord?.events?.filter((event) => eventIds?.includes(event.eventId))) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy stored events value falls back to an empty list
     tournamentRecord?.events ||
     [];
 
@@ -107,6 +108,7 @@ export function filterParticipants({
   const participantIdSet = participantIds && new Set(participantIds);
   const drawEnteredSet = drawEnteredParticipantIds && new Set(drawEnteredParticipantIds);
   const eventEnteredSet = eventEnteredParticipantIds && new Set(eventEnteredParticipantIds);
+  // TODO(B10): A truthy, non-boolean positionedParticipants filter throws when checking membership.
   const positionedSet = positionedParticipantIds && new Set(positionedParticipantIds);
 
   participants = participants?.filter((participant) => {
@@ -122,8 +124,8 @@ export function filterParticipants({
     if (enableOrFiltering) {
       return (
         (genders && hasGender) ||
-        (positionedParticipants && positionedSet.has(participantId)) ||
-        (positionedParticipants === false && !positionedSet.has(participantId)) ||
+        (positionedParticipants && (positionedSet as Set<string | undefined>).has(participantId)) ||
+        (positionedParticipants === false && !(positionedSet as Set<string | undefined>).has(participantId)) ||
         drawEnteredSet?.has(participantId) ||
         eventEnteredSet?.has(participantId) ||
         participantIdSet?.has(participantId) ||
@@ -143,8 +145,8 @@ export function filterParticipants({
       return (
         (!genders || hasGender) &&
         (positionedParticipants === undefined ||
-          (positionedParticipants && positionedSet.has(participantId)) ||
-          (positionedParticipants === false && !positionedSet.has(participantId))) &&
+          (positionedParticipants && (positionedSet as Set<string | undefined>).has(participantId)) ||
+          (positionedParticipants === false && !(positionedSet as Set<string | undefined>).has(participantId))) &&
         (!drawEnteredParticipantIds || drawEnteredSet?.has(participantId)) &&
         (!eventEnteredParticipantIds || eventEnteredSet?.has(participantId)) &&
         (!participantIds || participantIdSet?.has(participantId)) &&
@@ -184,7 +186,7 @@ export function filterParticipants({
   return participants as HydratedParticipant[];
 }
 
-function isValidFilterArray(filter) {
+function isValidFilterArray(filter: readonly unknown[] | undefined) {
   return filter && Array.isArray(filter) && filter.length;
 }
 
