@@ -57,6 +57,8 @@ function singleMatchUp() {
   return matchUp.matchUpId;
 }
 const scheduleOf = (matchUpId: string) => storedMatchUps().find((m) => m.matchUpId === matchUpId)!;
+// a call time on the tournament's opening day: one before it is refused, and the mock tournament starts today
+const openingDayCall = () => `${tournamentEngine.getTournament().tournamentRecord.startDate}T09:00:00.000Z`;
 
 it('leaves no empty schedule when a score is removed', () => {
   const matchUpId = singleMatchUp();
@@ -69,7 +71,7 @@ it('leaves no empty schedule when a score is removed', () => {
 
 it('leaves no empty schedule when a call time or a schedule lock is withdrawn', () => {
   const matchUpId = singleMatchUp();
-  const calledAt = '2026-12-04T09:00:00.000Z';
+  const calledAt = openingDayCall();
   expect(tournamentEngine.setMatchUpCalledAt({ drawId, matchUpId, calledAt }).success).toBe(true);
   expect(scheduleOf(matchUpId).schedule).toEqual({ calledAt });
   expect(tournamentEngine.setMatchUpCalledAt({ drawId, matchUpId, calledAt: null }).success).toBe(true);
@@ -83,7 +85,7 @@ it('leaves no empty schedule when a call time or a schedule lock is withdrawn', 
 
 it('keeps the attributes a withdrawal leaves', () => {
   const matchUpId = singleMatchUp();
-  const calledAt = '2026-12-04T09:00:00.000Z';
+  const calledAt = openingDayCall();
   expect(tournamentEngine.setMatchUpCalledAt({ drawId, matchUpId, calledAt }).success).toBe(true);
   expect(tournamentEngine.setMatchUpScheduleLock({ drawId, matchUpId, lock: {} }).success).toBe(true);
   expect(tournamentEngine.setMatchUpCalledAt({ drawId, matchUpId, calledAt: null }).success).toBe(true);
