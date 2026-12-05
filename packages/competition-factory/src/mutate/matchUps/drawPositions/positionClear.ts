@@ -7,10 +7,10 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { bringCarryHome, carriedEntryAt } from '@Mutate/matchUps/drawPositions/carryHome';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
-import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { fedBySeveralLinks } from '@Query/drawDefinition/linkGetter';
 import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';

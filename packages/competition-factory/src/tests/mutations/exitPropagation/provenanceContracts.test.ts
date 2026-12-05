@@ -1,7 +1,7 @@
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
 import { reconcileDecider } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';

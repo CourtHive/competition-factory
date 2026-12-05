@@ -1,4 +1,5 @@
 import { getSourceStructureIdsAndRelevantLinks } from '@Query/structure/getSourceStructureIdsAndRelevantLinks';
+import { arrivedRemovalRefusal, standingByeRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findParticipantSeedAssignment } from '@Query/structure/findParticipantSeedAssignment';
@@ -9,7 +10,6 @@ import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsG
 import { getValidModifyAssignedPairAction } from './getValidModifyAssignedPairAction';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
-import { arrivedRemovalRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
@@ -190,6 +190,8 @@ function addQualifyingActions({
 
 type RemoveAssignmentActionsArgs = {
   inContextDrawMatchUps: () => HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  event?: Event;
   positionAssignment?: PositionAssignment;
   isLuckyDrawAdvancedPosition: boolean;
   drawDefinition: DrawDefinition;
@@ -209,6 +211,8 @@ type RemoveAssignmentActionsArgs = {
 function addRemoveAssignmentActions({
   isLuckyDrawAdvancedPosition,
   inContextDrawMatchUps,
+  tournamentRecord,
+  event,
   luckyByeLimitReached,
   positionAssignment,
   drawDefinition,
@@ -233,7 +237,20 @@ function addRemoveAssignmentActions({
       drawPosition,
       structure,
     });
-    if (!arrived) {
+    // a BYE whose feeder sends nobody stands: the writer refuses its removal (`standingByeRefusal`). Found by randomized
+    // testing: FIRST_MATCH_LOSER_CONSOLATION with every round-one result, a consolation BYE offered for REMOVE
+    const standing =
+      !arrived &&
+      !!standingByeRefusal({
+        seat: positionAssignment,
+        stack: 'positionActions',
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        structureId,
+        event,
+      });
+    if (!arrived && !standing) {
       validActions.push({
         type: REMOVE_ASSIGNMENT,
         method: REMOVE_ASSIGNMENT_METHOD,
@@ -870,8 +887,10 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
 
   if (positionAssignment) {
     addRemoveAssignmentActions({
+      tournamentRecord: params.tournamentRecord,
       isLuckyDrawAdvancedPosition,
       inContextDrawMatchUps,
+      event,
       luckyByeLimitReached,
       positionAssignment,
       drawDefinition,
