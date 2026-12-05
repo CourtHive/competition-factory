@@ -254,7 +254,7 @@ function validateDrawEntries({
   return { drawEntriesPresentInFlight, matchingEventEntries };
 }
 
-function applyModifiedEventEntries({ drawEntries, eventEntries }) {
+function applyModifiedEventEntries({ drawEntries, eventEntries }: { drawEntries?: Entry[]; eventEntries?: Entry[] }) {
   let count = 0;
   drawEntries?.filter(Boolean).forEach((drawEntry) => {
     if (drawEntry?.entryStatus && STRUCTURE_SELECTED_STATUSES.includes(drawEntry?.entryStatus)) {
@@ -276,6 +276,14 @@ function replaceExistingDraw({
   eventId,
   event,
   drawId,
+}: {
+  existingDrawDefinition: DrawDefinition;
+  suppressNotifications?: boolean;
+  drawDefinition: DrawDefinition;
+  tournamentId?: string;
+  eventId: string;
+  event: Event;
+  drawId: string;
 }) {
   const existingMatchUps = allDrawMatchUps({ drawDefinition: existingDrawDefinition })?.matchUps;
   const existingMatchUpIds: string[] = existingMatchUps?.map(getMatchUpId) ?? [];
@@ -312,7 +320,7 @@ function replaceExistingDraw({
 
   // the replacement itself, whatever is announced: it sat inside the notification guard, so a replacement with
   // suppressNotifications wrote the flight and drawOrder, kept the OLD draw, and reported success
-  event.drawDefinitions = event.drawDefinitions.map((d) => (d.drawId === drawId ? drawDefinition : d));
+  event.drawDefinitions = event.drawDefinitions!.map((d) => (d.drawId === drawId ? drawDefinition : d));
 
   if (!suppressNotifications) {
     const structureIds = drawDefinition.structures?.map(({ structureId }) => structureId);
@@ -323,7 +331,17 @@ function replaceExistingDraw({
   }
 }
 
-function replacementBlockedByScores({ existingDrawDefinition, tournamentRecord, event, force }) {
+function replacementBlockedByScores({
+  existingDrawDefinition,
+  tournamentRecord,
+  event,
+  force,
+}: {
+  existingDrawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  event: Event;
+  force?: boolean;
+}) {
   const matchUps = allDrawMatchUps({ drawDefinition: existingDrawDefinition })?.matchUps ?? [];
   const scoresPresent = matchUps.some(({ score }) => checkScoreHasValue({ score }));
   if (!scoresPresent) return false;
@@ -333,7 +351,15 @@ function replacementBlockedByScores({ existingDrawDefinition, tournamentRecord, 
   return !allowReplacementWithScores;
 }
 
-function dispatchDrawReplacementAudit({ existingDrawDefinition, tournamentId, eventId }) {
+function dispatchDrawReplacementAudit({
+  existingDrawDefinition,
+  tournamentId,
+  eventId,
+}: {
+  existingDrawDefinition: DrawDefinition;
+  tournamentId?: string;
+  eventId: string;
+}) {
   // Mirror deleteDrawDefinitions' AUDIT emission so an overwritten draw is recoverable
   // through the same subscriber path. Only dispatched when a subscriber is present.
   if (!hasTopic(AUDIT)) return;
@@ -343,8 +369,22 @@ function dispatchDrawReplacementAudit({ existingDrawDefinition, tournamentId, ev
   addNotice({ topic: AUDIT, payload: { tournamentId, detail: auditTrail } });
 }
 
-function addNewDraw({ suppressNotifications, tournamentRecord, drawDefinition, tournamentId, eventId, event }) {
-  event.drawDefinitions.push(drawDefinition);
+function addNewDraw({
+  suppressNotifications,
+  tournamentRecord,
+  drawDefinition,
+  tournamentId,
+  eventId,
+  event,
+}: {
+  suppressNotifications?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  tournamentId?: string;
+  eventId: string;
+  event: Event;
+}) {
+  event.drawDefinitions!.push(drawDefinition);
 
   if (suppressNotifications) {
     // unannounced, and stamped as an announced draw is: suppressing the notices left the draw unstamped and the record's

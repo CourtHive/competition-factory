@@ -94,11 +94,12 @@ export function resetStructure({
   const downstream = removeProducedByes(drawDefinition, produced.seats).structureIds;
 
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
-  const getRawMatchUp = (matchUpId) => matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
+  const getRawMatchUp = (matchUpId: string) =>
+    matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
 
   for (const reset of [structureId, ...downstream]) {
     resetStructureMatchUps({
-      structure: structureWithId(drawDefinition, reset),
+      structure: structureWithId(drawDefinition, reset)!,
       isLuckyDraw: isLuckyBasedDraw(drawDefinition.drawType),
       removeAssignments: false,
       removeScheduling,

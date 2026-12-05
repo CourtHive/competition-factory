@@ -87,23 +87,23 @@ type ByeAndSeedPositioningArgs = {
 };
 
 // Helper functions to reduce complexity
-function handleErrorCondition(result, applyPositioning) {
+function handleErrorCondition(result: ResultType, applyPositioning: boolean) {
   if (!applyPositioning) enableNotifications();
   return decorateResult({ result, stack: 'automatedPositioning' });
 }
 
-function handleSuccessCondition(result, applyPositioning) {
+function handleSuccessCondition(result: typeof SUCCESS, applyPositioning: boolean) {
   if (!applyPositioning) enableNotifications();
   return result;
 }
 
-function getInitialData(params, drawDefinition, structureId, event) {
+function getInitialData(params, drawDefinition: DrawDefinition, structureId: string, event: Event | undefined) {
   const result = findStructure({ drawDefinition, structureId });
   if (result.error) return { error: result.error };
   const structure = result.structure;
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  const appliedPolicies =
+  const appliedPolicies: PolicyDefinitions | undefined =
     params.appliedPolicies ||
     getAppliedPolicies({
       drawDefinition,
@@ -119,7 +119,7 @@ function getInitialData(params, drawDefinition, structureId, event) {
     structureId,
   });
   // Fall back to explicit qualifiersCount param (e.g., placeholder qualifying)
-  const qualifiersCount = derivedQualifiersCount || params.qualifiersCount || 0;
+  const qualifiersCount: number = derivedQualifiersCount || params.qualifiersCount || 0;
 
   const entryStatuses = DIRECT_ENTRY_STATUSES;
   const entries = getStageEntries({
@@ -282,6 +282,16 @@ function handleNonWaterfall({
   return { unseededByePositions };
 }
 
+type QualifierAndUnseededArgs = ByeAndSeedPositioningArgs & {
+  positionUnseededParticipants: typeof positionUnseededParticipants;
+  positionQualifiers: typeof positionQualifiers;
+  conflicts: AutomatedPositioningConflicts;
+  unseededByePositions?: number[];
+  multipleStructures?: boolean;
+  structureId: string;
+  drawSize?: number;
+};
+
 function handleQualifiersAndUnseeded({
   seedsOnly,
   inContextDrawMatchUps,
@@ -305,7 +315,7 @@ function handleQualifiersAndUnseeded({
   positioningReport,
   conflicts,
   random,
-}) {
+}: QualifierAndUnseededArgs): ResultType {
   if (seedsOnly) return {};
   const qualifiersLast = qualifiersCanFollowUnseeded({
     provisionalPositioning,
@@ -315,7 +325,7 @@ function handleQualifiersAndUnseeded({
   });
 
   const placeQualifiers = () => {
-    const result = positionQualifiers({
+    const result: ResultType & { conflicts?: never; qualifierDrawPositions?: number[] } = positionQualifiers({
       inContextDrawMatchUps,
       tournamentRecord,
       appliedPolicies,
@@ -331,6 +341,7 @@ function handleQualifiersAndUnseeded({
     if (result.error) {
       return { error: result.error };
     }
+    // TODO(B10): positionQualifiers never returns a conflict count for this report.
     if (result.conflicts) conflicts.qualifierConflicts = result.conflicts;
     positioningReport.push({
       action: 'positionQualifiers',
@@ -341,7 +352,7 @@ function handleQualifiersAndUnseeded({
   };
 
   const placeUnseeded = () => {
-    const result = positionUnseededParticipants({
+    const result: ResultType & { conflicts?: number } = positionUnseededParticipants({
       provisionalPositioning,
       inContextDrawMatchUps,
       unseededByePositions,
