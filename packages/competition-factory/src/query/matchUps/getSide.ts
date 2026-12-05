@@ -78,7 +78,19 @@ export function getSide({
   return sideValue;
 }
 
-function getSideValue({ displaySideNumber, seedAssignments, participantId, assignment, sideNumber }) {
+function getSideValue({
+  displaySideNumber,
+  seedAssignments,
+  participantId,
+  assignment,
+  sideNumber,
+}: {
+  seedAssignments?: SeedAssignment[];
+  participantId?: string;
+  assignment: PositionAssignment;
+  sideNumber: number;
+  displaySideNumber: number;
+}) {
   const side: HydratedSide = {
     drawPosition: assignment.drawPosition,
     displaySideNumber,
@@ -102,6 +114,12 @@ function getSideValue({ displaySideNumber, seedAssignments, participantId, assig
   return side;
 }
 
-function getSeeding({ seedAssignments, participantId }) {
+function getSeeding({
+  seedAssignments,
+  participantId,
+}: {
+  seedAssignments?: (SeedAssignment & { seedProxy?: boolean })[];
+  participantId?: string;
+}) {
   return seedAssignments?.find((assignment) => !assignment.seedProxy && assignment.participantId === participantId);
 }

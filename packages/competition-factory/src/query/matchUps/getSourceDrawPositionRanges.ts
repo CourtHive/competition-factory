@@ -7,6 +7,8 @@ import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 import { getRangeString } from './getRangeString';
 
+import type { DrawLink } from '@Types/tournamentTypes';
+
 // constants
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
 import { BOTTOM_UP, CONSOLATION } from '@Constants/drawDefinitionConstants';
@@ -20,10 +22,11 @@ export function getSourceDrawPositionRanges({ drawDefinition, structureId, match
   if (structure?.stage !== CONSOLATION) return { error: INVALID_STAGE, info: 'Structure is not CONSOLATION stage' };
 
   const { links } = drawDefinition;
-  const relevantLinks = links?.filter((link) => isLinkObject(link) && link.target?.structureId === structureId) ?? [];
+  const relevantLinks =
+    links?.filter((link: unknown) => isLinkObject(link) && link.target?.structureId === structureId) ?? [];
 
   const sourceStructureIds =
-    relevantLinks?.reduce((sourceStructureIds, link) => {
+    relevantLinks?.reduce((sourceStructureIds: string[], link: DrawLink) => {
       const { structureId: sourceStructureId } = link.source;
       return sourceStructureIds.includes(sourceStructureId)
         ? sourceStructureIds
@@ -32,7 +35,7 @@ export function getSourceDrawPositionRanges({ drawDefinition, structureId, match
 
   const sourceStructureProfiles = Object.assign(
     {},
-    ...sourceStructureIds.map((sourceStructureId) => {
+    ...sourceStructureIds.map((sourceStructureId: string) => {
       const structureMatchUps = getMappedStructureMatchUps({
         structureId: sourceStructureId,
         matchUpsMap,
@@ -82,7 +85,7 @@ export function getSourceDrawPositionRanges({ drawDefinition, structureId, match
       const groups = chunkArray(orderedPositions, groupSize);
       if (feedProfile === BOTTOM_UP) groups.forEach((group) => group.reverse());
       orderedPositions =
-        (sizedGroupOrder?.length && sizedGroupOrder?.map((order) => groups[order - 1]).flat()) || groups.flat();
+        (sizedGroupOrder?.length && sizedGroupOrder?.map((order: number) => groups[order - 1]).flat()) || groups.flat();
     }
 
     let drawPositionBlocks = chunkArray(orderedPositions, chunkSize);

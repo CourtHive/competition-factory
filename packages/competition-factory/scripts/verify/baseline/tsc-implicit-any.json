@@ -87,7 +87,7 @@
   "src/query/ladder": 1,
   "src/query/matchUp": 153,
   "src/query/matchUp/tieMatchUpScore": 78,
-  "src/query/matchUps": 358,
+  "src/query/matchUps": 255,
   "src/query/matchUps/roundRobinTally": 28,
   "src/query/matchUps/scheduling": 37,
   "src/query/officiating": 6,
