@@ -18,7 +18,6 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { CollectionDefinition, TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { tieFormatTelemetry } from './tieFormatTelemetry';
 import { isConvertableInteger } from '@Tools/math';
-import { intersection } from '@Tools/arrays';
 
 // constants and types
 import { INVALID_VALUES, MISSING_VALUE, NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -536,10 +535,17 @@ function isValueModified({
   scoreValue,
   setValue,
 }: CollectionValues & { sourceCollectionDefinition: CollectionDefinition }) {
-  // TODO(B10): The intersection compares profile objects by identity, so equal copies can appear changed.
-  const equivalentValueProfiles = (a: CollectionValueProfile[], b: CollectionValueProfile[]) =>
-    intersection(Object.keys(a), Object.keys(b)).length === Object.keys(a).length &&
-    intersection(Object.values(a), Object.values(b)).length === Object.values(a).length;
+  // Profiles are compared by value: one matchUpValue per collectionPosition, in any order. Comparing the profile
+  // objects themselves treated an equal copy as a change.
+  const profileValues = (profiles: CollectionValueProfile[]) =>
+    profiles
+      .map(({ collectionPosition, matchUpValue }) => `${collectionPosition}:${matchUpValue}`)
+      .sort((a, b) => a.localeCompare(b));
+  const equivalentValueProfiles = (a: CollectionValueProfile[], b: CollectionValueProfile[]) => {
+    const aValues = profileValues(a);
+    const bValues = profileValues(b);
+    return aValues.length === bValues.length && aValues.every((value, index) => value === bValues[index]);
+  };
 
   const valueProfileModified =
     collectionValueProfiles &&
