@@ -10,7 +10,7 @@ import { INVALID_VALUES, MISSING_MATCHUP, MISSING_TIE_FORMAT } from '@Constants/
 import { DrawDefinition, Event, Structure, TieFormat } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 
 /**
  * Calculates the number of wins per side and winningSide. When provided with `sideAdjustments`
@@ -93,7 +93,7 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   };
 }
 
-function calculateSideTieValues(tieFormat, matchUp) {
+function calculateSideTieValues(tieFormat: TieFormat, matchUp: HydratedMatchUp) {
   const collectionDefinitions = tieFormat?.collectionDefinitions ?? [];
   const tieMatchUps = matchUp?.tieMatchUps ?? [];
   const sideTieValues = [0, 0];
@@ -131,18 +131,28 @@ function resolveGroupWinningSide(group) {
   }
 
   if (winCriteria?.valueGoal) {
-    return values.reduce((winningSide, side, i) => {
+    return values.reduce((winningSide: number | undefined, side: number, i: number) => {
       return side >= winCriteria.valueGoal ? i + 1 : winningSide;
     }, undefined);
   }
 
+  // TODO(B10): The group accumulates matchUpsCount, so its default majority never awards a point.
   const winGoal = Math.floor(matchUpCount / 2) + 1;
-  return sideWins.reduce((winningSide, side, i) => {
+  return sideWins.reduce((winningSide: number | undefined, side: number, i: number) => {
     return side >= winGoal ? i + 1 : winningSide;
   }, undefined);
 }
 
-function determineWinningSide({ drawDefinition, matchUpsMap, sideScores, tieFormat, matchUp }) {
+function determineWinningSide({
+  drawDefinition,
+  matchUpsMap,
+  sideScores,
+  tieFormat,
+  matchUp,
+}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'> & {
+  sideScores: number[];
+  tieFormat: TieFormat & { winCriteria?: { tallyDirectives?: boolean } };
+}) {
   if (!tieFormat?.winCriteria) return undefined;
 
   const { valueGoal, aggregateValue, tallyDirectives } = tieFormat.winCriteria;
@@ -167,7 +177,7 @@ function determineWinningSide({ drawDefinition, matchUpsMap, sideScores, tieForm
   return winningSide;
 }
 
-function resolveValueGoalWinner(sideScores, valueGoal) {
+function resolveValueGoalWinner(sideScores: number[], valueGoal: number) {
   const sideThatWon = sideScores
     .map((points, sideIndex) => ({
       sideNumber: sideIndex + 1,
@@ -177,7 +187,7 @@ function resolveValueGoalWinner(sideScores, valueGoal) {
   return sideThatWon?.sideNumber;
 }
 
-function resolveAggregateWinner(tieMatchUps, sideScores) {
+function resolveAggregateWinner(tieMatchUps: NonNullable<HydratedMatchUp['tieMatchUps']>, sideScores: number[]) {
   const allTieMatchUpsCompleted = tieMatchUps.every(
     (matchUp) =>
       (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) || matchUp.winningSide,
@@ -188,8 +198,13 @@ function resolveAggregateWinner(tieMatchUps, sideScores) {
   return undefined;
 }
 
-function resolveTallyWinner({ drawDefinition, matchUpsMap, matchUp }) {
+function resolveTallyWinner({
+  drawDefinition,
+  matchUpsMap,
+  matchUp,
+}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'>) {
   const matchUpId = matchUp.matchUpId;
+  // TODO(B10): drawMatchUps is an array. A map-only tally misses a match with a nonnumeric ID.
   const inContextMatchUp = matchUp.hasContext
     ? matchUp
     : matchUpsMap?.drawMatchUps?.[matchUpId] ||
@@ -209,5 +224,6 @@ function resolveTallyWinner({ drawDefinition, matchUpsMap, matchUp }) {
   if (!completedTieMatchUps || !order?.length) return undefined;
 
   const winningParticipantId = order[0].participantId;
-  return inContextMatchUp.sides.find(({ participantId }) => participantId === winningParticipantId)?.sideNumber;
+  return inContextMatchUp.sides.find(({ participantId }: HydratedSide) => participantId === winningParticipantId)
+    ?.sideNumber;
 }

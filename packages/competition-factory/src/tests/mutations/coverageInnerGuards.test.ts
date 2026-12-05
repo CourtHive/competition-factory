@@ -369,6 +369,8 @@ describe('toggleParticipantCheckInState guard', () => {
 //     belongsToValueGroup with collectionValue, and scoreValue path
 // ----------------------------------------------------------------
 describe('evaluateCollectionResult coverage paths', () => {
+  type CollectionLines = Parameters<typeof evaluateCollectionResult>[0]['tieMatchUps'];
+
   it('collectionValue with aggregateValue winCriteria and matchUpValue comparison', () => {
     const sideTieValues = [0, 0];
     const groupValueNumbers: number[] = [];
@@ -384,7 +386,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       winCriteria: { aggregateValue: true },
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       { collectionId: 'c1', collectionPosition: 1, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 2, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 3, winningSide: 2, matchUpStatus: COMPLETED },
@@ -416,7 +418,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       winCriteria: { aggregateValue: true },
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       { collectionId: 'c1', collectionPosition: 1, winningSide: 2, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 2, winningSide: 2, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 3, winningSide: 1, matchUpStatus: COMPLETED },
@@ -459,7 +461,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       winCriteria: { valueGoal: 2 },
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       { collectionId: 'c1', collectionPosition: 1, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 2, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 3, winningSide: 2, matchUpStatus: COMPLETED },
@@ -492,7 +494,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       setValue: 1,
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       {
         collectionId: 'c1',
         collectionPosition: 1,
@@ -532,7 +534,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       scoreValue: 1,
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       {
         collectionId: 'c1',
         collectionPosition: 1,
@@ -571,7 +573,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       scoreValue: 1,
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       {
         collectionId: 'c1',
         collectionPosition: 1,
@@ -627,7 +629,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       collectionGroupNumber: 1,
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       { collectionId: 'c1', collectionPosition: 1, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 2, winningSide: 2, matchUpStatus: COMPLETED },
     ];
@@ -659,7 +661,7 @@ describe('evaluateCollectionResult coverage paths', () => {
       collectionValue: 7,
     };
 
-    const tieMatchUps = [
+    const tieMatchUps: CollectionLines = [
       { collectionId: 'c1', collectionPosition: 1, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 2, winningSide: 1, matchUpStatus: COMPLETED },
       { collectionId: 'c1', collectionPosition: 3, winningSide: 2, matchUpStatus: COMPLETED },
