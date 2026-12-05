@@ -129,4 +129,43 @@ describe('competitive bands resolve the same way on every path: draw > event > t
     const bands = new Set(allParticipantStats.flatMap((stats) => Object.keys(stats.competitiveness)));
     expect([...bands]).toEqual([ROUTINE.toLowerCase()]);
   });
+
+  it('a nearer policy without profileBands does not hide a farther one that has them', () => {
+    // found by a documentation check: an event policy carrying only deltaBands sent every matchUp to the default bands
+    const {
+      eventIds: [eventId],
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 8 }],
+      completeAllMatchUps: true,
+      setState: true,
+    });
+    const signedOnly = { [POLICY_TYPE_COMPETITIVE_BANDS]: { deltaBands: [{ key: 'DOWN', max: 0 }, { key: 'UP' }] } };
+    expect(tournamentEngine.attachPolicies({ policyDefinitions: ALL_COMPETITIVE }).success).toEqual(true);
+    expect(tournamentEngine.attachPolicies({ policyDefinitions: signedOnly, eventId }).success).toEqual(true);
+    expect(tournamentEngine.attachPolicies({ policyDefinitions: signedOnly, drawId }).success).toEqual(true);
+
+    const matchUps = tournamentEngine.allTournamentMatchUps({ inContext: true }).matchUps.filter(played);
+    expect(matchUps.length).toBeGreaterThan(0);
+    for (const matchUp of matchUps) {
+      expect(tournamentEngine.getMatchUpCompetitiveProfile({ matchUp }).competitiveness).toEqual(COMPETITIVE);
+    }
+    const { competitiveBands } = tournamentEngine.getMatchUpsStats({ matchUps });
+    expect(competitiveBands[COMPETITIVE]).toEqual(100);
+
+    for (const inContext of [true, false]) {
+      const profiled = tournamentEngine
+        .allTournamentMatchUps({ contextProfile: { withCompetitiveness: true }, inContext })
+        .matchUps.filter(played);
+      expect(profiled.length).toBeGreaterThan(0);
+      for (const matchUp of profiled) expect(matchUp.competitiveProfile.competitiveness).toEqual(COMPETITIVE);
+    }
+
+    // a passed policy without profileBands also falls through to the attached ones
+    const passed = tournamentEngine.getMatchUpCompetitiveProfile({
+      matchUp: matchUps[0],
+      policyDefinitions: signedOnly,
+    });
+    expect(passed.competitiveness).toEqual(COMPETITIVE);
+  });
 });

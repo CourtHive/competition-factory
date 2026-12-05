@@ -109,6 +109,9 @@ Every path resolves the bands the same way, for each matchUp where it sits:
 3. the policy attached to the matchUp's structure, then its draw, its event and the tournament (nearest first)
 4. `POLICY_COMPETITIVE_BANDS_DEFAULT`
 
+A policy without `profileBands`, such as one with only `deltaBands`, supplies no bands, so resolution goes on to the next
+source.
+
 The inContext and `inContext: false` matchUp queries with `contextProfile: { withCompetitiveness: true }`,
 `getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats` and the competitiveness report all follow this
 order. An inContext matchUp carries its `eventId`, `drawId` and `structureId`, which is how the engine methods find the
