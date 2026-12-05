@@ -7,7 +7,7 @@ import { findStructure } from '@Acquire/findStructure';
 // constants and types
 import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
 import { DrawDefinition, DrawLink, MatchUp, Structure } from '@Types/tournamentTypes';
-import { FIRST_MATCHUP, LOSER, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCHUP, LOSER, MAIN, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import {
@@ -620,6 +620,40 @@ export function arrivedParticipantRefusal({
   }
   if (!reasons.size) return undefined;
   return refusal({ mustClear: clearingOrder({ inContextDrawMatchUps: matchUps, drawDefinition, reasons }) }, stack);
+}
+
+/**
+ * Whether removing the participant at `drawPosition` of `structure`, or withdrawing them, is refused because a result
+ * that still stands sent them there (`arrivedParticipantRefusal`). Asked by `removeDrawPositionAssignment` (and so by
+ * `withdrawParticipantAtDrawPosition`) before it writes, and by `positionActions` before it offers REMOVE or WITHDRAW,
+ * so that an offered removal submitted unchanged is not refused. A first-stage MAIN or QUALIFYING structure has no
+ * arrivals to ask about. Replaced with a BYE (`replaceWithBye`), the removal records that the participant declined
+ * the consolation, and is accepted.
+ */
+export function arrivedRemovalRefusal({
+  inContextDrawMatchUps,
+  replaceWithBye,
+  drawDefinition,
+  drawPosition,
+  structure,
+  stack,
+}: {
+  inContextDrawMatchUps: () => HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  replaceWithBye?: boolean;
+  drawPosition: number;
+  structure: Structure;
+  stack: string;
+}): ResultType | undefined {
+  if (replaceWithBye) return undefined;
+  if ([MAIN, QUALIFYING].includes(structure.stage as string) && structure.stageSequence === 1) return undefined;
+  return arrivedParticipantRefusal({
+    drawPositions: [drawPosition],
+    inContextDrawMatchUps,
+    drawDefinition,
+    structure,
+    stack,
+  });
 }
 
 /** the decided source matchUp whose result sent `participantId` across one of `links` (into the links' target) */

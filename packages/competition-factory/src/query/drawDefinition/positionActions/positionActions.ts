@@ -9,6 +9,7 @@ import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsG
 import { getValidModifyAssignedPairAction } from './getValidModifyAssignedPairAction';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
+import { arrivedRemovalRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
@@ -22,6 +23,7 @@ import { getValidQualifiersAction } from './getValidQualifiersAction';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getValidAssignmentActions } from './participantAssignments';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getValidSwapAction } from './getValidSwapAction';
 import { byeAtReservedSeat } from './byeAtReservedSeat';
 import { findStructure } from '@Acquire/findStructure';
@@ -38,7 +40,7 @@ import {
 
 // constants and types
 import { INVALID_DRAW_POSITION, MISSING_DRAW_POSITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Participant, PositionAssignment, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, Participant, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { CONSOLATION, MAIN, POSITION, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
@@ -187,8 +189,11 @@ function addQualifyingActions({
 }
 
 type RemoveAssignmentActionsArgs = {
+  inContextDrawMatchUps: () => HydratedMatchUp[];
   positionAssignment?: PositionAssignment;
   isLuckyDrawAdvancedPosition: boolean;
+  drawDefinition: DrawDefinition;
+  structure: Structure;
   luckyByeLimitReached: boolean;
   validActions: PositionAction[];
   policyActions: ReturnType<typeof getPolicyActions>['policyActions'];
@@ -203,8 +208,11 @@ type RemoveAssignmentActionsArgs = {
 
 function addRemoveAssignmentActions({
   isLuckyDrawAdvancedPosition,
+  inContextDrawMatchUps,
   luckyByeLimitReached,
   positionAssignment,
+  drawDefinition,
+  structure,
   validActions,
   policyActions,
   isActiveDrawPosition,
@@ -216,15 +224,26 @@ function addRemoveAssignmentActions({
   byeWithheld,
 }: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
-    validActions.push({
-      type: REMOVE_ASSIGNMENT,
-      method: REMOVE_ASSIGNMENT_METHOD,
-      payload: { drawId, structureId, drawPosition },
-      willDisableLinks: possiblyDisablingAction,
+    // a participant a result that still stands sent here is neither removed nor withdrawn until it is cleared; the
+    // writer refuses both (`arrivedRemovalRefusal`), but accepts a replacement with a BYE (a declined consolation)
+    const arrived = !!arrivedRemovalRefusal({
+      stack: 'positionActions',
+      inContextDrawMatchUps,
+      drawDefinition,
+      drawPosition,
+      structure,
     });
+    if (!arrived) {
+      validActions.push({
+        type: REMOVE_ASSIGNMENT,
+        method: REMOVE_ASSIGNMENT_METHOD,
+        payload: { drawId, structureId, drawPosition },
+        willDisableLinks: possiblyDisablingAction,
+      });
+    }
 
     // a withdrawal needs an entry to withdraw: a BYE is nobody's (`seatRemovalRefusal`)
-    const withdrawable = !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
+    const withdrawable = !arrived && !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
     if (withdrawable && !isLuckyDrawAdvancedPosition) {
       validActions.push({
         type: WITHDRAW_PARTICIPANT,
@@ -421,6 +440,7 @@ function addAlternateAction({
   validActions,
   policyActions,
   getValidAlternatesAction,
+  inContextDrawMatchUps,
   possiblyDisablingAction,
   tournamentParticipants,
   positionAssignments,
@@ -437,6 +457,7 @@ function addAlternateAction({
 }) {
   if (isAvailableAction({ policyActions, action: ALTERNATE_PARTICIPANT }) && !disablePlacementActions) {
     const { validAlternatesAction } = getValidAlternatesAction({
+      inContextDrawMatchUps,
       possiblyDisablingAction,
       tournamentParticipants,
       positionAssignments,
@@ -781,6 +802,13 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   } = context;
 
   const validActions: PositionAction[] = [];
+  // the draw is hydrated at most once per offer, and only when a refusal the offer asks needs it
+  let hydratedMatchUps: HydratedMatchUp[] | undefined;
+  const inContextDrawMatchUps = () =>
+    (hydratedMatchUps ??=
+      params.inContextDrawMatchUps ??
+      getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap: params.matchUpsMap }).matchUps ??
+      []);
   // a BYE is not offered beside a BYE across a WINNER link (`byeBesideByeAcrossWinnerLink`), nor at a seat a matchUp
   // not yet decided still owes (`byeAtReservedSeat`): the writers refuse both (`byeBesideByeRefusal`,
   // `reservedSeatRefusal`); both BYE offers need an inactive seat
@@ -843,8 +871,11 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   if (positionAssignment) {
     addRemoveAssignmentActions({
       isLuckyDrawAdvancedPosition,
+      inContextDrawMatchUps,
       luckyByeLimitReached,
       positionAssignment,
+      drawDefinition,
+      structure,
       validActions,
       policyActions,
       isActiveDrawPosition,
@@ -926,6 +957,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     validActions,
     policyActions,
     getValidAlternatesAction,
+    inContextDrawMatchUps,
     possiblyDisablingAction,
     tournamentParticipants,
     positionAssignments,

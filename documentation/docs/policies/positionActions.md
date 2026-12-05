@@ -85,6 +85,12 @@ The following actions can be controlled by this policy:
 
 The same holds in a round robin group: a BYE is not offered for a swap once the participant who meets it in the group's first round has a result in a later round of the group. A direct `swapDrawPositionAssignments` call is refused with `CONTRADICTORY_POSITION_ACTION`, and nothing is written.
 
+#### Removals and alternates in a structure that links feed
+
+In a consolation or a playoff, **REMOVE** and **WITHDRAW** are not offered for a participant who arrived from a result that still stands. `removeDrawPositionAssignment` and `withdrawParticipantAtDrawPosition` refuse both with `CONTRADICTORY_POSITION_ACTION`, and `context.mustClear` names the result to clear first. **BYE** is still offered at that position. Its payload carries `replaceWithBye: true`, and the writer accepts it, recording that the participant declined the consolation. A participant placed there by hand, such as an alternate, is still offered for **REMOVE** and **WITHDRAW**.
+
+**ALTERNATE** does not list a participant who is still playing in a structure linked with this one, such as a main-draw participant whose next result could send them into the consolation. `alternateDrawPositionAssignment` refuses that placement with `CONTRADICTORY_POSITION_ACTION`, and `context.reservedFor` carries the reason `PARTICIPANT_DUE`. This also applies when `positionActions` is called with `provisionalPositioning`. Only `assignDrawPosition` and `setPositionAssignments` skip that check for a provisional positioning. A participant whose matchUps in the linked structures are all decided is still listed.
+
 ### Seeding Actions
 
 | Action           | Constant       | Method                                                                              | Description                                                 |
