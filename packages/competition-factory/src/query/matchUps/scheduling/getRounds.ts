@@ -97,7 +97,11 @@ export function getRounds({
   /** the value given, on a refusal */
   inContextMatchUps?: HydratedMatchUp[];
 } {
-  if (inContextMatchUps && !Array.isArray(inContextMatchUps || typeof inContextMatchUps[0] !== 'object')) {
+  // an array of matchUp objects, or nothing: every entry is read as a matchUp
+  if (
+    inContextMatchUps &&
+    (!Array.isArray(inContextMatchUps) || inContextMatchUps.some((matchUp) => !matchUp || typeof matchUp !== 'object'))
+  ) {
     return { error: INVALID_VALUES, inContextMatchUps };
   }
 
