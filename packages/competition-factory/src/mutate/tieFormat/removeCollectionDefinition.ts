@@ -14,7 +14,6 @@ import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { tieFormatTelemetry } from '@Mutate/tieFormat/tieFormatTelemetry';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -155,7 +154,14 @@ function removeDefinition({
     }
   }
 
-  const matchUps = getScopedMatchUps({ matchUpId, matchUp, structureId, structure, drawDefinition, event });
+  const { matchUps, matchUpDraws } = getScopedMatchUps({
+    matchUpId,
+    matchUp,
+    structureId,
+    structure,
+    drawDefinition,
+    event,
+  });
 
   const targetMatchUps = filterTargetMatchUps({
     updateInProgressMatchUps,
@@ -165,7 +171,9 @@ function removeDefinition({
     matchUps,
   });
 
-  if (!targetMatchUps.length) {
+  // an event-scope edit with no TEAM matchUps in scope (an event with no draws yet) changes only the event's tieFormat
+  const eventOnly = !!(eventId && event && !drawDefinition && !matchUps.length);
+  if (!targetMatchUps.length && !eventOnly) {
     return { error: NO_MODIFICATIONS_APPLIED };
   }
 
@@ -213,30 +221,23 @@ function removeDefinition({
   const forkCache = new Map<string, TieFormat>();
 
   const deletedMatchUpIds: string[] = [];
-  for (const targetMatchUp of targetMatchUps) {
-    const processResult = processTargetMatchUp({
-      deletedMatchUpIds,
-      tournamentRecord,
-      drawDefinition,
-      collectionId,
-      tieFormatUuids,
-      forkCache,
-      tieFormat,
-      stack,
-      event,
-      matchUp: targetMatchUp,
-    });
-    if (processResult?.error) return decorateResult({ result: processResult, stack });
-    const scoreResult = updateTargetMatchUpScore({
-      updateInProgressMatchUps,
-      tournamentRecord,
-      appliedPolicies,
-      drawDefinition,
-      matchUp: targetMatchUp,
-      event,
-    });
-    if (scoreResult?.error) return scoreResult;
-  }
+  const processed = processTargetMatchUps({
+    updateInProgressMatchUps,
+    deletedMatchUpIds,
+    tournamentRecord,
+    appliedPolicies,
+    drawDefinition,
+    targetMatchUps,
+    tieFormatUuids,
+    collectionId,
+    matchUpDraws,
+    forkCache,
+    tieFormat,
+    stack,
+    event,
+  });
+  if (processed.error) return processed;
+  const modifiedDraws = processed.modifiedDraws ?? new Set<DrawDefinition>();
 
   // remove any matchUps which contain collectionId
   if (deletedMatchUpIds.length) {
@@ -268,7 +269,7 @@ function removeDefinition({
   });
   if (writeResult?.error) return decorateResult({ result: writeResult, stack });
 
-  modifyDrawNotice({ drawDefinition, eventId: event?.eventId });
+  for (const modifiedDraw of modifiedDraws) modifyDrawNotice({ drawDefinition: modifiedDraw, eventId: event?.eventId });
 
   const auditData = definedAttributes({
     drawId: drawDefinition?.drawId,
@@ -322,38 +323,32 @@ function getScopedMatchUps({
   event,
 }: Pick<RemoveCollectionDefinitionArgs, 'matchUpId' | 'matchUp' | 'structureId' | 'drawDefinition' | 'event'> & {
   structure?: Structure;
-}): MatchUp[] {
-  if (matchUpId && matchUp) return [matchUp];
+}): { matchUps: MatchUp[]; matchUpDraws: Map<string, DrawDefinition> } {
+  const matchUpDraws = new Map<string, DrawDefinition>();
+  if (matchUpId && matchUp) return { matchUps: [matchUp], matchUpDraws };
 
   if (structureId && structure) {
-    return (
+    const matchUps =
       getAllStructureMatchUps({
         matchUpFilters: { matchUpTypes: [TEAM] },
         structure,
-      })?.matchUps ?? []
-    );
+      })?.matchUps ?? [];
+    return { matchUps, matchUpDraws };
   }
 
-  if (drawDefinition) {
-    return (
+  const drawDefinitions = drawDefinition ? [drawDefinition] : (event?.drawDefinitions ?? []);
+  const matchUps: MatchUp[] = [];
+  for (const draw of drawDefinitions) {
+    const drawMatchUps =
       allDrawMatchUps({
         matchUpFilters: { matchUpTypes: [TEAM] },
-        drawDefinition,
-      })?.matchUps ?? []
-    );
+        drawDefinition: draw,
+      })?.matchUps ?? [];
+    for (const drawMatchUp of drawMatchUps) matchUpDraws.set(drawMatchUp.matchUpId, draw);
+    matchUps.push(...drawMatchUps);
   }
 
-  if (event) {
-    // TODO(B10): The event-only path passes an absent drawDefinition and omits the event.
-    return (
-      allEventMatchUps({
-        matchUpFilters: { matchUpTypes: [TEAM] },
-        drawDefinition,
-      })?.matchUps ?? []
-    );
-  }
-
-  return [];
+  return { matchUps, matchUpDraws };
 }
 
 type CollectionScoreArgs = Pick<RemoveCollectionDefinitionArgs, 'tournamentRecord' | 'drawDefinition' | 'event'> & {
@@ -393,6 +388,69 @@ function clearCollectionScores({
     currentMatchUp = result?.matchUp;
   }
   return { matchUp: currentMatchUp };
+}
+
+type ProcessTargetMatchUpsArgs = Pick<
+  RemoveCollectionDefinitionArgs,
+  'collectionId' | 'tieFormatUuids' | 'tournamentRecord' | 'drawDefinition' | 'event'
+> & {
+  matchUpDraws: Map<string, DrawDefinition>;
+  appliedPolicies?: PolicyDefinitions;
+  forkCache: Map<string, TieFormat>;
+  updateInProgressMatchUps: boolean;
+  deletedMatchUpIds: string[];
+  targetMatchUps: MatchUp[];
+  tieFormat: TieFormat;
+  stack: string;
+};
+
+function processTargetMatchUps({
+  updateInProgressMatchUps,
+  deletedMatchUpIds,
+  tournamentRecord,
+  appliedPolicies,
+  drawDefinition,
+  targetMatchUps,
+  tieFormatUuids,
+  collectionId,
+  matchUpDraws,
+  forkCache,
+  tieFormat,
+  stack,
+  event,
+}: ProcessTargetMatchUpsArgs): { error?: ErrorType; modifiedDraws?: Set<DrawDefinition> } {
+  const modifiedDraws = new Set<DrawDefinition>();
+  if (drawDefinition) modifiedDraws.add(drawDefinition);
+
+  for (const targetMatchUp of targetMatchUps) {
+    // an event-only edit spans the event's draws, so each matchUp is processed against the draw that holds it
+    const targetDrawDefinition = drawDefinition ?? matchUpDraws.get(targetMatchUp.matchUpId);
+    if (targetDrawDefinition) modifiedDraws.add(targetDrawDefinition);
+    const processResult = processTargetMatchUp({
+      drawDefinition: targetDrawDefinition,
+      deletedMatchUpIds,
+      tournamentRecord,
+      collectionId,
+      tieFormatUuids,
+      forkCache,
+      tieFormat,
+      stack,
+      event,
+      matchUp: targetMatchUp,
+    });
+    if (processResult?.error) return decorateResult({ result: processResult, stack });
+    const scoreResult = updateTargetMatchUpScore({
+      drawDefinition: targetDrawDefinition,
+      updateInProgressMatchUps,
+      tournamentRecord,
+      appliedPolicies,
+      matchUp: targetMatchUp,
+      event,
+    });
+    if (scoreResult?.error) return scoreResult;
+  }
+
+  return { modifiedDraws };
 }
 
 function processTargetMatchUp({
