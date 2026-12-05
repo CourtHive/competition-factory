@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rename the catalogue's policy names from POLICY_* to TEMPLATE_* across the tracked files of a git checkout.
 //
-//   node rename-to-template.mjs [--dry] [--exclude <regex>]... [path...]
+//   node rename-to-template.mjs [--dry] [--exclude <path fragment>]... [path...]
 //
 // Run it from the checkout's root. With no paths it walks `git ls-files`. Only the exact names in RENAMES change,
 // matched as whole identifiers, so the factory's own POLICY_*_DEFAULT names (and every other POLICY_ name) are left
@@ -70,13 +70,16 @@ const SELF = relative(process.cwd(), fileURLToPath(import.meta.url));
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
-const excludes = [...HISTORY];
+// `--exclude` takes a literal path fragment, never a pattern: a file whose path contains it is skipped
+const excludedFragments = [];
 const paths = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--dry') continue;
-  if (args[i] === '--exclude') excludes.push(new RegExp(args[++i]));
+  if (args[i] === '--exclude') excludedFragments.push(args[++i]);
   else paths.push(args[i]);
 }
+const excluded = (file) =>
+  HISTORY.some((rx) => rx.test(file)) || excludedFragments.some((fragment) => fragment && file.includes(fragment));
 
 const longestFirst = Object.keys(RENAMES).sort((a, b) => b.length - a.length);
 const pattern = new RegExp(`(?<![A-Za-z0-9_$])(${longestFirst.join('|')})(?![A-Za-z0-9_$])`, 'g');
@@ -85,7 +88,7 @@ const CODE = /\.(?:[cm]?[jt]sx?|json|jsonc|svelte|vue)$/;
 
 const files = execFileSync('git', ['ls-files', '-z', '--', ...paths], { encoding: 'utf8' })
   .split('\0')
-  .filter((file) => file && file !== SELF && TEXT.test(file) && !excludes.some((rx) => rx.test(file)));
+  .filter((file) => file && file !== SELF && TEXT.test(file) && !excluded(file));
 
 let changedFiles = 0;
 let occurrences = 0;
