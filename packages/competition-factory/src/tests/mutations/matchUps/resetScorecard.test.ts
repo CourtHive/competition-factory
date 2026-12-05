@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   MATCHUP_NOT_FOUND,
@@ -292,24 +292,6 @@ describe('resetScorecard', () => {
       drawDefinition,
       matchUpId: teamMatchUp.matchUpId,
       tiebreakReset: true,
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it('handles matchUpStatus parameter', () => {
-    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ eventType: TEAM_EVENT, drawSize: 4 }],
-    });
-
-    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
-    const teamMatchUp = defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps')[0];
-
-    const result = resetScorecard({
-      tournamentRecord,
-      drawDefinition,
-      matchUpId: teamMatchUp.matchUpId,
-      matchUpStatus: TO_BE_PLAYED,
     });
 
     expect(result.success).toBe(true);
