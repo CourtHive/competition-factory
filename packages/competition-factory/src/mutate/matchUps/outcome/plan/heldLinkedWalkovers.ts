@@ -1,6 +1,6 @@
-import { feederSendsNobody } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { claimEdges, exitOriginLanding, hasSourceOrigin, holdsPosition } from './placementClaims';
+import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { producedTarget } from './producedTarget';
 import { indexed } from './planShared';
 

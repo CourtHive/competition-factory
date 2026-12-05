@@ -1,5 +1,5 @@
 import { getDrawDefinition, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
-import { feederSendsNobody } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
+import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { positionTargets } from '@Query/matchUp/positionTargets';
