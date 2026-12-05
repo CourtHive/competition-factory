@@ -205,10 +205,10 @@ getAwardPoints(params: {
   flightNumber?: number;
   flights?: FlightConfig;
   participantWon?: boolean;
-}): { awardPoints: number; requireWin?: boolean }
+}): { awardPoints: number; awardDefined: boolean; requireWin?: boolean }
 ```
 
-Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors. Without `drawSize`, only a definition that names no `drawSize` or `drawSizes` applies. A flight number with no matching flight entry falls back to the level or default value.
+Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors. Without `drawSize`, only a definition that names no `drawSize` or `drawSizes` applies. A flight number with no matching flight entry falls back to the level or default value. `awardDefined` is `true` when a definition sets the value, including an explicit `0`, and `false` when none applies; `awardPoints` is then `0`.
 
 ---
 

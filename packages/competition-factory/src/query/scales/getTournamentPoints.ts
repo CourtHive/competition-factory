@@ -367,12 +367,20 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const isValidOrder = !participationOrders || participationOrders.includes(participationOrder);
 
   let awardPoints = 0;
+  let awardDefined = false;
   let winRequired;
+
+  // a definition is looked up only when the key names one; a 0 it names is an award of no points
+  const isNamed = (valueObj: unknown) => valueObj !== undefined && valueObj !== null;
 
   if (isValidOrder && finishingPositionRanges && accessor) {
     const valueObj = finishingPositionRanges[accessor];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      ({
+        awardPoints,
+        awardDefined,
+        requireWin: winRequired,
+      } = getAwardPoints({
         flightNumber,
         valueObj,
         drawSize,
@@ -387,19 +395,22 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const { participantGroupOrder, winCount } = participation;
   if (awardProfile.luckyLoserRoundRobin && participantGroupOrder > 1 && participationOrder > 1 && !winCount) {
     awardPoints = 0;
+    awardDefined = false;
   }
 
   if (!awardPoints && finishingRound && participationOrder === 1 && accessor) {
     const valueObj = finishingRound[accessor];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      const award = getAwardPoints({
         participantWon,
         flightNumber,
         valueObj,
         drawSize,
         flights,
         level,
-      }));
+      });
+      ({ awardPoints, requireWin: winRequired } = award);
+      awardDefined = awardDefined || award.awardDefined;
     }
   }
 
@@ -408,18 +419,20 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const { groupOrder } = participation;
   if (!awardPoints && groupOrderPoints && groupOrder) {
     const valueObj = groupOrderPoints[groupOrder];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      const award = getAwardPoints({
         flightNumber,
         valueObj,
         drawSize,
         flights,
         level,
-      }));
+      });
+      ({ awardPoints, requireWin: winRequired } = award);
+      awardDefined = awardDefined || award.awardDefined;
     }
   }
 
-  return { awardPoints, winRequired, accessor };
+  return { awardPoints, awardDefined, winRequired, accessor };
 }
 
 /** `pointsPerWin` is a flat number or level-keyed, like `maxCountableMatches`; a level it does not name earns nothing */
@@ -580,7 +593,7 @@ function processParticipation({
 
     accum.maxCountable = resolveMaxCountable(awardProfile, level, accum.maxCountable);
 
-    const { awardPoints, winRequired, accessor } = resolvePositionPoints({
+    const { awardPoints, awardDefined, winRequired, accessor } = resolvePositionPoints({
       awardProfile,
       participation,
       drawSize,
@@ -605,7 +618,8 @@ function processParticipation({
       accum.rankingStage = rankingStage;
     }
 
-    if (!awardPoints) {
+    // only a participation no position award names earns per-win points: an explicit 0 award is no points at all
+    if (!awardDefined) {
       const pwResult = accumulatePerWinPoints({
         awardProfile,
         participation,
