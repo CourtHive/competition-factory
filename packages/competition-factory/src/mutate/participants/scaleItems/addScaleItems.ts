@@ -133,6 +133,7 @@ export function setParticipantScaleItems(
     });
   }
 
+  // TODO(B10): A batch with no ranking values still appends its context to the tournament.
   addContextTimeItem({ context, tournamentRecord });
 
   if (auditData && topics.includes(AUDIT)) {
@@ -142,7 +143,7 @@ export function setParticipantScaleItems(
   return definedAttributes({ ...SUCCESS, modificationsApplied, info });
 }
 
-function isValidScaleItem({ scaleItem }) {
+function isValidScaleItem({ scaleItem }: { scaleItem?: Partial<ScaleItem> }) {
   const scaleItemAttributes = scaleItem && Object.keys(scaleItem);
   const requiredAttributes = ['scaleType', 'eventType', 'scaleName'];
   const validScaleItem =
@@ -283,8 +284,12 @@ function scaleValueDiffers(participant: Participant, scaleItem: ScaleItem) {
   );
 }
 
-function buildScaleItemsMap(scaleItemsWithParticipantIds) {
-  const participantScaleItemsMap = {};
+type ParticipantScaleMap = Partial<Record<string, ScaleItem[]>>;
+
+function buildScaleItemsMap(
+  scaleItemsWithParticipantIds: SetParticipantScaleItemsArgs['scaleItemsWithParticipantIds'],
+) {
+  const participantScaleItemsMap: ParticipantScaleMap = {};
   for (const item of scaleItemsWithParticipantIds) {
     const participantId = item?.participantId;
     if (Array.isArray(item?.scaleItems)) {
@@ -303,7 +308,15 @@ function buildScaleItemsMap(scaleItemsWithParticipantIds) {
   return participantScaleItemsMap;
 }
 
-function applyScaleItemsToParticipants({ participants, participantScaleItemsMap, removePriorValues }) {
+function applyScaleItemsToParticipants({
+  participants,
+  participantScaleItemsMap,
+  removePriorValues,
+}: {
+  participants: Participant[];
+  participantScaleItemsMap: ParticipantScaleMap;
+  removePriorValues?: boolean;
+}) {
   let modificationsApplied = 0;
   const modifiedParticipants: Participant[] = [];
 
@@ -311,6 +324,7 @@ function applyScaleItemsToParticipants({ participants, participantScaleItemsMap,
     const { participantId } = participant ?? {};
     if (Array.isArray(participantScaleItemsMap[participantId])) {
       for (const scaleItem of participantScaleItemsMap[participantId]) {
+        // TODO(B10): A team refusal leaves earlier participants in this batch with their new scales.
         if (participant.participantType === TEAM_PARTICIPANT && scaleItem?.eventType !== TEAM_EVENT) {
           return {
             error: decorateResult({
@@ -322,6 +336,7 @@ function applyScaleItemsToParticipants({ participants, participantScaleItemsMap,
             modifiedParticipants,
           };
         }
+        // TODO(B10): An unchanged value or a refused scale date is counted as an applied modification.
         addParticipantScaleItem({ participant, scaleItem, removePriorValues });
         modifiedParticipants.push(participant);
         modificationsApplied++;
@@ -332,7 +347,10 @@ function applyScaleItemsToParticipants({ participants, participantScaleItemsMap,
   return { modificationsApplied, modifiedParticipants, error: undefined };
 }
 
-function addContextTimeItem({ context, tournamentRecord }) {
+function addContextTimeItem({
+  context,
+  tournamentRecord,
+}: Pick<SetParticipantScaleItemsArgs, 'context' | 'tournamentRecord'>) {
   if (!context) return;
 
   const { eventId, drawId, ...itemValue } = context;
