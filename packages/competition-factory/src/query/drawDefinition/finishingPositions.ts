@@ -4,7 +4,6 @@ import { pushGlobalLog } from '@Functions/global/globalLog';
 import { getDevContext } from '@Global/state/globalState';
 
 // constants and types
-import { DrawDefinition, Event, Tournament, PositionAssignment } from '@Types/tournamentTypes';
 import { getPositionAssignments } from '@Query/structure/getPositionAssignments';
 import { MISSING_DRAW_DEFINITION, ErrorType } from '@Constants/errorConditionConstants';
 
@@ -12,7 +11,16 @@ import { MISSING_DRAW_DEFINITION, ErrorType } from '@Constants/errorConditionCon
 import { CONTAINER, MAIN, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 import { BYE, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { getEventData } from '@Query/event/getEventData';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { DrawData, StructureData, StructureParticipantResult } from '@Types/viewTypes';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type {
+  DrawDefinition,
+  DrawLink,
+  Event,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 type GetParticipantIdFinishingPositionsArgs = {
   tournamentRecord: Tournament;
@@ -48,7 +56,7 @@ export function getParticipantIdFinishingPositions({
   // drawDataStructures contains detail on participantResults which include groupOrder and
   // provisionalOrder which can be used to determine finishing positions for container matchUps
   const drawDataStructures = eventInfo?.eventData?.drawsData?.find(
-    (draw) => draw.drawId === drawDefinition.drawId,
+    (draw: DrawData) => draw.drawId === drawDefinition.drawId,
   )?.structures;
 
   // containedStructures is necessary to determine bracket sizes which is necessary to determine finishing positions for container matchUps
@@ -69,11 +77,15 @@ export function getParticipantIdFinishingPositions({
     participantIds?.map((participantId) => {
       const matchUps = participantIdMatchUps[participantId];
       const relevantMatchUps = matchUps.filter(
-        (matchUp) => [COMPLETED, BYE].includes(matchUp.matchUpStatus) || matchUp.winningSide,
+        (matchUp: HydratedMatchUp) =>
+          ([COMPLETED, BYE] as HydratedMatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus) ||
+          matchUp.winningSide,
       );
       const finishingPositionRanges = relevantMatchUps.map((matchUp) => {
-        const isByeMatchUp = matchUp.sides.find((side) => side.bye);
-        const participantSide = matchUp.sides.find((side) => side.participantId === participantId).sideNumber;
+        const isByeMatchUp = matchUp.sides.find((side: HydratedSide) => side.bye);
+        const participantSide = matchUp.sides.find(
+          (side: HydratedSide) => side.participantId === participantId,
+        ).sideNumber;
         const isContainerMatchUp = matchUp.containerStructureId;
         if (isContainerMatchUp) {
           const containedFinishingPosition = containerFinishingPosition({
@@ -89,16 +101,20 @@ export function getParticipantIdFinishingPositions({
 
         const advancingSide = matchUp.winningSide || (byeAdvancements && isByeMatchUp && participantSide);
 
+        // TODO(B10): A completed elimination matchUp without a finishing range throws when reading its winner or loser.
         return advancingSide === participantSide
           ? matchUp.finishingPositionRange.winner
           : matchUp.finishingPositionRange.loser;
       });
 
-      const diff = (range) => Math.abs(range[0] - range[1]);
-      const finishingPositionRange = finishingPositionRanges.reduce((finishingPositionRange, range) => {
-        if (!finishingPositionRange) return range;
-        return diff(finishingPositionRange) < diff(range) ? finishingPositionRange : range;
-      }, undefined);
+      const diff = (range: number[]) => Math.abs(range[0] - range[1]);
+      const finishingPositionRange = finishingPositionRanges.reduce(
+        (finishingPositionRange: number[] | undefined, range: number[]) => {
+          if (!finishingPositionRange) return range;
+          return diff(finishingPositionRange) < diff(range) ? finishingPositionRange : range;
+        },
+        undefined,
+      );
 
       return {
         [participantId]: {
@@ -120,15 +136,21 @@ function containerFinishingPosition({
   participantId,
   matchUp,
 }) {
-  const containedStructure = containedStructures?.find((structure) => structure.structureId === matchUp.structureId);
+  // TODO(B10): Qualifying groups with an elimination MAIN pass false here, and the finishing-position query throws.
+  const containedStructure = containedStructures?.find(
+    (structure: Structure) => structure.structureId === matchUp.structureId,
+  );
   const bracketSize = containedStructure?.positionAssignments?.length;
   const participantResult = drawDataStructures
-    .find((structure) => structure.structureId === matchUp.containerStructureId)
-    ?.participantResults?.find((result) => result.participantId === participantId)?.participantResult;
+    .find((structure: StructureData) => structure.structureId === matchUp.containerStructureId)
+    ?.participantResults?.find(
+      (result: StructureParticipantResult) => result.participantId === participantId,
+    )?.participantResult;
   const { ties, groupOrder, provisionalOrder } = participantResult ?? {};
   const bracketsCount = containedStructures?.length;
 
-  const playoffStructure = drawDefinition.structure?.find((structure) => structure.stage === PLAY_OFF);
+  // TODO(B10): DrawDefinition stores structures in the plural. A round-robin playoff is missed on an ordinary draw.
+  const playoffStructure = drawDefinition.structure?.find((structure: Structure) => structure.stage === PLAY_OFF);
 
   if (getDevContext())
     pushGlobalLog({
@@ -147,14 +169,16 @@ function containerFinishingPosition({
   } else if (bracketsCount > 1 && groupOrder && !playoffStructure) {
     // if there are multiple brackets and the participant has a groupOrder,
     // and there is no playoff structure, then we can determine finishing position by multiplying the bracket size by the number of brackets
+    // TODO(B10): In two completed four-player groups every player receives [1, 2], including both last-place finishers.
     return [1, bracketsCount];
   } else if (bracketsCount > 1 && groupOrder && playoffStructure) {
     // if there are multiple brackets and the participant has a groupOrder,
     // we need to understand how many players from each bracket advance to the playoff structure in order to determine finishing position
     const advancingPositions = drawDefinition.links?.find(
-      (link) => link.source.structureId === matchUp.containerStructureId,
+      (link: DrawLink) => link.source.structureId === matchUp.containerStructureId,
     )?.source?.finishingPositions;
     const totalAdvancingPositions = advancingPositions.length * bracketsCount;
+    // TODO(B10): This tests array indices. With [1] advancing, group winners can receive an inverted range [3, 2].
     if (groupOrder in advancingPositions) {
       return [1, totalAdvancingPositions];
     } else {
