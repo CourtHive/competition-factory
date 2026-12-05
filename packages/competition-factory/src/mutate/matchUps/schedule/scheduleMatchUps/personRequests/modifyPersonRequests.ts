@@ -36,7 +36,7 @@ export function modifyPersonRequests(params: ModifyPersonRequestsArgs) {
   const requestIds = canonicalRequests.map(({ requestId }) => requestId).filter(Boolean);
 
   const { personRequests } = getPersonRequests({ tournamentRecords });
-  const modifyRequests = (personId) => {
+  const modifyRequests = (personId: string) => {
     if (personRequests) {
       personRequests[personId] = personRequests[personId].flatMap((request) => {
         // if requestId not in requestIds then return unmodified
