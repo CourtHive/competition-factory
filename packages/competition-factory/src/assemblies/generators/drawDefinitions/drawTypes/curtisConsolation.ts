@@ -5,11 +5,29 @@ import { constantToString } from '@Tools/strings';
 import { treeMatchUps } from './eliminationTree';
 
 // constants and types
+import type { PlayoffAttributes } from '@Types/factoryTypes';
 import { MAIN, CONSOLATION, PLAY_OFF, LOSER, TOP_DOWN } from '@Constants/drawDefinitionConstants';
 import { DrawLink, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function generateCurtisConsolation(params) {
+type CurtisArgs = {
+  playoffStructureNameBase?: string;
+  finishingPositionOffset?: number;
+  playoffAttributes?: PlayoffAttributes;
+  structureNameMap?: Record<string, string>;
+  stageSequence?: number;
+  staggeredEntry?: boolean;
+  structureName?: string;
+  matchUpType?: string;
+  structureId?: string;
+  stage?: string;
+  drawSize: number;
+  idPrefix?: string;
+  isMock?: boolean;
+  uuids?: string[];
+};
+
+export function generateCurtisConsolation(params: CurtisArgs) {
   const {
     playoffStructureNameBase,
     finishingPositionOffset,
@@ -145,7 +163,7 @@ function consolationFeedStructure({
   isMock,
   index,
   uuids,
-}) {
+}: CurtisArgs & { roundOffset?: number; index: number }) {
   const consolationDrawPositions = drawSize / (2 * Math.pow(2, roundOffset));
 
   const { matchUps: consolationMatchUps, roundsCount: consolationRoundsCount } = feedInMatchUps({

@@ -3,14 +3,15 @@ import { generateRange } from '@Tools/arrays';
 
 // constants and types
 import { BOTTOM_UP, TOP_DOWN, LOSER, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
-import { Structure } from '@Types/tournamentTypes';
+import type { ItemStructure, MatchUp, Structure } from '@Types/tournamentTypes';
+import type { FeedInPolicy } from '@Types/policyShapes';
 
 type FeedInLinksArgs = {
   mainStructure: Structure;
-  consolationStructure;
+  consolationStructure: ItemStructure & { matchUps: MatchUp[] };
   roundOffset?: number;
   roundsCount: number;
-  feedPolicy?: any;
+  feedPolicy?: FeedInPolicy;
   fmlc?: boolean;
 };
 export function feedInLinks({
@@ -22,7 +23,7 @@ export function feedInLinks({
   fmlc,
 }: FeedInLinksArgs) {
   const consolationMatchUps = consolationStructure.matchUps;
-  const roundsFed = consolationMatchUps.reduce((p, matchUp) => {
+  const roundsFed = consolationMatchUps.reduce<(number | undefined)[]>((p, matchUp) => {
     const drawPositions = (matchUp.drawPositions ?? []).filter(Boolean);
     return drawPositions.length && !p.includes(matchUp.roundNumber) ? p.concat(matchUp.roundNumber) : p;
   }, []);

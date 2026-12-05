@@ -12,16 +12,17 @@ import { treeMatchUps } from './eliminationTree';
 // constants and types
 import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/drawDefinitionConstants';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
-import { DrawLink, Structure, TieFormat } from '@Types/tournamentTypes';
+import { DrawLink, type MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
 import { MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { MockQualifyingProfile } from '@Types/mocksTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type GenerateQualifyingStructuresArgs = {
   hasExistingDrawDefinition?: boolean;
   appliedPolicies?: PolicyDefinitions;
-  qualifyingProfiles: any[];
+  qualifyingProfiles: Partial<MockQualifyingProfile>[];
   qualifyingOnly?: boolean;
   tieFormat?: TieFormat;
   drawType?: string;
@@ -52,6 +53,7 @@ export function generateQualifyingStructures({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
+  // TODO(B10): Subtracting an omitted stageSequence or roundTarget yields NaN and preserves input order.
   const sequenceSort = (a, b) => a.stageSequence - b.stageSequence;
   const roundTargetSort = (a, b) => a.roundTarget - b.roundTarget;
 
@@ -241,7 +243,7 @@ function processStructureProfile({
       });
     }
 
-    targetRoundQualifiersCount = matchUps?.filter((m) => m.roundNumber === roundLimit)?.length || 0;
+    targetRoundQualifiersCount = matchUps?.filter((m: MatchUp) => m.roundNumber === roundLimit)?.length || 0;
   }
 
   if (stageSequence > 1) {
@@ -264,7 +266,7 @@ function processStructureProfile({
 
   if (tieFormat) {
     matchUps = getAllStructureMatchUps({ structure })?.matchUps ?? [];
-    matchUps?.forEach((m) => {
+    matchUps?.forEach((m: MatchUp) => {
       const { tieMatchUps } = generateTieMatchUps({ tieFormat, matchUp: m, isMock });
       Object.assign(m, { tieMatchUps, matchUpType });
     });

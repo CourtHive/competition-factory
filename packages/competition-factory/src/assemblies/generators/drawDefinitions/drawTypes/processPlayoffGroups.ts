@@ -19,6 +19,10 @@ import {
 } from '@Validators/validatePlayoffGroups';
 
 // constants and types
+import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { PlayoffAttributes } from '@Types/factoryTypes';
+import type { FeedInPolicy } from '@Types/policyShapes';
 import { INVALID_CONFIGURATION, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DrawLink, PositionDrawLink, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
@@ -48,6 +52,35 @@ import {
   TOP_DOWN,
   WINNER,
 } from '@Constants/drawDefinitionConstants';
+
+type PlayoffTargets = {
+  finishingPositionTargets: { structureId: string; finishingPositions: number[] }[];
+  structures: Structure[];
+  links: DrawLink[];
+};
+
+type PlayoffStructures = { playoffStructures: Structure[]; playoffLinks: DrawLink[] };
+
+type PlayoffGroupDraw = PlayoffTargets & {
+  playoffGroup: PlayoffGroupConfig;
+  sourceStructureId: string;
+  finishingPositions: number[];
+  finishingPositionOffset: number;
+  stageSequence?: number;
+  matchUpType?: string;
+  drawSize: number;
+  idPrefix?: string;
+  bestOf?: number;
+  rankBy?: string;
+  isMock?: boolean;
+  uuids?: string[];
+};
+
+type PagePlayoffArgs = PlayoffTargets & {
+  playoffGroup: PlayoffGroupConfig;
+  sourceStructureId: string;
+  params: Parameters<typeof generatePagePlayoff>[0];
+};
 
 export function processPlayoffGroups({
   requireSequential = true,
@@ -83,7 +116,7 @@ export function processPlayoffGroups({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  const hasBestOfOrRemainder = playoffGroups?.some((pg) => pg.bestOf !== undefined || pg.remainder);
+  const hasBestOfOrRemainder = playoffGroups?.some((pg: PlayoffGroupConfig) => pg.bestOf !== undefined || pg.remainder);
   if (hasBestOfOrRemainder && groupSize) {
     const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });
     if (!validation.valid) {
@@ -95,7 +128,7 @@ export function processPlayoffGroups({
     }
   }
 
-  const nonRemainderGroups = playoffGroups?.filter((pg) => !pg.remainder);
+  const nonRemainderGroups = playoffGroups?.filter((pg: PlayoffGroupConfig) => !pg.remainder);
 
   const { error, positionRangeMap } = getPositionRangeMap({
     structureId: sourceStructureId,
@@ -107,10 +140,11 @@ export function processPlayoffGroups({
 
   const validFinishingPositions =
     !positionRangeMap ||
-    nonRemainderGroups?.every((profile) => {
+    nonRemainderGroups?.every((profile: PlayoffGroupConfig) => {
       const { finishingPositions = [] } = profile;
       if (!finishingPositions.length) return false;
 
+      // TODO(B10): This sorts the positions but reads the next position from the original unsorted array.
       const sequential = [...finishingPositions]
         .sort(numericSort)
         .map((pos, i) => (finishingPositions[i + 1] || pos) - pos)
@@ -196,7 +230,7 @@ export function processPlayoffGroups({
       uuids,
     };
 
-    const updateStructureAndLinks = ({ playoffStructures, playoffLinks }) => {
+    const updateStructureAndLinks = ({ playoffStructures, playoffLinks }: PlayoffStructures) => {
       const [playoffStructure] = playoffStructures;
       const playoffLink = generatePlayoffLink({
         playoffStructureId: playoffStructure.structureId,
@@ -335,6 +369,7 @@ function processRemainderGroup({
   isMock,
   uuids,
 }) {
+  // TODO(B10): An elimination remainder can reach this multiplication with no groupSize, producing NaN.
   const totalParticipants = groupCount * groupSize;
   const remainderCount = totalParticipants - totalClaimed;
   const drawSize = nextPowerOf2(remainderCount) as number;
@@ -397,7 +432,7 @@ function processSingleEliminationPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffMatchUpFormat?: string; participantsInDraw: number; structureName?: string }) {
   const { matchUps } = treeMatchUps({
     finishingPositionLimit: finishingPositionOffset + participantsInDraw,
     idPrefix: idPrefix && `${idPrefix}-po`,
@@ -450,7 +485,7 @@ function processCompassOlympicPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffAttributes?: PlayoffAttributes; playoffDrawType: string }) {
   const params: any = {
     playoffAttributes: playoffGroup.playoffAttributes ?? playoffAttributes,
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
@@ -522,7 +557,7 @@ function processFeedInPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffDrawType: string; structureName?: string; feedPolicy?: FeedInPolicy }) {
   const uuidsFMLC = [uuids?.pop(), uuids?.pop()];
   const params: any = {
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
@@ -539,7 +574,7 @@ function processFeedInPlayoff({
     isMock,
   };
 
-  const additionalAttributes = {
+  const additionalAttributes: Record<string, { fmlc?: boolean; feedRounds?: number; feedsFromFinal?: number }> = {
     [FIRST_MATCH_LOSER_CONSOLATION]: { fmlc: true, feedRounds: 1 },
     [MODIFIED_FEED_IN_CHAMPIONSHIP]: { feedRounds: 1 },
     [FEED_IN_CHAMPIONSHIP_TO_R16]: { feedsFromFinal: 3 },
@@ -578,6 +613,11 @@ function processPagePlayoff({
   params,
   links,
   stack,
+}: PagePlayoffArgs & {
+  drawDefinition?: DrawDefinition;
+  participantsInDraw: number;
+  finishingPositions: number[];
+  stack: string;
 }) {
   if (participantsInDraw !== 4) {
     return decorateResult({
@@ -587,7 +627,10 @@ function processPagePlayoff({
     });
   }
 
-  const sourceStructure = drawDefinition?.structures?.find((s) => s.structureId === sourceStructureId);
+  const sourceStructure: (Structure & { structures?: Structure[] }) | undefined = drawDefinition?.structures?.find(
+    (s) => s.structureId === sourceStructureId,
+  );
+  // TODO(B10): An elimination source explicitly tagged ITEM is routed to the round-robin Page playoff.
   const isEliminationSource = sourceStructure && !sourceStructure.structures && !sourceStructure.structureType;
 
   if (isEliminationSource) {
@@ -683,8 +726,9 @@ function processPagePlayoffFromElimination({
 
   structures.push(elimStructure, q2Structure, finalStructure);
 
-  const sourceStructure = drawDefinition?.structures?.find((s) => s.structureId === sourceStructureId);
+  const sourceStructure = drawDefinition?.structures?.find((s: Structure) => s.structureId === sourceStructureId);
   const sourceMatchUps = sourceStructure?.matchUps || [];
+  // TODO(B10): A source matchUp with no roundNumber makes both Page playoff source rounds NaN.
   const finalRoundNumber = sourceMatchUps.length ? Math.max(...sourceMatchUps.map((m) => m.roundNumber)) : 1;
 
   const semifinalRoundNumber = finalRoundNumber - 1;
@@ -730,7 +774,7 @@ function processPagePlayoffFromRR({
   params,
   links,
   stack,
-}) {
+}: PagePlayoffArgs & { finishingPositions: number[]; stack: string }) {
   const pagePlayoffResult = generatePagePlayoff({ ...params, structureName: playoffGroup.structureName });
   if (pagePlayoffResult.error) return decorateResult({ result: pagePlayoffResult, stack });
 
@@ -781,6 +825,14 @@ function processAdHocPlayoff({
   groupSize,
   uuids,
   updateStructureAndLinks,
+}: {
+  playoffGroup: PlayoffGroupConfig;
+  finishingPositions: number[];
+  stageSequence?: number;
+  structureName?: string;
+  groupSize?: number;
+  uuids?: string[];
+  updateStructureAndLinks: (args: PlayoffStructures) => void;
 }) {
   if (!finishingPositions.length && groupSize) {
     finishingPositions.push(...Array.from({ length: groupSize }, (_, i) => i + 1));
@@ -799,7 +851,13 @@ function processAdHocPlayoff({
   });
 }
 
-function resolveStructureName({ positionsPlayedOff, playoffGroup }) {
+function resolveStructureName({
+  positionsPlayedOff,
+  playoffGroup,
+}: {
+  positionsPlayedOff?: number[];
+  playoffGroup: PlayoffGroupConfig;
+}) {
   const finishingPositionRange =
     positionsPlayedOff && `${Math.min(...positionsPlayedOff)}-${Math.max(...positionsPlayedOff)}`;
   return (
