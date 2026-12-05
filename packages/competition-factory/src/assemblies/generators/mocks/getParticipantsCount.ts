@@ -14,7 +14,8 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
   let { participantsCount, participantType = INDIVIDUAL } = participantsProfile ?? {};
   const specifiedParicipantsCount = participantsCount || 0; // capture this to ensure calculated participantsCount is not below
 
-  const gendersCount = {
+  // keyed by any gender a profile names: an unrecognised one counts on its own key
+  const gendersCount: Record<string, number> = {
     [FEMALE]: 0,
     [MIXED]: 0,
     [OTHER]: 0,
@@ -70,14 +71,14 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
       if (requiresUniqueParticipants) {
         const additionalParticipantsCount = (drawSize + alternatesCount) * 2;
         uniqueParticipantsCount += additionalParticipantsCount;
-        // TODO(B10): A gender without an initialized counter produces NaN when added to the total.
-        if (gender) gendersCount[gender] += additionalParticipantsCount;
+        // a gender outside the initialized keys starts its own count rather than adding to undefined
+        if (gender) gendersCount[gender] = (gendersCount[gender] ?? 0) + additionalParticipantsCount;
       } else if (drawSize + alternatesCount && drawSize + alternatesCount > largestDoublesDraw) {
         largestDoublesDraw = drawSize + alternatesCount;
       }
     } else if (requiresUniqueParticipants) {
       const additionalParticipantsCount = drawSize + alternatesCount;
-      if (gender) gendersCount[gender] += additionalParticipantsCount;
+      if (gender) gendersCount[gender] = (gendersCount[gender] ?? 0) + additionalParticipantsCount;
       uniqueParticipantsCount += additionalParticipantsCount;
     } else if (drawSize && drawSize > largestSinglesDraw) {
       largestSinglesDraw = drawSize + alternatesCount;

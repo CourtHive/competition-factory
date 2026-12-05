@@ -13,6 +13,7 @@ import { attachProfilePolicies } from './attachProfilePolicies';
 import { getParticipantId } from '@Functions/global/extractors';
 import { isValidExtension } from '@Validators/isValidExtension';
 import { withMockCollectionIds } from './mockCollectionIds';
+import { coercedGender } from '@Helpers/coercedGender';
 import { generateFlights } from './generateFlights';
 import { UUID } from '@Tools/UUID';
 
@@ -20,6 +21,11 @@ import { UUID } from '@Tools/UUID';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
+import type { GenderUnion } from '@Types/tournamentTypes';
+import { OTHER } from '@Constants/genderConstants';
+
+// only a recognised gender is copied onto the default collections; OTHER is a sex, not a gender
+const recognisedGender = (gender?: GenderUnion) => (gender && coercedGender(gender) !== OTHER ? gender : undefined);
 
 export function generateEventWithFlights(params) {
   const {
@@ -70,8 +76,7 @@ export function generateEventWithFlights(params) {
     (eventProfile.tieFormat && withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock })) ||
     (eventType === TEAM
       ? tieFormatDefaults({
-          // TODO(B10): Free-form mock category and gender values can be copied into the default tie format.
-          event: { eventId, category, gender },
+          event: { eventId, category, gender: recognisedGender(gender) },
           hydrateCollections,
           isMock,
         })
