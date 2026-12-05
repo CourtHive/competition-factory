@@ -6,16 +6,37 @@ import { checkQualifyingEntriesFit } from './checkQualifyingEntriesFit';
 import { entryNotPlaced } from './entriesNotPlaced';
 
 // constants and types
-import type { DrawDefinition, Entry, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Entry, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { EntryNotPlaced, ResultType } from '@Types/factoryTypes';
+import type { EntryNotPlaced, GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
+import type { setUpDrawGeneration } from './setUpDrawGeneration';
 
-export function processExistingDrawDefinition(params): ResultType & {
+type ExistingDrawArgs = Pick<
+  GenerateDrawDefinitionArgs,
+  | 'event'
+  | 'tournamentRecord'
+  | 'ignoreStageSpace'
+  | 'appliedPolicies'
+  | 'qualifyingOnly'
+  | 'drawEntries'
+  | 'tieFormat'
+  | 'idPrefix'
+  | 'isMock'
+  | 'qualifyingProfiles'
+  | 'uuids'
+> &
+  Pick<
+    ReturnType<typeof setUpDrawGeneration>,
+    'existingQualifyingPlaceholderStructureId' | 'structureId' | 'drawDefinition'
+  > & { eventQualifyingEntries?: Entry[] };
+
+export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultType & {
   entriesNotPlaced?: EntryNotPlaced[];
   structureId?: string;
   drawDefinition?: DrawDefinition;
 } {
-  const drawDefinition: DrawDefinition = params.drawDefinition;
+  // The caller selects this path only when setup returned the existing draw.
+  const drawDefinition: DrawDefinition = params.drawDefinition!;
   const {
     existingQualifyingPlaceholderStructureId,
     eventQualifyingEntries,
@@ -132,7 +153,15 @@ function addEntries({ tournamentRecord, drawDefinition, drawEntries, event }: Ad
   return { error: undefined, entriesNotPlaced };
 }
 
-function processQualifyingDetails({ mainStructure, qualifyingDetails, drawDefinition }): ResultType {
+function processQualifyingDetails({
+  mainStructure,
+  qualifyingDetails,
+  drawDefinition,
+}: {
+  mainStructure?: Structure;
+  qualifyingDetails?;
+  drawDefinition: DrawDefinition;
+}): ResultType {
   for (const qualifyingDetail of qualifyingDetails ?? []) {
     const {
       finalQualifyingRoundNumber: qualifyingRoundNumber,
@@ -152,6 +181,7 @@ function processQualifyingDetails({ mainStructure, qualifyingDetails, drawDefini
         targetEntryRound,
         linkType,
       })?.link;
+    // TODO(B10): An empty qualifying group produces a missing-source error outside link, so the draw is returned anyway.
     if (link?.error) return link;
 
     if (link) {
