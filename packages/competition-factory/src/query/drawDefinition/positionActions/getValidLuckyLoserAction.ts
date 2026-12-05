@@ -17,7 +17,7 @@ type GetValidLuckLoserActionArgs = {
   positionAssignments: PositionAssignment[];
   sourceStructuresComplete?: boolean;
   possiblyDisablingAction?: boolean;
-  isWinRatioFedStructure?: boolean;
+  isWinRatioFedStructure?: boolean | number;
   activeDrawPositions: number[];
   drawDefinition: DrawDefinition;
   structure: Structure;

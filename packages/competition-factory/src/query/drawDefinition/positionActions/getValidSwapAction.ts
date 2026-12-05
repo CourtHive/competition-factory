@@ -54,7 +54,7 @@ export function getValidSwapAction({
   if (isActive && !activeSwapOverride) return {};
 
   // assignmentCheck is used to filter out unassigned drawPositions
-  const assignmentCheck = (assignment) =>
+  const assignmentCheck = (assignment: PositionAssignment) =>
     !onlyAssignedPositions || assignment.participantId || assignment.qualifier || assignment.bye;
 
   // availableDrawPositions filters out selectedDrawPosition
