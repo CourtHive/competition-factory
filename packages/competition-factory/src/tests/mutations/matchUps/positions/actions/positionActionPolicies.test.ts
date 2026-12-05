@@ -153,6 +153,7 @@ it('supports policyDefinitions in positionActions', () => {
 
   // now check the available positionActions for the consolation structure when participants are present
   // ...when an unrestricted policyDefinitions is applied
+  // ...without SWAP: each participant here arrived from a result that stands, and the writer refuses moving one
   result = tournamentEngine.positionActions({
     policyDefinitions: POLICY_POSITION_ACTIONS_UNRESTRICTED,
     structureId: consolationStructure.structureId,
@@ -165,7 +166,6 @@ it('supports policyDefinitions in positionActions', () => {
     ASSIGN_BYE,
     ADD_PENALTY,
     ADD_NICKNAME,
-    SWAP_PARTICIPANTS,
     ALTERNATE_PARTICIPANT,
   ]);
 });
