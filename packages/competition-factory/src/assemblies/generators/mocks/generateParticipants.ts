@@ -13,12 +13,12 @@ import { nameMocks } from './nameMocks';
 import { UUID } from '@Tools/UUID';
 
 // constants and fixtures
+import type { Participant, ParticipantRoleUnion, TimeItem } from '@Types/tournamentTypes';
 import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import defaultRatingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { RANKING, RATING, SCALE } from '@Constants/scaleConstants';
-import type { ParticipantRoleUnion } from '@Types/tournamentTypes';
 import type { GenerateParticipantsArgs } from '@Types/mocksTypes';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
@@ -176,7 +176,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   const { postalCodesProfile, postalCodesCount, statesProfile, citiesProfile, citiesCount, statesCount } =
     addressProps ?? {};
   // a weight is how many participants take the value: a whole number of them, never negative
-  const validWeights = (profile) =>
+  const validWeights = (profile: unknown) =>
     !profile ||
     (typeof profile === 'object' &&
       Object.values(profile).every((count) => Number.isInteger(count) && (count as number) >= 0));
@@ -186,7 +186,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
   // each profile's own weights: every lookup read statesProfile, so a citiesProfile alone threw and a
   // citiesProfile beside a statesProfile produced addresses with no city (M6, 2026-10-17)
-  const valuesFromProfile = (profile) =>
+  const valuesFromProfile = (profile: Record<string, number>) =>
     Object.keys(profile).flatMap((key) => generateRange(0, profile[key]).map(() => key));
 
   const cities =
@@ -267,7 +267,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
   return { participants, ...SUCCESS };
 
-  function generateIndividualParticipant(participantIndex) {
+  function generateIndividualParticipant(participantIndex: number) {
     const person = mockedPersons[participantIndex];
     const {
       nationalityCode: personNationalityCode,
@@ -383,7 +383,19 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   }
 }
 
-function addScaleItem({ scaleValue: itemValue, participant, eventType, scaleType, category }) {
+function addScaleItem({
+  scaleValue: itemValue,
+  participant,
+  eventType,
+  scaleType,
+  category,
+}: {
+  scaleValue: TimeItem['itemValue'];
+  participant: Participant;
+  eventType: string;
+  scaleType: string;
+  category: NonNullable<GenerateParticipantsArgs['category']>;
+}) {
   // a rating is read, by eligibility and by DrawMatic, under its ratingType; a ranking or seeding belongs to
   // the category. Filed under a rating category's own name it was a rating nothing found: "Missing DUPR rating"
   const scaleName =
@@ -460,7 +472,7 @@ function genRatings(params) {
     const inverted = range[0] > range[1];
     const skew = inverted ? 2 : 0.7;
     const [min, max] = range.slice().sort((a, b) => a - b);
-    const inBand = (rating) => (!ratingMax || rating <= ratingMax) && (!ratingMin || rating >= ratingMin);
+    const inBand = (rating: number) => (!ratingMax || rating <= ratingMax) && (!ratingMin || rating >= ratingMin);
     // overgenerate because filter and restricted range will impact final count
     const drawInBand = () =>
       generateRange(0, 2000)

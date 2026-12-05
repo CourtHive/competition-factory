@@ -172,7 +172,11 @@ export function generatePersons(params?) {
  * earliest dates allowed at its start and its end, and on or before the earlier of the latest. Eligibility
  * is checked at both ends, so a window taken from the first day alone lets a player age out by the last.
  */
-function birthDateWindow({ category, consideredDate, consideredEndDate }) {
+function birthDateWindow({
+  category,
+  consideredDate,
+  consideredEndDate,
+}: Parameters<typeof getCategoryAgeDetails>[0] & { consideredEndDate?: string }) {
   const atStart = getCategoryAgeDetails({ consideredDate, category });
   const atEnd =
     consideredEndDate && consideredEndDate !== consideredDate
@@ -195,7 +199,12 @@ const DAY_MS = 86400000;
  * on 2026-11-20). The date is folded back in by its distance from the window's start rather than
  * redrawn, so a seed draws exactly what it drew before and a date that was already eligible is unchanged.
  */
-function withinWindow(birthDate: string, yearRange, ageMinDate?: string, ageMaxDate?: string): string {
+function withinWindow(
+  birthDate: string,
+  yearRange: number[] | '' | undefined,
+  ageMinDate?: string,
+  ageMaxDate?: string,
+): string {
   if (!yearRange) return birthDate;
   const [startYear, endYear] = yearRange;
   const lower = ageMinDate || `${startYear}-01-01`;
