@@ -27,13 +27,14 @@ import {
   INSUFFICIENT_UUIDS,
   MISSING_DRAW_DEFINITION,
 } from '@Constants/errorConditionConstants';
-import {
+import type {
   Category,
   CollectionDefinition,
   DrawDefinition,
   Event,
   GenderUnion,
   MatchUp,
+  Structure,
   TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -236,11 +237,8 @@ function addDefinition({
     tieFormatUuids,
     stack,
   });
-  // `as any`: the union now includes writeTieFormat's `{ error }` shape alongside
-  // `{ targetMatchUps }`, which has no `error` member to narrow against. Mirrors
-  // the existing cast on the next line.
-  if ((scopeResult as any)?.error) return scopeResult;
-  targetMatchUps = (scopeResult as any)?.targetMatchUps ?? targetMatchUps;
+  if (scopeResult?.error) return scopeResult;
+  targetMatchUps = scopeResult?.targetMatchUps ?? targetMatchUps;
 
   const auditData = definedAttributes({
     drawId: drawDefinition?.drawId,
@@ -268,7 +266,10 @@ function resolveEnforcementFlags({
   referenceCategory,
   referenceGender,
   event,
-}) {
+}: Pick<
+  AddCollectionDefinitionArgs,
+  'policyDefinitions' | 'enforceGender' | 'enforceCategory' | 'referenceCategory' | 'referenceGender' | 'event'
+> & { appliedPolicies: PolicyDefinitions }) {
   const matchUpActionsPolicy =
     policyDefinitions?.[POLICY_TYPE_MATCHUP_ACTIONS] ?? appliedPolicies?.[POLICY_TYPE_MATCHUP_ACTIONS];
 
@@ -280,6 +281,16 @@ function resolveEnforcementFlags({
 
   return { checkCategory, checkGender };
 }
+
+type AddCollectionScopeArgs = AddCollectionDefinitionArgs & {
+  updateInProgressMatchUps: boolean;
+  modifiedStructureIds: string[];
+  prunedTieFormat: TieFormat;
+  targetMatchUps: MatchUp[];
+  addedMatchUps: MatchUp[];
+  structure?: Structure;
+  stack: string;
+};
 
 /**
  * Apply the new collectionDefinition to every structure that INHERITS the event's
@@ -298,7 +309,15 @@ function applyToInheritingStructures({
   addedMatchUps,
   event,
   uuids,
-}) {
+}: Pick<
+  AddCollectionScopeArgs,
+  | 'updateInProgressMatchUps'
+  | 'modifiedStructureIds'
+  | 'collectionDefinition'
+  | 'targetMatchUps'
+  | 'addedMatchUps'
+  | 'uuids'
+> & { event: Event }) {
   for (const dd of event.drawDefinitions ?? []) {
     if (dd.tieFormat || dd.tieFormatId) continue;
     for (const s of dd.structures ?? []) {
@@ -334,7 +353,7 @@ function applyTieFormatToScope({
   uuids,
   tieFormatUuids,
   stack,
-}) {
+}: AddCollectionScopeArgs): ResultType & { targetMatchUps?: MatchUp[] } {
   if (eventId && event) {
     const writeResult = writeTieFormat({ target: event, tieFormat: prunedTieFormat, event, uuids: tieFormatUuids });
     if (writeResult?.error) return writeResult;
@@ -452,7 +471,14 @@ function applyTieFormatToScope({
   return { error: MISSING_DRAW_DEFINITION };
 }
 
-function updateStructureMatchUps({ updateInProgressMatchUps, collectionDefinition, structure, uuids }) {
+function updateStructureMatchUps({
+  updateInProgressMatchUps,
+  collectionDefinition,
+  structure,
+  uuids,
+}: Pick<AddCollectionScopeArgs, 'updateInProgressMatchUps' | 'collectionDefinition' | 'uuids'> & {
+  structure: Structure;
+}) {
   const newMatchUps: MatchUp[] = [];
   const matchUps = getAllStructureMatchUps({
     matchUpFilters: { matchUpTypes: [TEAM] },

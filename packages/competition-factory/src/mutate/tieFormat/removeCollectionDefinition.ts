@@ -21,9 +21,10 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
-import { DrawDefinition, Event, MatchUp, TieFormat, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { decorateResult } from '@Functions/global/decorateResult';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
@@ -171,7 +172,7 @@ function removeDefinition({
   const { appliedPolicies } = getAppliedPolicies({ tournamentRecord });
 
   if (matchUpId && matchUp && updateInProgressMatchUps) {
-    const clearResult: any = clearCollectionScores({
+    const clearResult = clearCollectionScores({
       tournamentRecord,
       appliedPolicies,
       drawDefinition,
@@ -209,11 +210,11 @@ function removeDefinition({
   // SAME pruned tieFormat, so without this a shared centralized format fragments
   // into one identical copy per TEAM matchUp — 1 tieFormat became 4 on a drawSize
   // 4 event. See writeTieFormat's `forkCache`.
-  const forkCache = new Map<string, any>();
+  const forkCache = new Map<string, TieFormat>();
 
   const deletedMatchUpIds: string[] = [];
   for (const targetMatchUp of targetMatchUps) {
-    const processResult: any = processTargetMatchUp({
+    const processResult = processTargetMatchUp({
       deletedMatchUpIds,
       tournamentRecord,
       drawDefinition,
@@ -295,7 +296,16 @@ function removeDefinition({
  * MISSING_DRAW_DEFINITION — preserving the previous behaviour of the if/else
  * chain this replaces.
  */
-function resolveWriteTarget({ eventId, event, matchUpId, matchUp, structure, drawDefinition }): any {
+function resolveWriteTarget({
+  eventId,
+  event,
+  matchUpId,
+  matchUp,
+  structure,
+  drawDefinition,
+}: Pick<RemoveCollectionDefinitionArgs, 'eventId' | 'event' | 'matchUpId' | 'matchUp' | 'drawDefinition'> & {
+  structure?: Structure;
+}) {
   if (eventId && event) return event;
   if (matchUpId && matchUp) return matchUp;
   if (structure) return structure;
@@ -303,7 +313,16 @@ function resolveWriteTarget({ eventId, event, matchUpId, matchUp, structure, dra
   return undefined;
 }
 
-function getScopedMatchUps({ matchUpId, matchUp, structureId, structure, drawDefinition, event }): MatchUp[] {
+function getScopedMatchUps({
+  matchUpId,
+  matchUp,
+  structureId,
+  structure,
+  drawDefinition,
+  event,
+}: Pick<RemoveCollectionDefinitionArgs, 'matchUpId' | 'matchUp' | 'structureId' | 'drawDefinition' | 'event'> & {
+  structure?: Structure;
+}): MatchUp[] {
   if (matchUpId && matchUp) return [matchUp];
 
   if (structureId && structure) {
@@ -325,6 +344,7 @@ function getScopedMatchUps({ matchUpId, matchUp, structureId, structure, drawDef
   }
 
   if (event) {
+    // TODO(B10): The event-only path passes an absent drawDefinition and omits the event.
     return (
       allEventMatchUps({
         matchUpFilters: { matchUpTypes: [TEAM] },
@@ -336,6 +356,11 @@ function getScopedMatchUps({ matchUpId, matchUp, structureId, structure, drawDef
   return [];
 }
 
+type CollectionScoreArgs = Pick<RemoveCollectionDefinitionArgs, 'tournamentRecord' | 'drawDefinition' | 'event'> & {
+  appliedPolicies?: PolicyDefinitions;
+  matchUp: MatchUp;
+};
+
 function clearCollectionScores({
   tournamentRecord,
   appliedPolicies,
@@ -344,7 +369,7 @@ function clearCollectionScores({
   matchUpId,
   matchUp,
   event,
-}) {
+}: CollectionScoreArgs & { collectionId: string; matchUpId: string }) {
   const collectionMatchUps = matchUp.tieMatchUps?.filter((tieMatchUp) => tieMatchUp.collectionId === collectionId);
   let currentMatchUp = matchUp;
   for (const collectionMatchUp of collectionMatchUps ?? []) {
@@ -381,6 +406,15 @@ function processTargetMatchUp({
   matchUp,
   tournamentRecord,
   drawDefinition,
+}: Pick<
+  RemoveCollectionDefinitionArgs,
+  'collectionId' | 'tieFormatUuids' | 'tournamentRecord' | 'drawDefinition' | 'event'
+> & {
+  deletedMatchUpIds: string[];
+  forkCache: Map<string, TieFormat>;
+  tieFormat: TieFormat;
+  stack: string;
+  matchUp: MatchUp;
 }) {
   for (const side of matchUp?.sides ?? []) {
     side.lineUp = (side.lineUp ?? []).map((assignment) => ({
@@ -427,7 +461,7 @@ function updateTargetMatchUpScore({
   drawDefinition,
   matchUp,
   event,
-}) {
+}: CollectionScoreArgs & { updateInProgressMatchUps: boolean }) {
   if (!updateInProgressMatchUps) return undefined;
 
   return updateTieMatchUpScore({
@@ -446,6 +480,12 @@ function filterTargetMatchUps({
   collectionId,
   tieFormat,
   matchUps,
+}: {
+  updateInProgressMatchUps: boolean;
+  tieFormatComparison?: boolean;
+  collectionId: string;
+  tieFormat: TieFormat;
+  matchUps: MatchUp[];
 }): MatchUp[] {
   return (matchUps ?? []).filter((matchUp) => {
     const collectionMatchUps = matchUp.tieMatchUps?.filter((tieMatchUp) => tieMatchUp.collectionId === collectionId);

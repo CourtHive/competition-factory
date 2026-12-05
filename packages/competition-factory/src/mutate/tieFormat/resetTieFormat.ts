@@ -10,7 +10,7 @@ import { getMatchUpId } from '@Functions/global/extractors';
 
 // constants and types
 import { ERROR, MATCHUP, MATCHUP_ID, PARAM, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
-import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, NOT_FOUND } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -44,7 +44,7 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
 
   const tournamentId = params.tournamentRecord?.tournamentId;
 
-  const { matchUp, structure } = resolutions?.matchUp ?? {};
+  const { matchUp, structure }: { matchUp?: MatchUp; structure?: Structure } = resolutions?.matchUp ?? {};
 
   if (!matchUp?.tieMatchUps)
     return decorateResult({
@@ -55,7 +55,7 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
 
   // if there is no tieFormat (inline or referenced) there is nothing to do
   if (!matchUp.tieFormat && !matchUp.tieFormatId) return { ...SUCCESS };
-  const localFormat = resolveTieFormat({ matchUp, structure, drawDefinition, event }).tieFormat;
+  const localFormat: MatchUp['tieFormat'] = resolveTieFormat({ matchUp, structure, drawDefinition, event }).tieFormat;
   if (localFormat?.collectionDefinitions.some((definition) => definition.matchUpTypeOptions !== undefined))
     return { error: NOT_IMPLEMENTED, info: 'Reset choice selections explicitly with resetMatchUpTypeChoice' };
 
@@ -74,8 +74,8 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
 
   const deletedMatchUpIds: string[] = [];
   const collectionIds: string[] = [];
-  const tieMatchUps: any[] = [];
-  const newMatchUps: any[] = [];
+  const tieMatchUps: MatchUp[] = [];
+  const newMatchUps: MatchUp[] = [];
 
   for (const collectionDefinition of tieFormat.collectionDefinitions) {
     // delete any matchUp.tieMatchUps that are not found in the ancestor tieFormat collectionDefinitions
@@ -92,6 +92,7 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
         (a, b) => (a.matchUpStatus === TO_BE_PLAYED ? 1 : 0) - (b.matchUpStatus === TO_BE_PLAYED ? 1 : 0),
       );
       tieMatchUps.push(...existingCollectionMatchUps.slice(0, matchUpCount));
+      // TODO(B10): Deletion notices start at three even when the collection keeps a different number.
       deletedMatchUpIds.push(...existingCollectionMatchUps.slice(3).map(getMatchUpId));
     } else {
       tieMatchUps.push(...existingCollectionMatchUps);
