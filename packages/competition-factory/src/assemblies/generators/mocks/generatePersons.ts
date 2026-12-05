@@ -14,6 +14,7 @@ import { MALE, FEMALE } from '@Constants/genderConstants';
 import { countries } from '@Fixtures/countryData';
 
 export function generatePersons(params?) {
+  // TODO(B10): Zero generates one person. The numeric string "2" generates twenty MALE persons but only two FEMALE persons.
   let count = params?.count || 1;
   const {
     personExtensions,

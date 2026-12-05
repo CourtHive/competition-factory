@@ -260,11 +260,11 @@ function processDrawProfiles(params): ResultType | void {
   }
 }
 
-function processEventProfiles(params) {
+function processEventProfiles(params: TournamentProfileOptions & Omit<GeneratedProfileContext, 'venueIds'>) {
   const { eventProfiles, allUniqueParticipantIds, eventIds, drawIds } = params;
 
   let eventIndex = 0;
-  for (const eventProfile of eventProfiles) {
+  for (const eventProfile of eventProfiles!) {
     const result = generateEventWithFlights({ ...params, eventIndex, eventProfile });
     if (result.error) return result;
 
@@ -280,6 +280,16 @@ function processEventProfiles(params) {
 }
 
 type DeferredOutcomes = (() => { error?: ErrorType } | undefined)[];
+type TournamentProfileOptions = GenerateTournamentRecordArgs & { deferredOutcomes?: DeferredOutcomes };
+type GeneratedProfileContext = {
+  allUniqueParticipantIds: string[];
+  useExistingParticipants: boolean;
+  ratingsParameters: NonNullable<GenerateTournamentRecordArgs['ratingsParameters']>;
+  tournamentRecord: Tournament;
+  venueIds: string[];
+  eventIds: string[];
+  drawIds: string[];
+};
 
 /**
  * The profile's rounds scheduled, the schedule anchored and courted (`scenarioProfile`), and only then the results
@@ -292,16 +302,24 @@ type DeferredOutcomes = (() => { error?: ErrorType } | undefined)[];
  */
 type ScheduleThenPlayArgs = {
   deferredOutcomes?: DeferredOutcomes;
-  params: Record<string, any>;
-  schedulingProfile?: unknown[];
+  params: GenerateTournamentRecordArgs;
+  schedulingProfile?: GenerateTournamentRecordArgs['schedulingProfile'];
   tournamentRecord: Tournament;
 };
 
-function scheduleThenPlay({ schedulingProfile, tournamentRecord, deferredOutcomes, params }: ScheduleThenPlayArgs): {
-  scenarioResult?: ReturnType<typeof applyScenarioProfile>;
-  scheduledRounds?: any;
-  schedulerResult?: any;
+type MockRoundSchedule = {
+  scheduledRounds?: ReturnType<typeof generateScheduledRounds>['scheduledRounds'];
+  schedulerResult?: ReturnType<typeof scheduleProfileRoundsRecorded> & ResultType;
   error?: ErrorType;
+};
+
+function scheduleThenPlay({
+  schedulingProfile,
+  tournamentRecord,
+  deferredOutcomes,
+  params,
+}: ScheduleThenPlayArgs): MockRoundSchedule & {
+  scenarioResult?: ReturnType<typeof applyScenarioProfile>;
 } {
   const scheduled = schedulingProfile ? scheduleRounds({ ...params, tournamentRecord }) : {};
   // a refused schedule is a refusal, not an empty schedule
@@ -326,7 +344,11 @@ function scheduleThenPlay({ schedulingProfile, tournamentRecord, deferredOutcome
   return { ...scheduled, scenarioResult };
 }
 
-function scheduleRounds(params): { scheduledRounds?: any; schedulerResult?: any; error?: ErrorType } {
+function scheduleRounds(
+  params: Pick<GenerateTournamentRecordArgs, 'schedulingProfile' | 'autoSchedule' | 'periodLength'> & {
+    tournamentRecord: Tournament;
+  },
+): MockRoundSchedule {
   const { schedulingProfile, tournamentRecord, autoSchedule, periodLength } = params;
   const result = generateScheduledRounds({
     schedulingProfile,
@@ -347,7 +369,8 @@ function scheduleRounds(params): { scheduledRounds?: any; schedulerResult?: any;
   return { scheduledRounds };
 }
 
-function areValidProfiles(params) {
+function areValidProfiles(params: GenerateTournamentRecordArgs) {
+  // TODO(B10): A false, zero or empty-string leagueProfiles value is accepted and returns a successful empty event list.
   return !(
     (params.leagueProfiles && !Array.isArray(params.leagueProfiles)) ||
     (params.eventProfiles && !Array.isArray(params.eventProfiles)) ||
@@ -428,7 +451,7 @@ function processAllProfiles({
   eventIds,
   venueIds,
   drawIds,
-}) {
+}: GeneratedProfileContext & { params: TournamentProfileOptions }) {
   if (params.leagueProfiles) {
     const result = processLeagueProfiles({
       allUniqueParticipantIds,

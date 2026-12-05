@@ -123,12 +123,12 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   const { nationalityCodes: personNationalityCodes, persons: mockedPersons } = result;
 
   // generated arrays of rankings and ratings to be attached as scaleItems
-  const doublesRankings = {},
-    singlesRankings = {},
-    singlesRatings = {},
-    doublesRatings = {};
+  const doublesRankings: Record<string, number[]> = {},
+    singlesRankings: Record<string, number[]> = {},
+    singlesRatings: Record<string, unknown[]> = {},
+    doublesRatings: Record<string, unknown[]> = {};
 
-  const assignResult = (result) => {
+  const assignResult = (result: ReturnType<typeof genRatings>) => {
     Object.assign(doublesRankings, result.doublesRankings);
     Object.assign(singlesRankings, result.singlesRankings);
     Object.assign(doublesRatings, result.doublesRatings);
@@ -405,6 +405,7 @@ function addScaleItem({
     category.ageCategoryCode;
   const itemType = [SCALE, scaleType, eventType, scaleName].join('.');
   const timeItem = { itemValue, itemType };
+  // TODO(B10): A supplied rating of zero is dropped while later nonzero ratings are attached to their participants.
   if (scaleName && itemValue) {
     participant.timeItems ??= [];
     participant.timeItems.push(timeItem);
@@ -414,10 +415,10 @@ function addScaleItem({
 function genRatings(params) {
   const { category, scaledParticipantsCount, ratingsParameters, participantType, random, ratingsValues = [] } = params;
   const rankingRange = category.rankingRange || params.rankingRange || [1, 1000];
-  const doublesRankings = {},
-    singlesRankings = {},
-    singlesRatings = {},
-    doublesRatings = {};
+  const doublesRankings: Record<string, number[]> = {},
+    singlesRankings: Record<string, number[]> = {},
+    singlesRatings: Record<string, unknown[]> = {},
+    doublesRatings: Record<string, unknown[]> = {};
 
   const { categoryName, ageCategoryCode, ratingType } = category;
   const scaleName = category.categoryName || category.ratingType || category.ageCategoryCode;
@@ -450,15 +451,16 @@ function genRatings(params) {
     const { attributes = {}, decimalsCount, accessors, range, step } = ratingParameters;
 
     const getAttributes = (attributes) => {
-      const generatedAttributes = {};
+      const generatedAttributes: Record<string, unknown> = {};
 
       const attributeKeys = Object.keys(attributes ?? {});
       for (const attribute of attributeKeys) {
         const attributeValue = attributes[attribute];
 
+        // TODO(B10): A null custom rating attribute throws when the generator reads its generator flag.
         if (typeof attributeValue === 'object' && attributeValue.generator) {
           const { range } = attributeValue;
-          const [min, max] = range.slice().sort((a, b) => a - b);
+          const [min, max] = range.slice().sort((a: number, b: number) => a - b);
 
           generatedAttributes[attribute] = randomInt(min, max, random);
         } else {
@@ -469,9 +471,11 @@ function genRatings(params) {
       return generatedAttributes;
     };
 
+    // TODO(B10): A custom rating definition without a range throws when reading its endpoints.
     const inverted = range[0] > range[1];
     const skew = inverted ? 2 : 0.7;
-    const [min, max] = range.slice().sort((a, b) => a - b);
+    const [min, max] = range.slice().sort((a: number, b: number) => a - b);
+    // TODO(B10): A ratingMax of zero permits positive ratings on a scale from zero to ten.
     const inBand = (rating: number) => (!ratingMax || rating <= ratingMax) && (!ratingMin || rating >= ratingMin);
     // overgenerate because filter and restricted range will impact final count
     const drawInBand = () =>
@@ -480,6 +484,7 @@ function genRatings(params) {
         .filter(inBand);
     const generateRatings = () => {
       const ratingsBucket = drawInBand();
+      // TODO(B10): A request for zero scaled participants still assigns a rating to every player in a small pool.
       const count = scaledParticipantsCount || randomInt(20, 30, random);
       // A band in the scale's thin tail can keep fewer than `count` of the 2,000 draws, and the participants past the
       // last kept value got no rating at all. Draw more until there are enough; a call that already had enough draws
@@ -498,7 +503,11 @@ function genRatings(params) {
       return ratingsBucket.slice(0, count).map((scaleValue) => {
         return !accessors
           ? scaleValue
-          : Object.assign({}, ...accessors.map((accessor) => ({ [accessor]: scaleValue })), getAttributes(attributes));
+          : Object.assign(
+              {},
+              ...accessors.map((accessor: string) => ({ [accessor]: scaleValue })),
+              getAttributes(attributes),
+            );
       });
     };
 
