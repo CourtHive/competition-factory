@@ -1,4 +1,5 @@
 import { getEntryProfileQualifiersCount } from '@Helpers/entries/getEntryProfileQualifiers';
+import { findSharedRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isValidExtension } from './isValidExtension';
 
@@ -31,7 +32,8 @@ const isPositiveCount = (value: unknown) => Number.isSafeInteger(value) && (valu
  */
 export function validateEntryProfile(entryProfile: unknown): ResultType {
   const stack = 'validateEntryProfile';
-  const invalid = (info: string) => decorateResult({ result: { error: INVALID_VALUES }, info, stack });
+  const invalid = (info: string, context?: Record<string, unknown>) =>
+    decorateResult({ result: { error: INVALID_VALUES }, context, info, stack });
 
   if (!entryProfile || typeof entryProfile !== 'object' || Array.isArray(entryProfile))
     return invalid('entryProfile must be an object');
@@ -68,7 +70,10 @@ export function validateEntryProfile(entryProfile: unknown): ResultType {
   return { ...SUCCESS };
 }
 
-function checkQualifying(profile: EventEntryProfile, invalid: (info: string) => ResultType): ResultType | undefined {
+function checkQualifying(
+  profile: EventEntryProfile,
+  invalid: (info: string, context?: Record<string, unknown>) => ResultType,
+): ResultType | undefined {
   const { qualifyingProfiles, qualifyingDrawSize, qualifiersCount } = profile;
 
   if (qualifyingDrawSize && qualifiersCount && qualifiersCount >= qualifyingDrawSize)
@@ -97,6 +102,11 @@ function checkQualifying(profile: EventEntryProfile, invalid: (info: string) => 
         return invalid('qualifyingPositions must be fewer than drawSize');
     }
   }
+
+  // an absent roundTarget is round 1, and each profile feeds a MAIN round of its own
+  const sharedRoundTarget = findSharedRoundTarget(qualifyingProfiles);
+  if (sharedRoundTarget !== undefined)
+    return invalid('each qualifying profile needs a distinct roundTarget', { roundTarget: sharedRoundTarget });
 
   return undefined;
 }
