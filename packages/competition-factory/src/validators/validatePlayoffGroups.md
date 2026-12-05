@@ -68,6 +68,9 @@ On failure: `{ valid: false, error, info }` with a descriptive `info` string exp
 Called internally by `processPlayoffGroups` when any playoff group uses `bestOf` or `remainder`. The `drawType` rule runs for every call of `processPlayoffGroups` regardless (`checkPlayoffGroupDrawTypes`), before anything is generated, so `generateDrawDefinition`, `addPlayoffStructures` and `generateAndPopulatePlayoffStructures` refuse an unbuildable playoff group the same way:
 
 ```ts
+// a remainder is counted from round robin groups, so a source without a groupSize refuses it
+if (!groupSize && playoffGroups?.some((pg) => pg.remainder)) return { error: INVALID_CONFIGURATION };
+
 const hasBestOfOrRemainder = playoffGroups?.some((pg) => pg.bestOf !== undefined || pg.remainder);
 if (hasBestOfOrRemainder && groupSize) {
   const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });

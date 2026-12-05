@@ -33,6 +33,7 @@ import {
   AD_HOC,
   COMPASS,
   COMPASS_ATTRIBUTES,
+  CONTAINER,
   CURTIS_CONSOLATION,
   DRAW,
   FEED_IN_CHAMPIONSHIP_TO_QF,
@@ -116,17 +117,8 @@ export function processPlayoffGroups({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  const hasBestOfOrRemainder = playoffGroups?.some((pg: PlayoffGroupConfig) => pg.bestOf !== undefined || pg.remainder);
-  if (hasBestOfOrRemainder && groupSize) {
-    const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });
-    if (!validation.valid) {
-      return decorateResult({
-        result: { error: validation.error ?? INVALID_CONFIGURATION },
-        context: { info: validation.info },
-        stack,
-      });
-    }
-  }
+  const playoffGroupsRefusal = refusePlayoffGroups({ playoffGroups, groupCount, groupSize, stack });
+  if (playoffGroupsRefusal) return playoffGroupsRefusal;
 
   const nonRemainderGroups = playoffGroups?.filter((pg: PlayoffGroupConfig) => !pg.remainder);
 
@@ -144,11 +136,8 @@ export function processPlayoffGroups({
       const { finishingPositions = [] } = profile;
       if (!finishingPositions.length) return false;
 
-      // TODO(B10): This sorts the positions but reads the next position from the original unsorted array.
-      const sequential = [...finishingPositions]
-        .sort(numericSort)
-        .map((pos, i) => (finishingPositions[i + 1] || pos) - pos)
-        .every((val) => val < 2);
+      const sortedPositions = [...finishingPositions].sort(numericSort);
+      const sequential = sortedPositions.map((pos, i) => (sortedPositions[i + 1] || pos) - pos).every((val) => val < 2);
 
       return (!requireSequential || sequential) && finishingPositions.every((position) => positionRangeMap[position]);
     });
@@ -355,6 +344,39 @@ export function processPlayoffGroups({
   return { finishingPositionTargets, positionRangeMap, structures, links };
 }
 
+function refusePlayoffGroups({
+  playoffGroups,
+  groupCount,
+  groupSize,
+  stack,
+}: {
+  playoffGroups: PlayoffGroupConfig[];
+  groupCount: number;
+  groupSize?: number;
+  stack: string;
+}) {
+  // a remainder is what is left of round robin groups; without a group size there is nothing to count it from
+  if (!groupSize && playoffGroups?.some((pg: PlayoffGroupConfig) => pg.remainder)) {
+    return decorateResult({
+      result: { error: INVALID_CONFIGURATION },
+      context: { info: 'A remainder playoff group requires a round robin source' },
+      stack,
+    });
+  }
+
+  const hasBestOfOrRemainder = playoffGroups?.some((pg: PlayoffGroupConfig) => pg.bestOf !== undefined || pg.remainder);
+  if (!hasBestOfOrRemainder || !groupSize) return undefined;
+
+  const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });
+  if (validation.valid) return undefined;
+
+  return decorateResult({
+    result: { error: validation.error ?? INVALID_CONFIGURATION },
+    context: { info: validation.info },
+    stack,
+  });
+}
+
 function processRemainderGroup({
   finishingPositionOffset,
   playoffMatchUpFormat,
@@ -369,7 +391,6 @@ function processRemainderGroup({
   isMock,
   uuids,
 }) {
-  // TODO(B10): An elimination remainder can reach this multiplication with no groupSize, producing NaN.
   const totalParticipants = groupCount * groupSize;
   const remainderCount = totalParticipants - totalClaimed;
   const drawSize = nextPowerOf2(remainderCount) as number;
@@ -630,8 +651,9 @@ function processPagePlayoff({
   const sourceStructure: (Structure & { structures?: Structure[] }) | undefined = drawDefinition?.structures?.find(
     (s) => s.structureId === sourceStructureId,
   );
-  // TODO(B10): An elimination source explicitly tagged ITEM is routed to the round-robin Page playoff.
-  const isEliminationSource = sourceStructure && !sourceStructure.structures && !sourceStructure.structureType;
+  // only a round robin is a CONTAINER of groups; an elimination structure may carry no structureType or ITEM
+  const isEliminationSource =
+    sourceStructure && !sourceStructure.structures && sourceStructure.structureType !== CONTAINER;
 
   if (isEliminationSource) {
     return processPagePlayoffFromElimination({
@@ -728,8 +750,11 @@ function processPagePlayoffFromElimination({
 
   const sourceStructure = drawDefinition?.structures?.find((s: Structure) => s.structureId === sourceStructureId);
   const sourceMatchUps = sourceStructure?.matchUps || [];
-  // TODO(B10): A source matchUp with no roundNumber makes both Page playoff source rounds NaN.
-  const finalRoundNumber = sourceMatchUps.length ? Math.max(...sourceMatchUps.map((m) => m.roundNumber)) : 1;
+  // a matchUp without a roundNumber cannot name the final round
+  const roundNumbers = sourceMatchUps
+    .map((m: { roundNumber?: number }) => m.roundNumber)
+    .filter((roundNumber): roundNumber is number => typeof roundNumber === 'number');
+  const finalRoundNumber = roundNumbers.length ? Math.max(...roundNumbers) : 1;
 
   const semifinalRoundNumber = finalRoundNumber - 1;
 
