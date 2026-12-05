@@ -7,11 +7,11 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import { INVALID_STRUCTURE, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
+import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
-import { MatchUp } from '@Types/tournamentTypes';
 
 export function checkRoundsArgs(
-  params,
+  params: { drawDefinition: DrawDefinition; structureId: string },
   additionalChecks?: any,
 ): ResultType & { structure?: any; roundMatchUps?: { [key: string]: MatchUp[] }; roundNumbers?: number[] } {
   const checks = [{ drawDefinition: true, structureId: true }];
