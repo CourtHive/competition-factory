@@ -17,11 +17,11 @@ type GeneratePositioningCandidateArgs = {
   participantIdGroups?: { [key: string]: string[] };
   initialPositionAssignments: PositionAssignment[]; // positionAssignments before any new participants placed
   policyAttributes?: { [key: string]: any }[];
-  drawPositionGroups: [number, number][]; // drawPositions paird with their initial round opponent drawPosition
+  drawPositionGroups: number[][]; // drawPositions paird with their initial round opponent drawPosition
   unseededParticipantIds: string[];
   allGroups: { [key: string]: any }; // map of values and participantIds which have those values
   unseededByePositions?: number[];
-  drawPositionChunks?: number[][]; // drawPositions grouped by round starting with the final round
+  drawPositionChunks: number[][][]; // drawPositions grouped by round starting with the final round
   participantsWithGroupings: HydratedParticipant[]; //  participants with added team/group/pair participantIds arrays
   opponentsToPlaceCount: number;
   idCollections: IdCollections;

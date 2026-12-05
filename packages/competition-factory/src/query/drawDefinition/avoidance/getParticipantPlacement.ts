@@ -11,10 +11,10 @@ import { PositionAssignment } from '@Types/tournamentTypes';
 type GetParticipantPlacementArgs = {
   candidatePositionAssignments: PositionAssignment[];
   participantIdGroups?: { [key: string]: string[] };
-  drawPositionGroups: [number, number][]; // drawPositions paird with their initial round opponent drawPosition
-  allGroups: { [key: string]: any }; // map of values and participantIds which have those values
+  drawPositionGroups: number[][]; // drawPositions paird with their initial round opponent drawPosition
+  allGroups: Record<string, string[]>; // map of values and participantIds which have those values
   unseededParticipantIds: string[];
-  drawPositionChunks?: number[][]; // drawPositions grouped by round starting with the final round
+  drawPositionChunks: number[][][]; // drawPositions grouped by round starting with the final round
   pairedPriority?: boolean; // flag whether to prioritize positions which already have one opponent placed
   groupKey: string;
   random?: () => number;
@@ -61,6 +61,7 @@ export function getParticipantPlacement({
 
   const drawPositionOptions = organizeDrawPositionOptions({
     positionAssignments: candidatePositionAssignments,
+    // TODO(B10): Two-position groups select round-robin analysis and larger groups select elimination.
     isRoundRobin: useSpecifiedGroupKey,
     selectedParticipantGroups,
     participantIdGroups,
