@@ -43,6 +43,7 @@ export function extractDate(dateString: unknown): string {
 }
 
 export function formatDate(date?: string | number | Date | null, separator = '-', format = 'YMD'): string {
+  // TODO(B10): Epoch milliseconds of zero format as an empty string while new Date(0) formats as a date.
   if (!date) return '';
   if (typeof date === 'string' && !date.includes('T')) date = date + 'T00:00';
 
@@ -62,7 +63,7 @@ export function formatDate(date?: string | number | Date | null, separator = '-'
   return [year, month, day].join(separator);
 }
 
-function isValidDateRange(minDate, maxDate) {
+function isValidDateRange(minDate: Date, maxDate: Date) {
   return minDate <= maxDate;
 }
 
@@ -142,9 +143,10 @@ export function weekdays(date: Date | number, firstDayOfWeek = 0): string[] {
   const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => dayOfWeek(date, i + firstDayOfWeek));
   return dates;
 
-  function dayOfWeek(date, index) {
+  function dayOfWeek(date: Date | number, index: number) {
     const d = new Date(date);
     const day = d.getDay();
+    // TODO(B10): For a Sunday in a Monday-first week, this selects the following week.
     const diff = index - day;
 
     const nextDate = new Date(d.setDate(d.getDate() + diff));
@@ -165,6 +167,7 @@ export function sameDay(date1, date2) {
     const day = canonicalDate(date1);
     return day !== undefined && day === canonicalDate(date2);
   }
+  // TODO(B10): null and false are treated as calendar dates through epoch coercion.
   const d1 = new Date(date1);
   const d2 = new Date(date2);
   return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
@@ -181,15 +184,20 @@ export function localizeDate(
   locale?: Intl.LocalesArgument,
 ): string | undefined;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function localizeDate(submittedDate, dateLocalization, locale): string | undefined {
+export function localizeDate(
+  submittedDate: string | number | Date,
+  dateLocalization?: Intl.DateTimeFormatOptions,
+  locale?: Intl.LocalesArgument,
+): string | undefined {
   const date = new Date(submittedDate);
   if (!isDate(date)) return undefined;
-  const defaultLocalization = {
+  const defaultLocalization: Intl.DateTimeFormatOptions = {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   };
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- retain the default for falsy localization options
   return date.toLocaleDateString(locale, dateLocalization || defaultLocalization);
 }
 

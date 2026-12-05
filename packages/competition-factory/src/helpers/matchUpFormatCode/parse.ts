@@ -367,7 +367,18 @@ function parseMatchFormat(formatstring: string): ParsedFormat | undefined {
   });
 }
 
-function parseSectionPart(part: string, state): boolean {
+type SectionState = Pick<ParsedFormat, 'gameFormat' | 'overtimeFormat'> & {
+  setFormat: SetFormatResult;
+  finalSetFormat: SetFormatResult;
+  matchUpConstraint?: ReturnType<typeof parseMatchUpConstraint>;
+  sCount: number;
+  fCount: number;
+  gCount: number;
+  mCount: number;
+  oCount: number;
+};
+
+function parseSectionPart(part: string, state: SectionState): boolean {
   const colonIdx = part.indexOf(':');
   if (colonIdx < 0) return false;
 
@@ -663,7 +674,7 @@ function isModifierName(modifier: string): boolean {
   return /^[A-Z]+$/.test(modifier) && !modifier.includes('NOAD');
 }
 
-function isNoAD(formatstring) {
+function isNoAD(formatstring: string) {
   return formatstring?.includes(NOAD);
 }
 

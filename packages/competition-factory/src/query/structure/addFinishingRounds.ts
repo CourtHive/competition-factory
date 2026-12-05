@@ -61,7 +61,7 @@ export function addFinishingRounds({
   const roundMatchUpsCountArray = Object.values(roundProfile ?? {}).map(finishingRoundRuntime.matchUpsCount);
 
   // returns a range for array of possible finishing drawPositions
-  const finishingRange = (positionRange, winner?) => {
+  const finishingRange = (positionRange: number[], winner?: boolean) => {
     let minFinishingPosition = Math.min(...positionRange);
 
     // only modify for qualifying when the minFinishingPosition is 1
@@ -70,6 +70,7 @@ export function addFinishingRounds({
       minFinishingPosition = minQualifyingPosition;
     }
     let maxFinishingPosition = Math.max(...positionRange);
+    // TODO(B10): A finishing limit below the lower bound gives first-round losers an inverted range, e.g. [3, 2].
     if (finishingPositionLimit && maxFinishingPosition > finishingPositionLimit)
       maxFinishingPosition = finishingPositionLimit;
     return [minFinishingPosition, maxFinishingPosition];

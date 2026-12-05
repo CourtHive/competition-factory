@@ -5,25 +5,36 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isExit } from '@Validators/isExit';
 
-// constants
+// constants and types
 import { ABANDONED, CANCELLED, COMPLETED, DEFAULTED, INCOMPLETE, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import type { MatchUp, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function attemptToModifyScore(params) {
+type ScoreContext = {
+  structure?: Structure;
+  inContextMatchUp?: HydratedMatchUp;
+  matchUp: MatchUp;
+};
+
+export function attemptToModifyScore(
+  params: Parameters<typeof modifyMatchUpScore>[0] &
+    ScoreContext & { autoCalcDisabled?: boolean; dualMatchUp?: MatchUp },
+) {
   const { autoCalcDisabled, matchUpStatus, dualMatchUp } = params;
 
   const matchUpStatusIsValid =
     isDirectingMatchUpStatus({ matchUpStatus }) ||
     // in the case that CANCELLED or ABANDONED causes TEAM participant to advance
-    ([CANCELLED, ABANDONED].includes(matchUpStatus) && dualMatchUp) ||
+    (([CANCELLED, ABANDONED] as MatchUp['matchUpStatus'][]).includes(matchUpStatus) && dualMatchUp) ||
     autoCalcDisabled;
 
   const stack = 'attemptToModifyScore';
   const refusal = scoreAssignmentRefusal(params);
   if (refusal) return refusal;
 
-  const removeScore = [WALKOVER].includes(matchUpStatus);
+  const removeScore = ([WALKOVER] as MatchUp['matchUpStatus'][]).includes(matchUpStatus);
 
   const updatedMatchUpStatus = matchUpStatusIsValid ? matchUpStatus : (params.winningSide && COMPLETED) || INCOMPLETE;
   const result = modifyMatchUpScore({
@@ -38,7 +49,9 @@ export function attemptToModifyScore(params) {
   return decorateResult({ result, stack });
 }
 
-export function scoreAssignmentRefusal(params) {
+export function scoreAssignmentRefusal(
+  params: ScoreContext & Pick<Parameters<typeof modifyMatchUpScore>[0], 'matchUpStatus' | 'appliedPolicies'>,
+) {
   const { matchUp, inContextMatchUp, structure, matchUpStatus } = params;
   const participantsCount =
     matchUp?.sides?.map((side) => side.participantId).filter(Boolean).length ||
@@ -57,12 +70,13 @@ export function scoreAssignmentRefusal(params) {
   return undefined;
 }
 
-function drawPositionsAssignedParticipantIds({ structure, matchUp, inContextMatchUp }) {
+function drawPositionsAssignedParticipantIds({ structure, matchUp, inContextMatchUp }: ScoreContext) {
   const { drawPositions } = matchUp;
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
   const assignedParticipantIds = positionAssignments?.filter((assignment) => {
     return drawPositions?.includes(assignment.drawPosition) && assignment.participantId;
   });
+  // TODO(B10): With no assigned positions, an empty sides array or a single occupied side passes the two-player scoring check.
   const bothSidesPresent = inContextMatchUp?.sides?.every((side) => side.participantId);
   return assignedParticipantIds?.length === 2 || bothSidesPresent;
 }

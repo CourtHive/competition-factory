@@ -7,6 +7,7 @@ import { getParticipants } from '@Query/participants/getParticipants';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { pairKey } from '@Mutate/participants/participantsIndex';
 import { getParticipantId } from '@Functions/global/extractors';
+import type { HydratedParticipant } from '@Types/hydrated';
 import type { GeneratedPair } from '@Types/factoryTypes';
 import { generateRange } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
@@ -79,6 +80,7 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
 
   const lineUps: { [key: string]: LineUp } = {};
 
+  // TODO(B10): Omitting direct entry statuses leaves every team out of the generated line-ups.
   const targetEntries = (drawDefinition?.entries ?? event?.entries ?? []).filter(
     (entry) => entry?.entryStatus === DIRECT_ACCEPTANCE,
   );
@@ -92,13 +94,14 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
 
   const teamParticipants = participants.filter(({ participantId }) => participantIds.includes(participantId));
 
-  const formatScaleType = (type) => (type === RANKING ? 'rankings' : 'ratings');
+  const formatScaleType = (type: string) => (type === RANKING ? 'rankings' : 'ratings');
 
   const defaultScaleName = event?.category?.categoryName ?? event?.category?.ageCategoryCode;
   const { scaleName = defaultScaleName, scaleType = RANKING, sortOrder, accessor } = scaleAccessor ?? {};
 
   const formattedScaleType = formatScaleType(scaleType);
-  const getScaleValue = (individualParticipant, matchUpType) => {
+  type ScaleMatchUpType = typeof SINGLES_MATCHUP | typeof DOUBLES_MATCHUP;
+  const getScaleValue = (individualParticipant: HydratedParticipant, matchUpType: ScaleMatchUpType) => {
     let matchUpTypeScales = individualParticipant[formattedScaleType]?.[matchUpType];
 
     // if { userDefaultEventRanking: true } fallback to SINGLES if no values for DOUBLES
@@ -118,13 +121,13 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
     return sortOrder === DESCENDING ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
   };
 
-  const sortMethod = (a, b, matchUpType) => {
+  const sortMethod = (a: HydratedParticipant, b: HydratedParticipant, matchUpType: ScaleMatchUpType) => {
     const x = sortOrder === DESCENDING ? b : a;
     const y = sortOrder === DESCENDING ? a : b;
     return getScaleValue(x, matchUpType) - getScaleValue(y, matchUpType);
   };
-  const singlesScaleSort = (a, b) => sortMethod(a, b, SINGLES_MATCHUP);
-  const doublesScaleSort = (a, b) => sortMethod(a, b, DOUBLES_MATCHUP);
+  const singlesScaleSort = (a: HydratedParticipant, b: HydratedParticipant) => sortMethod(a, b, SINGLES_MATCHUP);
+  const doublesScaleSort = (a: HydratedParticipant, b: HydratedParticipant) => sortMethod(a, b, DOUBLES_MATCHUP);
 
   const participantIdPairs: string[][] = [];
   const collectionDefinitions = tieFormat?.collectionDefinitions ?? [];
@@ -158,6 +161,7 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
             const coerced = coercedGender(gender);
             const targetGender = coerced && ((isGendered(gender) && coerced) || (isMixed(gender) && [MALE, FEMALE][i]));
             return (
+              // TODO(B10): A roster sex of M fails the MALE collection comparison and leaves its line empty.
               (!targetGender || targetGender === participant.person?.sex) &&
               !collectionParticipantIds.includes(participant.participantId)
             );

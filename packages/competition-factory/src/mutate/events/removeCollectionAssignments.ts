@@ -2,7 +2,8 @@ import { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
 
 // constants and types
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { CollectionAssignment } from '@Types/tournamentTypes';
+import type { CollectionAssignment } from '@Types/tournamentTypes';
+import type { LineUp } from '@Types/factoryTypes';
 
 export function removeCollectionAssignments({
   collectionPosition,
@@ -18,7 +19,7 @@ export function removeCollectionAssignments({
       error: INVALID_VALUES,
     };
 
-  const lineUp =
+  const lineUp: LineUp | undefined =
     dualMatchUpSide?.lineUp ||
     getTeamLineUp({
       participantId: teamParticipantId,

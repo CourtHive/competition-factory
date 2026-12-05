@@ -241,7 +241,7 @@ test('skewedDistribution supports step values', () => {
 });
 
 test('miscellaneous array tests', () => {
-  let result = arrayIndices(1, [1, 3, 1, 2, 2, 1, 0]);
+  let result: number | unknown[] = arrayIndices(1, [1, 3, 1, 2, 2, 1, 0]);
   expect(result).toEqual([0, 2, 5]);
   result = occurrences(1, [1, 3, 1, 2, 2, 1, 0]);
   expect(result).toEqual(3);

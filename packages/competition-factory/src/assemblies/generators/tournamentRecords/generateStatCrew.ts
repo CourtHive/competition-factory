@@ -15,8 +15,8 @@ import { SUCCESS } from '@Constants/resultConstants';
 import { unique } from '@Tools/arrays';
 
 // types
-import type { Tournament } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
+import type { Participant, Score, Tournament } from '@Types/tournamentTypes';
 
 type GenerateStatCrewArgs = {
   tournamentRecord: Tournament;
@@ -60,10 +60,10 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
     if (!targetMatchUp || (drawId && targetMatchUp.drawId !== drawId)) return { error: MATCHUP_NOT_FOUND };
     if (targetMatchUp.matchUpType !== TEAM) return { error: INVALID_MATCHUP, info: 'matchUpId must be a TEAM matchUp' };
   }
-  const isSelected = (matchUp) =>
+  const isSelected = (matchUp: HydratedMatchUp) =>
     (!matchUpId || matchUp.matchUpId === matchUpId) && (!drawId || matchUp.drawId === drawId);
   const tieMatchUps =
-    teamMatchUps?.reduce((t: any, matchUp) => {
+    teamMatchUps?.reduce((t: HydratedMatchUp[], matchUp) => {
       const tieMatchUps = matchUp?.tieMatchUps ?? [];
       return tieMatchUps ? [...t, ...tieMatchUps] : tieMatchUps;
     }, []) ?? [];
@@ -89,7 +89,7 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
   const xmlResult: string[] = [];
   const jsonResult: StatCrewJson[] = [];
   const games: StatCrewGame[] = [];
-  const addGame = ({ teamMatchUp, json, xml }) => {
+  const addGame = ({ teamMatchUp, json, xml }: { teamMatchUp: HydratedMatchUp; json: StatCrewJson; xml: string }) => {
     const { matchUpId, eventId, drawId } = teamMatchUp;
     games.push({ matchUpId, eventId, drawId, json, xml });
     jsonResult.push(json);
@@ -146,13 +146,21 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
  * the matchUp, so a per-matchUp explicit home overrides it. Like every rung it counts only when exactly one team
  * carries it. With no home team the game is neutral; nothing falls back to a side.
  */
-function getHomeTeamId({ tournamentRecord, teamMatchUp, teamParticipants }): string | undefined {
+function getHomeTeamId({
+  tournamentRecord,
+  teamMatchUp,
+  teamParticipants,
+}: {
+  tournamentRecord: Tournament;
+  teamMatchUp?: HydratedMatchUp;
+  teamParticipants: (Participant | undefined)[];
+}): string | undefined {
   const result = teamMatchUp ? resolveHomeParticipantId({ tournamentRecord, matchUp: teamMatchUp }) : undefined;
   const resolved = result && 'basis' in result ? result : undefined;
   if (resolved?.basis === EXPLICIT) return resolved.homeParticipantId;
 
   const roleHomeTeams = teamParticipants?.filter((team) => team?.participantRoleResponsibilities?.includes('Home'));
-  if (roleHomeTeams?.length === 1) return roleHomeTeams[0].participantId;
+  if (roleHomeTeams?.length === 1) return roleHomeTeams[0]!.participantId;
 
   return resolved?.homeParticipantId;
 }
@@ -181,7 +189,7 @@ function getXml({
   const visname = awayTeams?.[0]?.participantName;
   const visid = awayTeams?.[0]?.participantId;
 
-  const uniValues: any = {};
+  const uniValues: Record<string, Record<string, number>> = {};
   const teams = teamParticipants.map((teamParticipant) => ({
     team: { ...getTeam({ teamParticipant, teamMatchUp, uniValues, participantMap, mappedMatchUps, homeid }) },
   }));
@@ -202,8 +210,8 @@ function getXml({
       date,
     },
     childArray: teams,
-    singles_matches: singles?.map((matchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
-    doubles_matches: doubles?.map((matchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
+    singles_matches: singles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
+    doubles_matches: doubles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
   });
 
   return { json, xml: jsonToXml({ json, tagName: 'tngame' }) };
@@ -214,9 +222,11 @@ function getParticipantAttibutes({ homeid, uniValues, participant }) {
 
   const pair = participant.individualParticipants?.length === 2;
   const pairTeamParticipantIds = pair
-    ? unique(participant.individualParticipants?.map((p) => p.teams?.[0]?.participantId))
+    ? unique(participant.individualParticipants?.map((p: HydratedParticipant) => p.teams?.[0]?.participantId))
     : [];
-  const pairTeamIds = pair ? unique(participant.individualParticipants?.map((p) => p.teams?.[0]?.teamId)) : [];
+  const pairTeamIds = pair
+    ? unique(participant.individualParticipants?.map((p: HydratedParticipant) => p.teams?.[0]?.teamId))
+    : [];
   const teamParticipantId =
     (!pair && participant.teams?.[0]?.participantId) ||
     (pairTeamParticipantIds?.length === 1 && pairTeamParticipantIds[0]) ||
@@ -227,13 +237,14 @@ function getParticipantAttibutes({ homeid, uniValues, participant }) {
   const name_1 = participant.individualParticipants?.[0]?.participantName;
   const name_2 = participant.individualParticipants?.[1]?.participantName;
   const vh = (homeid && (teamParticipantId === homeid ? 'H' : 'V')) || '';
+  // TODO(B10): A player without a team in the uniform-number lookup throws during score export.
   const uni = !pair ? uniValues[teamParticipantId][participant.participantId] : undefined;
   const uni_1 = uniValues[teamParticipantId][participant.individualParticipants?.[0]?.participantId];
   const uni_2 = uniValues[teamParticipantId][participant.individualParticipants?.[1]?.participantId];
   return definedAttributes({ vh, uni, uni_1, uni_2, team, name, name_1, name_2 });
 }
 
-function getScoreAttributes({ sets, sideNumber }) {
+function getScoreAttributes({ sets, sideNumber }: { sets?: Score['sets']; sideNumber?: number }) {
   return Object.assign(
     {},
     ...(sets?.map((set) => {
@@ -283,7 +294,9 @@ function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps,
 
   for (const matchUpId of matchUpIds ?? []) {
     const matchUp = mappedMatchUps?.[matchUpId] ?? teamMatchUp;
-    const sideNumber = matchUp.sides.find(({ participant }) => participant?.participantId === id)?.sideNumber;
+    const sideNumber = matchUp.sides.find(
+      ({ participant }: HydratedSide) => participant?.participantId === id,
+    )?.sideNumber;
     const matchScore = matchUp.score?.sets?.[0]?.[`side${sideNumber}Score`] ?? 0;
     calcScore += matchScore;
 
@@ -333,7 +346,15 @@ function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps,
   return { vh, id, name, score, totals, childArray: players };
 }
 
-function mapMatchUp({ matchUp, homeid, uniValues }) {
+function mapMatchUp({
+  matchUp,
+  homeid,
+  uniValues,
+}: {
+  matchUp: HydratedMatchUp;
+  homeid?: string;
+  uniValues: Record<string, Record<string, number>>;
+}) {
   const { collectionPosition: match, orderOfFinish: order, matchUpType, sides } = matchUp ?? {};
   const childArray = sides?.map((side) => {
     const { sideNumber, participant } = side;

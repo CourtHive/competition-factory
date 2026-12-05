@@ -30,7 +30,8 @@ export function getParticipantMembership({
     return participant.individualParticipantIds?.includes(participantId);
   });
 
-  return memberOf.reduce((groupingTypesMap, participant) => {
+  // TODO(B10): The declared membership lists contain IDs, but the query returns participant objects.
+  return memberOf.reduce<Record<string, typeof memberOf>>((groupingTypesMap, participant) => {
     const participantType = participant.participantType;
     if (participantType) {
       if (!groupingTypesMap[participantType]) groupingTypesMap[participantType] = [];

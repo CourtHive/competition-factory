@@ -12,18 +12,19 @@ import {
 
 // constants and types
 import type { FormatStructure, OvertimeScoreContext, SetScore } from '@Types/scoring/types';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
 export function matchUpScore(params) {
   const { matchUpFormat, matchUpStatus, winningSide, score, setTBlast } = params;
+  // TODO(B10): An absent score returns its sets outside the score property read by callers.
   if (!score) return { sets: [] };
 
   // The write path canonicalises a tiebreak-only set: its points live in the tiebreak fields. A set that
   // arrived with them in the game fields was stored that way, printed `[10-8]` here, and then hydrated to
   // `1-0` with the points gone (G3, 2026-10-02). The format is parsed only when there are sets to read.
   const parsedFormat = score.sets?.length && matchUpFormat ? parse(matchUpFormat) : undefined;
-  const sets = (score.sets ?? []).map((set) =>
+  const sets = (score.sets ?? []).map((set: ScoreSet) =>
     withPointsInTiebreakFields(set, formatForSet(parsedFormat, set?.setNumber)),
   );
 
@@ -64,6 +65,7 @@ export function matchUpScore(params) {
   // returned object look like a complete score while silently dropping anything else the caller had
   // set — e.g. score.side1PointScore on an in-progress matchUp — so a caller assigning the result
   // over its own score lost data. Spreading keeps `score` in, `score` out. See competition-factory#4564.
+  // TODO(B10): Valid sets without set numbers lose the overtime phase and result string.
   const stamped = overtimeStamped({ parsedFormat, sets, matchUpStatus, incoming: score.overtime });
   if (!stamped.overtime && score.overtime?.decidedIn === 'EXTERNAL' && matchUpStatus === COMPLETED) {
     // a result decided outside its score in a format without overtime (standings phase 2 § 1.1)

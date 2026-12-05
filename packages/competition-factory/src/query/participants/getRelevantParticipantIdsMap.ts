@@ -3,7 +3,7 @@ import { INDIVIDUAL } from '@Constants/participantConstants';
 import { isFunction } from '@Tools/objects';
 
 // types
-import { Tournament } from '@Types/tournamentTypes';
+import type { Participant, Tournament } from '@Types/tournamentTypes';
 
 type GetRelevantParticipantIdsArgs = {
   tournamentRecords?: { [key: string]: Tournament };
@@ -23,7 +23,7 @@ export function getRelevantParticipantIdsMap({
   // this map includes the key participantId as a value of the array of relevantParticipantIds
   const allParticipants = tournamentRecords
     ? Object.values(tournamentRecords)
-        .map((tournamentRecord: any) => tournamentRecord?.participants ?? [])
+        .map((tournamentRecord: Tournament) => tournamentRecord?.participants ?? [])
         .flat()
     : (tournamentRecord?.participants ?? []);
 
@@ -32,7 +32,10 @@ export function getRelevantParticipantIdsMap({
     ...allParticipants.map(({ participantId, participantType, individualParticipantIds }) => {
       isFunction(processParticipantId) && processParticipantId(participantId);
 
-      const individualParticipantIdObjects = (individualParticipantIds ?? []).map((relevantParticipantId) => ({
+      const individualParticipantIdObjects: {
+        relevantParticipantId: string;
+        participantType?: Participant['participantType'];
+      }[] = (individualParticipantIds ?? []).map((relevantParticipantId) => ({
         participantType: INDIVIDUAL,
         relevantParticipantId,
       }));

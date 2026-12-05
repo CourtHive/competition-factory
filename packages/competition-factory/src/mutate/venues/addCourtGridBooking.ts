@@ -98,6 +98,7 @@ export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType
   if (!court) return { error: COURT_NOT_FOUND };
 
   // Get or create dateAvailability for the specified date
+  // TODO(B10): A dated booking written into the default window occupies the same row on other dates.
   const courtDate = getCourtDateAvailability({ court, date: scheduledDate });
 
   if (!courtDate) {
@@ -110,7 +111,8 @@ export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType
     court.dateAvailability.push(newAvailability);
   }
 
-  const targetCourtDate = getCourtDateAvailability({ court, date: scheduledDate });
+  // TODO(B10): A nonempty invalid date stores an empty window and then throws when reading its bookings.
+  const targetCourtDate = getCourtDateAvailability({ court, date: scheduledDate })!;
 
   // Check for conflicts with existing grid bookings
   if (targetCourtDate.bookings) {

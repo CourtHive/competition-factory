@@ -76,6 +76,7 @@ export function buildCourt({
     courtRecord.courtId = UUID();
   }
 
+  // TODO(B10): A nested courtId can overwrite the ID checked here and create a duplicate in the venue.
   const courtExists = [...(venue.courts ?? []), ...pending].some(
     (candidate) => candidate.courtId === courtRecord.courtId,
   );
@@ -83,11 +84,12 @@ export function buildCourt({
 
   // build new dateAvailability object with date/time extraction
   // an entry without a date is the court's default availability: it gets no date, not `date: ''`
-  const dateAvailability = (court?.dateAvailability ?? []).map((availabilty: any) => ({
+  const dateAvailability = (court?.dateAvailability ?? []).map((availabilty) => ({
     ...availabilty,
     ...(availabilty.date && { date: extractDate(availabilty.date) }),
     startTime: extractTime(availabilty.startTime),
     endTime: extractTime(availabilty.endTime),
+    // TODO(B10): Adding a practice booking keeps its times and type but drops its ID, capacity and notes.
     bookings: availabilty.bookings?.map(({ startTime, endTime, bookingType }) => ({
       startTime: extractTime(startTime),
       endTime: extractTime(endTime),
@@ -95,7 +97,7 @@ export function buildCourt({
     })),
   }));
 
-  const attributes = Object.keys(courtRecord);
+  const attributes = Object.keys(courtRecord) as (keyof Court)[];
   for (const attribute of attributes) {
     if (court?.[attribute]) {
       if (attribute === 'dateAvailability') {

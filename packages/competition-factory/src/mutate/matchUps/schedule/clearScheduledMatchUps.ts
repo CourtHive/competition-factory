@@ -52,7 +52,7 @@ const SCHEDULE_FIRST_CLASS_ATTRIBUTES = [
   // unschedule must drop it too — otherwise an unscheduled matchUp keeps a stale
   // "called" marker with no placement behind it.
   'calledAt',
-];
+] as const;
 
 type ClearScheduledMatchUpsArgs = {
   ignoreMatchUpStatuses?: MatchUpStatusUnion[];
@@ -124,6 +124,7 @@ function clearSchedules({
   if (!Array.isArray(ignoreMatchUpStatuses) || !Array.isArray(venueIds)) {
     return { error: INVALID_VALUES };
   }
+  // TODO(B10): Each tournament appends venueId again to the caller's scheduleAttributes array.
   if (venueIds.length) scheduleAttributes.push('venueId');
 
   const inContextMatchUps =
@@ -132,7 +133,7 @@ function clearSchedules({
       tournamentRecord,
     }).matchUps ?? [];
 
-  const drawMatchUpIds = {};
+  const drawMatchUpIds: Record<string, string[]> = {};
 
   inContextMatchUps.forEach(({ matchUpStatus, schedule, drawId, matchUpId }) => {
     if (

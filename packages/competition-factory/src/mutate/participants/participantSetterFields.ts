@@ -53,7 +53,8 @@ export function checkSetterOwnedAttributes({
 }): ResultType | undefined {
   for (const [field, setters] of Object.entries(participantSetters)) {
     const value = participant[field];
-    if (value === undefined || value === null || sameValue(value, existingParticipant[field])) continue;
+    if (value === undefined || value === null || sameValue(value, existingParticipant[field as keyof Participant]))
+      continue;
     return {
       ...refusal(field, `is not written by modifyParticipant; use ${setters.join(' / ')}`, value),
       context: { field, value, setters },
@@ -64,7 +65,8 @@ export function checkSetterOwnedAttributes({
   if (!isObject(person)) return undefined;
   for (const field of personUnwritable) {
     const value = person?.[field];
-    if (value === undefined || value === null || sameValue(value, existingParticipant.person?.[field])) continue;
+    if (value === undefined || value === null || sameValue(value, existingParticipant.person?.[field as keyof Person]))
+      continue;
     return refusal(`person.${field}`, 'has no write path; it cannot be changed through modifyParticipant', value);
   }
   return undefined;

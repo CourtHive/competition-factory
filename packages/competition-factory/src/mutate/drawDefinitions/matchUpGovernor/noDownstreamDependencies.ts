@@ -16,8 +16,10 @@ import { removeDoubleExit } from './removeDoubleExit';
 import { removeQualifier } from './removeQualifier';
 import { rereadTargets } from './rereadTargets';
 
-// constants
+// constants and types
+import type { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ABANDONED,
@@ -98,7 +100,7 @@ export function noDownstreamDependencies(params) {
     (params.isCollectionMatchUp && params.dualMatchUp.winningSide && !params.projectedWinningSide) ||
     (matchUp.winningSide && !winningSide && !checkScoreHasValue({ score }));
 
-  const removeDirected = (removeScore) => {
+  const removeDirected = (removeScore?: boolean) => {
     let connectedStructures;
     const { structure, drawDefinition, dualMatchUp, disableAutoCalc } = params;
 
@@ -162,10 +164,16 @@ export function noDownstreamDependencies(params) {
 }
 
 // Non-directing statuses that should preserve their score (not treat as "remove winner")
-const preserveScoreStatuses = [IN_PROGRESS, SUSPENDED, CANCELLED, ABANDONED, INCOMPLETE];
+const preserveScoreStatuses: MatchUp['matchUpStatus'][] = [IN_PROGRESS, SUSPENDED, CANCELLED, ABANDONED, INCOMPLETE];
 
 /** a score with no winner (a line's: none projected), not a double exit and not under a status that keeps its score */
-function scoresWithNoWinningSide(params): boolean {
+function scoresWithNoWinningSide(params: {
+  matchUpStatus?: MatchUp['matchUpStatus'];
+  score?: MatchUp['score'];
+  winningSide?: number;
+  isCollectionMatchUp?: boolean;
+  projectedWinningSide?: number;
+}): boolean {
   const { matchUpStatus, winningSide, score } = params;
   return (
     checkScoreHasValue({ score }) &&
@@ -182,10 +190,18 @@ function scoresWithNoWinningSide(params): boolean {
  * (`removeWinningSide`) needs a stored winner, which a matchUp holding no drawPositions never has. `setMatchUpState`
  * asks this before the dual's writes, for § 2 row 24's removal clause.
  */
-export function removesDirected(params): boolean {
+export function removesDirected(
+  params: Parameters<typeof scoresWithNoWinningSide>[0] & {
+    dualMatchUp?: MatchUp & { _disableAutoCalc?: boolean };
+    disableAutoCalc?: boolean;
+    dualWinningSideChange?: boolean;
+    propagateExitStatus?: boolean;
+  },
+): boolean {
   const { matchUpStatus, winningSide, dualMatchUp, disableAutoCalc } = params;
   const manual = (dualMatchUp?.disableAutoCalc ?? dualMatchUp?._disableAutoCalc) && disableAutoCalc !== false;
-  const triggerDualWinningSide = [CANCELLED, ABANDONED].includes(matchUpStatus) && params.dualWinningSideChange;
+  const triggerDualWinningSide =
+    ([CANCELLED, ABANDONED] as MatchUp['matchUpStatus'][]).includes(matchUpStatus) && params.dualWinningSideChange;
   const propagateExitStatus = params.propagateExitStatus && isExit(matchUpStatus);
   return !manual && !winningSide && !triggerDualWinningSide && !propagateExitStatus && scoresWithNoWinningSide(params);
 }
@@ -206,7 +222,11 @@ export function refusesStatusRoute(
   return !!matchUpStatus && matchUpStatus !== TO_BE_PLAYED && statusFallsThrough(params);
 }
 
-function scoreModification(params) {
+function scoreModification(
+  params: Parameters<typeof setMatchUpState>[0] & { matchUp: MatchUp } & (
+      { isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false }
+    ),
+) {
   const stack = 'ndd:scoreModification';
   const remove =
     params.isCollectionMatchUp &&

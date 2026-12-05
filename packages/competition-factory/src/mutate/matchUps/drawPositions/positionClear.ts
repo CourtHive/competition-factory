@@ -39,9 +39,9 @@ import {
 
 // constants and types
 import type { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import type { MatchUpsMap, ResultType, RoundProfile } from '@Types/factoryTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
-import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -283,7 +283,7 @@ export function drawPositionRemovals({
 
   const pairingDetails = buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, drawPosition });
 
-  const tasks: any = buildRemovalTasks(pairingDetails);
+  const tasks = buildRemovalTasks(pairingDetails);
 
   // THE SIDE EACH POSITION HOLDS IS READ BEFORE ANY TASK TAKES ANYTHING. A lone position's side is read through the
   // feeder that delivered it, and the tasks release feeders first; read later, a lone position read the wrong side or
@@ -377,11 +377,21 @@ function removeSubsequentRoundsParticipant({
   matchUpsMap,
   roundNumber,
   structureId,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  targetDrawPosition: number | undefined;
+  sidesBefore: SidesBefore;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpsMap?: MatchUpsMap;
+  roundNumber: number;
+  structureId: string;
 }) {
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
   if (structure.structureType === CONTAINER) return;
 
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- retain the existing fallback for a falsy map
   matchUpsMap = matchUpsMap || getMatchUpsMap({ drawDefinition });
   const mappedMatchUps = matchUpsMap?.mappedMatchUps ?? {};
   const matchUps = mappedMatchUps[structureId].matchUps;
@@ -393,9 +403,9 @@ function removeSubsequentRoundsParticipant({
 
   const relevantMatchUps = matchUps?.filter(
     (matchUp) =>
-      matchUp.roundNumber >= roundNumber &&
+      matchUp.roundNumber! >= roundNumber &&
       matchUp.roundNumber !== initialRoundNumber &&
-      matchUp.drawPositions?.includes(targetDrawPosition),
+      (matchUp.drawPositions as readonly (number | undefined)[] | undefined)?.includes(targetDrawPosition),
   );
 
   const positionAssignments =
@@ -406,14 +416,14 @@ function removeSubsequentRoundsParticipant({
 
   for (const matchUp of relevantMatchUps ?? []) {
     const carry = carriedEntryAt({
-      drawPosition: targetDrawPosition,
+      drawPosition: targetDrawPosition!,
       positionAssignments,
       drawDefinition,
       structureId,
       matchUp,
     });
     const removed = removeDrawPosition({
-      drawPosition: targetDrawPosition,
+      drawPosition: targetDrawPosition!,
       targetMatchUp: matchUp,
       sidesBefore,
       inContextDrawMatchUps,
@@ -425,7 +435,14 @@ function removeSubsequentRoundsParticipant({
     });
     if (removed?.error) return removed;
     if (carry)
-      bringCarryHome({ carry, from: matchUp, drawPosition: targetDrawPosition, matchUps, drawDefinition, structureId });
+      bringCarryHome({
+        carry,
+        from: matchUp,
+        drawPosition: targetDrawPosition!,
+        matchUps,
+        drawDefinition,
+        structureId,
+      } as Parameters<typeof bringCarryHome>[0]);
   }
   return { ...SUCCESS };
 }
@@ -434,7 +451,7 @@ type RemoveDrawPositionArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
   clearedParticipantId?: string;
   positionAssignments: PositionAssignment[];
-  targetMatchUp: HydratedMatchUp;
+  targetMatchUp: MatchUp;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
@@ -697,8 +714,18 @@ function holeCarriedOnto({
   return fedPair?.some((drawPosition: unknown) => !isPosition(drawPosition)) ? fedPair : undefined;
 }
 
-function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, drawPosition }) {
-  let targetDrawPosition: any = drawPosition;
+function buildPairingDetails({
+  roundNumbers,
+  roundProfile,
+  positionAssignments,
+  drawPosition,
+}: {
+  roundNumbers?: number[];
+  roundProfile?: RoundProfile;
+  positionAssignments: PositionAssignment[];
+  drawPosition: number;
+}) {
+  let targetDrawPosition: number | undefined = drawPosition;
   return roundNumbers
     ?.map((roundNumber: number) => {
       // find the pair of drawPositions which includes the targetDrawPosition
@@ -707,7 +734,7 @@ function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, 
         drawPositions.includes(targetDrawPosition),
       );
       // find the drawPosition which is paired with the targetDrawPosition
-      const pairedDrawPosition: any = relevantPair?.find(
+      const pairedDrawPosition = relevantPair?.find(
         (currentDrawPosition: number | undefined) => currentDrawPosition !== targetDrawPosition,
       );
       // find the assignment for the paired drawPosition
@@ -732,7 +759,7 @@ function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, 
       const isTransitiveBye =
         pairedDrawPositionIsBye &&
         pairedDrawPositionInNextRound &&
-        nextRoundProfile?.drawPositions?.includes(pairedDrawPosition);
+        nextRoundProfile?.drawPositions?.includes(pairedDrawPosition!);
       const pairedDrawPositionByeAdvancedPair = !isTransitiveBye && pairedDrawPositionInNextRound;
 
       const result = relevantPair && {
@@ -748,11 +775,26 @@ function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, 
 
       return result;
     })
-    .filter((f) => f?.targetDrawPosition);
+    .filter((f) => f?.targetDrawPosition) as PairingDetail[] | undefined;
 }
 
-function buildRemovalTasks(pairingDetails) {
-  return pairingDetails?.reduce((tasks, pairingDetail: any) => {
+type PairingDetail = {
+  roundNumber: number;
+  targetDrawPosition: number;
+  pairedDrawPosition?: number;
+  relevantPair: (number | undefined)[];
+  pairedDrawPositionByeAdvancedPair?: (number | undefined)[] | false;
+};
+
+type RemovalTask = {
+  roundNumber: number;
+  targetDrawPosition: number | undefined;
+  relevantPair: (number | undefined)[];
+  subsequentRoundRemoval?: boolean;
+};
+
+function buildRemovalTasks(pairingDetails: ReturnType<typeof buildPairingDetails>) {
+  return pairingDetails?.reduce<RemovalTask[]>((tasks, pairingDetail) => {
     const { roundNumber, relevantPair, targetDrawPosition, pairedDrawPosition, pairedDrawPositionByeAdvancedPair } =
       pairingDetail;
     const roundRemoval = { roundNumber, targetDrawPosition, relevantPair };
@@ -762,7 +804,7 @@ function buildRemovalTasks(pairingDetails) {
       relevantPair: pairedDrawPositionByeAdvancedPair,
       subsequentRoundRemoval: true,
     };
-    const newTasks = [roundRemoval, byeAdvancedRemoval].filter(Boolean);
+    const newTasks = [roundRemoval, byeAdvancedRemoval].filter(Boolean) as RemovalTask[];
     return tasks.concat(...newTasks);
   }, []);
 }
@@ -779,7 +821,7 @@ function handleTeamPositionRemoval({
   inContextDrawMatchUps?: HydratedMatchUp[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  targetMatchUp: HydratedMatchUp;
+  targetMatchUp: MatchUp;
   drawPosition: number;
   event?: Event;
   stack: string;
@@ -1551,7 +1593,7 @@ function advancedByOpponentsBye({
   matchUps,
 }: {
   positionAssignments: PositionAssignment[];
-  targetMatchUp: HydratedMatchUp;
+  targetMatchUp: MatchUp;
   drawPosition: number;
   matchUps: any[];
 }): boolean {

@@ -156,6 +156,7 @@ function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, 
     };
 
     const participantId = drawParticipantIds[index];
+    // TODO(B10): With no event or category name, a request for two seeds succeeds with no seeded participants.
     setParticipantScaleItemRecorded({
       tournamentRecord,
       participantId,

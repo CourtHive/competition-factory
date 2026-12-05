@@ -7,8 +7,17 @@ import { matchUpAssignedVenueId } from './matchUp/venueAssignment';
 import { extractDate, sameDay } from '@Tools/dateTime';
 
 // constants and types
+import type { MatchUp, StageTypeUnion } from '@Types/tournamentTypes';
 import { MatchUpFilters } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+
+type FilterableMatchUp = MatchUp &
+  Partial<
+    Pick<
+      HydratedMatchUp,
+      'drawId' | 'eventId' | 'readyToScore' | 'stage' | 'stageSequence' | 'structureId' | 'tournamentId'
+    >
+  >;
 
 type FilterMatchUpsArgs = MatchUpFilters & {
   matchUps: HydratedMatchUp[];
@@ -142,9 +151,17 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
   });
 }
 
-function passesBasicFilters({ matchUp, readyToScore, hasWinningSide, isMatchUpTie, isCollectionMatchUp }) {
+function passesBasicFilters({
+  matchUp,
+  readyToScore,
+  hasWinningSide,
+  isMatchUpTie,
+  isCollectionMatchUp,
+}: Pick<MatchUpFilters, 'readyToScore' | 'hasWinningSide' | 'isMatchUpTie' | 'isCollectionMatchUp'> & {
+  matchUp: FilterableMatchUp;
+}) {
   if (readyToScore && !matchUp.readyToScore) return false;
-  if (hasWinningSide === true && ![1, 2].includes(matchUp.winningSide)) return false;
+  if (hasWinningSide === true && !([1, 2] as MatchUp['winningSide'][]).includes(matchUp.winningSide)) return false;
   if (hasWinningSide === false && matchUp.winningSide) return false;
   if (isMatchUpTie !== undefined) {
     if (isMatchUpTie && !matchUp.tieMatchUps) return false;
@@ -170,8 +187,22 @@ function passesMatchUpPropertyFilters({
   targetMatchUpIds,
   targetMatchUpTypes,
   targetMatchUpFormats,
+}: {
+  matchUp: FilterableMatchUp;
+  targetStages: readonly (StageTypeUnion | undefined)[];
+  targetStageSequences: readonly (string | number | undefined)[];
+  targetCollectionIds: string[];
+  targetRoundNames: string[];
+  targetRoundNumbers: number[];
+  targetRoundPositions: number[];
+  targetMatchUpStatuses: NonNullable<MatchUpFilters['matchUpStatuses']>;
+  excludeTargetMatchUpStatuses: string[];
+  targetMatchUpIds: ReadonlySet<string>;
+  targetMatchUpTypes: string[];
+  targetMatchUpFormats: string[];
 }) {
   if (targetStages.length && !targetStages.includes(matchUp.stage)) return false;
+  // TODO(B10): The declared stageSequences list contains strings, but only a number matches stored sequence 1.
   if (targetStageSequences.length && !targetStageSequences.includes(matchUp.stageSequence)) return false;
   if (targetCollectionIds.length && (!matchUp.collectionId || !targetCollectionIds.includes(matchUp.collectionId))) {
     return false;
@@ -215,7 +246,17 @@ function passesMatchUpPropertyFilters({
   return true;
 }
 
-function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCourtIds, targetVenueIds }) {
+function passesScheduleAndCourtFilters({
+  matchUp,
+  targetScheduledDates,
+  targetCourtIds,
+  targetVenueIds,
+}: {
+  matchUp: MatchUp;
+  targetScheduledDates: string[];
+  targetCourtIds: string[];
+  targetVenueIds: string[];
+}) {
   if (targetScheduledDates?.length) {
     const { scheduledTime } = scheduledMatchUpTime({ matchUp });
     const { scheduledDate: matchUpDate } = scheduledMatchUpDate({ matchUp });
@@ -229,6 +270,7 @@ function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCo
     const { courtId } = matchUpAssignedCourtId({ matchUp });
     const { allocatedCourts } = matchUpAllocatedCourts({ matchUp });
     const allocatedCourtIds = allocatedCourts?.map(({ courtId }) => courtId);
+    // TODO(B10): Filtering for an assigned court drops its match when that court is also in allocatedCourts.
     if (!targetCourtIds.filter(Boolean).includes(courtId as string) || allocatedCourtIds?.includes(courtId as string)) {
       return false;
     }
@@ -236,7 +278,8 @@ function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCo
 
   if (targetVenueIds.length) {
     const { venueId } = matchUpAssignedVenueId({ matchUp });
-    if (!targetVenueIds.filter(Boolean).includes(venueId)) return false;
+    // A legacy time item can carry any value. Only equality with a requested venue id can match.
+    if (!(targetVenueIds.filter(Boolean) as readonly unknown[]).includes(venueId)) return false;
   }
 
   return true;
@@ -250,6 +293,14 @@ function passesContextFilters({
   targetStructureIds,
   targetParticipantIds,
   hasParticipantsCount,
+}: {
+  matchUp: FilterableMatchUp;
+  targetTournamentIds: ReadonlySet<string | undefined>;
+  targetEventIds: ReadonlySet<string | undefined>;
+  targetDrawIds: ReadonlySet<string | undefined>;
+  targetStructureIds: ReadonlySet<string | undefined>;
+  targetParticipantIds: string[];
+  hasParticipantsCount?: number;
 }) {
   if (targetTournamentIds.size && !targetTournamentIds.has(matchUp.tournamentId)) return false;
   if (targetEventIds.size && !targetEventIds.has(matchUp.eventId)) return false;
@@ -268,7 +319,7 @@ function passesContextFilters({
   return true;
 }
 
-function sideParticipantIds(matchUp: HydratedMatchUp): string[] {
+function sideParticipantIds(matchUp: Pick<MatchUp, 'sides'>): string[] {
   return (
     matchUp.sides
       ?.map(({ participantId }) => participantId)

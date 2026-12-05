@@ -10,6 +10,7 @@ import { ensureInt } from '@Tools/ensureInt';
 // constants
 import { DrawDefinition, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type RoundMatchUpsResult = ReturnType<typeof getRoundMatchUps>;
@@ -74,7 +75,7 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     drawAnalysis: {},
   };
 
-  const eventsMap = {};
+  const eventsMap: Record<string, Event> = {};
 
   // `?? []` rather than `events?.flatMap(...)`: the optional chain guarded this expression and left
   // `eventDraws` undefined, which the unguarded `.forEach` on the next line then threw on. A
@@ -108,8 +109,11 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
         structure,
         event,
       });
-      const matchUpsWithWinningSide = inContextStructureMatchUps?.filter(({ winningSide }) => winningSide);
+      const matchUpsWithWinningSide = inContextStructureMatchUps?.filter(
+        ({ winningSide }: HydratedMatchUp) => winningSide,
+      );
 
+      // TODO(B10): An AD_HOC draw has no matches in this profile and throws here during analysis.
       const winningSideCount = matchUpsWithWinningSide.filter(Boolean).length || 0;
 
       // this structure's own count: the draw's running total, subtracted here, under-counted every structure after
@@ -122,8 +126,8 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       const maxWinningSideFirstRoundPosition = Math.max(
         0,
         ...matchUpsWithWinningSide
-          .filter(({ roundNumber }) => roundNumber === 1)
-          .map(({ roundPosition }) => roundPosition ?? 0),
+          .filter(({ roundNumber }: HydratedMatchUp) => roundNumber === 1)
+          .map(({ roundPosition }: HydratedMatchUp) => roundPosition ?? 0),
       );
 
       const { positionAssignments } = getPositionAssignments({ structure });
@@ -138,12 +142,12 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
 
       const activeRounds =
         roundProfile &&
-        Object.keys(roundProfile)
+        (Object.keys(roundProfile) as `${number}`[])
           .filter((roundNumber) => !roundProfile[roundNumber].inactiveRound)
           .map((roundNumber) => Number.parseInt(roundNumber));
       const inactiveRounds =
         roundProfile &&
-        Object.keys(roundProfile)
+        (Object.keys(roundProfile) as `${number}`[])
           .filter((roundNumber) => roundProfile[roundNumber].inactiveRound)
           .map((roundNumber) => Number.parseInt(roundNumber));
       const inactiveStructure = roundProfile && Object.values(roundProfile).every((profile) => profile.inactiveRound);
@@ -167,9 +171,13 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       };
     });
 
-    const mainStructure = structuresData.find((data) => data.orderNumber === 2 && data.stageSequence === 1);
+    const mainStructure = structuresData.find(
+      (data: StructureAnalysis) => data.orderNumber === 2 && data.stageSequence === 1,
+    );
 
-    const activeStructuresCount = structuresData.filter(({ inactiveStructure }) => !inactiveStructure).length;
+    const activeStructuresCount = structuresData.filter(
+      ({ inactiveStructure }: StructureAnalysis) => !inactiveStructure,
+    ).length;
 
     // a draw with no MAIN stageSequence 1 structure is reported without its main-structure analysis: it is neither
     // match play nor prunable
@@ -183,7 +191,7 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       mainStructure.activeRounds.length === 1 &&
       activeStructuresCount === 1;
 
-    const inactiveDraw = structuresData?.every(({ inactiveStructure }) => inactiveStructure);
+    const inactiveDraw = structuresData?.every(({ inactiveStructure }: StructureAnalysis) => inactiveStructure);
 
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is never prunable
     const mainIsRoundRobin = !!structuresOf(
@@ -192,8 +200,10 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     const canBePruned =
       mainStructure &&
       !mainIsRoundRobin &&
+      // TODO(B10): A MAIN with two outgoing links is marked prunable because the links object has no length.
       !links?.length &&
       mainStructure.activeRounds.length &&
+      // TODO(B10): A stored bracket starting in round two throws when analysis reads the absent round one.
       (mainStructure.roundProfile[1].inactiveCount || mainStructure.inactiveRounds.length);
 
     const drawId = drawDefinition.drawId;

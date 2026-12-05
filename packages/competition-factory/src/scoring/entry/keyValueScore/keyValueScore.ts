@@ -35,6 +35,8 @@ import {
   STATUS_ABANDONED,
 } from '@Constants/keyValueConstants';
 
+const VALID_VALUE_KEY_LIST = VALID_VALUE_KEYS.split(',');
+
 export function keyValueMatchUpScore(params) {
   const { auto, checkFormat, shiftFirst, lowSide, value, matchUp } = params;
   const { score, winningSide, matchUpStatus, matchUpFormat } = matchUp;
@@ -311,11 +313,11 @@ export function keyValueScore(params: KeyValueScoreArgs): KeyValueScoreResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function keyValueScore(params) {
   let { lowSide = 1, value } = params;
-  let { scoreString, sets, winningSide, matchUpStatus } = params;
+  let { scoreString, sets = [], winningSide, matchUpStatus } = params;
   const { matchUpFormat, shiftFirst, auto = true } = params;
 
-  // TODO(B10): Checking the joined string admits substrings such as "hift" as valid score keys.
-  if (!VALID_VALUE_KEYS.includes(value)) {
+  // a key must be one of the listed keys: testing the joined list as a string accepted fragments such as "hift"
+  if (!VALID_VALUE_KEY_LIST.includes(String(value))) {
     return { updated: false, info: 'invalid key' };
   }
   // overtime and a shootout are entered in the dialog only: keyed entry has no phase for a period

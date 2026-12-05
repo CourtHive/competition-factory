@@ -9,7 +9,7 @@ import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, TallyResult, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { PolicyDefinitions } from '@Types/factoryTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
@@ -20,7 +20,13 @@ import type { HydratedMatchUp } from '@Types/hydrated';
  * lucky structures. An elimination structure is placed by its bracket; a tally of it ranks every participant by
  * matchUps won and then tries to break ties among hundreds of first-round losers, and nothing reads the result.
  */
-export function isTalliedStructure({ drawDefinition, structure }: { drawDefinition?: DrawDefinition; structure }) {
+export function isTalliedStructure({
+  drawDefinition,
+  structure,
+}: {
+  drawDefinition?: DrawDefinition;
+  structure: Structure;
+}) {
   return !!structuresOf(structure) || isAdHoc({ structure }) || isLucky({ drawDefinition, structure });
 }
 
@@ -55,7 +61,7 @@ export function refreshParticipantResults({
         .policyDefinitions;
 
   const groups = structuresOf(structure) ?? [structure];
-  const participantResults = {};
+  const participantResults: Record<string, TallyResult> = {};
   const report: unknown[] = [];
 
   for (const group of groups) {
