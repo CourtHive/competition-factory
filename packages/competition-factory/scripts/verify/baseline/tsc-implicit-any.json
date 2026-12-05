@@ -43,7 +43,7 @@
   "src/mutate/publishing": 1,
   "src/mutate/score/staticScoreChange": 1,
   "src/mutate/structures": 8,
-  "src/mutate/tieFormat": 9,
+  "src/mutate/tieFormat": 5,
   "src/mutate/timeItems": 8,
   "src/mutate/tournaments": 13,
   "src/mutate/tournaments/mutationLocks": 1,
