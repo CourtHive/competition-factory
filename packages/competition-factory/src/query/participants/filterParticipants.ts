@@ -10,7 +10,7 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import { ParticipantFilters } from '@Types/factoryTypes';
-import type { Participant, Tournament } from '@Types/tournamentTypes';
+import type { Event, Participant, Tournament } from '@Types/tournamentTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SINGLES } from '@Constants/eventConstants';
 
@@ -56,7 +56,7 @@ export function filterParticipants({
   const positionedParticipantIds =
     positionedParticipants !== undefined &&
     [true, false].includes(positionedParticipants) &&
-    tournamentEvents.reduce((participantIds, event) => {
+    tournamentEvents.reduce((participantIds: (string | undefined)[], event: Event) => {
       return participantIds.concat(
         ...(event.drawDefinitions ?? [])
           .map((drawDefinition) => getAllPositionedParticipantIds({ drawDefinition }).allPositionedParticipantIds)
@@ -79,7 +79,9 @@ export function filterParticipants({
   const readsIndividuals = (accessor: unknown) =>
     typeof accessor === 'string' && accessor.split('.')[0] === 'individualParticipants';
 
-  const participantHasAccessorValues = (participant) => {
+  const participantHasAccessorValues = (
+    participant: Participant & Pick<HydratedParticipant, 'individualParticipants'>,
+  ) => {
     return accessorValues?.reduce((hasValues, keyValue) => {
       const { accessor, value } = keyValue;
       const element =
@@ -164,9 +166,11 @@ export function filterParticipants({
   if (tournamentEvents.length && eventIds) {
     const participantIds = new Set(
       tournamentEvents
-        .filter((event) => eventIds.includes(event.eventId))
-        .flatMap((event) => {
-          const enteredParticipantIds = (event.entries ?? []).map((entry) => entry.participantId);
+        .filter((event: Event) => eventIds.includes(event.eventId))
+        .flatMap((event: Event) => {
+          const enteredParticipantIds: (string | undefined)[] = (event.entries ?? []).map(
+            (entry) => entry.participantId,
+          );
           if (isMatchUpEventType(SINGLES)(event.eventType)) return enteredParticipantIds;
           const individualParticipantIds = (tournamentRecord?.participants ?? [])
             .filter((participant) => enteredParticipantIds.includes(participant.participantId))
@@ -184,7 +188,13 @@ function isValidFilterArray(filter) {
   return filter && Array.isArray(filter) && filter.length;
 }
 
-function getDrawEntries({ drawEntryStatuses, tournamentEvents }) {
+function getDrawEntries({
+  drawEntryStatuses,
+  tournamentEvents,
+}: {
+  drawEntryStatuses: (string | undefined)[];
+  tournamentEvents: Event[];
+}) {
   const statusFilter = ({ entryStatus }: { entryStatus?: string }) =>
     Array.isArray(drawEntryStatuses) ? drawEntryStatuses.includes(entryStatus) : true;
 
@@ -206,9 +216,15 @@ function getDrawEntries({ drawEntryStatuses, tournamentEvents }) {
   );
 }
 
-function getEventEntries({ eventEntryStatuses, tournamentEvents }) {
+function getEventEntries({
+  eventEntryStatuses,
+  tournamentEvents,
+}: {
+  eventEntryStatuses: (string | undefined)[];
+  tournamentEvents: Event[];
+}) {
   return unique(
-    tournamentEvents.reduce((entries, event) => {
+    tournamentEvents.reduce<string[]>((entries, event) => {
       const eventEntries = (event.entries ?? [])
         .filter(({ entryStatus }) =>
           Array.isArray(eventEntryStatuses) ? eventEntryStatuses.includes(entryStatus) : true,

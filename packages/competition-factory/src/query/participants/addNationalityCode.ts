@@ -8,9 +8,11 @@ type AddNationalityCodeArgs = {
 };
 export function addNationalityCode({ participant, withISO2, withIOC }: AddNationalityCodeArgs) {
   const { person, individualParticipants } = participant;
-  const persons = [person, individualParticipants?.map(({ person }) => person)].flat().filter(Boolean);
+  const persons = [person, individualParticipants?.map(({ person }) => person)].flat().filter(Boolean) as NonNullable<
+    HydratedParticipant['person']
+  >[];
 
-  function annotatePerson(person) {
+  function annotatePerson(person: NonNullable<HydratedParticipant['person']>) {
     const { nationalityCode } = person ?? {};
     if (nationalityCode) {
       const country = countries.find(({ iso }) => iso === nationalityCode);
