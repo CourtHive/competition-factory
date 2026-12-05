@@ -1,10 +1,16 @@
 import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { overlap } from '@Tools/arrays';
 
+import type { PositionAssignment } from '@Types/tournamentTypes';
+
+type Positioned = PositionAssignment & { values?: string[] };
+type Group = (Positioned | undefined)[] & { conflict?: boolean };
+
 export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
   const avoidanceConflicts: any[] = [];
   if (isRoundRobin) {
     groupedParticipants.forEach((participantGroup) => {
+      // TODO(B10): A round-robin swap with an unassigned opponent reads drawPosition from undefined.
       const drawPositions = participantGroup.map((participant) => participant.drawPosition);
       const uniqueMatchUpGroupings =
         getRoundRobinGroupMatchUps({
@@ -29,7 +35,7 @@ export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
       });
     });
   } else {
-    groupedParticipants.forEach((matchUpPair) => {
+    groupedParticipants.forEach((matchUpPair: Group) => {
       const avoidanceConflict = overlap(matchUpPair[0]?.values ?? [], matchUpPair[1]?.values ?? []);
 
       if (avoidanceConflict) {

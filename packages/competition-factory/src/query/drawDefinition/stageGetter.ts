@@ -19,8 +19,17 @@ import { CONTAINER, PLAY_OFF, validStages } from '@Constants/drawDefinitionConst
 import { ROUND_TARGET, TALLY } from '@Constants/extensionConstants';
 
 // constants and types
-import type { DrawDefinition, DrawLink, Entry, EntryStatusUnion, Event, Tournament } from '@Types/tournamentTypes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
+import type {
+  DrawDefinition,
+  DrawLink,
+  Entry,
+  EntryStatusUnion,
+  Event,
+  Structure,
+  TallyResult,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 export function stageExists({ stage, drawDefinition }: { stage: string; drawDefinition?: DrawDefinition }) {
   if (!validStages.includes(stage)) return false;
@@ -34,7 +43,7 @@ export function stageStructures({ stage, drawDefinition, stageSequence }) {
   return (
     drawDefinition &&
     stage &&
-    drawDefinition.structures?.filter((structure) => {
+    drawDefinition.structures?.filter((structure: Structure) => {
       return structure.stage === stage && structure.stageSequence === stageSequence;
     })
   );
@@ -80,7 +89,10 @@ export function getStageEntryTypeCount({
   );
 }
 export function stageSeededEntries({ stage, drawDefinition }) {
-  return drawDefinition.entries.reduce((p, c) => (c.entryStage === stage && c.seed ? p.concat(c) : p), []);
+  return drawDefinition.entries.reduce(
+    (p: Entry[], c: Entry & { seed?: number }) => (c.entryStage === stage && c.seed ? p.concat(c) : p),
+    [],
+  );
 }
 
 type GetStageEntriesArgs = {
@@ -241,6 +253,9 @@ function getPlayoffEntries({ provisionalPositioning, drawDefinition, structureId
   return { playoffEntries };
 }
 
+type GroupResults = { structureId: string; results: Record<string, TallyResult> };
+type PlayoffEntry = Entry & { groupingValue: string; placementGroup: number; GEMscore?: number };
+
 function collectRemainderEntries({
   provisionalPositioning,
   allGroupResults,
@@ -248,7 +263,7 @@ function collectRemainderEntries({
   playoffEntries,
   inboundLink,
   structureId,
-}) {
+}: GetPlayoffEntriesArgs & { allGroupResults: GroupResults[]; playoffEntries: PlayoffEntry[]; inboundLink: DrawLink }) {
   const priorPlayoffParticipantIds = new Set<string>();
 
   const otherBestOfLinks = (drawDefinition.links ?? []).filter(
@@ -294,7 +309,7 @@ function collectRemainderEntries({
 }
 
 function collectStandardEntries({ provisionalPositioning, finishingPositions, allGroupResults, playoffEntries }) {
-  allGroupResults.forEach(({ structureId: groupStructureId, results }) => {
+  allGroupResults.forEach(({ structureId: groupStructureId, results }: GroupResults) => {
     const groupingValue = groupStructureId;
 
     const uniqueFinishingPositions = Object.keys(results).reduce((unique: any, key) => {
@@ -370,7 +385,7 @@ export function getStageWildcardEntriesCount({
     stage,
   });
 }
-export function stageAlternateEntries({ stage, drawDefinition }) {
+export function stageAlternateEntries({ stage, drawDefinition }: StageEntryCountArgs) {
   return getStageEntryTypeCount({
     entryStatus: ALTERNATE,
     drawDefinition,
