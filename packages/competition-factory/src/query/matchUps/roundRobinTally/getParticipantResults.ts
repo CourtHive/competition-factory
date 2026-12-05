@@ -533,9 +533,9 @@ function applyTieResult(
 }
 
 function applyManualGamesOverride({ participantResults, score, sides }) {
-  // TODO(B10): Without score.sets the manual override adds undefined to both game totals, yielding NaN.
-  const gamesWonSide1 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side1Score ?? 0), 0);
-  const gamesWonSide2 = score?.sets?.reduce((total: number, set: SetType) => total + (set.side2Score ?? 0), 0);
+  // a score without sets (a string-only score) contributes no games
+  const gamesWonSide1 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side1Score ?? 0), 0) ?? 0;
+  const gamesWonSide2 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side2Score ?? 0), 0) ?? 0;
 
   const side1participantId = sides?.find(({ sideNumber }: Side) => sideNumber === 1)?.participantId;
   const side2participantId = sides?.find(({ sideNumber }: Side) => sideNumber === 2)?.participantId;
