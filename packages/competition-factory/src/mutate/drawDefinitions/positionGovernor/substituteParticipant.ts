@@ -69,7 +69,9 @@ export function substituteParticipant({
 
   // ensure that existingParticipantId and substituteParticipantId are on the same team
   const relevantSide = inContextDualMatchUp?.sides?.find((side: any) =>
-    side.participant.individualParticipants.some(({ participantId }) => participantId === existingParticipantId),
+    side.participant.individualParticipants.some(
+      ({ participantId }: { participantId: string }) => participantId === existingParticipantId,
+    ),
   );
 
   if (!relevantSide || (sideNumber && relevantSide.sideNumber !== sideNumber)) return { error: INVALID_PARTICIPANT_ID };

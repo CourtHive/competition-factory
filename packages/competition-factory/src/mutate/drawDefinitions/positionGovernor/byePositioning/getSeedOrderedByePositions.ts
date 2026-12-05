@@ -4,6 +4,11 @@ import { getNumericSeedValue } from '@Query/drawDefinition/getNumericSeedValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { unique } from '@Tools/arrays';
 
+import type { MatchUp, PositionAssignment, SeedAssignment } from '@Types/tournamentTypes';
+import type { SeedBlock } from '@Types/factoryTypes';
+
+type PositionedSeed = PositionAssignment & Pick<SeedAssignment, 'seedValue'>;
+
 export function getSeedOrderByePositions({
   provisionalPositioning,
   relevantMatchUps,
@@ -29,7 +34,7 @@ export function getSeedOrderByePositions({
   // a round robin (container) setting: an elimination structure still gives its BYEs to seeds in seed order
   if (isContainer && appliedPolicies?.seeding?.containerByesIgnoreSeeding) validSeedBlocks = [];
 
-  const positionedSeeds =
+  const positionedSeeds: PositionedSeed[] =
     getStructurePositionedSeeds({
       provisionalPositioning,
       drawDefinition,
@@ -37,7 +42,7 @@ export function getSeedOrderByePositions({
     }) ?? [];
 
   const relevantDrawPositions = unique<number[]>(
-    [].concat(...relevantMatchUps.map((matchUp) => matchUp.drawPositions)),
+    [].concat(...relevantMatchUps.map((matchUp: MatchUp) => matchUp.drawPositions)),
   );
   const relevantPositionedSeeds = positionedSeeds.filter((positionedSeed) => {
     return relevantDrawPositions.includes(positionedSeed.drawPosition);
@@ -48,13 +53,18 @@ export function getSeedOrderByePositions({
   // randomly assigned to different seedBlocks
   // Example: more than one 4th seed, but only one of them placed in the 3-4 seed block
   // 3rd seed must get 3rd Bye, and 4th seed placed in the 3-4 seed block must get 4th bye
-  const seedValueSort = (a, b) => getNumericSeedValue(a.seedValue) - getNumericSeedValue(b.seedValue);
-  const valueOrderedBlockSortedPositionedSeeds = validSeedBlocks.reduce((result, seedBlock) => {
-    const positionedSeedsInBlock = relevantPositionedSeeds
-      .filter((positionedSeed) => seedBlock.drawPositions?.includes(positionedSeed.drawPosition))
-      .sort(seedValueSort);
-    return result.concat(...positionedSeedsInBlock);
-  }, []);
+  const seedValueSort = (a: PositionedSeed, b: PositionedSeed) =>
+    getNumericSeedValue(a.seedValue) - getNumericSeedValue(b.seedValue);
+  // TODO(B10): A supplied seed-block result can omit validSeedBlocks, which is reduced unconditionally.
+  const valueOrderedBlockSortedPositionedSeeds: PositionedSeed[] = validSeedBlocks.reduce(
+    (result: PositionedSeed[], seedBlock: SeedBlock) => {
+      const positionedSeedsInBlock = relevantPositionedSeeds
+        .filter((positionedSeed) => seedBlock.drawPositions?.includes(positionedSeed.drawPosition))
+        .sort(seedValueSort);
+      return result.concat(...positionedSeedsInBlock);
+    },
+    [],
+  );
 
   const orderedSortedFirstRoundSeededDrawPositions = valueOrderedBlockSortedPositionedSeeds.map(
     (positionedSeed) => positionedSeed.drawPosition,
@@ -94,19 +104,21 @@ function getOrderedByePositions({ orderedSeedDrawPositions, relevantMatchUps }) 
   // In CONTAINER/ROUND_ROBIN structures drawPositions are duplicated
   // and therefore must placed in drawOrder within Groups
 
-  const matchUpDrawPositionPairs = relevantMatchUps.map((matchUp) => matchUp.drawPositions);
+  const matchUpDrawPositionPairs = relevantMatchUps.map((matchUp: MatchUp) => matchUp.drawPositions);
   const consideredDrawPositionPairs = matchUpDrawPositionPairs
     .map((pair) => pair?.sort((a, b) => a - b))
     .filter((pair) => pair?.[0] + 1 === pair?.[1]);
 
   // sort seededMatchUps so that pairedPositions represent seed order
   const seedOrderSortedDrawPositionPairs = orderedSeedDrawPositions
-    .map((drawPosition) => consideredDrawPositionPairs.find((drawPositions) => drawPositions?.includes(drawPosition)))
+    .map((drawPosition: number) =>
+      consideredDrawPositionPairs.find((drawPositions: number[] | undefined) => drawPositions?.includes(drawPosition)),
+    )
     .filter(Boolean);
 
   return seedOrderSortedDrawPositionPairs
-    .map((drawPositions) => {
-      return drawPositions?.reduce((byePosition, drawPosition) => {
+    .map((drawPositions: number[] | undefined) => {
+      return drawPositions?.reduce<number | undefined>((byePosition, drawPosition) => {
         const included = orderedSeedDrawPositions.includes(drawPosition);
         return included ? byePosition : drawPosition;
       }, undefined);
