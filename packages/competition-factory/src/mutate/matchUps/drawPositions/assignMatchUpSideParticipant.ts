@@ -7,9 +7,11 @@ import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
+import type { HydratedMatchUp } from '@Types/hydrated';
+
 // constants and types
 import { completedMatchUpStatuses, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, ItemStructure, Structure, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
@@ -144,7 +146,14 @@ function joinRoster({ tournamentRecord, drawDefinition, structure, event }: Join
  * Returns the conflict when assigning `participantId` would place an individual opposite a
  * PAIR/TEAM they already belong to, and `undefined` when the assignment is legal.
  */
-function getOpposingSharedIndividual({ tournamentRecord, participantId, sideNumber, matchUp }) {
+function getOpposingSharedIndividual({
+  tournamentRecord,
+  participantId,
+  sideNumber,
+  matchUp,
+}: Pick<AssignMatchUpSideParticipantArgs, 'tournamentRecord' | 'participantId' | 'sideNumber'> & {
+  matchUp: HydratedMatchUp;
+}) {
   if (!participantId || !tournamentRecord) return undefined;
 
   const opposingSideNumber = sideNumber === 1 ? 2 : 1;
@@ -165,7 +174,15 @@ function getOpposingSharedIndividual({ tournamentRecord, participantId, sideNumb
  * The target matchUp itself is excluded: its opposing side is the both-sides guard's question, and
  * the side being assigned is being replaced.
  */
-function getRoundConflict({ tournamentRecord, participantId, structure, matchUp }) {
+function getRoundConflict({
+  tournamentRecord,
+  participantId,
+  structure,
+  matchUp,
+}: Pick<AssignMatchUpSideParticipantArgs, 'tournamentRecord' | 'participantId'> & {
+  structure?: Structure & Pick<ItemStructure, 'matchUps'>;
+  matchUp: HydratedMatchUp;
+}) {
   if (!participantId) return undefined;
 
   const roundMatchUps = (structure?.matchUps ?? []).filter(

@@ -9,11 +9,17 @@ import { numericSort } from '@Tools/sorting';
 // constants
 import { BYE, completedMatchUpStatuses, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP, WIN_RATIO } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition } from '@Types/tournamentTypes';
+import type { DrawDefinition, ItemStructure } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-export function addUpcomingMatchUps({ drawDefinition, inContextDrawMatchUps }) {
-  const scheduleConflictMatchUpIds = {};
+export function addUpcomingMatchUps({
+  drawDefinition,
+  inContextDrawMatchUps,
+}: {
+  drawDefinition: DrawDefinition;
+  inContextDrawMatchUps: HydratedMatchUp[];
+}) {
+  const scheduleConflictMatchUpIds: Record<string, string> = {};
   // built once for this call: every matchUp's targets are read from the same draw
   const targetIndex = buildTargetIndex(inContextDrawMatchUps);
 
@@ -35,16 +41,25 @@ export function addUpcomingMatchUps({ drawDefinition, inContextDrawMatchUps }) {
   });
 
   if (Object.keys(scheduleConflictMatchUpIds).length) {
+    // A conflict is recorded only for a scheduled target.
     inContextDrawMatchUps.forEach((inContextMatchUp) => {
       if (Object.keys(scheduleConflictMatchUpIds).includes(inContextMatchUp.matchUpId))
-        inContextMatchUp.schedule.scheduleConflict = scheduleConflictMatchUpIds[inContextMatchUp.matchUpId];
+        inContextMatchUp.schedule!.scheduleConflict = scheduleConflictMatchUpIds[inContextMatchUp.matchUpId];
     });
   }
 
   return { scheduleConflictMatchUpIds };
 }
 
-function addRoundRobinSidesTo({ inContextMatchUp, structure, drawPositions }) {
+function addRoundRobinSidesTo({
+  inContextMatchUp,
+  structure,
+  drawPositions,
+}: {
+  structure: Pick<ItemStructure, 'matchUps' | 'structureName'>;
+  inContextMatchUp: HydratedMatchUp;
+  drawPositions: number[];
+}) {
   const { roundNumber } = inContextMatchUp;
   const nextRoundNumber = roundNumber && ensureInt(roundNumber) + 1;
   const matchUps = structure.matchUps ?? [];
@@ -119,6 +134,7 @@ function addEliminationUpcomingInfo({
         drawDefinition,
         inContextDrawMatchUps,
       }) ?? {};
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- preserve the existing falsy fallback
     loserTo = (nextMatchUp && getUpcomingInfo({ upcomingMatchUp: nextMatchUp })) || loserTo;
     if (nextMatchUp) loserReached = nextMatchUp;
   }
@@ -141,7 +157,17 @@ function addEliminationUpcomingInfo({
   }
 }
 
-function checkScheduleConflict({ scheduleConflictMatchUpIds, inContextMatchUp, timeAfterRecovery, upcomingTo }) {
+function checkScheduleConflict({
+  scheduleConflictMatchUpIds,
+  inContextMatchUp,
+  timeAfterRecovery,
+  upcomingTo,
+}: {
+  scheduleConflictMatchUpIds: Record<string, string>;
+  upcomingTo?: HydratedMatchUp['winnerTo'];
+  inContextMatchUp: HydratedMatchUp;
+  timeAfterRecovery: string;
+}) {
   if (upcomingTo?.schedule?.scheduledTime) {
     // date and time together where both dates are known: the next day's morning is not before tonight's recovery
     // a target with no date is compared by the clock, as it always was
@@ -182,8 +208,8 @@ function addPotentialParticipants({
   const decided = !!winningSide || (!!matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus));
   if (decided || matchUpStatus === BYE) return;
 
-  const winnerParticipantIds = getParticipantIds(winnerMatchUp?.sides);
-  const loserParticipantIds = getParticipantIds(loserMatchUp?.sides);
+  const winnerParticipantIds: (string | undefined)[] = getParticipantIds(winnerMatchUp?.sides);
+  const loserParticipantIds: (string | undefined)[] = getParticipantIds(loserMatchUp?.sides);
   const winnerDetermined = participants.find(({ participantId }) => winnerParticipantIds.includes(participantId));
   // each target gets its own list: the FMLC marker below is the loser target's only
   const winnerPotentials = !winnerDetermined ? [...participants] : [];
@@ -196,7 +222,7 @@ function addPotentialParticipants({
   // a target resolved from the draw's links is a COPY (`positionTargets` returns copies unless asked for references),
   // so the potentials are written onto the in-context matchUp the caller is handed. `targetMatchUpIds` does not say
   // which a target is: the stored-id shortcut returns references without setting it, the full path copies with it set
-  const inContextTarget = (target) => targetIndex.byMatchUpId.get(target.matchUpId) ?? target;
+  const inContextTarget = (target: HydratedMatchUp) => targetIndex.byMatchUpId.get(target.matchUpId) ?? target;
 
   // a BYE is never played: nobody is a potential participant of it
   if (winnerPotentials.length && winnerMatchUp && winnerMatchUp.matchUpStatus !== BYE) {
@@ -211,18 +237,27 @@ function addPotentialParticipants({
   }
 }
 
-function getMatchUpParticipants(matchUp) {
-  return (
-    matchUp?.sides
-      ?.map(
-        ({ participant, participantId, qualifier }) =>
-          participant || (participantId && { participantId }) || (qualifier && { qualifier }),
-      )
-      .filter(Boolean) ?? []
-  );
+type PotentialParticipants = NonNullable<HydratedMatchUp['potentialParticipants']>[number];
+
+function getMatchUpParticipants(matchUp: HydratedMatchUp): PotentialParticipants {
+  return (matchUp?.sides
+    ?.map(
+      ({ participant, participantId, qualifier }) =>
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- preserve the existing falsy fallback
+        participant || (participantId && { participantId }) || (qualifier && { qualifier }),
+    )
+    .filter(Boolean) ?? []) as PotentialParticipants;
 }
 
-function getNextToBePlayedMatchUp({ matchUp, drawDefinition, inContextDrawMatchUps }) {
+function getNextToBePlayedMatchUp({
+  matchUp,
+  drawDefinition,
+  inContextDrawMatchUps,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  matchUp?: HydratedMatchUp;
+}): { matchUp: HydratedMatchUp | undefined } {
   const { matchUpId, matchUpStatus, structureId } = matchUp ?? {};
   if (!matchUp || !structureId || matchUp?.matchUpStatus === TO_BE_PLAYED) return { matchUp };
   if (matchUpStatus === BYE) {
@@ -234,7 +269,7 @@ function getNextToBePlayedMatchUp({ matchUp, drawDefinition, inContextDrawMatchU
       const targetData = positionTargets({
         inContextDrawMatchUps,
         drawDefinition,
-        matchUpId,
+        matchUpId: matchUpId!,
       });
       ({ winnerMatchUp } = targetData?.targetMatchUps ?? {});
     }
@@ -248,7 +283,7 @@ function getNextToBePlayedMatchUp({ matchUp, drawDefinition, inContextDrawMatchU
   return { matchUp: undefined };
 }
 
-function getUpcomingInfo(params) {
+function getUpcomingInfo(params: { upcomingMatchUp?: HydratedMatchUp }) {
   if (!params?.upcomingMatchUp) return;
   return (({ matchUpId, structureId, schedule, roundNumber, roundPosition, structureName }) => ({
     matchUpId,

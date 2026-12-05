@@ -27,6 +27,7 @@ export function getPlayoffStructures({ drawDefinition, structureId }: GetPlayoff
 
 type GetEventStructuresArgs = {
   withStageGrouping?: boolean;
+  // TODO(B10): The declared ['1'] filter returns no structures for numeric stageSequence 1.
   stageSequences?: string[];
   stageSequence?: number;
   roundTarget?: number;
@@ -73,6 +74,7 @@ export function getEventStructures({
 type GetTournamentStructuresArgs = {
   withStageGrouping?: boolean;
   tournamentRecord: Tournament;
+  // TODO(B10): The declared ['1'] filter returns no structures for numeric stageSequence 1.
   stageSequences?: string[];
   stageSequence?: number;
   roundTarget?: number;
@@ -107,7 +109,7 @@ export function getTournamentStructures({
     if (eventStageStructures) {
       for (const stage of Object.keys(eventStageStructures)) {
         if (!stageStructures[stage]) stageStructures[stage] = [];
-        stageStructures[stage].push(...eventStageStructures[stage]);
+        stageStructures[stage].push(...(eventStageStructures as Record<string, Structure[]>)[stage]);
       }
     }
   }

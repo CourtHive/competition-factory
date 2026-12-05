@@ -3,7 +3,24 @@ import { generateCandidate } from './generateCandidate';
 import { getSideRatings } from './getSideRatings';
 import { randomSource } from '@Tools/prng';
 
-export function getPairings(params) {
+import type { Participant, EventTypeUnion } from '@Types/tournamentTypes';
+import type { DrawMaticRatings } from './generateDrawMaticRound';
+import type { getPairingsData } from './getPairingsData';
+
+type PairingsArgs = ReturnType<typeof getPairingsData> & {
+  tournamentParticipants: Participant[];
+  individualIdsMap?: Record<string, string[]>;
+  valueObjects: Record<string, number>;
+  adHocRatings?: DrawMaticRatings;
+  maxIterations: number;
+  minimizeDelta?: boolean;
+  eventType?: EventTypeUnion;
+  scaleName?: string;
+  salted?: number | boolean;
+  random?: () => number;
+};
+
+export function getPairings(params: PairingsArgs) {
   const {
     tournamentParticipants,
     adHocRatings = {},

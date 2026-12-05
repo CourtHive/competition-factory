@@ -5,6 +5,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findDrawDefinition } from '@Acquire/findDrawDefinition';
 
 // constants
+import type { AllocatedCourt } from '@Types/tournamentTypes';
 import type { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -119,6 +120,7 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
       drawId,
     });
 
+    // TODO(B10): An unknown match throws here. In a swap, the source court may already have changed.
     if (matchUp.matchUpType === TEAM) {
       return allocateCourts({ ...params, tournamentRecord, drawDefinition });
     } else {
@@ -142,7 +144,10 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
     courtId,
   }) {
     const courtIds = [courtId].concat(
-      matchUp.schedule.allocatedCourts.map(({ courtId }) => courtId).filter((courtId) => courtId !== sourceCourtId),
+      // TODO(B10): Moving a team match with no allocatedCourts throws. An empty array succeeds.
+      matchUp.schedule.allocatedCourts
+        .map(({ courtId }: AllocatedCourt) => courtId)
+        .filter((courtId: string) => courtId !== sourceCourtId),
     );
     return allocateTeamMatchUpCourts({
       removePriorValues,

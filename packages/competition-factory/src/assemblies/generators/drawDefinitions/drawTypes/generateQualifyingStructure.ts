@@ -158,7 +158,7 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
   const validationError = validateQualifyingStructureParams(params, stack);
   if (validationError) return validationError;
 
-  let drawSize = params.drawSize ?? coerceEven(params.participantsCount);
+  let drawSize: number | undefined = params.drawSize ?? coerceEven(params.participantsCount);
 
   const {
     hasExistingDrawDefinition,

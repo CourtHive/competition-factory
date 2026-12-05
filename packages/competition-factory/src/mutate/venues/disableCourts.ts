@@ -8,6 +8,7 @@ import { COURT_IDS, TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
 import { DISABLED } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Court, Tournament } from '@Types/tournamentTypes';
 
 type DisableCourtsArgs = {
   tournamentRecords: TournamentRecords;
@@ -32,9 +33,13 @@ export function disableCourts(params: DisableCourtsArgs) {
   return { ...SUCCESS };
 }
 
-function courtsDisable({ tournamentRecord, courtIds, dates }) {
+function courtsDisable({
+  tournamentRecord,
+  courtIds,
+  dates,
+}: Pick<DisableCourtsArgs, 'courtIds' | 'dates'> & { tournamentRecord: Tournament }) {
   const disabledValue = Array.isArray(dates) && dates.length ? { dates } : true;
-  const disableCourt = (court) =>
+  const disableCourt = (court: Court) =>
     setFirstClassOrExtension({
       element: court,
       attribute: 'disabled',

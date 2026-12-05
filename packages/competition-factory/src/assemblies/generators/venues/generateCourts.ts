@@ -33,8 +33,8 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   if (!params) return { error: MISSING_VALUE };
 
   const paramCheck = checkRequiredParameters(params, [
-    { dates: false, [VALIDATE]: (value) => Array.isArray(value) && value.every(isValidDateString) },
-    { uuids: false, [VALIDATE]: (value) => Array.isArray(value) && value.every(isString) },
+    { dates: false, [VALIDATE]: (value: unknown) => Array.isArray(value) && value.every(isValidDateString) },
+    { uuids: false, [VALIDATE]: (value: unknown) => Array.isArray(value) && value.every(isString) },
     { startTime: false, endTime: false, [VALIDATE]: isTimeString },
     { idPrefix: false, namePrefix: false, [VALIDATE]: isString },
     { count: true, [VALIDATE]: isNumeric },
@@ -44,6 +44,7 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   const { startDate, endDate } = params.tournamentRecord ?? {};
   const dates = params.dates ?? (startDate && endDate ? generateDateRange(startDate, endDate) : []);
 
+  // TODO(B10): Positional names and IDs are returned in reverse order and both caller arrays are emptied.
   const courts: Court[] = generateRange(1, params.count + 1).map((courtNumber) =>
     definedAttributes({
       courtId: params.uuids?.pop() ?? (params.idPrefix && `${params.idPrefix}-${courtNumber}`) ?? UUID(),

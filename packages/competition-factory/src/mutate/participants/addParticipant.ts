@@ -48,7 +48,12 @@ type AddParticipantType = {
   participantsIndex?: ParticipantsIndex;
 };
 
-function validateBaseParticipant(participant, participantId, tournamentRecord, participantsIndex?: ParticipantsIndex) {
+function validateBaseParticipant(
+  participant: AddParticipantType['participant'],
+  participantId: string,
+  tournamentRecord: Tournament,
+  participantsIndex?: ParticipantsIndex,
+) {
   if (!participant) return { error: MISSING_PARTICIPANT };
   const idExists = participantsIndex
     ? participantsIndex.ids.has(participantId)
@@ -70,7 +75,13 @@ function validateBaseParticipant(participant, participantId, tournamentRecord, p
   return undefined;
 }
 
-function validateTeamGroupParticipant({ participant, tournamentIndividualParticipantIds }) {
+function validateTeamGroupParticipant({
+  participant,
+  tournamentIndividualParticipantIds,
+}: {
+  participant: AddParticipantType['participant'];
+  tournamentIndividualParticipantIds: Set<string>;
+}) {
   const stack = 'addParticipant';
 
   if (participant.individualParticipantIds?.length) {
@@ -188,13 +199,19 @@ export function planAddParticipant(params: AddParticipantType): ParticipantPlan 
   };
 }
 
-function planIndividual({ participant, name, writes }) {
+type IndividualPlanArgs = {
+  participant: AddParticipantType['participant'];
+  name?: string;
+  writes: (() => void)[];
+};
+
+function planIndividual({ participant, name, writes }: IndividualPlanArgs) {
   const { person } = participant;
   if (isUnrecognizedSex(person?.sex)) {
     return decorateResult({
       result: { error: INVALID_VALUES },
       info: UNRECOGNIZED_SEX_INFO,
-      context: { sex: person.sex },
+      context: { sex: person!.sex },
       stack: 'addParticipant',
     });
   }
@@ -234,6 +251,7 @@ function planParticipantDetails({ params, tournamentParticipants, participant, n
       allowDuplicateParticipantIdPairs,
     });
     if (pair && 'existing' in pair) {
+      // TODO(B10): A duplicate pair with returnParticipant false returns participant: false.
       const existing = pair.existing;
       const result = { ...SUCCESS, existingParticipant: true, participant: existing };
       return {

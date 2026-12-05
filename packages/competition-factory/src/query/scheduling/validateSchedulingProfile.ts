@@ -7,7 +7,8 @@ import { isValidDateString } from '@Tools/dateTime';
 
 // constants and types
 import { INVALID_VALUES, VENUE_NOT_FOUND, ErrorType } from '@Constants/errorConditionConstants';
-import { TournamentRecords } from '@Types/factoryTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
 /** The round numbers of each structure, keyed tournamentId → eventId → drawId → structureId. */
 type SchedulingRoundsMap = {
@@ -76,6 +77,7 @@ export function validateSchedulingProfile({ tournamentRecords, schedulingProfile
         if (!validRound) info = 'Invalid rounds';
 
         const { segmentNumber, segmentsCount } = roundSegment ?? {};
+        // TODO(B10): Segment 0 and negative segments validate in a two-segment round.
         const validSegment =
           !roundSegment ||
           (isConvertableInteger(segmentNumber) && isPowerOf2(segmentsCount) && segmentNumber <= segmentsCount);
@@ -95,7 +97,11 @@ export function validateSchedulingProfile({ tournamentRecords, schedulingProfile
   return { valid: !!isValid, error, info };
 }
 
-export function tournamentRelevantSchedulingIds(params) {
+export function tournamentRelevantSchedulingIds(params: {
+  tournamentRecord?: Partial<Tournament>;
+  tournamentMap?: SchedulingRoundsMap;
+  requireCourts?: boolean;
+}) {
   const { tournamentRecord = {}, tournamentMap = {}, requireCourts } = params;
   const tournamentIds: string[] = [];
   const structureIds: string[] = [];
@@ -114,7 +120,7 @@ export function tournamentRelevantSchedulingIds(params) {
       const eventId = event.eventId;
       eventIds.push(eventId);
       tournamentMap[tournamentId][eventId] = {};
-      const mapParsedInt = (roundNumber) => parseInt(roundNumber);
+      const mapParsedInt = (roundNumber: string) => parseInt(roundNumber);
       for (const drawDefinition of event.drawDefinitions ?? []) {
         const drawId = drawDefinition.drawId;
         drawIds.push(drawId);
@@ -131,6 +137,7 @@ export function tournamentRelevantSchedulingIds(params) {
           if (itemStructures?.length) {
             for (const itemStructure of itemStructures) {
               structureIds.push(itemStructure.structureId);
+              // TODO(B10): Each group gets the parent rounds, including rounds played only by another group.
               tournamentMap[tournamentId][eventId][drawId][itemStructure.structureId] = rounds;
             }
           }

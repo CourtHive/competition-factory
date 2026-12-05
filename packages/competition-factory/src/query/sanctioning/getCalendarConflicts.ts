@@ -4,8 +4,15 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
-import type { SanctioningRecord, CalendarContext, CalendarEvent, Coordinates } from '@Types/sanctioningTypes';
 import type { TierClassification } from '@Types/tournamentTypes';
+import type {
+  TournamentProposal,
+  SanctioningRecord,
+  CalendarContext,
+  CalendarEvent,
+  CalendarRules,
+  Coordinates,
+} from '@Types/sanctioningTypes';
 
 function eventLabel(event: CalendarEvent): string {
   return event.tournamentName ?? event.sanctioningId ?? 'existing event';
@@ -64,7 +71,12 @@ export function getCalendarConflicts({ sanctioningRecord, calendarContext }: Get
   return { ...SUCCESS, conflicts, errors, warnings, hasConflicts: conflicts.length > 0 };
 }
 
-function checkBlackoutDates(calendarRules, proposedStart: Date, proposedEnd: Date, conflicts: CalendarConflict[]) {
+function checkBlackoutDates(
+  calendarRules: CalendarRules,
+  proposedStart: Date,
+  proposedEnd: Date,
+  conflicts: CalendarConflict[],
+) {
   if (!calendarRules.blackoutDates?.length) return;
 
   for (const blackout of calendarRules.blackoutDates) {
@@ -93,9 +105,9 @@ function computeGap(proposedStart: Date, proposedEnd: Date, existStart: Date, ex
 }
 
 function checkTemporalProximity(
-  calendarRules,
-  proposal,
-  sanctioningRecord,
+  calendarRules: CalendarRules,
+  proposal: TournamentProposal,
+  sanctioningRecord: SanctioningRecord,
   proposedStart: Date,
   proposedEnd: Date,
   existing: CalendarEvent,
@@ -134,8 +146,8 @@ function checkTemporalProximity(
 }
 
 function checkGeographicProximity(
-  calendarRules,
-  proposal,
+  calendarRules: CalendarRules,
+  proposal: TournamentProposal,
   proposedStart: Date,
   proposedEnd: Date,
   existing: CalendarEvent,
@@ -143,6 +155,7 @@ function checkGeographicProximity(
 ) {
   if (!calendarRules.proximityRadiusKm || !proposal.venues?.length || !existing.coordinates) return;
 
+  // TODO(B10): Only the first proposed venue with coordinates is checked against the existing event.
   const proposedCoords = proposal.venues.find((v) => v.coordinates)?.coordinates;
   if (!proposedCoords) return;
 
@@ -163,7 +176,7 @@ function checkGeographicProximity(
 }
 
 function checkMaxEventsPerWeek(
-  calendarRules,
+  calendarRules: CalendarRules,
   existingEvents: CalendarEvent[],
   proposedStart: Date,
   conflicts: CalendarConflict[],
@@ -200,6 +213,7 @@ function toRad(deg: number): number {
 
 function getWeekStart(date: Date): Date {
   const d = new Date(date);
+  // TODO(B10): For date-only events on Saturday and Sunday, the weekly limit depends on the host time zone.
   const day = d.getDay();
   d.setDate(d.getDate() - day);
   d.setHours(0, 0, 0, 0);

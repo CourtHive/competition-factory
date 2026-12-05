@@ -2,6 +2,8 @@ import { findMatchupFormatRecoveryTimes } from '@Acquire/findMatchUpFormatTimes'
 import { findCategoryTiming } from '@Acquire/findCategoryTiming';
 import { eventOverrideMinutes } from './eventOverrideMinutes';
 
+import type { FormatTimingArgs } from './getMatchUpFormatAverageTimes';
+
 export function getMatchUpFormatRecoveryTimes({
   tournamentScheduling,
   eventScheduling,
@@ -11,7 +13,7 @@ export function getMatchUpFormatRecoveryTimes({
   categoryName,
   categoryType,
   policy,
-}) {
+}: FormatTimingArgs & { averageMinutes?: number }) {
   const eventRecoveryTimes =
     eventScheduling?.matchUpRecoveryTimes &&
     findMatchupFormatRecoveryTimes({
