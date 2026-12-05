@@ -57,7 +57,7 @@ export function setMatchUpFormat(params: SetMatchUpStatusArgs) {
   const paramsCheck = checkRequiredParameters(params, [
     { tournamentRecord: true },
     {
-      [VALIDATE]: (value) => isValidMatchUpFormat({ matchUpFormat: value }),
+      [VALIDATE]: (value: string) => isValidMatchUpFormat({ matchUpFormat: value }),
       [INVALID]: UNRECOGNIZED_MATCHUP_FORMAT,
       matchUpFormat: true,
     },
@@ -210,6 +210,7 @@ function applyFormatToEvents({
         }
       }
     }
+    // TODO(B10): A date selection with no matching matches can still rewrite both the event and draw format.
     if (!scoped && evt.matchUpFormat !== matchUpFormat) {
       evt.matchUpFormat = matchUpFormat;
       count += 1;
@@ -231,14 +232,14 @@ function applyFormatToStructures({
   force,
   event,
   stages,
-}) {
+}: SetMatchUpStatusArgs & { drawDefinition: DrawDefinition; structureIds: string[]; stack: string; event: Event }) {
   const modifiedStructureIds: string[] = [];
   let modificationsCount = 0;
 
   for (const structure of drawDefinition.structures ?? []) {
     if (
-      (Array.isArray(stages) && !stages.includes(structure.stage)) ||
-      (Array.isArray(stageSequences) && !stageSequences.includes(structure.stageSequence)) ||
+      (Array.isArray(stages) && !stages.includes(structure.stage!)) ||
+      (Array.isArray(stageSequences) && !stageSequences.includes(structure.stageSequence!)) ||
       (structureIds?.length && !structureIds.includes(structure.structureId))
     )
       continue;
@@ -290,6 +291,7 @@ function applyFormatToStructures({
     }
   }
 
+  // TODO(B10): A missing structure or unmatched stage still changes the draw format.
   if (!modifiedStructureIds.length && drawDefinition.matchUpFormat !== matchUpFormat) {
     drawDefinition.matchUpFormat = matchUpFormat;
     modificationsCount += 1;
