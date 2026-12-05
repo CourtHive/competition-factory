@@ -78,3 +78,36 @@ it('reports pctNoRating as 0 for a draw with no placed participants', () => {
   expect(structureReports.length).toBeGreaterThan(0);
   structureReports.forEach(({ pctNoRating }) => expect(pctNoRating).toEqual(0));
 });
+
+describe('an explicit 0 in an award profile means no points', () => {
+  const pointsByPosition = (drawSize: number, finishingPositionRanges: any, level?: number) => {
+    mocksEngine.generateTournamentRecord({
+      policyDefinitions: { [POLICY_TYPE_RANKING_POINTS]: { awardProfiles: [{ finishingPositionRanges }] } },
+      drawProfiles: [{ drawSize }],
+      completeAllMatchUps: true,
+      setState: true,
+    });
+    const result: any = scaleEngine.getTournamentPoints({ level });
+    expect(result.success).toEqual(true);
+    const byPosition: Record<string, number[]> = {};
+    allAwards(result).forEach(({ rangeAccessor, points }) => (byPosition[rangeAccessor] ??= []).push(points));
+    return byPosition;
+  };
+
+  it('does not fall through to the next level when a level array holds 0', () => {
+    const byPosition = pointsByPosition(4, { 1: { level: [0, 40] }, 2: { level: [5, 7] } }, 1);
+    expect(byPosition[1] ?? [0]).toEqual([0]);
+    expect(byPosition[2]).toEqual([5]);
+  });
+
+  it('does not fall through to the default when a draw-size award is 0', () => {
+    const byPosition = pointsByPosition(16, { 1: [{ drawSize: 16, value: 0 }, { value: 35 }], 2: 3 });
+    expect(byPosition[1] ?? [0]).toEqual([0]);
+    expect(byPosition[2]).toEqual([3]);
+  });
+
+  it('still falls through when the draw-size definition sets no value for the level', () => {
+    const byPosition = pointsByPosition(16, { 1: [{ drawSize: 16, level: { 2: 50 } }, { value: 35 }], 2: 3 }, 1);
+    expect(byPosition[1]).toEqual([35]);
+  });
+});

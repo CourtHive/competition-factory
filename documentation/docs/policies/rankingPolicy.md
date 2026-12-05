@@ -336,6 +336,12 @@ The keys in `finishingPositionRanges` are [accessors](/docs/concepts/finishing-p
 
 Values in `finishingPositionRanges` can be expressed in several forms:
 
+> **An explicit `0` means no points.** A `0` set for a level, a draw size, a flight or a won/lost outcome is the
+> award, and it does not fall through to another value: `{ level: [0, 40] }` at level 1 awards 0, and
+> `[{ drawSize: 16, value: 0 }, { value: 35 }]` awards 0 in a draw of 16. Only a value that is not set, such as a level
+> the definition does not name, falls through to the next definition. A level-keyed per-win value of `0` likewise
+> earns nothing per win.
+
 ### Simple Value
 
 ```js
