@@ -36,6 +36,7 @@ export function keyValueSetScore({ analysis, lowSide, scoreString, value }) {
   function getHighSetValue() {
     if (needsTiebreak) return tiebreakGames!.winner;
     // below the tiebreak games: first to setTo, or two clear games once past setTo - 1
+    // TODO(B10): A format without setTo can produce an undefined high score on a numeric key.
     if (value >= setTo - 1) return value + margin;
     return setTo;
   }

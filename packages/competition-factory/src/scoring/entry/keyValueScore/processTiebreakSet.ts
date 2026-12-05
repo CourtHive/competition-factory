@@ -3,12 +3,23 @@ import { tiebreakMargin } from '@Helpers/matchUpFormatCode/formatUtilities';
 import { ensureInt } from '@Tools/ensureInt';
 
 import { MATCH_TIEBREAK_BRACKETS, MATCH_TIEBREAK_JOINER } from '@Constants/keyValueConstants';
+import type { ScoreEntryState } from './keyValueScore';
 
-export function processTiebreakSet({ analysis, auto, lowSide, scoreString = '', sets, value }) {
+export function processTiebreakSet({
+  analysis,
+  auto,
+  lowSide,
+  scoreString = '',
+  sets,
+  value,
+}: Pick<ScoreEntryState, 'auto' | 'lowSide' | 'scoreString' | 'sets'> & {
+  analysis: Pick<ScoreEntryState['analysis'], 'isMatchTiebreakEntry' | 'setNumber' | 'setFormat'>;
+  value: unknown;
+}) {
   let updated, info;
   const {
     tiebreakSet: { tiebreakTo, NoAD },
-  } = analysis.setFormat;
+  } = analysis.setFormat as Required<Pick<typeof analysis.setFormat, 'tiebreakSet'>>;
 
   const [open] = MATCH_TIEBREAK_BRACKETS.split('');
   if (!analysis.isMatchTiebreakEntry) {

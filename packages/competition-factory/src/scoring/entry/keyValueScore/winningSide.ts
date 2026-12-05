@@ -4,8 +4,15 @@ import { isTiebreakGamesScore } from '@Helpers/matchUpFormatCode/setRules/tiebre
 // types
 import type { SetFormatStructure } from '@Types/scoring/types';
 import type { Set as SetType } from '@Types/tournamentTypes';
+import type { ScoreEntryState } from './keyValueScore';
 
-export function getWinningSide({ analysis, set }) {
+export function getWinningSide({
+  analysis,
+  set,
+}: {
+  analysis: ScoreEntryState['analysis'];
+  set: ScoreEntryState['sets'][number];
+}) {
   const leadingSide = getLeadingSide({ set });
   const { isDecidingSet, isTiebreakSet, matchUpScoringFormat } = analysis;
 

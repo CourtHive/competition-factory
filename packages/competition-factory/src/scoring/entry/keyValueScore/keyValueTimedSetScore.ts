@@ -4,15 +4,16 @@ import { processOutcome } from './processOutcome';
 import { ensureInt } from '@Tools/ensureInt';
 
 import { BACKSPACE, OUTCOMEKEYS, SCORE_JOINER, SPACE_KEY } from '@Constants/keyValueConstants';
+import type { ScoreEntryState } from './keyValueScore';
 
-export function keyValueTimedSetScore(params) {
+export function keyValueTimedSetScore(params: ScoreEntryState & { value: unknown }) {
   let { sets, info, scoreString, winningSide, matchUpStatus } = params;
   const { analysis, lowSide, value } = params;
   let updated, outcomeRemoved;
   if (!sets?.length && value !== BACKSPACE) sets = [{ setNumber: 1 }];
   const setIndex = sets.length - 1;
 
-  if (OUTCOMEKEYS.includes(value)) {
+  if ((OUTCOMEKEYS as readonly unknown[]).includes(value)) {
     ({ sets, info, scoreString, winningSide, matchUpStatus, updated } = handleOutcomeKey({
       sets,
       info,
@@ -66,10 +67,20 @@ export function keyValueTimedSetScore(params) {
   return { sets, scoreString, winningSide, matchUpStatus, info, updated };
 }
 
-function handleOutcomeKey({ sets, info, scoreString, winningSide, matchUpStatus, analysis, lowSide, value }) {
+function handleOutcomeKey({
+  sets,
+  info,
+  scoreString,
+  winningSide,
+  matchUpStatus,
+  analysis,
+  lowSide,
+  value,
+}: ScoreEntryState & { value: unknown }) {
   let updated;
   const lastSet = sets.at(-1) ?? {};
   const { side1Score, side2Score } = lastSet;
+  // TODO(B10): A recorded second-side score of zero is treated as a missing score for an outcome key.
   if (side1Score && !side2Score) {
     info = 'missing side2Score';
   } else if (analysis.finalSetIsComplete || winningSide) {
@@ -89,7 +100,11 @@ function handleOutcomeKey({ sets, info, scoreString, winningSide, matchUpStatus,
   return { sets, info, scoreString, winningSide, matchUpStatus, updated };
 }
 
-function handleBackspace({ sets, scoreString, outcomeRemoved }) {
+function handleBackspace({
+  sets,
+  scoreString,
+  outcomeRemoved,
+}: Pick<ScoreEntryState, 'sets' | 'scoreString'> & { outcomeRemoved?: boolean }) {
   let updatedScoreString = scoreString;
   let updatedSets = sets;
 
@@ -144,7 +159,12 @@ function handleSpaceKey({ sets, scoreString, winningSide, analysis }) {
   return { sets, scoreString: updatedScoreString, updated };
 }
 
-function handleNumericKey({ sets, setIndex, value, scoreString }) {
+function handleNumericKey({
+  sets,
+  setIndex,
+  value,
+  scoreString,
+}: Pick<ScoreEntryState, 'sets' | 'scoreString'> & { setIndex: number; value: unknown }) {
   let currentSetScore;
   let updated;
   let updatedScoreString = scoreString;
