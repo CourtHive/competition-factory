@@ -1,4 +1,4 @@
-import { generateOutcome } from '@Generators/simulation/generateOutcome';
+import { aggregateIsLevel, generateOutcome } from '@Generators/simulation/generateOutcome';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { createSeededRandom } from '@Tools/prng';
 import { describe, expect, it } from 'vitest';
@@ -91,5 +91,44 @@ describe('an incomplete set with no tiebreak threshold', () => {
       expect(set.side1TiebreakScore).toBeLessThan(10);
       expect(set.side2TiebreakScore).toBeLessThan(10);
     }
+  });
+});
+
+// A level aggregate goes to its decider. Levelness was read from the game fields, which a tiebreak-only set leaves
+// empty, so every tiebreak-only aggregate read as level and was handed to the decider whatever its points. The format
+// is given as its parsed form (three aggregated tiebreak sets to 10, then a deciding tiebreak to 1): the helper reads
+// only the parsed format, and nothing here is scored.
+describe('a tiebreak-only aggregate is level only on level points', () => {
+  const parsedFormat = {
+    finalSetFormat: { tiebreakSet: { tiebreakTo: 1 } },
+    setFormat: { tiebreakSet: { tiebreakTo: 10 } },
+    aggregate: true,
+    exactly: 3,
+  };
+  const tiebreakSet = (setNumber: number, side1TiebreakScore: number, side2TiebreakScore: number) => ({
+    winningSide: side1TiebreakScore > side2TiebreakScore ? 1 : 2,
+    side1TiebreakScore,
+    side2TiebreakScore,
+    setNumber,
+  });
+
+  it('is not level when one side has more points', () => {
+    const sets = [tiebreakSet(1, 10, 7), tiebreakSet(2, 4, 10), tiebreakSet(3, 10, 8)];
+    expect(aggregateIsLevel(sets, parsedFormat)).toEqual(false);
+  });
+
+  it('is level when the points are level', () => {
+    const sets = [tiebreakSet(1, 10, 7), tiebreakSet(2, 5, 10), tiebreakSet(3, 10, 8)];
+    expect(aggregateIsLevel(sets, parsedFormat)).toEqual(true);
+  });
+
+  it('reads games for a set with games', () => {
+    const timed = { setFormat: { timed: true, minutes: 10 }, aggregate: true, exactly: 2 };
+    const sets = [
+      { setNumber: 1, side1Score: 12, side2Score: 9, winningSide: 1 },
+      { setNumber: 2, side1Score: 8, side2Score: 11, winningSide: 2 },
+    ];
+    expect(aggregateIsLevel(sets, timed)).toEqual(true);
+    expect(aggregateIsLevel([sets[0]], timed)).toEqual(false);
   });
 });

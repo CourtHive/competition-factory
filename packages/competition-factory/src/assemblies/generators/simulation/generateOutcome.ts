@@ -467,7 +467,8 @@ function swapSides(set: SetType) {
   set.winningSide = set.winningSide === 1 ? 2 : 1;
 }
 
-function aggregateIsLevel(sets: SetType[], parsedFormat: ParsedFormat | undefined): boolean {
+/** whether an aggregate is level on points, so its decider is owed; exported for its regression test */
+export function aggregateIsLevel(sets: SetType[], parsedFormat: ParsedFormat | undefined): boolean {
   return sets.length > 0 && aggregateTotal(sets, 1, parsedFormat) === aggregateTotal(sets, 2, parsedFormat);
 }
 
