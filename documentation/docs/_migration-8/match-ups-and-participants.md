@@ -23,7 +23,7 @@
 
 #### Participant matchUp opponents
 
-- Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`.
+- Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`. [#6929](https://github.com/CourtHive/competition-factory/pull/6929)
 
 <!-- part: status -->
 
