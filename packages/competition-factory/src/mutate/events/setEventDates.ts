@@ -34,6 +34,7 @@ export function setEventStartDate({ tournamentRecord, event, startDate }: SetEve
   const { tournamentStartDate, tournamentEndDate } = result;
 
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
+  // TODO(B10): A tournament starting on 1970-01-01 has timestamp zero and refuses valid event dates.
   const newEventStartDate = new Date(extractDate(startDate)).getTime();
   if (
     !tournamentStartDate ||
@@ -112,13 +113,14 @@ export function setEventDates(params: SetEventDatesArgs): ResultType {
   const paramsCheck = checkRequiredParameters(params, [
     { tournamentRecord: true, event: true },
     {
-      [VALIDATE]: (value) => !!canonicalDate(value),
+      [VALIDATE]: (value: unknown) => !!canonicalDate(value),
       [INVALID]: INVALID_DATE,
       startDate: false,
       endDate: false,
     },
     {
-      [VALIDATE]: (value) => value.filter(Boolean).every((d) => !!canonicalDate(d)),
+      // TODO(B10): A non-array activeDates value throws before the invalid-date response can be returned.
+      [VALIDATE]: (value: unknown) => (value as unknown[]).filter(Boolean).every((d) => !!canonicalDate(d)),
       [INVALID]: INVALID_DATE,
       activeDates: false,
     },
@@ -212,9 +214,9 @@ function datesOutsideTournament({
 }
 
 function getTournamentDates(
-  tournamentRecord,
+  tournamentRecord: Tournament | undefined,
 ): ResultType & { tournamentStartDate?: number; tournamentEndDate?: number } {
-  const { startDate, endDate } = tournamentRecord;
+  const { startDate, endDate } = tournamentRecord!;
   if (!canonicalDate(startDate) || !canonicalDate(endDate)) {
     return decorateResult({
       result: { error: INVALID_TOURNAMENT_DATES },

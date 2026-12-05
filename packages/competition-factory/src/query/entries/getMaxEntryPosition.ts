@@ -12,7 +12,7 @@ type GetMaxEntryPositionArgs = {
 /** The highest `entryPosition` among the entries of `stage` and `entryStatus` (either omitted matches any); 0 when none. */
 export function getMaxEntryPosition(params: GetMaxEntryPositionArgs): number;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function getMaxEntryPosition(params) {
+export function getMaxEntryPosition(params: GetMaxEntryPositionArgs) {
   const { entries = [], entryStatus, stage } = params;
   return Math.max(
     ...entries
@@ -20,7 +20,7 @@ export function getMaxEntryPosition(params) {
         (entry) =>
           (!stage || stage === entry.entryStage) &&
           (!entryStatus || entry.entryStatus === entryStatus) &&
-          !isNaN(entry.entryPosition),
+          !isNaN(entry.entryPosition as number),
       )
       .map(({ entryPosition }) => ensureInt(entryPosition || 0)),
     0,

@@ -7,16 +7,22 @@ import { MAIN } from '@Constants/drawDefinitionConstants';
  * @param {object[]} entries - array of entry objects
  * @returns entries - with updated entryPosition values
  */
-export function refreshEntryPositions(params) {
-  const stagedEntries = (params?.entries ?? []).filter(Boolean).reduce((stages, entry) => {
-    const { entryStage, entryStatus } = entry;
-    const entryHash = `_${entryStage || MAIN}${entryStatusGroupOf(entryStatus)}`;
-    if (!stages[entryHash]) stages[entryHash] = [];
-    stages[entryHash].push(entry);
-    return stages;
-  }, {});
+export function refreshEntryPositions<
+  T extends { entryPosition?: number; entryStage?: string; entryStatus?: string },
+>(params?: { entries?: (T | null | undefined)[] }) {
+  const stagedEntries = ((params?.entries ?? []).filter(Boolean) as T[]).reduce<Record<string, T[]>>(
+    (stages, entry) => {
+      const { entryStage, entryStatus } = entry;
+      const entryHash = `_${entryStage || MAIN}${entryStatusGroupOf(entryStatus)}`;
+      if (!stages[entryHash]) stages[entryHash] = [];
+      stages[entryHash].push(entry);
+      return stages;
+    },
+    {},
+  );
 
-  const validEntryPosition = (entryPosition) => (Number.isNaN(Number(entryPosition)) ? Infinity : entryPosition);
+  const validEntryPosition = (entryPosition: number | undefined) =>
+    Number.isNaN(Number(entryPosition)) ? Infinity : entryPosition!;
 
   return Object.keys(stagedEntries).flatMap((entryHash) => {
     return stagedEntries[entryHash]
