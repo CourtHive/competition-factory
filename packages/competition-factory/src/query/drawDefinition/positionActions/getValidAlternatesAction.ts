@@ -1,4 +1,6 @@
 import { getAllPositionedParticipantIds } from '@Query/drawDefinition/positionsGetter';
+import { dueParticipantRefusal } from '@Query/drawDefinition/positionActionRefusal';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -11,6 +13,7 @@ import { ALTERNATE, UNGROUPED, UNPAIRED, WITHDRAWN } from '@Constants/entryStatu
 import { POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { PositionAction } from './actionPolicyUtils';
+import { HydratedMatchUp } from '@Types/hydrated';
 import {
   ALTERNATE_PARTICIPANT,
   ALTERNATE_PARTICIPANT_METHOD,
@@ -21,6 +24,8 @@ import {
 const NOT_IN_FLIGHT_STATUSES = new Set<string | undefined>([WITHDRAWN, UNGROUPED, UNPAIRED]);
 
 type GetValidAlternatesActionArgs = {
+  /** read only when a candidate is held in a structure linked with this one */
+  inContextDrawMatchUps?: () => HydratedMatchUp[];
   positionAssignments: PositionAssignment[];
   tournamentParticipants?: Participant[];
   appliedPolicies?: PolicyDefinitions;
@@ -38,6 +43,7 @@ type GetValidAlternatesActionArgs = {
 
 export function getValidAlternatesAction({
   tournamentParticipants = [],
+  inContextDrawMatchUps,
   possiblyDisablingAction,
   activeDrawPositions,
   positionAssignments,
@@ -134,6 +140,10 @@ export function getValidAlternatesAction({
     );
   }
 
+  availableAlternatesParticipantIds = availableAlternatesParticipantIds.filter(
+    notDue({ inContextDrawMatchUps, drawDefinition, structureId: structureId ?? structure.structureId }),
+  );
+
   const availableAlternatesSet = new Set(availableAlternatesParticipantIds);
   const availableAlternates = returnParticipants
     ? tournamentParticipants
@@ -178,4 +188,34 @@ export function eligibleEntryStage({ restrictQualifyingAlternates, structure, en
   )
     return true;
   return undefined;
+}
+
+/**
+ * A participant still playing in a structure linked with this one is not offered: `alternateDrawPositionAssignment`
+ * refuses them (`dueParticipantRefusal`, CONTRADICTORY_POSITION_ACTION with `reservedFor` PARTICIPANT_DUE), since their
+ * next result there would send them here a second time. The writer asks this of every alternate, provisional
+ * positioning or not (only `assignDrawPosition` and `setPositionAssignments` set it aside), so the offer does too. A
+ * participant held in no linked structure is answered without hydrating the draw. Found by a documentation check: a
+ * consolation offered main-draw participants still playing as alternates.
+ */
+function notDue({
+  inContextDrawMatchUps,
+  drawDefinition,
+  structureId,
+}: {
+  inContextDrawMatchUps?: () => HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  structureId: string;
+}): (participantId: string) => boolean {
+  let hydrated: HydratedMatchUp[] | undefined;
+  const matchUps = () =>
+    (hydrated ??= inContextDrawMatchUps?.() ?? getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? []);
+  return (participantId: string) =>
+    !dueParticipantRefusal({
+      inContextDrawMatchUps: matchUps,
+      stack: 'positionActions',
+      drawDefinition,
+      participantId,
+      structureId,
+    });
 }

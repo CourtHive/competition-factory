@@ -52,17 +52,25 @@ test('hydrated consolation matchUps include seeding when participants advance', 
     drawId,
   });
 
-  const alternateOption = result.validActions.find(({ type }) => type === ALTERNATE);
-  const { method, payload, availableAlternatesParticipantIds } = alternateOption;
-  const alternateParticipantId = availableAlternatesParticipantIds.find((participantId) =>
-    seededParticipantIds.includes(participantId),
+  // the seeded participant still playing in the MAIN structure, whose final loser feeds the consolation
+  const consolationParticipantIds = structures
+    .find(({ stage }) => stage === CONSOLATION)
+    .positionAssignments.map(({ participantId }) => participantId);
+  const alternateParticipantId = seededParticipantIds.find(
+    (participantId) => !consolationParticipantIds.includes(participantId),
   );
-  Object.assign(payload, { alternateParticipantId });
+  // ALTERNATE does not offer them: `alternateDrawPositionAssignment` refuses them (PARTICIPANT_DUE)
+  const alternateOption = result.validActions.find(({ type }) => type === ALTERNATE);
+  expect(alternateOption?.availableAlternatesParticipantIds ?? []).not.toContain(alternateParticipantId);
 
   // assign seeded participant to CONSOLATION drawPosition. 8.0.0 refuses it: that participant is still playing in the
-  // MAIN structure, whose final loser feeds the consolation. A record stored earlier can hold the placement, so it is
-  // written directly
-  result = tournamentEngine[method](payload);
+  // MAIN structure. A record stored earlier can hold the placement, so it is written directly
+  result = tournamentEngine.alternateDrawPositionAssignment({
+    structureId: consolationStructureId,
+    alternateParticipantId,
+    drawPosition: 3,
+    drawId,
+  });
   expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
   expect(result.context.reservedFor.map(({ reason }) => reason)).toEqual([PARTICIPANT_DUE]);
   const held = structuredClone(tournamentEngine.getTournament().tournamentRecord);

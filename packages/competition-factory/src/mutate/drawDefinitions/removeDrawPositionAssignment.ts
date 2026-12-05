@@ -27,11 +27,7 @@ import { destroyPairEntry } from '@Mutate/entries/destroyPairEntry';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { findStructure } from '@Acquire/findStructure';
-import {
-  arrivedParticipantRefusal,
-  reservedSeatRefusal,
-  declineSource,
-} from '@Query/drawDefinition/positionActionRefusal';
+import { arrivedRemovalRefusal, reservedSeatRefusal, declineSource } from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
 import { DrawDefinition, EntryStatusUnion, MatchUp, Structure } from '@Types/tournamentTypes';
@@ -112,21 +108,20 @@ export function removeDrawPositionAssignment(
   // a BYE whose opponent has played on from it is not removed, nor replaced (`heldByeSeatRefusal`)
   const held = heldByeRemovalRefusal({ drawDefinition, structureId, seat });
   if (held) return held;
-  if (
+  // `positionActions` asks the same refusal before it offers REMOVE or WITHDRAW (`arrivedRemovalRefusal`)
+  const arrived =
     structure &&
+    drawDefinition &&
     drawPosition &&
-    !replaceWithBye &&
-    !(['MAIN', 'QUALIFYING'].includes(structure.stage as string) && structure.stageSequence === 1)
-  ) {
-    const arrived = arrivedParticipantRefusal({
+    arrivedRemovalRefusal({
       inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
       stack: 'removeDrawPositionAssignment',
-      drawPositions: [drawPosition],
+      replaceWithBye,
       drawDefinition,
+      drawPosition,
       structure,
     });
-    if (arrived) return arrived;
-  }
+  if (arrived) return arrived;
   if (replaceWithBye && drawDefinition && structureId && drawPosition) {
     const reserved = reservedSeatRefusal({
       inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
