@@ -6,13 +6,15 @@ import { unique } from '@Tools/arrays';
 import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { RANKING, RATING, SCALE, SEEDING } from '@Constants/scaleConstants';
 import { PARTICIPANT } from '@Constants/attributeConstants';
+import type { Participant } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 export type ScaleType = {
   scaleName: string;
-  scaleDate: string;
-  scaleValue: any;
+  scaleDate?: string;
+  /** the scale item's value: a number, or a provider's own shape */
+  scaleValue: unknown;
 };
 
 /**
@@ -59,7 +61,8 @@ type ScaleTypes = {
   success?: boolean;
 };
 
-export function getScaleValues(params): ResultType & {
+/** reads only the participant's scale timeItems */
+export function getScaleValues(params: { participant: Partial<Participant> }): ResultType & {
   seedings?: ScalesType;
   rankings?: ScalesType;
   ratings?: ScalesType;
@@ -76,7 +79,7 @@ export function getScaleValues(params): ResultType & {
     const latestScaleItem = (scaleType) =>
       scaleItems
         .filter((timeItem) => timeItem?.itemType === scaleType)
-        .sort((a, b) => new Date(a.createdAt || undefined).getTime() - new Date(b.createdAt || undefined).getTime())
+        .sort((a, b) => new Date(a.createdAt || undefined!).getTime() - new Date(b.createdAt || undefined!).getTime())
         .pop();
 
     const itemTypes = unique(scaleItems.map(({ itemType }) => itemType));
@@ -84,7 +87,7 @@ export function getScaleValues(params): ResultType & {
     for (const itemType of itemTypes) {
       const scaleItem = latestScaleItem(itemType);
       if (scaleItem) {
-        const [, type, format, scaleName, modifier] = scaleItem.itemType.split('.');
+        const [, type, format, scaleName, modifier] = scaleItem.itemType!.split('.'); // filtered by its SCALE prefix
 
         const namedScale = modifier ? `${scaleName}.${modifier}` : scaleName;
 
@@ -93,7 +96,7 @@ export function getScaleValues(params): ResultType & {
         // the format is a record value and the maps are returned as built: see ownArray
         ownArray(scales[scaleType], format).push({
           scaleValue: scaleItem.itemValue,
-          scaleDate: scaleItem.itemDate,
+          scaleDate: scaleItem.itemDate as string | undefined, // the date string the scale setters store
           scaleName: namedScale,
         });
       }

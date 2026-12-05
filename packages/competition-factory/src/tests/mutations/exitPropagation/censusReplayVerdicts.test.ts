@@ -1,6 +1,7 @@
 import { replayPerStepIntegrity } from '@Tests/testHarness/exitPropagation/perStepIntegrity';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -20,7 +21,8 @@ beforeEach(() => setSubscriptions({}));
 afterEach(() => vi.restoreAllMocks());
 
 it('a refused build is build-failed rather than clean', () => {
-  vi.spyOn(mocksEngine, 'generateTournamentRecord').mockReturnValue({ error: INVALID_VALUES });
+  const refusal: any = { error: INVALID_VALUES };
+  vi.spyOn(mocksEngine, 'generateTournamentRecord').mockReturnValue(refusal);
   const result = replay(config, [step], 'build-failed');
   expect(result.verdict).toEqual('build-failed');
   expect(result.complete).toEqual(false);
@@ -144,7 +146,7 @@ it('per-step integrity uses the stored policy and catches a fault conditional on
 
 it('a transient per-step inconsistency stays failed even when the final draw is clean', () => {
   const nextOf = (record: Tournament) =>
-    record.events![0].drawDefinitions![0].structures![0].matchUps!.find(
+    matchUpsOf(record.events![0].drawDefinitions![0].structures![0])!.find(
       (matchUp: MatchUp) => matchUp.roundNumber === 2 && matchUp.roundPosition === 1,
     )!;
   const setMatchUpStatus = tournamentEngine.setMatchUpStatus;

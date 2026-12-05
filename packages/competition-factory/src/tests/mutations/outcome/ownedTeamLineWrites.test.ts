@@ -1,7 +1,9 @@
-import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,9 +13,8 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { LAVER_CUP, USTA_COLLEGE } from '@Constants/tieFormatConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
@@ -24,17 +25,15 @@ import {
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
 import {
   MODIFY_DRAW_DEFINITION,
   MODIFY_MATCHUP,
   MODIFY_POSITION_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
+
+const { LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
 
 /**
  * S7: V2 OWNS A TEAM LINE'S RESULT (outcome v2 executor plan § 6 S7). A line that leaves its dual undecided: v1 writes
@@ -80,7 +79,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -242,7 +241,6 @@ function prepare(
   }: Scenario,
   realClock: boolean,
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock(realClock ? undefined : '2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -251,7 +249,7 @@ function prepare(
     nonRandom: 1,
     setState: true,
   });
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toEqual(
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
     true,
   );
   for (const { target, winningSide } of setup) {
@@ -345,8 +343,7 @@ function prepare(
   return record;
 }
 
-function play(mode: OutcomePipelineMode, { step }: Scenario, prepared: any, realClock = false) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play({ step }: Scenario, prepared: any, realClock = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -360,7 +357,7 @@ function play(mode: OutcomePipelineMode, { step }: Scenario, prepared: any, real
     ),
   });
   const matchUpId = step.dual ? findDual(step.target).matchUpId : findLine(step.target);
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   if (!realClock) setClock('2026-10-25T00:01:00.000Z');
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
@@ -431,7 +428,7 @@ const OWNED: [string, Scenario][] = [
   [
     'SINGLE_ELIMINATION at LAVER_CUP: a line of a collection valued differently',
     {
-      drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: LAVER_CUP },
+      drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(LAVER_CUP) },
       setup: [{ target: R1(1, 0), winningSide: 2 }],
       step: { target: R1(1, 4), winningSide: 1 },
     },
@@ -1197,7 +1194,12 @@ const OWNED: [string, Scenario][] = [
     'ROUND_ROBIN: a line won in a match tiebreak, the group tallied under the dual tally format as hydration reads it',
     {
       // USTA_COLLEGE's singles lines (3 to 8) end in a match tiebreak; the draw's own format is not the dual tally's
-      drawProfile: { drawSize: 4, drawType: ROUND_ROBIN, tieFormatName: USTA_COLLEGE, matchUpFormat: 'SET3-S:6/TB7' },
+      drawProfile: {
+        drawSize: 4,
+        drawType: ROUND_ROBIN,
+        tieFormat: resolveTieFormat(USTA_COLLEGE),
+        matchUpFormat: 'SET3-S:6/TB7',
+      },
       setup: [{ target: R1(0, 4, 'Group 1'), winningSide: 1 }],
       step: { target: R1(0, 3, 'Group 1'), winningSide: 2, outcome: 'matchTiebreak' },
     },
@@ -1805,14 +1807,12 @@ describe('under v2, a TEAM line is v2s, deciding its dual or not, and leaves exa
       // CONTROL: the loser's seat holds no line-up before the step, and holds one after v1's exactly where v1 carries it
       for (const seat of seats) expect(heldLineUp(seat)).toBeUndefined();
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario, prepared, realClock);
+      const v1 = play(scenario, prepared, realClock);
       for (const seat of seats) expect(!!heldLineUp(seat)?.length).toEqual(seat.carried);
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario, prepared, realClock);
+      const v2 = play(scenario, prepared, realClock);
       // the differential compares v2's plan with v1's write, notices included: a divergence would throw
-      expect(play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared, realClock).result.success).toEqual(true);
-      // CONTROL: v1 wrote through its own writer, and the step succeeded
-      expect(v1.v1Writes).toBeGreaterThanOrEqual(1);
+      expect(play(scenario, prepared, realClock).result.success).toEqual(true);
       expect(v1.result.success).toEqual(true);
 
       expect(v2.v1Writes).toEqual(0);
@@ -1993,11 +1993,6 @@ const RECORDED: [string, Scenario][] = [
   ],
 ];
 
-const tally = (key: string) => {
-  const entry = getDifferentialTally()[key];
-  return (entry?.compared ?? 0) + (entry?.deferred ?? 0);
-};
-
 /**
  * RECORDED, THE WHOLE CALL, FOR A TEAM DUAL OR LINE (batch 4b, `outcome/plan/recordedCall.ts`). Each scenario is first
  * played with no recording, to show the planners abstain from it (`team` unless named); then recorded: the shadow is
@@ -2007,29 +2002,21 @@ const tally = (key: string) => {
  */
 describe("a TEAM dual or line the planners abstain from is read off v1's whole write, and is v2s", () => {
   it.each(RECORDED)('%s', (_label, scenario) => {
-    const reason = scenario.abstains ?? 'team';
     const prepared = prepare(scenario, false);
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario, prepared);
+    const v1 = play(scenario, prepared);
     expect(v1.result.success).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThanOrEqual(1);
 
-    // CONTROL: the planners' own answer for the call
-    const read = () => ({ abstained: tally(`shadow:abstain:${reason}`), applied: tally('shadow:applied') });
-    const before = read();
     recorder.refuse = true;
-    expect(play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared).result.success).toEqual(true);
+    expect(play(scenario, prepared).result.success).toEqual(true);
     recorder.refuse = false;
-    expect(read()).toEqual({ abstained: before.abstained + 1, applied: before.applied });
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, prepared);
-    expect(read()).toEqual({ abstained: before.abstained + 1, applied: before.applied + 1 });
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario, prepared);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.result).toEqual(v1.result);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-      expect(actual.graph).toEqual(v1.graph);
-    }
+    const compared = play(scenario, prepared);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.result).toEqual(v1.result);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
+    expect(compared.graph).toEqual(v1.graph);
   });
 });

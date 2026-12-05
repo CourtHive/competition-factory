@@ -42,6 +42,8 @@ export function matchUpConfigFor(matchUpFormat?: string): MatchUpConfig {
     exactly: effective?.exactly,
     aggregate: effective?.aggregate,
     setFormat: effective?.setFormat,
+    ...(effective?.numberedSetFormats && { numberedSetFormats: effective.numberedSetFormats }),
+    ...(effective?.gameFormat && { gameFormat: effective.gameFormat }),
     finalSetFormat: effective?.finalSetFormat,
     ...(effective?.overtimeFormat && { overtimeFormat: effective.overtimeFormat }),
   };
@@ -164,7 +166,6 @@ export function getMaxAllowedScore(
     opponentScore: opponentEntered ? oppScore : undefined,
     tiebreakAt: setFormat?.tiebreakAt,
     winBy: setFormat?.winBy,
-    NoAD: setFormat?.NoAD,
     setTo,
   });
   if (max !== undefined) return max;
@@ -182,10 +183,9 @@ export function isSetComplete(
 ): boolean {
   const setFormat = getSetFormatForIndex(setIndex, config);
 
-  // A timed set is complete when both sides have values; the scores need no relationship
-  if (isSetTimed(setFormat)) {
-    return scores.side1 !== undefined && scores.side1 !== null && scores.side2 !== undefined && scores.side2 !== null;
-  }
+  // A level total at expiry is still in play when the segment requires a tiebreak.
+  if (isSetTimed(setFormat) && !setFormat?.tiebreakFormat) return scores.side1 != null && scores.side2 != null;
+  if (isSetTimed(setFormat) && scores.side1 === scores.side2) return false;
 
   if (isSetTiebreakOnly(setFormat)) return tiebreakOnlyWinner(setIndex, scores, config) !== undefined;
 
@@ -240,7 +240,7 @@ export function getMatchWinner(sets: readonly ScoreEntrySet[], config: MatchUpCo
 
 /**
  * The smart complement of a typed games score: the factory's `getSetComplement`, or `null` where no single answer
- * exists. The SET's own `NoAD` is the flag it consults, not the tiebreak's.
+ * exists. The set's `NoAD` is not passed: no-advantage games do not change how the set ends.
  */
 export function calculateComplement(digit: number, setFormat?: SetFormat): number | null {
   if (!setFormat?.setTo) return null;
@@ -249,7 +249,6 @@ export function calculateComplement(digit: number, setFormat?: SetFormat): numbe
     lowValue: digit,
     setTo: setFormat.setTo,
     tiebreakAt: setFormat.tiebreakAt,
-    NoAD: setFormat.NoAD,
     winBy: setFormat.winBy,
     isSide1: true,
   });
@@ -270,6 +269,7 @@ export function shouldShowTiebreak(
   config: MatchUpConfig,
 ): boolean {
   const analysis = setAnalysis(setIndex, scores, config);
+  if (analysis.setFormat?.timed && analysis.setFormat.tiebreakFormat) return scores.side1 === scores.side2;
   return !!analysis.hasTiebreakCondition && !!analysis.leadingSide;
 }
 

@@ -4,9 +4,9 @@ title: getMatchUpContextIds
 
 # getMatchUpContextIds
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **retained on its production governors and engine exports at 8.0.0**: an external integrator confirmed on 2026-10-28 that it calls this method. See the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its governors and engine routes in 8.0.0**, and is also a supported tool, `tools.matchUps.getMatchUpContextIds`. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -20,35 +20,37 @@ export function getMatchUpContextIds({ matchUps, matchUpId });
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+**State writes:** none. **Notices:** none. It reads only the params it is given; called as a tool it leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. An external integrator confirmed use on 2026-10-28, so the method stays on its governors.
+The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Governor declarations:** `matchUpGovernor` (query), `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.matchUps.getMatchUpContextIds`, the same function.
 - **Implementation:** [`src/query/matchUp/getMatchUpContextIds.ts` — `getMatchUpContextIds`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/matchUp/getMatchUpContextIds.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Corrected 7.x reference
+## Reference
 
-These examples describe the 7.x engine route.
-
-Extracts context IDs from the matchUp with the supplied `matchUpId` in an array of in-context `matchUps`. It returns IDs at the top level, not under `contextIds`. Invalid matchUp arrays return `INVALID_VALUES`.
+Extracts the context ids of the matchUp with the supplied `matchUpId` from an array of in-context `matchUps` the caller holds. The ids are returned at the top level, not under `contextIds`. An invalid matchUp array returns `INVALID_VALUES`. Import `tools` from `competition-factory`.
 
 ```js
-const { drawId, eventId, structureId, tournamentId, error } = engine.getMatchUpContextIds({
+const { drawId, eventId, structureId, tournamentId, error } = tools.matchUps.getMatchUpContextIds({
   matchUpId,
   matchUps,
 });
+```
+
+The engine route takes the same params object:
+
+```js
+const { drawId, eventId, structureId, tournamentId } = engine.getMatchUpContextIds({ matchUpId, matchUps });
 ```
 
 ## Related documentation
 
 - [governors/matchup-governor.md](/docs/governors/matchup-governor)
 - [governors/query-governor.md](/docs/governors/query-governor)
-- [migration.md](/docs/migration)
+- [tools/tools-api.md](/docs/tools/tools-api)

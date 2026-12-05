@@ -20,7 +20,7 @@ export { participantRoles } from './participantRoles';
 export { penaltyConstants } from './penaltyConstants';
 export { policyConstants } from './policyConstants';
 export { pointsAuthorityConstants } from './pointsAuthorityConstants';
-export type { PointsAuthority } from './pointsAuthorityConstants';
+export type { KnownPointsAuthority, PointsAuthority } from './pointsAuthorityConstants';
 export { positionActionConstants } from './positionActionConstants';
 export { ladderConstants } from './ladderConstants';
 export type {
@@ -38,8 +38,6 @@ export { rankingConstants } from './rankingConstants';
 export { ratingConstants } from './ratingConstants';
 export { requestConstants } from './requestConstants';
 export { dayStateConstants } from './dayStateConstants';
-// @deprecated — renamed to dayStateConstants; kept so the rename is non-breaking
-export { availabilityConstants } from './dayStateConstants';
 export { resourceContants } from './resourceConstants';
 export { resultConstants } from './resultConstants';
 export { seedingBasisConstants, ADDITIONAL_SEED_BASES } from './seedingConstants';
@@ -52,7 +50,6 @@ export { sortingConstants } from './sortingConstants';
 export { surfaceConstants } from './surfaceConstants';
 export { swissConstants } from './swissConstants';
 export { tallyConstants } from './tallyConstants';
-export { tieFormatConstants } from './tieFormatConstants';
 export { timeItemConstants } from './timeItemConstants';
 export { topicConstants } from './topicConstants';
 export { tournamentConstants } from './tournamentConstants';

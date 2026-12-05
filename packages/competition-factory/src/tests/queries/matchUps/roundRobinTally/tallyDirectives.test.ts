@@ -1,3 +1,4 @@
+import { TEMPLATE_ROUND_ROBIN_TALLY_JTT, TEMPLATE_ROUND_ROBIN_TALLY_TOC } from '@courthive/competition-catalogue';
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import tournamentEngine from '@Engines/syncEngine';
 import { xa } from '@Tools/extractAttributes';
@@ -5,8 +6,6 @@ import { expect, it } from 'vitest';
 
 // constants and fixtures
 import { POLICY_ROUND_ROBIN_TALLY_DEFAULT } from '@Fixtures/policies/POLICY_ROUND_ROBIN_TALLY_DEFAULT';
-import { POLICY_ROUND_ROBIN_TALLY_JTT } from '@Fixtures/policies/POLICY_ROUND_ROBIN_TALLY_JTT';
-import { POLICY_ROUND_ROBIN_TALLY_TOC } from '@Fixtures/policies/POLICY_ROUND_ROBIN_TALLY_TOC';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 
 import tournamentRecord from './dominantDuo.codes.json';
@@ -104,14 +103,14 @@ it('supports multiple policy configurations', () => {
   expect(structureGroupOrder(RR.structures[1])).toEqual([4, 1, 3, 2]);
 
   participantResults = tallyParticipantResults({
-    policyDefinitions: POLICY_ROUND_ROBIN_TALLY_JTT,
+    policyDefinitions: TEMPLATE_ROUND_ROBIN_TALLY_JTT,
     matchUps: structure2MatchUps,
   }).participantResults;
 
   expect(structureGroupOrder(RR.structures[1])).toEqual([4, 1, 1, 1]);
 
   participantResults = tallyParticipantResults({
-    policyDefinitions: POLICY_ROUND_ROBIN_TALLY_TOC,
+    policyDefinitions: TEMPLATE_ROUND_ROBIN_TALLY_TOC,
     matchUps: structure2MatchUps,
   }).participantResults;
 

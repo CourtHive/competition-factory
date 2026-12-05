@@ -1,6 +1,9 @@
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import * as tools from '@Assemblies/tools';
 import { expect, it } from 'vitest';
 
@@ -28,19 +31,21 @@ it('can dehydrate matchUps in tournamentRecords', () => {
   expect(allUnhydrated).toEqual(true);
 
   // hydrate matchUps in tournamentRecord
-  for (const event of tournamentRecord.events || []) {
-    for (const drawDefinition of event.drawDefinitions || []) {
-      for (const structure of drawDefinition.structures || []) {
-        const matchUpIds = structure.matchUps?.map(({ matchUpId }) => matchUpId);
+  for (const event of tournamentRecord.events ?? []) {
+    for (const drawDefinition of event.drawDefinitions ?? []) {
+      for (const structure of drawDefinition.structures ?? []) {
+        const matchUpIds = matchUpsOf(structure)?.map(({ matchUpId }) => matchUpId);
 
         if (matchUpIds) {
-          structure.matchUps = matchUps.filter(({ matchUpId }) => matchUpIds.includes(matchUpId));
+          requireItemStructure(structure).matchUps = matchUps.filter(({ matchUpId }) => matchUpIds.includes(matchUpId));
         }
 
         // check for contained structures
-        for (const childStructure of structure.structures || []) {
-          const matchUpIds = childStructure.matchUps?.map(({ matchUpId }) => matchUpId);
-          childStructure.matchUps = matchUps.filter(({ matchUpId }) => matchUpIds.includes(matchUpId));
+        for (const childStructure of structuresOf(structure) ?? []) {
+          const matchUpIds = matchUpsOf(childStructure)?.map(({ matchUpId }) => matchUpId);
+          requireItemStructure(childStructure).matchUps = matchUps.filter(({ matchUpId }) =>
+            defined(matchUpIds, 'matchUpIds').includes(matchUpId),
+          );
         }
       }
     }
@@ -57,7 +62,15 @@ it('can dehydrate matchUps in tournamentRecords', () => {
 
   expect(allHydrated).toEqual(true);
 
-  let matchUp = tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps[0];
+  let matchUp: any = defined(
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'matchUps',
+  )[0];
 
   expect(matchUp.sides).not.toBeUndefined();
   expect(matchUp.eventName).not.toBeUndefined();
@@ -65,7 +78,15 @@ it('can dehydrate matchUps in tournamentRecords', () => {
   const result = tools.dehydrateMatchUps({ tournamentRecord });
   expect(result.success).toEqual(true);
 
-  matchUp = tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps[0];
+  matchUp = defined(
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'matchUps',
+  )[0];
 
   expect(matchUp.winningSide).not.toBeUndefined();
   expect(matchUp.matchUpFormat).toBeUndefined(); // removed because inherited matchUpFormat was identical

@@ -6,10 +6,10 @@
  * package as `pnpm pack` would publish it, reads every declaration file in the tarball and fails when:
  *
  *   - a tag the plan expects is missing, or its text differs (the plan is derived from the transition manifest's
- *     `scheduled-for-removal` routes, the positional guard list and the alias list, applied to the packed file);
+ *     `scheduled-for-removal` routes and the positional guard list, applied to the packed file);
  *   - a tag appears that the plan does not expect (on another node, or attached to none);
- *   - the plan itself has a problem (a scheduled route no listed governor holds, an alias that moved, a tag that
- *     would leak into `tools`), or a replacement it names does not resolve in the packed root declarations;
+ *   - the plan itself has a problem (a scheduled route no listed governor holds, a tag that would leak into
+ *     `tools`), or a replacement it names does not resolve in the packed root declarations;
  *   - the three per-format copies of a bundle differ, or a declaration file ships that the gate does not know.
  *
  * It then runs the editor probe (deprecationsProbe.mjs) on the same unpacked tarball, and a negative control on the
@@ -26,7 +26,6 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import ts from 'typescript';
 import {
-  ALIASES,
   findDeprecations,
   injectDeprecations,
   loadDeprecations,
@@ -34,7 +33,6 @@ import {
   readDeprecations,
   readStructure,
   resolvesPublicPath,
-  UTILITIES_MESSAGE,
 } from '../lib/deprecations.mjs';
 import { PACKAGE_ROOT, REPO_ROOT } from '../lib/repoRoot.mjs';
 import { probe } from './deprecationsProbe.mjs';
@@ -49,6 +47,7 @@ const BUNDLE_OF = {
   'tods-competition-factory': 'root',
   constants: 'constants',
   'score-entry-state': 'score-entry-state',
+  'finishing-rounds': 'finishing-rounds',
   governors: 'governors',
 };
 // `dist/tools/<domain>.d.*`, the per-domain tools subpaths: aliases of the root's `tools.<domain>` members
@@ -153,7 +152,7 @@ export function checkPackage(packageDir, deprecations) {
   }
   for (const [bundle, set] of totals)
     if (set.size > 1) problems.push(`the ${bundle} declaration copies carry different tag counts: ${[...set]}`);
-  for (const bundle of ['root', 'constants', 'score-entry-state', 'governors', 'tools'])
+  for (const bundle of [...Object.values(BUNDLE_OF), 'tools'])
     if (!totals.has(bundle)) problems.push(`no ${bundle} declaration file shipped`);
   return { problems, report, files };
 }
@@ -162,19 +161,23 @@ export function checkPackage(packageDir, deprecations) {
 // The negative control on real packed text, and the synthetic self-test
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** One tag removed and one stray tag added must each fail `checkFile`. */
+/**
+ * One tag removed and one stray tag added must each fail `checkFile`. A package that deprecates nothing has no tag to
+ * remove: `removed` is then null (not applicable), and the stray tag must still fail. Tags expected but none found has
+ * already failed the count.
+ */
 function negativeControl(text, deprecations, options) {
-  const first = text.indexOf('/** @deprecated ');
-  if (first < 0) return { removed: false, stray: false }; // nothing injected: the count has already failed
-  const end = text.indexOf('*/', first) + 2;
-  const removed = text.slice(0, first) + text.slice(end);
   const anchor = text.indexOf('declare function ');
   const stray = `${text.slice(0, anchor)}/** @deprecated stray */\n${text.slice(anchor)}`;
-  const outcomes = {
+  const strayCaught = checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag'));
+  const first = text.indexOf('/** @deprecated ');
+  if (first < 0) return { removed: null, stray: strayCaught };
+  const end = text.indexOf('*/', first) + 2;
+  const removed = text.slice(0, first) + text.slice(end);
+  return {
     removed: checkFile(removed, deprecations, options).problems.some((p) => p.includes('missing 1 tag')),
-    stray: checkFile(stray, deprecations, options).problems.some((p) => p.includes('unexpected 1 tag')),
+    stray: strayCaught,
   };
-  return outcomes;
 }
 
 const SCOPED_FIXTURE = `declare function e(p: { id: string }): void;
@@ -231,38 +234,21 @@ declare namespace scoring {
 declare namespace index$2 {
   export { formats, scoring, t_a as a };
 }
-type CallListenerArgs = {
-  payloads: any[];
-  notices?: any[];
-  topic: string;
-};
-declare namespace globalState {
-  export { a as getNotices };
-}
 declare const matchUpActionConstants: {
   readonly SCORE_METHOD: 'x';
-  readonly SCHEDULE_METHOD: 'x';
 };
-type PositionActionsArgs = {
-  restrictAdHocRoundParticipants?: boolean;
-};
-type MatchUpActionsArgs = {
-  restrictAdHocRoundParticipants?: boolean;
-};
-declare function getTournamentInfo(): {
-  tournamentInfo?: string;
-  eventInfo?: undefined;
-};
-type RegistrationEntryFee = { amount: number };
-type EntryFee = RegistrationEntryFee;
 interface MethodSignatures {
   a: typeof a;
   b: typeof b;
   c: typeof c;
   d: typeof d;
 }
-export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, index$2 as utilities, globalState, matchUpActionConstants, getTournamentInfo };
-export type { EntryFee, CallListenerArgs, PositionActionsArgs, MatchUpActionsArgs };
+type FactoryEngine = { [key: string]: any };
+type FactoryEngineTyped = MethodSignatures;
+declare const tournamentEngine: FactoryEngineTyped;
+declare const competitionEngine: FactoryEngineTyped;
+export { index$1 as governors, g1 as alphaGovernor, g2 as betaGovernor, index$2 as tools, matchUpActionConstants, tournamentEngine, competitionEngine };
+export type { FactoryEngine, FactoryEngineTyped };
 `;
 
 function selfTest() {
@@ -309,10 +295,12 @@ function selfTest() {
     'plan: engine targets',
     ['a', 'b', 'c'].every((n) => byAddress[`engine:${n}`]),
   );
-  expect('plan: utilities', byAddress['export:utilities']?.message === UTILITIES_MESSAGE);
+  expect('plan: no utilities target (removed in 8.0.0)', !byAddress['export:utilities']);
   expect(
-    'plan: aliases',
-    ALIASES.every((x) => byAddress[`alias:${x.container}.${x.member ?? x.alias}`]),
+    'plan: the engines, FactoryEngine and FactoryEngineTyped untagged',
+    !['tournamentEngine', 'competitionEngine', 'FactoryEngine', 'FactoryEngineTyped'].some((n) =>
+      Object.keys(byAddress).some((a) => a.endsWith(`:${n}`)),
+    ),
   );
   expect('plan: no problems', injected.problems.length === 0);
   expect('plan: replacement text', byAddress['governor:alphaGovernor.query.c'].message.includes('`tools.a`'));
@@ -438,7 +426,7 @@ function main() {
     const overlap = deprecations.positional.filter((n) => deprecations.routes.includes(n)).length;
     log(
       `manifest: ${routes} scheduled-for-removal routes; guard list: ${positional} positional names ` +
-        `(${overlap} also scheduled); ${deprecations.names.size} names; ${ALIASES.length} alias sites`,
+        `(${overlap} also scheduled); ${deprecations.names.size} names`,
     );
     for (const r of report)
       log(`${r.rel}: ${r.total} tags ${Object.keys(r.byCategory).length ? JSON.stringify(r.byCategory) : ''}`);
@@ -447,12 +435,11 @@ function main() {
     if (root) {
       const text = readFileSync(join(packageDir, root.rel), 'utf8');
       const control = negativeControl(text, deprecations, { bundle: 'root', fileName: root.rel });
+      const removedLabel = control.removed === null ? 'n/a (no tags)' : control.removed ? 'caught' : 'MISSED';
       log(
-        `negative control on the packed root: removed tag ${control.removed ? 'caught' : 'MISSED'}, stray tag ${
-          control.stray ? 'caught' : 'MISSED'
-        }`,
+        `negative control on the packed root: removed tag ${removedLabel}, stray tag ${control.stray ? 'caught' : 'MISSED'}`,
       );
-      if (!control.removed || !control.stray) problems.push('the negative control did not fail the count');
+      if (control.removed === false || !control.stray) problems.push('the negative control did not fail the count');
     }
 
     if (!args.includes('--no-probe')) {

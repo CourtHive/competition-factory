@@ -5,7 +5,7 @@ import { getMatchUpRatingDelta } from './getMatchUpRatingDelta';
 
 // constants and types
 import { ErrorType, INVALID_VALUES, MISSING_MATCHUP } from '@Constants/errorConditionConstants';
-import { MatchUp, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -13,14 +13,17 @@ type GetMatchUpCompetitivenessArgs = {
   policyDefinitions?: PolicyDefinitions;
   singlesForDoubles?: boolean;
   tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
   deltaBands?: DeltaBand[];
   scaleAccessor?: string;
   participantId?: string;
   sideNumber?: number;
   ascending?: boolean;
   scaleName?: string;
-  profileBands?: any;
+  profileBands?: { [band: string]: number };
+  structure?: Structure;
   matchUp: MatchUp;
+  event?: Event;
 };
 
 /**
@@ -33,11 +36,16 @@ type GetMatchUpCompetitivenessArgs = {
  * rating delta — signed, unbounded, N policy boundaries. Engages ONLY when
  * `scaleName` is supplied, which is also what makes this change invisible to
  * every existing caller: without it the returned object is unchanged.
+ *
+ * Bands resolve through `resolveCompetitiveBands`: `profileBands`, then a passed
+ * `policyDefinitions`, then the policy attached to the structure, draw, event or
+ * tournament (nearest first; an inContext matchUp's ids locate them), then the default.
  */
 export function getMatchUpCompetitiveProfile({
   singlesForDoubles,
   policyDefinitions,
   tournamentRecord,
+  drawDefinition,
   scaleAccessor,
   participantId,
   profileBands,
@@ -45,7 +53,9 @@ export function getMatchUpCompetitiveProfile({
   sideNumber,
   ascending,
   scaleName,
+  structure,
   matchUp,
+  event,
 }: GetMatchUpCompetitivenessArgs): {
   perspectiveSideNumber?: number;
   competitiveness?: string;
@@ -61,7 +71,9 @@ export function getMatchUpCompetitiveProfile({
 
   if (!winningSide) return { error: INVALID_VALUES };
 
-  const bandProfiles = profileBands || resolveCompetitiveBands({ policyDefinitions, tournamentRecord });
+  const scope = { policyDefinitions, tournamentRecord, drawDefinition, structure, matchUp, event };
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- falsy profileBands fall back to the policy bands too
+  const bandProfiles = profileBands || resolveCompetitiveBands(scope);
 
   const scoreComponents = getScoreComponents({ score });
   const spread = pctSpread([scoreComponents]);
@@ -86,7 +98,7 @@ export function getMatchUpCompetitiveProfile({
   if (error) return { error, info };
   if (signedDelta === undefined) return { ...realized, perspectiveSideNumber };
 
-  const bands = deltaBands ?? resolveDeltaBands({ policyDefinitions, tournamentRecord });
+  const bands = deltaBands ?? resolveDeltaBands(scope);
   // No deltaBands in policy: the delta, and no band. Never a guessed default.
   if (!bands) return { ...realized, perspectiveSideNumber, signedDelta };
 

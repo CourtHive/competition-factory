@@ -18,7 +18,7 @@ function layout(name: string, packagePath: string) {
   const deep = join(pkg, 'src', 'tests', 'testHarness');
   mkdirSync(deep, { recursive: true });
   writeFileSync(join(repo, '.release-please-manifest.json'), JSON.stringify({ [packagePath]: '1.0.0' }));
-  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'tods-competition-factory' }));
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'competition-factory' }));
   return { repo, pkg, deep };
 }
 
@@ -52,10 +52,10 @@ describe('repository and package roots', () => {
   it('throws rather than guessing when a root is missing', () => {
     const orphan = join(sandbox, 'orphan', 'src');
     mkdirSync(orphan, { recursive: true });
-    writeFileSync(join(sandbox, 'orphan', 'package.json'), JSON.stringify({ name: 'tods-competition-factory' }));
+    writeFileSync(join(sandbox, 'orphan', 'package.json'), JSON.stringify({ name: 'competition-factory' }));
     for (const find of [roots.findRoots, scriptRoots.findRoots]) {
       expect(() => find(orphan)).toThrow(/release-please-manifest/);
-      expect(() => find(sandbox)).toThrow(/tods-competition-factory/);
+      expect(() => find(sandbox)).toThrow(/named competition-factory/);
     }
   });
 });

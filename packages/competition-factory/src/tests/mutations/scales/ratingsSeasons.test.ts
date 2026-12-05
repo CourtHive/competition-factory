@@ -1,4 +1,5 @@
-import { ratingsPolicies } from '@Fixtures/policies/ratingsPolicies';
+import { ratingsPresets } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import scaleEngine from '@Engines/scaleEngine';
@@ -38,7 +39,7 @@ type SeasonFixture = {
   tier?: { system: string; value: string };
 };
 
-const WINNER_NEVER_LOSES = new Set(['POLICY_RATINGS_WORLD_RUGBY', 'POLICY_RATINGS_FIVB']);
+const WINNER_NEVER_LOSES = new Set(['TEMPLATE_RATINGS_WORLD_RUGBY', 'TEMPLATE_RATINGS_FIVB']);
 
 function replay(fixture: SeasonFixture) {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -49,7 +50,7 @@ function replay(fixture: SeasonFixture) {
   if (fixture.tier) tournamentRecord.tournamentTier = fixture.tier;
   tournamentEngine.setState(tournamentRecord);
 
-  const drawId = tournamentRecord.events[0].drawDefinitions[0].drawId;
+  const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
   const participantIds = tournamentEngine.getParticipants().participants.map(({ participantId }) => participantId);
   const idOf = Object.fromEntries(fixture.teams.map((team, index) => [team, participantIds[index]]));
   const { ratingType } = fixture;
@@ -61,7 +62,7 @@ function replay(fixture: SeasonFixture) {
     });
   }
 
-  const ratingsPolicy = { ...ratingsPolicies[fixture.policy], ...(fixture.kByTier && { kByTier: fixture.kByTier }) };
+  const ratingsPolicy = { ...ratingsPresets[fixture.policy], ...(fixture.kByTier && { kByTier: fixture.kByTier }) };
   const current: Record<string, number> = Object.fromEntries(fixture.teams.map((team) => [team, startOf(team)]));
   const winnerChanges: number[] = [];
 

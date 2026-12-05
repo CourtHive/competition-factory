@@ -1,12 +1,15 @@
-import { getTournamentRecords, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
+
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
 // constants
-import { EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT } from '@Constants/errorConditionConstants';
+import {
+  CONTRADICTORY_POSITION_ACTION,
+  EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
+} from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
 
 /**
  * `rollbackOnError` on a `setMatchUpStatus` that v1 refuses only after writing. Swapping two decided first-round
@@ -15,16 +18,14 @@ import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipe
  * time, and the call is refused with `ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT` after the result and the
  * winner's advance are written.
  *
- * v1 writes before that refusal, so the call takes the rollback snapshot and a refusal restores it (the differential,
- * which also runs v1 on the stored record, takes it too: rollbackSnapshot.test.ts). v2 meets the refusal on a copy before any write and takes no snapshot:
- * the record the engine holds afterwards is the same object.
+ * v2 meets the refusal on a copy before any write and takes no snapshot: the record the engine holds afterwards is
+ * the same object.
  */
 
 const TOURNAMENT_ID = 'rollback-outcome-pipeline';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
 
 const played = (winningSide: 1 | 2) => ({
@@ -66,12 +67,23 @@ function setUp() {
 
   expect(tournamentEngine.setMatchUpStatus(params(4, 1)).success).toEqual(true);
   expect(tournamentEngine.setMatchUpStatus(params(1, 2)).success).toEqual(true);
+  // 8.0.0 refuses this swap (aContradictorySwapIsRefused.test.ts); a record stored by an earlier release can still
+  // hold its result, so the record is given that state directly
   const swapped = tournamentEngine.swapDrawPositionAssignments({
     structureId: main.structureId,
     drawPositions: [1, 7],
     drawId: 'd',
   });
-  expect(swapped.success).toEqual(true);
+  expect(swapped.error).toEqual(CONTRADICTORY_POSITION_ACTION);
+  const stored = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const storedMain = stored.events[0].drawDefinitions[0].structures.find(
+    (structure: any) => structure.structureId === main.structureId,
+  );
+  const [one, seven] = [1, 7].map((drawPosition) =>
+    storedMain.positionAssignments.find((assignment: any) => assignment.drawPosition === drawPosition),
+  );
+  [one.participantId, seven.participantId] = [seven.participantId, one.participantId];
+  tournamentEngine.setState(stored);
   // the refused call: reversing the first-round result at round position 4
   return params(4, 2);
 }
@@ -79,29 +91,7 @@ function setUp() {
 const recordNow = () => structuredClone(tournamentEngine.getTournament().tournamentRecord);
 const held = () => getTournamentRecords()[TOURNAMENT_ID];
 
-it('under v1, a refusal with rollbackOnError restores the record from a snapshot', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
-  const refused = setUp();
-  const before = recordNow();
-  const record = held();
-
-  const direct: any = tournamentEngine.setMatchUpStatus({ ...refused, rollbackOnError: true });
-
-  expect(direct.error?.code).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT.code);
-  expect(direct.rolledBack).toEqual(true);
-  expect(direct.committed).toBeUndefined();
-  expect(held()).not.toBe(record);
-  expect(recordNow()).toEqual(before);
-
-  // the same call as a one-directive queue
-  const queued: any = tournamentEngine.executionQueue([{ method: 'setMatchUpStatus', params: refused }], true);
-  expect(queued.error?.code).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT.code);
-  expect(queued.rolledBack).toEqual(true);
-  expect(recordNow()).toEqual(before);
-});
-
 it('under v2, the same refusal takes no snapshot and leaves the record as it was', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V2);
   const refused = setUp();
   const before = recordNow();
   const record = held();

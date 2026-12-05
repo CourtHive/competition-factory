@@ -1,20 +1,30 @@
+import { tieFormatConstants } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { namedTieFormat } from '@Tests/testHarness/namedTieFormat';
 import { tournamentEngine } from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // Constants
-import { USTA_GOLD_TEAM_CHALLENGE } from '@Constants/tieFormatConstants';
 import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { isNumeric } from '@Tools/math';
+
+const { USTA_GOLD_TEAM_CHALLENGE } = tieFormatConstants;
 
 it('can aggregate team scores across SINGLES/DOUBLES events', () => {
   const drawSize = 8;
   mocksEngine.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 }, // required to force generation of tieFormat-specific participants
     drawProfiles: [
-      { generate: false, addEvent: false, eventType: TEAM_EVENT, drawSize, tieFormatName: USTA_GOLD_TEAM_CHALLENGE },
+      {
+        generate: false,
+        addEvent: false,
+        eventType: TEAM_EVENT,
+        drawSize,
+        tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE),
+      },
     ],
     setState: true,
   });
@@ -24,14 +34,14 @@ it('can aggregate team scores across SINGLES/DOUBLES events', () => {
 
   const entryStatus = DIRECT_ACCEPTANCE;
   const result = tournamentEngine.generateEventsFromTieFormat({
-    tieFormatName: USTA_GOLD_TEAM_CHALLENGE,
+    tieFormat: namedTieFormat(USTA_GOLD_TEAM_CHALLENGE),
     addEntriesFromTeams: true,
-    addEvents: true,
     entryStatus,
   });
+  expect(tournamentEngine.addGeneratedEvents({ events: defined(result.events, 'events') }).success).toBe(true);
   expect(result.success).toBe(true);
 
-  for (const event of result.events) {
+  for (const event of defined(result.events, 'events')) {
     const { eventId, eventType } = event;
     if (eventType === SINGLES_EVENT) {
       const result = tournamentEngine.generateDrawDefinition({
@@ -74,13 +84,13 @@ it.each([
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 4 }],
   });
-  const event = tournamentRecord.events[0];
+  const event = defined(tournamentRecord.events, 'events')[0];
   delete event.matchUpFormat;
-  for (const drawDefinition of event.drawDefinitions) {
+  for (const drawDefinition of defined(event.drawDefinitions, 'drawDefinitions')) {
     delete drawDefinition.matchUpFormat;
-    for (const structure of drawDefinition.structures) {
+    for (const structure of defined(drawDefinition.structures, 'structures')) {
       delete structure.matchUpFormat;
-      for (const matchUp of structure.matchUps) {
+      for (const matchUp of defined(matchUpsOf(structure), 'matchUps')) {
         if (matchUpFormat) matchUp.matchUpFormat = matchUpFormat;
         else delete matchUp.matchUpFormat;
       }

@@ -1,13 +1,14 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Constants/outcomePipelineConstants';
+
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -28,8 +29,6 @@ const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 const seat = (m: any, sideNumber: number) => m.sides.find((side: any) => side.sideNumber === sideNumber);
 
-afterEach(() => setOutcomePipeline());
-
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: find(k).matchUpId,
@@ -41,7 +40,6 @@ function score(k: string, outcome: any) {
 }
 
 it('a participant who won a DEFAULTED arrives with the origin recorded and nothing decided', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = {
     drawType: DOUBLE_ELIMINATION,

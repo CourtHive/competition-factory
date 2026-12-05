@@ -4,8 +4,9 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
+import { Event, Extension, Organisation, Participant, TimeItem, Tournament } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 
 type CopyTournamentRecordArgs = {
   tournamentRecord: Tournament;
@@ -17,7 +18,7 @@ type CopyTournamentRecordArgs = {
   endDate?: string;
 };
 
-export function copyTournamentRecord(params: CopyTournamentRecordArgs) {
+export function copyTournamentRecord(params: CopyTournamentRecordArgs): ResultType & { tournamentRecord?: Tournament } {
   const paramsCheck = checkRequiredParameters(params, [
     { tournamentRecord: true, startDate: true, endDate: false, tournamentName: true },
   ]);
@@ -30,9 +31,11 @@ export function copyTournamentRecord(params: CopyTournamentRecordArgs) {
   const tournamentDays = tournamentDayMilliseconds / dayMilliseconds;
   const newEndDate = params.endDate || addDays(params.startDate, tournamentDays);
 
-  const filteredTimeItems = (timeItems) => timeItems?.filter(({ itemType }) => params.itemTypeList?.includes(itemType));
-  const filteredExtensions = (extensions) => extensions?.filter(({ name }) => params.extensionList?.includes(name));
-  const copyParticipant = (participant) => {
+  const filteredTimeItems = (timeItems?: TimeItem[]) =>
+    timeItems?.filter(({ itemType }) => params.itemTypeList?.includes(itemType as string));
+  const filteredExtensions = (extensions?: Extension[]) =>
+    extensions?.filter(({ name }) => params.extensionList?.includes(name as string));
+  const copyParticipant = (participant: Participant) => {
     const { timeItems, extensions, ...rest } = participant;
     return makeDeepCopy(
       { ...rest, timeItems: filteredTimeItems(timeItems), extensions: filteredExtensions(extensions) },
@@ -41,7 +44,7 @@ export function copyTournamentRecord(params: CopyTournamentRecordArgs) {
     );
   };
 
-  const copyEvent = (event) => {
+  const copyEvent = (event: Event): Event => {
     const { drawDefinitions, timeItems, extensions, startDate, endDate, ...rest } = event;
     return makeDeepCopy(
       {
@@ -56,9 +59,11 @@ export function copyTournamentRecord(params: CopyTournamentRecordArgs) {
     );
   };
 
-  const tournamentRecord = {
+  const tournamentRecord: Tournament = {
     participants: params.copyParticipants ? (params.tournamentRecord.participants?.map(copyParticipant) ?? []) : [],
-    parentOrganisation: makeDeepCopy({ ...params.tournamentRecord.parentOrganisation }, false, true),
+    ...(params.tournamentRecord.parentOrganisation
+      ? { parentOrganisation: makeDeepCopy(params.tournamentRecord.parentOrganisation, false, true) as Organisation }
+      : {}),
     venues: makeDeepCopy(params.tournamentRecord.venues ?? [], false, true),
     // transit between the venues copied travels with them (scheduling-pipeline.md § 3.4)
     ...(params.tournamentRecord.scheduling?.venueTransits?.length

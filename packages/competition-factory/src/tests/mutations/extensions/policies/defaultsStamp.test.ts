@@ -8,10 +8,10 @@ import { defaultsDriftAgainst, getDefaultsDrift } from '@Query/tournaments/getDe
 import { getFactoryStamp } from '@Query/tournaments/getFactoryStamp';
 import { sanctioningEngine } from '@Assemblies/engines/sanctioning';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
 import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import * as factory from '../../../../index';
 import { createHash } from 'crypto';
@@ -74,7 +74,7 @@ describe('creation stamps the defaults', () => {
 
   it('the record stores the one string, never the per-type hashes', () => {
     const tournamentRecord = createTournamentRecord({ tournamentName: 'One string' });
-    expect(Object.keys(tournamentRecord.factory).sort()).toEqual([
+    expect(Object.keys(defined(tournamentRecord.factory)).sort()).toEqual([
       'createdVersion',
       'defaultsHash',
       'timeStamp',
@@ -123,14 +123,10 @@ describe('creation stamps the defaults', () => {
     });
   });
 
-  legacyMode('a legacy-mode record', () => {
-    it('carries the stamp in its factory extension', () => {
-      const tournamentRecord = createTournamentRecord({ tournamentName: 'Legacy' });
-      expect(tournamentRecord.factory).toBeUndefined();
-      const extension = tournamentRecord.extensions.find(({ name }) => name === 'factory');
-      expect(extension.value).toMatchObject({ defaultsHash });
-      expect(getDefaultsDrift({ tournamentRecord })).toMatchObject({ success: true, defaultsDrift: [] });
-    });
+  it('reads the defaults hash from a stored factory extension', () => {
+    const tournamentRecord = { tournamentId: 'old', extensions: [{ name: 'factory', value: { defaultsHash } }] };
+    expect(stampOf(tournamentRecord)).toMatchObject({ defaultsHash });
+    expect(getDefaultsDrift({ tournamentRecord })).toMatchObject({ success: true, defaultsDrift: [] });
   });
 });
 

@@ -1,7 +1,9 @@
-import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
@@ -12,9 +14,8 @@ import { setClock } from '@Tools/clock';
 import { expect } from 'vitest';
 
 // constants and types
-import type { DrawDefinition, Tournament, Structure, Event, Side } from '@Types/tournamentTypes';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
-import { DOMINANT_DUO, USTA_COLLEGE } from '@Constants/tieFormatConstants';
+import type { DrawDefinition, Tournament, Structure, Event, Side, MatchUpStatusUnion } from '@Types/tournamentTypes';
+
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -50,11 +51,8 @@ import {
   MODIFY_POSITION_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO, USTA_COLLEGE } = tieFormatConstants;
 
 export const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 
@@ -69,7 +67,7 @@ export const walkover = (winningSide: 1 | 2) =>
   generateOutcomeFromScoreString({ matchUpStatus: WALKOVER, winningSide }).outcome;
 
 export const exited = (matchUpStatus: string, winningSide: 1 | 2) =>
-  generateOutcomeFromScoreString({ matchUpStatus, winningSide }).outcome;
+  generateOutcomeFromScoreString({ matchUpStatus: matchUpStatus as MatchUpStatusUnion, winningSide }).outcome;
 
 export const retired = (winningSide: 1 | 2) =>
   generateOutcomeFromScoreString({ scoreString: '6-1 2-0', matchUpStatus: RETIRED, winningSide }).outcome;
@@ -520,11 +518,13 @@ export const SOUTH_FINAL_CARRY: Step[] = [
   { target: R1(3, 'East'), outcome: exited(DEFAULTED, 1), params: CARRIED },
 ];
 
+const CARRIED_OUTCOMES: [string, Record<string, unknown>][] = [
+  ['given a winner', won(1)],
+  ['cleared', cleared],
+];
+
 export const CARRIED_BESIDE_BYE: [string, Scenario][] = [
-  ...[
-    ['given a winner', won(1)],
-    ['cleared', cleared],
-  ].flatMap(([label, outcome]): [string, Scenario][] => [
+  ...CARRIED_OUTCOMES.flatMap(([label, outcome]): [string, Scenario][] => [
     [
       `${COMPASS} 8 (seed 20318646): East 1/1 a double walkover, a default carried into South's final beside its BYE, ${label}`,
       {
@@ -3960,7 +3960,7 @@ export const SCENARIOS: [string, Scenario][] = [
     },
   ],
   [
-    'AD_HOC: two results in a one-round structure, each re-tallying it (assignments rebuilt from its matchUps)',
+    'AD_HOC: two results in a one-round structure, each re-tallying its roster',
     {
       drawProfile: { drawSize: 8, drawType: AD_HOC, roundsCount: 1, automated: true },
       steps: [
@@ -4784,7 +4784,7 @@ export const SCENARIOS: [string, Scenario][] = [
     'SINGLE_ELIMINATION (S6): a cleared walkover takes its winner back out of round 2, and its codes with it',
     {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
-      setup: [{ target: R1(1), outcome: { ...walkover(1), matchUpStatusCodes: ['W1'] } }],
+      setup: [{ target: R1(1), outcome: { ...walkover(1), sideStatusCodes: { 2: 'W1' } } }],
       steps: [{ target: R1(1), outcome: cleared }],
     },
   ],
@@ -5746,7 +5746,6 @@ export function findTarget(target: Target): string {
 
 /** the steps from a fresh record, every topic subscribed and the clock fixed */
 export function play(
-  mode: OutcomePipelineMode,
   { drawProfile, steps, setup = [], policyDefinitions, nonRandom = 1, randomSeed }: Scenario,
   { realClock, prepared }: { realClock?: boolean; prepared?: Tournament } = {},
 ) {
@@ -5754,7 +5753,7 @@ export function play(
   const previousRandom = randomSeed === undefined ? undefined : Math.random;
   try {
     if (randomSeed !== undefined) Math.random = createSeededRandom(randomSeed);
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
     setClock(realClock ? undefined : '2026-10-25T00:00:00.000Z');
     setSubscriptions({ subscriptions: {} });
     mocksEngine.generateTournamentRecord({
@@ -5788,7 +5787,7 @@ export function play(
     // the targets are found before the pipeline is set, so finding them is not part of what is compared
     const matchUpIds = steps.map(({ target }) => findTarget(target));
     const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
-    setOutcomePipeline(mode);
+
     v1Writes.count = 0;
     const results = steps.map(({ outcome, params }, i) => {
       if (!realClock) setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
@@ -5817,11 +5816,6 @@ export function consolationRecord(record: string) {
   expect(structures).toHaveLength(1);
   return structures;
 }
-
-export const materialModes = (scenarios: [string, Scenario][]) =>
-  scenarios.flatMap(([label, scenario]) =>
-    ([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const).map((mode) => [`${label}/${mode}`, scenario, mode] as const),
-  );
 
 /**
  * C16: THE LOSER BESIDE AN OPPONENT BYE GOES ON THROUGH THE CHAIN TO THE PASSAGE'S LANDING (census w2 9100153,
@@ -6025,7 +6019,7 @@ export const PLAIN_BYE_ARRIVALS: [string, Scenario][] = PLAIN_BYE_RECIPES.flatMa
                   drawType,
                   drawSize,
                   participantsCount,
-                  ...(team ? { eventType: 'TEAM', tieFormatName: 'USTA_COLLEGE' } : {}),
+                  ...(team ? { eventType: 'TEAM', tieFormat: resolveTieFormat('USTA_COLLEGE') } : {}),
                 },
                 ...(policyOff ? { policyDefinitions: POLICY_OFF } : {}),
                 steps: [
@@ -6124,7 +6118,13 @@ export const HELD_BYE_TEAMS = HELD_BYE_RECIPES.filter(
   ([1, 2] as const).flatMap((side) =>
     ['correct', 'undecide', 'clear control'].map((action) => ({
       label: `C21 TEAM ${drawType} ${participantsCount}/${drawSize} R${roundNumber}/${roundPosition} side ${side}: ${action}`,
-      drawProfile: { drawType, drawSize, participantsCount, eventType: 'TEAM', tieFormatName: 'USTA_COLLEGE' },
+      drawProfile: {
+        drawType,
+        drawSize,
+        participantsCount,
+        eventType: 'TEAM',
+        tieFormat: resolveTieFormat('USTA_COLLEGE'),
+      },
       target: { structureName: [COMPASS, OLYMPIC].includes(drawType) ? 'East' : 'Main', roundNumber, roundPosition },
       side,
       action,
@@ -6212,9 +6212,9 @@ export function prepareUnreachedWinner(
     drawType,
     drawSize,
     participantsCount,
-    ...(team ? { eventType: 'TEAM', tieFormatName: 'USTA_COLLEGE' } : {}),
+    ...(team ? { eventType: 'TEAM', tieFormat: resolveTieFormat('USTA_COLLEGE') } : {}),
   };
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -6224,9 +6224,9 @@ export function prepareUnreachedWinner(
   });
   if (policyDefinitions) tournamentEngine.attachPolicies({ policyDefinitions });
   if (team)
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   expect(
     tournamentEngine.setMatchUpStatus({
       drawId: 'd',
@@ -6238,13 +6238,10 @@ export function prepareUnreachedWinner(
 }
 
 export function compareUndirectedWinner(scenario: Scenario, owned: boolean, prepared?: Tournament) {
-  const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
-  const before = getDifferentialTally()['shadow:applied']?.compared ?? 0;
-  const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, { prepared });
-  expect((getDifferentialTally()['shadow:applied']?.compared ?? 0) - before).toEqual(Number(owned));
-  const v2 = play(OUTCOME_PIPELINE_V2, scenario, { prepared });
+  const v1 = play(scenario, { prepared });
+  const v2 = play(scenario, { prepared });
   expect(v2.v1Writes === 0).toEqual(owned);
-  for (const actual of [compared, v2]) {
+  for (const actual of [v2]) {
     expect(actual.results).toEqual(v1.results);
     expect(actual.record).toEqual(v1.record);
     expect(actual.notices).toEqual(v1.notices);
@@ -6386,7 +6383,7 @@ export const TEAM_AWARD_NOTICE_CASES: TeamAwardNoticeCase[] = [
           drawSize,
           participantsCount,
           eventType: 'TEAM',
-          tieFormatName: DOMINANT_DUO,
+          tieFormat: resolveTieFormat(DOMINANT_DUO),
         },
         nonRandom,
         setup,
@@ -6404,7 +6401,7 @@ export const TEAM_AWARD_NOTICE_CASES: TeamAwardNoticeCase[] = [
       drawSize,
       participantsCount,
       eventType: 'TEAM',
-      tieFormatName: DOMINANT_DUO,
+      tieFormat: resolveTieFormat(DOMINANT_DUO),
     },
     nonRandom,
     setup,
@@ -6423,7 +6420,13 @@ export const TEAM_AWARD_NOTICE_CASES: TeamAwardNoticeCase[] = [
     ].flatMap(([drawSize, participantsCount]) =>
       [false, true].map((lineUps) => ({
         label: `C24N initial seat ${drawType} ${participantsCount}/${drawSize}, lineups ${lineUps}`,
-        drawProfile: { drawType, drawSize, participantsCount, eventType: 'TEAM', tieFormatName: USTA_COLLEGE },
+        drawProfile: {
+          drawType,
+          drawSize,
+          participantsCount,
+          eventType: 'TEAM',
+          tieFormat: resolveTieFormat(USTA_COLLEGE),
+        },
         nonRandom: 1,
         setup: [],
         lineUps,
@@ -6444,7 +6447,7 @@ export const TEAM_AWARD_NOTICE_CASES: TeamAwardNoticeCase[] = [
               drawSize,
               participantsCount: drawSize,
               eventType: 'TEAM',
-              tieFormatName: DOMINANT_DUO,
+              tieFormat: resolveTieFormat(DOMINANT_DUO),
             },
             nonRandom: 1,
             setup: [
@@ -6462,7 +6465,6 @@ export const TEAM_AWARD_NOTICE_CASES: TeamAwardNoticeCase[] = [
 ];
 
 export function prepareTeamAwardNotice(recipe: TeamAwardNoticeCase) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -6471,9 +6473,9 @@ export function prepareTeamAwardNotice(recipe: TeamAwardNoticeCase) {
     setState: true,
   });
   if (recipe.lineUps)
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   for (const step of recipe.setup)
     expect(
       tournamentEngine.setMatchUpStatus({
@@ -6685,21 +6687,24 @@ export function prepareHeldCarryCorrection(
   correction: HeldCarryCorrection,
   policyOff: boolean,
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
     drawProfiles: [
-      { ...profile, drawId: 'd', ...(profile.eventType === 'TEAM' ? { tieFormatName: USTA_COLLEGE } : {}) },
+      {
+        ...profile,
+        drawId: 'd',
+        ...(profile.eventType === 'TEAM' ? { tieFormat: resolveTieFormat(USTA_COLLEGE) } : {}),
+      },
     ],
     nonRandom: 1,
     setState: true,
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (profile.eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const matches = () =>
     (tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps ?? []).filter(
       (matchUp: HydratedMatchUp) =>
@@ -6803,7 +6808,6 @@ export const ASSIGNMENT_VIEW_CASES = ASSIGNMENT_VIEW_DRAWS.flatMap((drawType) =>
 );
 
 export function assignmentViewFixture(drawType: string, eventType: string, policyOff: boolean) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const drawProfile = {
@@ -6811,7 +6815,7 @@ export function assignmentViewFixture(drawType: string, eventType: string, polic
     eventType,
     drawSize: 16,
     participantsCount: 11,
-    ...(eventType === 'TEAM' ? { tieFormatName: USTA_COLLEGE } : {}),
+    ...(eventType === 'TEAM' ? { tieFormat: resolveTieFormat(USTA_COLLEGE) } : {}),
   };
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -6820,9 +6824,9 @@ export function assignmentViewFixture(drawType: string, eventType: string, polic
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const seen = new Set<string>();
   const sources = tournamentEngine
     .allDrawMatchUps({ drawId: 'd', inContext: true })
@@ -6873,7 +6877,6 @@ export function prepareNamedByeAdvance(
   carrierStatus: string,
   carrierWinningSide: 1 | 2,
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const drawProfile = {
@@ -6881,7 +6884,7 @@ export function prepareNamedByeAdvance(
     drawSize: 8,
     participantsCount,
     eventType,
-    ...(eventType === 'TEAM' ? { tieFormatName: USTA_COLLEGE } : {}),
+    ...(eventType === 'TEAM' ? { tieFormat: resolveTieFormat(USTA_COLLEGE) } : {}),
   };
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -6890,9 +6893,9 @@ export function prepareNamedByeAdvance(
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const ready = () =>
     tournamentEngine
       .allDrawMatchUps({ drawId: 'd', inContext: true })
@@ -7031,7 +7034,6 @@ function directionMatchUps() {
 }
 
 export function prepareC26Seat(recipe: C26SeatRecipe) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const { drawType, eventType, size, policyOff, sourceIndex, carrierStatus, carrierSide } = recipe;
@@ -7040,7 +7042,7 @@ export function prepareC26Seat(recipe: C26SeatRecipe) {
     eventType,
     drawSize: size,
     participantsCount: size,
-    ...(eventType === 'TEAM' ? { tieFormatName: USTA_COLLEGE } : {}),
+    ...(eventType === 'TEAM' ? { tieFormat: resolveTieFormat(USTA_COLLEGE) } : {}),
   };
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -7049,9 +7051,9 @@ export function prepareC26Seat(recipe: C26SeatRecipe) {
   });
   if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+      true,
+    );
   const all = directionMatchUps;
   const ready = all().filter(
     (m: HydratedMatchUp) =>
@@ -7265,7 +7267,6 @@ export const C26_REPLAY_CASES = ['SINGLES', 'DOUBLES', 'TEAM'].flatMap((eventTyp
 );
 
 export function prepareC26EarlierBye(eventType: string, carrierStatus: string, reverse: boolean) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   const drawProfile = {
@@ -7273,7 +7274,7 @@ export function prepareC26EarlierBye(eventType: string, carrierStatus: string, r
     drawSize: 8,
     participantsCount: 5,
     eventType,
-    ...(eventType === 'TEAM' ? { tieFormatName: USTA_COLLEGE } : {}),
+    ...(eventType === 'TEAM' ? { tieFormat: resolveTieFormat(USTA_COLLEGE) } : {}),
   };
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -7281,9 +7282,9 @@ export function prepareC26EarlierBye(eventType: string, carrierStatus: string, r
     setState: true,
   });
   if (eventType === 'TEAM')
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', useDefaultEventRanking: true, attach: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   const originId = findTarget(R1(eventType === 'SINGLES' ? 3 : 2, 'Main'));
   expect(
     tournamentEngine.setMatchUpStatus({

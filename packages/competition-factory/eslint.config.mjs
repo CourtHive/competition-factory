@@ -198,13 +198,10 @@ export default [
      * - src/server/**     — not reachable from src/index.ts and not part of the published bundle
      * - examples/asyncEngine/asyncGlobalState.ts — the server-side state provider: its console
      *                       IS the server's log sink, as globalState.ts is the default one
-     * - catalogueNameWarnings.ts — a deprecation warning, once per process per input: process.emitWarning under
-     *                       Node, the console only where there is no process
      */
     files: [
       'src/functions/global/globalLog.ts',
       'src/global/state/globalState.ts',
-      'src/tools/catalogueNameWarnings.ts',
       'src/examples/asyncEngine/asyncGlobalState.ts',
       'src/scoring/replay/mcpValidator.ts',
       'src/scoring/replay/pbpValidator.ts',
@@ -214,6 +211,21 @@ export default [
     ],
     rules: {
       'no-console': 'off',
+    },
+  },
+  {
+    // The parser overloads distinguish numeric tiebreak positions from string modifiers.
+    files: ['src/helpers/matchUpFormatCode/parse.ts'],
+    rules: {
+      'no-redeclare': 'off',
+      '@typescript-eslint/no-redeclare': 'error',
+    },
+  },
+  {
+    files: ['src/query/footprint/getMutationFootprint.ts'],
+    rules: {
+      'no-redeclare': 'off',
+      '@typescript-eslint/no-redeclare': 'error',
     },
   },
   {

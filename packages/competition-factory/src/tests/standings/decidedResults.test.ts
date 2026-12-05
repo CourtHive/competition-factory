@@ -1,19 +1,21 @@
 import { getParticipantResults } from '@Query/matchUps/roundRobinTally/getParticipantResults';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { validateTallyPolicy } from '@Validators/validateTallyPolicy';
 import { validateScore } from '@Scoring/analysis/validateScore';
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants and types
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
+
 import { INVALID_SCORE, UNDECIDED_LEVEL_RESULT } from '@Constants/errorConditionConstants';
 import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
-import { INTENNSE_2026 } from '@Constants/tieFormatConstants';
+
 import { TEAM_EVENT } from '@Constants/eventConstants';
+
+const { INTENNSE_2026 } = tieFormatConstants;
 
 /*
  * Standings phase 2 § 1.1, slice 2. A level result where a winner must advance is decided outside the
@@ -22,8 +24,6 @@ import { TEAM_EVENT } from '@Constants/eventConstants';
  * specific error, and no status is added for a result awaiting a decision. Elimination accepts a format that can end
  * level ("allow, decider required"), and a standings rule may condition on how a result was decided.
  */
-
-afterEach(() => setOutcomePipeline());
 
 const SOCCER = 'HAL2A-S:T45';
 const halves = (...goals: [number, number][]) =>
@@ -52,121 +52,112 @@ function score(drawId: string, matchUpId: string, outcome: Record<string, unknow
   return { result, matchUp };
 }
 
-describe.each<OutcomePipelineMode>([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL])(
-  'decided results, pipeline %s',
-  (pipeline) => {
-    it('elimination refuses a level result with no decision, with its own error', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpId } = eliminationFirstMatchUp();
-      const { result, matchUp } = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets: LEVEL } });
-      expect(result.error).toEqual(UNDECIDED_LEVEL_RESULT);
-      expect(matchUp.matchUpStatus).toEqual(TO_BE_PLAYED);
-      expect(matchUp.score?.sets ?? []).toEqual([]);
+describe('decided results', () => {
+  it('elimination refuses a level result with no decision, with its own error', () => {
+    const { drawId, matchUpId } = eliminationFirstMatchUp();
+    const { result, matchUp } = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets: LEVEL } });
+    expect(result.error).toEqual(UNDECIDED_LEVEL_RESULT);
+    expect(matchUp.matchUpStatus).toEqual(TO_BE_PLAYED);
+    expect(matchUp.score?.sets ?? []).toEqual([]);
+  });
+
+  it('a shootout decides a level knockout tie: the score is kept and the winner advances', () => {
+    const { drawId, matchUpId } = eliminationFirstMatchUp();
+    const { result, matchUp } = score(drawId, matchUpId, {
+      matchUpStatus: COMPLETED,
+      score: decided(SHOOTOUT),
+      winningSide: 1,
+    });
+    expect(result.success).toEqual(true);
+    expect(matchUp.matchUpStatus).toEqual(COMPLETED);
+    expect(matchUp.winningSide).toEqual(1);
+    expect(matchUp.score.sets.map((set) => [set.side1Score, set.side2Score])).toEqual([
+      [1, 0],
+      [0, 1],
+    ]);
+    expect(matchUp.score.overtime).toEqual({
+      phase: 'REGULATION',
+      periodNumber: 2,
+      aggregateScore: [1, 1],
+      decidedIn: 'EXTERNAL',
+      decidedBy: SHOOTOUT,
+      scoreString: '1-1 (Shootout: 4-3)',
     });
 
-    it('a shootout decides a level knockout tie: the score is kept and the winner advances', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpId } = eliminationFirstMatchUp();
-      const { result, matchUp } = score(drawId, matchUpId, {
+    const winnerId = matchUp.sides.find((side) => side.sideNumber === 1).participantId;
+    const final = tournamentEngine
+      .allDrawMatchUps({ drawId, inContext: true, matchUpFilters: { roundNumbers: [2] } })
+      .matchUps[0].sides.map((side) => side.participantId);
+    expect(final).toContain(winnerId);
+  });
+
+  it.each([
+    { method: 'COMPETITION_RULE', rule: 'higher placed advances' },
+    { method: 'LOTS' },
+    { method: 'OFFICIAL_DECISION', note: 'decided by the referee' },
+  ])('$method decides a level result', (decidedBy) => {
+    const { drawId, matchUpId } = eliminationFirstMatchUp();
+    const { result, matchUp } = score(drawId, matchUpId, {
+      matchUpStatus: COMPLETED,
+      score: decided(decidedBy),
+      winningSide: 2,
+    });
+    expect(result.success).toEqual(true);
+    expect(matchUp.winningSide).toEqual(2);
+    expect(matchUp.score.overtime.decidedBy).toEqual(decidedBy);
+  });
+
+  it('a level count of timed sets and a level aggregate of exactly two are decided the same way', () => {
+    for (const [matchUpFormat, sets] of [
+      ['SET3-S:T10', [...halves([2, 1], [1, 2], [1, 1])]],
+      ['SET2XA-S:T10', halves([3, 1], [0, 2])],
+      ['SET2X-S:6/TB7', halves([6, 3], [3, 6]).map((set, index) => ({ ...set, winningSide: index + 1 }))],
+    ] as const) {
+      const { drawId, matchUpId } = eliminationFirstMatchUp(matchUpFormat);
+      const level = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets } });
+      expect(level.result.error).toEqual(UNDECIDED_LEVEL_RESULT);
+      const { result } = score(drawId, matchUpId, {
         matchUpStatus: COMPLETED,
-        score: decided(SHOOTOUT),
+        score: decided({ method: 'LOTS' }, [...sets]),
         winningSide: 1,
       });
       expect(result.success).toEqual(true);
-      expect(matchUp.matchUpStatus).toEqual(COMPLETED);
-      expect(matchUp.winningSide).toEqual(1);
-      expect(matchUp.score.sets.map((set) => [set.side1Score, set.side2Score])).toEqual([
-        [1, 0],
-        [0, 1],
-      ]);
-      expect(matchUp.score.overtime).toEqual({
-        phase: 'REGULATION',
-        periodNumber: 2,
-        aggregateScore: [1, 1],
-        decidedIn: 'EXTERNAL',
-        decidedBy: SHOOTOUT,
-        scoreString: '1-1 (Shootout: 4-3)',
-      });
+    }
+  });
 
-      const winnerId = matchUp.sides.find((side) => side.sideNumber === 1).participantId;
-      const final = tournamentEngine
-        .allDrawMatchUps({ drawId, inContext: true, matchUpFilters: { roundNumbers: [2] } })
-        .matchUps[0].sides.map((side) => side.participantId);
-      expect(final).toContain(winnerId);
-    });
+  it('a format that cannot end level keeps its own refusal', () => {
+    const { drawId, matchUpId } = eliminationFirstMatchUp('SET3-S:6/TB7');
+    const sets = [
+      { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
+      { setNumber: 2, side1Score: 3, side2Score: 6, winningSide: 2 },
+    ];
+    const { result } = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets } });
+    expect(result.error).toEqual(INVALID_SCORE);
+    expect(result.info).toEqual('completed elimination results require a winningSide');
+  });
 
-    it.each([
-      { method: 'COMPETITION_RULE', rule: 'higher placed advances' },
-      { method: 'LOTS' },
-      { method: 'OFFICIAL_DECISION', note: 'decided by the referee' },
-    ])('$method decides a level result', (decidedBy) => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpId } = eliminationFirstMatchUp();
-      const { result, matchUp } = score(drawId, matchUpId, {
-        matchUpStatus: COMPLETED,
-        score: decided(decidedBy),
-        winningSide: 2,
-      });
-      expect(result.success).toEqual(true);
-      expect(matchUp.winningSide).toEqual(2);
-      expect(matchUp.score.overtime.decidedBy).toEqual(decidedBy);
+  it('a round robin counts a decided result as the winner’s win, not a draw', () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4, drawType: ROUND_ROBIN, matchUpFormat: SOCCER }],
+      setState: true,
     });
-
-    it('a level count of timed sets and a level aggregate of exactly two are decided the same way', () => {
-      setOutcomePipeline(pipeline);
-      for (const [matchUpFormat, sets] of [
-        ['SET3-S:T10', [...halves([2, 1], [1, 2], [1, 1])]],
-        ['SET2XA-S:T10', halves([3, 1], [0, 2])],
-        ['SET2X-S:6/TB7', halves([6, 3], [3, 6]).map((set, index) => ({ ...set, winningSide: index + 1 }))],
-      ] as const) {
-        const { drawId, matchUpId } = eliminationFirstMatchUp(matchUpFormat);
-        const level = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets } });
-        expect(level.result.error).toEqual(UNDECIDED_LEVEL_RESULT);
-        const { result } = score(drawId, matchUpId, {
-          matchUpStatus: COMPLETED,
-          score: decided({ method: 'LOTS' }, [...sets]),
-          winningSide: 1,
-        });
-        expect(result.success).toEqual(true);
-      }
+    const [{ matchUpId }] = tournamentEngine.allDrawMatchUps({ drawId }).matchUps;
+    const { result, matchUp } = score(drawId, matchUpId, {
+      matchUpStatus: COMPLETED,
+      score: decided(SHOOTOUT),
+      winningSide: 1,
     });
-
-    it('a format that cannot end level keeps its own refusal', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpId } = eliminationFirstMatchUp('SET3-S:6/TB7');
-      const sets = [
-        { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
-        { setNumber: 2, side1Score: 3, side2Score: 6, winningSide: 2 },
-      ];
-      const { result } = score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets } });
-      expect(result.error).toEqual(INVALID_SCORE);
-      expect(result.info).toEqual('completed elimination results require a winningSide');
-    });
-
-    it('a round robin counts a decided result as the winner’s win, not a draw', () => {
-      setOutcomePipeline(pipeline);
-      const {
-        drawIds: [drawId],
-      } = mocksEngine.generateTournamentRecord({
-        drawProfiles: [{ drawSize: 4, drawType: ROUND_ROBIN, matchUpFormat: SOCCER }],
-        setState: true,
-      });
-      const [{ matchUpId }] = tournamentEngine.allDrawMatchUps({ drawId }).matchUps;
-      const { result, matchUp } = score(drawId, matchUpId, {
-        matchUpStatus: COMPLETED,
-        score: decided(SHOOTOUT),
-        winningSide: 1,
-      });
-      expect(result.success).toEqual(true);
-      const tally: any = getParticipantResults({ matchUps: [matchUp] });
-      const [winner, loser] = [1, 2].map(
-        (sideNumber) => matchUp.sides.find((side) => side.sideNumber === sideNumber).participantId,
-      );
-      expect(tally.participantResults[winner]).toMatchObject({ matchUpsWon: 1, matchUpsDrawn: 0, gamesWon: 1 });
-      expect(tally.participantResults[loser]).toMatchObject({ matchUpsLost: 1, matchUpsDrawn: 0, gamesWon: 1 });
-    });
-  },
-);
+    expect(result.success).toEqual(true);
+    const tally: any = getParticipantResults({ matchUps: [matchUp] });
+    const [winner, loser] = [1, 2].map(
+      (sideNumber) => matchUp.sides.find((side) => side.sideNumber === sideNumber).participantId,
+    );
+    expect(tally.participantResults[winner]).toMatchObject({ matchUpsWon: 1, matchUpsDrawn: 0, gamesWon: 1 });
+    expect(tally.participantResults[loser]).toMatchObject({ matchUpsLost: 1, matchUpsDrawn: 0, gamesWon: 1 });
+  });
+});
 
 describe('the decided record is refused when it does not describe a decision', () => {
   it.each([
@@ -247,7 +238,12 @@ describe('TEAM: a dual is decided by its tieFormat', () => {
       drawIds: [drawId],
     } = mocksEngine.generateTournamentRecord({
       drawProfiles: [
-        { drawSize: 4, eventType: TEAM_EVENT, drawType: SINGLE_ELIMINATION, tieFormatName: INTENNSE_2026 },
+        {
+          drawSize: 4,
+          eventType: TEAM_EVENT,
+          drawType: SINGLE_ELIMINATION,
+          tieFormat: resolveTieFormat(INTENNSE_2026),
+        },
       ],
       setState: true,
     });

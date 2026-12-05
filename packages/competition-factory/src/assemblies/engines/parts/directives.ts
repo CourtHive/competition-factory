@@ -1,5 +1,5 @@
 import { checkLoadedFootprint } from '@Assemblies/engines/parts/loadedFootprintGuard';
-import { ownMethod } from '@Tools/ownMethod';
+import { ownRegisteredMethod } from '@Tools/ownMethod';
 import { getTournamentId, getTournamentRecords } from '@Global/state/globalState';
 import { logMethodNotFound } from '@Assemblies/engines/parts/logMethodNotFound';
 import { seedCall } from '@Assemblies/engines/parts/seedRandomParam';
@@ -7,7 +7,8 @@ import { isObject } from '@Tools/objects';
 
 // constants and types
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { Directives, ResultType } from '@Types/factoryTypes';
+import { ResultType } from '@Types/factoryTypes';
+import type { Directive } from '@Assemblies/engines/types/engineTypes';
 
 type DirectiveRefusal = ResultType & { message?: string; methodName?: string };
 
@@ -35,7 +36,7 @@ export function validateDirectives(
       // a pipe reads the PREVIOUS directive's result; the first directive has none
       if (index === 0) return { error: INVALID_VALUES, message: 'pipe requires a preceding directive' };
     }
-    if (!ownMethod(methods, methodName)) return logMethodNotFound({ methodName, start, params });
+    if (!ownRegisteredMethod(methods, methodName)) return logMethodNotFound({ methodName, start, params });
     // partial-record mode: a queue that needs more than was loaded is refused whole, before its first directive runs
     const footprintError = checkLoadedFootprint({
       tournamentRecords: getTournamentRecords(),
@@ -55,7 +56,7 @@ export function validateDirectives(
  * scopes around itself (see seedCall). ONE copy for every queue and for dryRun, so a preview receives
  * the same inputs as the commit it previews.
  */
-export function prepareDirective(directive: Directives[number], results: { [key: string]: unknown }[]) {
+export function prepareDirective(directive: Directive<string>, results: { [key: string]: unknown }[]) {
   const params: { [key: string]: unknown } = directive.params ? { ...directive.params } : {};
 
   const unthreadedSource = seedCall(params); // nonRandom: <seed> middleware

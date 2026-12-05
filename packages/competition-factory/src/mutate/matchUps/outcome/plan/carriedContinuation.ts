@@ -1,3 +1,6 @@
+import { plannedWinnerReceipt } from './producedTarget';
+import { indexed } from './planShared';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 
@@ -5,7 +8,7 @@ import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Convergence } from './carriedConvergence';
-import type { ThroughBye } from '../types';
+import type { OutcomeView, ThroughBye } from '../types';
 import type { OutcomeOp } from '../ops';
 
 export type CarriedLanding = {
@@ -55,6 +58,8 @@ export type SeatFrame = {
 export type CarryFrame = {
   kind: 'carry';
   landing: CarriedLanding;
+  /** The direct loser placement the caller has resolved, before any BYE is relayed. */
+  directLoserSeat?: { matchUpId: string; sideNumber: number; key: string };
   /** Optional: a frame with no origin builds provenance with none. */
   lineage?: Partial<FrameLineage>;
   assignment?: Omit<Extract<OutcomeOp, { op: 'assignPosition' }>, 'op'>;
@@ -70,6 +75,7 @@ export type ContinuationFrame = SeatFrame | CarryFrame;
  * landing; deferred callers already placed it and append the whole continuation after that prefix.
  * Produced exits have different result writes and notice contracts and do not enter this writer. */
 export function carriedContinuation(
+  view: OutcomeView,
   status: MatchUpStatusUnion,
   first: CarryFrame,
   next?: (frame: CarryFrame) => CarryFrame | undefined,
@@ -86,16 +92,22 @@ export function carriedContinuation(
     if (frame.assignment) {
       landing.push({ op: 'assignPosition', ...frame.assignment, announcesAssignments: false });
     }
-    const relays = (at.relays ?? []).flatMap(({ matchUpId, sideNumber }): OutcomeOp[] => [
-      ...carryProvenance(status, frame!, matchUpId, sideNumber, 'progressExitStatus'),
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-    ]);
+    let previousRelayId: string | undefined;
+    const relays: OutcomeOp[] = [];
+    for (const { matchUpId, sideNumber } of at.relays ?? []) {
+      relays.push(
+        ...carryProvenance(view, status, frame, matchUpId, sideNumber, previousRelayId, 'progressExitStatus'),
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      );
+      previousRelayId = matchUpId;
+    }
     if (!frame.assignment) (frame === first ? relay : landing).push(...relays);
     if (frame !== first && at.beyond) landing.push(...carryPlacement(at.beyond, true));
     if (frame.assignment)
       landing.push({ op: 'announcePositionAssignments', structureId: frame.assignment.structureId }, ...relays);
-    landing.push(...carryLanding(status, frame));
-    if (!at.carriesOn) return { relay, landing };
+    landing.push(...carryLanding(view, status, frame, previousRelayId));
+    // a pending landing decides nothing, so its carrier is sent on only when an arrival resolves it
+    if (!at.carriesOn || (!at.opponentHeld && !frame.convergence && !at.ends)) return { relay, landing };
     frame = next?.(frame);
   }
   return undefined;
@@ -114,10 +126,12 @@ function carryPlacement(at: { matchUpId: string; drawPositions: number[] }, pres
 }
 
 function carryProvenance(
+  view: OutcomeView,
   status: MatchUpStatusUnion,
   frame: CarryFrame,
   matchUpId: string,
   exitingSideNumber?: number,
+  previousRelayId?: string,
   announcedAs?: 'progressExitStatus',
 ): OutcomeOp[] {
   const provenance = buildCarriedExitProvenance({
@@ -126,14 +140,27 @@ function carryProvenance(
     matchUpStatus: status,
     exitingSideNumber,
   });
+  const recorded =
+    previousRelayId && exitingSideNumber
+      ? plannedWinnerReceipt(
+          view,
+          provenance,
+          indexed(view, matchUpId),
+          indexed(view, previousRelayId),
+          exitingSideNumber,
+        )
+      : keyDirectLoserReceipt(provenance, frame.directLoserSeat, matchUpId, exitingSideNumber);
   // Immediate readers certify the side. Deferred replay historically emits this op even
   // for an invalid certificate; preserving its field is different from silently omitting it.
-  return [
-    { op: 'mergeSideExitProvenance', matchUpId, provenance: provenance!, ...(announcedAs ? { announcedAs } : {}) },
-  ];
+  return [{ op: 'mergeSideExitProvenance', matchUpId, provenance: recorded!, ...(announcedAs ? { announcedAs } : {}) }];
 }
 
-function carryLanding(status: MatchUpStatusUnion, frame: CarryFrame): OutcomeOp[] {
+function carryLanding(
+  view: OutcomeView,
+  status: MatchUpStatusUnion,
+  frame: CarryFrame,
+  previousRelayId?: string,
+): OutcomeOp[] {
   const { landing: at } = frame;
   if (frame.convergence) return frame.convergence;
   if (at.ends) return [];
@@ -142,12 +169,12 @@ function carryLanding(status: MatchUpStatusUnion, frame: CarryFrame): OutcomeOp[
       op: 'setMatchUpResult',
       matchUpId: at.matchUpId,
       matchUpStatus: status,
-      winningSide: (3 - at.sideNumber) as 1 | 2,
-      matchUpStatusCodes: [],
+      // awarded only to a participant standing opposite; otherwise it waits for the arrival
+      ...(at.opponentHeld ? { winningSide: (3 - at.sideNumber) as 1 | 2 } : {}),
       ...(status === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
       ...('ensuredSides' in at ? { ensuredSides: at.ensuredSides } : {}),
     },
-    ...carryProvenance(status, frame, at.matchUpId, at.sideNumber),
+    ...carryProvenance(view, status, frame, at.matchUpId, at.sideNumber, previousRelayId),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: at.matchUpId },
     ...(at.onward ? carryPlacement(at.onward) : []),
   ];

@@ -85,7 +85,7 @@ derive the second stream from.
 
 ## Process-wide, not per request
 
-The configured source is a run configuration, like `schemaWriteMode`: one setting covers every tournament and request
+The configured source is a run configuration: one setting covers every tournament and request
 the process holds. That is the right scope for a test run, a corpus generator or a single-user client.
 
 A server handling concurrent requests should know two things:
@@ -126,6 +126,8 @@ therefore meaningful together with the factory version that consumed it.
 Each example below is a test in `src/tests/global/randomnessExamples.test.ts`, and a test there checks that the page
 shows exactly these blocks, so the two cannot drift apart. The comment on each block names its test. The examples
 share an event with no draw yet, and compare draws by what they place where:
+
+<!-- docs-fences:setup — the helpers every example below uses -->
 
 ```ts
 // randomnessExamples.test.ts › shared helpers

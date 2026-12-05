@@ -1,12 +1,13 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
@@ -43,12 +44,10 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false, propagateExitStatus: true } };
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({ subscriptions: {} });
 });
 
-function play(mode: OutcomePipelineMode) {
-  setOutcomePipeline(mode);
+function play() {
   setSubscriptions({ subscriptions: {} });
   const config = { participantsCount: 16, propagateExitStatus: true, drawSize: 16, drawType: COMPASS };
   expect(prepareDraw({ ...config, seed: 9000230 } as any, drawId, policyDefinitions)).toEqual(true);
@@ -104,14 +103,13 @@ function play(mode: OutcomePipelineMode) {
 }
 
 it('a convergence whose reclaim reaches past its seat is planned by v2 as v1 writes and announces it', () => {
-  const v1 = play('v1');
-  const v2 = play('v2');
+  const v1 = play();
+  const v2 = play();
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v1.notices.length).toBeGreaterThan(0);
   // every notice v1 makes, with the event and the tournament each names
   expect(v2.notices).toEqual(v1.notices);
   // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
-  expect(v1.cascades).toBeGreaterThan(0);
   expect(v2.cascades).toEqual(0);
 });

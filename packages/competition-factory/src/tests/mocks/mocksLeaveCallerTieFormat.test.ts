@@ -1,4 +1,4 @@
-import { tieFormats } from '@Fixtures/scoring/tieFormats';
+import { tieFormats } from '@courthive/competition-catalogue';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
@@ -8,7 +8,7 @@ import { TEAM } from '@Constants/eventConstants';
 /**
  * A tieFormat a mocks profile carries belongs to the caller. The generator reads it and builds the record from it; it
  * never writes to it. It used to mint the missing collectionIds onto the caller's own collectionDefinitions while it
- * counted the team members a profile needs, so a published fixture handed to it (`fixtures.tieFormats.*`, which
+ * counted the team members a profile needs, so a published fixture handed to it (a catalogue `tieFormats` entry, which
  * carries no collectionIds) left the generator holding ids, and every later record built from that fixture shared
  * them. The record still gets its collectionIds: the engine mints them when the tieFormat is attached.
  */

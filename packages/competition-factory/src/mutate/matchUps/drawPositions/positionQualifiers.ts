@@ -48,13 +48,15 @@ export function positionQualifiers(params) {
       });
 
     generateRange(0, unplacedRoundQualifierCounts[roundNumber]).forEach(() => {
-      const drawPosition = randomPop(unfilledDrawPositions, random);
+      const drawPosition = randomPop(unfilledDrawPositions, random)!;
       qualifierDrawPositions.push(drawPosition);
       positionAssignments?.forEach((assignment) => {
         if (assignment.drawPosition === drawPosition) {
           assignment.qualifier = true;
           delete assignment.participantId;
           delete assignment.bye;
+          delete assignment.declinedParticipantId; // a decline goes with its BYE
+          delete assignment.declinedMatchUpId;
           // the BYE is gone, so its provenance marker goes with it — see positionClear
           delete assignment.byeFromPropagation;
         }

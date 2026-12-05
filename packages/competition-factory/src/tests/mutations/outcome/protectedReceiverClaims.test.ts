@@ -1,18 +1,19 @@
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
+import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { planWinnerArrivals } from '@Mutate/matchUps/outcome/plan/directionOps';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { planWrite } from '@Mutate/matchUps/outcome/write';
-import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -93,7 +94,7 @@ const oneFailures: [string, (ctx: Input) => void][] = [
     'a qualifier on the free linked assignment',
     ({ args }) => {
       const structure = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
-      structure.positionAssignments!.find((a) => a.drawPosition === 6)!.qualifier = true;
+      positionAssignmentsOf(structure)!.find((a) => a.drawPosition === 6)!.qualifier = true;
     },
   ],
   [
@@ -131,4 +132,24 @@ it('requires the carried mark on the intervening BYE to agree with the receiver'
     const mark = Object.values(bye.sideExitProvenance!)[0];
     expect(mark.matchUpStatus).toBe(WALKOVER);
     mark.matchUpStatus = DEFAULTED;
+  }));
+
+it('leaves a protected winner placement to the recorded write when a third feeder points to the same receiver', () =>
+  check(twoReceivers(), ({ at }) => {
+    const source = at('Main', 1, 4);
+    const receiver = at('Main', 2, 2);
+    expect(source.winnerMatchUpId).toBe(receiver.matchUpId);
+    const outsider = at('Main', 1, 5);
+    expect(outsider.winnerMatchUpId).not.toBe(receiver.matchUpId);
+    outsider.winnerMatchUpId = receiver.matchUpId;
+  }));
+
+it('leaves a protected placement untouched when the participant assignment no longer agrees with the feeder', () =>
+  check(twoReceivers(), ({ args, at }) => {
+    const source = at('Main', 1, 4);
+    const winner = source.sides!.find((side) => side.sideNumber === args.request.winningSide)!;
+    const structure = args.drawDefinition.structures!.find((s) => s.structureId === source.structureId)!;
+    const assigned = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === winner.drawPosition)!;
+    expect(assigned.participantId).toBe(winner.participantId);
+    assigned.participantId = 'someone-else';
   }));

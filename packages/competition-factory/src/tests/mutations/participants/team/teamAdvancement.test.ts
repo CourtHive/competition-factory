@@ -1,4 +1,5 @@
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { generateTeamTournament } from './generateTestTeamTournament';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -7,7 +8,6 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, test } from 'vitest';
 
 // constants
-import { TEAM_DOUBLES_3_AGGREGATION, USTA_BREWER_CUP, USTA_GOLD_TEAM_CHALLENGE } from '@Constants/tieFormatConstants';
 import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { EXISTING_PARTICIPANT, TEAM_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -16,6 +16,8 @@ import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { LINEUPS } from '@Constants/extensionConstants';
+
+const { TEAM_DOUBLES_3_AGGREGATION, USTA_BREWER_CUP, USTA_GOLD_TEAM_CHALLENGE } = tieFormatConstants;
 
 // reusable
 const getMatchUp = (id, inContext?) => {
@@ -292,7 +294,7 @@ test('tieFormat with scoreValue calculation', () => {
     policyDefinitions,
     drawProfiles: [
       {
-        tieFormatName: TEAM_DOUBLES_3_AGGREGATION,
+        tieFormat: resolveTieFormat(TEAM_DOUBLES_3_AGGREGATION),
         eventType: TEAM,
         drawSize: 4,
       },
@@ -376,7 +378,7 @@ test('properly removes advanced team at 9-0 in USTA_GOLD', () => {
     policyDefinitions,
     drawProfiles: [
       {
-        tieFormatName: USTA_GOLD_TEAM_CHALLENGE,
+        tieFormat: resolveTieFormat(USTA_GOLD_TEAM_CHALLENGE),
         eventType: TEAM,
         drawSize: 4,
       },
@@ -477,7 +479,7 @@ test('properly removes lineUps when team drawPositions are swapped', () => {
   } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
       {
-        tieFormatName: USTA_BREWER_CUP,
+        tieFormat: resolveTieFormat(USTA_BREWER_CUP),
         eventType: TEAM,
         drawSize: 4,
       },
@@ -567,16 +569,16 @@ test('properly removes lineUps when team drawPositions are swapped', () => {
   expect(side2LineUp).toEqual(newSide2LineUp);
 });
 
-test('does not propagate matchUpStatusCodes from SINGLE/DOUBLES to TEAM matchUps on DOUBLE_WALKOVER', () => {
+test('does not propagate reasons from SINGLE/DOUBLES to TEAM matchUps on DOUBLE_WALKOVER', () => {
   const matchUpModifyNotices: any[] = [];
 
   const subscriptions = {
     modifyMatchUp: (payload) => {
       if (Array.isArray(payload)) {
         payload.forEach(({ matchUp }) => {
-          const { matchUpType, matchUpStatusCodes, score } = matchUp;
-          if (matchUpStatusCodes || score)
-            matchUpModifyNotices.push([matchUpType, matchUpStatusCodes, score].filter(Boolean));
+          const { matchUpType, sideStatusCodes, score } = matchUp;
+          if (sideStatusCodes || score)
+            matchUpModifyNotices.push([matchUpType, sideStatusCodes, score].filter(Boolean));
         });
       }
     },
@@ -588,7 +590,7 @@ test('does not propagate matchUpStatusCodes from SINGLE/DOUBLES to TEAM matchUps
     tournamentRecord,
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 8, tieFormatName: USTA_BREWER_CUP, eventType: TEAM }],
+    drawProfiles: [{ drawSize: 8, tieFormat: resolveTieFormat(USTA_BREWER_CUP), eventType: TEAM }],
   });
 
   tournamentEngine.setState(tournamentRecord);
@@ -617,7 +619,7 @@ test('does not propagate matchUpStatusCodes from SINGLE/DOUBLES to TEAM matchUps
       scoreStringSide2: '',
     },
     matchUpStatus: DOUBLE_WALKOVER,
-    matchUpStatusCodes: ['WOWO', 'WOWO'],
+    sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
   };
   const result = tournamentEngine.setMatchUpStatus({
     matchUpId: singlesMatchUps[0].matchUpId,
@@ -635,9 +637,9 @@ test('does not propagate matchUpStatusCodes from SINGLE/DOUBLES to TEAM matchUps
   });
 
   expect(matchUp.matchUpStatus).toEqual(IN_PROGRESS);
-  expect(matchUp.matchUpStatusCodes).toBeUndefined();
+  expect(matchUp.sideStatusCodes).toBeUndefined();
   const targetTieMatchUp = matchUp.tieMatchUps.find(({ matchUpStatus }) => matchUpStatus === DOUBLE_WALKOVER);
-  expect(targetTieMatchUp.matchUpStatusCodes).toEqual(['WOWO', 'WOWO']);
+  expect(targetTieMatchUp.sideStatusCodes).toEqual({ 1: 'WOWO', 2: 'WOWO' });
 
   const { matchUps } = tournamentEngine.allTournamentMatchUps({
     contextFilters: {
@@ -649,13 +651,13 @@ test('does not propagate matchUpStatusCodes from SINGLE/DOUBLES to TEAM matchUps
     },
   });
 
-  expect(matchUps.map(({ matchUpStatusCodes }) => matchUpStatusCodes).filter(Boolean)).toEqual([]);
+  expect(matchUps.map(({ sideStatusCodes }) => sideStatusCodes).filter(Boolean)).toEqual([]);
   expect(matchUps.map(({ matchUpStatus }) => matchUpStatus)).toEqual([TO_BE_PLAYED, TO_BE_PLAYED]);
 
   expect(matchUpModifyNotices).toEqual([
     [
       SINGLES,
-      ['WOWO', 'WOWO'],
+      { 1: 'WOWO', 2: 'WOWO' },
       {
         scoreStringSide1: '',
         scoreStringSide2: '',
@@ -707,7 +709,7 @@ it('can set matchUpStatus of TEAM matchUps', () => {
       scoreStringSide2: '',
     },
     matchUpStatus: DOUBLE_WALKOVER,
-    matchUpStatusCodes: ['WOWO', 'WOWO'],
+    sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
   };
 
   let result = tournamentEngine.setMatchUpStatus({

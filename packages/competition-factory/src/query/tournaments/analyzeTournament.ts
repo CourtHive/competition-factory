@@ -1,5 +1,5 @@
 import { FORMAT_VERDICT, FormatReportEntry, getMatchUpFormatReport } from '@Query/tournaments/getMatchUpFormatReport';
-import { getExtensionAnomalies } from '@Query/tournaments/getExtensionAnomalies';
+import { getExtensionAnomalies, type ExtensionAnomaly } from '@Query/tournaments/getExtensionAnomalies';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { analyzeDraws } from '@Query/tournaments/analyzeDraws';
 import { checkIsDual } from '@Query/tournaments/checkIsDual';
@@ -7,13 +7,26 @@ import { checkIsDual } from '@Query/tournaments/checkIsDual';
 // constants
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 
-export function analyzeTournament({ tournamentRecord }) {
+/** what analyzeTournament reports; the optional lists are present only when they hold something */
+export type TournamentAnalysis = {
+  isDual: boolean;
+  drawsAnalysis: ReturnType<typeof analyzeDraws>['drawsAnalysis'];
+  missingParticipantIds?: string[];
+  extensionAnomalies?: ExtensionAnomaly[];
+  matchUpFormatIssues?: FormatReportEntry[];
+};
+
+type AnalyzeTournamentArgs = {
+  tournamentRecord?: Tournament;
+};
+export function analyzeTournament({ tournamentRecord }: AnalyzeTournamentArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const { drawsAnalysis } = analyzeDraws({ tournamentRecord });
 
-  const analysis: any = {
+  const analysis: TournamentAnalysis = {
     isDual: checkIsDual(tournamentRecord),
     drawsAnalysis,
   };

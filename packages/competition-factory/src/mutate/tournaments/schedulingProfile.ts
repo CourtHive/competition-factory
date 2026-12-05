@@ -12,9 +12,9 @@ import { extractDate } from '@Tools/dateTime';
 // constants and types
 import { MODIFY_SCHEDULING_PROFILE } from '@Constants/topicConstants';
 import { SCHEDULING_PROFILE } from '@Constants/extensionConstants';
-import { TournamentRecords } from '@Types/factoryTypes';
+import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
+import { Tournament, ScheduleProfileDate } from '@Types/tournamentTypes';
 import {
   SCHEDULING_PROFILE_DATES_OUT_OF_RANGE,
   SCHEDULING_PROFILE_REPAIR_REQUIRED,
@@ -69,7 +69,7 @@ function profileDatesWarning({
 type SetSchedulingProfileArgs = {
   tournamentRecords: TournamentRecords;
   tournamentRecord?: Tournament;
-  schedulingProfile?: any[];
+  schedulingProfile?: ScheduleProfileDate[];
 };
 type PlanSchedulingProfileArgs = SetSchedulingProfileArgs & {
   /** the array the commit stores and announces, when it is edited in place to equal `schedulingProfile` first */
@@ -77,7 +77,7 @@ type PlanSchedulingProfileArgs = SetSchedulingProfileArgs & {
   /** the records written, when they are not the records validated (a plan validates against a proposed view) */
   targets?: TournamentRecords;
 };
-export function setSchedulingProfile(params: SetSchedulingProfileArgs) {
+export function setSchedulingProfile(params: SetSchedulingProfileArgs): ResultType {
   const plan = planSchedulingProfile(params);
   if (!('commit' in plan)) return plan;
   plan.commit();
@@ -105,8 +105,8 @@ export function planSchedulingProfile({
   if (profileValidity.error) return profileValidity;
 
   // CODES: apply to every tournamentRecord (discover semantics) using the
-  // group-leaf helper so writes land on `scheduling.profile` and / or the
-  // legacy `schedulingProfile` extension based on schemaWriteMode.
+  // group-leaf helper so writes land on `scheduling.profile` and any stale
+  // legacy `schedulingProfile` extension is removed.
   const targets = tournamentRecord ? [tournamentRecord] : Object.values(written ?? tournamentRecords ?? {});
   const writes = targets.map((target) =>
     planGroupLeafOrExtension({

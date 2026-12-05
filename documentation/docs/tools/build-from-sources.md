@@ -3,7 +3,7 @@ title: buildFromSources
 ---
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 Assemble a `tournamentRecord` from partial, heterogeneous or third-party sources — a set of API
@@ -26,7 +26,7 @@ interface BuildFromSourcesResult {
   record: Record<string, any>;
   classification: { index: number; kind: SourceKind }[];
   unknownCount: number;
-  inferredLinks: { drawId?: string; inferred: InferredLink[]; issues: string[] }[];
+  inferredLinks: { drawId?: string; inferred: InferredLink[]; incomplete?: true; issues: string[] }[];
   unplacedMatchUps: UnplacedMatchUp[];
   unbuiltStructures: UnbuiltStructure[];
   derivedLinks: { drawId?: string; derived: DerivedLink[]; issues: string[] }[];
@@ -112,6 +112,8 @@ const { unbuiltStructures } = tools.buildFromSources(sources);
 // [{ drawId, structureId, structureName, reason }]
 ```
 
+A container's published positions are used to build draw entries. Stored positions belong to its groups. When a projected position cannot be attributed to a group, `buildFromSources` returns the original assignment in `unbuiltStructures[].unplacedPositionAssignments` alongside its draw and structure ids. The participant remains entered in the draw.
+
 ### Links from the drawType
 
 The projection carries no links, and links cannot be recovered from structure shape alone (see
@@ -137,7 +139,7 @@ const { derivedLinks } = tools.buildFromSources(sources);
 // [{ drawId, derived: [{ linkType, sourceStructureId, targetStructureId, basis }], issues: [] }]
 ```
 
-Anything still unlinked is joined by [`repairDrawLinks`](#repairdrawlinks) and reported in `inferredLinks`.
+Remaining disconnected structures are inspected by [`repairDrawLinks`](#repairdrawlinks) and reported in `inferredLinks`.
 
 ### Stored shape, TEAM events included
 
@@ -223,6 +225,7 @@ function inferDrawLinks(params: { drawDefinition: DrawDefinition }): InferDrawLi
 interface InferDrawLinksResult {
   links: DrawLink[]; // the links to ADD — existing links are never modified or removed
   inferred: InferredLink[];
+  incomplete: boolean; // at least one POSITION link was omitted
   alreadyLinked: boolean; // the draw already formed a single group; nothing was needed
   issues: string[];
 }
@@ -247,16 +250,13 @@ interface InferredLink {
 | `COMPASS`                       | 8                 | 7                                   |
 
 Two draws with identical structures therefore have different correct links, and nothing can recover
-that from the structures alone. So `inferDrawLinks` emits the **minimum** set of links that joins
-every structure into one group, and reports how confident it is:
+that from the structures alone. The report gives each inferred link a confidence of `exact` when two known stages identify the
+relationship or `shape` when the source provides only group order. An elimination source can feed
+its consolation by `LOSER` with `TOP_DOWN` placement.
 
-- **`'exact'`** — a two-structure draw whose stages name an unambiguous relationship.
-- **`'shape'`** — more than two structures, or stages that do not name one. The draw becomes
-  readable; the feed pattern is a guess and is flagged as one.
-
-The rule is read from the data rather than assumed: a `CONTAINER` source (round robin) feeds by
-`POSITION` with `feedProfile: DRAW`; an `ITEM` source feeds by `LOSER` `TOP_DOWN`; and `QUALIFYING`
-feeds `MAIN` by position — matching `generateQualifyingLink`.
+When a qualifying or round-robin source lacks evidence for the places that advance, the draw stays
+in the returned record. Its report has `incomplete: true` and names the omitted POSITION link's
+source and target. Supply the original link to complete the draw.
 
 A caller that knows the `drawType` and wants the true feed pattern should **generate** the draw
 properly rather than repair it here. `buildFromSources` does exactly that for draws whose `drawType` it is

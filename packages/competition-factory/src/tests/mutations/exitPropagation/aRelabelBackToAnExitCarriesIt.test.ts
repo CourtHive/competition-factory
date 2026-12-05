@@ -1,13 +1,13 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Constants/outcomePipelineConstants';
 
 /**
  * The round trip F2 left open. Census w2 9100377 (MFIC 16/11): the
@@ -43,10 +43,7 @@ const base: [string, any][] = [
   ['Main|1|2', { winningSide: 1 }],
 ];
 
-afterEach(() => setOutcomePipeline());
-
 function play(steps: [string, any][]) {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   expect(prepareDraw(config as any, drawId)).toEqual(true);
   for (const [k, outcome] of steps) {

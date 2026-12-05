@@ -1,21 +1,22 @@
 import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { clearSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { getDeclinedSeats } from '@Query/drawDefinition/positionActionRefusal';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { removeExtension } from '@Mutate/extensions/removeExtension';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 
 // constants and types
 import { MAIN, QUALIFYING, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DISABLE_LINKS, DRAFT_STATE, POSITION_ACTIONS } from '@Constants/extensionConstants';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { DrawDefinition, MatchUp, TimeItem } from '@Types/tournamentTypes';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
-import { BYE } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { TimeItem } from '@Types/tournamentTypes';
 import {
   ASSIGN_COURT,
   ASSIGN_VENUE,
@@ -31,6 +32,13 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const isLuckyDraw = isLuckyBasedDraw(drawDefinition.drawType);
+  // a declined consolation lapses with its result: the reset clears every result, so each decline BYE goes, and its
+  // seat is fed again when the result is replayed. Read before the results are cleared (a 7.x record's decline is
+  // inferred from them). A BYE closed before play has no decline and stays, with its disabled links.
+  lapseDeclines(drawDefinition, getDeclinedSeats(drawDefinition));
+  // a BYE a result produced goes with its result; removed before the matchUps are read, so the positions it advanced
+  // read as delivered by a played feeder and are removed with the other results
+  removeProducedByes(drawDefinition);
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
 
   const getRawMatchUp = (matchUpId) => matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
@@ -93,6 +101,63 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   return { ...SUCCESS };
 }
 
+/** remove each declined seat's BYE, its decline and its disabled links: the seat is empty and fed again */
+export function lapseDeclines(drawDefinition: DrawDefinition, seats: { structureId: string; drawPosition: number }[]) {
+  for (const { structureId, drawPosition } of seats) {
+    const structure = drawDefinition.structures?.find((candidate) => candidate.structureId === structureId);
+    const assignment = positionAssignmentsOf(structure)?.find((candidate) => candidate.drawPosition === drawPosition);
+    if (!assignment) continue;
+    delete assignment.bye;
+    delete assignment.byeFromPropagation;
+    delete assignment.declinedParticipantId;
+    delete assignment.declinedMatchUpId;
+    delete assignment.disableLinks;
+    if (Array.isArray(assignment.extensions)) removeExtension({ element: assignment, name: DISABLE_LINKS });
+  }
+}
+
+type DrawSeat = { structureId: string; drawPosition: number };
+
+/**
+ * Remove every BYE a result produced, marked `byeFromPropagation`: a `FIRST_MATCHUP` reservation placed once both
+ * first-round feeders of a matchUp were won, and a BYE an exit sent into the seat its loser feeds. Each is earned again
+ * when its result is replayed. A BYE placed by hand or by the draw's own positioning carries no marker and stays.
+ *
+ * A BYE matchUp holding a removed BYE and no other BYE becomes TO_BE_PLAYED, so the reset treats it like any other
+ * result: its status is overwritten and the position its BYE advanced is removed downstream.
+ *
+ * Given `seats`, only a produced BYE in one of them is removed; every other BYE counts as one that stays. Returns the
+ * structures BYEs were removed from and the matchUps returned to be played.
+ */
+export function removeProducedByes(drawDefinition: DrawDefinition, seats?: DrawSeat[]) {
+  const structureIds: string[] = [];
+  const matchUpIds: string[] = [];
+  for (const structure of drawDefinition.structures ?? []) {
+    const positions = positionAssignmentsOf(structure) ?? [];
+    const inScope = (drawPosition: number) =>
+      !seats || seats.some((seat) => seat.structureId === structure.structureId && seat.drawPosition === drawPosition);
+    const produced = new Set(
+      positions.filter((a) => a.bye && a.byeFromPropagation && inScope(a.drawPosition)).map((a) => a.drawPosition),
+    );
+    if (!produced.size) continue;
+    structureIds.push(structure.structureId);
+    const kept = new Set(positions.filter((a) => a.bye && !produced.has(a.drawPosition)).map((a) => a.drawPosition));
+    for (const matchUp of matchUpsOf(structure) ?? []) {
+      const held = matchUp.drawPositions ?? [];
+      if (matchUp.matchUpStatus === BYE && held.some((p) => produced.has(p)) && !held.some((p) => kept.has(p))) {
+        matchUp.matchUpStatus = TO_BE_PLAYED;
+        matchUpIds.push(matchUp.matchUpId);
+      }
+    }
+    for (const assignment of positions) {
+      if (!produced.has(assignment.drawPosition)) continue;
+      delete assignment.bye;
+      delete assignment.byeFromPropagation;
+    }
+  }
+  return { structureIds, matchUpIds };
+}
+
 export function clearDisableLinks(structure) {
   for (const assignment of structure.positionAssignments ?? []) {
     // A BYE placed by hand (a removal replaced with a BYE, a swap with a BYE) survives the reset, and its marker is
@@ -147,6 +212,8 @@ function resetLuckyDrawAssignments({ structure, positionAssignments, isMainOrQua
       .map((a) => {
         if (removeAssignments) {
           delete a.bye;
+          delete a.declinedParticipantId; // a decline goes with its BYE
+          delete a.declinedMatchUpId;
           delete a.participantId;
         }
         return a;
@@ -173,7 +240,9 @@ function resetLuckyDrawAssignments({ structure, positionAssignments, isMainOrQua
  * fact about the DRAW and is precisely what a reset keeps; the status is not, and a cascade may
  * already have overwritten it (*"in both cases the BYE remains a BYE"*). A feeder
  * holding a bye on either of its own positions therefore delivered an advancement nobody played for,
- * whatever its status now says.
+ * whatever its status now says — except a position a played match delivered into it, as a fed round's
+ * BYE does when the structure's own winner arrives opposite it: that position is still the played
+ * match's result and is collected on through the BYE.
  *
  * Fed slots need no special case and get none: a reserved position appears in no feeder's
  * `drawPositions`, so it is never collected here and is never removed. That is why this replaces the
@@ -189,15 +258,22 @@ function getPlayedPositionsByTargetMatchUp(structure, inContextMatchUps): Map<st
     (structure.positionAssignments ?? []).filter(({ bye }) => bye).map(({ drawPosition }) => drawPosition),
   );
 
-  for (const matchUp of inContextMatchUps) {
+  // feeders first, so a BYE matchUp knows which of its positions a played match delivered
+  const byRound = [...inContextMatchUps].sort((a: MatchUp, b: MatchUp) => (a.roundNumber ?? 0) - (b.roundNumber ?? 0));
+  for (const matchUp of byRound) {
     const targetMatchUpId = matchUp.winnerMatchUpId;
     if (!targetMatchUpId) continue;
 
-    const drawPositions = (matchUp.drawPositions ?? []).filter(
+    let drawPositions: number[] = (matchUp.drawPositions ?? []).filter(
       (drawPosition): drawPosition is number => typeof drawPosition === 'number',
     );
-    // a feeder holding a bye advanced somebody without a match — nothing it delivered is a result
-    if (drawPositions.some((drawPosition) => byeDrawPositions.has(drawPosition))) continue;
+    // a feeder holding a bye advanced somebody without a match, so it delivered no result of its own. A position a
+    // played match delivered into it, which a fed round's BYE then advanced, is still that match's result and goes on.
+    if (drawPositions.some((drawPosition) => byeDrawPositions.has(drawPosition))) {
+      const delivered = playedPositions.get(matchUp.matchUpId);
+      drawPositions = drawPositions.filter((drawPosition) => delivered?.has(drawPosition));
+      if (!drawPositions.length) continue;
+    }
 
     const collected = playedPositions.get(targetMatchUpId) ?? new Set<number>();
     for (const drawPosition of drawPositions) collected.add(drawPosition);
@@ -251,12 +327,11 @@ export function resetStructureMatchUps({
 /**
  * Remove the record of an exit that a reset has just undone.
  *
- * `toBePlayed` clears `matchUpStatusCodes` and `sideExitProvenance` on every matchUp it overwrites,
+ * `toBePlayed` clears `sideExitProvenance` on every matchUp it overwrites,
  * and a BYE matchUp is deliberately NOT overwritten — the BYE is POSITIONING, which reset keeps, and
  * the rule is that "the BYE remains a BYE". The skip took the clear with it: it was hit
  * on 2026-09-24 in a COMPASS 16 where a `DOUBLE_WALKOVER` at `East|1|2` left `West|1|1` reading
- * `matchUpStatus: BYE` beside `matchUpStatusCodes` describing a WALKOVER that no longer existed, and
- * `North|1|1` holding a `byeClaims` entry for the same vanished exit.
+ * `matchUpStatus: BYE` beside a record of a WALKOVER that no longer existed, and `North|1|1` holding a `byeClaims` entry for the same vanished exit.
  *
  * So the two are separated. The status is decided by the branches below; the residue goes from every
  * matchUp regardless, because it describes a RESULT and reset undoes results.
@@ -270,10 +345,6 @@ export function resetStructureMatchUps({
  * attribute is WRITTEN, never whether stale state is removed.
  */
 function clearExitResidue(matchUp) {
-  // guarded, so a reset does not introduce an empty array onto every matchUp in the draw that never
-  // carried codes; blanked rather than deleted where it did, matching the post-reset shape
-  // `toBePlayed` leaves on the matchUps it overwrites
-  if (matchUp.matchUpStatusCodes?.length) matchUp.matchUpStatusCodes = [];
   clearSideExitProvenance(matchUp);
 }
 

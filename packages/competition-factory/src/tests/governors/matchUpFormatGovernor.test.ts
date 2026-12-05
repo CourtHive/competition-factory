@@ -1,71 +1,72 @@
 /**
- * Tests for matchUpFormatGovernor examples from documentation
+ * Tests for the matchUpFormat examples from documentation (governors/matchup-format-governor.md), called through
+ * tools.formats: the matchUpFormat governor and its matchUpFormatCode alias are retired at 8.0.0.
  * Ensures all documented examples work correctly
  */
 
-import { matchUpFormatGovernor } from '../../index';
+import { tools } from '../../index';
 import { expect, it, describe } from 'vitest';
 
-describe('matchUpFormatGovernor - Documentation Examples', () => {
+describe('tools.formats - Documentation Examples', () => {
   describe('isValidMatchUpFormat - Valid Formats from Documentation', () => {
     it('validates standard format: SET3-S:6/TB7', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET3-S:6/TB7',
       });
       expect(result).toBe(true);
     });
 
     it('validates final set variation: SET5-S:6/TB7-F:6/TB10', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET5-S:6/TB7-F:6/TB10',
       });
       expect(result).toBe(true);
     });
 
     it('validates short set with early tiebreak: SET1-S:4/TB7@3', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET1-S:4/TB7@3',
       });
       expect(result).toBe(true);
     });
 
     it('validates timed format: T20', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'T20',
       });
       expect(result).toBe(true);
     });
 
     it('validates points-based timed format: T10P', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'T10P',
       });
       expect(result).toBe(true);
     });
 
     it('validates games-based timed format: T20G', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'T20G',
       });
       expect(result).toBe(true);
     });
 
     it('validates No-advantage games: SET1-S:6NOAD/TB7', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET1-S:6NOAD/TB7',
       });
       expect(result).toBe(true);
     });
 
     it('validates exactly 3 timed sets: SET3X-S:T10', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET3X-S:T10',
       });
       expect(result).toBe(true);
     });
 
     it('validates exactly 4 timed sets (points-based): SET4X-S:T20P', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET4X-S:T20P',
       });
       expect(result).toBe(true);
@@ -74,28 +75,28 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
 
   describe('isValidMatchUpFormat - Invalid Formats from Documentation', () => {
     it('rejects invalid format string: INVALID', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'INVALID',
       });
       expect(result).toBe(false);
     });
 
     it('rejects invalid set count: SET0-S:6/TB7', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET0-S:6/TB7',
       });
       expect(result).toBe(false);
     });
 
     it('rejects incomplete tiebreak: SET3-S:6/TB', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET3-S:6/TB',
       });
       expect(result).toBe(false);
     });
 
     it('rejects empty string', () => {
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: '',
       });
       expect(result).toBe(false);
@@ -104,7 +105,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
 
   describe('parse - Documentation Examples', () => {
     it('parses standard format: SET3-S:6/TB7', () => {
-      const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7');
+      const parsed = tools.formats.parse('SET3-S:6/TB7');
       expect(parsed).toEqual({
         bestOf: 3,
         setFormat: {
@@ -116,7 +117,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('parses final set variation: SET5-S:6/TB7-F:6/TB10', () => {
-      const parsed = matchUpFormatGovernor.parse('SET5-S:6/TB7-F:6/TB10');
+      const parsed = tools.formats.parse('SET5-S:6/TB7-F:6/TB10');
       expect(parsed).toEqual({
         bestOf: 5,
         setFormat: {
@@ -133,7 +134,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('parses timed set: T20', () => {
-      const parsed = matchUpFormatGovernor.parse('T20');
+      const parsed = tools.formats.parse('T20');
       expect(parsed).toMatchObject({
         bestOf: 1,
         simplified: true,
@@ -142,7 +143,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('parses short set with early tiebreak: SET1-S:4/TB7@3', () => {
-      const parsed = matchUpFormatGovernor.parse('SET1-S:4/TB7@3');
+      const parsed = tools.formats.parse('SET1-S:4/TB7@3');
       expect(parsed).toEqual({
         bestOf: 1,
         setFormat: {
@@ -154,14 +155,14 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('returns undefined for invalid format', () => {
-      const parsed = matchUpFormatGovernor.parse('INVALID');
+      const parsed = tools.formats.parse('INVALID');
       expect(parsed).toBeUndefined();
     });
   });
 
   describe('stringify - Documentation Examples', () => {
     it('stringifies standard format', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 3,
         setFormat: {
           setTo: 6,
@@ -173,7 +174,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('stringifies with final set variation', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 5,
         setFormat: {
           setTo: 6,
@@ -190,7 +191,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('stringifies timed set', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 1,
         simplified: true,
         setFormat: { timed: true, minutes: 20 },
@@ -199,7 +200,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('stringifies with early tiebreak', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 1,
         setFormat: {
           setTo: 4,
@@ -211,7 +212,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('omits redundant tiebreakAt by default', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 1,
         setFormat: {
           setTo: 6,
@@ -223,7 +224,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('preserves redundant tiebreakAt when requested', () => {
-      const formatString = matchUpFormatGovernor.stringify(
+      const formatString = tools.formats.stringify(
         {
           bestOf: 1,
           setFormat: {
@@ -238,7 +239,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
     });
 
     it('returns undefined for invalid format object', () => {
-      const formatString = matchUpFormatGovernor.stringify({
+      const formatString = tools.formats.stringify({
         bestOf: 0, // Invalid
         setFormat: { setTo: 6 },
       });
@@ -261,10 +262,10 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
 
     documentedFormats.forEach((format) => {
       it(`round-trips correctly: ${format}`, () => {
-        const parsed = matchUpFormatGovernor.parse(format);
+        const parsed = tools.formats.parse(format);
         expect(parsed).toBeDefined();
 
-        const stringified = matchUpFormatGovernor.stringify(parsed);
+        const stringified = tools.formats.stringify(parsed);
 
         // T20G will stringify as T20 (G is optional/default)
         if (format === 'T20G') {
@@ -273,7 +274,7 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
           expect(stringified).toBe(format);
         }
 
-        const isValid = matchUpFormatGovernor.isValidMatchUpFormat({
+        const isValid = tools.formats.isValidMatchUpFormat({
           matchUpFormat: format,
         });
         expect(isValid).toBe(true);
@@ -284,10 +285,10 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
   describe('Additional edge cases from documentation', () => {
     it('validates that "G" suffix on timed sets is stripped during validation', () => {
       // T20G and T20 should both be valid and equivalent
-      const withG = matchUpFormatGovernor.isValidMatchUpFormat({
+      const withG = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'T20G',
       });
-      const withoutG = matchUpFormatGovernor.isValidMatchUpFormat({
+      const withoutG = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'T20',
       });
 
@@ -295,28 +296,28 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
       expect(withoutG).toBe(true);
 
       // Parsing T20G should work
-      const parsed = matchUpFormatGovernor.parse('T20G');
+      const parsed = tools.formats.parse('T20G');
       expect(parsed).toBeDefined();
 
       // Stringifying should produce T20 (without G)
-      const stringified = matchUpFormatGovernor.stringify(parsed);
+      const stringified = tools.formats.stringify(parsed);
       expect(stringified).toBe('T20');
     });
 
     it('handles non-string values gracefully', () => {
-      const result1 = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result1 = tools.formats.isValidMatchUpFormat({
         // @ts-expect-error - testing invalid input
         matchUpFormat: null,
       });
       expect(result1).toBe(false);
 
-      const result2 = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result2 = tools.formats.isValidMatchUpFormat({
         // @ts-expect-error - testing invalid input
         matchUpFormat: undefined,
       });
       expect(result2).toBe(false);
 
-      const result3 = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result3 = tools.formats.isValidMatchUpFormat({
         // @ts-expect-error - testing invalid input
         matchUpFormat: 123,
       });
@@ -325,12 +326,12 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
 
     it('validates SET3X only works with timed sets', () => {
       // SET3X with timed sets works
-      const timedResult = matchUpFormatGovernor.isValidMatchUpFormat({
+      const timedResult = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET3X-S:T10',
       });
       expect(timedResult).toBe(true);
 
-      const parsedTimed = matchUpFormatGovernor.parse('SET3X-S:T10');
+      const parsedTimed = tools.formats.parse('SET3X-S:T10');
       expect(parsedTimed).toBeDefined();
       expect(parsedTimed).toMatchObject({
         exactly: 3,
@@ -338,30 +339,30 @@ describe('matchUpFormatGovernor - Documentation Examples', () => {
       });
 
       // SET3X with standard game sets works too: exactly N on every kind of set
-      const gameResult = matchUpFormatGovernor.isValidMatchUpFormat({
+      const gameResult = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET3X-S:6/TB7',
       });
       expect(gameResult).toBe(true);
 
-      const parsedGame = matchUpFormatGovernor.parse('SET3X-S:6/TB7');
+      const parsedGame = tools.formats.parse('SET3X-S:6/TB7');
       expect(parsedGame).toMatchObject({ exactly: 3, setFormat: { setTo: 6 } });
     });
 
     it('validates SET4X only works with timed sets', () => {
       // SET4X with timed sets works
-      const result = matchUpFormatGovernor.isValidMatchUpFormat({
+      const result = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET4X-S:T20P',
       });
       expect(result).toBe(true);
 
-      const parsed = matchUpFormatGovernor.parse('SET4X-S:T20P');
+      const parsed = tools.formats.parse('SET4X-S:T20P');
       expect(parsed).toMatchObject({
         exactly: 4,
         setFormat: { timed: true, minutes: 20, based: 'P' },
       });
 
       // SET4X with standard game sets works too
-      const gameResult = matchUpFormatGovernor.isValidMatchUpFormat({
+      const gameResult = tools.formats.isValidMatchUpFormat({
         matchUpFormat: 'SET4X-S:6',
       });
       expect(gameResult).toBe(true);

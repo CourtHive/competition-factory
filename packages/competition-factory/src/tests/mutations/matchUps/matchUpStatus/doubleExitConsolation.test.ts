@@ -165,7 +165,14 @@ const scenarios = [
     // its participant ARRIVES. The position was there from generation, so the arrival took the
     // branch that resolves nothing and notifies only for a LATER round; a first-round or fed seat
     // being occupied was never announced at all. Same staleness as above, one matchUp further.
-    modifiedMatchUpsCount: 11,
+    //
+    // 10 (was 11), pending exits: the double walkover's produced walkovers in `Main r2p1` and `Consolation r1p1`
+    // now wait, pending, for the participants still to arrive, so the double walkover advances nobody and
+    // announces four matchUps (the two pending exits, the source, and the consolation BYE). Playing `Main r1p2`
+    // then announces six: the result, both pending exits decided for their arrivals, the consolation BYE they
+    // advance into, and the two third-round matchUps each arrival reaches. Every matchUp the two entries change
+    // is announced once per entry.
+    modifiedMatchUpsCount: 10,
     updates: [
       {
         matchUpStatus: DOUBLE_WALKOVER,
@@ -178,6 +185,23 @@ const scenarios = [
         roundNumber: 1,
         winningSide: 1,
         stage: MAIN,
+      },
+    ],
+    // after the double walkover alone: its produced walkovers wait, pending, with no winningSide
+    pendingChecks: [
+      {
+        matchUpStatus: WALKOVER,
+        drawPositions: [],
+        roundPosition: 1,
+        roundNumber: 2,
+        stage: MAIN,
+      },
+      {
+        matchUpStatus: WALKOVER,
+        drawPositions: [3, 4],
+        stage: CONSOLATION,
+        roundPosition: 1,
+        roundNumber: 1,
       },
     ],
     preRemovalChecks: [
@@ -283,7 +307,19 @@ const scenarios = [
   },
 ];
 
+/** each check's matchUp holds its exit pending: the status, no winningSide, and the positions reached so far */
+function expectPending(checks?: any[]) {
+  const matchUps = tournamentEngine.allTournamentMatchUps().matchUps;
+  for (const check of checks ?? []) {
+    const pending = getTarget({ ...check, matchUps });
+    expect(pending.drawPositions?.filter(Boolean) ?? []).toEqual(check.drawPositions);
+    expect(pending.matchUpStatus).toEqual(check.matchUpStatus);
+    expect(pending.winningSide).toBeUndefined();
+  }
+}
+
 test.each(scenarios)('Double Exit produces exit in consolation', (params) => {
+  const pendingChecks: any = (params as any).pendingChecks;
   const preRemovalChecks: any = params.preRemovalChecks;
   const postRemovalChecks: any = params.postRemovalChecks;
   const { modifiedMatchUpsCount, devContext, outcomes, updates, skip } = params;
@@ -333,6 +369,7 @@ test.each(scenarios)('Double Exit produces exit in consolation', (params) => {
         outcome: update,
       });
       expect(result.success).toEqual(true);
+      if (update === updates[0]) expectPending(pendingChecks);
     }
   }
 

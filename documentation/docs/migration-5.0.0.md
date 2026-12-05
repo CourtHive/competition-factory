@@ -21,6 +21,8 @@ This document is for **consumers** of the factory (TMX, courthive-components, th
 
 In 5.0.0 the singleton engine exports change static type:
 
+<!-- docs-fences:partial — the 5.0.0 API, under the package's former name -->
+
 ```ts
 import { tournamentEngine, competitionEngine } from 'tods-competition-factory';
 
@@ -37,9 +39,15 @@ What you get for free:
 
 ### Opt-out: keep the open shape
 
+:::note
+8.0.0 removes `tournamentEngineUntyped` and `competitionEngineUntyped`. On 8.0.0, import the typed engines and give a
+local the `FactoryEngine` type where a file still needs the open shape; see the
+[8.0.0 migration guide](./migration-8.0.0.md#removed-options-constants-and-fields).
+:::
+
 If you're upgrading to 5.0.0 to get a non-type-related fix (CODES schema reads, new mutations, etc.) but can't take the typed lift at the same time — for example, your TypeScript build has `noImplicitAny: false` and your code accesses methods that haven't been added to `MethodSignatures` yet — import the `Untyped` variants instead:
 
-<!-- doc-methods:ignore — an illustrative placeholder -->
+<!-- doc-methods:ignore — an illustrative placeholder; docs-fences:partial — removed in 8.0.0, under the package's former name -->
 
 ```ts
 import { tournamentEngineUntyped, competitionEngineUntyped } from 'tods-competition-factory';
@@ -136,15 +144,17 @@ Two things changed at once on this attribute, which is why it was deferred from 
 
 ```ts
 // 4.x — extension
-record.extensions = [{ name: 'linkedTournamentsIds', value: { tournamentIds: ['t-1', 't-2'] } }];
+tournamentRecord.extensions = [{ name: 'linkedTournamentsIds', value: { tournamentIds: ['t-1', 't-2'] } }];
 
 // 5.0.0 — first-class
-record.linkedTournamentIds = ['t-1', 't-2'];
+tournamentRecord.linkedTournamentIds = ['t-1', 't-2'];
 ```
 
 The wrapper had no other fields and bought nothing, so CODES flattens it away.
 
 **Why deferred to Phase 7.** Every other CODES promotion in Phases 0–5 was a structural shadow: extension value and first-class attribute hold the same value. A DUAL-mode writer could write the same value to both surfaces and a reader could fall back from first-class to extension transparently. `linkedTournamentIds` is different — the two surfaces hold values of different shapes, so the promotion required a one-time translator. That translator is special-cased in the `migrateTournamentRecord` utility (see `src/mutate/tournaments/migrateTournamentRecord.ts`):
+
+<!-- docs-fences:partial — one entry of the migration's translator table -->
 
 ```ts
 {
@@ -185,6 +195,8 @@ Or run the record through `engine.migrateTournamentRecord({ tournamentRecord })`
 ## Mode-agnostic read helper
 
 If you genuinely need to do a manual read of an attribute that doesn't have a dedicated engine method, the factory exports the underlying helper on `tools`:
+
+<!-- docs-fences:partial — the 5.0.0 API, under the package's former name -->
 
 ```ts
 import { tools } from 'tods-competition-factory';
@@ -229,6 +241,8 @@ Semantics:
 Recommended client wiring (the TMX `schedule2Tab` reference implementation):
 
 ```ts
+const methods: { method: string; params: object }[] = []; // the directives for executionQueue
+
 // On drag-drop onto the active strip:
 methods.push({
   method: 'setMatchUpCalledAt',
@@ -265,4 +279,4 @@ The same migration was performed on TMX and courthive-components alongside the 5
 
 Use the `engine.migrateTournamentRecord({ tournamentRecord })` one-shot utility. It walks the record and promotes all 17 canonical legacy extensions / schedule timeItems to first-class. Idempotent — safe to call multiple times. By default (`clearLegacy: true`) it also removes the legacy `extensions[]` / `timeItems[]` entries after promotion (destructive); pass `clearLegacy: false` to leave both surfaces populated (shadow mode).
 
-Current accepted mode names and read precedence are listed in the [shared write-mode reference](./engines/get-tally.md#supported-write-mode-names).
+The stored shapes and their read precedence are listed in the [stored-shape reference](./engines/get-tally.md#stored-shapes).

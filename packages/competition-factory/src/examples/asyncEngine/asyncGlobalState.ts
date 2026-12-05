@@ -8,7 +8,7 @@ import {
 } from '@Global/state/noticeIdentity';
 import {
   CallListenerArgs,
-  GetNoticesArgs,
+  GetPayloadsArgs,
   HandleCaughtErrorArgs,
   ImplemtationGlobalStateTypes,
   Notice,
@@ -139,8 +139,7 @@ export default {
   getNoticeBuffer,
   getDeliveryScope: getInstanceState,
   notificationsDisabled: () => getInstanceState().disableNotifications,
-  getNotices,
-  getPayloads: getNotices, // canonical alias for the deprecated `getNotices`
+  getPayloads,
   getTopics,
   getTournamentId,
   getTournamentRecord,
@@ -241,12 +240,7 @@ export function setTournamentId(tournamentId) {
 export function setTournamentRecords(tournamentRecords) {
   const instanceState = getInstanceState();
   instanceState.tournamentRecords = tournamentRecords;
-  const tournamentIds = Object.keys(tournamentRecords);
-  if (tournamentIds.length === 1) {
-    instanceState.tournamentId = tournamentIds[0];
-  } else if (!tournamentIds.length) {
-    instanceState.tournamentId = undefined;
-  }
+  instanceState.tournamentId = activeTournamentId(instanceState.tournamentId, tournamentRecords);
 }
 
 export function removeTournamentRecord(tournamentId) {
@@ -255,12 +249,7 @@ export function removeTournamentRecord(tournamentId) {
   if (!instanceState.tournamentRecords[tournamentId]) return { error: NOT_FOUND };
 
   delete instanceState.tournamentRecords[tournamentId];
-  const tournamentIds = Object.keys(instanceState.tournamentRecords);
-  if (tournamentIds.length === 1) {
-    instanceState.tournamentId = tournamentIds[0];
-  } else if (!tournamentIds.length) {
-    instanceState.tournamentId = undefined;
-  }
+  instanceState.tournamentId = activeTournamentId(instanceState.tournamentId, instanceState.tournamentRecords);
   return { ...SUCCESS };
 }
 
@@ -366,7 +355,7 @@ function getMethods() {
   return instanceState.methods ?? {};
 }
 
-function getNotices({ topic }: GetNoticesArgs) {
+function getPayloads({ topic }: GetPayloadsArgs) {
   const instanceState = getInstanceState();
   return instanceState.notices.filter((notice) => notice.topic === topic).map((notice) => notice.payload);
 }
@@ -403,9 +392,8 @@ function getTopics() {
   return { topics };
 }
 
-async function callListener({ topic, payloads, notices }: CallListenerArgs, globalSubscriptions?: any) {
-  // back-compat: accept either `payloads` (canonical) or `notices` (deprecated alias).
-  const data = payloads ?? notices ?? [];
+async function callListener({ topic, payloads }: CallListenerArgs, globalSubscriptions?: any) {
+  const data = payloads ?? [];
   const instanceState = getInstanceState();
   const method = instanceState.subscriptions[topic];
   if (method && typeof method === 'function') await method(data);
@@ -431,4 +419,12 @@ export function handleCaughtError({ engineName, methodName, params, err }: Handl
 
   // the envelope, as the sync provider returns it: a handler that returns nothing turns a throw into `{}`
   return { error };
+}
+
+// The active id always names a loaded record: the sole loaded record, else the current id while it is still loaded,
+// else undefined. A removed or replaced record never stays active.
+function activeTournamentId(currentId: string | undefined, tournamentRecords: { [key: string]: unknown }) {
+  const tournamentIds = Object.keys(tournamentRecords);
+  if (tournamentIds.length === 1) return tournamentIds[0];
+  return currentId && tournamentRecords[currentId] ? currentId : undefined;
 }

@@ -30,9 +30,12 @@ export type StatCrewGame = {
   matchUpId: string;
   eventId?: string;
   drawId?: string;
-  json: any;
+  /** the game as StatCrew's element tree (element and attribute names are StatCrew's), serialized as `xml` */
+  json: StatCrewJson;
   xml: string;
 };
+
+export type StatCrewJson = { [element: string]: unknown };
 
 export function generateStatCrew(params: GenerateStatCrewArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [TOURNAMENT_RECORD]: true }]);
@@ -84,7 +87,7 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
   };
 
   const xmlResult: string[] = [];
-  const jsonResult: any[] = [];
+  const jsonResult: StatCrewJson[] = [];
   const games: StatCrewGame[] = [];
   const addGame = ({ teamMatchUp, json, xml }) => {
     const { matchUpId, eventId, drawId } = teamMatchUp;

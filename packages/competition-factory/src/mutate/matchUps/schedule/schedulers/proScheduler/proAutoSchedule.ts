@@ -25,11 +25,6 @@ type ProAutoScheduleArgs = {
   dailyLimitsWarnOnly?: boolean;
   /** false: the caller reports overnight rest itself, once for all its dates (the grid) */
   overnightRestWarnings?: boolean;
-  /**
-   * @deprecated ignored: completed matchUps are never scheduled; the write skips one and it is reported
-   * not scheduled. Removed in 8.0.0.
-   */
-  scheduleCompletedMatchUps?: boolean;
   matchUps: HydratedMatchUp[];
   minCourtGridRows?: number;
   scheduledDate: string;

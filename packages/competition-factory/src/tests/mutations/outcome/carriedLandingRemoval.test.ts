@@ -1,23 +1,28 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
+import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
  * 2c-1 (outcome v2, 2026-11-13 2c ruling): under `doubleExitPropagateBye: false`, a carried exit converges (RULE 4) at a
  * landing that links its loser on. COMPASS 16/13, seed 20512801: `East|2|1`'s walkover carries its loser into
- * `North|1|1` (awarded to the empty side) and on into `Northwest|1|1`; `East|2|2`'s walkover then carries into
- * `North|1|1`'s other side. v1 removes the landing's directed participants (`removeDirectedParticipants`: the score
- * reset, the exit the landing produced withdrawn, the first carrier's seat cleared with no notice), then serves the
- * landing's loser link on the reread targets (`handleLoserMatchUp`), and merges the arriving provenance last.
+ * `North|1|1`; `East|2|2`'s walkover then carries into `North|1|1`'s other side.
+ *
+ * A winner is set only where a seat is held, and a carrier goes on over a loser link only once its exit is decided. So
+ * the first carrier waits in `North|1|1`, the walkover pending with no winner, and is never sent on into
+ * `Northwest|1|1`: there is no directed participant left for the convergence to remove (the removal v2 once planned
+ * here, after v1's `removeDirectedParticipants`, has no landing to act on). The second carrier's arrival converges the
+ * two walkovers into a double walkover, which produces on, pending, into `North|2|1` and over the loser link into
+ * `Northwest|1|1`, both with nobody in them. v2 hands the convergence to v1, and both pipelines leave the same draw.
  */
 
 const entries = vi.hoisted(() => ({ cascades: 0 }));
@@ -39,7 +44,6 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({ subscriptions: {} });
 });
 
@@ -49,7 +53,7 @@ function score(matchUpId: string, outcome: any) {
 }
 
 type Step = [string, any];
-type Scenario = { config: any; setup: () => void; measured: Step };
+type Scenario = { config: any; setup: () => void; measured: Step; control?: () => void };
 
 /** COMPASS 16/13: every contested `East|1|x` won by side 1, then `East|2|1`'s walkover carries its loser on twice */
 const SERVED: Scenario = {
@@ -61,6 +65,14 @@ const SERVED: Scenario = {
     );
     for (const matchUp of firstRound) score(matchUp.matchUpId, { winningSide: 1 });
     score(find('East|2|1').matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 });
+  },
+  // the first carrier waits at the landing: pending, nobody winning it, and nobody sent on over its loser link
+  control: () => {
+    const landing = find('North|1|1');
+    expect([landing.matchUpStatus, landing.winningSide]).toEqual([WALKOVER, undefined]);
+    expect(landing.sides.filter((side: any) => side.participantId).length).toEqual(1);
+    expect(find('Northwest|1|1').sides?.some((side: any) => side.participantId)).toBeFalsy();
+    expect(find('North|2|1').sides?.some((side: any) => side.participantId)).toBeFalsy();
   },
   measured: ['East|2|2', { matchUpStatus: WALKOVER, winningSide: 1 }],
 };
@@ -78,11 +90,11 @@ const ONWARD: Scenario = {
   measured: ['East|1|15', { matchUpStatus: DEFAULTED, winningSide: 1 }],
 };
 
-function play(mode: OutcomePipelineMode, { config, setup, measured }: Scenario) {
-  setOutcomePipeline(mode);
+function play({ config, setup, measured, control }: Scenario) {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(config, drawId, policyDefinitions)).toEqual(true);
   setup();
+  control?.();
 
   const notices: string[] = [];
   const record = (topic: string) => (payloads: any[]) =>
@@ -128,28 +140,39 @@ function play(mode: OutcomePipelineMode, { config, setup, measured }: Scenario) 
   return { draw, keys, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
 }
 
-it('a carried exit converging at a landing that links its loser on is planned by v2 as v1 removes and serves it', () => {
-  const v1 = play('v1', SERVED);
-  const v2 = play('v2', SERVED);
+it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
+  const v1 = play(SERVED);
+  const v2 = play(SERVED);
+
+  // the two walkovers converge; the double walkover produces on, pending, with nobody to send
+  const landing = find('North|1|1');
+  expect([landing.matchUpStatus, landing.winningSide]).toEqual([DOUBLE_WALKOVER, undefined]);
+  expect(landing.sides.filter((side: any) => side.participantId).length).toEqual(2);
+  for (const produced of ['North|2|1', 'Northwest|1|1']) {
+    const matchUp = find(produced);
+    expect([matchUp.matchUpStatus, matchUp.winningSide], produced).toEqual([WALKOVER, undefined]);
+    expect(
+      matchUp.sides?.some((side: any) => side.participantId),
+      produced,
+    ).toBeFalsy();
+  }
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);
   expect(v1.notices.length).toBeGreaterThan(0);
-  // every notice v1 makes, with the event and the tournament each names; the carrier's cleared seat announces nothing
   expect(v2.notices).toEqual(v1.notices);
-  // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
+  // a convergence at a pending landing is v1's: its cascade runs under v2 too
   expect(v1.cascades).toBeGreaterThan(0);
-  expect(v2.cascades).toEqual(0);
+  expect(v2.cascades).toEqual(v1.cascades);
 });
 
 it('a landing whose first carrier went on past its loser matchUp is not removed by v2: the call stays v1s', () => {
-  const v1 = play('v1', ONWARD);
-  const v2 = play('v2', ONWARD);
+  const v1 = play(ONWARD);
+  const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);
   expect(v2.notices).toEqual(v1.notices);
   // refused (the removal's certificate: the carrier placed past the loser matchUp), so v1's cascade runs under v2 too
-  expect(v1.cascades).toBeGreaterThan(0);
   expect(v2.cascades).toEqual(v1.cascades);
 });

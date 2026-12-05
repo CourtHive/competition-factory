@@ -1,3 +1,4 @@
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
@@ -12,7 +13,7 @@ type GetStatusHistoryArgs = {
 };
 
 export function getStatusHistory({ sanctioningRecord }: GetStatusHistoryArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   statusHistory?: StatusTransition[];
 } {

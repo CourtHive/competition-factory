@@ -31,7 +31,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // types
-import { ParticipantStatusEnum, type Participant, type Tournament } from '@Types/tournamentTypes';
+import { ParticipantStatusEnum, type Participant, type Person, type Tournament } from '@Types/tournamentTypes';
 import type { ResultType, ScaleItem } from '@Types/factoryTypes';
 
 /**
@@ -50,7 +50,21 @@ import type { ResultType, ScaleItem } from '@Types/factoryTypes';
  * - An unrecognised `person.nationalityCode` is written, and the result carries a NATIONALITY_CODE_UNRECOGNIZED
  *   warning.
  */
-export function modifyParticipant(params) {
+type ModifyParticipantArgs = {
+  updateParticipantName?: boolean;
+  groupingParticipantId?: string;
+  removeFromOtherTeams?: boolean;
+  tournamentRecord: Tournament;
+  pairOverride?: boolean;
+  /** the participant's id and the attributes to change (`''` clears one); a participant the record lacks is added */
+  participant: ParticipantModification;
+};
+
+type ParticipantModification = Partial<Omit<Participant, 'person'>> & { person?: Partial<Person> };
+// a participant the record lacks is handed to addParticipant, which validates what it adds
+type AddedParticipant = Parameters<typeof addParticipant>[0]['participant'];
+
+export function modifyParticipant(params: ModifyParticipantArgs): ResultType & { participant?: Participant } {
   const {
     updateParticipantName = true,
     groupingParticipantId,
@@ -62,14 +76,15 @@ export function modifyParticipant(params) {
   const paramsCheck = requireParams({ tournamentRecord, participant }, [TOURNAMENT_RECORD, PARTICIPANT]);
   if (paramsCheck.error) return paramsCheck;
 
-  if (!participant.participantId) return addParticipant({ tournamentRecord, participant });
+  if (!participant.participantId)
+    return addParticipant({ tournamentRecord, participant: participant as AddedParticipant });
 
   const { participant: existingParticipant } = findTournamentParticipant({
     participantId: participant.participantId,
     tournamentRecord,
   });
 
-  if (!existingParticipant) return addParticipant({ tournamentRecord, participant });
+  if (!existingParticipant) return addParticipant({ tournamentRecord, participant: participant as AddedParticipant });
 
   const { participantType } = participant;
   if (participantType && existingParticipant.participantType !== participantType)

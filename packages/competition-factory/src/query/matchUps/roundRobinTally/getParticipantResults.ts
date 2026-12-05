@@ -1,21 +1,22 @@
 import { applyResultPoints, type ResultPoints } from '@Query/standings/resultPoints';
-import { plainRecord } from '@Tools/plainRecord';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { isDrawnResult, isCombinedPointFormat } from './drawnResults';
 import { calculatePressureRatings } from './calculatePressureRatings';
 import { countGames, countSets, countPoints } from './scoreCounters';
 import { calculatePercentages } from './calculatePercentages';
+import { plainRecord } from '@Tools/plainRecord';
 import { intersection } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { MatchUp, MatchUpStatusUnion, Score, TallyResult } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
-import type { MatchUp, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 type GetParticipantResultsArgs = {
   matchUps: MatchUp[];
@@ -31,7 +32,10 @@ type GetParticipantResultsArgs = {
  * The governor's `getParticipantResults`: what `buildParticipantResults` computes, with `participantResults` as a plain
  * object. Internal callers keep adding to the null-prototype map, so they call the builder; see tools/plainRecord.
  */
-export function getParticipantResults(params: Parameters<typeof buildParticipantResults>[0]) {
+export function getParticipantResults(params: Parameters<typeof buildParticipantResults>[0]): ResultType & {
+  /** each participant's tally, keyed by participantId */
+  participantResults?: { [participantId: string]: TallyResult };
+} {
   const outcome = buildParticipantResults(params);
   if (!outcome || 'error' in outcome) return outcome;
   return { ...outcome, participantResults: plainRecord(outcome.participantResults) };
@@ -117,7 +121,7 @@ export function buildParticipantResults({
 function filterMatchUps({ matchUps, excludeMatchUpStatuses, participantIds }) {
   return matchUps?.filter((matchUp) => {
     return (
-      (matchUp.tieMatchUps || !excludeMatchUpStatuses.includes(matchUp.matchUpStatus)) &&
+      (countsLines(matchUp) || !excludeMatchUpStatuses.includes(matchUp.matchUpStatus)) &&
       (!participantIds?.length ||
         intersection(participantIds, [getSideId(matchUp, 0), getSideId(matchUp, 1)]).length === 2)
     );
@@ -133,30 +137,42 @@ function computeTotals({
   excludeMatchUpStatuses: (MatchUpStatusUnion | undefined)[];
   matchUpFormat?: string;
 }) {
-  const allSetsCount = filteredMatchUps?.flatMap(({ score, tieMatchUps }) =>
-    tieMatchUps
+  const allSetsCount = filteredMatchUps?.flatMap((matchUp) => {
+    const { score, tieMatchUps } = matchUp;
+    return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
           .flatMap(({ score }) => score?.sets?.length ?? 0)
-      : (score?.sets?.length ?? 0),
-  );
+      : (score?.sets?.length ?? 0);
+  });
   const totalSets = allSetsCount?.reduce((a, b) => a + b, 0);
 
   const getGames = (score?: Score, format?: string) =>
     isCombinedPointFormat(format ?? matchUpFormat)
       ? 0
       : (score?.sets?.reduce((total, set) => total + (set?.side1Score ?? 0) + (set?.side2Score ?? 0), 0) ?? 0);
-  const allGamesCount = filteredMatchUps?.flatMap(({ score, tieMatchUps, matchUpFormat: format }) =>
-    tieMatchUps
+  const allGamesCount = filteredMatchUps?.flatMap((matchUp) => {
+    const { score, tieMatchUps, matchUpFormat: format } = matchUp;
+    return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
           .flatMap(({ score, matchUpFormat }) => getGames(score, matchUpFormat))
-      : getGames(score, format),
-  );
+      : getGames(score, format);
+  });
   const totalGames = allGamesCount?.reduce((a, b) => a + b, 0);
 
   return { totalSets, totalGames };
 }
+
+/**
+ * A DUAL DECIDED BY WALKOVER WAS NOT PLAYED: it is tallied as a walkover, its lines' sets, games and results counted
+ * nowhere. A line scored before the walkover stays on the record, but tallied it credited the dual's walkover with
+ * games and sets no other walkover carries (found by randomized testing)
+ */
+const dualWalkover = (matchUpStatus?: MatchUpStatusUnion) => matchUpStatus === WALKOVER;
+
+/** a TEAM dual is counted by its lines, whatever its own status, unless a walkover decided it: then it is a walkover */
+export const countsLines = (matchUp: MatchUp) => !!matchUp.tieMatchUps && !dualWalkover(matchUp.matchUpStatus);
 
 type GetMatchUpContributionArgs = {
   /** where the contribution is added; omitted, it comes back on its own, keyed like a ledger */
@@ -371,7 +387,15 @@ function processDecidedMatchUp({
   score,
   sides,
 }) {
-  if (tieMatchUps?.length) {
+  if (tieMatchUps?.length && dualWalkover(matchUpStatus)) {
+    perPlayer = 0;
+    processOutcome({
+      winningParticipantId,
+      losingParticipantId,
+      participantResults,
+      matchUpStatus,
+    });
+  } else if (tieMatchUps?.length) {
     perPlayer = 0;
 
     for (const tieMatchUp of tieMatchUps) {
@@ -500,7 +524,7 @@ function getSideId(matchUp, index) {
   return matchUp?.sides?.[index]?.participantId;
 }
 
-function checkInitializeParticipant(participantResults, participantId) {
+export function checkInitializeParticipant(participantResults, participantId) {
   if (participantId && !participantResults[participantId])
     participantResults[participantId] = {
       allDefaults: 0,

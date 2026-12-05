@@ -6,6 +6,7 @@
 
 // the stamps a write takes from the clock: when it happened, not what it wrote
 const TIME_KEYS = new Set(['createdAt', 'updatedAt', 'timeStamp', 'scoredTime']);
+const DRAW_PATH = /\/drawDefinitions\[\d+\]$/;
 
 export function differences(a: unknown, b: unknown, path = '', found: string[] = []): string[] {
   if (found.length >= 8) return found;
@@ -18,6 +19,9 @@ export function differences(a: unknown, b: unknown, path = '', found: string[] =
       // a key holding undefined is not stored: a record that is saved and read back does not have it
       const [inA, inB] = [x[key] !== undefined, y[key] !== undefined];
       if (TIME_KEYS.has(key) || (!inA && !inB)) continue;
+      // a drawDefinition's factory stamp is written by an engine mutation under the default stampScope ('modified'):
+      // when and by which version a draw was last written, not what was written, and generation writes none
+      if (key === 'factory' && DRAW_PATH.test(path)) continue;
       if (!inA || !inB) found.push(`${path}/${key} only in ${inA ? 'generated' : 'replayed'}`);
       else differences(x[key], y[key], `${path}/${key}`, found);
     }

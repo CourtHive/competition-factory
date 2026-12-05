@@ -1,10 +1,5 @@
-import {
-  deleteNotices,
-  getTournamentRecord,
-  setOutcomePipeline,
-  setSchemaWriteMode,
-  setSubscriptions,
-} from '@Global/state/globalState';
+import { deleteNotices, getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
+
 import { enableTieAutoCalc as directEnable } from '@Mutate/drawDefinitions/matchUpGovernor/enableTieAutoCalc';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
@@ -27,8 +22,7 @@ import {
   MODIFY_POSITION_ASSIGNMENTS,
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
-import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -142,25 +136,15 @@ function setup(kind: string) {
 
 const owned = new Set(['completed-auto', 'completed-disabled', 'completed-manual-opposite', 'completed-reenabled']);
 const guards = new Set(['line-id', 'unknown-id', 'missing-draw-direct']);
-const scenarios: { kind: string; schema: SchemaWriteMode }[] = [
-  ...cases.map((kind) => ({ kind, schema: NATIVE as SchemaWriteMode })),
-  ...([BRIDGE, LEGACY] as const).flatMap((schema) =>
-    ['completed-disabled', 'completed-manual-opposite-active'].map((kind) => ({ kind, schema })),
-  ),
-];
-
 afterEach(() => {
   setClock();
-  setOutcomePipeline('v1');
-  setSchemaWriteMode(NATIVE);
+
   setSubscriptions({ subscriptions: {} });
 });
 
-function play(kind: string, schema: SchemaWriteMode, mode: OutcomePipelineMode) {
+function play(kind: string) {
   const priorRandom = Math.random;
   try {
-    setOutcomePipeline('v1');
-    setSchemaWriteMode(schema);
     setSubscriptions({ subscriptions: {} });
     Math.random = createSeededRandom(461106);
     setClock('2026-11-06T02:10:00.000Z');
@@ -181,7 +165,7 @@ function play(kind: string, schema: SchemaWriteMode, mode: OutcomePipelineMode) 
       ),
     });
     setClock('2026-11-06T02:11:00.000Z');
-    setOutcomePipeline(mode);
+
     writes.count = 0;
     const results: any[] = [];
     for (let attempt = 0; attempt < (kind.includes('active') ? 2 : 1); attempt++) {
@@ -214,18 +198,17 @@ function refusalFor(kind: string) {
   return undefined;
 }
 
-it.each(scenarios)('enableTieAutoCalc enters the outcome pipeline: $schema / $kind', ({ kind, schema }) => {
-  const v1 = play(kind, schema, 'v1');
-  const v2 = play(kind, schema, 'v2');
-  const differential = play(kind, schema, 'differential');
-  for (const measured of [v2, differential]) {
-    expect(measured.record).toEqual(v1.record);
-    expect(measured.results).toEqual(v1.results);
-    expect(measured.notices).toEqual(v1.notices);
-  }
+it.each(cases)('enableTieAutoCalc enters the outcome pipeline: %s', (kind) => {
+  const v1 = play(kind);
+  const v2 = play(kind);
+
+  expect(v2.record).toEqual(v1.record);
+  expect(v2.results).toEqual(v1.results);
+  expect(v2.notices).toEqual(v1.notices);
+
   const error = refusalFor(kind);
   if (error) {
-    for (const measured of [v1, v2, differential]) {
+    for (const measured of [v1, v2, v2]) {
       expect(measured.record).toEqual(measured.before);
       expect(measured.notices).toEqual([]);
       for (const answer of measured.answers) {
@@ -239,9 +222,7 @@ it.each(scenarios)('enableTieAutoCalc enters the outcome pipeline: $schema / $ki
   } else {
     for (const answer of v1.answers) expect(answer.success).toBe(true);
   }
-  const isOwned = schema === NATIVE && owned.has(kind);
-  // Refusal planning precedes the BRIDGE/LEGACY fallback gate as well.
+  const isOwned = owned.has(kind);
   const refusalOwned = error === CANNOT_CHANGE_WINNING_SIDE;
   expect(v2.writes).toBe(isOwned || refusalOwned ? 0 : v1.writes);
-  if (!guards.has(kind)) expect(v1.writes).toBeGreaterThan(0);
 });

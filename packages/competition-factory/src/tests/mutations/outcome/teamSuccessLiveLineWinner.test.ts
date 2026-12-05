@@ -1,17 +1,18 @@
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
-import tieFormat from '@Fixtures/scoring/tieFormats/INTENNSE_2026.json';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawTypes, setupTimedPlayoff } from './timedTeamPlayoff';
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { tieFormats } from '@courthive/competition-catalogue';
+import { describe, expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 
+const tieFormat = tieFormats.INTENNSE_2026;
+
 const drawId = 'bolts';
-const modes = ['v1', 'v2', 'differential'] as const;
-afterEach(() => setOutcomePipeline('v1'));
 
 function completed(winningSide: 1 | 2, periods = 2) {
   const side1Score = winningSide === 1 ? 15 : 11;
@@ -51,7 +52,7 @@ const scenarios: Correction[] = [
 
 function setup() {
   engine.reset();
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 },
     drawProfiles: [
@@ -66,10 +67,10 @@ function setup() {
     nonRandom: 2027,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
 }
 
-describe.each(modes)('%s timed TEAM line correction', (mode) => {
+describe('timed TEAM line correction', () => {
   it.each(scenarios)('$name', (scenario) => {
     setup();
     const get = () =>
@@ -80,7 +81,6 @@ describe.each(modes)('%s timed TEAM line correction', (mode) => {
     expect(ids).toHaveLength(4);
     const freshRecord = structuredClone(engine.getTournament().tournamentRecord!);
     for (const matchUpId of ids) {
-      setOutcomePipeline('v1');
       expect(engine.setState(structuredClone(freshRecord)).success).toBe(true);
       expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: completed(2) }).success).toBe(true);
       expect(
@@ -93,7 +93,7 @@ describe.each(modes)('%s timed TEAM line correction', (mode) => {
       const decided = structuredClone(engine.getTournament().tournamentRecord!);
       for (const route of ['direct', 'queue-off', 'queue-on']) {
         expect(engine.setState(structuredClone(decided)).success).toBe(true);
-        setOutcomePipeline(mode);
+
         const params = { drawId, matchUpId, outcome: structuredClone(scenario.outcome) };
         const result =
           route === 'direct'
@@ -121,7 +121,7 @@ describe.each(modes)('%s timed TEAM line correction', (mode) => {
 });
 
 describe.each(drawTypes)('%s', (drawType) => {
-  it.each(modes)('keeps the finalist seat empty after the other six BOLTs finish in %s', (mode) => {
+  it('keeps the finalist seat empty after the other six BOLTs finish', () => {
     for (const prior of ['fresh', 'score only on fresh', 'completed', 'completed then cleared']) {
       const { drawId, matches } = setupTimedPlayoff(drawType);
       const [parent] = matches();
@@ -132,7 +132,7 @@ describe.each(drawTypes)('%s', (drawType) => {
       if (prior.startsWith('completed')) expect(write(line.matchUpId, completed(2)).success).toBe(true);
       if (prior === 'completed then cleared')
         expect(write(line.matchUpId, { matchUpStatus: 'TO_BE_PLAYED' }).success).toBe(true);
-      setOutcomePipeline(mode);
+
       const outcome =
         prior === 'score only on fresh'
           ? { score: liveScore }
@@ -153,14 +153,13 @@ describe.each(drawTypes)('%s', (drawType) => {
   });
 });
 
-it.each(modes)('refuses an implied completed score on a one-period doubles BOLT in %s', (mode) => {
+it('refuses an implied completed score on a one-period doubles BOLT', () => {
   setup();
   const record = structuredClone(engine.getTournament().tournamentRecord!);
   const parent = record.events![0].drawDefinitions![0].structures[0].matchUps![0];
   const doubles = parent.tieMatchUps!.filter((m) => m.matchUpType === 'DOUBLES');
   expect(doubles).toHaveLength(3);
   for (const { matchUpId } of doubles) {
-    setOutcomePipeline('v1');
     expect(engine.setState(structuredClone(record)).success).toBe(true);
     expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: completed(2, 1) }).success).toBe(true);
     expect(
@@ -171,7 +170,7 @@ it.each(modes)('refuses an implied completed score on a one-period doubles BOLT 
       }).success,
     ).toBe(true);
     const before = structuredClone(engine.getTournament().tournamentRecord!);
-    setOutcomePipeline(mode);
+
     for (const route of ['direct', 'queue-off', 'queue-on']) {
       const params = { drawId, matchUpId, outcome: { matchUpStatus: 'IN_PROGRESS' as const, score: liveScore } };
       const result =

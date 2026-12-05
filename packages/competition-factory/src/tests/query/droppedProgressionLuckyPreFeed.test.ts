@@ -1,17 +1,12 @@
 import { DROPPED_PROGRESSION } from '@Query/drawDefinition/getDrawInconsistencies';
-import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 import { ADAPTIVE, COMPASS } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 /**
  * A LOSER WAITING FOR A LUCKY ROUND'S ADVANCEMENT IS NOT A DROPPED PROGRESSION.
@@ -26,17 +21,11 @@ import {
  * reports every one of those losers, and a loser the advancement discarded who is not in the linked structure is
  * reported.
  *
- * Every case runs under each outcome pipeline: the draw is played by `setMatchUpStatus`, and what the detector reads
- * is what that pipeline left.
+ * Each case plays the draw with `setMatchUpStatus`; the detector reads
+ * the resulting positions.
  */
 
 const DRAW_ID = 'lucky-pre-feed';
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
-
-const ambient = getOutcomePipeline();
-afterEach(() => {
-  setOutcomePipeline(ambient);
-});
 
 const key = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 const matchUps = (): any[] => tournamentEngine.allDrawMatchUps({ inContext: true, drawId: DRAW_ID }).matchUps ?? [];
@@ -126,10 +115,9 @@ const heldIn = (structureId: string): string[] =>
     .filter((matchUp) => matchUp.structureId === structureId)
     .flatMap((matchUp) => occupants(matchUp).map((side: any) => side.participantId));
 
-describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
+describe('dropped progression', () => {
   // 6, 10 and 14 open on a round of odd size; 12's rounds of three are East's second and West's first
   it.each([6, 10, 12, 14])('ADAPTIVE %i: played out and advanced, no loser is ever reported dropped', (drawSize) => {
-    setOutcomePipeline(mode);
     generate(drawSize);
 
     let advancements = 0;
@@ -152,7 +140,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
   // CONTROL: the exemption is the draw type's. The record a round of odd size left before its advancement, read as
   // any other draw type, reports every loser of that round
   it('CONTROL: the same record read as a draw that is not lucky-based reports every loser of the round', () => {
-    setOutcomePipeline(mode);
     generate(6);
     playOut();
     expect(droppedAt()).toEqual([]);
@@ -165,7 +152,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
   // CONTROL: once the round has sent its winners on, a loser who neither went on with them nor stands in the linked
   // structure was dropped, and is reported
   it('CONTROL: a discarded loser taken out of the linked structure after the advancement is reported', () => {
-    setOutcomePipeline(mode);
     generate(6);
     playOut();
     const advanced = advanceOne();

@@ -1,4 +1,6 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -18,11 +20,6 @@ import {
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -42,7 +39,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.relab
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -52,14 +48,12 @@ describe('C24N TEAM arrivals retain event identity at a standing awarded exit', 
     const { scenario, prepared } = prepareTeamAwardNotice(recipe);
     const { v1 } = compareUndirectedWinner(scenario, recipe.owned, prepared);
     expect(v1.results[0].success).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThan(0);
     expect(v1.notices.length).toBeGreaterThan(0);
   });
 });
 
 describe('C24 a played result carries its relabel past the loser BYE already held', () => {
   it.each(HELD_BYE_RELABEL_CASES)('%s', (_label, drawProfile, policyOff, status, carry, retirement) => {
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
     setClock('2026-10-25T00:00:00.000Z');
     setSubscriptions({ subscriptions: {} });
     mocksEngine.generateTournamentRecord({
@@ -68,9 +62,9 @@ describe('C24 a played result carries its relabel past the loser BYE already hel
       setState: true,
     });
     if (drawProfile.eventType === 'TEAM')
-      expect(
-        tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-      ).toEqual(true);
+      expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+        true,
+      );
     if (policyOff) tournamentEngine.attachPolicies({ policyDefinitions: POLICY_OFF });
     const matches = () =>
       (tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps ?? []).filter(
@@ -118,10 +112,10 @@ describe('C24 a played result carries its relabel past the loser BYE already hel
       ],
     };
     if (drawProfile.drawType === FIRST_MATCH_LOSER_CONSOLATION && status === WALKOVER) {
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
+      const v1 = play(scenario, { prepared });
       expect(v1.results[0].error?.code).toEqual('ERR_CANNOT_CHANGE_FEED_ELIGIBILITY');
-      for (const mode of [OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V2] as const) {
-        const actual = play(mode, scenario, { prepared });
+      {
+        const actual = play(scenario, { prepared });
         expect(actual.results).toEqual(v1.results);
         expect(actual.record).toEqual(v1.record);
         expect(actual.notices).toEqual(v1.notices);

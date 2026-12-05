@@ -1,19 +1,19 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { verifyStructure } from '@Tests/mutations/drawDefinitions/primitives/verifyStructure';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
+import { TEMPLATE_SEEDING_ITF as SEEDING_POLICY } from '@courthive/competition-catalogue';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
 import { MAIN, CONSOLATION, CURTIS, PLAY_OFF } from '@Constants/drawDefinitionConstants';
-import SEEDING_POLICY from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 it('can generate and verify curtis structures', () => {
   let mainStructureId, consolation1stStructureId, consolation2ndStructureId, drawDefinition;
@@ -130,7 +130,7 @@ function generateCurtis({ seedAssignmentProfile = {}, participantsCount, assignS
   const drawType = CURTIS;
 
   const drawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType, drawSize });
+  populateDrawTopology({ drawDefinition, drawType, drawSize });
 
   const { stageStructures } = getDrawStructures({
     withStageGrouping: true,

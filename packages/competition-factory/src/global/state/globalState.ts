@@ -1,16 +1,14 @@
+import { registerStateMethods } from './registerStateMethods';
+import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
+import { xa } from '@Tools/extractAttributes';
 import { isFunction, isObject } from '@Tools/objects';
 import { installCallRuntime, installCopySnapshot } from '@Tools/runtime';
 import syncGlobalState from './syncGlobalState';
 import type { NoticeState } from './noticeIdentity';
 
 // constants and types
-import {
-  OUTCOME_PIPELINE_DEFAULT,
-  OutcomePipelineMode,
-  outcomePipelineModes,
-} from '@Constants/outcomePipelineConstants';
-import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode, schemaWriteModes } from '@Constants/schemaWriteModeConstants';
-import { STAMP_SCOPE_TOURNAMENT, StampScope, stampScopes } from '@Constants/stampScopeConstants';
+import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
+import { STAMP_SCOPE_MODIFIED, StampScope, stampScopes } from '@Constants/stampScopeConstants';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import type { RequiredStateProviderMembers, StateProvider } from '@Types/stateProviderTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -32,7 +30,8 @@ export {
   UNNAMED_TOURNAMENT,
   noticeModifies,
 } from './noticeIdentity';
-import { noticeValue, selectNoticeAudit } from './noticePayloadAudit';
+import { methodRemoved, type MethodRemovedResult } from './methodRemoved';
+import { noticeValue } from './noticePayloadAudit';
 
 export type Notice = {
   topic: string;
@@ -65,7 +64,8 @@ export type DevContextType =
       result?: boolean | string[]; // log result for all methods or specified methods
       exclude?: string[]; // exclude logging for specified methods
       perf?: boolean | number; // log elapsed ms: true for every call, a number for calls taking at least that long
-      [key: string]: any;
+      /** a developer's own flags, matched by `getDevContext(criteria)` (`{ tally: true }`, `{ finishingRound: true }`) */
+      [key: string]: unknown;
     }
   | boolean;
 
@@ -74,8 +74,6 @@ type GlobalStateTypes = {
   globalMethods: { [key: string]: any };
   deepCopyAttributes: DeepCopyType;
   devContext?: DevContextType; // devContext is used to control logging
-  schemaWriteMode: SchemaWriteMode; // controls extension vs first-class write behavior
-  outcomePipeline: OutcomePipelineMode; // which outcome pipeline decides: v1, v2, or both (differential)
   stampScope: StampScope; // where a mutation's factory stamp goes: the tournament, or what was modified
   saveDrawDeletions: boolean; // opt-in: persist drawDeletions audit on the record
   auditAuthorityServer: boolean; // true on server engines — suppresses local audit writes
@@ -109,15 +107,15 @@ const globalState: GlobalStateTypes = {
     toJSON: [],
   },
   globalMethods: [],
-  schemaWriteMode: NATIVE,
-  outcomePipeline: OUTCOME_PIPELINE_DEFAULT,
-  stampScope: STAMP_SCOPE_TOURNAMENT,
+  stampScope: STAMP_SCOPE_MODIFIED,
   saveDrawDeletions: false,
   auditAuthorityServer: false,
   deepCopy: true,
 };
 
 let _globalStateProvider: any = syncGlobalState;
+// A custom copy provider can transform the numeric count read by the legacy accessor.
+finishingRoundRuntime.matchUpsCount = xa('matchUpsCount');
 installCallRuntime(syncGlobalState);
 installCopySnapshot(deepCopyEnabled());
 
@@ -130,7 +128,7 @@ const requiredStateProviderMethods: ReadonlyArray<keyof RequiredStateProviderMem
   'disableNotifications',
   'enableNotifications',
   'getMethods',
-  'getNotices',
+  'getPayloads',
   'getTopics',
   'getTournamentId',
   'getTournamentRecord',
@@ -142,15 +140,22 @@ const requiredStateProviderMethods: ReadonlyArray<keyof RequiredStateProviderMem
   'setTournamentRecords',
 ];
 
+// Names each missing member. A 7.x provider carries `getNotices`, which 8.0.0 reads as `getPayloads`.
+function missingMembersMessage(provider: StateProvider, missing: string[]) {
+  const message = `Global state provider is missing required methods: ${missing.join(', ')}`;
+  const renamed = missing.includes('getPayloads') && 'getNotices' in provider;
+  return renamed ? `${message}. Rename its getNotices member to getPayloads (getPayloads: getNotices)` : message;
+}
+
 export function setStateProvider(globalStateProvider?: StateProvider) {
   // isObject, not `typeof === 'object'`: null passed that test and then threw an incidental TypeError
   if (!globalStateProvider || !isObject(globalStateProvider)) {
     throw new Error(`Global state provider can not be undefined or null`);
   } else {
     // presence, not callability: a provider that never calls a method it stubs has always installed
-    const providerMethods = requiredStateProviderMethods.filter((name) => name in globalStateProvider);
-    if (providerMethods.length !== requiredStateProviderMethods.length) {
-      throw new Error('Global state provider is missing required methods');
+    const missing = requiredStateProviderMethods.filter((name) => !(name in globalStateProvider));
+    if (missing.length) {
+      throw new Error(missingMembersMessage(globalStateProvider, missing));
     } else {
       _globalStateProvider = globalStateProvider;
       installCallRuntime(_globalStateProvider);
@@ -184,7 +189,7 @@ export function createInstanceState() {
 /**
  * if contextCriteria, check whether all contextCriteria keys values are equivalent with globalState.devContext object
  */
-export function getDevContext(contextCriteria?: { [key: string]: any }): DevContextType {
+export function getDevContext(contextCriteria?: { [key: string]: unknown }): DevContextType {
   if (!contextCriteria || typeof contextCriteria !== 'object') {
     return globalState.devContext ?? false;
   } else {
@@ -298,39 +303,6 @@ export function getInvokeObserver(): InvokeObserver | undefined {
 }
 
 /**
- * A second implementation of engine methods, for testing: a call to a method it implements is handed to it, with the
- * method as this engine runs it (`runLocal`) to run as well or instead. The engine's own work around the method (the
- * captured clock, rollback, the factory stamp, notices) is done either way. Unset, the engine runs every call itself. Set only by test
- * harnesses (`FACTORY_BACKEND`, documentation/docs/testing/second-backend.md); engine source never reads the environment.
- */
-export type FactoryBackendCall = {
-  methodName: string;
-  params: { [key: string]: unknown };
-  /** the instant the call captured: every stamp the call writes shares it */
-  timeStamp: number;
-  /** the method as this engine runs it */
-  runLocal: () => unknown;
-};
-export type FactoryBackend = {
-  name: string;
-  implements: (methodName: string) => boolean;
-  invoke: (call: FactoryBackendCall) => unknown;
-};
-
-let factoryBackend: FactoryBackend | undefined;
-
-export function setFactoryBackend(backend?: FactoryBackend): { success?: boolean; error?: ErrorType } {
-  if (backend !== undefined && (typeof backend?.implements !== 'function' || typeof backend?.invoke !== 'function'))
-    return { error: INVALID_VALUES };
-  factoryBackend = backend;
-  return { ...SUCCESS };
-}
-
-export function getFactoryBackend(): FactoryBackend | undefined {
-  return factoryBackend;
-}
-
-/**
  * The instant an outer engine call captured (tools/clock.ts `withCapturedClock`). Optional provider
  * hooks: a provider without them captures nothing. Deliberately NOT a process-wide fallback, which
  * would hand one request's instant to every request running concurrently with it.
@@ -383,45 +355,34 @@ export function setCallRandomSource(source?: () => number) {
   _globalStateProvider.setCallRandomSource?.(source);
 }
 
-export function setSchemaWriteMode(mode?: SchemaWriteMode): {
-  success?: boolean;
-  error?: ErrorType;
-} {
-  if (mode === undefined) {
-    globalState.schemaWriteMode = NATIVE;
-    return { ...SUCCESS };
-  }
-  if (!schemaWriteModes.includes(mode)) return { error: INVALID_VALUES };
-  globalState.schemaWriteMode = mode;
-  return { ...SUCCESS };
+/** @deprecated Writes use native attributes. Returns METHOD_REMOVED. */
+export const setSchemaWriteMode: (mode?: unknown) => ReturnType<typeof schemaWriteModeRemoved> = () =>
+  schemaWriteModeRemoved('setSchemaWriteMode');
+
+/** @deprecated Writes use native attributes. Returns METHOD_REMOVED. */
+export function getSchemaWriteMode() {
+  return schemaWriteModeRemoved('getSchemaWriteMode');
 }
 
-export function getSchemaWriteMode(): SchemaWriteMode {
-  return globalState.schemaWriteMode;
+/**
+ * REMOVED in 8.0.0: there is one outcome pipeline. Returns `METHOD_REMOVED` naming the method; selects nothing.
+ * @deprecated removed in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed
+ */
+export function setOutcomePipeline(): MethodRemovedResult {
+  return methodRemoved('setOutcomePipeline');
 }
 
-/** @deprecated the outcome pipeline selector is removed in 8.0.0: v2 is the only pipeline */
-export function setOutcomePipeline(mode?: OutcomePipelineMode): { success?: boolean; error?: ErrorType } {
-  // the audit build's second argument, `{ checkNoticePayloadWrites }` (noticePayloadAudit.ts)
-  /* v8 ignore next -- @preserve: compiled out of every published bundle */
-  if (__NOTICE_PAYLOAD_DIAGNOSTICS__ && !selectNoticeAudit(mode, arguments[1])) return { error: INVALID_VALUES };
-  if (mode === undefined) {
-    globalState.outcomePipeline = OUTCOME_PIPELINE_DEFAULT;
-    return { ...SUCCESS };
-  }
-  if (!outcomePipelineModes.includes(mode)) return { error: INVALID_VALUES };
-  globalState.outcomePipeline = mode;
-  return { ...SUCCESS };
-}
-
-/** @deprecated the outcome pipeline selector is removed in 8.0.0: v2 is the only pipeline */
-export function getOutcomePipeline(): OutcomePipelineMode {
-  return globalState.outcomePipeline;
+/**
+ * REMOVED in 8.0.0: there is one outcome pipeline. Returns `METHOD_REMOVED` naming the method.
+ * @deprecated removed in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed
+ */
+export function getOutcomePipeline(): MethodRemovedResult {
+  return methodRemoved('getOutcomePipeline');
 }
 
 export function setStampScope(scope?: StampScope): { success?: boolean; error?: ErrorType } {
   if (scope === undefined) {
-    globalState.stampScope = STAMP_SCOPE_TOURNAMENT;
+    globalState.stampScope = STAMP_SCOPE_MODIFIED;
     return { ...SUCCESS };
   }
   if (!stampScopes.includes(scope)) return { error: INVALID_VALUES };
@@ -431,14 +392,6 @@ export function setStampScope(scope?: StampScope): { success?: boolean; error?: 
 
 export function getStampScope(): StampScope {
   return globalState.stampScope;
-}
-
-export function writeNativeEnabled(): boolean {
-  return globalState.schemaWriteMode === NATIVE || globalState.schemaWriteMode === BRIDGE;
-}
-
-export function writeLegacyEnabled(): boolean {
-  return globalState.schemaWriteMode === LEGACY || globalState.schemaWriteMode === BRIDGE;
 }
 
 export function setSaveDrawDeletions(flag?: boolean): { success?: boolean; error?: ErrorType } {
@@ -606,7 +559,7 @@ export function addNotice(notice: Notice) {
   return _globalStateProvider.addNotice(notice, isGlobalSubscription);
 }
 
-export type GetNoticesArgs = {
+export type GetPayloadsArgs = {
   topic: string;
 };
 
@@ -615,29 +568,11 @@ export function getMethods(): { [key: string]: any } {
 }
 
 /**
- * Returns the buffered payloads for `topic` (one per addNotice call since the
- * last `deleteNotices`). Despite the historic name, the returned array is NOT
- * `Notice[]` — each entry is the unwrapped `Notice.payload`. Prefer
- * `getPayloads` in new code.
- *
- * @deprecated Use `getPayloads`; removed in 8.0.0.
- */
-export function getNotices(params: GetNoticesArgs): any[] {
-  return getPayloads(params);
-}
-
-/**
  * Returns the buffered payloads for `topic`. Each entry is the `payload` field
  * from a Notice that `addNotice` accumulated since the last `deleteNotices`.
- *
- * Falls back to the provider's `getNotices` method when `getPayloads` is not
- * exposed (back-compat with pre-5.0.0 providers).
  */
-export function getPayloads(params: GetNoticesArgs): any[] {
-  const payloads =
-    typeof _globalStateProvider.getPayloads === 'function'
-      ? _globalStateProvider.getPayloads(params)
-      : _globalStateProvider.getNotices(params);
+export function getPayloads(params: GetPayloadsArgs): any[] {
+  const payloads = _globalStateProvider.getPayloads(params);
   return Array.isArray(payloads) ? resolveDeferred(payloads) : payloads;
 }
 
@@ -728,16 +663,9 @@ export function hasTopic(topic) {
  * topic in this dispatch cycle) — NOT `Notice[]`. Each subscription callback
  * receives this array as its sole argument; see `callListener` in
  * `syncGlobalState.ts` for the actual fan-out.
- *
- * `notices` is a back-compat alias for `payloads`, retained because external
- * providers (e.g. competition-factory-server's local async provider) used to
- * destructure that name. New code should use `payloads`; the deprecated alias
- * will be removed in a future major.
  */
 export type CallListenerArgs = {
   payloads: any[];
-  /** @deprecated alias for `payloads`; kept for back-compat with pre-5.0.0 providers; removed in 8.0.0. */
-  notices?: any[];
   topic: string;
 };
 export async function callListener(payload) {
@@ -820,26 +748,5 @@ export function globalLog(log: any, engine?: string) {
 }
 
 export function setStateMethods(submittedMethods, traverse, maxDepth, global) {
-  if (!isObject(submittedMethods)) return { error: INVALID_VALUES };
-
-  const collectionFilter = Array.isArray(traverse) ? traverse : [];
-  const methods = {};
-  const attrWalker = (obj, depth = 0) => {
-    Object.keys(obj).forEach((key) => {
-      if (isFunction(obj[key])) {
-        methods[key] = obj[key];
-      } else if (
-        isObject(obj[key]) &&
-        (traverse === true || collectionFilter?.includes(key)) &&
-        (maxDepth === undefined || depth < maxDepth)
-      ) {
-        attrWalker(obj[key], depth + 1);
-      }
-    });
-  };
-  attrWalker(submittedMethods);
-
-  global ? setGlobalMethods(methods) : setMethods(methods);
-
-  return { methods };
+  return registerStateMethods(submittedMethods, traverse, maxDepth, global ? setGlobalMethods : setMethods);
 }

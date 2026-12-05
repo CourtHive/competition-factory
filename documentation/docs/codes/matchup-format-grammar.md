@@ -11,7 +11,7 @@ writing codes; where the two differ, this page is the rule.
 
 The [overtime and extra-time extension](./overtime/index.md) has its own short pages for repeated overtime,
 exact extra-time halves, finite ceilings, golden goals, silver goals and shootout handoffs. Overtime codes the scoring
-engine scores are valid for tournament use in Factory releases after 7.29.0 (§ 9).
+engine scores are valid for tournament use (§ 9).
 
 First version, 2026-10-25, written from the parser's rules (`parse` refuses what `isValid` refuses, since 2026-10-02;
 the refusals for new use, since 2026-10-18), the existing tests (`parseIsStrict.test.ts`, `matchUpFormatCode.test.ts`,
@@ -66,14 +66,14 @@ of a timed set (§ 3.4); its `G` is an equivalent spelling (§ 4).
 ### 3.2 The match code
 
 ```text
-{root}{count}[X][A][{matchMods}]-S:{set}[-G:{game}][-F:{set}][-M:T{minutes}]
+{root}{count}[X][A][{matchMods}]-S:{set}[-S{ordinal}:{set}]…[-G:{game}][-F:{set}][-M:T{minutes}]
 ```
 
 1. **The head.** A root, a count (a number, rule 2.4), then the match modifiers in this order: `X` (exactly), `A`
    (aggregate), then any other upper-case letters, each kept in order as an unknown match modifier
    (`SET3Z-S:6/TB7`, `SET3ZQ-S:6/TB7`). `SET3AX`, `SET3ZX` and `SET3XX` are not codes.
 2. **The roots** are `SET`, `HAL`, `QTR`, `PER`, `INN`, `RND`, `FRM`, `MAP` and `MAT`. No other root is a code.
-3. **The sections** follow the head in the order `S`, `G`, `F`, `M`. `S` is required; each of the others is optional
+3. **The sections** follow the head in the order `S`, numbered overrides, `G`, `F`, `M`. `S` is required; each of the others is optional
    and appears at most once. A section out of order (`SET3-S:6/TB7-F:TB10-G:3C`, `SET3-M:T90-S:6/TB7`), a repeated
    section, or any other key (`-Q:1`) makes the string not a code. A `-G:TN` out of order drops away as an
    equivalent spelling (§ 4) before the order is read.
@@ -86,6 +86,10 @@ of a timed set (§ 3.4); its `G` is an equivalent spelling (§ 4).
    specification's § 3.2.
 6. **A combined total** (`P…`, § 3.4) is allowed only as the `-S:` segment of `SET1`, with no `X`, `A`, match
    modifier, `-G:`, `-F:` or `-M:`; never as `-F:`.
+
+**Numbered sets.** An odd best-of-`N` tennis match (`SET`, N ≥ 3) can override a regulation set by position. Write `-S2:` through `-SN:` directly after the default `-S:`, once per position in increasing order. Each value is a complete segment. Every segment in the match must decide a winner. Supported segments are standard sets, tiebreak-only sets and timed sets that count games or points and specify a local tiebreak. Match-wide game rules apply. Match clocks, overtime, match modifiers and segment modifiers are outside this grammar.
+
+For example, `SET3-S:6/TB7-S2:T20/TB7-F:TB10` plays standard tennis, a twenty-minute second set, then a match tiebreak if needed. In `SET3-S:T20P/TB1-S2:6/TB7-F:TB1`, the first set counts individual points for twenty minutes. A tie at expiry triggers one deciding point for that set. A split after the standard second set triggers a separate one-point match tiebreak. The parsed object stores intermediate overrides in the optional one-based map `numberedSetFormats`. Stringification omits overrides identical to the default. An override of the final ordinal serializes as `-F:`. Both spellings can appear together only when their rules agree.
 
 ### 3.3 Game and match sections
 
@@ -195,7 +199,7 @@ since 2026-10-18 and 2026-11-03):
 2. **An aggregate of standard sets.** With `A`, a standard `-S:` segment, or a standard `-F:` segment when the code
    has no `X` (with `X` the final segment is the decider, set N + 1, which is not summed): `SET3A-S:6/TB7` and
    `SET3A-S:T10-F:6` are refused; `SET3XA-S:T10-F:6` is valid.
-3. **An even implicit best-of count** (since 7.28.0). Best of N needs an odd N: `SET2-S:6/TB7`, `SET6-S:6/TB7` and
+3. **An even implicit best-of count**. Best of N needs an odd N: `SET2-S:6/TB7`, `SET6-S:6/TB7` and
    `SET2-S:6/TB7-F:TB10` are refused. Use `X` for exactly N segments (`SET2X-S:6/TB7` may finish level), `A` for
    aggregate scoring, or `SET3-S:6/TB7-F:TB10` for two sets plus a deciding match tiebreak.
    `validateMatchUpFormat` returns the explanation.
@@ -208,7 +212,7 @@ A stored code of any of these kinds parses and scores as it always did; only set
 ## 7. What stringify writes
 
 `stringify` is specified on the objects `parse` returns: for each it writes the canonical code (§ 1). It writes the
-sections in the order `S`, `G`, `F`, `M`, omits a final segment identical to the set segment, a final segment on a
+sections in the order `S`, numbered overrides, `G`, `F`, `M`, omits a final segment identical to the set segment, a final segment on a
 count of 1 and the default game (`TRADITIONAL` with no `deuceAfter`), writes `winBy` only when it is not 2,
 `tiebreakAt` only when it is not `setTo`, `based` only when it is `P`, and the head as root, count, `X` (only for a count above 1), `A`, then the match modifiers. With its second
 argument, `preserveRedundant`, it also writes a `tiebreakAt` equal to `setTo`. A `tiebreakAt` is written only with a
@@ -264,7 +268,7 @@ public point mutator still refuses O. Repeating blocks (`O:2B2/T5P`) are deferre
 grouping suffix is not a code. See [scoring specification § 9.8](/docs/scoring-engine/scoring-engine-spec#98-declared-overtime-scoringengine-integration).
 
 ```text
-{root}{count}[X][A][{matchMods}]-S:{set}[-G:{game}][-O:{limit}[X][SD]/{set}][-F:{set}][-M:T{minutes}]
+{root}{count}[X][A][{matchMods}]-S:{set}[-S{ordinal}:{set}]…[-G:{game}][-O:{limit}[X][SD]/{set}][-F:{set}][-M:T{minutes}]
 ```
 
 - `O` is a new section key, distinct from an outs segment such as `S:O3`. Section order is S, G, O, F, M;

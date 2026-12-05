@@ -11,7 +11,7 @@ someone could enter was to try to enter them — which a discovery surface evalu
 against thousands of events cannot do.
 
 ```js
-import { eventGovernor } from 'tods-competition-factory';
+import { eventGovernor } from 'competition-factory';
 ```
 
 ## getParticipantEligibility
@@ -70,33 +70,19 @@ An event with no `category` restricts nobody on age or rating, and returns `elig
 silent pass, but the absence of any such rule. An `entryRestriction` may still make the answer
 undecidable, so restrictions are collected before that path is taken.
 
-## getEligibleEvents
+## Checking several events
 
-The same question across many events — "which of these can I enter". The bulk form exists because
-asking per event means re-resolving the participant and the tournament for each one.
-
-```ts
-function getEligibleEvents(params: {
-  participant: Participant;
-  events: Event[];
-  tournamentRecord?: Tournament;
-}): ResultType & { eventEligibility?: EventEligibility[] };
-
-interface EventEligibility extends ParticipantEligibility {
-  eventId: string;
-}
-```
+`getEligibleEvents` asks the same question across many events — "which of these can I enter". The bulk form exists because asking per event means re-resolving the participant and the tournament for each one. It is an `eventGovernor` query.
 
 ```js
-const { eventEligibility } = engine.getEligibleEvents({ participant, events: tournamentRecord.events });
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 
 const canEnter = eventEligibility.filter(({ eligible }) => eligible);
 const askOrganiser = eventEligibility.filter(({ indeterminate }) => indeterminate);
 ```
 
-Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as
-`indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where
-those events were checked and found ineligible.
+Events that cannot be evaluated at all — no resolvable date range, for instance — are returned as `indeterminate`, **never dropped**. A silently shortened list is indistinguishable from one where those events were checked and found ineligible. An event with no category or entry restrictions appears in `canEnter`; an event with an unresolved residency restriction appears in `askOrganiser`.
 
 ## entryRestrictions
 

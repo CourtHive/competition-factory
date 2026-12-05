@@ -1,4 +1,5 @@
 import { transitionRecordStatus } from '@Functions/declaration/transitionRecordStatus';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 
 // constants and types
 import type { OfficialRecord, CertificationStatus, OfficialCertification } from '@Types/officiatingTypes';
@@ -23,7 +24,7 @@ export function transitionCertificationStatus({
   toStatus,
   transitionedBy,
   reason,
-}: TransitionCertificationStatusArgs): { error?: any; certification?: OfficialCertification; success?: boolean } {
+}: TransitionCertificationStatusArgs): { error?: ErrorType; certification?: OfficialCertification; success?: boolean } {
   return transitionRecordStatus({
     record: officialRecord,
     collectionKey: 'certifications',

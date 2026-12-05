@@ -6,7 +6,7 @@ title: validMatchUp
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from `matchUpGovernor` and its engine routes in 8.0.0**. Use `tools.matchUps.validMatchUp`. On an engine assembled with this governor, the former method returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -20,7 +20,7 @@ export function validMatchUp(matchUp);
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns its removal error without writing tournament state.
 
 ## Consumer evidence
 
@@ -28,18 +28,26 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declarations:** `matchUpGovernor`, `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported through `tools.matchUps.validMatchUp`.
 - **Implementation:** [`src/validators/validMatchUp.ts` — `validMatchUp`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/validMatchUp.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.matchUps.validMatchUp` (available since 7.33).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
+
+## Factory 8.0.0 example
+
+Import `tools` from `competition-factory` and pass the matchUp object directly.
+
+```js
+const valid = tools.matchUps.validMatchUp(matchUp);
+```
 
 ## Corrected 7.x reference
 
 Checks the raw matchUp object and returns a boolean. A string `matchUpId` is required; when present, `drawPositions` must have at most two entries convertible to integers (or null/undefined). It does not take `{ matchUp }` or return `{ valid, errors }`.
 
-```js
-// Direct governor invocation in 7.x; not a promised standalone 8.x import.
+```text
+// Factory 7.x governor call.
 const valid = matchUpGovernor.validMatchUp(matchUp);
 ```
 

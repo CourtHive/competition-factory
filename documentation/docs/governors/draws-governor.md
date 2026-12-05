@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -50,17 +50,7 @@ engine.addDrawDefinitionTimeItem({
 
 ## addFinishingRounds
 
-Adds finishing rounds to an existing structure for placement matchUps.
-
-```js
-engine.addFinishingRounds({
-  drawId, // required
-  structureId, // required
-  finishingPositions, // required - array of positions to play off
-});
-```
-
-**Purpose:** Add placement matchUps for specific [finishing positions](/docs/concepts/finishing-positions).
+Use [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) to stamp finishing ranges on one structure’s match-ups.
 
 ---
 
@@ -206,10 +196,19 @@ engine.assignDrawPosition({
   drawPosition,
   structureId,
   qualifier, // optional boolean, if assigning a space for a qualifier
+  provisionalPositioning, // optional boolean, placing a participant whose structure is still playing
   drawId,
   bye, // optional boolean, if assigning a bye
 });
 ```
+
+**A seat still owed, or a participant still due, is refused.** A BYE or a participant on a seat that a matchUp not
+yet decided still owes its loser or winner, and a participant still playing in a structure linked with this one, are
+refused with `CONTRADICTORY_POSITION_ACTION`, writing nothing; `context.reservedFor` names the matchUps that owe the
+seat (`LOSER_DUE`, `WINNER_DUE`) or that the participant is still due in (`PARTICIPANT_DUE`). With
+`provisionalPositioning`, which places round robin finishers whose group is still playing (as
+`automatedPlayoffPositioning({ provisionalPositioning: true })` positions them), only the question of a participant
+still due is not asked. `setPositionAssignments` refuses the same placements the same way.
 
 **Idempotent for the same position.** Re-asserting a participant at the `drawPosition` it
 already occupies is a no-op success — not an error — so a bulk re-sync or retry that
@@ -218,16 +217,62 @@ does not fail or roll back. Assigning the participant to a **different** positio
 returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`; moving a placed participant
 requires clearing the source (or a swap) first.
 
+**A participant the tournament does not have, or has not entered, is refused.** A `participantId` that is not one of the
+tournament's participants, whether it was never added or was deleted, returns `PARTICIPANT_NOT_FOUND`, and nothing
+is written or announced. A tournament participant with no entry in the draw's event or in the draw returns
+`PARTICIPANT_ENTRY_NOT_FOUND`, also writing nothing (`positionActions` never offers that placement). One entered in
+the event but not yet in the draw is placed. The same holds for `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments`. A participant
+already seated in the structure (re-asserted at its own drawPosition, or moved by a swap) is not asked again.
+
+**A round robin group's `structureId` places through its container.** Passing the `structureId` of one of a
+ROUND_ROBIN's groups places the seat exactly as the container's `structureId` does, as `positionActions` does. A
+drawPosition that is not one of that group's seats returns `INVALID_DRAW_POSITION`, and a participant already seated
+in any group returns `EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. A refusal writes nothing.
+
+**A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`.** That includes every
+drawPosition of a `LADDER` or `AD_HOC` structure, which has no seats. The refusal writes nothing and sends no notices.
+The same holds for `alternateDrawPositionAssignment`, `luckyLoserDrawPositionAssignment` and
+`qualifierDrawPositionAssignment`.
+
+**A BYE whose opponent has played on from it is held.** Once the participant a BYE advanced has a result since the BYE
+(a completed or in-progress matchUp, or a `WALKOVER` or `DEFAULTED` recorded against them), in its structure or in one a
+link carried them to, a write that would clear or replace that BYE is refused with `ERR_ACTIVE_DRAW_POSITION`:
+placing a participant or a qualifier there (`assignDrawPosition`, `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment`), removing it (`removeDrawPositionAssignment`,
+with or without `replaceWithBye`), or a payload that replaces it (`setPositionAssignments`). A swap moving it is refused
+too (see [swapDrawPositionAssignments](#swapdrawpositionassignments)). The refusal writes nothing and sends no notices,
+and `positionActions` offers nothing at the seat. Before any such result the BYE is replaced as before, and its
+opponent's advancement through it is taken back. Clear the later result first.
+
 ---
 
 ## assignDrawPositionBye
 
 ```js
 engine.assignDrawPositionBye({
+  drawPosition,
   structureId,
   drawId,
+  isPositionAction, // optional - set by the BYE that positionActions offers: an operator's action
+  preserveScheduling, // optional - true keeps a placement the BYE's matchUp holds; false releases it
 });
 ```
+
+An operator's BYE (`isPositionAction: true`) at a seat whose matchUp holds a court, a venue, a date, a time or an order
+of play is refused with `MATCHUP_HAS_SCHEDULING` until `preserveScheduling` is given, and the record is left untouched.
+The **BYE** that [positionActions](../policies/positionActions.md#a-bye-at-a-scheduled-seat) offers at such a seat
+carries `preserveScheduling: undefined` to mark that the decision is needed. The client asks the operator, then resends
+the payload with `preserveScheduling: true`, which keeps the placement, or `false`, which releases `allocatedCourts`,
+`courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime` and `timeModifiers` from that
+matchUp and from every matchUp the BYE advances into. Actual start, stop, resume and end times are never released. A
+call with neither `isPositionAction` nor `preserveScheduling` keeps the placement. See
+[Assigning a BYE preserves scheduling](./schedule-governor.md#assigning-a-bye-preserves-scheduling).
+
+A placement is checked against the record as it stands before anything is written. One refused because its walk meets
+an exit (a loser seat downstream already filled, active, missing, or in a structure the draw does not hold), or because
+the record's matchUpIds repeat, leaves the record untouched and announces nothing. The same holds for
+`assignDrawPosition` with `bye: true`.
 
 ---
 
@@ -241,7 +286,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` (7.8.0) when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
 
 ---
 
@@ -270,7 +315,7 @@ See [Policies](../concepts/policies.md).
 engine.automatedPositioning({ drawId, structureId });
 ```
 
-Since 7.7.0 anything positioning refuses is returned as a real `{ error }` — `INSUFFICIENT_DRAW_POSITIONS`,
+Anything positioning refuses is returned as a real `{ error }` — `INSUFFICIENT_DRAW_POSITIONS`,
 `NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS`, `LUCKY_DRAW_BYE_LIMIT`, … — where it used to be decorated
 into a success. Re-running on a positioned structure succeeds and returns the existing assignments;
 `automatedPlayoffPositioning` returns no entry for AD_HOC playoff structures. Qualifiers are placed in
@@ -439,7 +484,7 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 **Purpose:** Core draw generation method.
 
-Since 7.7.0 a draw whose direct entries and reserved qualifiers exceed its `drawSize` is refused with
+A draw whose direct entries and reserved qualifiers exceed its `drawSize` is refused with
 `{ error: INSUFFICIENT_DRAW_POSITIONS, context }` (it used to return a draw with nobody positioned), a
 draw's `qualifiersCount` reserves no positions in the qualifying structure, and a round link that cannot
 be read is reported as an error rather than thrown. A malformed `drawName` is refused by `modifyDrawDefinition`
@@ -479,20 +524,17 @@ engine.generateDrawMaticRound({
 
 ## generateDrawTypeAndModifyDrawDefinition
 
-Modifies an existing draw to change its type/structure.
+Previews the structures and links for a change of draw type or size.
 
 ```js
-engine.generateDrawTypeAndModifyDrawDefinition({
-  drawId, // required
-  drawType, // required - new draw type
-  drawSize, // optional
-});
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize });
+if (!preview.error) {
+  const { structures, links, baseTopology } = preview;
+  engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
+}
 ```
 
-**Purpose:** Convert draw to different format.
-
-On a draw stored in the event the matchUps it adds are announced as `ADD_MATCHUPS`, with `MODIFY_DRAW_DEFINITION`;
-`modifyOriginal: false` works on a copy and sends nothing.
+Applying to a stored draw announces the new, changed or removed match-ups and the changed draw.
 
 ---
 
@@ -559,7 +601,7 @@ engine.luckyLoserDrawPositionAssignment({
 
 Whether an event's entries fit a draw, structure by structure — **without making it**. Takes the same parameters as
 [generateDrawDefinition](#generatedrawdefinition) and runs the generator, attaching nothing, so every count is the
-generator's own placement. Nothing is written to the record. Since 7.33.0.
+generator's own placement. Nothing is written to the record.
 
 ```js
 const { ledger, structures, notPlaced, drawSize } = tournamentEngine.getDrawFit({
@@ -716,7 +758,7 @@ const { positionsPlayedOff, playoffRounds, playoffRoundsRanges } = engine.getAva
 
 **Purpose:** Get playoff options for structure.
 
-In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round, structure and drawPositions, and are never counted as the round's matchUps (7.8.0; a FIRST_MATCH_LOSER_CONSOLATION round 2 was offered with a finishing range inflated by the rubbers, or not offered at all).
+In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round, structure and drawPositions, and are never counted as the round's matchUps.
 
 ---
 
@@ -955,18 +997,16 @@ ask about a **drawType** string. Reach for the one whose input you actually hold
 ## isAdHocType
 
 Whether a `drawType` has the **AD_HOC structure shape**: matchUps carrying neither `roundPosition`
-nor `drawPosition`, so nothing is derived from bracket geometry. `AD_HOC`, `SWISS` and — since
-7.0.0 — `LADDER`.
+nor `drawPosition`, so nothing is derived from bracket geometry. `AD_HOC`, `SWISS` and
+`LADDER`.
+
+On `tools.draws` in 8.0.0: the draws governor and the engines no longer carry it, and an engine call returns
+`ERR_METHOD_REMOVED`.
 
 ```js
-const isAdHoc = engine.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> true
-```
-
-Also callable directly, which is how the factory's own generators use it:
-
-```js
-import { drawsGovernor } from 'tods-competition-factory';
-drawsGovernor.isAdHocType(drawType); // a bare string is accepted too
+import { tools } from 'competition-factory';
+tools.draws.isAdHocType({ drawType }); // AD_HOC | SWISS | LADDER -> true
+tools.draws.isAdHocType(drawType); // a bare string is accepted too
 ```
 
 **Returns:** `boolean`.
@@ -980,14 +1020,17 @@ special-cased.
 
 Whether a `drawType` is specifically `LADDER`.
 
+On `tools.draws` in 8.0.0, like `isAdHocType`.
+
 ```js
-const isLadder = engine.isLadder({ drawType });
+const isLadder = tools.draws.isLadder({ drawType }); // or tools.draws.isLadder(drawType)
 ```
 
 **Returns:** `boolean`.
 
 **Use this rather than `isAdHocType` wherever the difference matters.** A ladder shares the AD_HOC
-structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a **roster**,
+structure _shape_ but not its meaning: an `AD_HOC` draw's `positionAssignments` are a
+**[roster](../concepts/draw-types/ad-hoc.md#the-roster)** (every entrant, tallied; a score never adds or removes one),
 while a ladder's are an **ordered standing** and `drawPosition` is read as rank. Code that treats
 the two alike will render a ladder's standing as though the order were arbitrary.
 
@@ -1087,7 +1130,6 @@ const {
   policyDefinitions, // optional — override position action policies
   provisionalPositioning, // optional boolean — honor provisional order from tallies
   returnParticipants, // optional boolean — defaults to true; include participant objects in actions
-  restrictAdHocRoundParticipants, // deprecated, no effect — a participant already in the round is never offered
   tournamentParticipants, // optional — pre-fetched participants array (optimization)
   inContextDrawMatchUps, // optional — pre-fetched inContext matchUps (optimization)
   matchUpsMap, // optional — pre-fetched matchUps map (optimization)
@@ -1112,7 +1154,7 @@ engine.pruneDrawDefinition({
 
 **Purpose:** Clean up draw by removing unused structures.
 
-A round robin draw is never listed as prunable by `analyzeDraws` and is returned unchanged here (7.7.0).
+A round robin draw is never listed as prunable by `analyzeDraws` and is returned unchanged here.
 
 ---
 
@@ -1130,16 +1172,16 @@ const { drawDefinition, event } = engine.findDrawDefinition({
 
 ## qualifierDrawPositionAssignment
 
-Places a qualifier (`qualifyingParticipantId`) at a drawPosition. This method is included in `validActions` for [positionActions](../policies/positionActions.md).
+Places a qualifier (`qualifyingParticipantId`) at a drawPosition. This method is included in `validActions` for [positionActions](../policies/positionActions.md); the QUALIFIER action's payload names no qualifier, so add one of its `qualifyingParticipantIds`. A call with no `qualifyingParticipantId` is refused with `ERR_MISSING_PARTICIPANT_ID` and nothing is written, whatever the seat holds.
 
 A seat reserved for a qualifier carries `qualifier: true`, and placing the qualifier there **keeps** the flag: it marks the participant as a qualifier, for example to show a 'Q' beside the name. See [the qualifier flag](../policies/positionActions.md#the-qualifier-flag).
 
 ```js
 engine.qualifierDrawPositionAssignment({
-  qualifyingParticipantId,
-  drawPosition,
-  structureId,
-  drawId,
+  qualifyingParticipantId, // required - one of the QUALIFIER action's qualifyingParticipantIds
+  drawPosition, // required
+  structureId, // required
+  drawId, // required
 });
 ```
 
@@ -1174,6 +1216,18 @@ qualifier, nor the reverse.
 Clear draw position and optionally replace with a BYE, change entryStatus, or decompose a PAIR participant into UNGROUPED participants (DOUBLES only).
 
 Clearing a position removes its `qualifier` flag along with the participant or BYE.
+
+A drawPosition the structure does not have is refused with `INVALID_DRAW_POSITION`. An `entryStatus` needs an entry to
+change: at a drawPosition holding a BYE or nothing it is refused with `NO_PARTICIPANT_REMOVED`. Every refusal leaves the
+record unchanged and sends no notices. Removing a drawPosition that holds nothing (no participant, BYE or qualifier
+placeholder), without `entryStatus` or `replaceWithBye`, removes nothing: it succeeds, writes nothing and sends no
+notices. A BYE whose opponent has played on from it is not removed, and is refused with `ERR_ACTIVE_DRAW_POSITION` (see
+[assignDrawPosition](#assigndrawposition)).
+
+A BYE that advances a participant into a `WALKOVER` or `DEFAULTED` recorded before they arrived awards it to them, and
+the participant who exited goes over that matchUp's loser link, as when the BYE is placed before the exit is recorded.
+The same holds for `assignDrawPositionBye`, `assignDrawPosition` and `alternateDrawPositionAssignment`; see
+[A placement that awards a waiting exit sends its loser on](../concepts/exit-propagation.md#a-placement-that-awards-a-waiting-exit-sends-its-loser-on).
 
 ```js
 engine.removeDrawPositionAssignment({
@@ -1220,7 +1274,7 @@ const {
 });
 ```
 
-AD_HOC structures only. For an elimination or round robin structure the result is `NOT_IMPLEMENTED` (it was `success` with nothing removed before 7.8.0); a round of an elimination structure is part of its shape, see `pruneDrawDefinition`.
+AD_HOC structures only. For an elimination or round robin structure the result is `NOT_IMPLEMENTED`; a round of an elimination structure is part of its shape, see `pruneDrawDefinition`.
 
 ---
 
@@ -1325,6 +1379,14 @@ The selection must match exactly one malformed link (`INVALID_VALUES` otherwise)
 
 Resets a drawDefinition to its initial state. For all matchUps: removes scores, extensions, and notes; restores drawPositions for rounds beyond round 1 (removes progressed positions). For structures that are not QUALIFYING or MAIN stageSequence 1: clears participant positionAssignments (preserving byes) and seed assignments. Optionally removes scheduling timeItems.
 
+A consolation or playoff seat that still holds a BYE placed by hand keeps its `disableLinks` marker through the reset,
+so a seat a director closed stays closed and no loser is sent to it. A seat the reset empties is fed again.
+The same holds for `resetStructure`.
+
+A BYE a result placed (marked `byeFromPropagation`) goes with its result: a consolation seat reserved once both
+first-round feeders of a `FIRST_MATCH_LOSER_CONSOLATION` matchUp were won, or the seat a double exit's loser feeds, is
+emptied, and replaying the results places it again.
+
 ```js
 engine.resetDrawDefinition({
   drawId, // required — resolved to drawDefinition by engine
@@ -1340,7 +1402,7 @@ engine.resetDrawDefinition({
 engine.resetQualifyingStructure({ structureId, drawId });
 ```
 
-A round robin qualifying structure is read through its groups (7.7.0): the reset is refused when a group
+A round robin qualifying structure is read through its groups: the reset is refused when a group
 matchUp holds a score, every group matchUp is notified, and the container is emptied. The same reading
 applies to `removeStructure`, `getTournamentInfo`, `generateVoluntaryConsolation` and draw generation
 after a round robin qualifying-only draw, which no longer deletes the qualifying structure.
@@ -1367,7 +1429,16 @@ Refused with `CANNOT_RESET_STRUCTURE`:
 - for the first `MAIN` structure while a link connects it to another structure, since its results position the
   structures it feeds: reset the draw instead;
 - for any structure that has already delivered a participant through one of its links, such as a qualifying structure
-  whose qualifiers are placed in the main draw. `context.delivered` lists them.
+  whose qualifiers are placed in the main draw. `context.delivered` lists them;
+- for any structure whose results placed a BYE in a structure that holds a participant. `context.occupied` lists those
+  structures.
+
+A BYE the structure's results placed (marked `byeFromPropagation`) goes with them: the BYE a double exit sent into the
+seat its loser feeds in another structure, and on from each BYE matchUp there that the removal returns to be played.
+Those structures' matchUps are reset too, so the positions the BYEs advanced go as well. A BYE placed by a result of
+another structure stays, such as a `FIRST_MATCH_LOSER_CONSOLATION` reservation when only the consolation is reset, as
+does a BYE placed by hand or by the draw's positioning. A position a played match delivered into a fed round's BYE
+matchUp, and the BYE advanced, is removed with that result.
 
 ---
 
@@ -1405,7 +1476,7 @@ const { success, error, vacatedDrawPosition } = engine.seedWithdrawalCascade({
 });
 ```
 
-The method applies to MAIN stage sequence 1, non-round-robin structures with no active draw positions. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
+The method applies to MAIN stage sequence 1, non-round-robin structures in which no matchUp has been played. A cascade that would change a seat whose participant has a `WALKOVER` or `DEFAULTED` recorded against them, the withdrawing seed's own or one a seed moves up from, is refused with `ERR_ACTIVE_DRAW_POSITION` before anything is written; `context.drawPositions` names those seats. An exit elsewhere in the structure does not stop it. It returns the final `vacatedDrawPosition` for the director to fill with an alternate or BYE; it does not fill that vacancy automatically. If the withdrawing seed is in the lowest populated block, the method simply vacates their position without moving another seed.
 
 The `SEED_CASCADE` position action exposes this operation when a lower seed block has assigned replacements. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for eligibility, examples, notices and follow-up placement.
 
@@ -1445,9 +1516,22 @@ result = engine.setPositionAssignments({
 });
 ```
 
-Since 7.7.0 a qualifier in the submitted assignments is placed in the **structure's** assignments (the
+A qualifier in the submitted assignments is placed in the **structure's** assignments (the
 caller's array is left as given); before, the qualifier branch marked the submitted array and the engine
 reported success with no qualifier in the structure.
+
+A BYE in the submitted assignments advances its opponent as `assignDrawPositionBye` does. Where the BYE's matchUp sends
+its winner across a `WINNER` link (a `PAGE_PLAYOFF`'s Qualifier 1 or Eliminator, a `DOUBLE_ELIMINATION` Backdraw final
+reached by a propagated BYE, a final qualifying round), the participant beside it crosses the link once all the
+assignments are set. A BYE beside a BYE in such a matchUp is refused with `CONTRADICTORY_POSITION_ACTION`. So is a
+BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (a `DOUBLE_ELIMINATION`
+Backdraw final's seat for the Main final's loser, a consolation seat fed by a pending result), as `assignDrawPositionBye`
+and `assignDrawPosition` refuse it, and a participant still playing in a linked structure, as `assignDrawPosition`
+refuses them (unless `provisionalPositioning` is set, as for `assignDrawPosition`): `context.reservedFor`
+names the matchUps that owe the seat or that the participant is still due in. A
+positioning computed apart for a fresh draw places nothing on such a seat and is accepted. The call is
+all or nothing: when any assignment, or the crossing it owes, is refused, the record is left as it was and no notices
+are sent.
 
 Each entry of `structurePositionAssignments` may carry `seedAssignments`, as returned by `automatedPositioning`
 with `applyPositioning: false`; they replace the structure's seeds before its positions are set, so a structure seeded
@@ -1532,6 +1616,14 @@ tournamentEngine.swapAdHocRounds({
 
 Swaps the `participantIds` of two `drawPositions`. A placed qualifier's `qualifier` flag travels with it to its new position, including when it is swapped with a BYE; two unfilled qualifier seats are not swapped (there is nothing to move).
 
+Either position may be empty, a BYE, or reserved for a qualifier. A participant swapped with an empty position moves there and leaves its own position empty. A BYE swapped with an empty or reserved position moves there, and the other position's state takes the BYE's place: the opponent the BYE had advanced is taken back, and its new opponent advances.
+
+The two `drawPositions` must be different positions of the structure. A repeated drawPosition is refused with `INVALID_VALUES`, and one the structure does not have with `INVALID_DRAW_POSITION`; neither writes anything. A round robin group's `structureId` names that group's positions, and they are swapped through the group's container, as they are placed.
+
+Two seats that each hold a participant are swapped even when one has a result, such as a played match or a `WALKOVER` or `DEFAULTED` recorded against its participant: the results stay with the seats, so each participant takes over the results of the seat they move to. This is how a misplaced player is corrected after play has started. `positionActions` offers it only when the policy lists **SWAP** in `activePositionOverrides`.
+
+The swap sends on what the new seating owes, as placing the same participants would. A participant now beside a BYE at the source of a cross-structure `WINNER` link crosses it (a `PAGE_PLAYOFF`'s Qualifier 1 participant goes to the Final). A participant moved onto a position whose matchUp is already decided for that position, such as a seat reserved for a qualifier whose opponent was defaulted, goes on to the next round.
+
 ```js
 engine.swapDrawPositionAssignments({
   drawPositions,
@@ -1539,6 +1631,23 @@ engine.swapDrawPositionAssignments({
   drawId,
 });
 ```
+
+A swap that would contradict the draw's results is refused before anything is written, with
+`CONTRADICTORY_POSITION_ACTION`. That covers a seat whose occupant a result has sent on to another structure, such as
+a loser in the consolation, a seat holding results swapped with an empty one, and a BYE moved away from an opponent who
+has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
+[Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
+position that a swap would be refused with in this way.
+
+A BYE whose opponent has a result since it is not swapped with a seat that holds no BYE: where the check above does not
+read the swap as a contradiction, it is refused with `ERR_ACTIVE_DRAW_POSITION`, writing nothing and sending no notices
+(see [assignDrawPosition](#assigndrawposition)). `positionActions` offers neither seat to the other.
+
+The BYE rule applies in a round robin group as in an elimination structure. A BYE in a group is not swapped with
+another position once the participant who meets the BYE in the group's first round has a result recorded in a
+later round of the group. A direct call is refused with `CONTRADICTORY_POSITION_ACTION` and writes nothing;
+`context.mustClear` lists that result with the reason `BYE_ADVANCEMENT_PLAYED`. `positionActions` does not offer the
+swap. Once the result is cleared, the swap is offered and accepted again.
 
 ---
 
@@ -1549,6 +1658,9 @@ engine.swapDrawPositionAssignments({
 ## withdrawParticipantAtDrawPosition
 
 Thin wrapper around [removeDrawPositionAssignment](#removedrawpositionassignment). This method is included in `validActions` for [positionActions](../policies/positionActions.md).
+
+A withdrawal needs an entry to withdraw: at a drawPosition holding a BYE or nothing it is refused with
+`NO_PARTICIPANT_REMOVED`, and `positionActions` does not offer **WITHDRAW** there.
 
 ```js
 engine.withdrawParticipantAtDrawPosition({

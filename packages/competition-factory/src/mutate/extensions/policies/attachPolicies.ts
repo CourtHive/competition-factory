@@ -1,17 +1,16 @@
 import { modifyTournamentDetailNotice } from '@Mutate/tournaments/tournamentDetailNotice';
-import { pinnedCompetitionPolicy } from '@Helpers/ratings/pinnedRatingsPresets';
-import { validateTallyPolicy } from '@Validators/validateTallyPolicy';
+import { writeAppliedPolicies } from './writeAppliedPolicies';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
-import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { stampDefaultsIfAbsent } from '@Mutate/extensions/stampDefaults';
+import { validateTallyPolicy } from '@Validators/validateTallyPolicy';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
-import { POLICY_TYPE_COMPETITION, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { DrawDefinition, Event, Extension, Tournament } from '@Types/tournamentTypes';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isObject, isString } from '@Tools/objects';
@@ -71,7 +70,8 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
   if (element) {
     const plan = planPolicies(params, element);
     if (plan.error) return plan;
-    const result = writePolicies(element, plan);
+    element.extensions ??= [];
+    const result = writeAppliedPolicies(element, plan.appliedPolicies);
     if (result.error) return result;
     applied.push(...plan.applied);
     // the record now says which policies it pins; the defaults stamp says what it relies on for the rest (a record
@@ -84,14 +84,13 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
         tournamentId: params.tournamentId,
       });
     } else if (params.event && params.tournamentRecord) {
-      // applied policies are an event extension. Only a call that names its tournament is announced:
+      // Only a call that names its tournament is announced:
       // the mock generators attach policies to an event before it is added to any record.
       modifyEventNotice({
         tournamentId: params.tournamentRecord.tournamentId,
         event: params.event,
       });
     } else if (element === params.tournamentRecord) {
-      // the tournament's own policies are a root extension
       modifyTournamentDetailNotice({
         tournamentRecord: element,
         detail: { extensions: element.extensions ?? [], appliedPolicies: element.appliedPolicies ?? null },
@@ -111,7 +110,8 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
       const tournamentRecord = tournamentRecords[tournamentId];
       const plan = plans[index];
       if (plan.error || !plan.applied.length) continue;
-      const result = writePolicies(tournamentRecord, plan);
+      tournamentRecord.extensions ??= [];
+      const result = writeAppliedPolicies(tournamentRecord, plan.appliedPolicies);
       if (result.error) return result;
       applied.push(...plan.applied);
       stampDefaultsIfAbsent(tournamentRecord);
@@ -171,23 +171,10 @@ function planPolicies(params: any, element: any): PolicyPlan {
       // a pinned policy keeps its provenance: `policyName` and `policyVersion` are stored with the value, as given
       if (policy.policyVersion !== undefined && !isString(policy.policyVersion))
         return { error: INVALID_VALUES, appliedPolicies, applied };
-      // a ratings preset the competition policy's form rating names is stored by value, so reading never needs the name
-      appliedPolicies[policyType] = policyType === POLICY_TYPE_COMPETITION ? pinnedCompetitionPolicy(policy) : policy;
+      appliedPolicies[policyType] = params.policyDefinitions[policyType];
       applied.push(policyType);
     }
   }
 
   return applied.length ? { appliedPolicies, applied } : { error: EXISTING_POLICY_TYPE, appliedPolicies, applied };
-}
-
-/** Writes a plan that took policies: the attribute, the extension or both, by schema write mode. */
-function writePolicies(element: { extensions?: Extension[] }, plan: PolicyPlan): ResultType {
-  element.extensions ??= [];
-  // NATIVE removes a stale extension
-  return setFirstClassOrExtension({
-    attribute: 'appliedPolicies',
-    name: APPLIED_POLICIES,
-    value: plan.appliedPolicies,
-    element,
-  });
 }

@@ -1,15 +1,12 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
+import { DRAW_POSITION_ASSIGNED, DRAW_POSITION_OCCUPIED } from '@Constants/errorConditionConstants';
 import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  DRAW_POSITION_ASSIGNED,
-  DRAW_POSITION_OCCUPIED,
-  INVALID_DRAW_POSITION,
-} from '@Constants/errorConditionConstants';
 import {
   COMPASS,
   CONSOLATION,
@@ -18,14 +15,6 @@ import {
   MAIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A WINNER OR A LOSER WHOSE SEAT IS HELD BY SOMEBODY ELSE IS REFUSED BEFORE THE FIRST WRITE (record soak 2026-11-18,
@@ -43,16 +32,16 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  *    awarded to its other side, and they are sent across that matchUp's own loser link, where both seats are taken
  *    (`ERR_OCCUPIED_DRAW_POSITION`, 13 calls on COMPASS draws of arm (b): refused after the source was written and its
  *    loser seated);
- *  - A FIRST-MATCH FEED'S: the consolation holds no assignment for the fed position (`ERR_INVALID_DRAW_POSITION`,
- *    arm (b), a consolation stored with some of its positionAssignments missing).
+ *
+ * A first-match feed whose consolation stores no assignment for the fed position (a consolation stored with some of
+ * its positionAssignments missing) was refused here too. A seat its matchUp lists is the structure's own, assignment or
+ * not, so the loser now takes it and the assignment is added.
  *
  * v1 returned each error over a matchUp it had already written (and, for the loser, over the winner it had already
  * placed). v2 planned no refusal: under `v2` the call fell to v1 and wrote the same, and `differential` raised
  * "v1 ERR_..., v2 ok". Both now ask `heldSeatRefusal` before anything is written (§ 2 row 31), and the calls are direct:
  * nothing puts anything back, so the record is unchanged only if nothing was written.
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 const structureOf = (drawDefinition, stage: string) => drawDefinition.structures.find((s) => s.stage === stage);
 const inRound = (matchUps, roundNumber: number) =>
@@ -63,7 +52,12 @@ function winnerSeatHeld() {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 4, completeAllMatchUps: true }],
   });
-  const matchUps = tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps;
+  const matchUps = matchUpsOf(
+    defined(
+      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+      'structures',
+    )[0],
+  );
   const [source] = inRound(matchUps, 1);
   const [final] = inRound(matchUps, 2);
   source.winningSide = 3 - source.winningSide;
@@ -127,7 +121,7 @@ function fedSeatUnassigned() {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 4 }],
   });
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   // every first-round matchUp holds a BYE: each participant's first match is in the second round
   const [source] = inRound(structureOf(drawDefinition, MAIN).matchUps, 2);
   const consolation = structureOf(drawDefinition, CONSOLATION);
@@ -135,7 +129,7 @@ function fedSeatUnassigned() {
   const fed = Math.min(...target.drawPositions.filter(Boolean));
   consolation.positionAssignments = consolation.positionAssignments.filter((a) => a.drawPosition !== fed);
   const outcome = { matchUpStatus: COMPLETED, winningSide: 1 };
-  return { tournamentRecord, drawId: drawIds[0], matchUpId: source.matchUpId, outcome, error: INVALID_DRAW_POSITION };
+  return { tournamentRecord, drawId: drawIds[0], matchUpId: source.matchUpId, outcome, fed, consolation };
 }
 
 /** a COMPASS: East's first matchUp unplayed, a West seat free for its loser, and both South seats beyond it taken */
@@ -195,7 +189,6 @@ const SHAPES: [string, () => Shape][] = [
   ['the next matchUp is full and does not hold the winner', winnerSeatHeld],
   ['both seats of the loser link matchUp are taken', loserSeatHeld],
   ['they are taken and the matchUp stores a double exit', loserSeatHeldOverDoubleExit],
-  ['a first-match feed has no assignment for its seat', fedSeatUnassigned],
   ['a carried exit meets taken seats a level on', () => carriedExitSeatHeld()],
   [
     'a result relabelled as an exit, its winner played on, would carry into taken seats',
@@ -203,11 +196,10 @@ const SHAPES: [string, () => Shape][] = [
   ],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each(SHAPES)('where %s, the call is refused and nothing is written', (_name, shape) => {
     const { tournamentRecord, drawId, matchUpId, outcome, params, error } = shape();
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
@@ -215,10 +207,23 @@ describe.each(MODES)('pipeline %s', (mode) => {
     expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
   });
 
+  // a seat its matchUp lists is the structure's own, stored assignment or not: the loser takes it and it is assigned
+  it('where a first-match feed has no assignment for its seat, the loser takes that seat', () => {
+    const { tournamentRecord, drawId, matchUpId, outcome, fed, consolation } = fedSeatUnassigned();
+    tournamentEngine.setState(tournamentRecord);
+
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const stored = structureOf(drawDefinition, CONSOLATION);
+    expect(stored.structureId).toEqual(consolation.structureId);
+    const seat = stored.positionAssignments.find((assignment) => assignment.drawPosition === fed);
+    expect(seat?.participantId).toBeDefined();
+  });
+
   it('CONTROL: the loser is seated and the call accepted where the seat is free', () => {
     const { tournamentRecord, drawId, matchUpId, outcome } = loserSeatHeld(false);
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
+
     expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
   });
 });

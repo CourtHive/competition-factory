@@ -19,10 +19,10 @@ import { validTimePeriod } from '@Validators/time';
 import { buildCourt } from './addCourt';
 
 // constants and types
+import { Venue, Tournament, Court, ScheduleProfileDate } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, VENUE_ID } from '@Constants/attributeConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { ResultType, TournamentRecords } from '@Types/factoryTypes';
-import { Venue, Tournament, Court } from '@Types/tournamentTypes';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -43,7 +43,7 @@ type VenueModifications = Omit<Partial<Venue>, 'courts'> & { courts?: Partial<Co
 type ModifyVenueArgs = {
   tournamentRecords?: TournamentRecords;
   tournamentRecord?: Tournament;
-  modifications: any;
+  modifications: Partial<Venue>;
   venueId: string;
   force?: boolean;
 };
@@ -364,7 +364,7 @@ function planProfileRepair({
 }: {
   tournamentRecords: TournamentRecords;
   targets: TournamentRecords;
-}): { schedulingProfile: unknown[]; commit: () => void } | undefined {
+}): { schedulingProfile: ScheduleProfileDate[] | undefined; commit: () => void } | undefined {
   const { schedulingProfile, modifications } = getSchedulingProfile({ tournamentRecords });
   if (!modifications) return undefined;
   const plan = planSchedulingProfile({

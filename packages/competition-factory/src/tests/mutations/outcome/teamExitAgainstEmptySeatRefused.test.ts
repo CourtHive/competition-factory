@@ -1,6 +1,7 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -8,13 +9,9 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 /**
  * A TEAM DUAL'S EXIT AGAINST AN EMPTY SEAT IS REFUSED AS A SINGLES MATCHUP'S IS (option D narrowed).
@@ -30,13 +27,12 @@ import {
  * the default, and was advanced into the full `Consolation|2|1` under a swallowed `ERR_EXISTING_POSITION_ASSIGNMENT`.
  *
  * CONTROL: an exit with no winner yet (the WALKOVER `Main|1|1`'s double walkover produces in `Main|2|1`) still goes to
- * whoever arrives, and an exit entered against an UNFILLED feed slot is still waived.
+ * whoever arrives, and an exit entered against an UNFILLED feed slot is still waived. A winner is set only where a seat
+ * is held: the waived exit, and a TEAM dual's exit to the awaited seat, are recorded pending, with no winningSide, and
+ * the participant who arrives in the empty seat wins and goes on.
  */
 
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
 const DRAW_ID = 'd';
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 const topMatchUps = () =>
   (tournamentEngine.allDrawMatchUps({ drawId: DRAW_ID, inContext: true }).matchUps as any[]).filter(
@@ -60,22 +56,20 @@ const inconsistencies = () =>
     .inconsistencies ?? [];
 
 function setup(team: boolean) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   const drawProfile: any = { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, drawId: DRAW_ID };
-  if (team) Object.assign(drawProfile, { tieFormatName: DOMINANT_DUO, eventType: TEAM_EVENT });
+  if (team) Object.assign(drawProfile, { tieFormat: resolveTieFormat(DOMINANT_DUO), eventType: TEAM_EVENT });
   mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], nonRandom: 1, setState: true });
 }
 
-const ARMS = MODES.flatMap((mode) => [true, false].map((team) => [mode, team] as const));
+const TEAM_CASES = [true, false] as const;
 
 describe('an exit against a claimed empty seat is refused, TEAM dual or singles', () => {
-  it.each(MODES)('%s: TEAM, DEFAULTED to the present team is refused and the record is unchanged', (mode) => {
+  it('TEAM, DEFAULTED to the present team is refused and the record is unchanged', () => {
     setup(true);
     expect(set('Main|1|1', { winningSide: 1 }).success).toEqual(true);
     const [present] = participants('Consolation|1|1');
     expect(present).toBeTruthy();
 
-    setOutcomePipeline(mode);
     const before = record();
     let result: any = set('Consolation|1|1', { matchUpStatus: DEFAULTED, winningSide: 1 });
     expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
@@ -92,12 +86,12 @@ describe('an exit against a claimed empty seat is refused, TEAM dual or singles'
     expect(inconsistencies()).toEqual([]);
   });
 
-  it.each(ARMS)(
-    '%s: team %s, an exit or a winner awarded to the present side is refused as singles refuses it',
-    (mode, team) => {
+  it.each(TEAM_CASES)(
+    'team %s, an exit or a winner awarded to the present side is refused as singles refuses it',
+    (team) => {
       setup(team);
       expect(set('Main|1|1', { winningSide: 1 }).success).toEqual(true);
-      setOutcomePipeline(mode);
+
       const before = record();
       for (const outcome of [
         { matchUpStatus: DEFAULTED, winningSide: 1 },
@@ -115,34 +109,61 @@ describe('an exit against a claimed empty seat is refused, TEAM dual or singles'
 describe('CONTROL: the waiver and the produced exit are unchanged', () => {
   // the awaited seat: dp 4 is claimed by the main loser still to come. A singles matchUp refuses it as a phantom; a TEAM
   // dual keeps accepting it (C22, `ownedDirectionWrites.unreached`)
-  it.each(ARMS)('%s: team %s, an exit awarded to the awaited seat is kept as it was', (mode, team) => {
+  it.each(TEAM_CASES)('team %s, an exit to the awaited seat waits for it, pending', (team) => {
     setup(team);
     expect(set('Main|1|1', { winningSide: 1 }).success).toEqual(true);
-    setOutcomePipeline(mode);
+    const [present] = participants('Consolation|1|1');
+
     let result: any = set('Consolation|1|1', { matchUpStatus: DEFAULTED, winningSide: 2 });
-    if (team) {
-      expect(result.success, JSON.stringify(result.error)).toEqual(true);
-      expect([at('Consolation|1|1').matchUpStatus, at('Consolation|1|1').winningSide]).toEqual([DEFAULTED, 2]);
-    } else expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
+    if (!team) {
+      expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
+      return;
+    }
+    expect(result.success, JSON.stringify(result.error)).toEqual(true);
+    // nobody holds dp 4 yet: the default is recorded, its winner waits for the seat
+    expect([at('Consolation|1|1').matchUpStatus, at('Consolation|1|1').winningSide]).toEqual([DEFAULTED, undefined]);
+    expect(participants('Consolation|2|1').filter(Boolean)).toEqual([]);
+
+    // the main loser arrives in dp 4 and wins the default
+    result = set('Main|1|2', { winningSide: 1 });
+    expect(result.success, JSON.stringify(result.error)).toEqual(true);
+    const loser = at('Main|1|2').sides[1].participantId;
+    expect(participants('Consolation|1|1')).toEqual([present, loser]);
+    expect([at('Consolation|1|1').matchUpStatus, at('Consolation|1|1').winningSide]).toEqual([DEFAULTED, 2]);
+    expect(participants('Consolation|2|1')).toContain(loser);
+    expect(participants('Consolation|2|1')).not.toContain(present);
+    expect(inconsistencies()).toEqual([]);
   });
 
-  it.each(ARMS)('%s: team %s, an exit against an unfilled feed slot is still waived', (mode, team) => {
+  it.each(TEAM_CASES)('team %s, an exit against an unfilled feed slot is still waived', (team) => {
     setup(team);
     expect(set('Main|1|1', { winningSide: 1 }).success).toEqual(true);
-    setOutcomePipeline(mode);
+
     // `Main|2|1` holds dp 1; its other seat is fed by `Main|1|2`, still to be played
+    const [present] = participants('Main|2|1');
     let result: any = set('Main|2|1', { matchUpStatus: WALKOVER, winningSide: 2 });
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
+    // waived and pending: the walkover is recorded, its winner waits for the fed seat
+    expect([at('Main|2|1').matchUpStatus, at('Main|2|1').winningSide]).toEqual([WALKOVER, undefined]);
+    expect(participants('Main|3|1').filter(Boolean)).toEqual([]);
+
+    // `Main|1|2`'s winner arrives in the fed seat, wins the walkover and goes on
+    result = set('Main|1|2', { winningSide: 1 });
+    expect(result.success, JSON.stringify(result.error)).toEqual(true);
+    const winner = at('Main|1|2').sides[0].participantId;
+    expect(participants('Main|2|1')).toEqual([present, winner]);
     expect([at('Main|2|1').matchUpStatus, at('Main|2|1').winningSide]).toEqual([WALKOVER, 2]);
+    expect(participants('Main|3|1')).toContain(winner);
+    expect(participants('Main|3|1')).not.toContain(present);
+    expect(inconsistencies()).toEqual([]);
   });
 
-  it.each(ARMS)('%s: team %s, the produced walkover goes to whoever arrives', (mode, team) => {
+  it.each(TEAM_CASES)('team %s, the produced walkover goes to whoever arrives', (team) => {
     setup(team);
     expect(set('Main|1|1', { matchUpStatus: DOUBLE_WALKOVER }).success).toEqual(true);
     const produced = at('Main|2|1');
     expect([produced.matchUpStatus, produced.winningSide]).toEqual([WALKOVER, undefined]);
 
-    setOutcomePipeline(mode);
     let result: any = set('Main|1|2', { winningSide: 1 });
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
     const winner = at('Main|1|2').sides[0].participantId;

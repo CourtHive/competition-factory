@@ -30,9 +30,10 @@ import {
 } from '@Query/entries/categoryValidation';
 
 // constants and fixtures
+import type { DrawDefinition, Event, Participant } from '@Types/tournamentTypes';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
-import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { GEM_SCORE } from '@Constants/tallyConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -286,7 +287,7 @@ describe('scheduledTime guard paths', () => {
 // ----------------------------------------------------------------
 describe('matchUpScheduleChange guard paths', () => {
   it('returns MISSING_TOURNAMENT_RECORDS without valid tournamentRecords', () => {
-    const result: any = matchUpScheduleChange({ tournamentRecords: 'not-an-object' });
+    const result: any = matchUpScheduleChange({ tournamentRecords: 'not-an-object' as unknown as TournamentRecords });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 
@@ -297,7 +298,7 @@ describe('matchUpScheduleChange guard paths', () => {
 
   it('returns MISSING_VALUE without source or target matchUpId', () => {
     const result: any = matchUpScheduleChange({
-      tournamentRecords: { tid: {} },
+      tournamentRecords: { tid: {} } as unknown as TournamentRecords,
       sourceMatchUpContextIds: {},
       targetMatchUpContextIds: {},
     });
@@ -388,7 +389,7 @@ describe('getMatchUpScheduleDetails guard paths', () => {
     } as any);
     // Should fall through to the else branch (empty schedule)
     expect(result.schedule).toBeDefined();
-    expect(result.schedule.scheduledTime).toBeUndefined();
+    expect(result.schedule?.scheduledTime).toBeUndefined();
   });
 });
 
@@ -540,13 +541,17 @@ describe('categoryValidation helpers', () => {
 // ----------------------------------------------------------------
 describe('setEventDates guard paths', () => {
   it('setEventStartDate returns MISSING_TOURNAMENT_RECORD', () => {
-    const result = setEventStartDate({ tournamentRecord: undefined, event: {}, startDate: '2024-01-01' });
+    const result = setEventStartDate({
+      tournamentRecord: undefined,
+      event: { eventId: 'e1' },
+      startDate: '2024-01-01',
+    });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
   });
 
   it('setEventStartDate returns MISSING_EVENT', () => {
     const result = setEventStartDate({
-      tournamentRecord: { startDate: '2024-01-01', endDate: '2024-01-07' },
+      tournamentRecord: { tournamentId: 't1', startDate: '2024-01-01', endDate: '2024-01-07' },
       event: undefined,
       startDate: '2024-01-01',
     });
@@ -555,21 +560,21 @@ describe('setEventDates guard paths', () => {
 
   it('setEventStartDate returns INVALID_DATE for bad format', () => {
     const result = setEventStartDate({
-      tournamentRecord: { startDate: '2024-01-01', endDate: '2024-01-07' },
-      event: {},
+      tournamentRecord: { tournamentId: 't1', startDate: '2024-01-01', endDate: '2024-01-07' },
+      event: { eventId: 'e1' },
       startDate: 'bad-date',
     });
     expect(result.error).toEqual(INVALID_DATE);
   });
 
   it('setEventEndDate returns MISSING_TOURNAMENT_RECORD', () => {
-    const result = setEventEndDate({ tournamentRecord: undefined, event: {}, endDate: '2024-01-07' });
+    const result = setEventEndDate({ tournamentRecord: undefined, event: {} as Event, endDate: '2024-01-07' });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
   });
 
   it('setEventEndDate returns MISSING_EVENT', () => {
     const result = setEventEndDate({
-      tournamentRecord: { startDate: '2024-01-01', endDate: '2024-01-07' },
+      tournamentRecord: { tournamentId: 't1', startDate: '2024-01-01', endDate: '2024-01-07' },
       event: undefined,
       endDate: '2024-01-07',
     });
@@ -579,7 +584,7 @@ describe('setEventDates guard paths', () => {
   it('setEventEndDate updates startDate when new endDate is before it', () => {
     const event: any = { startDate: '2024-01-05', endDate: '2024-01-07' };
     const result: any = setEventEndDate({
-      tournamentRecord: { startDate: '2024-01-01', endDate: '2024-01-07' },
+      tournamentRecord: { tournamentId: 't1', startDate: '2024-01-01', endDate: '2024-01-07' },
       event,
       endDate: '2024-01-03',
     });
@@ -590,7 +595,7 @@ describe('setEventDates guard paths', () => {
   it('setEventStartDate updates endDate when new startDate is after it', () => {
     const event: any = { startDate: '2024-01-01', endDate: '2024-01-03' };
     const result: any = setEventStartDate({
-      tournamentRecord: { startDate: '2024-01-01', endDate: '2024-01-07' },
+      tournamentRecord: { tournamentId: 't1', startDate: '2024-01-01', endDate: '2024-01-07' },
       event,
       startDate: '2024-01-05',
     });
@@ -649,7 +654,11 @@ describe('addParticipant guard paths', () => {
   it('returns INVALID_PARTICIPANT_TYPE for unknown type', () => {
     const result = addParticipant({
       tournamentRecord: { tournamentId: 't1', participants: [] } as any,
-      participant: { participantId: 'p2', participantType: 'INVALID_TYPE', participantRole: COMPETITOR },
+      participant: {
+        participantId: 'p2',
+        participantType: 'INVALID_TYPE',
+        participantRole: COMPETITOR,
+      } as unknown as Participant,
     });
     expect(result.error).toEqual(INVALID_PARTICIPANT_TYPE);
   });
@@ -665,7 +674,12 @@ describe('addParticipant guard paths', () => {
   it('returns INVALID_VALUES when non-INDIVIDUAL has person', () => {
     const result = addParticipant({
       tournamentRecord: { tournamentId: 't1', participants: [] } as any,
-      participant: { participantId: 'p4', participantType: PAIR, participantRole: COMPETITOR, person: { name: 'x' } },
+      participant: {
+        participantId: 'p4',
+        participantType: PAIR,
+        participantRole: COMPETITOR,
+        person: { name: 'x' },
+      } as unknown as Participant,
     });
     expect(result.error).toEqual(INVALID_VALUES);
   });
@@ -673,7 +687,12 @@ describe('addParticipant guard paths', () => {
   it('returns MISSING_PERSON_DETAILS for INDIVIDUAL without full name', () => {
     const result = addParticipant({
       tournamentRecord: { tournamentId: 't1', participants: [] } as any,
-      participant: { participantId: 'p5', participantType: INDIVIDUAL, participantRole: COMPETITOR, person: {} },
+      participant: {
+        participantId: 'p5',
+        participantType: INDIVIDUAL,
+        participantRole: COMPETITOR,
+        person: {},
+      } as unknown as Participant,
     });
     expect(result.error).toEqual(MISSING_PERSON_DETAILS);
   });
@@ -926,7 +945,7 @@ describe('bulkRescheduleMatchUps guard paths', () => {
     const result = bulkReschedule({
       tournamentRecord: { tournamentId: 't1' },
       matchUpIds: ['m1'],
-      scheduleChange: { minutesChange: 'bad' },
+      scheduleChange: { minutesChange: 'bad' } as unknown as { minutesChange: number },
       dryRun: false,
     });
     expect(result.error).toEqual(INVALID_VALUES);
@@ -936,7 +955,7 @@ describe('bulkRescheduleMatchUps guard paths', () => {
     const result = bulkReschedule({
       tournamentRecord: { tournamentId: 't1' },
       matchUpIds: ['m1'],
-      scheduleChange: { daysChange: 'bad' },
+      scheduleChange: { daysChange: 'bad' } as unknown as { daysChange: number },
       dryRun: false,
     });
     expect(result.error).toEqual(INVALID_VALUES);
@@ -960,7 +979,7 @@ describe('orderCollectionDefinitions guard paths', () => {
     const result = orderCollectionDefinitions({
       tournamentRecord: {} as any,
       drawDefinition: {} as any,
-      orderMap: { col1: 'abc' },
+      orderMap: { col1: 'abc' } as unknown as { [collectionId: string]: number },
     });
     expect(result.error).toEqual(INVALID_VALUES);
   });

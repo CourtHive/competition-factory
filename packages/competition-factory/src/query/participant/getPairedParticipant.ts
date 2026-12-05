@@ -16,13 +16,14 @@ import {
 } from '@Constants/errorConditionConstants';
 
 type GetPairedParticipantArgs = {
-  tournamentParticipants?: any[];
+  tournamentParticipants?: Participant[];
   tournamentRecord?: Tournament;
   participantIds: string[];
 };
 
 type GetPairedParticipantResult = {
-  duplicatedPairParticipants?: any[];
+  /** further PAIR participants with the same individuals, beside the one returned */
+  duplicatedPairParticipants?: Participant[];
   participant?: Participant;
   error?: ErrorType;
   success?: boolean;
@@ -66,7 +67,7 @@ export function findPairedParticipant({
         (participant) =>
           participant.participantType === PAIR &&
           intersection(participantIds, participant.individualParticipantIds).length === participantIds.length &&
-          participant.individualParticipantIds.length === participantIds.length,
+          participant.individualParticipantIds!.length === participantIds.length,
       );
   const existingPairedParticipant = existingPairedParticipants[0];
   if (!existingPairedParticipant) {

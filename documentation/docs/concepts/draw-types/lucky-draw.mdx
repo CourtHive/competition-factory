@@ -237,18 +237,21 @@ An optional `selectionBasis` parameter (`'MARGIN'`, `'RANDOM'`, or `'MANUAL'`) c
 
 ### Calculating Match Margin
 
-The `calculateMatchUpMargin` method returns detailed margin data for any matchUp:
+`tools.matchUps.calculateMatchUpMargin` reads the winning side and score from a matchUp. If you have its ID, retrieve the matchUp from the loaded draw first.
 
 ```js
+import { tools } from 'competition-factory';
+
+const { matchUp } = engine.findMatchUp({ matchUpId });
 const {
-  margin, // Combined 0-1 value (undefined for walkovers/defaults)
+  margin, // Losing side's share of points, games, or sets, in that order of preference
   setRatio, // Loser sets / total sets decided
-  gameRatio, // Loser games / total games (undefined if no game data)
-  pointRatio, // Loser points / total points (undefined if no point data)
+  gameRatio, // Loser games / total games (NaN if no games were counted)
+  pointRatio, // Loser points / total points (NaN if no points were counted)
   gameDifferential, // Winner games - loser games
   setsWonByWinner,
   setsWonByLoser,
-} = engine.calculateMatchUpMargin({ matchUpId });
+} = tools.matchUps.calculateMatchUpMargin({ matchUp });
 ```
 
 ## Complete Workflow Example

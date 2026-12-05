@@ -1,19 +1,12 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * THE SIDE THE CALLER NAMES IS THE SIDE THAT ADVANCES, HOWEVER THE MATCHUP'S drawPositions ARE STORED (record soak
@@ -26,26 +19,34 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * raised the difference. `migrateTournamentRecord` sorts such a record, but nothing migrates a record on load.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each([1, 2])('advances the participant shown on side %s of a matchUp stored out of order', (winningSide) => {
     const {
       tournamentRecord,
       drawIds: [drawId],
     } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 4 }] });
-    const matchUps = tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps;
-    const source = matchUps.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1);
-    source.drawPositions = [...source.drawPositions].reverse();
+    const matchUps = matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    );
+    const source = defined(matchUps, 'matchUps').find(
+      (matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1,
+    );
+    defined(source, 'source').drawPositions = [
+      ...defined(defined(source, 'source').drawPositions, 'drawPositions'),
+    ].reverse();
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const shown = tournamentEngine
       .allDrawMatchUps({ drawId, inContext: true })
-      .matchUps.find((matchUp) => matchUp.matchUpId === source.matchUpId)
+      .matchUps.find((matchUp) => matchUp.matchUpId === defined(source, 'source').matchUpId)
       .sides.find((side) => side.sideNumber === winningSide);
     const outcome = { matchUpStatus: COMPLETED, winningSide };
-    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome }).success).toEqual(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: defined(source, 'source').matchUpId, outcome }).success,
+    ).toEqual(true);
 
     const final = tournamentEngine
       .allDrawMatchUps({ drawId, inContext: true })

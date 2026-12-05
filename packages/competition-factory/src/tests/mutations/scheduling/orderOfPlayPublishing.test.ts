@@ -97,7 +97,7 @@ it('can publish order of play for specified days', () => {
     },
   ];
 
-  let result = mocksEngine.generateTournamentRecord({
+  let result: any = mocksEngine.generateTournamentRecord({
     policyDefinitions: POLICY_SCHEDULING_NO_DAILY_LIMITS,
     autoSchedule: true,
     schedulingProfile,
@@ -117,7 +117,7 @@ it('can publish order of play for specified days', () => {
 
   result = competitionEngine.getState();
   const tournamentRecord: Tournament = Object.values(result.tournamentRecords)[0] as Tournament;
-  expect(tournamentRecord.timeItems?.[1].itemValue[PUBLIC].orderOfPlay).not.toBeUndefined();
+  expect(tournamentRecord.timeItems?.[1].itemValue).toMatchObject({ [PUBLIC]: { orderOfPlay: expect.anything() } });
 
   publishState = competitionEngine.getPublishState().publishState;
   expect(publishState.tournament.orderOfPlay.published).toEqual(true);

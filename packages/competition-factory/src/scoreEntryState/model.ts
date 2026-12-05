@@ -49,10 +49,11 @@
  * Presentation: which panel is open, where focus goes next, which set the operator clicked back into, and text an
  * approach holds while it cannot yet be read as sets (Free Score's half-typed `6-4 re`). A model that owns
  * `otherMenuOpen` is a store, not an engine. courthive-components' score-entry dialog renders this model in all three
- * approaches; it moved here from that package (`tods-competition-factory/score-entry-state`) so a host with no DOM can
+ * approaches; it moved here from that package (`competition-factory/score-entry-state`) so a host with no DOM can
  * hold the same score state.
  */
 
+import { timedSetWinningSide } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 import { getMaxSetScore, getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { isOvertimeFormat, overtimeDeciderSetNumber, overtimeSetCeiling } from './overtime';
 import { aggregateDeciderSetNumber } from '@Helpers/matchUpFormatCode/aggregateDecider';
@@ -169,8 +170,21 @@ function seedEntries(sets: ScoreEntrySet[], config: MatchUpConfig): SetEntry[] {
     const set = sets[index];
     if (!set) return EMPTY_SET;
 
-    if (isSetTiebreakOnly(getSetFormatForIndex(index, config))) {
+    const format = getSetFormatForIndex(index, config);
+    if (isSetTiebreakOnly(format)) {
       return compact({ side1: set.side1TiebreakScore, side2: set.side2TiebreakScore });
+    }
+    // The desk edits the totals at expiry. Remove the live writer's one-unit credit
+    // on reopen so editing either tiebreak cell can still change the winner.
+    if (
+      format?.timed &&
+      format.tiebreakFormat &&
+      set.side1Score !== set.side2Score &&
+      (set.side1TiebreakScore || set.side2TiebreakScore) &&
+      timedSetWinningSide(set, format.tiebreakFormat)
+    ) {
+      const atTime = Math.min(set.side1Score!, set.side2Score!);
+      return { side1: atTime, side2: atTime, tiebreak1: set.side1TiebreakScore, tiebreak2: set.side2TiebreakScore };
     }
     return compact({
       side1: set.side1Score,
@@ -362,7 +376,7 @@ export function clearAll(model: ScoreEntryModel): ScoreEntryModel {
  * clears the region on a walkover and keeps the string aside for the band; here the selectors suppress
  * the score while such an ending is chosen (`scoreString` answers nothing, `discardedScore` names what
  * was typed) and it comes back if the ending is un-chosen. Keeping the keystrokes is the point of the
- * model; whether the card should ALSO clear explicitly is S5's decision, and `clearAll` is there for it.
+ * model; whether the card should ALSO clear explicitly is a later decision, and `clearAll` is there for it.
  */
 export function chooseEnding(model: ScoreEntryModel, intent: EndingIntent): ScoreEntryModel {
   const ending = nextEnding(model.ending, intent);
@@ -446,9 +460,15 @@ function withSet(
  *     never trimmed.
  */
 function normalize(sets: readonly SetEntry[], config: MatchUpConfig, gamesEditedAt?: number): SetEntry[] {
-  const settled = sets.map((entry, index) =>
-    withoutZeroZeroPoints(index === gamesEditedAt ? dropStaleTiebreak(entry, index, config) : entry),
-  );
+  const settled = sets.map((entry, index) => {
+    const next = index === gamesEditedAt ? dropStaleTiebreak(entry, index, config) : entry;
+    // At time the live writer records 0–0 to open the set's tiebreak.
+    if (next.tiebreak1 === 0 && next.tiebreak2 === 0 && next.side1 === next.side2) {
+      const format = getSetFormatForIndex(index, config);
+      if (format?.timed && format.tiebreakFormat) return next;
+    }
+    return withoutZeroZeroPoints(next);
+  });
   const sized = withOvertimeRoom(settled, config);
   const decider = decidingIndex(sized, config);
   if (decider === undefined) return sized;
@@ -530,7 +550,8 @@ export function enteredFactorySets(sets: readonly SetEntry[], config: MatchUpCon
  * rule for.
  */
 export function toFactorySet(entry: SetEntry, index: number, config: MatchUpConfig): ScoreEntrySet {
-  const tiebreakOnly = isSetTiebreakOnly(getSetFormatForIndex(index, config));
+  const format = getSetFormatForIndex(index, config);
+  const tiebreakOnly = isSetTiebreakOnly(format);
 
   if (!isEntered(entry)) {
     // A partial set carries only what was typed. `retainScoreForFormat` sees it as the part-entered
@@ -553,6 +574,27 @@ export function toFactorySet(entry: SetEntry, index: number, config: MatchUpConf
       side2TiebreakScore: entry.side2,
       winningSide: tiebreakOnlyWinner(entry, index, config),
     });
+  }
+
+  // Equal principal cells are the score at expiry. Credit the extra unit only once,
+  // when the reported tiebreak has been won. Saved totals already include that unit.
+  if (format?.timed && format.tiebreakFormat) {
+    const set = compact({
+      setNumber: index + 1,
+      side1Score: entry.side1,
+      side2Score: entry.side2,
+      side1TiebreakScore: entry.tiebreak1,
+      side2TiebreakScore: entry.tiebreak2,
+    });
+    const winningSide = timedSetWinningSide(set, format.tiebreakFormat);
+    if (!winningSide) return set;
+    if (entry.side1 !== entry.side2) return { ...set, winningSide };
+    return {
+      ...set,
+      side1Score: entry.side1! + Number(winningSide === 1),
+      side2Score: entry.side2! + Number(winningSide === 2),
+      winningSide,
+    };
   }
 
   const built = buildSetScore(index, text(entry.side1), text(entry.side2), lowerTiebreak(entry), config);
@@ -607,7 +649,6 @@ function ceilingFor(setFormat: SetFormat | undefined, opponentScore: number | un
     setTo: setFormat.setTo,
     tiebreakAt: setFormat.tiebreakAt,
     tiebreakTo: setFormat.tiebreakSet?.tiebreakTo,
-    NoAD: setFormat.NoAD,
     winBy: setFormat.winBy,
     timed: isSetTimed(setFormat),
   });

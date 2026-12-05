@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { rankingGovernor } from 'tods-competition-factory';
+import { rankingGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -70,12 +70,12 @@ const result = rankingGovernor.getEventRankingPoints({
 
 **Purpose:** Convenience wrapper around `getTournamentPoints` oriented toward event-level display. Filters awards to only those from draws in the specified event, enriches each award with `participantId` and `participantName`, and returns a flat sorted array ready for table rendering. Handles SINGLES person points, DOUBLES pair points (with attribution), and TEAM points.
 
-| Parameter           | Type                | Description                                                |
-| ------------------- | ------------------- | ---------------------------------------------------------- |
-| `tournamentRecord`  | `Tournament`        | Tournament record                                          |
-| `policyDefinitions` | `PolicyDefinitions` | Ranking policy (must include `POLICY_TYPE_RANKING_POINTS`) |
-| `eventId`           | `string`            | Event to scope results to                                  |
-| `level`             | `number`            | Optional tournament level for level-keyed point values     |
+| Parameter           | Type                | Description                                                                                             |
+| ------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `tournamentRecord`  | `Tournament`        | Tournament record                                                                                       |
+| `policyDefinitions` | `PolicyDefinitions` | Optional ranking policy; without one, the policy attached to the event, else to the tournament, is used |
+| `eventId`           | `string`            | Event to scope results to                                                                               |
+| `level`             | `number`            | Optional tournament level for level-keyed point values                                                  |
 
 **Returns:**
 
@@ -144,11 +144,11 @@ See [Profile Selection](/docs/scale-engine/ranking-points-pipeline#profile-selec
 
 ### getAwardPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getAwardPoints`](/docs/implementation/records/getAwardPoints). Package-export status is a separate decision.
+Use `tools.rankings.getAwardPoints(params)` with the same params object. See [the migration reference](/docs/implementation/records/getAwardPoints).
 
 ### getQualityWinPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getQualityWinPoints`](/docs/implementation/records/getQualityWinPoints). Package-export status is a separate decision.
+Use [`tools.rankings.getQualityWinPoints`](/docs/implementation/records/getQualityWinPoints) with the same params object in 8.0.0. The former governor export is removed.
 
 ### generateRankingList
 
@@ -183,7 +183,7 @@ See [Multi-Tournament Aggregation](/docs/scale-engine/aggregation) for detailed 
 
 ### getParticipantPoints
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getParticipantPoints`](/docs/implementation/records/getParticipantPoints). Package-export status is a separate decision.
+Use [`tools.rankings.getParticipantPoints`](/docs/implementation/records/getParticipantPoints) with the same params object in 8.0.0. The former governor export is removed.
 
 ## Mutation Methods
 

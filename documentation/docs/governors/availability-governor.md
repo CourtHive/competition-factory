@@ -1,16 +1,23 @@
 ---
-title: Availability Governor
+title: Availability Tools
 ---
 
 ```js
-import { availabilityGovernor } from 'tods-competition-factory';
-// or, with the AvailabilityEngine: the `availability` namespace re-exports every module below
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 ```
 
-The **availabilityGovernor** is the pure utility layer under the [Availability Engine](../availability-engine/availability-engine-overview.md):
-the algorithms and translations the engine is built from, exported so they can be used without an engine instance. It
-holds no state and mutates nothing except where a function is explicitly a writer (`applyAvailabilityToTournamentRecord`).
+:::info 8.0.0
+
+`availabilityGovernor` is retired in 8.0.0. The standalone `availability` export is the single availability surface:
+the scheduling functions, the built-in conflict evaluators (`defaultEvaluators` and each evaluator), the evaluator
+registry, the bridge operations and the types. Replace `availabilityGovernor.` with `availability.`. An engine call to
+one of the former governor routes returns `ERR_METHOD_REMOVED`. See the
+[availability governor migration table](/docs/migration-8.0.0#availabilitygovernor).
+
+:::
+
+The standalone `availability` namespace exports the scheduling functions, evaluator registry and bridge operations
+listed below. Call them directly with their positional arguments, not through an engine.
 
 Court availability works in the **inverted paradigm**: a court is available unless a block says otherwise, and
 overlapping blocks resolve to non-overlapping segments by type precedence. See
@@ -138,12 +145,11 @@ something that is not an availability engine) instead of throwing. Its home is t
 
 ## CODES bridge
 
-The only place availability structures meet CODES (TODS) structures.
+These methods connect availability data with tournament records.
 
 | export                                                        | what it does                                         |
 | ------------------------------------------------------------- | ---------------------------------------------------- |
 | `railsToDateAvailability`                                     | rails to a court's CODES `dateAvailability`          |
-| `todsAvailabilityToBlocks`                                    | CODES availability to blocks                         |
 | `applyAvailabilityToTournamentRecord`                         | writes derived availability into a tournament record |
 | `buildSchedulingProfileFromUISelections`                      | a scheduling profile from plan selections            |
 | `validateSchedulingProfileFormat`, `validateDateAvailability` | shape checks for both                                |

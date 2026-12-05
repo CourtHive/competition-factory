@@ -33,8 +33,8 @@ robin's rounds are profiled on the round robin's containing structure: they cove
 
 **The call** takes `scheduleDates` (the profile's dates to schedule; all of them when absent), `clearScheduleDates`,
 `courtIds` (a court filter), `periodLength` (minutes per scheduling period; see **The period** below) and `dryRun`. A completed
-matchUp is never scheduled again, and there is no override: `scheduleCompletedMatchUps` is accepted
-and ignored by the schedulers until the next major. mocksEngine, auto-scheduling a generated tournament, schedules it
+matchUp is never scheduled again, and there is no override: 8.0.0 removed `scheduleCompletedMatchUps` from the
+profile schedulers. mocksEngine, auto-scheduling a generated tournament, schedules it
 first and applies its results after, as a real tournament is played.
 
 **The period.** Each profiled round is planned with the first of these that is stated, a statement
@@ -246,7 +246,7 @@ Rules since 2026-10-25:
    Recovery holds participants (§ 3.4), never the court.
 2. **A BYE holds nothing.** A BYE is never played: whatever schedule it carries, it holds no court, adds nothing to a
    participant's day (§ 3.5) and raises no not-before time. The lines of a TEAM dual that is a BYE are BYEs too, and no
-   scheduler places them (since 7.23.0; a placement already made is not touched).
+   scheduler places them (a placement already made is not touched).
 3. **No venue.** A timed matchUp with no venue is at the tournament's only venue with courts on the date, when there is
    exactly one; otherwise it holds no court. Its participants are held either way.
 4. **A venue but no court.** A timed matchUp at a venue with no court holds one court of that venue for its minutes:
@@ -308,7 +308,7 @@ Dates are taken in order. On each date:
    `allowInactiveEventDates`); the plan reads the view alone and is unchanged (`kernel.scheduling.plan@2`). A
    `roundSegment` applies only when the round has a
    power-of-two count of matchUps, the segment count is a power of two smaller than it, and the round lists no
-   `matchUpIds`. Each round's matchUps take the minutes of the round's **first** matchUp's format (**OPEN**, C7: a round
+   `matchUpIds`. Each round's matchUps take the minutes of the round's **first** matchUp's format (**OPEN**: a round
    of mixed formats is timed by its first). A round none of whose matchUps has a format cannot be timed: nothing of
    it is placed, and its matchUps not yet timed are reported in `noFormatMatchUpIds`. The venue's **slots** are its
    Garman times: with `C` courts available, average minutes `T` and period length `L`, the matchUps expected by period
@@ -562,7 +562,7 @@ the calls that decide placements; the bulk and reschedule mutations write the ti
 4. **The parameter refusals** of § 2 other than `NO_VALID_DATES` are not yet pinned by corpus scenarios
    (`authored/scheduling/profile-no-valid-dates`, `empty-profile-places-nothing` and `profile-out-of-order` pin the
    rest of § 2).
-5. **C7: a round of mixed formats is timed by its first matchUp's format** (§ 4, step 2). Should each matchUp take its
+5. **A round of mixed formats is timed by its first matchUp's format** (§ 4, step 2). Should each matchUp take its
    own format's minutes?
 6. ~~**The first Garman period is counted twice.**~~ Decided 2026-10-24, after research: the period
    numbering was Garman's own, period 0 at the opening taking `C` and period 1 adding none, as every one of his

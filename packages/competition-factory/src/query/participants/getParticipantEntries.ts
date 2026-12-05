@@ -1,14 +1,16 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getEventSeedAssignments } from '@Query/event/getEventSeedAssignments';
-import { getDrawId, getParticipantId } from '@Functions/global/extractors';
+import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { processEventEntry } from '@Query/participant/processEventEntry';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { getPublishState } from '@Query/publishing/getPublishState';
 import { eventWithDerivedGoesTo } from '@Query/matchUps/addGoesTo';
 import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
+import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { timeSort, timeStringMinutes } from '@Tools/dateTime';
@@ -16,21 +18,89 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
 import { stringSort } from '@Functions/sorters/stringSort';
+import { idRecord, ownArray } from '@Tools/plainRecord';
 import { isExit } from '@Validators/isExit';
 import { isObject } from '@Tools/objects';
-import { idRecord, ownArray } from '@Tools/plainRecord';
 
 // constants and types
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
+import type { PolicyDefinitions, ScheduleConflict } from '@Types/factoryTypes';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
-import type { ScheduleConflict } from '@Types/factoryTypes';
+import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { WIN_RATIO } from '@Constants/statsConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { unique } from '@Tools/arrays';
+import type {
+  Category,
+  DrawDefinition,
+  DrawTypeUnion,
+  Event,
+  EventTypeUnion,
+  GenderUnion,
+  MatchUpStatusUnion,
+  PositionAssignment,
+  SeedAssignment,
+  StageTypeUnion,
+  Structure,
+  Tournament,
+  WheelchairClassUnion,
+} from '@Types/tournamentTypes';
 
-type RRContainerInfo = { [containerStructureId: string]: { drawDefinition: DrawDefinition; drawId: string } };
+/** an event as the participant queries describe it, keyed by eventId; `convertExtensions` adds each extension as `_name` */
+export type DerivedEventInfo = {
+  [eventId: string]: {
+    eventId: string;
+    eventName?: string;
+    eventType?: EventTypeUnion;
+    category?: Category;
+    gender?: GenderUnion;
+    wheelchairClass?: WheelchairClassUnion;
+    [extension: `_${string}`]: unknown;
+  };
+};
+
+/** a seed by participantId, from a structure's seedAssignments */
+export type SeedingMap = { [participantId: string]: { seedValue?: number | string; seedNumber?: number } };
+
+/** a draw as the participant queries describe it, keyed by drawId */
+export type DerivedDrawInfo = {
+  [drawId: string]: {
+    qualifyingPositionAssignments?: PositionAssignment[];
+    qualifyingSeedAssignments?: SeedAssignment[];
+    mainPositionAssignments?: PositionAssignment[];
+    mainSeedAssignments?: SeedAssignment[];
+    qualifyingSeedingMap?: SeedingMap;
+    mainSeedingMap?: SeedingMap;
+    /** the draw's structureIds, and each container's group structureIds, in structure order */
+    orderedStructureIds: string[];
+    flightNumber?: number;
+    linksCount: number;
+    drawOrder?: number;
+    drawName?: string;
+    drawType?: DrawTypeUnion;
+    drawSize: number;
+    drawId: string;
+    stages: StageTypeUnion[];
+  };
+};
+
+/** an event's publish state as `getPublishState({ event })` answers it, keyed by eventId */
+export type EventsPublishStatuses = {
+  [eventId: string]: {
+    status: {
+      published: boolean;
+      publishedDrawIds?: string[];
+      publishedSeeding?: { published?: boolean; seedingScaleNames?: unknown; drawIds?: string[] };
+      drawDetails?: { [drawId: string]: DrawPublishingDetails };
+    };
+  };
+};
+
+type RRContainerInfo = {
+  [containerStructureId: string]: { drawDefinition: DrawDefinition; drawId: string; event: Event };
+};
 type RRGroupPlace = { structureId: string; groupOrder: number; groupSize: number };
 
 export function getParticipantEntries(params) {
@@ -88,9 +158,9 @@ export function getParticipantEntries(params) {
   const participantIdsWithConflicts: string[] = [];
   const mappedMatchUps: { [key: string]: HydratedMatchUp } = {};
   const matchUps: HydratedMatchUp[] = [];
-  const eventsPublishStatuses = {};
-  const derivedEventInfo: any = {};
-  const derivedDrawInfo: any = {};
+  const eventsPublishStatuses: EventsPublishStatuses = {};
+  const derivedEventInfo: DerivedEventInfo = {};
+  const derivedDrawInfo: DerivedDrawInfo = {};
 
   // RR group matchUp collection for tally-based finishing positions
   const rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] } = idRecord();
@@ -140,11 +210,13 @@ export function getParticipantEntries(params) {
     });
   }
 
-  const { rrFinishingPositions, rrGroupPlaces } = computeRRFinishingPositions(
-    rrGroupMatchUps,
-    rrContainerInfo,
+  const { rrFinishingPositions, rrGroupPlaces } = computeRRFinishingPositions({
+    policyDefinitions,
+    tournamentRecord,
     withRankingProfile,
-  );
+    rrContainerInfo,
+    rrGroupMatchUps,
+  });
 
   if (withStatistics || withRankingProfile || !!scheduleAnalysis) {
     const conflicts = computeStatisticsAndRankingProfile({
@@ -315,6 +387,7 @@ function processEvent({
 
   if (
     withRankingProfile ||
+    withScheduleItems ||
     scheduleAnalysis ||
     withTeamMatchUps ||
     withStatistics ||
@@ -338,17 +411,28 @@ function processEvent({
         event: eventWithDerivedGoesTo(readEvent),
       })?.matchUps ?? [];
 
+    // a line is listed for its players once, with its dual, which gives it its team context; its own flattened copy
+    // stands for it only when its dual is not among these matchUps
+    const linesWithDual = new Set(eventMatchUps.flatMap((matchUp) => matchUp.tieMatchUps ?? []).map(getMatchUpId));
+
     for (const matchUp of eventMatchUps) {
+      recordEventMatchUp({
+        withRankingProfile,
+        drawDefinitions,
+        rrContainerInfo,
+        rrGroupMatchUps,
+        mappedMatchUps,
+        matchUp,
+        event,
+      });
+      if (linesWithDual.has(matchUp.matchUpId)) continue;
+
       processEventMatchUp({
         getRelevantParticipantIds,
         withScheduleItems,
         tournamentRecord,
         drawDefinitions,
         scheduleAnalysis,
-        withRankingProfile,
-        rrContainerInfo,
-        rrGroupMatchUps,
-        mappedMatchUps,
         participantMap,
         nextMatchUps,
         withOpts,
@@ -360,7 +444,7 @@ function processEvent({
   }
 }
 
-function getSeedingMap(assignments) {
+function getSeedingMap(assignments): SeedingMap | undefined {
   return assignments
     ? Object.assign(
         {},
@@ -576,16 +660,43 @@ function processDrawEntries({
   };
 }
 
+/** every matchUp of an event is kept by matchUpId, and a round robin group's matchUps by group, for the tallies */
+function recordEventMatchUp({
+  withRankingProfile,
+  drawDefinitions,
+  rrContainerInfo,
+  rrGroupMatchUps,
+  mappedMatchUps,
+  matchUp,
+  event,
+}: {
+  withRankingProfile?: boolean;
+  drawDefinitions: DrawDefinition[];
+  rrContainerInfo: RRContainerInfo;
+  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
+  mappedMatchUps: { [key: string]: HydratedMatchUp };
+  matchUp: HydratedMatchUp;
+  event: Event;
+}) {
+  const { containerStructureId, structureId, matchUpId, drawId } = matchUp;
+  mappedMatchUps[matchUpId] = matchUp;
+
+  if (withRankingProfile && containerStructureId && structureId && drawId) {
+    if (!rrGroupMatchUps[structureId]) rrGroupMatchUps[structureId] = [];
+    rrGroupMatchUps[structureId].push(matchUp);
+    if (!rrContainerInfo[containerStructureId]) {
+      const drawDef = drawDefinitions.find((dd) => dd.drawId === drawId);
+      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId, event };
+    }
+  }
+}
+
 function processEventMatchUp({
   getRelevantParticipantIds,
   withScheduleItems,
   tournamentRecord,
   drawDefinitions,
   scheduleAnalysis,
-  withRankingProfile,
-  rrContainerInfo,
-  rrGroupMatchUps,
-  mappedMatchUps,
   participantMap,
   nextMatchUps,
   withOpts,
@@ -613,17 +724,6 @@ function processEventMatchUp({
     score,
     stage,
   } = matchUp;
-
-  mappedMatchUps[matchUpId] = matchUp;
-
-  if (withRankingProfile && containerStructureId && structureId && drawId) {
-    if (!rrGroupMatchUps[structureId]) rrGroupMatchUps[structureId] = [];
-    rrGroupMatchUps[structureId].push(matchUp);
-    if (!rrContainerInfo[containerStructureId]) {
-      const drawDef = drawDefinitions.find((dd) => dd.drawId === drawId);
-      if (drawDef) rrContainerInfo[containerStructureId] = { drawDefinition: drawDef, drawId };
-    }
-  }
 
   const baseAttrs = {
     finishingPositionRange,
@@ -660,12 +760,18 @@ function processEventMatchUp({
       matchUpId: tieMatchUpId,
       collectionPosition,
       collectionId: tieCollectionId,
+      schedule: lineSchedule,
+      score: lineScore,
       matchUpStatus,
       matchUpType,
     } = tieMatchUp;
     processSides({
       ...baseAttrs,
       ...withOpts,
+      // a line is on court where and when its own schedule says; what it does not say is its dual's
+      schedule: lineScheduleOf({ lineSchedule, dualSchedule: schedule }),
+      // whether a walked-over line was played is read from its own score, never from the dual's
+      score: lineScore,
       winningSide: tieMatchUpWinningSide,
       tieWinningSide: winningSide,
       matchUpTieId: matchUpId,
@@ -794,7 +900,11 @@ function processRRBracket({
   drawDefinition,
   drawPositions,
   groupPlaces,
+  tallyPolicies,
+  matchUpFormat,
 }: {
+  tallyPolicies?: PolicyDefinitions;
+  matchUpFormat?: string;
   containedStructure: Structure;
   rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
   drawPositionsCount: number;
@@ -813,7 +923,13 @@ function processRRBracket({
   const bracketSize = positionAssignments?.length;
   const { subOrderMap } = createSubOrderMap({ positionAssignments });
 
-  const tallyResult = tallyParticipantResults({ matchUps: groupMatchUps, subOrderMap });
+  // the group is ordered as the draw orders it: by the tally policy in force and the group's matchUpFormat
+  const tallyResult = tallyParticipantResults({
+    matchUpFormat: containedStructure.matchUpFormat ?? matchUpFormat,
+    policyDefinitions: tallyPolicies,
+    matchUps: groupMatchUps,
+    subOrderMap,
+  });
   if (!tallyResult?.participantResults) return;
 
   for (const [participantId, result] of Object.entries(tallyResult.participantResults) as any) {
@@ -844,11 +960,19 @@ function processRRBracket({
   }
 }
 
-function computeRRFinishingPositions(
-  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] },
-  rrContainerInfo: RRContainerInfo,
-  withRankingProfile?: boolean,
-) {
+function computeRRFinishingPositions({
+  policyDefinitions,
+  tournamentRecord,
+  withRankingProfile,
+  rrContainerInfo,
+  rrGroupMatchUps,
+}: {
+  policyDefinitions?: PolicyDefinitions;
+  tournamentRecord?: Tournament;
+  withRankingProfile?: boolean;
+  rrContainerInfo: RRContainerInfo;
+  rrGroupMatchUps: { [structureId: string]: HydratedMatchUp[] };
+}) {
   // keyed by ids from the record and used only within this query: nothing is inherited, so a drawId, structureId or
   // participantId of "__proto__", "constructor" or "toString" is an ordinary key, never a built-in that writes land on
   const rrFinishingPositions: { [drawId: string]: { [participantId: string]: number[] } } = idRecord();
@@ -857,7 +981,12 @@ function computeRRFinishingPositions(
   if (!withRankingProfile) return { rrFinishingPositions, rrGroupPlaces };
 
   for (const [containerStructureId, containerInfo] of Object.entries(rrContainerInfo)) {
-    const { drawDefinition, drawId } = containerInfo;
+    const { drawDefinition, drawId, event } = containerInfo;
+    // a tally policy passed with the call is used, as refreshParticipantResults uses it; otherwise the one attached
+    const tallyPolicies = policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY]
+      ? policyDefinitions
+      : getPolicyDefinitions({ policyTypes: [POLICY_TYPE_ROUND_ROBIN_TALLY], tournamentRecord, drawDefinition, event })
+          .policyDefinitions;
     const mainStructure = drawDefinition.structures?.find(
       (s) => s.structureType === CONTAINER && s.stage === MAIN && s.stageSequence === 1,
     );
@@ -882,12 +1011,17 @@ function computeRRFinishingPositions(
         drawDefinition,
         drawPositions: rrFinishingPositions[drawId],
         groupPlaces: rrGroupPlaces[drawId],
+        matchUpFormat: mainStructure?.matchUpFormat,
+        tallyPolicies,
       });
     }
   }
 
   return { rrFinishingPositions, rrGroupPlaces };
 }
+
+const isUnplayedExit = (scheduleItem: { matchUpStatus?: MatchUpStatusUnion; checkScoreHasValue?: boolean }) =>
+  isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
 
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
   const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
@@ -909,10 +1043,11 @@ function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAna
     const scheduleItemsToConsider = dateItems[scheduledDate];
     const scheduledMinutes = timeStringMinutes(scheduledTime);
 
+    // a walkover or a default with no score was not played: it is passed over, before or after the other matchUp
+    if (isUnplayedExit(scheduleItem)) continue;
+
     for (const consideredItem of scheduleItemsToConsider) {
-      const ignoreItem =
-        consideredItem.matchUpId === scheduleItem.matchUpId ||
-        (isExit(consideredItem.matchUpStatus) && !consideredItem.checkScoreHasValue);
+      const ignoreItem = consideredItem.matchUpId === scheduleItem.matchUpId || isUnplayedExit(consideredItem);
       if (ignoreItem) continue;
 
       const typeChange = scheduleItem.matchUpType !== consideredItem.matchUpType;

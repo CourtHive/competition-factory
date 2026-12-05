@@ -165,12 +165,7 @@
     },
     "checkInParticipant": {
       "steps": 45,
-      "observedCodes": [
-        "ERR_INVALID_ATTESTATION_SUBJECT",
-        "ERR_INVALID_ATTRIBUTION",
-        "ERR_INVALID_PARTICIPANT_ID",
-        "ERR_UNSUPPORTED_IN_LEGACY_MODE"
-      ]
+      "observedCodes": ["ERR_INVALID_ATTESTATION_SUBJECT", "ERR_INVALID_ATTRIBUTION", "ERR_INVALID_PARTICIPANT_ID"]
     },
     "checkOutParticipant": {
       "steps": 16,

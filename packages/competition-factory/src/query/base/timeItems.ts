@@ -19,10 +19,11 @@ import {
 
 type TimeItemResult = {
   timeItem?: TimeItem;
-  previousItems?: any;
+  /** with `returnPreviousValues`: the items of the same type the returned one superseded */
+  previousItems?: TimeItem[];
   success?: boolean;
   code?: string;
-  info?: any;
+  info?: unknown;
 };
 
 type TimeItemArgs = {
@@ -33,7 +34,7 @@ type TimeItemArgs = {
   participantId?: string;
   itemType: string;
   event?: Event;
-  element: any;
+  element?: object;
 };
 
 export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {

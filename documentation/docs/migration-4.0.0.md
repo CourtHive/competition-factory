@@ -31,6 +31,8 @@ These five generic templates stay because they are reference shapes used by the 
 
 4.0 makes the indirection introduced in 3.7 (`policyRegistry`) the canonical place to resolve federation policies by name at query time. The registry was added as a public export in 3.7; in 4.0 it becomes the _recommended_ path for any policy that used to be bundled.
 
+<!-- docs-fences:partial — the 4.x API, under the package's former name -->
+
 ```ts
 import { policyRegistry } from 'tods-competition-factory';
 
@@ -133,7 +135,7 @@ by default, and `FactoryEngineTyped` is not exported. The snippet below records 
 readers migrating from that era.
 :::
 
-<!-- doc-imports:ignore — records a 3.8-era API that no longer exists; doc-methods:ignore — a deliberate typo the type system rejects -->
+<!-- doc-imports:ignore — records a 3.8-era API that no longer exists; doc-methods:ignore — a deliberate typo the type system rejects; docs-fences:partial — the 3.8 form, which no longer runs -->
 
 ```ts
 import { tournamentEngine, FactoryEngineTyped } from 'tods-competition-factory';

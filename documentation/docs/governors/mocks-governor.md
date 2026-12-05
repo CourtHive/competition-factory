@@ -179,13 +179,13 @@ const { event, participants, drawDefinition } = mocksGovernor.generateEventWithD
 
 ## generateOutcome
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#generateoutcome); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#generateoutcome); the engine method name is unchanged.
 
 ---
 
 ## generateOutcomeFromScoreString
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#generateoutcomefromscorestring); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#generateoutcomefromscorestring); the engine method name is unchanged.
 
 ---
 
@@ -261,8 +261,8 @@ example a drawProfile's `outcomes` or a scenario's `called`) are not checked key
 
 A policy that `attachPolicies` refuses, at the top level, on an eventProfile or on a drawProfile, refuses the
 generation in the same way; it used to be dropped while generation succeeded. A policy type whose value is
-`undefined` is absent. Pass a policy under its policy type: a bare policy body such as `POLICY_SANCTIONING_USTA` is
-refused as `policyDefinitions`, and attaches as `{ sanctioning: POLICY_SANCTIONING_USTA }`:
+`undefined` is absent. Pass a policy under its policy type: a bare policy body such as `TEMPLATE_SANCTIONING_USTA` is
+refused as `policyDefinitions`, and attaches as `{ sanctioning: TEMPLATE_SANCTIONING_USTA }`:
 
 ```js
 const result = mocksGovernor.generateTournamentRecord({ policyDefinitions: { draws: {} } });
@@ -425,7 +425,7 @@ eventProfiles: [
 ### Example: Add Qualifying Draw
 
 ```js
-import { mocksEngine, mocksGovernor } from 'tods-competition-factory';
+import { mocksEngine, mocksGovernor } from 'competition-factory';
 
 // Generate main tournament
 const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
@@ -517,7 +517,7 @@ mocksGovernor.modifyTournamentRecord({
 
 ## completeDrawMatchUps
 
-**Deprecated here; removed from the mocks governor at 8.0.0.** Moved to the [Simulation Governor](./simulation-governor.md#completedrawmatchups); the engine method name is unchanged.
+**Removed from the mocks governor in 8.0.0.** Use the [Simulation Governor](./simulation-governor.md#completedrawmatchups); the engine method name is unchanged.
 
 ---
 

@@ -1,8 +1,12 @@
 import { assignDrawPositionBye as placeDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { assignDrawPositionBye } from '@Mutate/drawDefinitions/assignDrawPositionBye';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
-import { setOutcomePipeline, setStateProvider } from '@Global/state/globalState';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
+import { setStateProvider } from '@Global/state/globalState';
+import { defined } from '@Tests/helpers/defined';
+
 import { captureNotices } from '../../notifications/noticeConformance/harness';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
@@ -18,6 +22,7 @@ import { FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefin
 import {
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
+  INVALID_VALUES,
   MATCHUP_HAS_SCHEDULING,
   MISSING_DRAW_DEFINITION,
 } from '@Constants/errorConditionConstants';
@@ -30,10 +35,10 @@ import {
 useEngineCatch();
 
 const instant = '2030-01-01T00:00:00.000Z';
-const modes = ['v1', 'v2', 'differential'] as const;
+
 afterEach(() => {
   setClock();
-  setOutcomePipeline();
+
   setStateProvider(syncGlobalState);
 });
 
@@ -47,37 +52,44 @@ function unpositioned(drawType?: string, drawSize = 8) {
     drawProfiles: [{ drawSize, automated: false, ...(drawType ? { drawType } : {}) }],
     nonRandom: 1,
   });
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   return { tournamentRecord, drawId, drawDefinition };
 }
 
 /** a record whose round-2 matchUp repeats a round-1 matchUpId (the archived finding) */
 function repeatedIdRecord() {
   const { tournamentRecord, drawId, drawDefinition } = unpositioned();
-  const [structure] = drawDefinition.structures;
+  const [structure] = defined(drawDefinition.structures, 'structures');
   const first = (roundNumber: number) =>
-    structure.matchUps.find((m: any) => m.roundNumber === roundNumber && m.roundPosition === 1);
-  first(2).matchUpId = first(1).matchUpId;
+    defined(matchUpsOf(structure), 'matchUps').find((m: any) => m.roundNumber === roundNumber && m.roundPosition === 1);
+  defined(first(2), 'value').matchUpId = defined(first(1), 'value').matchUpId;
   return { tournamentRecord, drawId, structureId: structure.structureId };
 }
 
 /** an FMLC draw whose consolation seat for main drawPosition 1's loser already holds a participant */
 function filledLoserSeatRecord() {
   const { tournamentRecord, drawId, drawDefinition } = unpositioned(FIRST_MATCH_LOSER_CONSOLATION);
-  const [main, consolation] = drawDefinition.structures;
+  const [main, consolation] = defined(drawDefinition.structures, 'structures');
   // the consolation seat a BYE on main drawPosition 1 sends its BYE to (consolation drawPosition 3)
-  const seat = consolation.positionAssignments.find((assignment: any) => assignment.drawPosition === 3);
-  seat.participantId = tournamentRecord.participants[0].participantId;
+  const seat = defined(positionAssignmentsOf(consolation), 'positionAssignments').find(
+    (assignment: any) => assignment.drawPosition === 3,
+  );
+  defined(seat, 'seat').participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
   return { tournamentRecord, drawId, structureId: main.structureId };
 }
 
 /** a draw whose position 1 has no stored assignment, its first-round matchUp scheduled */
 function scheduledMissingAssignmentRecord() {
   const { tournamentRecord, drawId, drawDefinition } = unpositioned();
-  const [structure] = drawDefinition.structures;
-  structure.positionAssignments = structure.positionAssignments.filter((a: any) => a.drawPosition !== 1);
-  const matchUp = structure.matchUps.find((m: any) => m.roundNumber === 1 && m.drawPositions.includes(1));
-  matchUp.schedule = { scheduledDate: '2030-01-02' };
+  const [structure] = defined(drawDefinition.structures, 'structures');
+  requireItemStructure(structure).positionAssignments = defined(
+    positionAssignmentsOf(structure),
+    'positionAssignments',
+  ).filter((a: any) => a.drawPosition !== 1);
+  const matchUp = defined(matchUpsOf(structure), 'matchUps').find(
+    (m: any) => m.roundNumber === 1 && m.drawPositions.includes(1),
+  );
+  defined(matchUp, 'matchUp').schedule = { scheduledDate: '2030-01-02' };
   return { tournamentRecord, drawId, structureId: structure.structureId };
 }
 
@@ -107,10 +119,9 @@ const refusals = [
 
 describe('a refused BYE placement changes nothing', () => {
   for (const { name, build, params, check } of refusals) {
-    for (const mode of modes) {
-      it.each([true, false])(`${name}, ${mode}, copied=%s`, (copied) => {
+    {
+      it.each([true, false])(`${name}, copied=%s`, (copied) => {
         for (const via of ['direct', 'queue', 'assignDrawPosition'] as const) {
-          setOutcomePipeline(mode);
           setClock(instant);
           const { tournamentRecord, drawId, structureId } = build();
           tournamentEngine.setState(tournamentRecord, copied);
@@ -137,7 +148,10 @@ describe('a refused BYE placement changes nothing', () => {
     for (const { build, params } of refusals) {
       setClock(instant);
       const { tournamentRecord, structureId } = build();
-      const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+      const drawDefinition = defined(
+        defined(tournamentRecord.events, 'events')[0].drawDefinitions,
+        'drawDefinitions',
+      )[0];
       const before = JSON.stringify(tournamentRecord);
       let refused: boolean;
       try {
@@ -161,7 +175,7 @@ describe('a refused BYE placement changes nothing', () => {
     setStateProvider(asyncGlobalState);
     const refused = repeatedIdRecord();
     const accepted = unpositioned();
-    const acceptedStructureId = accepted.drawDefinition.structures[0].structureId;
+    const acceptedStructureId = defined(accepted.drawDefinition.structures, 'structures')[0].structureId;
     const run = (fixture: any, structureId: string) =>
       asyncGlobalState.runWithInstanceState(async () => {
         await asyncEngine.setState(structuredClone(fixture.tournamentRecord));
@@ -195,11 +209,15 @@ describe('a refused BYE placement changes nothing', () => {
 describe('an accepted BYE placement keeps borrowed plain identities', () => {
   it('commits into the stored objects of a borrowed record', () => {
     const { tournamentRecord, drawId, drawDefinition } = unpositioned(FIRST_MATCH_LOSER_CONSOLATION);
-    const [main, consolation] = drawDefinition.structures;
-    const assignments = main.positionAssignments;
-    const seat = assignments.find((a: any) => a.drawPosition === 1);
-    const first = main.matchUps.find((m: any) => m.roundNumber === 1 && m.drawPositions.includes(1));
-    const consolationSeat = consolation.positionAssignments.find((a: any) => a.drawPosition === 3);
+    const [main, consolation] = defined(drawDefinition.structures, 'structures');
+    const assignments = positionAssignmentsOf(main);
+    const seat = defined(assignments, 'assignments').find((a: any) => a.drawPosition === 1);
+    const first = defined(matchUpsOf(main), 'matchUps').find(
+      (m: any) => m.roundNumber === 1 && m.drawPositions.includes(1),
+    );
+    const consolationSeat = defined(positionAssignmentsOf(consolation), 'positionAssignments').find(
+      (a: any) => a.drawPosition === 3,
+    );
     tournamentEngine.setState(tournamentRecord, false);
     const result: any = tournamentEngine.assignDrawPositionBye({
       drawId,
@@ -208,13 +226,17 @@ describe('an accepted BYE placement keeps borrowed plain identities', () => {
     });
     expect(result.success).toBe(true);
     // borrowed: the engine holds the caller's record, so the caller's own objects are the stored ones
-    const stored = tournamentRecord.events[0].drawDefinitions[0];
-    expect(stored.structures[0].positionAssignments).toBe(assignments);
-    expect(stored.structures[0].positionAssignments.find((a: any) => a.drawPosition === 1)).toBe(seat);
-    expect(seat.bye).toBe(true);
-    expect(first.matchUpStatus).toBe('BYE');
-    expect(stored.structures[0].matchUps).toContain(first);
-    expect(consolationSeat.bye).toBe(true);
+    const stored = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+    expect(positionAssignmentsOf(defined(stored.structures, 'structures')[0])).toBe(assignments);
+    expect(
+      defined(positionAssignmentsOf(defined(stored.structures, 'structures')[0]), 'positionAssignments').find(
+        (a: any) => a.drawPosition === 1,
+      ),
+    ).toBe(seat);
+    expect(defined(seat, 'seat').bye).toBe(true);
+    expect(defined(first, 'first').matchUpStatus).toBe('BYE');
+    expect(matchUpsOf(defined(stored.structures, 'structures')[0])).toContain(first);
+    expect(defined(consolationSeat, 'consolationSeat').bye).toBe(true);
   });
 });
 
@@ -224,32 +246,41 @@ describe('the edges of the planned domain', () => {
     expect(planned.result.error).toEqual(MISSING_DRAW_DEFINITION);
   });
 
-  it('keeps the writer for a call that hands in its own draw state', () => {
+  it('refuses caller-supplied draw state on the public route and accepts it on the internal writer', () => {
     const { tournamentRecord, drawDefinition } = unpositioned();
-    const event = tournamentRecord.events[0];
-    const structureId = drawDefinition.structures[0].structureId;
-    const matchUpsMap = getMatchUpsMap({ drawDefinition });
-    const result: any = assignDrawPositionBye({
+    const event = defined(tournamentRecord.events, 'events')[0];
+    const structure = defined(drawDefinition.structures, 'structures')[0];
+    const params = {
       tournamentRecord,
       drawDefinition,
-      structureId,
+      structureId: structure.structureId,
       drawPosition: 1,
       event,
-      matchUpsMap,
-    });
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+    };
+    const before = JSON.stringify(tournamentRecord);
+    const refused = assignDrawPositionBye(params);
+    expect(refused.error).toEqual(INVALID_VALUES);
+    expect(refused.context).toEqual({ params: ['matchUpsMap'] });
+    expect(JSON.stringify(tournamentRecord)).toBe(before);
+    const result = placeDrawPositionBye(params);
     expect(result.success).toBe(true);
-    expect(drawDefinition.structures[0].positionAssignments.find((a: any) => a.drawPosition === 1).bye).toBe(true);
+    const seat = defined(positionAssignmentsOf(structure), 'positionAssignments').find((a) => a.drawPosition === 1);
+    expect(defined(seat, 'seat').bye).toBe(true);
   });
 
   it('leaves a round robin position with no assignment to the writer', () => {
     const { tournamentRecord, drawDefinition, drawId } = unpositioned(ROUND_ROBIN);
-    const [group] = drawDefinition.structures[0].structures;
-    group.positionAssignments = group.positionAssignments.filter(
-      (a: any) => a.drawPosition !== group.positionAssignments[0].drawPosition,
+    const [group] = defined(structuresOf(defined(drawDefinition.structures, 'structures')[0]), 'structures');
+    requireItemStructure(group).positionAssignments = defined(
+      positionAssignmentsOf(group),
+      'positionAssignments',
+    ).filter(
+      (a: any) => a.drawPosition !== defined(positionAssignmentsOf(group), 'positionAssignments')[0].drawPosition,
     );
     tournamentEngine.setState(tournamentRecord);
     const result: any = tournamentEngine.assignDrawPositionBye({
-      structureId: drawDefinition.structures[0].structureId,
+      structureId: defined(drawDefinition.structures, 'structures')[0].structureId,
       drawPosition: 1,
       drawId,
     });
@@ -262,7 +293,7 @@ describe('the edges of the planned domain', () => {
     tournamentEngine.setState(tournamentRecord);
     const before = record();
     const result: any = tournamentEngine.assignDrawPositionBye({
-      structureId: drawDefinition.structures[0].structureId,
+      structureId: defined(drawDefinition.structures, 'structures')[0].structureId,
       drawPosition: 1,
       drawId,
     });

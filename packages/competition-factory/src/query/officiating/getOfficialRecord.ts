@@ -1,5 +1,6 @@
 // Constants
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -10,7 +11,7 @@ type GetOfficialRecordArgs = {
 };
 
 export function queryOfficialRecord({ officialRecord }: GetOfficialRecordArgs): {
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
   officialRecord?: OfficialRecord;
 } {

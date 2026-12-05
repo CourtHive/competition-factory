@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { parseTallyFormat } from './parseTallyFormat';
 import { ensureInt } from '@Tools/ensureInt';
 
@@ -89,7 +90,7 @@ export function countGames({
       const setNumber = set.setNumber || i + 1;
       const whichFormat = setNumber > setsToWin && parsedMatchUpFormat?.finalSetFormat ? 'finalSetFormat' : 'setFormat';
       const based = parsedMatchUpFormat?.[whichFormat]?.based;
-      const isTiebreakSet = parsedMatchUpFormat?.[whichFormat].tiebreakSet;
+      const isTiebreakSet = parsedMatchUpFormat?.[whichFormat]?.tiebreakSet;
 
       const { side1Score, side2Score } = set;
 
@@ -110,7 +111,7 @@ export function countGames({
     const whichFormat = sets.length > setsToWin && parsedMatchUpFormat?.finalSetFormat ? 'finalSetFormat' : 'setFormat';
     const format = parsedMatchUpFormat?.[whichFormat];
 
-    if (isGamesBased(format.based)) {
+    if (isGamesBased(defined(format).based)) {
       const gamesForSet = format?.setTo || 0;
 
       const getComplement = (value) => {

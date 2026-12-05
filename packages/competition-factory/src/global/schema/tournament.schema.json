@@ -1132,7 +1132,73 @@
         }
       },
       "required": ["linkType", "source", "target"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["WINNER", "LOSER"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "roundNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "finishingPositions": false
+              },
+              "required": ["roundNumber"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["POSITION", "WINNER"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "finishingPositions": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              },
+              "required": ["finishingPositions"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "linkType": {
+              "enum": ["POSITION"]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "roundNumber": {
+                  "const": 0
+                },
+                "qualifyingPositions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "finishingPositions": false
+              },
+              "required": ["roundNumber", "qualifyingPositions"]
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "feedProfile": {
+                  "const": "DRAW"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "LinkConditionEnum": {
       "type": "string",
@@ -1369,6 +1435,8 @@
           "$ref": "#/definitions/MatchUpStatusEnum"
         },
         "matchUpStatusCodes": {
+          "description": "Deprecated: written by factory versions before 8.0.0 only. 8.x never writes it and removes it from a matchUp it writes; reasons are sideStatusCodes and matchUpStatusCode.",
+          "deprecated": true,
           "type": "array"
         },
         "matchUpType": {
@@ -2513,7 +2581,27 @@
         }
       },
       "required": ["structureId"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "structureType": {
+            "const": "CONTAINER"
+          }
+        },
+        "required": ["structureType"]
+      },
+      "then": {
+        "required": ["structures"],
+        "properties": {
+          "matchUps": false,
+          "positionAssignments": false
+        }
+      },
+      "else": {
+        "properties": {
+          "structures": false
+        }
+      }
     },
     "FinishingPositionEnum": {
       "type": "string",
@@ -2571,6 +2659,12 @@
         },
         "byeFromPropagation": {
           "type": "boolean"
+        },
+        "declinedParticipantId": {
+          "type": "string"
+        },
+        "declinedMatchUpId": {
+          "type": "string"
         }
       },
       "required": ["drawPosition"],
@@ -3257,9 +3351,7 @@
         "BALL_ABUSE",
         "COACHING",
         "DRESS_CODE_VIOLATION",
-        "EQUIMENT_VIOLATION",
         "EQUIPMENT_VIOLATION",
-        "FAILUIRE_TO_SIGN_IN",
         "FAILURE_TO_SIGN_IN",
         "FAILURE_TO_SIGN_OUT",
         "FAILURE_TO_COMPLETE",
@@ -5749,9 +5841,15 @@
     },
     "SideExitProvenance": {
       "type": "object",
-      "description": "Keyed by sideNumber.",
+      "description": "Keyed by the incoming feeder, or by side number on older records.",
       "propertyNames": {
-        "enum": ["1", "2"]
+        "type": "string",
+        "anyOf": [
+          { "enum": ["1", "2"] },
+          {
+            "pattern": "^\\[\"(?:winner|loser)\",\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))+\",\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))+\"\\]$"
+          }
+        ]
       },
       "additionalProperties": {
         "$ref": "#/definitions/SideExitProvenanceEntry"

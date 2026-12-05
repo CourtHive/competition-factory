@@ -3,7 +3,7 @@ title: Policy Governor
 ---
 
 ```js
-import { policyGovernor } from 'tods-competition-factory';
+import { policyGovernor } from 'competition-factory';
 ```
 
 The **policyGovernor** manages policy definitions that control tournament behavior, including seeding, scoring, avoidance rules, and position actions. Policies can be attached at tournament, event, or draw levels with hierarchical inheritance.
@@ -89,8 +89,8 @@ record is kept: it records the defaults the record first relied on.
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
-import { policyConstants } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING, POLICY_TYPE_SEEDING } = policyConstants;
 
 tournamentEngine.setState(tournamentRecord);
@@ -164,7 +164,7 @@ result = tournamentEngine.attachPolicies({
 console.log(result.applied); // ['seeding', 'scoring']
 
 // Apply to all tournaments in competition
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 competitionEngine.setState(tournamentRecords);
 result = competitionEngine.attachPolicies({
@@ -244,8 +244,8 @@ The method searches in order: structure → draw → event → tournament, retur
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
-import { policyConstants } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
 tournamentEngine.setState(tournamentRecord);
@@ -382,8 +382,8 @@ the element. The change is announced on the element's topic: `MODIFY_DRAW_DEFINI
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
-import { policyConstants } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING, POLICY_TYPE_SEEDING } = policyConstants;
 
 tournamentEngine.setState(tournamentRecord);
@@ -413,7 +413,7 @@ result = tournamentEngine.removePolicy({
 console.log(result.error); // POLICY_NOT_FOUND
 
 // Remove from all tournaments in competition
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 competitionEngine.setState(tournamentRecords);
 result = competitionEngine.removePolicy({
@@ -570,7 +570,7 @@ the factory. A policy type the record does not pin follows the running factory's
 change. Every new tournament record (`newTournamentRecord`, `createTournamentRecord`, the mocks engine and
 `activateFromSanctioning`) is stamped with the defaults it relies on, and so is a record without a stamp when
 `attachPolicies` writes to it. The stamp is one build-time string on the record's `factory` attribute (or its
-`factory` extension in legacy write mode): `defaultsHash`, a content hash over the defaults. The factory keeps, for
+`factory` extension on a record stored in the legacy shape): `defaultsHash`, a content hash over the defaults. The factory keeps, for
 every default set a release has stamped, the hash of each policy type (`DEFAULTS_HISTORY`), so the record needs only the
 one string. A stamp is never replaced.
 
@@ -615,7 +615,7 @@ uses its current defaults.
 fixture name. `defaultsHash` is the same hash over the canonical JSON of `defaultsHashes`. Both are exported:
 
 ```js
-import { defaultsHash, defaultsHashes } from 'tods-competition-factory';
+import { defaultsHash, defaultsHashes } from 'competition-factory';
 ```
 
 A caller holding a policy can therefore compare it with the default by hash. The policy types covered are those the
@@ -625,7 +625,7 @@ engine itself falls back to: competitive bands, ladder, matchUp actions, positio
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.newTournamentRecord({ tournamentName: 'Stamped' });
 let result = tournamentEngine.getDefaultsDrift();

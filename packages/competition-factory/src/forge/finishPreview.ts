@@ -1,4 +1,4 @@
-import { getDevContext, getNotices, getTournamentRecords, globalLog } from '@Global/state/globalState';
+import { getDevContext, getPayloads, getTournamentRecords, globalLog } from '@Global/state/globalState';
 import { generatePatch } from '@Tools/jsonPatch';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import type { DryRunResult, EmittedNotice } from './dryRun';
@@ -22,7 +22,7 @@ export function finishPreview(
   );
   const willEmitNotices = [...delivered];
   for (const topic of state.topics) {
-    const payloads = getNotices({ topic });
+    const payloads = getPayloads({ topic });
     if (payloads?.length) willEmitNotices.push({ topic, payloads });
   }
   if (typeof getDevContext() === 'object') {

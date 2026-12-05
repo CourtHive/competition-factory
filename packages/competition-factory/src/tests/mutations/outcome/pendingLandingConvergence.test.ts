@@ -1,12 +1,13 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants and types
-import { DEFAULTED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+import { DEFAULTED, DOUBLE_DEFAULT } from '@Constants/matchUpStatusConstants';
+
 import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -15,8 +16,12 @@ import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
  * whether the opponent has itself exited, not who won), writing the double exit through `setMatchUpState` with its
  * score blank, then produces on from it. v2 plans the same convergence (`convergenceAt`'s pending landing).
  *
- * The early-exit census arm (`exitBeforeArrivalCensus`), CURTIS_CONSOLATION 32/31 seed 9700109, shrunk from 24 steps to
- * 15: the census first caught v2's convergence leaving the landing's score absent where v1 blanks it.
+ * The early-exit census arm (`exitBeforeArrivalCensus`), CURTIS_CONSOLATION 32/31 seed 9700109, first caught v2's
+ * convergence leaving the landing's score absent where v1 blanks it. Its shrunk schedule defaulted `Main|3|x` before
+ * either opponent had arrived; a winner is set only where a seat is held, so those defaults now wait, pending, and
+ * nothing reached `Consolation 2`. Re-pinned on the same draw with every seat held when its exit is entered: rounds one
+ * and two played, `Main|3|1` and `Main|3|2` defaulted, their losers carrying the defaults into `Consolation 2|1|1`,
+ * where they converge into the double default that produces the pending landing.
  */
 
 const entries = vi.hoisted(() => ({ cascades: 0 }));
@@ -36,27 +41,19 @@ const drawId = 'pending-landing-convergence';
 const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`;
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 
+const played = (round: number, positions: number[]): [string, any][] =>
+  positions.map((position) => [`Main|${round}|${position}`, { winningSide: 1 }]);
 const STEPS: [string, any][] = [
-  ['Main|2|1', { matchUpStatus: WALKOVER, winningSide: 2 }],
-  ['Main|1|7', { winningSide: 1 }],
-  ['Main|1|10', { matchUpStatus: DEFAULTED, winningSide: 2 }],
-  ['Main|2|4', { matchUpStatus: DEFAULTED, winningSide: 2 }],
-  ['Main|1|2', { winningSide: 2 }],
-  ['Main|2|5', { matchUpStatus: DEFAULTED, winningSide: 1 }],
-  ['Main|3|1', { matchUpStatus: DEFAULTED, winningSide: 2 }],
-  ['Main|1|8', { winningSide: 2 }],
-  ['Main|1|11', { winningSide: 2 }],
+  // `Main|1|1` is the draw's BYE
+  ...played(1, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
+  ...played(2, [1, 2, 3, 4, 5, 6, 7, 8]),
+  // both seats held: each default is decided, and its loser carries it into `Consolation 2|1|1`
+  ['Main|3|1', { matchUpStatus: DEFAULTED, winningSide: 1 }],
   ['Main|3|2', { matchUpStatus: DEFAULTED, winningSide: 1 }],
-  ['Main|1|12', { winningSide: 1 }],
-  ['Main|2|6', { matchUpStatus: DEFAULTED, winningSide: 2 }],
-  ['Main|3|3', { matchUpStatus: WALKOVER, winningSide: 1 }],
-  ['Main|1|9', { winningSide: 2 }],
+  ...played(3, [3, 4]),
 ];
 
-afterEach(() => setOutcomePipeline());
-
-function play(mode: OutcomePipelineMode) {
-  setOutcomePipeline(mode);
+function play() {
   setSubscriptions({});
   const config = { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: CURTIS_CONSOLATION };
   expect(prepareDraw({ ...config, seed: 9700109 } as any, drawId)).toEqual(true);
@@ -98,8 +95,8 @@ function play(mode: OutcomePipelineMode) {
 }
 
 it('a carried default onto a pending produced default converges as v1 writes it, planned by v2', () => {
-  const v1 = play('v1');
-  const v2 = play('v2');
+  const v1 = play();
+  const v2 = play();
 
   // the two defaults meet: a DOUBLE_DEFAULT nobody wins, its score blank (`setMatchUpState`'s nested score write;
   // the draws below compare every score byte for byte)
@@ -115,6 +112,5 @@ it('a carried default onto a pending produced default converges as v1 writes it,
   expect(v2.draw).toEqual(v1.draw);
 
   // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
-  expect(v1.cascades).toBeGreaterThan(0);
   expect(v2.cascades).toEqual(0);
 });

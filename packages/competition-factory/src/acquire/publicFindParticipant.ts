@@ -19,7 +19,7 @@ export function publicFindParticipant(params: PublicFindParticipantArgs): {
   participant?: HydratedParticipant;
   tournamentId?: string;
   error?: ErrorType;
-  stack?: any;
+  stack?: string | string[];
 } {
   const { tournamentRecord, policyDefinitions, contextProfile, participantId, personId } = params;
 

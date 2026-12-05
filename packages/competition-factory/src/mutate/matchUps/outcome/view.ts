@@ -1,4 +1,3 @@
-import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { scheduleRefusal as scheduleWriteRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -6,8 +5,8 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
+import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
-import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
@@ -15,6 +14,10 @@ import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getM
 import { dualKeepsOwnDecision } from '@Mutate/matchUps/matchUpStatus/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
+import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
+import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
+import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
+import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
@@ -26,7 +29,6 @@ import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
-import { DUAL_TALLY_FORMAT } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
@@ -47,17 +49,20 @@ import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
-import { overlap, unique } from '@Tools/arrays';
 import { isObject } from '@Tools/objects';
+import { holdsReasons } from './reasons';
+import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,
   carriedExitStatus,
   exitCarriedFrom,
   isPropagatedExit,
+  isRecordedHere,
 } from '@Helpers/drawTopology/sideExitProvenance';
 import {
   relabelledPathFeedChanges,
@@ -87,7 +92,6 @@ import type {
   Event,
   MatchUp,
   MatchUpStatusUnion,
-  PositionAssignment,
   Score,
   SideExitProvenanceEntry,
   Structure,
@@ -310,7 +314,7 @@ function carriesExitFrom(matchUp?: HydratedMatchUp, sourceMatchUpId?: string): b
 }
 
 /**
- * S6 tail: the loser's matchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to the
+ * the loser's matchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to the
  * side opposite the carrier (somebody, or nobody yet), this matchUp's entry its only provenance, no loser link out of it
  * (the carrier carried nothing further), and nothing played on from it (the next matchUp, where the awardee may stand,
  * to be played with no result). v1's `relabelsTheCarry` rewrites it in place and the same exit entered again leaves it;
@@ -404,7 +408,7 @@ function throughBye(
 }
 
 /**
- * RULE 1 again (S6 tail): a carrier placed opposite a BYE whose matchUp beyond is no clean landing (`throughBye`). v1
+ * RULE 1 again: a carrier placed opposite a BYE whose matchUp beyond is no clean landing (`throughBye`). v1
  * re-propagates the exit onto the nearest later matchUp of the structure holding the carrier (`findAdvancementMatchUp`):
  * where that is a BYE-held matchUp too, the carry is recorded beside that BYE and goes on again; where the BYE matchUp
  * is the structure's last round, there is nowhere further and the carry stops. Read where every BYE-held matchUp passed
@@ -441,13 +445,13 @@ function byePassage(
 }
 
 /**
- * THE LEVELS A CARRIED EXIT GOES ON TO (S5, `propagateExitFrom`). From the matchUp the exit lands in, the carrier is
+ * THE LEVELS A CARRIED EXIT GOES ON TO (`propagateExitFrom`). From the matchUp the exit lands in, the carrier is
  * that matchUp's loser, and v1's nested write directs them across its loser link (`directLoser`), carrying the exit
  * again. Each level is read from the draw as the call found it: the link targets of the landing (`positionTargets`),
  * the seat it feeds and the matchUp holding it. Only for a call that may carry. Past a BYE opposite the seat (RULE 1) the
  * walk goes on from the matchUp beyond it (`throughBye`). It stops where nothing is linked on, at a BYE it cannot pass,
  * and at v1's bound (`SETTLE_PASS_LIMITS.exitLevels`), where it
- * says so: v1 refuses there (`SETTLE_BOUND_REACHED`), and v2 abstains (F9).
+ * says so: v1 refuses there (`SETTLE_BOUND_REACHED`), and v2 abstains.
  */
 function carryLevels(
   draw: DrawContext,
@@ -465,9 +469,16 @@ function carryLevels(
     const seat = loserTargetSeat(draw.drawDefinition, next.structureId, drawPosition, next.drawPositions);
     // a BYE opposite the seat (RULE 1): the carrier goes on past it into the matchUp beyond, where the exit lands
     const through = seat?.opponentBye ? throughBye(next, drawPosition, draw) : undefined;
-    // no clean matchUp beyond that BYE: RULE 1 again through the BYEs past it, or the carry stops (S6 tail)
+    // no clean matchUp beyond that BYE: RULE 1 again through the BYEs past it, or the carry stops
     const passage = seat?.opponentBye && !through ? byePassage(next, drawPosition, draw) : undefined;
     levels.push({
+      directLoserSeat: directLoserSeat(
+        draw.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === fromMatchUpId),
+        next,
+        targetLinks?.loserTargetLink,
+        drawPosition,
+        true,
+      ),
       linkCondition: targetLinks?.loserTargetLink?.linkCondition,
       record: storedSideRecord(matchUpsMap, next.matchUpId),
       carriesExit: carriesExit(next, draw),
@@ -480,7 +491,7 @@ function carryLevels(
       seat,
       ...(through ? { through } : {}),
       ...(passage ? { passage } : {}),
-      // a single exit standing there that links its loser on: where the carry converges, that double exit's seats (S6 tail)
+      // a single exit standing there that links its loser on: where the carry converges, that double exit's seats
       ...(next.loserMatchUpId && isExit(next.matchUpStatus)
         ? { walk: walkSeats(draw, positionTargets({ ...draw, matchUpId: next.matchUpId })) }
         : {}),
@@ -504,7 +515,7 @@ function winnerLoserSeat(
 }
 
 /**
- * A stored double exit left by a call that is not one (S6, `removeDoubleExit`): the call's matchUp and each matchUp on
+ * A stored double exit left by a call that is not one (`removeDoubleExit`): the call's matchUp and each matchUp on
  * its winner path, in its structure, to the final, with the seat each one's loser link feeds. v1's unwind visits each
  * of those seats. Undefined otherwise.
  */
@@ -526,7 +537,7 @@ function unwindLoserSeats(
     entry = entry.winnerMatchUpId ? byId.get(entry.winnerMatchUpId) : undefined;
   }
   // the matchUp the final's winner link leads into (DOUBLE_ELIMINATION's Decider): v1's walk crosses the link and
-  // writes it back to be played as it writes the path (S6 tail); one level, its own seat read as any level's
+  // writes it back to be played as it writes the path; one level, its own seat read as any level's
   if (entry) {
     levels.push({
       matchUpId: entry.matchUpId,
@@ -581,7 +592,7 @@ export function currentLinkedSeat(draw: DrawContext, matchUpsMap: MatchUpsMap, s
 }
 
 /**
- * A double exit's call (S5): the levels a BYE it places goes on to across loser links, from the loser matchUp (its own
+ * A double exit's call: the levels a BYE it places goes on to across loser links, from the loser matchUp (its own
  * seat's, or under `doubleExitPropagateBye: false` the produced exit's there) and from the matchUp holding the seat its
  * produced exit leaves unfillable. A BYE matchUp's loser is the BYE, so v1 places a BYE on its loser seat too
  * (`advanceDrawPosition`), level by level, walked as a carried exit's levels are (`carryLevels`, bounded alike)
@@ -625,13 +636,13 @@ function walkable(context: WalkContext, matchUp: HydratedMatchUp): boolean {
   return (
     (status === TO_BE_PLAYED || status === BYE) &&
     !hasResult(matchUp) &&
-    !matchUp.matchUpStatusCodes?.length &&
+    !holdsReasons(matchUp) &&
     !Object.keys(matchUp.sideExitProvenance ?? {}).length
   );
 }
 
 /**
- * THE BYE WALK (S6 tail, the BYE chain): v1's `assignDrawPositionBye` recursion on a copy of the draw. A seat given a
+ * THE BYE WALK (the BYE chain): v1's `assignDrawPositionBye` recursion on a copy of the draw. A seat given a
  * BYE makes the furthest matchUp of its structure holding its position a BYE (`setMatchUpStatusBYE`); the position beside
  * it there goes on (`advanceDrawPosition`), or, holding none past its first round, the BYE goes to that matchUp's loser
  * seat (`assignByeToLoserTarget`). Undefined where it meets what that plain recursion does not cover: a matchUp holding a
@@ -656,14 +667,11 @@ function placeWalkBye(
   if (!holding.length) return false;
   const furthest = holding.reduce((a, b) => ((b.roundNumber ?? 0) > (a.roundNumber ?? 0) ? b : a));
   const initial = holding.reduce((a, b) => ((b.roundNumber ?? 0) < (a.roundNumber ?? 0) ? b : a));
-  // a participant here is displaced only as a carrier whose carry the BYE withdraws (`withdrawDisplacedCarry`)
-  const displaced = context.held.has(key) ? displacedCarry(furthest, drawPosition) : undefined;
-  if (context.held.has(key) && !displaced) return false;
-  if (!displaced && !walkable(context, furthest)) return false;
+  // a participant here is a carrier the BYE displaces: their landing waits for an opponent, with no award to withdraw,
+  // and v1 takes their carry back (`withdrawDisplacedCarry`)
+  if (context.held.has(key) || !walkable(context, furthest)) return false;
   context.byes.add(key);
-  context.held.delete(key);
   context.statuses.set(furthest.matchUpId, BYE);
-  if (displaced) walk.writes.push(displaced);
   walk.writes.push({ kind: 'bye', matchUpId: furthest.matchUpId, named });
   walk.matchUpIds.push(furthest.matchUpId);
   const other = context.positions.get(furthest.matchUpId)?.find((position) => position !== drawPosition);
@@ -674,37 +682,6 @@ function placeWalkBye(
   // v1 announces a structure's assignments as each placement returns: the deepest first
   walk.assigns.push({ structureId, drawPosition, matchUpId: initial.matchUpId, named });
   return placed;
-}
-
-/**
- * A carrier on the seat a propagated BYE takes (S6 tail): their landing holds the exit they carried in (a single exit
- * awarded to the side opposite, nobody there, no score or codes, linking nothing on), which the BYE withdraws with them:
- * the seat's carried entry goes, and a BYE origin opposite it (`withdrawDisplacedCarry`), and the matchUp becomes a BYE,
- * its `scoredTime` taken by `reconcileScoredTimes`. Undefined for any other occupant
- */
-function displacedCarry(
-  landing: HydratedMatchUp,
-  drawPosition: number,
-): Extract<ByeWalk['writes'][number], { kind: 'displaced' }> | undefined {
-  const side = landing.sides?.find((candidate) => candidate.drawPosition === drawPosition);
-  const sideNumber = side?.sideNumber;
-  if (sideNumber !== 1 && sideNumber !== 2) return undefined;
-  const opposite = landing.sides?.find((candidate) => candidate.sideNumber === 3 - sideNumber);
-  if (!isExit(landing.matchUpStatus) || landing.winningSide !== 3 - sideNumber || opposite?.participantId)
-    return undefined;
-  // a landing that links its loser on: the BYE it becomes sends a BYE there too, displacing the carry they took on (the walk)
-  if (
-    checkScoreHasValue({ score: landing.score }) ||
-    landing.matchUpStatusCodes?.some((code) => typeof code !== 'string')
-  )
-    return undefined;
-  const provenance = { ...(landing.sideExitProvenance ?? {}) } as Record<string, any>;
-  if (!carriedExitStatus(provenance[sideNumber])) return undefined;
-  delete provenance[sideNumber];
-  const other = provenance[3 - sideNumber];
-  if (other?.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete provenance[3 - sideNumber];
-  if (Object.keys(provenance).length) return undefined;
-  return { kind: 'displaced', matchUpId: landing.matchUpId };
 }
 
 /**
@@ -766,7 +743,7 @@ function walkByeToLoserSeat(context: WalkContext, matchUp: HydratedMatchUp, name
 }
 
 /**
- * A double exit's call (S6 tail, the BYE chain): the walk from its own loser seat (the event named, `handleLoserMatchUp`)
+ * A double exit's call (the BYE chain): the walk from its own loser seat (the event named, `handleLoserMatchUp`)
  * and then from the seat its produced exit leaves unfillable (no event), on the draw the first leaves
  */
 function byeWalk(
@@ -778,7 +755,7 @@ function byeWalk(
 }
 
 /**
- * A carry whose first landing holds a single carried exit and links its loser on (S6 tail, the BYE walk): where the
+ * A carry whose first landing holds a single carried exit and links its loser on (the BYE walk): where the
  * arriving exit converges there, the double exit places its BYEs as an entered one does. The walk from the landing's own
  * loser seat (a carrier there displaced, `withdrawDisplacedCarry`) and from the seat its produced exit leaves unfillable
  */
@@ -828,7 +805,7 @@ function walkSeats(
     return placeWalkBye(context, structureId, drawPosition, named, walk) ? walk : undefined;
   };
   const ownLink = targetData?.targetLinks?.loserTargetLink;
-  // behind FIRST_MATCHUP too: nobody loses a double exit, and v1 places the BYE whatever the condition says (S7)
+  // behind FIRST_MATCHUP too: nobody loses a double exit, and v1 places the BYE whatever the condition says
   const own =
     loserMatchUp && ownPosition && (!ownLink?.linkCondition || ownLink.linkCondition === FIRST_MATCHUP)
       ? walked(loserMatchUp.structureId, ownPosition, true)
@@ -841,7 +818,7 @@ function walkSeats(
 }
 
 /**
- * A double exit's call whose next matchUp holds an exit (S5): where they converge, the double exit there produces on into
+ * A double exit's call whose next matchUp holds an exit: where they converge, the double exit there produces on into
  * the matchUp after it, whose loser seat nobody will fill. That seat (as `winnerLoserSeat` reads one) and the levels a BYE
  * placed there goes on to
  */
@@ -903,7 +880,7 @@ function carryLanding(
   return through?.matchUpId;
 }
 
-/** a carried exit's loser placed opposite a BYE with no clean matchUp beyond it: the BYEs passed after it (S6 tail) */
+/** a carried exit's loser placed opposite a BYE with no clean matchUp beyond it: the BYEs passed after it */
 function loserByePassage(
   request: OutcomeRequest,
   drawDefinition: DrawDefinition,
@@ -1196,12 +1173,12 @@ function swapRelabels({
   return relabels;
 }
 
-/** a stored matchUp's status codes and whether it holds exit provenance, as the write that re-derives them reads them */
+/** whether a stored matchUp holds reasons and exit provenance */
 function storedSideRecord(matchUpsMap: MatchUpsMap, matchUpId?: string): OutcomeView['targets']['loserMatchUpRecord'] {
   const stored = matchUpId ? matchUpsMap.drawMatchUps.find((m) => m.matchUpId === matchUpId) : undefined;
   if (!stored) return undefined;
   return {
-    matchUpStatusCodes: stored.matchUpStatusCodes,
+    reasons: holdsReasons(stored),
     provenance: Object.values(stored.sideExitProvenance ?? {}).some(Boolean),
   };
 }
@@ -1252,7 +1229,7 @@ function inactiveStandingBye(
   return { opponentDrawPosition };
 }
 
-/** the stored assignment a loser link feeds: free (no participant, no BYE), or what holds it */
+/** the stored assignment a loser link feeds: free (no participant, no BYE, or no assignment stored), or what holds it */
 function loserTargetSeat(
   drawDefinition: DrawDefinition,
   structureId?: string,
@@ -1262,7 +1239,10 @@ function loserTargetSeat(
   if (!structureId || !drawPosition) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   const assignments = positionAssignmentsOf(structure) ?? [];
-  const assignment = assignments.find((a) => a.drawPosition === drawPosition);
+  // a seat the target matchUp lists with no stored assignment is free: the placement adds its assignment
+  const listed = matchUpDrawPositions.includes(drawPosition);
+  const assignment =
+    assignments.find((a) => a.drawPosition === drawPosition) ?? (listed ? { drawPosition } : undefined);
   if (!assignment) return undefined;
   const opponents = matchUpDrawPositions.filter((position) => position && position !== drawPosition);
   return {
@@ -1589,6 +1569,8 @@ function tallyGroup({
   const written = dualId ? matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === dualId) : matchUp;
   const structureId = anchor?.containerStructureId ?? anchor?.structureId;
   if (!structureId || !anchor || !written || written.collectionId) return undefined;
+  // v1's `updateTallyIfNeeded`: a LADDER's positionAssignments are its standing, never tallied by a score
+  if (isLadder(drawDefinition.drawType)) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return undefined;
   const roundRobin = structure.structureType === CONTAINER;
@@ -1607,12 +1589,11 @@ function tallyGroup({
   const matchUps = ordered.map((candidate) => byId.get(candidate.matchUpId));
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);
-  // unique keeps the LAST occurrence, including across rounds; a Set changes v1's assignment order.
-  const positionAssignments = adHoc
-    ? unique(
-        inputs.flatMap((candidate) => (candidate.sides ?? []).map((side) => side.participantId)).filter(Boolean),
-      ).map((participantId) => ({ participantId }) as PositionAssignment)
-    : positionAssignmentsOf(selected);
+  // an ad hoc structure's list is its roster (`isAdHocRoster`): tallied as it stands, never rebuilt. One stored before
+  // 8.0.0 is brought into shape by its first score or clear, in the same write: the shaped list goes with the tally
+  const shaped = adHoc && rosterNeedsShaping({ drawDefinition, structure: selected });
+  const roster = shaped ? shapedAdHocRoster({ drawDefinition, structure: selected }) : undefined;
+  const positionAssignments = roster ?? positionAssignmentsOf(selected);
   if (!positionAssignments) return undefined;
   const { tournamentRecord, event, request } = args;
   const { policyDefinitions } = getPolicyDefinitions({
@@ -1635,6 +1616,7 @@ function tallyGroup({
         event?.matchUpFormat),
     policyDefinitions,
     ...(adHoc ? { adHoc: true } : {}),
+    ...(roster ? { roster } : {}),
   };
 }
 
@@ -1889,6 +1871,14 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
 
   return {
     ...empty,
+    drawDefinition,
+    retainedReceiptKey: (entry, side) => {
+      const stored = matchUpsMap.mappedMatchUps[entry.structureId]?.matchUps?.find(
+        (m) => m.matchUpId === entry.matchUpId,
+      );
+      const key = stored && currentReceiptKey(stored, entry, drawDefinition, side);
+      return key?.startsWith('["') ? key : undefined;
+    },
     inContextDrawMatchUps,
     structural,
     formatRecognized: formatRecognizedFor(
@@ -1902,7 +1892,8 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     isDeciderMatchUp: isDeciderStructure({ drawDefinition, structureId: structure?.structureId }),
     existing: {
       matchUpStatus: matchUp.matchUpStatus,
-      matchUpStatusCodes: matchUp.matchUpStatusCodes,
+      matchUpStatusCode: matchUp.matchUpStatusCode,
+      sideStatusCodes: matchUp.sideStatusCodes,
       winningSide: matchUp.winningSide,
       score: matchUp.score,
       scoreHasValue: !!checkScoreHasValue({ score: matchUp.score }),
@@ -1912,7 +1903,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       matchUpFormat: storedFormat,
       ownMatchUpFormat: matchUp.matchUpFormat,
       validWinningScore: !LIVE_OR_UNSET.has(matchUp.matchUpStatus) && validWinningScore,
-      carriedExit: isPropagatedExit({ matchUp }),
+      carriedExit: isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp),
       hasSideExitProvenance: Object.values(matchUp.sideExitProvenance ?? {}).some(Boolean),
     },
     impliedWinningSide,
@@ -2007,6 +1998,16 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       // a winner link out of the structure, with or without a winner matchUp (a qualifying final places its winner by
       // position in the main structure): a final whose winner goes nowhere has none
       winnerLink: !!targetData?.targetLinks?.winnerTargetLink,
+      directLoserSeat:
+        carriesOn(request, targetData) || isDoubleExit(request.matchUpStatus)
+          ? directLoserSeat(
+              inContextMatchUp,
+              targetData?.targetMatchUps?.loserMatchUp,
+              targetData?.targetLinks?.loserTargetLink,
+              targetData?.targetMatchUps?.loserTargetDrawPosition,
+              true,
+            )
+          : undefined,
       loserLink: targetData?.targetLinks?.loserTargetLink
         ? {
             linkCondition: targetData.targetLinks.loserTargetLink.linkCondition,
@@ -2112,13 +2113,14 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     draw: {
       // v1's `updateTallyIfNeeded`, on the structure it reads: the container a round-robin group sits in
       tallied:
-        !!inContextMatchUp?.containerStructureId ||
-        !!isAdHoc({ structure }) ||
-        !!isLucky({ drawDefinition, structure }),
+        !isLadder(drawDefinition?.drawType) &&
+        (!!inContextMatchUp?.containerStructureId ||
+          !!isAdHoc({ structure }) ||
+          !!isLucky({ drawDefinition, structure })),
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
-      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is S2's `setEdges`
+      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is v2's `setEdges`
       storesEdges: !goesTo,
       isAdHoc: !!isAdHoc({ structure }),
       perMatchUpCompetition:
@@ -2168,7 +2170,7 @@ function lineViewOf({
   let line: OutcomeView['line'];
   let lineFeed: ReturnType<typeof lineFeedEligibilityChange>;
   if (matchUpTieId) {
-    // the dual from the call's one hydration, not a second in-context read (§ 3.6; S7): the projection works on a copy
+    // the dual from the call's one hydration, not a second in-context read (§ 3.6): the projection works on a copy
     const dualMatchUp = inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId);
     if (dualMatchUp) {
       const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
@@ -2255,7 +2257,7 @@ function lineViewOf({
   return { line, lineFeed };
 }
 
-/** the dual's status as v1's `updateTieMatchUpScore` derives it from its tally and its lines (S7) */
+/** the dual's status as v1's `updateTieMatchUpScore` derives it from its tally and its lines */
 function projectedDualStatus({
   projectedTieMatchUps,
   projectedWinningSide,
@@ -2284,7 +2286,7 @@ function projectedDualStatus({
 }
 
 /**
- * S7: a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
+ * a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
  * where they change the stored ones
  */
 function dualCallSides({
@@ -2296,7 +2298,7 @@ function dualCallSides({
 }
 
 /**
- * What `updateTieMatchUpScore` rewrites on the stored dual before its tally (S7), each only where it changes the stored
+ * What `updateTieMatchUpScore` rewrites on the stored dual before its tally, each only where it changes the stored
  * value: the sides `ensureSideLineUps` writes (`ensuredDualSides`, the one rule), and the tieFormat it copies on
  * (`copyTieFormat` of the resolved one); and whether the tieFormat's score is REPORTED, which returns before any tally.
  * Each is read with the function v1 calls.

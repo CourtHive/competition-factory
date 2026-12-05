@@ -119,11 +119,8 @@ test('miscellaneous date/time tests', () => {
   let result: any = times.toSorted(timeSort);
   expect(result).toEqual(['07:00', '09:00', '09:30', '10:00', '11:30', '13:00']);
 
-  result = weekdays();
-  expect(result.length).toEqual(7);
-
-  result = weekdays('');
-  expect(result).toEqual([]);
+  expect(() => (weekdays as any)()).toThrow('weekdays: asOf is required');
+  expect(() => weekdays('' as any)).toThrow(RangeError);
 
   result = weekdays(new Date(date201229));
   expect(result).toEqual([
@@ -209,12 +206,9 @@ test('miscellaneous math tests', () => {
   result = isPowerOf2();
   expect(result).toEqual(false);
 
-  result = nextPowerOf2();
-  expect(result).toEqual(false);
-  result = nextPowerOf2(3);
-  expect(result).toEqual(4);
-  result = nextPowerOf2(2);
-  expect(result).toEqual(2);
+  expect(nextPowerOf2()).toEqual(false);
+  expect(nextPowerOf2(3)).toEqual(4);
+  expect(nextPowerOf2(2)).toEqual(2);
 
   result = isOdd(0);
   expect(result).toEqual(false);

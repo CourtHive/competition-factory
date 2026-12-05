@@ -1,3 +1,4 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -22,8 +23,7 @@ it('can modify the drawOrder of flightProfile.flights and drawDefniitions within
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });
@@ -97,8 +97,7 @@ it('can modify the drawOrder of flightProfile.flights', () => {
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
-  let { flightProfile } = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  let { flightProfile } = generateAndAttachFlights({
     flightsCount: 3,
     eventId,
   });

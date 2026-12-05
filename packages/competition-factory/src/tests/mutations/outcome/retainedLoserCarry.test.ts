@@ -1,5 +1,7 @@
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -12,15 +14,10 @@ import { setClock } from '@Tools/clock';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -62,13 +59,12 @@ it.each([WALKOVER, DEFAULTED] as const)(
     const call = converged(status);
     const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
     const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-    const reference = playCall(OUTCOME_PIPELINE_V1, call);
+    const reference = playCall(call);
     expect(reference.result.success).toBe(true);
-    expect(writer).toHaveBeenCalled();
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+    {
       writer.mockClear();
-      const actual = playCall(mode, call);
-      if (mode === OUTCOME_PIPELINE_V2) expect(writer).not.toHaveBeenCalled();
+      const actual = playCall(call);
+      expect(writer).not.toHaveBeenCalled();
       expectReturnParity(actual, reference);
       expect(actual.record).toBe(reference.record);
       expect(actual.graph).toEqual(reference.graph);
@@ -81,7 +77,7 @@ it.each([WALKOVER, DEFAULTED] as const)(
 it('keeps the recorder when the stored carry has a different label from the source', () => {
   const call = converged(WALKOVER);
   const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap(
-    (structure) => structure.matchUps ?? [],
+    (structure) => matchUpsOf(structure) ?? [],
   );
   const entries = matches.flatMap((matchUp) => Object.values(matchUp.sideExitProvenance ?? {}));
   const origin = entries.find(
@@ -90,8 +86,8 @@ it('keeps the recorder when the stored carry has a different label from the sour
   expect(origin).toBeDefined();
   origin!.matchUpStatus = DEFAULTED;
   const recorder = vi.spyOn(recording, 'recordWholeCall');
-  const reference = playCall(OUTCOME_PIPELINE_V1, call);
-  const actual = playCall(OUTCOME_PIPELINE_V2, call);
+  const reference = playCall(call);
+  const actual = playCall(call);
   expect(recorder).toHaveBeenCalled();
   expectReturnParity(actual, reference);
   expect(actual.record).toBe(reference.record);

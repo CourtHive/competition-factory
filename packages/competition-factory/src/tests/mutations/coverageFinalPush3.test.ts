@@ -1,11 +1,14 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 /**
  * Coverage final push 3 — targets ~24 uncovered statements across 6 files
  * to cross the 95% statement-coverage threshold.
  */
 import { anonymizeTournamentRecord } from '@Generators/tournamentRecords/anonymizeTournamentRecord';
+import { defined } from '@Tests/helpers/defined';
 import { processPlayoffGroups } from '@Generators/drawDefinitions/drawTypes/processPlayoffGroups';
-import { validateSetScore } from '@Scoring/analysis/validateMatchUpScore';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { keyValueScore } from '@Scoring/entry/keyValueScore/keyValueScore';
+import { validateSetScore } from '@Scoring/analysis/validateMatchUpScore';
 import { analyzeSet } from '@Query/matchUp/analyzeSet';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it, describe } from 'vitest';
@@ -13,10 +16,11 @@ import { expect, it, describe } from 'vitest';
 // constants
 import { FIRST_ROUND_LOSER_CONSOLATION, AD_HOC, ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { INVALID_CONFIGURATION } from '@Constants/errorConditionConstants';
-import { COLLEGE_DEFAULT } from '@Constants/tieFormatConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { SINGLES_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
+
+const { COLLEGE_DEFAULT } = tieFormatConstants;
 
 // ----------------------------------------------------------------
 // 1. keyValueScore — uncovered lines 153, 180-184, 187, 202, 268, 281
@@ -343,7 +347,9 @@ describe('anonymizeTournamentRecord uncovered branches', () => {
 
     // Remove sex from one participant to trigger the OTHER path at L217
     // (coercedGender(undefined) returns OTHER, isGendered(undefined) returns false)
-    const individual = tournamentRecord.participants.find((p: any) => p.participantType === INDIVIDUAL);
+    const individual = defined(tournamentRecord.participants, 'participants').find(
+      (p: any) => p.participantType === INDIVIDUAL,
+    );
     if (individual?.person) {
       delete individual.person.sex;
     }
@@ -354,19 +360,21 @@ describe('anonymizeTournamentRecord uncovered branches', () => {
 
   it('covers lineUp mapping in matchUp sides (L158) and birthDate (L283-285)', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, tieFormatName: COLLEGE_DEFAULT }],
+      drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(COLLEGE_DEFAULT) }],
     });
 
     // Add lineUp to a matchUp side to trigger L158
     const structure = tournamentRecord.events?.[0]?.drawDefinitions?.[0]?.structures?.[0];
-    const matchUp = structure?.matchUps?.[0];
+    const matchUp = matchUpsOf(structure)?.[0];
     if (matchUp) {
-      const participant = tournamentRecord.participants.find((p: any) => p.participantType === INDIVIDUAL);
-      if (!matchUp.sides) matchUp.sides = [];
+      const participant = defined(tournamentRecord.participants, 'participants').find(
+        (p: any) => p.participantType === INDIVIDUAL,
+      );
+      matchUp.sides ??= [];
       matchUp.sides.push({
         lineUp: [
           {
-            participantId: participant?.participantId,
+            participantId: defined(participant?.participantId, 'participantId'),
             collectionAssignments: [],
           },
         ],
@@ -374,11 +382,11 @@ describe('anonymizeTournamentRecord uncovered branches', () => {
     }
 
     // Ensure at least one participant has a birthDate (for L283-285)
-    const indiv = tournamentRecord.participants.find(
+    const indiv = defined(tournamentRecord.participants, 'participants').find(
       (p: any) => p.participantType === INDIVIDUAL && p.person?.birthDate,
     );
-    if (indiv && !indiv.person.birthDate) {
-      indiv.person.birthDate = '1990-05-15';
+    if (indiv && !defined(indiv.person, 'person').birthDate) {
+      defined(indiv.person, 'person').birthDate = '1990-05-15';
     }
 
     let result: any = anonymizeTournamentRecord({ tournamentRecord } as any);

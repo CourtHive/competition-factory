@@ -1,21 +1,17 @@
 import { isPropagatedExit, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import {
   buildSideExitProvenance,
   producedExitStatus,
+  refreshArrivalsFrom,
   setSideExitProvenance,
-  exitOutcomeCode,
+  withdrawArrivalFrom,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants
-import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_DEFAULT, OUTCOME_RETIREMENT, OUTCOME_WALKOVER } from '@Constants/keyValueConstants';
-import { LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
-
-afterEach(() => setSchemaWriteMode(NATIVE));
+import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 it('stamps per-side provenance on a matchUp fed by a double exit, attributed to its source', () => {
   const {
@@ -108,7 +104,7 @@ it('reads the native field, and the legacy array beside it changes nothing', () 
   expect(provenance[1].previousMatchUpStatus).toEqual(DOUBLE_DEFAULT);
 });
 
-it('does not write the native field in LEGACY mode', () => {
+it('writes native side-exit provenance to a matchUp without a prior receipt', () => {
   const matchUp: any = { matchUpId: 'm4' };
   const provenance = buildSideExitProvenance({
     sourceMatchUpStatus: DOUBLE_WALKOVER,
@@ -117,13 +113,8 @@ it('does not write the native field in LEGACY mode', () => {
     sourceSideNumber: 1,
   });
 
-  setSchemaWriteMode(LEGACY);
   setSideExitProvenance({ matchUp, provenance });
-  expect(matchUp.sideExitProvenance).toBeUndefined();
-
-  setSchemaWriteMode(NATIVE);
-  setSideExitProvenance({ matchUp, provenance });
-  expect(matchUp.sideExitProvenance).not.toBeUndefined();
+  expect(matchUp.sideExitProvenance).toEqual(provenance);
 });
 
 it('refuses to guess a side, and maps produced statuses', () => {
@@ -137,36 +128,25 @@ it('refuses to guess a side, and maps produced statuses', () => {
   expect(producedExitStatus('BYE')).toEqual('BYE');
 });
 
-/**
- * Regression for the coercion at progressExitStatus, which mapped EVERY object element to
- * OUTCOME_WALKOVER. Measured: of 50 provenance elements reaching it, 13 were BYE and 9 DEFAULTED.
- *
- * These assertions are deliberately at the element level. The only oracle that exercised the
- * surrounding path is a DOUBLE_WALKOVER/DOUBLE_DEFAULT parity test that rewrites "DEFAULTED" to
- * "WALKOVER" and "DEF" to "WO" before comparing, so it cannot distinguish a correct mapping from the
- * bug. Nothing that normalises the two statuses together can serve as a regression test here.
- */
-it('maps an exit element to its OWN outcome code, and never invents a walkover', () => {
-  expect(exitOutcomeCode({ matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER })).toEqual(
-    OUTCOME_WALKOVER,
-  );
+it('keeps a stored arrival when the source id or new status is missing', () => {
+  const provenance = { 1: { sourceMatchUpId: 'source', previousMatchUpStatus: WALKOVER } } as const;
+  const matchUps = [{ matchUpId: 'target', sideExitProvenance: provenance }];
+  expect(refreshArrivalsFrom({ matchUps, matchUpStatus: DEFAULTED })).toEqual([]);
+  expect(refreshArrivalsFrom({ matchUps, matchUpId: 'source' })).toEqual([]);
+  expect(provenance[1].previousMatchUpStatus).toBe(WALKOVER);
+});
 
-  // the 9 measured DEFAULTED elements: previously relabelled 'WO'
-  expect(exitOutcomeCode({ matchUpStatus: DEFAULTED, previousMatchUpStatus: DOUBLE_DEFAULT })).toEqual(OUTCOME_DEFAULT);
-  expect(exitOutcomeCode({ previousMatchUpStatus: DOUBLE_DEFAULT })).toEqual(OUTCOME_DEFAULT);
+it('accepts an absent matchUp when clearing exit provenance', () => {
+  expect(() => setSideExitProvenance({})).not.toThrow();
+});
 
-  // the 13 measured BYE elements: a BYE is not an outcome and must contribute NO code
-  expect(exitOutcomeCode({ previousMatchUpStatus: BYE })).toEqual('');
-  expect(exitOutcomeCode({ matchUpStatus: BYE })).toEqual('');
-
-  expect(exitOutcomeCode({ previousMatchUpStatus: RETIRED })).toEqual(OUTCOME_RETIREMENT);
-
-  // strings pass through; the other two element shapes carry their own value
-  expect(exitOutcomeCode('WO')).toEqual('WO');
-  expect(exitOutcomeCode({ code: 'DEF' })).toEqual('DEF');
-  expect(exitOutcomeCode({ matchUpStatusCode: 'OA' })).toEqual('OA');
-
-  // an object with nothing to say contributes nothing, rather than a walkover
-  expect(exitOutcomeCode({ sideNumber: 1 })).toEqual('');
-  expect(exitOutcomeCode(undefined)).toEqual('');
+it('removes the native provenance field when the last stored arrival is withdrawn', () => {
+  const matchUp = {
+    matchUpId: 'target',
+    sideExitProvenance: { 2: { previousMatchUpStatus: WALKOVER, sourceMatchUpId: 'source' } } as const,
+  };
+  withdrawArrivalFrom({ matchUp, sourceMatchUpId: 'different-source' });
+  expect(matchUp.sideExitProvenance[2].sourceMatchUpId).toBe('source');
+  withdrawArrivalFrom({ matchUp, sourceMatchUpId: 'source' });
+  expect(matchUp).toEqual({ matchUpId: 'target' });
 });

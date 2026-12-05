@@ -4,9 +4,9 @@ title: addFinishingRounds
 
 # addFinishingRounds
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **scheduled for removal from `drawsGovernor` at 8.0.0**. Its 7.x route still works. It leaves the engines with it. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method was **removed from the production governor and engine routes in 8.0.0**. Import `addFinishingRounds` from `competition-factory/finishing-rounds` and call `addFinishingRounds({ matchUps })` on the match-ups of one structure. The tool updates the supplied match-ups in place and returns the same array. An invalid match-up list returns `MISSING_MATCHUPS`.
 
 :::
 
@@ -29,14 +29,14 @@ export function addFinishingRounds({
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The removed engine route returns `ERR_METHOD_REMOVED` before changing the record. The standalone tool stamps finishing fields on caller-owned match-ups.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `drawsGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor:** `drawsGovernor`.
+- **Standalone package API after 8.0.0:** supported as the named `addFinishingRounds` export of `competition-factory/finishing-rounds`.
 - **Implementation:** [`src/query/structure/addFinishingRounds.ts` — `addFinishingRounds`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/query/structure/addFinishingRounds.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
+- **Replacement workflow:** supply a structure’s match-ups directly. A third-place playoff can supply `finishingPositionOffset: 2` to assign overall positions three and four.
 
 ## Related documentation
 

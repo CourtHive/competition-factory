@@ -1,9 +1,11 @@
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { getScaledEntries } from '@Query/event/getScaledEntries';
 import { getParticipantId } from '@Functions/global/extractors';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import type { DrawDefinition, Entry, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
@@ -144,8 +146,10 @@ function scaledEntriesSeeding(params: EnteredSeedingArgs) {
     .slice(0, assignSeedsCount || seedsCount)
     .forEach((scaledEntry, index) => {
       const seedNumber = index + 1;
-      const { participantId, scaleValue } = scaledEntry;
-      const seedValue = seedAssignmentProfile?.[seedNumber] || scaleValue || seedNumber;
+      const { participantId, scaleValue, scaleName } = scaledEntry;
+      // an object scale value is keyed by its accessor; seed with the number it resolves to
+      const resolvedScaleValue = isObject(scaleValue) ? resolveScaleValueNumber(scaleValue, { scaleName }) : scaleValue;
+      const seedValue = (seedAssignmentProfile?.[seedNumber] || resolvedScaleValue || seedNumber) as number | string;
       assignSeed({
         provisionalPositioning,
         tournamentRecord,

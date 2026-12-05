@@ -1,3 +1,4 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -7,10 +8,11 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
-import { INTENNSE_2026 } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import { TALLY } from '@Constants/extensionConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
+import { TALLY } from '@Constants/extensionConstants';
+
+const { INTENNSE_2026 } = tieFormatConstants;
 
 /**
  * A level TEAM tie decided outside its score keeps the score as played (concepts/standings.md, "A level result where
@@ -21,7 +23,7 @@ const decision = { decidedIn: 'EXTERNAL', decidedBy: { method: 'OFFICIAL_DECISIO
 
 function levelTie(drawType: string) {
   mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormatName: INTENNSE_2026 }],
+    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(INTENNSE_2026) }],
     setState: true,
   });
   const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
@@ -82,7 +84,6 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a decision on a level TEAM
   });
 
   // the strings alone do not restate the aggregate either: its sets were dropped, so v1 tallied the tie as 0-0 games
-  // (v2 140-140, from the lines: an OutcomePipelineDivergence under differential)
   it('keeps the aggregate when the decision carries the score strings alone', () => {
     const tie = levelTie(drawType);
     const result = tournamentEngine.setMatchUpStatus({
@@ -112,23 +113,6 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a decision on a level TEAM
       [140, 140],
     ]);
   });
-});
-
-// setMatchUpState is public and runs v1 alone, without setMatchUpStatus's merge: its own guard keeps the aggregate
-it('keeps the aggregate when the decision reaches setMatchUpState directly', () => {
-  const tie = levelTie(SINGLE_ELIMINATION);
-  const result = tournamentEngine.setMatchUpState({
-    score: { overtime: decision },
-    matchUpId: tie.matchUpId,
-    matchUpStatus: COMPLETED,
-    disableAutoCalc: true,
-    drawId: tie.drawId,
-    winningSide: 1,
-  });
-  expect(result.success).toEqual(true);
-  const after = readTie(tie);
-  expect(after.score.scoreStringSide1).toEqual('140-140');
-  expect(after.score.overtime.decidedBy).toEqual(decision.decidedBy);
 });
 
 describe('isPartialDualScore', () => {

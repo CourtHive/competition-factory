@@ -28,12 +28,27 @@ Where:
 - **Recovery time** = Policy-defined rest period (format and category specific)
 - **Match 2 start time** = Next scheduled match for the player
 
+A walkover or a default with no score was not played, and is passed over whether it is scheduled before or after the
+other match. A default with a score was played up to the point of the default, and is judged like any other match.
+
+### TEAM lines
+
+In a TEAM event a player's matches are the lines they play, and each line is listed once in the player's
+`scheduleItems`. A line is listed where and when its own schedule says, and its conflicts are judged there: what
+the line's schedule does not say is taken from its dual, field by field. A line with a `scheduledTime` of its own and
+no `scheduledDate` is on its dual's date at its own time; a line with a `scheduledDate` of its own and no time is at
+its dual's time on that date; a line with neither stands at its dual's date and time. A line with no court of its own
+is on its dual's court, and a line with a venue or court of its own takes none of its dual's. Recovery times go with
+the scheduled time they follow from, the line's or the dual's. When the line was called, started, ended or scored is
+the line's own and is never taken from its dual. Whether a walked-over or defaulted line was played is read from the
+line's own score, not the dual's.
+
 ## Retrieving Conflict Information
 
 ### Basic Conflict Detection
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const {
   participants,
@@ -53,7 +68,7 @@ if (participantIdsWithConflicts.length > 0) {
   conflictedPlayers.forEach((player) => {
     console.log(`${player.participantName}:`);
     player.scheduleConflicts.forEach((conflict) => {
-      console.log(`  Match ${conflict.matchUpId1} conflicts with ${conflict.matchUpId2}`);
+      console.log(`  Match ${conflict.priorScheduledMatchUpId} conflicts with ${conflict.matchUpIdWithConflict}`);
     });
   });
 }
@@ -82,7 +97,8 @@ This approach:
 
 ## Conflict Data Structure
 
-Participants with conflicts include a `scheduleConflicts` array:
+With `scheduleAnalysis`, every participant carries a `scheduleConflicts` array, empty when it has none. Each conflict
+names the two matchUps by id, the earlier first:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
@@ -91,15 +107,17 @@ type Participant = {
   participantId: string;
   participantName: string;
   scheduleConflicts?: Array<{
-    matchUpId1: string;
-    matchUpId2: string;
-    gap?: number; // Minutes between matches (if calculable)
-    required?: number; // Required minutes based on policy
+    priorScheduledMatchUpId: string; // the earlier of the two matches
+    matchUpIdWithConflict: string; // the later match, scheduled before the earlier one's recovery ends
   }>;
-  matchUps?: MatchUp[]; // Player's scheduled matches
-  potentialMatchUps?: MatchUp[]; // Future possible matches
+  scheduleItems?: object[]; // with withScheduleItems: the player's scheduled matches, one item each
+  potentialMatchUps?: object[]; // Future possible matches
 };
 ```
+
+A conflict carries no minutes: the times it was judged by are in the player's `scheduleItems` (with
+`withScheduleItems: true`), whose `scheduledTime`, `timeAfterRecovery` and `typeChangeTimeAfterRecovery` give each
+match's start and the end of its recovery.
 
 ### Conflict Types
 
@@ -107,10 +125,8 @@ type Participant = {
 
 ```js
 {
-  matchUpId1: 'match-123',  // First match
-  matchUpId2: 'match-456',  // Second match
-  gap: 45,                  // Actual minutes between matches
-  required: 60              // Required recovery time
+  priorScheduledMatchUpId: 'match-123', // First match
+  matchUpIdWithConflict: 'match-456', // Second match, starting before the first one's recovery ends
 }
 ```
 
@@ -118,10 +134,8 @@ type Participant = {
 
 ```js
 {
-  matchUpId1: 'match-123',  // Current match
-  matchUpId2: 'match-789',  // Potential future match (if player wins)
-  gap: 30,
-  required: 60
+  priorScheduledMatchUpId: 'match-123', // Current match
+  matchUpIdWithConflict: 'match-789', // Potential future match (if player wins)
 }
 ```
 
@@ -145,9 +159,14 @@ Example scenario:
 ```js
 const { participants, participantIdsWithConflicts } = tournamentEngine.getParticipants({
   scheduleAnalysis: true,
-  withMatchUps: true,
+  withScheduleItems: true,
   withPotentialMatchUps: true,
 });
+
+const minutes = (time) => {
+  const [hours, mins] = time.split(':').map(Number);
+  return hours * 60 + mins;
+};
 
 // Group conflicts by severity
 const criticalConflicts = [];
@@ -156,13 +175,21 @@ const minorConflicts = [];
 participants
   .filter((p) => p.scheduleConflicts?.length > 0)
   .forEach((player) => {
+    const itemFor = (matchUpId) => player.scheduleItems.find((item) => item.matchUpId === matchUpId);
+
     player.scheduleConflicts.forEach((conflict) => {
-      const shortfall = (conflict.required || 0) - (conflict.gap || 0);
+      const prior = itemFor(conflict.priorScheduledMatchUpId);
+      const later = itemFor(conflict.matchUpIdWithConflict);
+
+      // the later match should not start before the earlier one's recovery ends
+      const typeChange = prior.matchUpType !== later.matchUpType;
+      const notBefore = (typeChange && prior.typeChangeTimeAfterRecovery) || prior.timeAfterRecovery;
+      const shortfall = minutes(notBefore) - minutes(later.scheduledTime);
 
       if (shortfall > 30) {
-        criticalConflicts.push({ player, conflict, shortfall });
+        criticalConflicts.push({ player, conflict, later, notBefore, shortfall });
       } else {
-        minorConflicts.push({ player, conflict, shortfall });
+        minorConflicts.push({ player, conflict, later, notBefore, shortfall });
       }
     });
   });
@@ -176,24 +203,12 @@ console.log(`Minor conflicts: ${minorConflicts.length}`);
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
 ```js
-// Reschedule one of the conflicting matches
-criticalConflicts.forEach(({ player, conflict }) => {
-  // Get match details
-  const match1 = player.matchUps.find((m) => m.matchUpId === conflict.matchUpId1);
-  const match2 = player.matchUps.find((m) => m.matchUpId === conflict.matchUpId2);
-
-  // Determine which match to move (usually the later one)
-  const matchToReschedule = match2;
-
-  // Calculate new time with sufficient recovery
-  const match1End = addMinutes(match1.schedule.scheduledTime, 90); // avg match time
-  const newTime = addMinutes(match1End, conflict.required);
-
-  // Apply new schedule
+// Move the later match of each conflict to the end of the earlier one's recovery
+criticalConflicts.forEach(({ later, notBefore }) => {
   tournamentEngine.addMatchUpScheduledTime({
-    matchUpId: matchToReschedule.matchUpId,
-    scheduledTime: newTime,
-    scheduledDate: matchToReschedule.schedule.scheduledDate,
+    matchUpId: later.matchUpId,
+    drawId: later.drawId,
+    scheduledTime: notBefore,
   });
 });
 
@@ -282,9 +297,9 @@ tournamentEngine.addDrawDefinitionExtension({
 
 ### Conflict Resolution Priority
 
-1. **Critical conflicts** (gap < required by 60+ minutes) - immediate resolution
-2. **Moderate conflicts** (gap < required by 30-60 minutes) - high priority
-3. **Minor conflicts** (gap < required by < 30 minutes) - evaluate case-by-case
+1. **Critical conflicts** (the later match starts 60+ minutes before the earlier one's recovery ends) - immediate resolution
+2. **Moderate conflicts** (30-60 minutes before) - high priority
+3. **Minor conflicts** (less than 30 minutes before) - evaluate case-by-case
 
 ### Communication
 
@@ -297,48 +312,134 @@ When conflicts exist:
 
 ## Common Scenarios
 
+A participant's `matchUps` (with `withMatchUps: true`) are references, not matchUps: each entry carries the
+`matchUpId`, `eventId`, `drawId`, `structureId`, `stage`, `matchUpType`, `sideNumber` and whether the participant won,
+and nothing else: no schedule, round name or status. Read a matchUp's schedule from the participant's `scheduleItems`
+(with `withScheduleItems: true`), and anything else from the matchUp itself, looked up by its `matchUpId`.
+
+Each example below builds its own tournament: a SINGLES draw and a DOUBLES draw of four, some players in both, with
+every semifinal at 10:00 and every final at 11:00.
+
 ### Multi-Event Players
 
 Players in both singles and doubles often face conflicts:
 
+**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
+
 ```js
-// Find multi-event players with conflicts
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['INDIVIDUAL'] },
+  scheduleAnalysis: true,
+  withMatchUps: true,
+});
+
+// Find players in more than one event who have conflicts
 const multiEventPlayers = participants.filter((p) => {
-  const eventTypes = new Set(p.matchUps?.map((m) => m.eventType));
-  return eventTypes.size > 1 && p.scheduleConflicts?.length > 0;
+  const eventIds = new Set(p.matchUps?.map((m) => m.eventId));
+  return eventIds.size > 1 && p.scheduleConflicts?.length > 0;
 });
 
 multiEventPlayers.forEach((player) => {
   console.log(`${player.participantName} has ${player.scheduleConflicts.length} cross-event conflicts`);
 });
-```
 
-**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
+expect(multiEventPlayers.length).toBeGreaterThan(0);
+```
 
 ### Back-to-Back Matches
 
-Players scheduled on multiple courts simultaneously:
+Players scheduled on two courts at the same time:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['INDIVIDUAL'] },
+  withScheduleItems: true,
+});
+
 // Detect impossible simultaneous scheduling
 const simultaneousMatches = participants.filter((p) => {
-  const matches = p.matchUps || [];
-  const times = matches.map((m) => m.schedule?.scheduledTime).filter(Boolean);
+  const times = (p.scheduleItems ?? [])
+    .filter((item) => !item.potential && item.scheduledTime)
+    .map((item) => `${item.scheduledDate}T${item.scheduledTime}`);
   return new Set(times).size < times.length; // Duplicate times = simultaneous
 });
+
+expect(simultaneousMatches.length).toBeGreaterThan(0);
 ```
 
 ### Finals Day Conflicts
 
-Semifinals too close to finals:
+Semifinals too close to finals. A participant's `potentialMatchUps` are the matchUps they reach by winning (or
+losing) the one they are in; their round names come from the matchUps themselves:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
+const { participants } = tournamentEngine.getParticipants({
+  scheduleAnalysis: true,
+  withMatchUps: true,
+});
+
+// Look matchUps up by id for what a participant's entries do not carry
+const roundNameOf = Object.fromEntries(matchUps.map((m) => [m.matchUpId, m.roundName]));
+
 // Check specific round scheduling
 const finalists = participants.filter((p) => {
-  const hasSemifinal = p.matchUps?.some((m) => m.roundName === 'Semifinals');
-  const hasFinal = p.potentialMatchUps?.some((m) => m.roundName === 'Finals');
+  const hasSemifinal = p.matchUps?.some((m) => roundNameOf[m.matchUpId] === 'Semifinal');
+  const hasFinal = p.potentialMatchUps?.some((m) => roundNameOf[m.matchUpId] === 'Final');
   return hasSemifinal && hasFinal && p.scheduleConflicts?.length > 0;
 });
+
+expect(finalists.length).toBeGreaterThan(0);
 ```
 
 ## Validation Workflow
@@ -346,6 +447,23 @@ const finalists = participants.filter((p) => {
 Complete validation before publishing schedules:
 
 ```js
+mocksEngine.generateTournamentRecord({
+  participantsProfile: { participantsCount: 8 },
+  drawProfiles: [
+    { drawSize: 4, eventType: 'SINGLES' },
+    { drawSize: 4, eventType: 'DOUBLES' },
+  ],
+  startDate: '2026-09-12',
+  setState: true,
+});
+
+// every semifinal at 10:00 and every final at 11:00
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+for (const { matchUpId, drawId, roundNumber } of matchUps) {
+  const scheduledTime = roundNumber === 1 ? '10:00' : '11:00';
+  const schedule = { scheduledDate: '2026-09-12', scheduledTime };
+  tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule });
+}
 // Comprehensive schedule validation
 function validateSchedule(tournamentEngine) {
   const validation = {
@@ -357,7 +475,7 @@ function validateSchedule(tournamentEngine) {
   // 1. Check for scheduling conflicts
   const { participantIdsWithConflicts, participants } = tournamentEngine.getParticipants({
     scheduleAnalysis: true,
-    withMatchUps: true,
+    withScheduleItems: true,
     withPotentialMatchUps: true,
   });
 
@@ -374,10 +492,14 @@ function validateSchedule(tournamentEngine) {
     });
   }
 
-  // 2. Check daily limits
+  // 2. Check daily limits: a player's own scheduled matches (not the ones they might reach) per day
   const overLimitPlayers = participants.filter((p) => {
-    const matchesByDate = groupBy(p.matchUps, (m) => m.schedule?.scheduledDate);
-    return Object.values(matchesByDate).some((matches) => matches.length > 3);
+    const matchesByDate = {};
+    for (const item of p.scheduleItems ?? []) {
+      if (item.potential || !item.scheduledDate) continue;
+      matchesByDate[item.scheduledDate] = (matchesByDate[item.scheduledDate] ?? 0) + 1;
+    }
+    return Object.values(matchesByDate).some((count) => count > 3);
   });
 
   if (overLimitPlayers.length > 0) {
@@ -388,7 +510,7 @@ function validateSchedule(tournamentEngine) {
   }
 
   // 3. Check for unscheduled matches
-  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const unscheduled = matchUps.filter((m) => !m.schedule?.scheduledTime);
 
   if (unscheduled.length > 0) {
@@ -413,6 +535,8 @@ if (validation.errors.length > 0) {
 } else {
   console.log('Schedule validation passed - ready to publish');
 }
+
+expect(validation.errors[0].type).toEqual('SCHEDULE_CONFLICT');
 ```
 
 ## Per-matchUp answers: readiness and rest
@@ -449,6 +573,14 @@ two placements is reported on the **later** of them: ask about that one and `ove
 will name the earlier. Grading only one matchUp of a pair therefore does not tell you the pair is
 sound — `getParticipants` conflict reporting, above, is what answers across a whole day.
 
+In a TEAM event a player is on court in the lines they play, not in the dual. `overlap` and `recovery`
+for a line player name the lines they play and never the dual those lines belong to, so a dual is not
+counted against its own lines, nor its lines against it. A squad member who plays no line gets no finding
+from the dual, and neither does any squad member while the dual has no lines assigned: until a line-up
+says who plays, nobody is known to be on court. A dual still has `dependency` findings on the duals that
+feed it, which come from the draw, not the squad. A side whose members are unknown stands for itself by
+its own participantId, as it does for rest.
+
 ### `getParticipantRest` — how long has each player actually had off?
 
 Anchored on **`asOf`**, an ISO instant the caller supplies. The factory holds no clock, so this is
@@ -476,6 +608,11 @@ A player is `onCourt` only for an unfinished matchUp that is really under way: o
 or a `calledAt`, or, failing both, one that **holds a court** and whose `scheduledTime` has passed. A
 matchUp on no court, or one scheduled at or after the matchUp being asked about, is not counted
 against it until it is called or started.
+
+In a TEAM event a player's matches are the lines they played. A dual counts toward no individual's
+daily load and is never the match their rest runs from: a player is measured from their own lines, and a
+squad member who played no line gets no load or rest from the dual. A dual whose result was entered
+directly counts for no one, since nobody is known to have played it.
 
 Rest is scoped to one day — the matchUp's own `scheduledDate`, or a `scheduledDate` the caller names
 for a matchUp that has not been scheduled yet. For the whole-tournament, across-days view, see the

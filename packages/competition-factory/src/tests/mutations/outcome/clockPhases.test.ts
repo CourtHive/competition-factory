@@ -9,7 +9,6 @@ afterEach(() => setClock());
 
 it('writes a newly supplied format before the winner at the ordinary score boundary', () => {
   const matchUp: MatchUp = { matchUpId: 'source', matchUpStatus: 'TO_BE_PLAYED' };
-  const codes: string[] = [];
   const draw: DrawDefinition = { drawId: 'draw', structures: [{ structureId: 'structure', matchUps: [matchUp] }] };
   applyOutcomeOps(
     draw,
@@ -20,21 +19,12 @@ it('writes a newly supplied format before the winner at the ordinary score bound
         matchUpStatus: 'COMPLETED',
         winningSide: 1,
         matchUpFormat: 'SET3-S:6/TB7',
-        matchUpStatusCodes: codes,
-        stampsScoredTime: false,
       },
     ],
     undefined,
     { phase: 'ordinary-result' },
   );
-  expect(Object.keys(matchUp)).toEqual([
-    'matchUpId',
-    'matchUpStatus',
-    'matchUpFormat',
-    'matchUpStatusCodes',
-    'winningSide',
-  ]);
-  expect(matchUp.matchUpStatusCodes).toBe(codes);
+  expect(Object.keys(matchUp)).toEqual(['matchUpId', 'matchUpStatus', 'matchUpFormat', 'winningSide']);
 });
 
 it('projects an unknown scored time outside the record without reading the provider', () => {
@@ -63,13 +53,13 @@ it('projects an unknown scored time outside the record without reading the provi
   expect(projection.scoredTimes).toEqual(new Set(['source']));
   expect(projection.updatedAt).toEqual(new Set(['matchUp:source', 'structure:structure', 'drawDefinition:draw']));
 
-  // A later clear removes the pending fact, while keeping the empty schedule v1 leaves behind.
+  // A later clear removes the pending fact and the schedule it leaves empty, as v1 does.
   expect(
     applyOutcomeOps(draw, [{ op: 'setMatchUpResult', matchUpId: 'source', matchUpStatus: 'TO_BE_PLAYED' }], undefined, {
       temporal: projection,
     }),
   ).toEqual({});
   expect(projection.scoredTimes.size).toBe(0);
-  expect(matchUp.schedule).toEqual({});
+  expect(matchUp).not.toHaveProperty('schedule');
   expect(reads).toBe(0);
 });

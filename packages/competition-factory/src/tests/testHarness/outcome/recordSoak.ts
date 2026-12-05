@@ -1,11 +1,10 @@
 import { generateSchedule, prepareDraw, replay, rng, shrink } from '@Tests/testHarness/exitPropagation/sweep';
 import { checkArrivalsTrue, checkLoserSeatsDerived } from '@Tests/testHarness/exitPropagation/properties';
-import { getDifferentialTally, takeVerificationFailures } from '@Mutate/matchUps/outcome/differential';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
 import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { soakDraw } from '@Tests/testHarness/outcome/recordSoakState';
-import { getOutcomePipeline } from '@Global/state/globalState';
+
 import tournamentEngine from '@Engines/syncEngine';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -18,7 +17,7 @@ import {
 } from '@Tests/testHarness/exitPropagation/transitions';
 
 // constants and types
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
+
 import type { PropertyFailure } from '@Tests/testHarness/exitPropagation/transitions';
 import type { ScenarioConfig, Step } from '@Tests/testHarness/exitPropagation/sweep';
 import type { ReplayStep } from '@Tests/testHarness/exitPropagation/replayTypes';
@@ -158,39 +157,6 @@ export function resultClass({ result, thrown }: CallOutcome): { class: string; m
   return { class: `error:${error.code ?? error.message ?? 'UNKNOWN'}` };
 }
 
-type Tally = Record<string, { compared: number; deferred: number }>;
-
-function readTally(): Tally {
-  takeVerificationFailures(); // read here, or `getDifferentialTally` throws them
-  return getDifferentialTally();
-}
-
-function tallyDelta(before: Tally, after: Tally): string[] {
-  return Object.keys(after).filter((key) => {
-    const [was, is] = [before[key], after[key]];
-    return is.compared + is.deferred > (was?.compared ?? 0) + (was?.deferred ?? 0);
-  });
-}
-
-const ABSTAIN = 'shadow:abstain:';
-
-/**
- * HOW THE CALL WAS OWNED. Under `v2` it is what `decideOutcomeV2` returned (the test file wraps it): `native` (v2's own
- * plan), `recorded` (v1 run on a copy, written by v2), `refused`, or `v1`: the call fell through to v1 on the stored
- * record. Under `differential` v1 always writes, so it is read from what the differential tallied for the call:
- * `owned` where the shadow was applied and compared (native and recorded are not told apart there), `abstain:<reason>`
- * where v2 has no complete plan (the call that falls through under `v2`), `refused`, else `unplanned`.
- */
-function ownership(mode: string, decisions: string[], tallied: string[], outcomeClass: string): string {
-  if (mode === OUTCOME_PIPELINE_V1) return 'v1';
-  if (mode !== OUTCOME_PIPELINE_DIFFERENTIAL) return [...new Set(decisions)].join('+') || 'none';
-  if (outcomeClass === 'divergence') return 'diverged';
-  const abstained = tallied.filter((key) => key.startsWith(ABSTAIN)).map((key) => key.slice(ABSTAIN.length));
-  if (abstained.length) return `abstain:${abstained.join('+')}`;
-  if (tallied.includes('shadow:applied')) return 'owned';
-  return tallied.includes('refusal') ? 'refused' : 'unplanned';
-}
-
 const bump = (map: Record<string, number>, key: string, by = 1) => (map[key] = (map[key] ?? 0) + by);
 
 type DrawContext = {
@@ -203,14 +169,11 @@ type DrawContext = {
 };
 
 class Soak {
-  readonly mode = getOutcomePipeline();
-  readonly differential = this.mode === OUTCOME_PIPELINE_DIFFERENTIAL;
+  readonly mode = 'v2';
   readonly eventsPath: string;
   readonly summaryPath: string;
   readonly started = Date.now();
   lines: string[] = [];
-  tallyStart: Tally = {};
-  tallyBefore: Tally = {};
   summary: any = {
     records: 0,
     recordsSkipped: {},
@@ -229,7 +192,6 @@ class Soak {
     this.summaryPath = `${stem}.summary.json`;
     fs.mkdirSync(options.outDir, { recursive: true });
     fs.writeFileSync(this.eventsPath, '');
-    if (this.differential) this.tallyStart = readTally();
   }
 
   arm(name: string) {
@@ -240,16 +202,14 @@ class Soak {
   begin() {
     soakDraw.decisions.length = 0;
     v1Writes.count = 0;
-    if (this.differential) this.tallyBefore = readTally();
   }
 
   /** after a call: classified, counted and written as one line */
   record(arm: string, context: DrawContext, outcome: CallOutcome, fields: Record<string, unknown>): string {
-    const verification = takeVerificationFailures();
+    const verification: unknown[] = [];
     this.summary.verificationFailures += verification.length;
     const classed = resultClass(outcome);
-    const tallied = this.differential ? tallyDelta(this.tallyBefore, readTally()) : [];
-    const owned = ownership(this.mode, soakDraw.decisions, tallied, classed.class);
+    const owned = [...new Set(soakDraw.decisions)].join('+') || 'none';
     const wrote = v1Writes.count;
     const totals = this.arm(arm);
     totals.calls += 1;
@@ -274,7 +234,6 @@ class Soak {
           raw: this.options.raw ? classed.message?.slice(0, 2000) : undefined,
           owned,
           v1Writes: wrote,
-          tallied: tallied.length ? tallied : undefined,
           verificationFailures: verification.length || undefined,
         }),
       );
@@ -298,7 +257,6 @@ class Soak {
     const seconds = (Date.now() - this.started) / 1000;
     for (const arm of Object.values<any>(this.summary.arms))
       arm.callsPerSecond = arm.ms ? Math.round((arm.calls / arm.ms) * 1e5) / 100 : 0;
-    const differentialTally = this.differential ? totalDelta(this.tallyStart, readTally()) : undefined;
     const { recordsFile, outDir: _outDir, ...options } = this.options;
     const summary = {
       shard: path.basename(recordsFile),
@@ -307,22 +265,11 @@ class Soak {
       options,
       seconds,
       ...this.summary,
-      differentialTally,
       ...extra,
     };
     fs.writeFileSync(this.summaryPath, JSON.stringify(summary, null, 2) + '\n');
     return summary;
   }
-}
-
-function totalDelta(before: Tally, after: Tally): Tally {
-  const delta: Tally = {};
-  for (const [key, { compared, deferred }] of Object.entries(after)) {
-    const was = before[key] ?? { compared: 0, deferred: 0 };
-    if (compared > was.compared || deferred > was.deferred)
-      delta[key] = { compared: compared - was.compared, deferred: deferred - was.deferred };
-  }
-  return delta;
 }
 
 const isDecided = (matchUp: any) =>
@@ -333,7 +280,7 @@ const paramsSummary = (outcome: any) => ({
   matchUpStatus: outcome.matchUpStatus,
   winningSide: outcome.winningSide,
   sets: outcome.score?.sets?.length ?? 0,
-  codes: outcome.matchUpStatusCodes?.length || undefined,
+  codes: Object.keys(outcome.sideStatusCodes ?? {}).length + (outcome.matchUpStatusCode ? 1 : 0) || undefined,
 });
 
 const levelOf = (matchUp: any) => {
@@ -420,8 +367,8 @@ function ownOutcomeArm(soak: Soak, context: DrawContext, matchUps: any[]) {
       bump(soak.summary.matchUpsSkipped, 'BYE');
       continue;
     }
-    const { matchUpStatus, winningSide, score, matchUpStatusCodes } = matchUp;
-    const stored = { matchUpStatus, winningSide, score, matchUpStatusCodes };
+    const { matchUpStatus, winningSide, score, sideStatusCodes, matchUpStatusCode } = matchUp;
+    const stored = { matchUpStatus, winningSide, score, sideStatusCodes, matchUpStatusCode };
     restore();
     give('reapply', matchUp, stored);
     restore();
@@ -430,6 +377,8 @@ function ownOutcomeArm(soak: Soak, context: DrawContext, matchUps: any[]) {
     give('reapply-after-clear', matchUp, stored);
     dirty = true;
   }
+  // arm (b) reads the draw as the engine holds it: it must find the record as loaded, not what the last call left
+  restore();
 }
 
 function baseline(drawId: string, matchUps: any[]): string[] {
@@ -510,7 +459,6 @@ function walkArm(soak: Soak, context: DrawContext, matchUps: any[]) {
     const began = Date.now();
     const replayed = replay(config, steps, drawId, undefined, undefined, { stopOnFailure: false, relational, onStep });
     soak.arm('b').ms += Date.now() - began;
-    soak.summary.verificationFailures += takeVerificationFailures().length;
 
     const walks = soak.summary.walks;
     walks.walks += 1;

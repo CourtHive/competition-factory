@@ -12,6 +12,11 @@ import { expect, it } from 'vitest';
  * unwind then took the BYE away as its own, though the BYE matchUp still held its BYE. Two halves, each pinned: a
  * cascade records no claim on a BYE that stands unclaimed (it predates the cascade), and the unwind keeps a loser-seat
  * BYE while the matchUp feeding it still holds a BYE.
+ *
+ * In the 32/27 schedule the carried walkover in `West|2|4` is PENDING (no winningSide) while its other seat awaits
+ * `East|1|13`'s loser, so its carrier has not yet reached the BYE in `Southwest|1|2`; the round trip leaves that BYE
+ * alone. With `East|1|13` played, the arrival takes the walkover and the carrier goes on beside the BYE, which is the
+ * shape the cascade must leave unclaimed.
  */
 
 const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
@@ -51,11 +56,11 @@ function view(drawId: string, watch: string[]) {
 }
 
 /** plays the census schedule (a matchUp is scored only once both its participants are there), then the probe and its clear */
-function roundTrip(row: any, drawId: string) {
+function roundTrip(row: any, drawId: string, extra: any[] = []) {
   setSubscriptions({});
   expect(prepareDraw(row.config, drawId, row.policyDefinitions ?? undefined)).toEqual(true);
   const { propagateExitStatus } = row.config;
-  for (const step of row.steps) {
+  for (const step of [...row.steps, ...extra]) {
     const target = getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === coordinate(step));
     if ((target?.sides ?? []).filter((side: any) => side?.participantId).length !== 2) continue;
     observeMutation({ propagateExitStatus, matchUpId: target.matchUpId, outcome: step.outcome, drawId });
@@ -173,7 +178,7 @@ const ABYEMATCHUPSLOSERSEATKEEPSITSBYE_18 = {
     roundPosition: 9,
     outcome: { matchUpStatus: 'DEFAULTED', winningSide: 1 },
   },
-  watch: ['Southwest|1|2', 'Southwest|2|1'],
+  watch: ['West|2|4', 'Southwest|1|2', 'Southwest|2|1'],
   steps: [
     { structureName: 'East', roundNumber: 1, roundPosition: 7, outcome: { matchUpStatus: 'DOUBLE_WALKOVER' } },
     {
@@ -253,11 +258,33 @@ const ABYEMATCHUPSLOSERSEATKEEPSITSBYE_18 = {
   ],
 };
 
+// the participant `West|2|4` awaits opposite its carried walkover: `East|1|13`'s loser, past `West|1|7`'s BYE
+const ARRIVAL_18 = [{ structureName: 'East', roundNumber: 1, roundPosition: 13, outcome: { winningSide: 1 } }];
+
+it('pending: the carry waits in West|2|4, and the BYE in its loser seat stands alone through the round trip', () => {
+  const { before, forward, after } = roundTrip(
+    ABYEMATCHUPSLOSERSEATKEEPSITSBYE_18,
+    'aByeMatchUpsLoserSeatKeepsItsBye_18-pending',
+  );
+  expect(before['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', 'P'] });
+  expect(before['Southwest|1|2']).toEqual({
+    matchUpStatus: 'BYE',
+    winningSide: null,
+    sides: ['BYE', '-'],
+    provenance: null,
+  });
+  expect(forward['Southwest|1|2']).toEqual(before['Southwest|1|2']);
+  expect(after).toEqual(before);
+});
+
 it('a cascade records no claim on a BYE that stands unclaimed', () => {
   const { before, forward, after } = roundTrip(
     ABYEMATCHUPSLOSERSEATKEEPSITSBYE_18,
     'aByeMatchUpsLoserSeatKeepsItsBye_18',
+    ARRIVAL_18,
   );
+  // the arrival takes West|2|4's walkover, and the carrier goes on beside the BYE in its loser seat
+  expect(before['West|2|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['P', 'P'] });
   // the scheduled draw, as every entry order of its standing results leaves it
   expect(before['Southwest|1|2']).toEqual({
     matchUpStatus: 'BYE',

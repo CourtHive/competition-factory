@@ -12,10 +12,12 @@ import { getDrawPositionsRanges } from '@Query/matchUps/getDrawPositionsRanges';
 import { getTallyReport } from '@Query/matchUps/roundRobinTally/getTallyReport';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { getSourceRounds } from '@Query/drawDefinition/getSourceRounds';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { mapNumbersToIndexes } from '@Tools/mapNumbersToIndexes';
 import { getAccessorValue } from '@Tools/getAccessorValue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 import {
   getRoundRobinGroupMatchUps,
@@ -28,6 +30,7 @@ import {
 import { ALTERNATE, DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { SINGLES_MATCHUP, TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { MAIN, AD_HOC } from '@Constants/drawDefinitionConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   MISSING_TOURNAMENT_RECORDS,
@@ -108,9 +111,9 @@ describe('generateAdHocRounds branches', () => {
     });
     tournamentEngine.setState(tournamentRecord);
     const { drawDefinition } = tournamentEngine.getEvent({
-      drawId: tournamentRecord.events[0].drawDefinitions[0].drawId,
+      drawId: defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId,
     });
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const result = generateAdHocRounds({
       drawDefinition,
       event,
@@ -166,7 +169,7 @@ describe('getCompetitionParticipants branches', () => {
   });
 
   it('returns error when tournamentRecords is not an object', () => {
-    const result = getCompetitionParticipants({ tournamentRecords: 'not-object' });
+    const result = getCompetitionParticipants({ tournamentRecords: 'not-object' as unknown as TournamentRecords });
     expect(result.error).toEqual(MISSING_TOURNAMENT_RECORDS);
   });
 
@@ -220,7 +223,7 @@ describe('generateOrGetExisting branches', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 4 }],
     });
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const result = generateOrGetExisting({
       tournamentRecord,
       event,
@@ -575,8 +578,13 @@ describe('allocateTeamMatchUpCourts branches', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT }],
     });
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
-    const matchUpId = drawDefinition.structures[0].matchUps.find((m) => m.matchUpType === TEAM_MATCHUP).matchUpId;
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+    const matchUpId = defined(
+      defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps').find(
+        (m) => m.matchUpType === TEAM_MATCHUP,
+      ),
+      'value',
+    ).matchUpId;
     for (const courtIds of ['invalid', [], [1]]) {
       const result: any = allocateTeamMatchUpCourts({
         tournamentRecord,

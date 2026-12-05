@@ -6,6 +6,7 @@ import { Availability, Booking } from '@Types/tournamentTypes';
 import {
   INVALID_DATE,
   INVALID_TIME,
+  INVALID_VALUES,
   INVALID_BOOKINGS,
   INVALID_DATE_AVAILABILITY,
   MISSING_DATE_AVAILABILITY,
@@ -15,8 +16,18 @@ import {
  * Every date is a calendar day and every time a wall-clock time (scheduling-pipeline.md § 9.9). A valid result carries
  * the availability in canonical form, `canonicalAvailability`, `YYYY-MM-DD` and `HH:MM`, which is what a writer stores.
  * Validates untrusted input, so it accepts anything and checks the shape itself.
+ *
+ * A court or venue has at most one availability window per date, and at most one undated (default) window; a gap in a
+ * day is expressed with a booking. With `mergeOverlaps` that rule is left to the caller, which merges overlapping
+ * windows first and then applies `severalWindowsPerDate` to the result.
  */
-export function validDateAvailability({ dateAvailability }: { dateAvailability?: unknown }) {
+export function validDateAvailability({
+  dateAvailability,
+  mergeOverlaps,
+}: {
+  dateAvailability?: unknown;
+  mergeOverlaps?: boolean;
+}) {
   if (!dateAvailability) return { error: MISSING_DATE_AVAILABILITY };
   if (!Array.isArray(dateAvailability)) return { error: INVALID_DATE_AVAILABILITY };
 
@@ -42,7 +53,29 @@ export function validDateAvailability({ dateAvailability }: { dateAvailability?:
     }
   }
 
-  return { valid: true, canonicalAvailability: dateAvailability.map(canonicalAvailability) };
+  const canonical: Availability[] = dateAvailability.map(canonicalAvailability);
+  if (!mergeOverlaps) {
+    const refusal = severalWindowsPerDate(canonical);
+    if (refusal) return refusal;
+  }
+
+  return { valid: true, canonicalAvailability: canonical };
+}
+
+/** Refuses an availability holding more than one window for a date, or more than one undated window. */
+export function severalWindowsPerDate(dateAvailability: Availability[]) {
+  const seen = new Set<string | undefined>();
+  for (const { date } of dateAvailability) {
+    if (seen.has(date)) {
+      return {
+        error: INVALID_VALUES,
+        context: date ? { date } : { undated: true },
+        info: `more than one availability window for ${date ?? 'undated availability'}; express a gap with a booking`,
+      };
+    }
+    seen.add(date);
+  }
+  return undefined;
 }
 
 function canonicalAvailability(availability: Availability): Availability {

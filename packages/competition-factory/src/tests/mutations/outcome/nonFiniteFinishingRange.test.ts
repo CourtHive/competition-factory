@@ -1,5 +1,6 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { requireItemStructure } from '@Tests/helpers/structureKind';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -7,14 +8,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * THE EDGE BACKFILL NEVER STORES A NON-FINITE FINISHING RANGE (record soak 2026-11-18, class T: 39 calls, one draw).
@@ -30,9 +23,7 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * which is derived, is kept.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it('stores no non-finite finishing range on a results-only structure', () => {
     const {
       tournamentRecord,
@@ -40,11 +31,18 @@ describe.each(MODES)('pipeline %s', (mode) => {
     } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 4, completeAllMatchUps: true }],
     });
-    const structure = tournamentRecord.events[0].drawDefinitions[0].structures[0];
-    const byPosition = new Map(structure.positionAssignments.map((a) => [a.drawPosition, a.participantId]));
+    const structure = requireItemStructure(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    );
+    const byPosition = new Map(
+      defined(structure.positionAssignments, 'positionAssignments').map((a) => [a.drawPosition, a.participantId]),
+    );
     // the converter's shape: who played and who won, and a round number on the final alone
-    structure.matchUps = structure.matchUps.map((matchUp) => ({
-      sides: matchUp.drawPositions.map((drawPosition, index) => ({
+    structure.matchUps = defined(structure.matchUps, 'matchUps').map((matchUp) => ({
+      sides: defined(matchUp.drawPositions, 'drawPositions').map((drawPosition, index) => ({
         participantId: byPosition.get(drawPosition),
         sideNumber: index + 1,
       })),
@@ -56,7 +54,6 @@ describe.each(MODES)('pipeline %s', (mode) => {
     }));
     delete structure.positionAssignments;
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const [{ matchUpId, winningSide }] = structure.matchUps;
     const outcome = { matchUpStatus: COMPLETED, winningSide };

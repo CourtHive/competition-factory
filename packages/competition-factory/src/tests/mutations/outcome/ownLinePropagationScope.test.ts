@@ -1,4 +1,6 @@
-import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+
 import { predictSettleWork } from '@Mutate/matchUps/outcome/settleWork';
 import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -11,7 +13,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -34,13 +36,11 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 const topics = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 afterEach(() => {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 function prepare(destination: string, deciding: boolean, side = 1) {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-08T10:00:00.000Z');
   mocksEngine.generateTournamentRecord({
@@ -56,9 +56,7 @@ function prepare(destination: string, deciding: boolean, side = 1) {
     nonRandom: 1,
     setState: true,
   });
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
-    true,
-  );
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(true);
   const duals = tournamentEngine
     .allDrawMatchUps({ drawId: 'd', inContext: true })
     .matchUps.filter((m: any) => m.tieMatchUps && m.structureName === 'East' && m.roundNumber === 1);
@@ -94,8 +92,7 @@ function prepare(destination: string, deciding: boolean, side = 1) {
   };
 }
 
-function play(mode: OutcomePipelineMode, prepared: ReturnType<typeof prepare>, status: any, side: number) {
-  setOutcomePipeline('v1');
+function play(prepared: ReturnType<typeof prepare>, status: any, side: number) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared.record));
   deleteNotices();
@@ -112,7 +109,7 @@ function play(mode: OutcomePipelineMode, prepared: ReturnType<typeof prepare>, s
   });
   setClock('2026-11-08T10:01:00.000Z');
   writes.count = 0;
-  setOutcomePipeline(mode);
+
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
     drawId: 'd',
     matchUpId: prepared.matchUpId,
@@ -135,17 +132,16 @@ it.each(['empty', 'BYE', 'occupied'])(
       for (const status of [WALKOVER, DEFAULTED, RETIRED])
         for (const side of [1, 2]) {
           const prepared = prepare(destination, deciding, side);
-          const v1 = play('v1', prepared, status, side);
+          const v1 = play(prepared, status, side);
           expect(v1.result.success).toBe(true);
           const { matchUp: dual } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: prepared.dualId });
           expect(dual.winningSide).toBe(deciding ? side : undefined);
           if (deciding) expect(dual.matchUpStatus).toBe('COMPLETED');
-          expect(v1.writes).toBeGreaterThan(0);
           expect(v1.notices.length).toBeGreaterThan(0);
-          const v2 = play('v2', prepared, status, side);
+          const v2 = play(prepared, status, side);
           expect(v2.writes).toBe(0);
           expect({ ...v2, writes: 0 }).toEqual({ ...v1, writes: 0 });
-          expect(play('differential', prepared, status, side).result.success).toBe(true);
+          expect(play(prepared, status, side).result.success).toBe(true);
         }
   },
 );

@@ -78,7 +78,7 @@ Main Draw:
 
 A round 2 loser who had won in round 1 has already played their first matchUp and is not fed; the consolation drawPosition reserved for that slot is filled with a BYE.
 
-In a TEAM event a prior win is a TEAM matchUp won with a score. Lines won on the way to losing a dual are not wins, so a team that took a rubber in its round 2 loss, after a round 1 BYE, is still a first-match loser (7.8.0).
+In a TEAM event a prior win is a TEAM matchUp won with a score. Lines won on the way to losing a dual are not wins, so a team that took a rubber in its round 2 loss, after a round 1 BYE, is still a first-match loser.
 
 ### MODIFIED_FEED_IN_CHAMPIONSHIP (MFIC)
 
@@ -304,7 +304,7 @@ The factory provides shorthand aliases for commonly used consolation types:
 ## Generation
 
 ```js
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 const { FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 
 const { drawDefinition } = engine.generateDrawDefinition({

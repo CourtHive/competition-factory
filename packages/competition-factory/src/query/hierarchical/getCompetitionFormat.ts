@@ -3,7 +3,7 @@ import { resolveFromParameters } from '@Acquire/resolveFromParameters';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { MISSING_DRAW_ID, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_ID, MISSING_VALUE, type ErrorType } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { competitionFormat } from '@Types/competitionFormat';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -34,7 +34,7 @@ export function getCompetitionFormat(params: GetCompetitionFormatArgs): {
   drawDefaultCompetitionFormat?: competitionFormat;
   eventDefaultCompetitionFormat?: competitionFormat;
   competitionFormat?: competitionFormat;
-  error?: any;
+  error?: ErrorType;
   success?: boolean;
 } {
   const { structureId, matchUpId, event } = params;

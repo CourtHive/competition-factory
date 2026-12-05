@@ -14,7 +14,7 @@ export function getCompetitionPublishedDrawDetails({ tournamentRecords }: { tour
 
       if (isObject(drawDetails)) {
         Object.assign(detailsMap, drawDetails);
-        drawIds.push(...Object.keys(drawDetails).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails })));
+        drawIds.push(...Object.keys(drawDetails!).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails })));
       } else if (eventPubStatus?.drawIds?.length) {
         // LEGACY - deprecate
         drawIds.push(...eventPubStatus.drawIds);

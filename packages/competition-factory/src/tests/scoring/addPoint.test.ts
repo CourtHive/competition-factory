@@ -2,7 +2,8 @@
  * v4.0 Tests - addPoint
  */
 
-import { createMatchUp, addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/tools/scoring';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, test, expect } from 'vitest';
 
 // constants
@@ -20,15 +21,21 @@ describe('addPoint', () => {
     expect(matchUp.matchUpStatus).toBe(IN_PROGRESS);
   });
 
-  test('should mutate matchUp in place (v3 adapter compatibility)', () => {
+  test('returns a new matchUp and leaves the one given unchanged (8.0.0)', () => {
     const original = createMatchUp({ matchUpFormat: 'SET3-S:6/TB7' });
+    const snapshot = structuredClone(original);
     const updated = addPoint(original, { winner: 0 });
 
-    // NOTE: v4 addPoint now mutates in place (no structuredClone) for v3 adapter compatibility
-    // Original and updated are the SAME object
-    expect(updated).toBe(original);
-    expect(original.history?.points.length).toBe(1);
-    expect(original.matchUpStatus).toBe(IN_PROGRESS);
+    expect(updated).not.toBe(original);
+    expect(original).toEqual(snapshot);
+    expect(updated.history?.points.length).toBe(1);
+    expect(updated.matchUpStatus).toBe(IN_PROGRESS);
+
+    // a later point leaves the earlier result unchanged too
+    const next = addPoint(updated, { winner: 1 });
+    expect(updated.history?.points.length).toBe(1);
+    expect(next.history?.points.length).toBe(2);
+    expect(original).toEqual(snapshot);
   });
 
   test('should track point history', () => {
@@ -151,7 +158,7 @@ describe('a completed match takes no more points', () => {
     const pointsBefore = matchUp.history?.points.length;
 
     const after = addPoint(matchUp, { winner: 1 });
-    expect(after).toBe(matchUp);
+    expect(after).toEqual(matchUp);
     expect(JSON.stringify(after)).toEqual(before);
     expect(after.history?.points.length).toEqual(pointsBefore);
     expect(after.score.sets).toHaveLength(1);

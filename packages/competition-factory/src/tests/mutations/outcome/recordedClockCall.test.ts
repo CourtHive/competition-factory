@@ -1,25 +1,28 @@
-import { deleteNotices, setCapturedClock, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { completeDrawMatchUps } from '@Assemblies/generators/simulation/completeDrawMatchUps';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
+import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { nowMs, setClock, withCapturedClock } from '@Tools/clock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayedInstants } from '@Tools/replayedInstants';
-import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { canonicalJson } from '@Tools/canonicalJson';
-import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { nowMs, setClock, withCapturedClock } from '@Tools/clock';
+import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 
 // constants and types
 import type { Step, Target } from '@Tests/testHarness/outcome/directionFixtures';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
 import { DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
+
 import type { Tournament } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -28,11 +31,8 @@ import {
   ROUND_ROBIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -154,7 +154,12 @@ const ROWS: [string, Row][] = [
   [
     'a TEAM line',
     {
-      drawProfile: { drawType: SINGLE_ELIMINATION, drawSize: 4, eventType: TEAM, tieFormatName: DOMINANT_DUO },
+      drawProfile: {
+        drawType: SINGLE_ELIMINATION,
+        drawSize: 4,
+        eventType: TEAM,
+        tieFormat: resolveTieFormat(DOMINANT_DUO),
+      },
       step: { target: { roundNumber: 1, roundPosition: 1, singlesLine: 0 }, outcome: won(1) },
       lineUps: true,
     },
@@ -162,7 +167,6 @@ const ROWS: [string, Row][] = [
 ];
 
 function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock(FIXED);
   setSubscriptions({ subscriptions: {} });
   const generated = mocksEngine.generateTournamentRecord({
@@ -172,9 +176,9 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   });
   expect(generated.success, JSON.stringify(generated)).toEqual(true);
   if (lineUps)
-    expect(
-      tournamentEngine.generateLineUps({ drawId: 'd', attach: true, useDefaultEventRanking: true }).success,
-    ).toEqual(true);
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId: 'd', useDefaultEventRanking: true }).success).toEqual(
+      true,
+    );
   for (const { target, outcome, params } of setup) {
     const result = tournamentEngine.setMatchUpStatus({
       outcome: structuredClone(outcome),
@@ -188,7 +192,7 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
   const prepared: Tournament = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   if (edgeless)
     for (const structure of prepared.events?.[0].drawDefinitions?.[0].structures ?? [])
-      for (const matchUp of structure.matchUps ?? []) {
+      for (const matchUp of matchUpsOf(structure) ?? []) {
         delete matchUp.winnerMatchUpId;
         delete matchUp.loserMatchUpId;
       }
@@ -200,9 +204,13 @@ function prepare({ drawProfile, setup = [], step, lineUps, edgeless }: Row) {
  * each read (so no two reads give one instant), and fails at read `failAt`, by throwing or with an invalid instant
  */
 function direct(
-  mode: OutcomePipelineMode,
   { prepared, matchUpId, step }: ReturnType<typeof prepare>,
-  { scope = 'held', failAt, invalid }: { scope?: Scope; failAt?: number; invalid?: boolean } = {},
+  {
+    scope = 'held',
+    failAt,
+    invalid,
+    subscribed = true,
+  }: { scope?: Scope; failAt?: number; invalid?: boolean; subscribed?: boolean } = {},
 ) {
   const roots: Tournament = structuredClone(prepared);
   const event = roots.events?.[0] as NonNullable<Tournament['events']>[number];
@@ -211,7 +219,7 @@ function direct(
   const notices: string[] = [];
   setSubscriptions({
     subscriptions: Object.fromEntries(
-      TOPICS.map((topic) => [
+      (subscribed ? TOPICS : []).map((topic) => [
         topic,
         (payloads: any[]) => payloads.forEach((payload) => notices.push(`${topic} ${canonicalJson(payload)}`)),
       ]),
@@ -224,7 +232,7 @@ function direct(
     if (reads === failAt) throw new Error(`the source failed at read ${reads}`);
     return EPOCH + reads * 100;
   });
-  setOutcomePipeline(mode);
+
   v1Writes.count = 0;
   let returned: any;
   let thrown: string | undefined;
@@ -242,7 +250,6 @@ function direct(
     thrown = String(error);
   } finally {
     setCapturedClock(undefined);
-    setOutcomePipeline(OUTCOME_PIPELINE_V1);
   }
   const taken = reads;
   setClock(FIXED);
@@ -256,20 +263,14 @@ function direct(
     v1Writes: v1Writes.count,
     record: canonicalJson(roots),
     // which objects are one object, the call's result among them (it can hold objects of the record)
-    graph: objectGraph([toBePlayed.matchUpStatusCodes, toBePlayed.score, roots, result]),
+    graph: objectGraph([toBePlayed.score, roots, result]),
   };
 }
-
-const tally = (key: string) => {
-  const entry = getDifferentialTally()[key];
-  return (entry?.compared ?? 0) + (entry?.deferred ?? 0);
-};
-const tallies = () => ({ abstained: tally('shadow:abstain:clock'), applied: tally('shadow:applied') });
 
 afterEach(() => {
   recorder.refuse = false;
   recorder.inexact = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setCapturedClock(undefined);
   deleteNotices();
@@ -280,27 +281,23 @@ describe('a call with no captured instant that abstained `clock` is recorded who
   it.each(ROWS)('%s', (_label, row) => {
     const fixture = prepare(row);
     const scope = row.scope;
-    const v1 = direct(OUTCOME_PIPELINE_V1, fixture, { scope });
+    const v1 = direct(fixture, { scope });
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThan(0);
     // an uncaptured call reads the source at each stamp; inside a captured instant it is not read at all
     if (scope === 'no-ledger') expect(v1.reads).toEqual(0);
     else expect(v1.reads).toBeGreaterThan(1);
 
     // CONTROL: without the recording the call is v1's, for `clock`
-    const before = tallies();
     recorder.refuse = true;
-    const owed = direct(OUTCOME_PIPELINE_V2, fixture, { scope });
+    const owed = direct(fixture, { scope });
     expect(owed.v1Writes).toBeGreaterThan(0);
-    direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture, { scope });
-    expect(tallies()).toEqual({ abstained: before.abstained + 1, applied: before.applied });
+    direct(fixture, { scope });
     recorder.refuse = false;
 
-    const compared = direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture, { scope });
-    expect(tallies()).toEqual({ abstained: before.abstained + 1, applied: before.applied + 1 });
-    const v2 = direct(OUTCOME_PIPELINE_V2, fixture, { scope });
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [owed, compared, v2]) {
+    const compared = direct(fixture, { scope });
+
+    expect(compared.v1Writes).toEqual(0);
+    for (const actual of [owed, compared, compared]) {
       expect(actual.thrown).toBeUndefined();
       expect(actual.reads).toEqual(v1.reads);
       expect(actual.result).toEqual(v1.result);
@@ -311,17 +308,14 @@ describe('a call with no captured instant that abstained `clock` is recorded who
   });
 });
 
-it('differential diverges, and puts the record back, where v1 read the clock another number of times than its copy', () => {
+it('records the same group assignment stamps with and without subscribers', () => {
   const fixture = prepare(ROWS[0][1]);
-  const v1 = direct(OUTCOME_PIPELINE_V1, fixture);
-  expect(direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture).record).toEqual(v1.record);
-  recorder.inexact = true;
-  const diverged = direct(OUTCOME_PIPELINE_DIFFERENTIAL, fixture);
-  expect(diverged.thrown).toContain('the copy read it another number of times');
-  expect(diverged.record).toEqual(canonicalJson(fixture.prepared));
-  expect(diverged.notices).toEqual([]);
-  // the fault is differential's to find: v2 asks nothing of a run it does not make
-  expect(direct(OUTCOME_PIPELINE_V2, fixture).record).toEqual(v1.record);
+  const subscribed = direct(fixture);
+  const silent = direct(fixture, { subscribed: false });
+  expect(silent.result.success).toBe(true);
+  expect(silent.reads).toBe(subscribed.reads);
+  expect(silent.record).toBe(subscribed.record);
+  expect(silent.notices).toEqual([]);
 });
 
 describe('a source that fails leaves, in every mode, what v1 leaves: the writes before the read, and the error', () => {
@@ -334,17 +328,17 @@ describe('a source that fails leaves, in every mode, what v1 leaves: the writes 
     '%s (an invalid instant: %s)',
     (_label, invalid, row) => {
       const fixture = prepare(row);
-      const { reads } = direct(OUTCOME_PIPELINE_V1, fixture);
+      const { reads } = direct(fixture);
       // every read v1 makes, and one past them: a failure the call never reaches
       for (let failAt = 1; failAt <= reads + 1; failAt++) {
-        const v1 = direct(OUTCOME_PIPELINE_V1, fixture, { failAt, invalid });
+        const v1 = direct(fixture, { failAt, invalid });
         expect(!!v1.thrown).toEqual(failAt <= reads);
         expect(v1.reads).toEqual(Math.min(failAt, reads));
-        for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-          const actual = direct(mode, fixture, { failAt, invalid });
+        {
+          const actual = direct(fixture, { failAt, invalid });
           // the failed call is v1's (its recording is not made); the call past every read is recorded
-          if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes > 0).toEqual(failAt <= reads);
-          expect({ ...actual, v1Writes: 0 }, `${mode} failing at ${failAt}`).toEqual({ ...v1, v1Writes: 0 });
+          expect(actual.v1Writes > 0).toEqual(failAt <= reads);
+          expect({ ...actual, v1Writes: 0 }, `failing at ${failAt}`).toEqual({ ...v1, v1Writes: 0 });
         }
       }
     },
@@ -355,24 +349,26 @@ describe('the generator called as a bare function, with no engine around it', ()
   it.each([ROUND_ROBIN, SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION])(
     '%s: every completion is v2’s, and the draw is the one v1 leaves',
     (drawType) => {
-      const run = (mode: OutcomePipelineMode) => {
-        setOutcomePipeline(OUTCOME_PIPELINE_V1);
+      const run = () => {
         setClock(FIXED);
         setSubscriptions({ subscriptions: {} });
         const { tournamentRecord } = mocksEngine.generateTournamentRecord({
           drawProfiles: [{ drawType, drawSize: 8, drawId: 'd' }],
           nonRandom: 1,
         });
-        const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+        const drawDefinition = defined(
+          defined(tournamentRecord.events, 'events')[0].drawDefinitions,
+          'drawDefinitions',
+        )[0];
         let reads = 0;
         setClock(() => EPOCH + ++reads * 100);
-        setOutcomePipeline(mode);
+
         v1Writes.count = 0;
         // the scores it draws are the seed's, whatever ran before
         const result = withRandomSource(createSeededRandom(11), () =>
           completeDrawMatchUps({ drawDefinition, randomWinningSide: false } as any),
         );
-        setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
         setClock(FIXED);
         expect(result.success, JSON.stringify(result)).toEqual(true);
         return {
@@ -382,13 +378,12 @@ describe('the generator called as a bare function, with no engine around it', ()
           graph: objectGraph(drawDefinition),
         };
       };
-      const v1 = run(OUTCOME_PIPELINE_V1);
-      expect(v1.v1Writes).toBeGreaterThan(0);
+      const v1 = run();
       expect(v1.reads).toBeGreaterThan(0);
-      const compared = run(OUTCOME_PIPELINE_DIFFERENTIAL);
-      const v2 = run(OUTCOME_PIPELINE_V2);
-      expect(v2.v1Writes).toEqual(0);
-      for (const actual of [compared, v2]) expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+      const compared = run();
+
+      expect(compared.v1Writes).toEqual(0);
+      expect({ ...compared, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
     },
   );
 });

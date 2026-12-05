@@ -2,13 +2,13 @@
 title: migrateTournamentRecord
 ---
 
-An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes the legacy envelopes listed below, and applies versioned repairs. The set of repairs evolves across releases, including 7.x native-record repairs. It mutates the supplied record; inspect `promoted` and `totalPromoted` before persisting the upgrade.
+An idempotent ingest/upgrade helper that walks a `tournamentRecord`, promotes the legacy envelopes listed below, and applies versioned repairs. The set of repairs grows across releases. It mutates the supplied record; inspect `promoted` and `totalPromoted` before persisting the upgrade.
 
 ```ts
-import { tournamentGovernor } from 'tods-competition-factory';
+import { tournamentGovernor } from 'competition-factory';
 const { migrateTournamentRecord } = tournamentGovernor;
 
-const { tournamentRecord: legacy } = await loadLegacyRecord();
+const legacy = tournamentRecord; // a record read from your store
 const { promoted, totalPromoted } = migrateTournamentRecord({ tournamentRecord: legacy });
 // legacy is mutated in place — same reference, post-migration shape
 // promoted: { events: 4, matchUpScheduleTimeItems: 124, ... }
@@ -19,9 +19,9 @@ const { promoted, totalPromoted } = migrateTournamentRecord({ tournamentRecord: 
 Call the standalone query on a stored tournament record at an import or upgrade boundary. It reads the supplied object directly, including frozen records. It works before initializing an engine.
 
 ```ts
-import { detectLegacyShape } from 'tods-competition-factory';
+import { detectLegacyShape } from 'competition-factory';
 
-const inspection = detectLegacyShape(record);
+const inspection = detectLegacyShape(tournamentRecord);
 if (inspection.success) {
   const { total, legacyShapes } = inspection;
   console.log(total, legacyShapes.matchUpScheduleTimeItems, legacyShapes.goesTo);
@@ -38,13 +38,13 @@ A missing or invalid record argument returns `MISSING_TOURNAMENT_RECORD`. Ordina
 
 ## When to call it
 
-Run it at ingest and after upgrading to a version with new repair categories, including for already-native records. Repeating the same supported repairs is safe; an unchanged record can report zero promotions. It is best-effort: unknown envelopes/penalty labels and non-derivable edges remain unchanged, so success does not certify a purely native or fully valid record. It does not reconstruct missing historical exit provenance. Use integrity queries separately.
+Run it at ingest and after upgrading to a version with new repair categories, including for already-native records. Repeating the same supported repairs is safe; an unchanged record can report zero promotions. It is best-effort: unknown envelopes/penalty labels and non-derivable edges remain unchanged, so success does not certify a purely native or fully valid record. It does not reconstruct missing historical exit provenance. For a draw missing exit provenance, evaluate a snapshot rebuild and compare the integrity findings before persisting a candidate. [Rebuild and verify an in-flight draw](./rebuild-draw-definition.md#verify-an-in-flight-draw)
 
 Common seams:
 
 - **Import / ingestion paths** — a legacy export, a federation feed, a backup restore. Run migration before handing the record to the engine.
 - **Storage upgrade scripts** — walk the historical record store once, write back the migrated shape.
-- **Mode transitions** — if a server flips `schemaWriteMode` from `legacy` to `native`, migrate previously-saved records before the new mode reads them.
+- **Records saved under the retired write modes** — 8.0.0 writes only the native shape. Records a 7.x server saved in `legacy` or `bridge` mode are still read, and a value moves to its native home when it is next written; migrate them to move every value at once.
 
 ## What it promotes
 
@@ -72,9 +72,9 @@ The walker visits the tournament record, every event, every draw definition, eve
 | `tournamentRecord.extensions[{name: 'SCHEDULE_TIMING'}].value`           | `tournamentRecord.scheduling.timing`                      | 5     |
 | `tournamentRecord.extensions[{name: 'LINKED_TOURNAMENTS'}]`              | `tournamentRecord.linkedTournamentIds` (shape-translated) | 7     |
 
-A `flightProfile` extension on a **draw definition** is not promoted (since 7.10.0): a flight profile belongs to the event, nothing ever wrote one on a draw, and a stray draw-level extension is left as an extension.
+A `flightProfile` extension on a **draw definition** is not promoted: a flight profile belongs to the event, nothing ever wrote one on a draw, and a stray draw-level extension is left as an extension.
 
-It also rewrites every legacy `participant.penalties[].penaltyType` to its `PenaltyTypeEnum` code, counted as `promoted.penaltyLabels`: a display label written by earlier releases (`'Ball Abuse'` becomes `BALL_ABUSE`) or a misspelled code (`EQUIMENT_VIOLATION`). It is the same rewrite `addPenalty` and `modifyPenalty` apply on write, and it does not depend on `clearLegacy`. A value it does not recognise is left as it is. See [penaltyConstants](../constants.mdx).
+It also rewrites every legacy `participant.penalties[].penaltyType` to its `PenaltyTypeEnum` code, counted as `promoted.penaltyLabels`: a display label written by earlier releases (`'Ball Abuse'` becomes `BALL_ABUSE`) or a misspelled code (`EQUIMENT_VIOLATION`). It is the same reading `getTournamentPenalties` applies (from 8.0.0 `addPenalty` and `modifyPenalty` refuse a legacy value), and it does not depend on `clearLegacy`. A value it does not recognise is left as it is. See [penaltyConstants](../constants.mdx).
 
 It also gives a draw that does not store its progression edges the ones the factory stores on every draw it generates, counted as `promoted.goesTo` (one per draw changed). A record converted from another system may hold no `winnerMatchUpId` / `loserMatchUpId` on its matchUps, and a lone structure from one may carry no `finishingPositionRange`. The migration writes what the draw's links and positions derive: the edges, the loser ranges widened over the loser target, and a lone foreign structure's finishing rounds. This does not depend on `clearLegacy`. Three kinds of draw are left as they are:
 
@@ -95,10 +95,10 @@ type MigrateTournamentRecordArgs = {
 };
 ```
 
-| Value            | Behavior                                                                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `true` (default) | After promoting an entry, the legacy extension / timeItem is **removed**, so the promoted entries no longer have a legacy copy.                                                                                                              |
-| `false`          | Promoted values are copied to their new home; legacy entries are kept. Useful when you want to migrate readers but defer dropping the legacy envelope (e.g., to keep an in-flight `schemaWriteMode: 'bridge'` deployment safe to roll back). |
+| Value            | Behavior                                                                                                                                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true` (default) | After promoting an entry, the legacy extension / timeItem is **removed**, so the promoted entries no longer have a legacy copy.                                                                                                               |
+| `false`          | Promoted values are copied to their new home; legacy entries are kept. Useful when you want to migrate readers but defer dropping the legacy envelope (e.g., while a 7.x deployment that reads the extensions still shares the record store). |
 
 Existing first-class values are never overwritten — the helper only fills `element[attribute] === undefined`. Running migration twice is a no-op on the second pass.
 
@@ -144,7 +144,7 @@ The walker is defensive: missing intermediate collections (`events`, `extensions
 ## See also
 
 - The [4.x to 5.0.0 migration guide](../migration-5.0.0) — full context on the CODES schema initiative and the typed engine default.
-- [`schemaWriteMode`](../migration-5.0.0#engine-write-mode-flags) — the engine flag this helper coordinates with.
-- [`getTally`](./get-tally.md) — example of a mode-agnostic reader that works against both pre- and post-migration shapes.
+- The [8.0.0 migration guide](../migration-8.0.0) — 8.0.0 writes only the native shape; records written in the retired `legacy` and `bridge` modes are still read.
+- [`getTally`](./get-tally.md) — example of a shape-agnostic reader that works against both pre- and post-migration shapes.
 
-Current accepted mode names and read precedence are listed in the [shared write-mode reference](./get-tally.md#supported-write-mode-names).
+The stored shapes and their read precedence are listed in the [stored-shape reference](./get-tally.md#stored-shapes).

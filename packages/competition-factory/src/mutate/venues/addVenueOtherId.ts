@@ -6,6 +6,7 @@ import { nowIso } from '@Tools/clock';
 
 // constants
 import { ErrorType, MISSING_VALUE, VENUE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import type { Tournament } from '@Types/tournamentTypes';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -34,8 +35,8 @@ import { SUCCESS } from '@Constants/resultConstants';
  * service, anything). The factory neither validates nor interprets it.
  */
 export function addVenueOtherId(params: {
-  tournamentRecords?: { [key: string]: any };
-  tournamentRecord?: any;
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
   uniqueOrganisationName?: string;
   organisationId: string;
   otherVenueId: string;
@@ -55,8 +56,8 @@ export function addVenueOtherId(params: {
   if (!organisationId) return { error: MISSING_VALUE, info: 'Missing organisationId' };
   if (!otherVenueId) return { error: MISSING_VALUE, info: 'Missing otherVenueId' };
 
-  let success;
-  let error;
+  let success: boolean | undefined;
+  let error: ErrorType | undefined;
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
     const result = venueOtherIdAdd({

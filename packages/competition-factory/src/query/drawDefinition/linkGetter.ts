@@ -1,4 +1,5 @@
 import { isLinkObject, isMalformedRoundLink } from '@Query/drawDefinition/malformedLinks';
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { overlap } from '@Tools/arrays';
@@ -54,10 +55,8 @@ export function getTargetLink({
 }: GetTargetLinkArgs): DrawLink | TargetLinkError | undefined {
   const result = source.find((link) => {
     if (!isLinkObject(link)) return false; // reported by getDrawInconsistencies (INVALID_LINK), never dereferenced
-    const positionCondition =
-      !link.source?.finishingPositions ||
-      !finishingPositions ||
-      overlap(finishingPositions, link.source?.finishingPositions);
+    const places = finishingPositionsOf(link.source);
+    const positionCondition = !places || !finishingPositions || overlap(finishingPositions, places);
     const condition = linkCondition === link.linkCondition;
     return condition && positionCondition && link.linkType === linkType;
   });
@@ -177,4 +176,20 @@ export function getWinnerLinkRoundNumbers({ drawDefinition, structureId }: GetWi
         link?.target?.roundNumber !== undefined,
     )
     .map((link) => link.target.roundNumber);
+}
+
+/** more than one link feeds this round of the structure */
+export function fedBySeveralLinks({
+  drawDefinition,
+  structureId,
+  roundNumber,
+}: {
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  roundNumber?: number;
+}): boolean {
+  const feeding = (drawDefinition.links ?? []).filter(
+    (link) => link.target.structureId === structureId && link.target.roundNumber === roundNumber,
+  );
+  return feeding.length > 1;
 }

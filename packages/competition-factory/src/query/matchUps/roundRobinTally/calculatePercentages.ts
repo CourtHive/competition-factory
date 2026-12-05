@@ -69,7 +69,7 @@ export function calculatePercentages({
     participantResults[participantId].gamesLost = gamesLost;
     participantResults[participantId].gamesPct = gamesPct;
     participantResults[participantId].pointsPct = pointsPct;
-    // differences (S3c), the goal-difference measures. Ratios are computed only when ordering (orderParticipants): a ratio
+    // differences, the goal-difference measures. Ratios are computed only when ordering (orderParticipants): a ratio
     // with nothing lost is unbounded, and a stored tally must stay finite to serialise
     participantResults[participantId].setsDiff = setsWon - setsLost;
     participantResults[participantId].gamesDiff = gamesWon - gamesLost;

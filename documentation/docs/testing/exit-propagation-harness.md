@@ -18,7 +18,7 @@ whether the result was right.
 | Suite                                    | What it does                                                                                                                                                                                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `exitPropagationMatrix.test.ts`          | 600 cells: ten draw types × drawSize × participantsCount × exit status × `propagateExitStatus`. Plants an exit through the real mutation path, then drives the draw forward deterministically.                                                                       |
-| `exitPropagationMatrixExtension.test.ts` | the same body over the seven draw types the 600 never exercised — round robin (with and without playoff), the FIC `TO_QF`/`TO_R16` variants, lucky draw, feed-in, playoff — 400 cells from a separate seed range. Added in 7.4.0; clean on first contact.            |
+| `exitPropagationMatrixExtension.test.ts` | the same body over the seven draw types the 600 never exercised — round robin (with and without playoff), the FIC `TO_QF`/`TO_R16` variants, lucky draw, feed-in, playoff — 400 cells from a separate seed range. It was clean on first contact.                     |
 | `correctionDivergence.test.ts`           | 192 cells: a first-round mistake corrected, against the direct entry of the right outcome.                                                                                                                                                                           |
 | `correctionDivergenceDeep.test.ts`       | 1,600 cells: the mistake is the deepest exit of a twelve-step prefix. Buckets each cell as identical / provenance-only / incomparable / refused / severe and ratchets the counts; the baseline is severe 0. Runs under `pnpm verify` (`DEEP_CORRECTIONS=1`), ~5 min. |
 | `stalledPositionBudget.test.ts`          | **Deleted 2026-10-10.** It replayed all 1,000 matrix cells and ratcheted `STALLED_POSITION` findings down to zero; at zero the rule was promoted to an `error` and, as its header instructed, the ordinary `valid` assertions became the guard.                      |
@@ -242,13 +242,9 @@ diffed by seed: `opened` must be zero. `STALLED_POSITION` shipped as a `warning`
 
 The TEAM arms (`pnpm verify:team-arms`) drive duals line by line. In the uneven-dual arm a double exit
 on one rubber can leave a DOMINANT_DUO dual at 1-1 with every rubber finished: no score can decide it.
-That is the director's decision (`setMatchUpStatus` with a `winningSide` on the dual), and since
-7.10.0 the driver takes it once nothing else is playable instead of abandoning the draw — the
+That is the director's decision (`setMatchUpStatus` with a `winningSide` on the dual), and the
+driver takes it once nothing else is playable instead of abandoning the draw — the
 promotion to `error` is what exposed that the arm had been auditing abandoned draws.
-
-`OUTCOME_PIPELINE=differential` is a second gate for the same code (see
-[the outcome pipeline § 7.1](/docs/concepts/outcome-pipeline#71-two-implementations-s2)): it runs in
-CI only for pull requests into `master`, so run it locally before a checkpoint.
 
 ## Traps worth knowing before you extend this
 
@@ -263,8 +259,8 @@ Each of these cost real time and produced confident, wholly incorrect results.
   sixty while appearing to sample all ten. `sweep.ts` mixes the seed before use.
 - **Each relational property needs its own freshly generated draw.** They mutate, so running them in
   sequence makes each one's precondition the previous one's post-state.
-- **Distinguish representational from real differences.** Empty-vs-absent `matchUpStatusCodes` and
-  `score`, and `drawPositions` padding, are normalised in `projectDraw`. Each normalisation
+- **Distinguish representational from real differences.** Empty-vs-absent `score` (and the legacy
+  `matchUpStatusCodes` a record written before 8.0.0 holds), and `drawPositions` padding, are normalised in `projectDraw`. Each normalisation
   collapses empty against absent only, so genuine residue is still caught.
 - **The vitest transform cache goes stale** and starts failing to resolve `@Tests/...` for newly
   created files while committed specs still resolve. It looks exactly like a broken import; clear
@@ -319,13 +315,13 @@ accepted-call gates are listed below and in `fieldProjections.ts`'s `PROJECT_DRA
 | Every other stored field, including future fields and other draws              | Sample only; no dedicated semantic gate                                                      |
 
 The full-record check does not cover global or subscriber state.
-Empty/absent normalization also limits accepted-transition differences. Record the revision, settings, mode,
-seed range, replay disposition and projection when reporting a zero. Native-mode evidence does not
-establish LEGACY/BRIDGE behavior. A frozen zero describes those fixtures; new seeds can find failures.
+Empty/absent normalization also limits accepted-transition differences. Record the revision, settings,
+seed range, replay disposition and projection when reporting a zero. The evidence is of native writes,
+the only shape 8.0.0 writes. A frozen zero describes those fixtures; new seeds can find failures.
 
 `DO_UNDO_IDENTITY` compares a projection, and leaves out by design what forward play records in some entry orders and
-not others: arrival entries (F4) and the `{ BYE, BYE }` origin pair (F5), the legacy `matchUpStatusCodes` array (F1,
-counted by the `CODES_CONSISTENT` ledger), and BYE drawPositions rendered as `BYE` (R10). From 2026-10-20 to
+not others: arrival entries and the `{ BYE, BYE }` origin pair, the legacy `matchUpStatusCodes` array, which 8.x
+no longer writes, and BYE drawPositions rendered as `BYE`. From 2026-10-20 to
 2026-10-22 it also left out BYE claims on a loser seat a BYE matchUp feeds; the `byeClaims` ledger is
 retired, so nothing claims a BYE and that exclusion is gone. Each omission is policed for truth by
 `ARRIVAL_TRUE`: an entry that is present must be true, so an omission hides only absence, never a falsehood.

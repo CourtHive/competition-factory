@@ -1,6 +1,9 @@
-import { getMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
 import { isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { findEvent } from './findEvent';
+import {
+  getMatchUpFormatTiming,
+  type matchUpFormatTimes,
+} from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
 
 // constants and types
 import { UNRECOGNIZED_MATCHUP_FORMAT } from '@Constants/errorConditionConstants';
@@ -37,7 +40,7 @@ export function findMatchUpFormatTiming({
     (currentTournamentId) => !tournamentId || currentTournamentId === tournamentId,
   );
 
-  let timing;
+  let timing: ReturnType<typeof matchUpFormatTimes> | undefined;
   tournamentIds.forEach((currentTournamentId) => {
     if (timing) return;
     const tournamentRecord = tournamentRecords[currentTournamentId];

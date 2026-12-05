@@ -1,3 +1,4 @@
+import { defined } from '@Tests/helpers/defined';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import competitionEngine from '@Engines/syncEngine';
 import { addDays } from '@Tools/dateTime';
@@ -5,7 +6,7 @@ import { expect, it } from 'vitest';
 
 // constants
 import { CURTIS_CONSOLATION, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
-import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORDS, VENUE_NOT_FOUND } from '@Constants/errorConditionConstants';
 
 it('can generate tournament rounds and profileRounds', () => {
   let result = competitionEngine.getRounds();
@@ -125,7 +126,8 @@ it('can filter out rounds which are not relevant to specified venueId', () => {
   expect(result.excludedRounds.length).toEqual(0);
   expect(result.rounds.length).toEqual(3);
 
-  const { startDate, endDate } = tournamentRecord;
+  const startDate = defined(tournamentRecord.startDate, 'startDate');
+  const endDate = defined(tournamentRecord.endDate, 'endDate');
   const dateBefore = addDays(startDate, -1);
   const dateAfter = addDays(endDate, 1);
 
@@ -141,4 +143,20 @@ it('can filter out rounds which are not relevant to specified venueId', () => {
   result = competitionEngine.getRounds({ scheduleDate: dateAfter });
   expect(result.excludedRounds.length).toEqual(3);
   expect(result.rounds.length).toEqual(0);
+});
+
+it("propagates a refused profile when excluding a schedule date's profile rounds", () => {
+  const startDate = '2022-02-02';
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8 }],
+    venueProfiles: [{ courtsCount: 2 }],
+    setState: true,
+    startDate,
+  });
+
+  // a profile naming an unknown venue is refused by getProfileRounds
+  const schedulingProfile = [{ scheduleDate: startDate, venues: [{ venueId: 'unknownVenue', rounds: [] }] }];
+  const result: any = competitionEngine.getRounds({ excludeScheduleDateProfileRounds: startDate, schedulingProfile });
+  expect(result.error).toEqual(VENUE_NOT_FOUND);
+  expect(result.rounds).toBeUndefined();
 });

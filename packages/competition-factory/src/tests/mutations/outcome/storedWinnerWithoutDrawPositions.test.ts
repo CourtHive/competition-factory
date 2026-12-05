@@ -1,5 +1,4 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -7,14 +6,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { COMPLETED, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import { AD_HOC } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A WINNER GIVEN AGAIN TO A MATCHUP WITH NO drawPositions IS REFUSED BEFORE THE FIRST WRITE (record soak 2026-11-18,
@@ -28,8 +19,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * unchanged only if nothing was written. A double exit entered over the stored winner was refused by v1's removal
  * before any write, and v2 planned no refusal for that route: it now refuses the same (row 24's removal clause).
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 /** an ad hoc round with one result, then every matchUp numbered within its round as the converter stores them */
 function numberedAdHocRound() {
@@ -58,11 +47,10 @@ const CALLS: [string, object][] = [
   ['a double exit', { matchUpStatus: DOUBLE_WALKOVER }],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each(CALLS)('given %s, the call is refused and nothing is written', (_name, outcome) => {
     const { tournamentRecord, drawId, matchUpId } = numberedAdHocRound();
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });

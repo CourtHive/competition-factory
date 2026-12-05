@@ -6,7 +6,7 @@ title: addNotes
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+The method is **removed from the production governors in 8.0.0**. Its former engine call returns `ERR_METHOD_REMOVED`. It has no public replacement.
 
 :::
 
@@ -20,7 +20,15 @@ export function addNotes(params?);
 
 ## Engine effects
 
-**State writes:** conditional: mutates supplied element. **Notices:** none in helper. Source review: `Object.assign(params.element, { notes })`; engine ownership depends on supplied object.
+The retired engine call returns its removal error before writing state or emitting notices.
+
+```js
+const element = { notes: 'Original note' };
+const result = tournamentEngine.execute({ method: 'addNotes', params: { element, notes: 'Revised note' } });
+// result.error.code is 'ERR_METHOD_REMOVED'. element.notes is still 'Original note'.
+```
+
+**7.x implementation writes:** conditional: mutates supplied element. **Notices:** none in helper. Source review: `Object.assign(params.element, { notes })`; engine ownership depends on supplied object.
 
 ## Consumer evidence
 
@@ -28,10 +36,10 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `tournamentGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `tournamentGovernor`.
+- **Standalone package API after 8.0.0:** internal to Factory.
 - **Implementation:** [`src/mutate/base/addRemoveNotes.ts` — `addNotes`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/base/addRemoveNotes.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
+- **Replacement workflow:** none.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
@@ -40,12 +48,7 @@ The passages below preserve the existing governor documentation. **Engine exampl
 
 ### From governors/tournament-governor.md
 
-Adds notes to the supplied element object. It does not resolve participant, event or draw IDs.
-
-```js
-// 7.x direct governor call: element is required.
-tournamentGovernor.addNotes({ element, notes });
-```
+In 7.x, `tournamentGovernor.addNotes({ element, notes })` added notes directly to the supplied element. It did not resolve participant, event or draw IDs.
 
 `element` must be an object; `notes` must be a non-empty string (the implementation also admits its testing sentinel). The operation mutates `element.notes`, returns success, and refuses missing notes or invalid elements/values. Entity-ID targeting previously shown here was incorrect.
 

@@ -1,4 +1,4 @@
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 import tournamentEngine from '@Engines/syncEngine';
@@ -12,8 +12,8 @@ import Ajv from 'ajv';
 // constants
 import { ABANDONED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { PAIR, SIGNED_IN } from '@Constants/participantConstants';
-import { PRACTICE } from '@Constants/scheduleConstants';
 import { DOUBLES, TEAM } from '@Constants/eventConstants';
+import { PRACTICE } from '@Constants/scheduleConstants';
 
 /**
  * EVERY STORED FIELD THE TYPES DECLARE, THE SCHEMA DECLARES.
@@ -93,7 +93,7 @@ const REPORTED_TIE_FORMAT = {
  * record only by import; the first test covers their declaration.
  */
 function storedFieldsScenario() {
-  const additionalSeeds = { ...POLICY_SEEDING_ITF[POLICY_TYPE_SEEDING], additionalSeeds: { maxCount: 1 } };
+  const additionalSeeds = { ...TEMPLATE_SEEDING_ITF[POLICY_TYPE_SEEDING], additionalSeeds: { maxCount: 1 } };
   mocksEngine.generateTournamentRecord({
     venueProfiles: [{ venueId: 'venue', courtsCount: 2 }],
     participantsProfile: { participantsCount: 40 },
@@ -142,7 +142,7 @@ function storedFieldsScenario() {
     {
       method: 'setMatchUpStatus',
       params: {
-        outcome: { matchUpStatus: WALKOVER, winningSide: 1, matchUpStatusCodes: ['', 'WO'] },
+        outcome: { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'WO' } },
         matchUpId: east(2).matchUpId,
         drawId: 'compass',
       },
@@ -150,7 +150,7 @@ function storedFieldsScenario() {
     {
       method: 'setMatchUpStatus',
       params: {
-        outcome: { matchUpStatus: ABANDONED, matchUpStatusCodes: ['RAIN'] },
+        outcome: { matchUpStatus: ABANDONED, matchUpStatusCode: 'RAIN' },
         matchUpId: east(3).matchUpId,
         drawId: 'compass',
       },

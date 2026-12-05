@@ -79,6 +79,12 @@ The following actions can be controlled by this policy:
 - **Clearing** the position (**REMOVE**, `removeDrawPositionAssignment`) removes the flag along with the participant.
 - **Swapping** positions (**SWAP**, `swapDrawPositionAssignments`) moves the flag with the qualifier it belongs to, including when the other position is a BYE. Two seats that are both still waiting for a qualifier are not swapped.
 
+#### Swaps that contradict results
+
+**SWAP** lists in `availableAssignments` only the positions that `swapDrawPositionAssignments` accepts without `CONTRADICTORY_POSITION_ACTION`. For example, a BYE whose opponent has played on through it is not offered, and that includes an opponent with a `WALKOVER` or `DEFAULTED` recorded in the next round. Positions the BYE could swap with before that result are offered again once the result is cleared. When no position qualifies, **SWAP** is not offered.
+
+The same holds in a round robin group: a BYE is not offered for a swap once the participant who meets it in the group's first round has a result in a later round of the group. A direct `swapDrawPositionAssignments` call is refused with `CONTRADICTORY_POSITION_ACTION`, and nothing is written.
+
 ### Seeding Actions
 
 | Action           | Constant       | Method                                                                              | Description                                                 |
@@ -87,7 +93,9 @@ The following actions can be controlled by this policy:
 | **REMOVE_SEED**  | `REMOVE_SEED`  | [`removeSeededParticipant`](../governors/draws-governor.md#removeseededparticipant) | Remove only the seeding; keep the participant in position   |
 | **SEED_CASCADE** | `SEED_CASCADE` | [`seedWithdrawalCascade`](../governors/draws-governor.md#seedwithdrawalcascade)     | Withdraw a seeded participant and cascade replacement seeds |
 
-`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure with no active draw positions and assigned seeds in a lower block. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
+**REMOVE_SEED** is offered only at a seat whose participant holds a seed assignment in that structure, which is what `removeSeededParticipant` looks up. An unseeded participant, an empty seat or a qualifier placeholder has no seed to remove, and a direct call there is refused with `NOT_FOUND`. `activePositionOverrides` can make **REMOVE_SEED** available at an active seat, but only a seeded one.
+
+`removeSeededParticipant` retains its legacy method name, but `REMOVE_SEED` does not withdraw the participant or rotate other seeds. `SEED_CASCADE` is the separate withdrawal operation. It is offered for a seeded participant in a MAIN stage sequence 1, non-round-robin structure in which no matchUp has been played and a lower block has assigned seeds. It is not offered when the cascade would change a seat whose participant has a recorded exit. Like every other action, it obeys the policy: it is offered only where the structure's `enabledActions` is empty or names `SEED_CASCADE`, and never where its `disabledActions` names it. See [Seed Withdrawal Cascade](../concepts/seed-withdrawal-cascade.md) for examples and eligibility details.
 
 ### Participant Metadata Actions
 
@@ -109,12 +117,12 @@ The **NICKNAME** action sets `participantOtherName` on the participant. When pre
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
 // - All actions enabled for QUALIFYING and MAIN stage 1
-// - Limited actions (SEED_VALUE, ADD_NICKNAME, ADD_PENALTY, QUALIFYING_PARTICIPANT, ASSIGN_QUALIFIER) for other stages
+// - Limited actions (NICKNAME, PENALTY, QUALIFIER, ASSIGN_QUALIFIER, SEED_VALUE) for other stages
 {
   positionActions: {
     policyName: 'positionActionsDefault',
@@ -130,9 +138,9 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
         stages: [],                           // All other stages
         stageSequences: [],                   // All sequences
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'QUALIFYING_PARTICIPANT',
+          'NICKNAME',
+          'PENALTY',
+          'QUALIFIER',
           'ASSIGN_QUALIFIER',
           'SEED_VALUE'
         ],
@@ -154,7 +162,7 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 ### 1. Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Standard behavior - actions enabled for main structures, limited for consolations
@@ -166,7 +174,7 @@ tournamentEngine.attachPolicies({
 ### 2. No Movement Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
 
 // Only allow seeding and metadata changes - no participant movement
@@ -177,7 +185,7 @@ const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
     enabledStructures: [{
       stages: [],
       stageSequences: [],
-      enabledActions: ['SEED_VALUE', 'ADD_NICKNAME', 'ADD_PENALTY'],
+      enabledActions: ['SEED_VALUE', 'NICKNAME', 'PENALTY'],
       disabledActions: []
     }]
   }
@@ -187,7 +195,7 @@ const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
 ### 3. Disabled Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 
 // Completely disable all position actions
@@ -203,7 +211,7 @@ const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 ### 4. Unrestricted Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 
 // Allow all actions everywhere, even when positions are active
@@ -229,7 +237,7 @@ const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 ### Disable All Position Actions
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 // Completely lock down draw - no position changes allowed
@@ -311,13 +319,13 @@ const stageSpecificPolicy = {
         // MAIN: Limited to non-movement actions
         stages: ['MAIN'],
         stageSequences: [1],
-        enabledActions: ['SEED_VALUE', 'REMOVE_SEED', 'ADD_NICKNAME', 'ADD_PENALTY'],
+        enabledActions: ['SEED_VALUE', 'REMOVE_SEED', 'NICKNAME', 'PENALTY'],
       },
       {
         // CONSOLATION: Only metadata
         stages: ['CONSOLATION'],
         stageSequences: [],
-        enabledActions: ['ADD_NICKNAME', 'ADD_PENALTY'],
+        enabledActions: ['NICKNAME', 'PENALTY'],
       },
     ],
   },
@@ -337,8 +345,8 @@ const noSwapPolicy = {
         stageSequences: [1],
         enabledActions: [], // All actions initially
         disabledActions: [
-          'SWAP_PARTICIPANTS', // Specifically disable swapping
-          'MODIFY_PAIR_ASSIGNMENT', // And pair modifications
+          'SWAP', // Specifically disable swapping
+          'MODIFY_PAIR', // And pair modifications
         ],
       },
     ],
@@ -383,9 +391,9 @@ const multiQualifyingPolicy = {
         stages: ['QUALIFYING'],
         stageSequences: [2, 3], // Later qualifying rounds
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'QUALIFYING_PARTICIPANT', // Can still place qualifiers
+          'NICKNAME',
+          'PENALTY',
+          'QUALIFIER', // Can still place qualifiers
         ],
       },
     ],
@@ -410,10 +418,10 @@ const proTournamentPolicy = {
         stages: ['MAIN'],
         stageSequences: [1],
         enabledActions: [
-          'ADD_NICKNAME',
-          'ADD_PENALTY',
-          'ALTERNATE_PARTICIPANT', // Can add alternates for withdrawals
-          'WITHDRAW_PARTICIPANT', // Can process withdrawals
+          'NICKNAME',
+          'PENALTY',
+          'ALTERNATE', // Can add alternates for withdrawals
+          'WITHDRAW', // Can process withdrawals
         ],
       },
       {
@@ -440,9 +448,9 @@ const clubPolicy = {
     otherFlightEntries: true, // Can pull from any flight
     disableRoundRestrictions: true, // Flexible qualifier placement
     activePositionOverrides: [
-      'SWAP_PARTICIPANTS', // Can fix mistakes after play starts
-      'ASSIGN_PARTICIPANT',
-      'REMOVE_ASSIGNMENT',
+      SWAP_PARTICIPANTS, // 'SWAP': can fix a misplaced player after play starts
+      SEED_VALUE,
+      REMOVE_SEED,
     ],
   },
 };
@@ -459,14 +467,7 @@ const constructionPolicy = {
       {
         stages: [],
         stageSequences: [],
-        enabledActions: [
-          'ASSIGN_PARTICIPANT',
-          'REMOVE_ASSIGNMENT',
-          'SWAP_PARTICIPANTS',
-          'ASSIGN_BYE',
-          'SEED_VALUE',
-          'REMOVE_SEED',
-        ],
+        enabledActions: ['ASSIGN', 'REMOVE', 'SWAP', 'BYE', 'SEED_VALUE', 'REMOVE_SEED'],
       },
     ],
     otherFlightEntries: false,
@@ -487,8 +488,8 @@ const livePolicy = {
         stages: [],
         stageSequences: [],
         enabledActions: [
-          'ADD_NICKNAME', // Commentary team can add nicknames
-          'ADD_PENALTY', // Referees can add penalties
+          'NICKNAME', // Commentary team can add nicknames
+          'PENALTY', // Referees can add penalties
         ],
       },
     ],
@@ -506,6 +507,10 @@ Position actions are automatically restricted based on position state:
 
 **Definition:** Positions where the participant has completed at least one match.
 
+A `WALKOVER` or `DEFAULTED` recorded against the participant counts as a result for them. This holds even when their opponent has not arrived yet, for example when that opponent is an unfilled qualifier seat or the exit is still waiting for them. So that seat loses what any active seat loses: BYE, REMOVE, WITHDRAW and SWAP are not offered there, an alternate, lucky loser or qualifier cannot replace the participant, and a seed withdrawal cascade that would change the seat is not offered. To do any of these, clear the exit first. An exit carried into a matchUp from an earlier one does not make that seat active.
+
+A recorded exit that is still waiting for its opponent makes only that seat active. It does not count as play in the structure: seeding actions (`SEED_VALUE`, `REMOVE_SEED`) and `SEED_CASCADE` stay available at the other seats until a matchUp is played.
+
 **Default Restrictions:**
 
 - Cannot remove participant
@@ -518,12 +523,24 @@ Position actions are automatically restricted based on position state:
 - `ADD_NICKNAME`
 - `ADD_PENALTY`
 
-**Override:** Use `activePositionOverrides` to enable specific actions even when position is active.
+**Override:** Use `activePositionOverrides` to enable specific actions even when position is active. It lists action
+types as `positionActionConstants` defines them, and three are read:
+
+- `SEED_VALUE` and `REMOVE_SEED` stay available after play has begun in the structure.
+- `SWAP_PARTICIPANTS` (`'SWAP'`) offers **SWAP** at an active seat, to correct a misplaced player after play has started.
+  It is offered only between two seats that each hold a participant and that `swapDrawPositionAssignments` accepts.
+  The swap exchanges who stands at the two seats and the results stay with the seats, so each moved participant takes
+  over the results recorded at their new seat, including a `WALKOVER` or `DEFAULTED` recorded there. An active seat
+  is not offered for a swap with a BYE, an empty seat or a seat waiting for a qualifier.
 
 ```js
-// Enable seeding even for active positions
-activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
+// Enable seeding after play has begun in the structure, and swaps at active seats
+activePositionOverrides: [SEED_VALUE, REMOVE_SEED, SWAP_PARTICIPANTS];
 ```
+
+`swapDrawPositionAssignments` does not read the policy: called directly, it swaps two seats that each hold a participant
+whether or not they are active, with the same effect on their results, unless the swap would contradict the draw's
+results (`CONTRADICTORY_POSITION_ACTION`).
 
 ### Inactive Draw Positions
 
@@ -540,6 +557,62 @@ activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'];
 - Cannot withdraw (BYE can't withdraw)
 - Can remove BYE assignment
 - Can replace with participant
+
+### A BYE at a Scheduled Seat
+
+`assignDrawPositionBye` refuses an operator's BYE with `MATCHUP_HAS_SCHEDULING` when a matchUp the BYE would decide
+already holds a court, a venue, a date, a time or an order of play, and `preserveScheduling` is not given. Keeping the
+placement or giving it back is the operator's decision, so the engine does not guess.
+
+The **BYE** offered at such an empty seat says so: its payload carries `preserveScheduling` with no value.
+
+```js
+{
+  type: 'BYE',
+  method: 'assignDrawPositionBye',
+  payload: { drawId, structureId, drawPosition, isPositionAction: true, preserveScheduling: undefined },
+}
+```
+
+Test for the key with `'preserveScheduling' in action.payload`, since its value is `undefined`. `JSON.stringify` drops
+a key whose value is `undefined`, so read the marker from the result itself, not from a serialized copy. When the key is
+present, ask the operator and send the payload with a value:
+
+- `preserveScheduling: true` places the BYE and keeps the placement. A BYE that holds a court is shown on the schedule
+  and flagged `CONFLICT_BYE_SCHEDULED`.
+- `preserveScheduling: false` places the BYE and releases the placement (`allocatedCourts`, `courtId`, `venueId`,
+  `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime`, `timeModifiers`). Start, stop, resume and end
+  times are never touched. The decision also covers every matchUp the BYE advances into.
+
+Sent unchanged, the payload is refused with `MATCHUP_HAS_SCHEDULING`, and the record is left as it was. At a seat whose
+matchUps hold no scheduling, the payload has no `preserveScheduling` key and succeeds as offered. The **BYE** offered at
+an occupied seat (`removeDrawPositionAssignment` with `replaceWithBye: true`) keeps the placement without asking, and
+carries no marker. See [Assigning a BYE preserves scheduling](../governors/schedule-governor.md#assigning-a-bye-preserves-scheduling).
+
+### Lucky Draws
+
+A `LUCKY_DRAW` (or `ADAPTIVE`) draw holds at most one BYE; a second is refused with `LUCKY_DRAW_BYE_LIMIT`. Once the
+draw holds its BYE, **BYE** is not offered at any other position, empty or occupied. While it holds none, **BYE** is
+offered as in any other draw.
+
+### A BYE Beside a BYE Across a WINNER Link
+
+**BYE** is not offered at a seat whose opponent is already a BYE when that matchUp sends its winner across a `WINNER`
+link to another structure, such as Qualifier 1 and the Eliminator of a [Page Playoff](../concepts/draw-types/page-playoff.mdx).
+A matchUp of two BYEs has nobody to send across the link, so the seat it owes in the target structure would never be
+filled. A direct `assignDrawPositionBye` call there is refused with `CONTRADICTORY_POSITION_ACTION`.
+
+### A BYE at a Reserved Seat
+
+**BYE** is not offered at a seat that a matchUp not yet decided still owes: a seat reserved for a winner or a loser
+still to arrive across a `WINNER` or `LOSER` link from another structure, where placing the BYE would leave the
+receiving matchUp fewer open seats than the arrivals owed to it. For example, under a policy that enables every
+structure, the seats of a fresh [Page Playoff](../concepts/draw-types/page-playoff.mdx) that wait for arrivals into the
+Qualifier 2 and Final matchUps are not offered a BYE. This holds for both BYE offers: at an empty seat
+(`assignDrawPositionBye`) and at an occupied seat (`removeDrawPositionAssignment` with `replaceWithBye: true`). The
+writers refuse such a BYE with `CONTRADICTORY_POSITION_ACTION`, so the offer is withheld rather than sent to be refused.
+Links from a `QUALIFYING` structure are not counted: this rule does not withhold a BYE from a seat waiting for a
+qualifier.
 
 ---
 
@@ -588,10 +661,12 @@ const swapAction = validActions.find((action) => action.type === 'SWAP');
 
 // 3. Execute using method and payload
 if (swapAction) {
-  const { method, payload } = swapAction;
+  const { method, payload, availableAssignments } = swapAction;
 
-  // Add required parameters
-  payload.swapDrawPositions = [5, 9];
+  // Add the second drawPosition: payload.drawPositions holds the selected one ([5]);
+  // the other must be one of availableAssignments
+  const target = availableAssignments.find((assignment) => assignment.drawPosition === 9);
+  payload.drawPositions = [...payload.drawPositions, target.drawPosition];
 
   // Execute
   const result = tournamentEngine[method](payload);
@@ -630,7 +705,7 @@ positionActions({ drawPosition: 1, structureId, drawId });
 ```js
 // First round finished - active positions restricted
 positionActions({ drawPosition: 1, structureId, drawId });
-// → Returns: ['ADD_NICKNAME', 'ADD_PENALTY']
+// → Returns: ['NICKNAME', 'PENALTY']
 // (position 1 participant has played - is active)
 
 positionActions({ drawPosition: 17, structureId, drawId });
@@ -647,7 +722,7 @@ positionActions({
   structureId: consolationStructureId,
   drawId,
 });
-// → Returns: ['ADD_NICKNAME', 'ADD_PENALTY', 'QUALIFYING_PARTICIPANT']
+// → Returns: ['NICKNAME', 'PENALTY', 'QUALIFIER']
 ```
 
 ### Scenario 4: BYE Position
@@ -656,8 +731,8 @@ positionActions({
 // BYE positions can't be withdrawn, but can be replaced
 positionActions({ drawPosition: 2, structureId, drawId });
 // isByePosition: true
-// validActions: excludes 'WITHDRAW_PARTICIPANT'
-// includes: 'REMOVE_ASSIGNMENT', 'ASSIGN_PARTICIPANT'
+// validActions: excludes 'WITHDRAW'
+// includes: 'REMOVE', 'ASSIGN'
 ```
 
 ---
@@ -668,7 +743,7 @@ positionActions({ drawPosition: 2, structureId, drawId });
 
 ```js
 import { expect, it } from 'vitest';
-import { mocksEngine, tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 it('default policy allows all actions in main draw stage 1', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -747,12 +822,13 @@ it('restricts actions for active draw positions', () => {
 ### Test 3: Verify Custom Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
 it('respects custom policy definitions', () => {
+  // seeded, so that drawPosition 1 holds seed 1: REMOVE_SEED is offered only at a seeded seat
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 16, participantsCount: 16 }],
+    drawProfiles: [{ drawSize: 16, participantsCount: 16, seedsCount: 4 }],
   });
 
   tournamentEngine.setState(tournamentRecord);
@@ -783,7 +859,7 @@ it('respects custom policy definitions', () => {
 
   const actionTypes = validActions.map((a) => a.type);
 
-  expect(actionTypes).toEqual(['SEED_VALUE', 'REMOVE_SEED']);
+  expect(actionTypes).toEqual(expect.arrayContaining(['SEED_VALUE', 'REMOVE_SEED']));
   expect(actionTypes).not.toContain('SWAP');
   expect(actionTypes).not.toContain('REMOVE');
 });
@@ -792,7 +868,7 @@ it('respects custom policy definitions', () => {
 ### Test 4: Verify Disabled Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 
 it('disabled policy returns no actions', () => {

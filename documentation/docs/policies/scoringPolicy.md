@@ -25,7 +25,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
   scoring: {
     policyName?: string;                               // Optional policy identifier
 
-    // Default format for all matchUps
+    // Format a generated draw takes when neither the call nor the event names one
     defaultMatchUpFormat?: string;                     // e.g., 'SET3-S:6/TB7'
 
     // Deletion permissions when scores exist
@@ -36,7 +36,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
 
     // Scoring requirements
     requireParticipantsForScoring?: boolean;           // Both participants must be present (default: false)
-    requireAllPositionsAssigned?: boolean | undefined; // All positions assigned before scoring (default: undefined = true)
+    requireAllPositionsAssigned?: boolean;             // Every structure fully positioned before scoring (default: not required)
 
     // Change propagation: a value set here (true or false) overrides the setMatchUpStatus call;
     // left out, the call decides (see Exit-Status Propagation below)
@@ -86,7 +86,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
 ## Default Scoring Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 
 // Defaults:
@@ -98,14 +98,14 @@ const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 //       structures: false                             // Cannot delete structures with scores
 //     },
 //     requireParticipantsForScoring: false,           // Participants not required
-//     requireAllPositionsAssigned: undefined,         // Defaults to true for MAIN stage
+//     requireAllPositionsAssigned: undefined,         // Not required
 //     allowChangePropagation: undefined,              // Silent: the setMatchUpStatus call decides
 //     propagateExitStatus: undefined,                 // Silent: the setMatchUpStatus call decides
 //     propagateRetirementAsExit: undefined,           // Silent: the call decides; absent both, false
 //     stage: {
 //       MAIN: {
 //         stageSequence: {
-//           1: { requireAllPositionsAssigned: true }  // Main draw must be complete
+//           1: { requireAllPositionsAssigned: false } // MAIN may be scored while still being positioned
 //         }
 //       }
 //     },
@@ -131,15 +131,34 @@ const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 
 ### Default Matchup Format
 
+`defaultMatchUpFormat` is the format `generateDrawDefinition` gives a draw that is not TEAM when the call passes no
+`matchUpFormat` and the event has none of its own. The scoring policy is looked up as other policies are: one passed
+with the call in `policyDefinitions`, else the one attached to the event, else the one attached to the tournament. With
+no scoring policy, or one without `defaultMatchUpFormat`, the draw takes `SET3-S:6/TB7`.
+
+The precedence, highest first:
+
+1. a `matchUpFormat` passed to `generateDrawDefinition`
+2. the event's `matchUpFormat`: the draw stores none and its matchUps inherit the event's
+3. `defaultMatchUpFormat` of the scoring policy, resolved as above
+4. `SET3-S:6/TB7`
+
+The format is stored on the draw, so every structure in it (playoff, consolation and qualifying structures included)
+and every matchUp added later inherits it unless it holds its own. A draw already generated keeps its format when a
+policy is attached later. A malformed `defaultMatchUpFormat` is refused at draw generation, as a malformed
+`matchUpFormat` argument is. A TEAM draw takes its formats from its tieFormat's collections, so
+`defaultMatchUpFormat` does not apply to it. Mock draws generated from `drawProfiles` or `eventProfiles` follow the same
+precedence.
+
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING } = policyConstants;
 
 // Set tournament-wide default format
 const defaultFormatPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Standard Scoring',
-    defaultMatchUpFormat: 'SET3-S:6/TB7', // All matchUps use this by default
+    defaultMatchUpFormat: 'SET3-S:6/TB7', // draws generated without a matchUpFormat use this
   },
 };
 
@@ -270,8 +289,8 @@ const flexibleDeletionPolicy = {
 ### Limit Available Formats (USTA Example)
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SCORING_USTA } = fixtures.policies;
+import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // USTA policy includes approved formats only
 const ustaPolicy = {
@@ -396,8 +415,8 @@ const stageSpecificPolicy = {
 ### USTA Status Codes (Comprehensive)
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SCORING_USTA } = fixtures.policies;
+import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // USTA policy includes detailed status codes:
 const ustaStatusCodes = {
@@ -519,7 +538,7 @@ const ustaStatusCodes = {
 
 // UI displays status code selector
 tournamentEngine.attachPolicies({
-  policyDefinitions: POLICY_SCORING_USTA,
+  policyDefinitions: TEMPLATE_SCORING_USTA,
 });
 
 const { policy } = tournamentEngine.findPolicy({
@@ -558,7 +577,7 @@ const propagationPolicy = {
 // 5. Without propagation: Manual repositioning required
 
 // WARNING: Can cause unexpected changes in large structures
-// Recommended: Keep false for manual control. Since 7.5.0 a `false` in the policy also overrides
+// Recommended: Keep false for manual control. A `false` in the policy also overrides
 // a per-call `allowChangePropagation: true`; leave the key out to let each call decide.
 ```
 
@@ -581,7 +600,7 @@ const propagationPolicy = {
 //   a policy that SPEAKS (true or false) wins over anything on the call
 //   a policy that is SILENT leaves it to setMatchUpStatus({ ..., propagateExitStatus })
 //   absent both: undefined (no propagation); propagateRetirementAsExit: false
-//   POLICY_SCORING_DEFAULT: silent on all three   POLICY_SCORING_USTA: both exit flags true
+//   POLICY_SCORING_DEFAULT: silent on all three   TEMPLATE_SCORING_USTA: both exit flags true
 // So a director cannot pass `false` under a policy that says `true`, nor `true` under one that
 // says `false`; a provider that wants the call to decide leaves the key out of its policy.
 ```
@@ -593,12 +612,12 @@ const propagationPolicy = {
 ### USTA Tournament
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SCORING_USTA } = fixtures.policies;
+import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // Use complete USTA policy
 tournamentEngine.attachPolicies({
-  policyDefinitions: POLICY_SCORING_USTA,
+  policyDefinitions: TEMPLATE_SCORING_USTA,
 });
 
 // Includes:
@@ -609,9 +628,9 @@ tournamentEngine.attachPolicies({
 // - Main draw position requirement
 ```
 
-A USTA tournament also attaches `POLICY_PROGRESSION_USTA`, so that a double walkover produces a
+A USTA tournament also attaches `TEMPLATE_PROGRESSION_USTA`, so that a double walkover produces a
 walkover rather than a BYE in the connected structure. See
-[Progression Policy](./progressionPolicy.md#usta-policy_progression_usta).
+[Progression Policy](./progressionPolicy.md#usta-template_progression_usta).
 
 ### ITF Junior Event
 
@@ -698,8 +717,7 @@ const processCodePolicy = {
 
 ## Notes
 
-- **requireAllPositionsAssigned**: `undefined` defaults to `true` for MAIN stage
-- **Stage-specific overrides**: More specific than global setting
+- **requireAllPositionsAssigned**: not required unless a policy sets it `true`, at the top of the policy (every structure) or under `stage[stage].stageSequence[n]` (that stage sequence). A structure is fully positioned when every drawPosition holds a participant, a BYE or a qualifier. Either setting `true` requires it; a stage-level `false` does not lift a top-level `true`. The default does not require it; `POLICY_SCORING_USTA` requires it for MAIN stage sequence 1
 - **Format restrictions**: Empty array = no restrictions (all formats allowed)
 - **Status codes**: Used for detailed match outcome tracking
 - **Deletion protection**: Prevents accidental data loss
@@ -726,8 +744,9 @@ const processCodePolicy = {
 
 **Available Presets:**
 
-- `POLICY_SCORING_DEFAULT` - Basic policy
-- `POLICY_SCORING_USTA` - Complete USTA policy with 19 formats and comprehensive status codes
+- `POLICY_SCORING_DEFAULT` - Basic policy (`fixtures.policies`)
+- `TEMPLATE_SCORING_USTA` - Complete USTA policy with 19 formats and comprehensive status codes (the catalogue package,
+  `@courthive/competition-catalogue`)
 
 **Custom Federations:**
 Create federation-specific policies following USTA pattern:

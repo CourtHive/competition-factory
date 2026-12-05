@@ -1,14 +1,15 @@
-import { blankScore, CLEAR_SCORE, indexed, scoreless, sideOf, structureStamps, unplaced } from './planShared';
+import { blankScore, indexed, scoreless, sideOf, structureStamps, unplaced } from './planShared';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
+import { plannedWinnerReceipt } from './producedTarget';
 import { unwoundOps, unwoundView } from './unwindPath';
 import { isDoubleExit } from '@Validators/isExit';
 import { scheduleOps } from './schedulePlan';
+import { holdsReasons } from '../reasons';
 import { resultOps } from './resultOps';
 
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpWrite, PlanArgs, RebuildView } from '../types';
-import type { SideExitProvenance } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -26,7 +27,7 @@ function terminalMainAward(
   const mainId = after.view.targets.winnerMatchUpId;
   const main = indexed(after.view, mainId);
   if (!main || main.winnerMatchUpId || main.loserMatchUpId || !unplaced(main) || !scoreless(main)) return undefined;
-  if (main.matchUpStatus !== WALKOVER || main.winningSide || main.matchUpStatusCodes?.length) return undefined;
+  if (main.matchUpStatus !== WALKOVER || main.winningSide || holdsReasons(main)) return undefined;
   const [kept, ...more] = Object.entries(main.sideExitProvenance ?? {});
   if (!kept || more.length || kept[1].previousMatchUpStatus !== DOUBLE_WALKOVER) return undefined;
   const origin = indexed(after.view, kept[1].sourceMatchUpId);
@@ -48,14 +49,21 @@ function terminalMainAward(
     winningSide: side,
     resetsScore: true,
     score: blankScore(),
-    matchUpStatusCodes: [],
-    stampsScoredTime: false,
     retainedExitPlanned: true,
   };
-  const provenance: SideExitProvenance = {
-    ...main.sideExitProvenance,
-    [side]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: args.request.matchUpId },
-  };
+  if (!placed) return undefined;
+  const receiver = indexed(placed.view, main.matchUpId);
+  const feeder = indexed(placed.view, args.request.matchUpId);
+  const retained = plannedWinnerReceipt(placed.view, { [3 - side]: kept[1] }, receiver, origin, 3 - side);
+  const arrival = plannedWinnerReceipt(
+    placed.view,
+    { [side]: { previousMatchUpStatus: COMPLETED, sourceMatchUpId: args.request.matchUpId } },
+    receiver,
+    feeder,
+    side,
+  );
+  if (!retained || !arrival || retained[3 - side] || arrival[side]) return undefined;
+  const provenance = { ...retained, ...arrival };
   return { result, provenance };
 }
 
@@ -69,13 +77,7 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
   const original = indexed(view, source?.winnerMatchUpId);
   if (!source || !original || original.structureId !== source.structureId) return undefined;
   if (original.winnerMatchUpId || original.loserMatchUpId || !isDoubleExit(original.matchUpStatus)) return undefined;
-  if (
-    !unplaced(original) ||
-    !scoreless(original) ||
-    original.matchUpStatusCodes?.length ||
-    original.schedule?.scoredTime
-  )
-    return undefined;
+  if (!unplaced(original) || !scoreless(original) || holdsReasons(original)) return undefined;
   if (
     original.winningSide ||
     request.score ||
@@ -124,8 +126,6 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
     matchUpId: relay.matchUpId,
     matchUpStatus: relay.matchUpStatus,
     winningSide: relaySide,
-    matchUpStatusCodes: [],
-    stampsScoredTime: false,
     retainedExitPlanned: true,
     announcedAs: 'assignMatchUpDrawPosition',
   };
@@ -159,7 +159,10 @@ export function terminalOccupiedWinnerOps(args: PlanArgs): OutcomeOp[] | undefin
   ];
 }
 
-/** Reserve beside the retained carrier on the folded clear, preserving v1's score and deferred-writer order. */
+/**
+ * Seat the arrival beside the retained carrier, preserving v1's score and deferred-writer order. With nobody arriving at
+ * the seat the BYE leaves, the carry waits there, pending, and nothing is reserved for whoever reaches it.
+ */
 export function retainedCarriedAwardOps(
   args: PlanArgs,
   unwound: OutcomeOp[],
@@ -172,21 +175,23 @@ export function retainedCarriedAwardOps(
   );
   if (!retained.length) return [];
   if (retained.length !== 1 || !args.rebuild) return undefined;
+  if (!arrival) return [];
   const award = retained[0];
   const reserve: OutcomeOp = {
     op: 'setMatchUpDrawPositions',
     matchUpId: award.matchUpId,
     drawPositions: [award.carrierDrawPosition, award.reservedDrawPosition].sort((a, b) => a - b),
   };
-  const after = args.rebuild([...unwound, ...(arrival?.ops ?? []), reserve], arrival ? 'winner' : CLEAR_SCORE);
+  const after = args.rebuild([...unwound, ...arrival.ops, reserve], 'winner');
   const final = after && indexed(after.view, award.matchUpId);
   const side = sideOf(final, award.carrierDrawPosition);
   const carrier = final?.sides?.find((candidate) => candidate.sideNumber === side);
   const empty = final?.sides?.find((candidate) => candidate.sideNumber === 3 - (side ?? 0));
   if (!side || carrier?.participantId !== award.participantId || empty?.drawPosition !== award.reservedDrawPosition)
     return undefined;
-  if (empty.participantId !== arrival?.participantId || empty.bye || empty.qualifier) return undefined;
-  const [entry] = Object.values(award.provenance);
+  if (!empty.participantId || empty.participantId !== arrival.participantId) return undefined;
+  const [key] = Object.keys(award.provenance);
+  if (!key?.startsWith('["')) return undefined;
   const result: Extract<OutcomeOp, { op: 'setMatchUpResult' }> = {
     op: 'setMatchUpResult',
     matchUpId: award.matchUpId,
@@ -195,14 +200,7 @@ export function retainedCarriedAwardOps(
     resetsScore: award.matchUpStatus === WALKOVER ? true : undefined,
     replaysCarriedExit: true,
     score: blankScore(),
-    matchUpStatusCodes: [],
-    stampsScoredTime: false,
     retainedExitPlanned: true,
   };
-  return [
-    reserve,
-    { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: { [side]: entry } },
-    result,
-    ...(arrival ? [] : [{ ...result, announcedAs: 'advanceWinner' as const }]),
-  ];
+  return [reserve, { op: 'setSideExitProvenance', matchUpId: award.matchUpId, provenance: award.provenance }, result];
 }

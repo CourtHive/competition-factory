@@ -2,7 +2,7 @@ import { getProfileRoundKey } from './schedulingUtils';
 import { extractDate } from '@Tools/dateTime';
 
 // types
-import type { DateSchedulingProfile } from './schedulingUtils';
+import type { ScheduleProfileDate } from '@Types/tournamentTypes';
 
 export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, eventIds, drawIds }) {
   const issues: string[] = [];
@@ -47,7 +47,7 @@ export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, event
 export function getMultipleVenueRoundIssues({
   schedulingProfile,
 }: {
-  schedulingProfile?: DateSchedulingProfile[];
+  schedulingProfile?: ScheduleProfileDate[];
 }): string[] {
   const issues: string[] = [];
   for (const dateSchedulingProfile of schedulingProfile ?? []) {

@@ -1,10 +1,12 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { setSubscriptions } from '@Global/state/globalState';
-import { COLLEGE_D3 } from '@Constants/tieFormatConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { afterEach, expect, it } from 'vitest';
 import {
   CANNOT_MODIFY_TIEFORMAT,
@@ -13,16 +15,18 @@ import {
   NOT_IMPLEMENTED,
 } from '@Constants/errorConditionConstants';
 
+const { COLLEGE_D3 } = tieFormatConstants;
+
 function fixture(type = SINGLES) {
   const {
     tournamentRecord,
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, eventType: TEAM, tieFormatName: COLLEGE_D3 }],
+    drawProfiles: [{ drawSize: 4, eventType: TEAM, tieFormat: resolveTieFormat(COLLEGE_D3) }],
   });
   const event = tournamentRecord.events![0];
   const draw = event.drawDefinitions![0];
-  const parents = draw.structures!.flatMap((s) => s.matchUps ?? []);
+  const parents = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
   const parent = parents[0];
   const collection = event.tieFormat!.collectionDefinitions.find((c) => c.matchUpType === type)!;
   const children = parent.tieMatchUps!.filter((m) => m.collectionId === collection.collectionId);
@@ -168,7 +172,10 @@ it('keeps broader conversion refused and disallows combining a type and count ch
   const f = fixture();
   let result: any = tournamentEngine.modifyCollectionDefinition({ ...f.params, matchUpId: undefined });
   expect(result.error).toBe(NOT_IMPLEMENTED);
-  result = tournamentEngine.modifyCollectionDefinition({ ...f.params, matchUpCount: f.collection.matchUpCount + 1 });
+  result = tournamentEngine.modifyCollectionDefinition({
+    ...f.params,
+    matchUpCount: defined(f.collection.matchUpCount, 'matchUpCount') + 1,
+  });
   expect(result.error).toBe(INVALID_VALUES);
 });
 

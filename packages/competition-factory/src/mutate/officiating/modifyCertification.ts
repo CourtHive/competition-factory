@@ -1,6 +1,6 @@
 // Constants
 import { MISSING_OFFICIAL_RECORD, CERTIFICATION_NOT_FOUND } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nowIso } from '@Tools/clock';
 
@@ -19,7 +19,7 @@ type ModifyCertificationArgs = {
 };
 
 export function modifyCertification({ officialRecord, certificationId, updates }: ModifyCertificationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message?: string; certificationId?: string };
   certification?: OfficialCertification;
   success?: boolean;

@@ -1,10 +1,15 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { plannedWinnerReceipt, producedTarget } from './producedTarget';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { SINGLE_EXITS, indexed, onwardFrom } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
-import { producedTarget } from './producedTarget';
+import { holdsReasons } from '../reasons';
 
 // constants and types
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { DirectionPlan, OutcomeView } from '../types';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { OutcomeOp } from '../ops';
 import {
   BYE,
   DEFAULTED,
@@ -13,13 +18,9 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
-import type { DirectionPlan, OutcomeView } from '../types';
-import type { HydratedMatchUp } from '@Types/hydrated';
-import type { OutcomeOp } from '../ops';
 
 /**
- * The produced exit's passage past a BYE-held matchUp (S7), shared by its two origins: a call's own double exit
+ * The produced exit's passage past a BYE-held matchUp, shared by its two origins: a call's own double exit
  * (`producedExit`) and a converged matchUp producing on (1c, `convergence`).
  */
 
@@ -46,6 +47,7 @@ type ByeHeldPassage = {
 };
 
 type ChainLevel = {
+  feederMatchUpId: string;
   matchUpId: string;
   matchUpStatus: MatchUpStatusUnion;
   sideNumber: 1 | 2;
@@ -57,12 +59,12 @@ type ConvergedChain = { levels: ChainLevel[]; pending?: ChainLevel };
 
 const cleanBeyond = (matchUp: HydratedMatchUp) =>
   !matchUp.loserMatchUpId &&
-  !matchUp.matchUpStatusCodes?.length &&
+  !holdsReasons(matchUp) &&
   !(matchUp.drawPositions ?? []).some(Boolean) &&
   !matchUp.sides?.some((side) => side.participantId || side.bye);
 
 /**
- * S7: a produced exit arriving past a BYE where a produced exit stands pending on the other side: the two converge
+ * a produced exit arriving past a BYE where a produced exit stands pending on the other side: the two converge
  * (`collapseDoubleExitStatus`), and that double exit produces on (v1's `doubleExitAdvancement` again), into a clean
  * matchUp where it stands pending, or into another pending exit, converging again, to the structure's end. Each level is
  * recorded on the side its exit arrives at, its source the matchUp that exit came from. Undefined where anything else
@@ -87,6 +89,7 @@ function producedChain(view: OutcomeView, first: HydratedMatchUp, arrival: Chain
     const next = target?.entry;
     if (!target || target.feed || !next || !cleanBeyond(next)) return undefined;
     incoming = {
+      feederMatchUpId: at.matchUpId,
       matchUpId: next.matchUpId,
       matchUpStatus: target.matchUpStatus,
       sideNumber: target.fedSide,
@@ -108,7 +111,7 @@ function firstPendingExit(matchUp: HydratedMatchUp, relays: ByeHeldPassage['rela
 }
 
 /**
- * S7: a double exit whose next matchUp holds a BYE on the side its produced exit is awarded to (a consolation feed round
+ * a double exit whose next matchUp holds a BYE on the side its produced exit is awarded to (a consolation feed round
  * whose fed seat took a BYE, or a plain round's double BYE). v1 leaves that matchUp a BYE: it records the produced exit
  * beside its BYE, on the side the double exit feeds (in a plain round the BYE's own origin, the matchUp beside, too), and
  * sends the exit on (`advanceByeAdvancedDrawPosition`) into the matchUp beyond, where it stands PENDING, no winner,
@@ -145,9 +148,10 @@ export function byeHeldProduced(
       from = beyond;
       continue;
     }
-    // a pending exit standing beyond: the two converge, straight past the first BYE (S7)
+    // a pending exit standing beyond: the two converge, straight past the first BYE
     if (firstPendingExit(beyond, relays)) {
       const converged = producedChain(view, beyond, {
+        feederMatchUpId: from.matchUpId,
         matchUpId: beyond.matchUpId,
         matchUpStatus: produced.matchUpStatus,
         sideNumber: target.fedSide,
@@ -176,13 +180,20 @@ export function byeHeldProduced(
  * exit recorded on its side; the first announced with neither event nor tournament (`advanceByeAdvancedDrawPosition`),
  * the rest with both (`doubleExitAdvancement`). Then the exit the last produces, pending in the clean matchUp after.
  */
-function chainOps({ levels, pending }: ConvergedChain): OutcomeOp[] {
+function chainOps(view: OutcomeView, { levels, pending }: ConvergedChain): OutcomeOp[] {
   const recorded = (level: ChainLevel): OutcomeOp[] => {
-    const provenance = buildSideExitProvenance({
+    const built = buildSideExitProvenance({
       sourceMatchUpStatus: level.sourceMatchUpStatus,
       sourceMatchUpId: level.sourceMatchUpId,
       sourceSideNumber: level.sideNumber,
     });
+    const provenance = plannedWinnerReceipt(
+      view,
+      built,
+      indexed(view, level.matchUpId),
+      indexed(view, level.feederMatchUpId),
+      level.sideNumber,
+    );
     return provenance ? [{ op: 'mergeSideExitProvenance', matchUpId: level.matchUpId, provenance }] : [];
   };
   const written = (level: ChainLevel, quiet: boolean, blanked?: boolean): OutcomeOp[] => [
@@ -191,9 +202,7 @@ function chainOps({ levels, pending }: ConvergedChain): OutcomeOp[] {
       matchUpId: level.matchUpId,
       matchUpStatus: level.matchUpStatus,
       ...(isDoubleExit(level.matchUpStatus) ? { removesWinningSide: true as const } : {}),
-      matchUpStatusCodes: [],
       ...(blanked ? { resetsScore: true, score: toBePlayed.score } : {}),
-      stampsScoredTime: false,
       ...(quiet ? { announcesContext: false as const } : {}),
     },
     ...recorded(level),
@@ -222,13 +231,21 @@ export function byeHeldProducedOps(
   const { beyond, arrivalSide, relays, onward, converged } = passage;
   // in a plain round the BYE came from the matchUp beside this one (a double BYE): its origin is recorded too
   const paired = indexed(view, produced.matchUpId)?.feedRound ? undefined : source.paired;
-  const recorded = (matchUpId: string, sourceSideNumber: 1 | 2, withPaired?: boolean): OutcomeOp[] => {
-    const provenance = buildSideExitProvenance({
+  const recorded = (
+    matchUpId: string,
+    sourceSideNumber: 1 | 2,
+    feederId: string,
+    withPaired?: boolean,
+  ): OutcomeOp[] => {
+    const built = buildSideExitProvenance({
       sourceMatchUpStatus: source.matchUpStatus,
       sourceMatchUpId: source.matchUpId,
       sourceSideNumber,
       ...(withPaired && paired ? { pairedMatchUpStatus: paired.matchUpStatus, pairedMatchUpId: paired.matchUpId } : {}),
     });
+    const receiver = indexed(view, matchUpId);
+    const own = plannedWinnerReceipt(view, built, receiver, indexed(view, feederId), sourceSideNumber);
+    const provenance = withPaired ? plannedWinnerReceipt(view, own, receiver, paired, 3 - sourceSideNumber) : own;
     return provenance ? [{ op: 'mergeSideExitProvenance', matchUpId, provenance }] : [];
   };
   // the exit lands PENDING in the first matchUp past the BYEs: announced with neither event nor tournament where it lands
@@ -240,15 +257,13 @@ export function byeHeldProducedOps(
       matchUpId,
       matchUpStatus: produced.matchUpStatus,
       ...(onward ? { winningSide: (3 - sideNumber) as 1 | 2 } : {}),
-      matchUpStatusCodes: [],
       // v1's writer here removes the score whatever the exit (`removeScore`), leaving it blanked
       resetsScore: true,
       ...(relays.length ? { initializesScore: true as const } : {}),
       score: toBePlayed.score,
-      stampsScoredTime: false,
       ...(relays.length ? { inContextBare: true as const } : { announcesContext: false as const }),
     },
-    ...recorded(matchUpId, sideNumber),
+    ...recorded(matchUpId, sideNumber, relays.at(-1)?.matchUpId ?? produced.matchUpId),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     // the awardee's position goes on, announced as `advanceWinner` with neither event nor tournament
     ...(onward
@@ -269,28 +284,24 @@ export function byeHeldProducedOps(
       op: 'setMatchUpResult',
       matchUpId: produced.matchUpId,
       matchUpStatus: BYE,
-      matchUpStatusCodes: [],
       removesWinningSide: true,
-      stampsScoredTime: false,
     },
-    ...recorded(produced.matchUpId, (3 - produced.winningSide) as 1 | 2, true),
+    ...recorded(produced.matchUpId, (3 - produced.winningSide) as 1 | 2, source.matchUpId, true),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: produced.matchUpId },
     // each BYE-held matchUp passed stays a BYE and records the exit on the side it arrives at
-    ...relays.flatMap(({ matchUpId, sideNumber }): OutcomeOp[] => [
+    ...relays.flatMap(({ matchUpId, sideNumber }, index): OutcomeOp[] => [
       {
         op: 'setMatchUpResult',
         matchUpId,
         matchUpStatus: BYE,
-        matchUpStatusCodes: [],
         resetsScore: true,
         score: toBePlayed.score,
-        stampsScoredTime: false,
         announcesContext: false,
       },
-      ...recorded(matchUpId, sideNumber),
+      ...recorded(matchUpId, sideNumber, relays[index - 1]?.matchUpId ?? produced.matchUpId),
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     ]),
     ...(beyond && arrivalSide ? landedOps(beyond.matchUpId, arrivalSide) : []),
-    ...(converged ? chainOps(converged) : []),
+    ...(converged ? chainOps(view, converged) : []),
   ];
 }

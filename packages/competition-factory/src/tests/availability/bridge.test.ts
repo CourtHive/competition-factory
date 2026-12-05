@@ -10,21 +10,17 @@ import {
   railsToDateAvailability,
   applyAvailabilityToTournamentRecord,
   buildSchedulingProfileFromUISelections,
-  todsAvailabilityToBlocks,
   validateSchedulingProfileFormat,
   validateDateAvailability,
   mergeOverlappingAvailability,
   calculateCourtHours,
-  type TodsDateAvailability,
+  type VenueDateAvailability,
   type SchedulingSelection,
-  type TodsVenue,
-} from '@Assemblies/governors/availabilityGovernor/bridge';
-import {
   BLOCK_TYPES,
   type VenueDayTimeline,
   type RailSegment,
   type BlockType,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // Test Fixtures
@@ -262,7 +258,7 @@ describe('applyAvailabilityToTournamentRecord', () => {
     });
 
     expect((result.venues[0] as HydratedVenue).dateAvailability).toHaveLength(1);
-    expect(result.venues[1].dateAvailability).toHaveLength(1);
+    expect(result.venues[1]).toHaveProperty('dateAvailability.length', 1);
   });
 });
 
@@ -322,93 +318,6 @@ describe('buildSchedulingProfileFromUISelections', () => {
   it('should handle empty selections array', () => {
     const profile = buildSchedulingProfileFromUISelections([]);
     expect(profile).toEqual([]);
-  });
-});
-
-// ============================================================================
-// todsAvailabilityToBlocks Tests
-// ============================================================================
-
-describe('todsAvailabilityToBlocks', () => {
-  it('should convert TODS availability to blocks', () => {
-    const venue: TodsVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }, { courtId: 'court-2' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-          courtIds: ['court-1'],
-        },
-      ],
-    };
-
-    const blocks = todsAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-    });
-
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toEqual({
-      court: {
-        tournamentId: TEST_TOURNAMENT,
-        venueId: 'venue-1',
-        courtId: 'court-1',
-      },
-      start: TEST_DATE_START_TIME,
-      end: TEST_DATE_END_TIME_2,
-      type: BLOCK_TYPES.AVAILABLE,
-    });
-  });
-
-  it('should apply to all courts when courtIds not specified', () => {
-    const venue: TodsVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }, { courtId: 'court-2' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-        },
-      ],
-    };
-
-    const blocks = todsAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-    });
-
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0].court.courtId).toBe('court-1');
-    expect(blocks[1].court.courtId).toBe('court-2');
-  });
-
-  it('should allow custom block type', () => {
-    const venue: TodsVenue = {
-      venueId: 'venue-1',
-      courts: [{ courtId: 'court-1' }],
-      dateAvailability: [
-        {
-          date: TEST_DAY,
-          startTime: '08:00',
-          endTime: '18:00',
-          venueId: 'venue-1',
-          courtIds: ['court-1'],
-        },
-      ],
-    };
-
-    const blocks = todsAvailabilityToBlocks({
-      venue,
-      tournamentId: TEST_TOURNAMENT,
-      blockType: 'SOFT_BLOCK',
-    });
-
-    expect(blocks[0].type).toBe(BLOCK_TYPES.SOFT_BLOCK);
   });
 });
 
@@ -489,8 +398,16 @@ describe('validateSchedulingProfileFormat', () => {
 });
 
 describe('validateDateAvailability', () => {
+  it('reports an invalid end time and an empty venue ID on the same entry', () => {
+    const entry = { date: TEST_DAY, startTime: '08:00', endTime: 'later', venueId: '' };
+    expect(validateDateAvailability([entry])).toEqual({
+      valid: false,
+      errors: ['Entry 0: invalid or missing endTime (expected HH:MM)', 'Entry 0: missing venueId'],
+    });
+  });
+
   it('should validate correct availability', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -505,7 +422,7 @@ describe('validateDateAvailability', () => {
   });
 
   it('should detect invalid date format', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: '06/15/2026',
         startTime: '08:00',
@@ -520,7 +437,7 @@ describe('validateDateAvailability', () => {
   });
 
   it('should detect invalid time format', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '8:00',
@@ -535,7 +452,7 @@ describe('validateDateAvailability', () => {
   });
 
   it('should detect endTime before startTime', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '18:00',
@@ -556,7 +473,7 @@ describe('validateDateAvailability', () => {
 
 describe('mergeOverlappingAvailability', () => {
   it('should merge overlapping entries', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -578,7 +495,7 @@ describe('mergeOverlappingAvailability', () => {
   });
 
   it('should merge adjacent entries', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -600,7 +517,7 @@ describe('mergeOverlappingAvailability', () => {
   });
 
   it('should not merge separate entries', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -620,7 +537,7 @@ describe('mergeOverlappingAvailability', () => {
   });
 
   it('should merge courtIds when merging entries', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -646,7 +563,7 @@ describe('mergeOverlappingAvailability', () => {
 
 describe('calculateCourtHours', () => {
   it('should calculate court hours correctly', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -668,7 +585,7 @@ describe('calculateCourtHours', () => {
   });
 
   it('should handle multiple courts in single entry', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',
@@ -683,7 +600,7 @@ describe('calculateCourtHours', () => {
   });
 
   it('should handle entry without courtIds', () => {
-    const entries: TodsDateAvailability[] = [
+    const entries: VenueDateAvailability[] = [
       {
         date: TEST_DAY,
         startTime: '08:00',

@@ -6,7 +6,6 @@ type SetComplementArgs = {
   lowValue?: string | number;
   tiebreakAt?: number;
   isSide1?: boolean;
-  NoAD?: boolean;
   setTo: number;
   winBy?: number;
 };
@@ -103,8 +102,6 @@ type MaxSetScoreArgs = {
   tiebreakAt?: number;
   /** A tiebreak-only set (a match tiebreak) plays to this. */
   tiebreakTo?: number;
-  /** No-advantage: the set is decided at `setTo` without a two-game margin. */
-  NoAD?: boolean;
   /** Games required to win the set. Absent for a tiebreak-only or timed set. */
   setTo?: number;
   /** A timed set has no score ceiling at all. */

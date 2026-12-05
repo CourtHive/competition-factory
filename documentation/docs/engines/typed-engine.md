@@ -4,11 +4,11 @@ title: Typed Engine Surface
 
 The `FactoryEngineTyped` type lets consumers opt into a closed, autocomplete-rich view of the engine. It catches typoed method names at compile time and — for the methods listed in `MethodSignatures` — gives real param and return types lifted from the source declarations.
 
-<!-- doc-methods:ignore — a deliberate typo the type system rejects -->
+<!-- doc-methods:ignore — a deliberate typo the type system rejects. docs-fences:partial — the typo throws when run -->
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { FactoryEngineTyped } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { FactoryEngineTyped } from 'competition-factory';
 
 const engine = tournamentEngine as FactoryEngineTyped;
 
@@ -22,6 +22,8 @@ engine.getEent({ tournamentRecord });
 ```
 
 ## How it's composed
+
+<!-- docs-fences:partial — the type abridged: the bus members are elided -->
 
 ```ts
 type FactoryEngineTyped =
@@ -43,7 +45,7 @@ In the 7.48.0 inventory, 727 of 812 engine method names have entries in `MethodS
 
 The build uses the TypeScript compiler to follow governor exports and aliases and read the direct mounts in `engineStart.ts`. One generator writes the signature map, the direct mount names used by the async engine, and the method kinds used by query-purity tests.
 
-`engine.q.*` also returns real TODS types (no more `any[]` / `any`):
+`engine.q.*` also returns real tournament types (no more `any[]` / `any`):
 
 ```ts
 const events: Event[] = engine.q.events();

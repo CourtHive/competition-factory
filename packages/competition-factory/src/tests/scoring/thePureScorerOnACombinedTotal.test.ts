@@ -1,8 +1,9 @@
-import { addPoint, createMatchUp, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/tools/scoring';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The pure scorer (`scoreGovernor.addPoint` / `getScore`) on a combined point total, held directly. It keeps its
+ * The pure scorer (`tools.scoring.addPoint` / `getScore`) on a combined point total, held directly. It keeps its
  * in-place contract through 7.x (plan § 8, decision 4); the ScoringEngine no longer scores through it (SE4), so
  * these cases are its own oracle.
  */

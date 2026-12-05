@@ -41,7 +41,7 @@ They are orthogonal. `deltaBands` is **not** a widening of the three realized ba
       max?: number;                // Upper bound in rating units, XOR maxPct
       maxPct?: number;             // Upper bound as a percent of the scale's range
     }>;                            // Ordered; the FINAL entry omits its bound
-    predictionModel?: {            // Optional — used by predictMatchUpCompetitiveBands
+    predictionModel?: {            // Optional model for projected matchUps
       competitiveAnchors: Array<{ delta: number; probability: number }>;
       decisiveAnchors: Array<{ delta: number; probability: number }>;
     };
@@ -62,7 +62,7 @@ They are orthogonal. `deltaBands` is **not** a widening of the three realized ba
 The factory provides `POLICY_COMPETITIVE_BANDS_DEFAULT` on the `fixtures.policies` catalog:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
@@ -86,31 +86,34 @@ const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
 **Example Score Classifications:**
 
+The spread is the games the match loser won as a percentage of the games the winner won, over the whole match:
+`round(loserGames / winnerGames × 100)`. A tiebreak inside a games set is already counted in its 7-6. A set decided by
+a tiebreak alone (a match tiebreak such as `[10-8]`) has no games, so it counts as one game to the side that won it.
+
 ```js
-// Set score: 6-0 (opponent won 0 of 6 games = 0%)
-// Spread: 0% → DECISIVE
-
-// Set score: 6-1 (opponent won 1 of 7 games = 14%)
-// Spread: 14% → DECISIVE
-
-// Set score: 6-2 (opponent won 2 of 8 games = 25%)
-// Spread: 25% → ROUTINE
-
-// Set score: 6-4 (opponent won 4 of 10 games = 40%)
-// Spread: 40% → ROUTINE
-
-// Set score: 7-5 (opponent won 5 of 12 games = 42%)
-// Spread: 42% → ROUTINE
-
-// Set score: 7-6 (opponent won 6 of 13 games = 46%)
-// Spread: 46% → ROUTINE
-
-// Set score: 7-6(8) (tiebreak 10-8, total games won: 6.5/13.5 = 48%)
-// Spread: 48% → ROUTINE
-
-// Match that goes to 3rd set tiebreak
-// Spread: >50% → COMPETITIVE
+// 6-0 6-0: 0 of 12 → spread 0 → DECISIVE
+// 6-1 6-1: 2 of 12 → spread 17 → DECISIVE
+// 6-2 6-2: 4 of 12 → spread 33 → ROUTINE
+// 6-3 6-3: 6 of 12 → spread 50 → ROUTINE
+// 6-4 6-4: 8 of 12 → spread 67 → COMPETITIVE
+// 7-6(5) 6-1: 7 of 13 → spread 54 → COMPETITIVE (the tiebreak game is the 7th game of the first set)
+// 6-3 3-6 [10-8]: the winner's 9 games + 1 for the match tiebreak, the loser's 9 → 9 of 10 → spread 90 → COMPETITIVE
 ```
+
+### Where the bands come from
+
+Every path resolves the bands the same way, for each matchUp where it sits:
+
+1. `profileBands` passed to the call (`getMatchUpCompetitiveProfile`, `getMatchUpsStats`)
+2. a competitive bands policy passed in `policyDefinitions`
+3. the policy attached to the matchUp's structure, then its draw, its event and the tournament (nearest first)
+4. `POLICY_COMPETITIVE_BANDS_DEFAULT`
+
+The inContext and `inContext: false` matchUp queries with `contextProfile: { withCompetitiveness: true }`,
+`getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats` and the competitiveness report all follow this
+order. An inContext matchUp carries its `eventId`, `drawId` and `structureId`, which is how the engine methods find the
+policy attached where it was played. `getCompetitiveProfile` reads no tournament: it takes `profileBands` or
+`policyDefinitions`, else the default.
 
 ---
 
@@ -119,7 +122,7 @@ const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 ### Attach Default Policy
 
 ```js
-import { tournamentEngine, fixtures } from 'tods-competition-factory';
+import { tournamentEngine, fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
@@ -134,7 +137,7 @@ const result = tournamentEngine.attachPolicies({
 ### Custom Competitive Bands
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
 // Stricter definition of "decisive"
@@ -370,32 +373,13 @@ A two-anchor logistic curve is fit through `competitiveAnchors` for the COMPETIT
 }
 ```
 
-### Example — predict a single matchUp
+### Example prediction for one matchUp
 
-```js
-const result = tournamentEngine.predictMatchUpCompetitiveBands({
-  side1Rating: 4.5,
-  side2Rating: 5.0,
-});
-// → { competitive: 0.55, decisive: 0.18, routine: 0.27, delta: 0.5 }
-```
+For one projected matchUp with ratings of 4.5 and 5.0, `POLICY_COMPETITIVE_BANDS_DEFAULT` calculates probabilities directly from the absolute rating difference of 0.5. Rounded to the nearest percent, the probabilities are 55% COMPETITIVE, 20% DECISIVE and 25% ROUTINE. Factory computes this prediction internally in 8.0.0.
 
-### Example — predict an entire draw
+### Draw-level prediction
 
-```js
-const result = tournamentEngine.predictDrawCompetitiveBands({
-  ratings: [5.5, 5.4, 5.3, 5.2, 5.1, 5.0, 4.9, 4.8],
-  drawType: 'SINGLE_ELIMINATION',
-});
-// → {
-//     competitive: 0.62,
-//     decisive: 0.13,
-//     routine: 0.25,
-//     projectionMode: 'BALANCED_BRACKET',
-//     projectedPairs: [[5.5, 4.8], [5.4, 4.9], [5.3, 5.0], [5.2, 5.1]],
-//     expectedMatchCount: 4,
-//   }
-```
+Draw-level prediction is internal to Factory in 8.0.0. The `predictDrawCompetitiveBands` engine route has retired.
 
 ### Projection modes
 
@@ -450,7 +434,7 @@ Adding `deltaBands` to a policy changes nothing about the three realized bands. 
 `deltaBands` is a list, not a fixed shape. **N entries produce N bands**, and the final entry omits its bound to catch the remainder:
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
 const policy = {
@@ -505,7 +489,7 @@ signedDelta = ascending ? (ownRating - oppRating) : (oppRating - ownRating)
 `ascending: true` means a **lower** value is stronger (WTN, BWF ranking). The result is always oriented so that **positive means the tougher opponent**:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.signedRatingDelta({ ownRating: 10, oppRating: 12, scaleName: 'WTN' }); // → { signedDelta: -2 }  playing down
 tools.signedRatingDelta({ ownRating: 10, oppRating: 12, scaleName: 'UTR' }); // → { signedDelta: 2 }   playing up
@@ -534,17 +518,7 @@ const result = tournamentEngine.getMatchUpCompetitiveProfile({
 //   }
 ```
 
-`predictMatchUpCompetitiveBands` gains the same two fields additively. Its `delta` remains the **absolute** delta it has always returned:
-
-```js
-tournamentEngine.predictMatchUpCompetitiveBands({
-  policyDefinitions: POLICY_COMPETITIVE_BANDS_DEFAULT,
-  side1Rating: 4.5,
-  side2Rating: 5,
-  scaleName: 'UTR',
-});
-// → { competitive: …, decisive: …, routine: …, delta: 0.5, signedDelta: 0.5, deltaBand: 'UP' }
-```
+Factory's internal matchUp prediction uses the same signed delta and delta band alongside the absolute delta. With the default policy, a player rated 4.5 UTR facing a player rated 5.0 UTR has an absolute delta of 0.5, a signed delta of +0.5 and a delta band of `UP`.
 
 ### Reading it per participant — `getCompetitiveProfile`
 
@@ -606,7 +580,7 @@ The default is **symmetric as a convenience, not as a claim.** Playing up two le
 For code that already holds a signed delta (an ingest pipeline, a projection job), the resolver is exported on `tools`:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 tools.resolveDeltaBand(-5, deltaBands, 'WTN'); // → { band: 'ANCHOR' }
 tools.resolveDeltaBoundaries(deltaBands, 'WTN'); // → { boundaries: [{ key: 'ANCHOR', max: -4.017 }, …] }
@@ -621,10 +595,10 @@ tools.resolveDeltaBoundaries(deltaBands, 'WTN'); // → { boundaries: [{ key: 'A
 - **Default thresholds** (20%, 50%) are based on typical tennis match distributions
 - **Walkover matches** are excluded from competitive analysis
 - **Retired matches** are classified based on completed score
-- **Tiebreaks** are included in spread calculations (fractional games)
+- **Tiebreaks**: a tiebreak inside a games set is already in its 7-6; a set decided by a tiebreak alone counts as one game to its winner
 - Thresholds are percentages (0-100 scale)
 - Policy affects analytics only - does not impact match progression
 - Used by `getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats`, `getCompetitiveProfile`
-- Can be attached at tournament, event, or draw level
+- Can be attached at tournament, event, draw or structure level; the nearest attached policy applies (see [Where the bands come from](#where-the-bands-come-from))
 - More decisive matches (lower spread) suggest better seeding or skill gaps
 - `deltaBands` is a **second axis**, not a widening of the three realized bands; enabling it moves no Competitive Ratio

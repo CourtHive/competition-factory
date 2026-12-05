@@ -1,6 +1,6 @@
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
 import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
-import { compareIndex } from '@Mutate/matchUps/outcome/indexOracle';
+import { compareIndex } from '@Tests/testHarness/outcome/compareIndex';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -102,10 +102,6 @@ it.each([
     }),
   ],
   ['setMatchUpBye', (f: any): OutcomeOp => ({ op: 'setMatchUpBye', matchUpId: f.first.matchUpId })],
-  [
-    'setMatchUpStatusCodes',
-    (f: any): OutcomeOp => ({ op: 'setMatchUpStatusCodes', matchUpId: f.first.matchUpId, matchUpStatusCodes: [] }),
-  ],
   [
     'setMatchUpDrawPositions',
     (f: any): OutcomeOp => ({

@@ -4,7 +4,15 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 
 ## Installation
 
+The site's demos import `competition-factory` and `@courthive/competition-catalogue` from this repository
+(`link:` dependencies), so they run the code being documented. Both resolve through their built `dist`: build them
+from the repository root before starting or building the site, and again after changing their sources.
+
 ```console
+pnpm install
+pnpm --dir packages/competition-factory build
+pnpm --dir packages/competition-catalogue build
+cd documentation
 pnpm install
 ```
 
@@ -23,6 +31,15 @@ pnpm build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
+
+## Editing the 8.0.0 migration guide
+
+Edit the Markdown file for the affected area in `docs/_migration-8/`. The public page in
+`docs/migration-8.0.0.md` lists those parts in reading order. A part can appear beside a different area on the page,
+so a batch can update its own file while keeping the existing order and anchors. Write links relative to the public
+page. For a governor table, put hand-written migration notes below its end marker. The table generator preserves them.
+Run `node packages/competition-factory/scripts/generateMigrationByGovernor.mjs --check` from the repository root to
+check the tables. Both the docs build and the migration checks assemble the same Markdown.
 
 ## Deployment
 

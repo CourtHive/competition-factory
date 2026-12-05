@@ -1,29 +1,12 @@
-/**
- * CODES Phase 2 — first-class promotion of schedule-related timeItems
- * (SCHEDULED_DATE, SCHEDULED_TIME, ASSIGN_COURT, ASSIGN_VENUE, COURT_ORDER,
- * COURT_ANNOTATION, ALLOCATE_COURTS, TIME_MODIFIERS, HOME_PARTICIPANT_ID,
- * ASSIGN_OFFICIAL) on matchUps.
- *
- * Verifies that the schedule writers behave consistently across NATIVE,
- * BRIDGE, and LEGACY modes and that buildFullSchedule reads them
- * symmetrically through the hydration shim. Lifecycle items
- * (START_TIME / STOP_TIME / RESUME_TIME / END_TIME) remain as timeItems —
- * matchUpDuration() depends on the ordered history — and are not exercised
- * here.
- *
- * The existing test fleet keeps its LEGACY assertions via the vitest
- * setupFiles pin; these tests own the new behavior.
- */
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { describe, expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 
-import { setSchemaWriteMode } from '@Global/state/globalState';
-import { getTimeItem } from '@Query/base/timeItems';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { ASSIGN_COURT, ASSIGN_VENUE, COURT_ORDER, SCHEDULED_DATE, SCHEDULED_TIME } from '@Constants/timeItemConstants';
-import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 import { SINGLES } from '@Constants/eventConstants';
 
 function setupSingleMatchUpTournament() {
@@ -35,7 +18,7 @@ function setupSingleMatchUpTournament() {
   });
   tournamentEngine.setState(tournamentRecord);
 
-  const drawId = tournamentRecord.events[0].drawDefinitions[0].drawId;
+  const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
   const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId });
   const matchUp =
     matchUps.find((m: any) => m.sides?.every((s: any) => s?.participantId) && m.roundNumber === 1) ??
@@ -53,24 +36,15 @@ function rawMatchUp(drawId: string, matchUpId: string) {
   return undefined;
 }
 
-describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('matchUp.schedule.* end-to-end (mode=%s)', (mode) => {
+describe('first-class matchUp schedules', () => {
   function assertSurfaces(rawMu: any, attribute: string, itemType: string, expected: any) {
     const firstClass = rawMu.schedule?.[attribute];
     const ti = (rawMu.timeItems ?? []).find((t: any) => t?.itemType === itemType);
-    if (mode === NATIVE) {
-      expect(firstClass).toEqual(expected);
-      expect(ti).toBeUndefined();
-    } else if (mode === BRIDGE) {
-      expect(firstClass).toEqual(expected);
-      expect(ti?.itemValue).toEqual(expected);
-    } else {
-      expect(firstClass).toBeUndefined();
-      expect(ti?.itemValue).toEqual(expected);
-    }
+    expect(firstClass).toEqual(expected);
+    expect(ti).toBeUndefined();
   }
 
   it('addMatchUpScheduledDate routes to the correct surface(s)', () => {
-    setSchemaWriteMode(mode);
     const { drawId, matchUpId } = setupSingleMatchUpTournament();
 
     const r = tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-05' });
@@ -79,22 +53,17 @@ describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('matchUp.schedule.*
   });
 
   it('addMatchUpScheduledTime routes correctly', () => {
-    setSchemaWriteMode(mode);
     const { drawId, matchUpId } = setupSingleMatchUpTournament();
 
     const r = tournamentEngine.addMatchUpScheduledTime({ drawId, matchUpId, scheduledTime: '14:00' });
     expect(r.success).toEqual(true);
 
     const raw = rawMatchUp(drawId, matchUpId);
-    const written =
-      mode === LEGACY
-        ? (raw.timeItems ?? []).find((t: any) => t?.itemType === SCHEDULED_TIME)?.itemValue
-        : raw.schedule?.scheduledTime;
-    expect(written).toContain('14:00');
+    expect(raw.schedule?.scheduledTime).toContain('14:00');
+    expect(raw.timeItems?.find((t: any) => t.itemType === SCHEDULED_TIME)).toBeUndefined();
   });
 
   it('addMatchUpCourtOrder routes correctly', () => {
-    setSchemaWriteMode(mode);
     const { drawId, matchUpId } = setupSingleMatchUpTournament();
 
     const r = tournamentEngine.addMatchUpCourtOrder({ drawId, matchUpId, courtOrder: 3 });
@@ -103,9 +72,8 @@ describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('matchUp.schedule.*
   });
 
   it('assignMatchUpVenue routes correctly', () => {
-    setSchemaWriteMode(mode);
     const { tournamentRecord, drawId, matchUpId } = setupSingleMatchUpTournament();
-    const venueId = tournamentRecord.venues[0].venueId;
+    const venueId = defined(tournamentRecord.venues, 'venues')[0].venueId;
 
     const r = tournamentEngine.assignMatchUpVenue({ drawId, matchUpId, venueId });
     expect(r.success).toEqual(true);
@@ -113,10 +81,9 @@ describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('matchUp.schedule.*
   });
 
   it('assignMatchUpCourt routes correctly', () => {
-    setSchemaWriteMode(mode);
     const { tournamentRecord, drawId, matchUpId } = setupSingleMatchUpTournament();
-    const venue = tournamentRecord.venues[0];
-    const courtId = venue.courts[0].courtId;
+    const venue = defined(tournamentRecord.venues, 'venues')[0];
+    const courtId = defined(venue.courts, 'courts')[0].courtId;
 
     const r = tournamentEngine.assignMatchUpCourt({
       drawId,
@@ -129,67 +96,49 @@ describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('matchUp.schedule.*
   });
 });
 
-describe('Hydration shim — buildFullSchedule reads first-class then timeItem', () => {
-  it.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])(
-    'mode=%s produces the same hydrated matchUp.schedule.scheduledDate',
-    (mode) => {
-      setSchemaWriteMode(mode);
-      const { drawId, matchUpId } = setupSingleMatchUpTournament();
-
-      tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-05' });
-      tournamentEngine.addMatchUpScheduledTime({ drawId, matchUpId, scheduledTime: '10:30' });
-
-      // hydrate via inContext: true so buildFullSchedule runs over the matchUp
-      const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
-      const hydrated = matchUps.find((m: any) => m.matchUpId === matchUpId);
-      expect(hydrated.schedule?.scheduledDate).toEqual('2026-01-05');
-      expect(hydrated.schedule?.scheduledTime).toContain('10:30');
-    },
+function loadStoredSchedule(shape: 'native' | 'bridge' | 'legacy') {
+  const { drawId, matchUpId, tournamentRecord } = setupSingleMatchUpTournament();
+  const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'draws')[0];
+  const stored = defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps').find(
+    (m) => m.matchUpId === matchUpId,
   );
+  const matchUp = defined(stored, 'stored matchUp');
+  if (shape !== 'legacy') matchUp.schedule = { scheduledDate: '2026-01-05', scheduledTime: '10:30', courtOrder: 2 };
+  if (shape !== 'native')
+    matchUp.timeItems = [
+      { itemType: SCHEDULED_DATE, itemValue: '2026-01-05' },
+      { itemType: SCHEDULED_TIME, itemValue: '10:30' },
+    ];
+  tournamentEngine.setState(tournamentRecord);
+  return { drawId, matchUpId };
+}
+
+it.each(['native', 'bridge', 'legacy'] as const)('hydrates a stored %s schedule', (shape) => {
+  const { drawId, matchUpId } = loadStoredSchedule(shape);
+  const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+  const hydrated = matchUps.find((m: any) => m.matchUpId === matchUpId);
+  expect(hydrated.schedule?.scheduledDate).toEqual('2026-01-05');
+  expect(hydrated.schedule?.scheduledTime).toContain('10:30');
 });
 
-describe('NATIVE invariant — schedule timeItems are stripped on first-class writes', () => {
-  it('LEGACY-written timeItem is removed when a NATIVE write replaces it', () => {
-    setSchemaWriteMode(LEGACY);
-    const { drawId, matchUpId } = setupSingleMatchUpTournament();
-    tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-05' });
-
-    // Legacy write produced a timeItem
-    const beforeRaw = rawMatchUp(drawId, matchUpId);
-    expect(getTimeItem({ element: beforeRaw, itemType: SCHEDULED_DATE }).timeItem).toBeDefined();
-    expect(beforeRaw.schedule?.scheduledDate).toBeUndefined();
-
-    // Switch to NATIVE and overwrite
-    setSchemaWriteMode(NATIVE);
-    tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-07' });
-
-    const afterRaw = rawMatchUp(drawId, matchUpId);
-    expect(afterRaw.schedule?.scheduledDate).toEqual('2026-01-07');
-    const remainingScheduledDates = (afterRaw.timeItems ?? []).filter((t: any) => t?.itemType === SCHEDULED_DATE);
-    expect(remainingScheduledDates).toHaveLength(0);
-  });
+it('replaces a stored date time item on the next schedule write', () => {
+  const { drawId, matchUpId } = loadStoredSchedule('legacy');
+  const before = rawMatchUp(drawId, matchUpId);
+  expect(before.schedule?.scheduledDate).toBeUndefined();
+  expect(before.timeItems).toContainEqual(expect.objectContaining({ itemType: SCHEDULED_DATE }));
+  expect(tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-07' }).success).toBe(
+    true,
+  );
+  const after = rawMatchUp(drawId, matchUpId);
+  expect(after.schedule?.scheduledDate).toEqual('2026-01-07');
+  expect(after.timeItems?.some((t: any) => t.itemType === SCHEDULED_DATE)).toBe(false);
 });
 
-describe('clearMatchUpSchedule wipes both surfaces', () => {
-  it('removes the timeItem AND the first-class attribute (BRIDGE fixture)', () => {
-    setSchemaWriteMode(BRIDGE);
-    const { drawId, matchUpId } = setupSingleMatchUpTournament();
-    tournamentEngine.addMatchUpScheduledDate({ drawId, matchUpId, scheduledDate: '2026-01-05' });
-    tournamentEngine.addMatchUpCourtOrder({ drawId, matchUpId, courtOrder: 2 });
-
-    // BRIDGE wrote both
-    const before = rawMatchUp(drawId, matchUpId);
-    expect(before.schedule?.scheduledDate).toEqual('2026-01-05');
-    expect(before.schedule?.courtOrder).toEqual(2);
-    expect((before.timeItems ?? []).some((t: any) => t?.itemType === SCHEDULED_DATE)).toEqual(true);
-
-    tournamentEngine.clearMatchUpSchedule({ drawId, matchUpId });
-
-    const after = rawMatchUp(drawId, matchUpId);
-    expect(after.schedule?.scheduledDate).toBeUndefined();
-    // clearMatchUpSchedule's default scheduleAttributes does not include COURT_ORDER,
-    // so the courtOrder write should survive.
-    expect(after.schedule?.courtOrder).toEqual(2);
-    expect((after.timeItems ?? []).some((t: any) => t?.itemType === SCHEDULED_DATE)).toEqual(false);
-  });
+it('clears the date from both stored shapes while preserving court order', () => {
+  const { drawId, matchUpId } = loadStoredSchedule('bridge');
+  expect(tournamentEngine.clearMatchUpSchedule({ drawId, matchUpId }).success).toBe(true);
+  const after = rawMatchUp(drawId, matchUpId);
+  expect(after.schedule?.scheduledDate).toBeUndefined();
+  expect(after.schedule?.courtOrder).toBe(2);
+  expect(after.timeItems?.some((t: any) => t.itemType === SCHEDULED_DATE)).toBe(false);
 });

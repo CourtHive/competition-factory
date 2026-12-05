@@ -1,32 +1,31 @@
+import { changedOwnState, ownState, pendingAnnouncement, stampCopies, withNoticeMarks } from './recordedDiff';
+import { hasStaleScoredTime, applyScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { hasStaleScoredTime, scoredTimeAction } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { directScoredParticipants } from '@Mutate/matchUps/drawPositions/directParticipants';
+import { DRAW_CHILDREN, MATCHUP_CHILDREN, recordedName, STRUCTURE_CHILDREN } from '../ops';
+import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
-import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { finishingOrderUpdates } from '@Query/matchUp/finishingOrder';
-import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
-import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getCapturedStamps, getNoticeBuffer } from '@Global/state/globalState';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
+import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { cloneData, cloneState, restoreState } from '@Tools/cloneState';
-import { nowIso } from '@Tools/clock';
+import { finishingOrderUpdates } from '@Query/matchUp/finishingOrder';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { positionTargets } from '@Query/matchUp/positionTargets';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { returnedOnStored } from './recordedCall';
 import { bareResultRequest } from './planShared';
 import { Recording } from '../recording';
-import { changedOwnState, ownState, pendingAnnouncement, stampCopies, withNoticeMarks } from './recordedDiff';
-import { DRAW_CHILDREN, MATCHUP_CHILDREN, recordedName, STRUCTURE_CHILDREN } from '../ops';
 
 // constants and types
-import type { BuildViewArgs, PlanArgs, OutcomePlan, RecordCopy } from '../types';
-import type { DrawDefinition, MatchUp, Score, Structure } from '@Types/tournamentTypes';
-import type { OutcomeOp } from '../ops';
 import { CONSOLATION, DOUBLE_ELIMINATION, LOSER, MAIN, PLAY_OFF, WINNER } from '@Constants/drawDefinitionConstants';
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import type { DrawDefinition, MatchUp, Score, Structure } from '@Types/tournamentTypes';
+import type { BuildViewArgs, PlanArgs, OutcomePlan, RecordCopy } from '../types';
 import { TEAM } from '@Constants/eventConstants';
+import type { OutcomeOp } from '../ops';
 
 type Circuit = { dualId: string; lineId: string; mainId: string; winnerId?: string; loserId?: string; backId?: string };
 
@@ -269,7 +268,8 @@ function playPhases(
     matchUp: source,
     matchUpId: ids.lineId,
     matchUpStatus: COMPLETED,
-    matchUpStatusCodes: [],
+    statusReasons: request.statusReasons,
+    clearsStatusReasons: true,
     winningSide,
     score: request.score,
     context: 'attemptToModifyScore',
@@ -319,10 +319,9 @@ function playPhases(
     );
     if (placed.error) return;
   }
-  if (scoredTimeAction(source) === 'initialize') {
-    source.schedule ??= {};
-    source.schedule.scoredTime = nowIso({ kind: 'scoredTime', target: source });
-  }
+  applyScoredTime(source);
+  // a dual already decided keeps its winner, and still moves to the time of the line just scored
+  applyScoredTime(dual, ids.winnerId ? undefined : 'retain');
   return {
     success: true,
     tieMatchUpResult,

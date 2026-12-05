@@ -1,3 +1,4 @@
+export { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 export { assignMatchUpSideParticipant } from '@Mutate/matchUps/drawPositions/assignMatchUpSideParticipant';
 export { toggleParticipantCheckInState } from '@Mutate/timeItems/matchUps/toggleParticipantCheckInState';
 export { replaceTieMatchUpParticipantId } from '@Mutate/matchUps/lineUps/replaceTieMatchUpParticipant';
@@ -16,7 +17,6 @@ export { setMatchUpFormat } from '@Mutate/matchUps/matchUpFormat/setMatchUpForma
 export { checkInParticipant } from '@Mutate/timeItems/matchUps/checkInParticipant';
 export { resetMatchUpLineUps } from '@Mutate/matchUps/lineUps/resetMatchUpLineUps';
 export { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
-export { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 export { bulkMatchUpStatusUpdate } from '@Mutate/events/bulkMatchUpStatusUpdate';
 export { setDelegatedOutcome } from '@Mutate/drawDefinitions/setDelegatedOutcome';
 export { resetAdHocMatchUps } from '@Mutate/structures/resetAdHocMatchUps';

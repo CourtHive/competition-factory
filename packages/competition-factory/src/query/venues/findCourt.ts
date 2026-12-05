@@ -9,7 +9,7 @@ import { TOURNAMENT_RECORD, COURT_ID } from '@Constants/attributeConstants';
 import { Court, Tournament, Venue } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-type FindCourtArgs = {
+export type FindCourtArgs = {
   tournamentRecords?: { [key: string]: Tournament };
   tournamentRecord?: Tournament;
   courtId: string;
@@ -61,6 +61,6 @@ export function findCourt({ tournamentRecords, tournamentRecord, courtId }: Find
   return decorateResult({ result: { error: COURT_NOT_FOUND }, stack });
 }
 
-export function publicFindCourt(params) {
+export function publicFindCourt(params: FindCourtArgs): ReturnType<typeof findCourt> {
   return makeDeepCopy(findCourt(params), false, true);
 }

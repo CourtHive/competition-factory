@@ -1,4 +1,5 @@
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, test } from 'vitest';
@@ -8,14 +9,13 @@ import { APPLIED_POLICIES, FLIGHT_PROFILE } from '@Constants/extensionConstants'
 import ROUND_NAMING_POLICY from '@Tests/mutations/publishing/roundNamingPolicy';
 import POLICY_SEEDING_BYES from '@Fixtures/policies/POLICY_SEEDING_BYES';
 import { AD_HOC, WIN_RATIO } from '@Constants/drawDefinitionConstants';
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 it('generateDrawDefinition will find seeding policy attached to tournamentRecord', () => {
   const {
     tournamentRecord,
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
-    policyDefinitions: { ...ROUND_NAMING_POLICY, ...POLICY_SEEDING_ITF },
+    policyDefinitions: { ...ROUND_NAMING_POLICY, ...TEMPLATE_SEEDING_ITF },
     drawProfiles: [{ drawSize: 32, drawType: AD_HOC }],
   });
 
@@ -41,7 +41,7 @@ it('generateDrawDefinition will find seeding policy attached to event', () => {
   const eventProfiles = [
     {
       eventName: 'Event Flights Test',
-      policyDefinitions: { ...ROUND_NAMING_POLICY, ...POLICY_SEEDING_ITF },
+      policyDefinitions: { ...ROUND_NAMING_POLICY, ...TEMPLATE_SEEDING_ITF },
       category: {
         categoryName: 'U12',
       },
@@ -82,7 +82,7 @@ it('policyDefinitions can be passed directly into generateDrawDefintion from dra
   } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
       {
-        policyDefinitions: { ...ROUND_NAMING_POLICY, ...POLICY_SEEDING_ITF },
+        policyDefinitions: { ...ROUND_NAMING_POLICY, ...TEMPLATE_SEEDING_ITF },
         drawSize: 32,
       },
     ],

@@ -1,3 +1,4 @@
+export { applyGeneratedDrawTopology } from '@Mutate/drawDefinitions/applyGeneratedDrawTopology';
 export { settleRotatingPartnerResult } from '@Mutate/drawDefinitions/settleRotatingPartnerResult';
 export { generateRotatingPartnerRound } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/generateRotatingPartnerRound';
 export { setDrawParticipantRepresentativeIds } from '@Mutate/drawDefinitions/setDrawParticipantRepresentativeIds';
@@ -14,7 +15,6 @@ export { addLinkedConsolationStructure } from '@Generators/drawDefinitions/struc
 export { setDrawPositionPreferences } from '@Mutate/drawDefinitions/draft/setDrawPositionPreferences';
 export { alternateDrawPositionAssignment } from '@Mutate/matchUps/drawPositions/positionAlternate';
 export { removeDrawPositionAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
-export { remapDrawDefinitionMatchUpIds } from '@Mutate/drawDefinitions/remapDrawDefinitionMatchUpIds';
 export { qualifierProgression } from '@Mutate/drawDefinitions/positionGovernor/qualifierProgression';
 export { automatedPlayoffPositioning } from '@Mutate/drawDefinitions/automatedPlayoffPositioning';
 export { modifySeedAssignment } from '@Mutate/drawDefinitions/entryGovernor/modifySeedAssignment';
@@ -45,7 +45,6 @@ export { assignDrawPosition } from '@Mutate/drawDefinitions/assignDrawPosition';
 export { initializeDraft } from '@Mutate/drawDefinitions/draft/initializeDraft';
 export { deleteAdHocMatchUps } from '@Mutate/structures/deleteAdHocMatchUps';
 export { removeRoundMatchUps } from '@Mutate/structures/removeRoundMatchUps';
-export { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 export { addAdHocMatchUps } from '@Mutate/structures/addAdHocMatchUps';
 export { modifyDrawName } from '@Mutate/drawDefinitions/modifyDrawName';
 export { setSubOrder } from '@Mutate/structures/setSubOrder';

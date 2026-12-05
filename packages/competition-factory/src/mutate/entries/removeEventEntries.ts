@@ -1,6 +1,8 @@
 import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { writeAdHocRosters } from '@Mutate/structures/adHocRoster';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { refreshEntryPositions } from './refreshEntryPositions';
@@ -9,7 +11,7 @@ import { intersection } from '@Tools/arrays';
 import { isString } from '@Tools/objects';
 
 // constants and types
-import { EntryStatusUnion, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
+import { EntryStatusUnion, Event, Participant, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -20,7 +22,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 type RemoveEventEntriesArgs = {
-  tournamentParticipants?: HydratedParticipant[];
+  tournamentParticipants?: (Participant | HydratedParticipant)[];
   entryStatuses?: EntryStatusUnion[];
   tournamentRecord?: Tournament;
   autoEntryPositions?: boolean;
@@ -129,6 +131,14 @@ export function removeEventEntries({
     if (!disableNotice && (drawDefinition.entries?.length ?? 0) !== before) {
       modifyDrawEntriesNotice({ drawDefinition, tournamentId, eventId: event.eventId });
     }
+    // a participant no longer entered leaves the draw's ad hoc rosters (`writeAdHocRoster`)
+    const { changed } = writeAdHocRosters({
+      tournamentRecord,
+      drawDefinition,
+      event,
+      removeParticipantIds: participantIds,
+    });
+    if (!disableNotice && changed) modifyDrawNotice({ drawDefinition });
   });
 
   // event.entries changed → dispatch MODIFY_EVENT_ENTRIES (draw-scoped changes

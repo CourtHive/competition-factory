@@ -1,6 +1,10 @@
-import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
+
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -8,10 +12,11 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
+import type { DrawDefinition, SideExitProvenanceEntry, Tournament } from '@Types/tournamentTypes';
 import { DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { PlanArgs } from '@Mutate/matchUps/outcome/types';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import {
@@ -121,7 +126,7 @@ vi.mock('@Mutate/matchUps/outcome/plan', async (importOriginal) => {
 afterEach(() => {
   observed.active = false;
   observed.failure = '';
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -182,7 +187,7 @@ const recipes: [string, Recipe][] = [
     { drawType: OLYMPIC, size: 8, count: 8, setup: 1, target: 2, seed: 20053188, structureName: 'East', carried: true },
   ],
   [
-    'a displaced TEAM carrier leaves its linked seat',
+    'a pending TEAM carrier meets the BYE its linked seat becomes',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -214,7 +219,7 @@ const recipes: [string, Recipe][] = [
     { drawType: OLYMPIC, size: 16, count: 16, setup: 2, target: 1, seed: 1, structureName: 'East', carried: true },
   ],
   [
-    'a displaced child drops its paired BYE origin and both reason representations',
+    'a child BYE drops a paired BYE origin and both reason representations',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -242,7 +247,7 @@ const recipes: [string, Recipe][] = [
     },
   ],
   [
-    'a displaced child preserves unrelated opposite provenance',
+    'a child BYE preserves unrelated opposite provenance',
     {
       drawType: OLYMPIC,
       size: 8,
@@ -285,7 +290,7 @@ const recipes: [string, Recipe][] = [
 
 function prepare(recipe: Recipe) {
   observed.active = false;
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-08T10:00:00.000Z');
   mocksEngine.generateTournamentRecord({
@@ -295,14 +300,14 @@ function prepare(recipe: Recipe) {
         drawSize: recipe.size,
         participantsCount: recipe.count,
         drawId: 'd',
-        ...(recipe.team ? { eventType: 'TEAM', tieFormatName: 'USTA_COLLEGE' } : {}),
+        ...(recipe.team ? { eventType: 'TEAM', tieFormat: resolveTieFormat('USTA_COLLEGE') } : {}),
       },
     ],
     nonRandom: recipe.seed ?? 1,
     setState: true,
   });
   if (recipe.team)
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toBe(
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toBe(
       true,
     );
   if (recipe.policyOff)
@@ -344,11 +349,15 @@ function prepare(recipe: Recipe) {
     expect(result.success).toBe(true);
   }
   const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  // A carried exit waits, pending, opposite the seat still to be reached: the TEAM carrier holds its West seat, line-up
+  // and all, and the double exit's call composes the BYE it meets there and the BYE its linked South seat becomes
   if (recipe.team) {
-    const south = record.events![0].drawDefinitions![0].structures!.find(
-      (structure) => structure.structureName === 'South',
+    const west = record.events![0].drawDefinitions![0].structures!.find(
+      (structure) => structure.structureName === 'West',
     )!;
-    expect(matchUpsOf(south)![0].sides?.some((side) => side.lineUp?.length)).toBe(true);
+    const pending = matchUpsOf(west)!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1)!;
+    expect([pending.matchUpStatus, pending.winningSide]).toEqual([WALKOVER, undefined]);
+    expect(pending.sides?.some((side) => side.lineUp?.length)).toBe(true);
   }
   if (recipe.reverseHolders) {
     const south = record.events![0].drawDefinitions![0].structures!.find(
@@ -376,8 +385,16 @@ function clearScoredTimes(record: Tournament) {
 function addChildEvidence(draw: DrawDefinition, matchUpId: string, evidence: Recipe['childEvidence']) {
   const south = draw.structures!.find((structure) => structure.structureName === 'South')!;
   const child = matchUpsOf(south)![0];
-  expect(child.sideExitProvenance?.[1]).toBeDefined();
-  child.sideExitProvenance![2] =
+  const matches = tournamentEngine.allDrawMatchUps({ drawId: draw.drawId, inContext: true }).matchUps;
+  const donors = matches
+    .filter((m) => m.structureName === 'West' && m.loserMatchUpId === child.matchUpId)
+    .sort((a, b) => a.roundPosition! - b.roundPosition!);
+  expect(donors.map((m) => m.roundPosition)).toEqual([1, 2]);
+  const secondKey = JSON.stringify(['loser', donors[1].structureId, donors[1].matchUpId]);
+  // the carrier waits, pending, in `West|1|1` and has sent nothing on: the child holds only the stale evidence planted
+  expect(child.sideExitProvenance).toBeUndefined();
+  child.sideExitProvenance = {};
+  child.sideExitProvenance[secondKey] =
     evidence === 'arrival'
       ? { previousMatchUpStatus: WALKOVER, sourceMatchUpId: matchUpId }
       : {
@@ -389,13 +406,9 @@ function addChildEvidence(draw: DrawDefinition, matchUpId: string, evidence: Rec
   child.sideStatusCodes = { 1: 'W1' };
 }
 
-function replay(
-  mode: OutcomePipelineMode,
-  prepared: ReturnType<typeof prepare>,
-  failure: typeof observed.failure = '',
-) {
+function replay(prepared: ReturnType<typeof prepare>, failure: typeof observed.failure = '', force = false) {
   observed.active = false;
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared.record));
   deleteNotices();
@@ -409,7 +422,7 @@ function replay(
     ),
   });
   setClock('2026-11-08T10:01:00.000Z');
-  setOutcomePipeline(mode);
+
   Object.assign(observed, {
     active: true,
     failure,
@@ -427,23 +440,22 @@ function replay(
     outcome: { matchUpStatus: prepared.outcomeStatus ?? DOUBLE_DEFAULT },
     allowChangePropagation: true,
     propagateExitStatus: prepared.carried,
+    ...(force ? { force } : {}),
   }) as any;
   return {
     result,
-    notices,
+    notices: notices.sort(),
     record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
     writes: observed.writes,
   };
 }
 
-it.each(recipes)('%s preserves records, returns and subscribed notice order', (_label, recipe) => {
+it.each(recipes)('%s preserves records, returns and keyed notice payloads', (_label, recipe) => {
   const prepared = prepare(recipe);
-  const reference = replay('v1', prepared);
-  const v1Entry = [...observed.v1Entry];
+  const reference = replay(prepared);
   expect(reference.result.success).toBe(true);
-  expect(reference.writes).toBeGreaterThan(0);
   expect(reference.notices.length).toBeGreaterThan(0);
-  const owned = replay('v2', prepared);
+  const owned = replay(prepared);
   expect(owned).toEqual({ ...reference, writes: 0 });
   expect(observed.projections).toBe(recipe.walked ? 0 : 1);
   expect(observed.pure).toEqual([true]);
@@ -451,53 +463,140 @@ it.each(recipes)('%s preserves records, returns and subscribed notice order', (_
   if (recipe.walked) expect(observed.batches).toHaveLength(0);
   else expect(observed.batches.length).toBeGreaterThanOrEqual(3);
   if (!recipe.walked) {
-    expect(v1Entry).toHaveLength(1);
-    expect(observed.projectedEntry).toEqual(v1Entry);
     expect(observed.batches[1].length).toBeGreaterThan(0);
     expect(observed.batches.slice(2).some((batch) => batch.length > 0)).toBe(true);
   }
-  expect(replay('differential', prepared)).toEqual(reference);
+  expect(replay(prepared)).toEqual(reference);
 });
 
 it.each(['missing', 'own-fold', 'second-fold'] as const)(
   'a %s projection failure falls back with no partial storage write',
   (failure) => {
     const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
-    const reference = replay('v1', prepared);
-    expect(replay('v2', prepared, failure)).toEqual({ ...reference, writes: 0 });
+    const reference = replay(prepared);
+    expect(replay(prepared, failure)).toEqual({ ...reference, writes: 0 });
     expect(observed.projections).toBe(1);
     expect(observed.pure).toEqual([true]);
   },
 );
 
+it('discards a seat program that names a different target than the one owed', () => {
+  const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
+  const reference = replay(prepared);
+  const original = byeChain.doubleExitSeatOps;
+  let mismatched = 0;
+  const seatPlan = vi.spyOn(byeChain, 'doubleExitSeatOps').mockImplementation((...args) => {
+    const result = original(...args);
+    if (result?.kind !== 'planned') return result;
+    mismatched++;
+    return {
+      ...result,
+      targetMatchUpId: 'different-target',
+      get ops(): OutcomeOp[] {
+        throw new Error('read the operations for a different seat');
+      },
+    };
+  });
+  try {
+    expect(replay(prepared)).toEqual({ ...reference, writes: 0 });
+    expect(mismatched).toBeGreaterThan(0);
+    expect(observed.pure).toEqual([true]);
+  } finally {
+    seatPlan.mockRestore();
+  }
+});
+
 it('a nested child fold failure leaves the live draw unchanged and falls back as one call', () => {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home serves'))![1]);
-  const reference = replay('v1', prepared);
-  expect(replay('v2', prepared, 'child-fold')).toEqual({ ...reference, writes: 0 });
+  const reference = replay(prepared);
+  const fallback = replay(prepared, 'child-fold');
+  const publicNotices = (notices: string[]) =>
+    notices
+      .map((notice) => {
+        if (!notice.startsWith(`${MODIFY_MATCHUP} `)) return notice;
+        // Replayed and native writers can label the same scored-time update differently.
+        const { context, ...payload } = JSON.parse(notice.slice(MODIFY_MATCHUP.length + 1));
+        expect(context).toEqual(expect.any(String));
+        return `${MODIFY_MATCHUP} ${canonicalJson(payload)}`;
+      })
+      .sort();
+  expect({ ...fallback, notices: publicNotices(fallback.notices) }).toEqual({
+    ...reference,
+    notices: publicNotices(reference.notices),
+    writes: 0,
+  });
   expect(observed.pure).toEqual([true]);
   expect(observed.batches.some((batch) => batch.some((op) => op.op === 'setMatchUpBye'))).toBe(true);
 });
 
-it('a foreign stale origin is settled before the local carry can replay', () => {
+function foreignExitSetup(roundNumber: number, roundPosition: number) {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home in the larger'))![1]);
   const draw = prepared.record.events![0].drawDefinitions![0];
   const east = draw.structures!.find((structure) => structure.structureName === 'East')!;
   const matches = matchUpsOf(east)!;
-  const foreign = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 3)!;
+  const foreign = matches.find(
+    (matchUp) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition,
+  )!;
   const source = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 4)!;
   foreign.matchUpStatus = WALKOVER;
   foreign.winningSide = 2;
-  foreign.sideExitProvenance = {
-    1: { matchUpStatus: 'WALKOVER', previousMatchUpStatus: DOUBLE_DEFAULT, sourceMatchUpId: source.matchUpId },
+  const receipt: SideExitProvenanceEntry = {
+    matchUpStatus: WALKOVER,
+    previousMatchUpStatus: DOUBLE_DEFAULT,
+    sourceMatchUpId: source.matchUpId,
   };
-  const reference = replay('v1', prepared);
+  return { prepared, foreign, receipt, east, matches };
+}
+
+it('a foreign stale winner receipt is settled before the local carry can replay', () => {
+  const { prepared, foreign, receipt, east, matches } = foreignExitSetup(2, 2);
+  const feeder = matches.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 3)!;
+  expect(feeder.winnerMatchUpId).toBe(foreign.matchUpId);
+  foreign.sideExitProvenance = { [JSON.stringify(['winner', east.structureId, feeder.matchUpId])]: receipt };
+  const reference = replay(prepared);
   expect(reference.result.success).toBe(true);
   const settled = JSON.parse(reference.record)
     .events[0].drawDefinitions[0].structures.flatMap((structure: any) => structure.matchUps)
-    .find((entry: any) => entry.matchUpId === foreign.matchUpId);
+    .find((matchUp: any) => matchUp.matchUpId === foreign.matchUpId);
   expect(settled.sideExitProvenance).toBeUndefined();
-  expect(replay('v2', prepared)).toEqual({ ...reference, writes: 0 });
-  expect(observed.pure).toEqual([true]);
+  expect(reference.notices.length).toBeGreaterThan(0);
+  expect(reference.writes).toBe(0);
+});
+
+it('a foreign positional receipt refuses a native carry atomically, and a forced carry preserves the untouched matchUp', () => {
+  const { prepared, foreign, receipt } = foreignExitSetup(1, 3);
+  const clean = structuredClone(prepared);
+  foreign.sideExitProvenance = { 1: receipt };
+  const refused = replay(prepared);
+  expect(refused.result.error).toEqual(INVALID_VALUES);
+  expect(refused.result.info).toContain('unmigrated sideExitProvenance');
+  expect(refused.record).toBe(canonicalJson(prepared.record));
+  expect(refused.notices).toEqual([]);
+
+  const ordinary = replay(clean);
+  expect(ordinary.result.success).toBe(true);
+  expect(ordinary.notices.length).toBeGreaterThan(0);
+  const forced = replay(prepared, '', true);
+  expect(forced.result).toEqual(ordinary.result);
+  const noticeWithoutForeignReceipt = (notice: string) => {
+    const firstSpace = notice.indexOf(' ');
+    const payload = JSON.parse(notice.slice(firstSpace + 1), (_key, value) => {
+      if (value?.matchUpId === foreign.matchUpId && value.sideExitProvenance) {
+        expect(value.sideExitProvenance).toEqual(foreign.sideExitProvenance);
+        delete value.sideExitProvenance;
+      }
+      return value;
+    });
+    return [notice.slice(0, firstSpace), canonicalJson(payload)];
+  };
+  expect(forced.notices.map(noticeWithoutForeignReceipt)).toEqual(ordinary.notices.map(noticeWithoutForeignReceipt));
+  const record = JSON.parse(forced.record);
+  const untouched = record.events[0].drawDefinitions[0].structures
+    .flatMap((structure: any) => structure.matchUps)
+    .find((entry: any) => entry.matchUpId === foreign.matchUpId);
+  expect(untouched).toEqual(foreign);
+  delete untouched.sideExitProvenance;
+  expect(canonicalJson(record)).toBe(ordinary.record);
 });
 
 it.each([false, true])(
@@ -508,9 +607,9 @@ it.each([false, true])(
       (structure) => structure.structureName === 'South',
     )!;
     expect(matchUpsOf(south)!.filter((entry) => entry.drawPositions?.includes(5))).toHaveLength(3);
-    const reference = replay('v1', prepared);
+    const reference = replay(prepared);
     expect(reference.result.success).toBe(true);
-    expect(replay('v2', prepared)).toEqual({ ...reference, writes: 0 });
+    expect(replay(prepared)).toEqual({ ...reference, writes: 0 });
     expect(observed.pure).toEqual([true]);
   },
 );
@@ -522,12 +621,12 @@ it('a displaced child keeps orderOfFinish through the BYE service', () => {
   )!;
   const child = matchUpsOf(south)![0];
   child.orderOfFinish = 7;
-  const reference = replay('v1', prepared);
+  const reference = replay(prepared);
   expect(reference.result.success).toBe(true);
   const settled = JSON.parse(reference.record)
     .events[0].drawDefinitions[0].structures.flatMap((structure: any) => structure.matchUps)
     .find((entry: any) => entry.matchUpId === child.matchUpId);
   expect(settled.orderOfFinish).toBe(7);
-  expect(replay('v2', prepared)).toEqual({ ...reference, writes: 0 });
-  expect(replay('differential', prepared)).toEqual(reference);
+  expect(replay(prepared)).toEqual({ ...reference, writes: 0 });
+  expect(replay(prepared)).toEqual(reference);
 });

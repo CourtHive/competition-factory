@@ -1,5 +1,7 @@
 import { derivedGoesToOrLinkError, hasStoredGoesTo, needsFinishingRounds } from '@Query/matchUps/addGoesTo';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { mocksEngine } from '../../..';
 import { expect, it } from 'vitest';
 
@@ -19,8 +21,9 @@ const oneRoundForeignDraw = () => {
     tournamentRecord,
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 2, drawType: SINGLE_ELIMINATION }] });
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
-  for (const matchUp of drawDefinition.structures[0].matchUps) delete matchUp.finishingPositionRange;
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+  for (const matchUp of defined(matchUpsOf(defined(drawDefinition.structures, 'structures')[0]), 'matchUps'))
+    delete matchUp.finishingPositionRange;
   tournamentEngine.setState(tournamentRecord);
   return { drawId };
 };

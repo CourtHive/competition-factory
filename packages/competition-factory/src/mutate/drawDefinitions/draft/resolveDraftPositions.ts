@@ -8,11 +8,12 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { randomSource } from '@Tools/prng';
 
 // constants and types
-import { INVALID_VALUES, MISSING_DRAW_DEFINITION, NOT_FOUND } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_DRAW_DEFINITION, NOT_FOUND, type ErrorType } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nowIso } from '@Tools/clock';
+import type { ResultType } from '@Types/factoryTypes';
 
 type ResolveDraftPositionsArgs = {
   tournamentRecord?: Tournament;
@@ -30,7 +31,11 @@ export function resolveDraftPositions({
   tierIndex: targetTierIndex,
   random,
   event,
-}: ResolveDraftPositionsArgs) {
+}: ResolveDraftPositionsArgs): ResultType & {
+  transparencyReport?: ReturnType<typeof buildTransparencyReport>;
+  drawPositionResolutions?: Record<number, string>;
+  tierReports?: unknown[];
+} {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const storedDraftState = firstClassOrExtension({
@@ -90,7 +95,7 @@ export function resolveDraftPositions({
   return { ...SUCCESS, drawPositionResolutions: allResolutions, tierReports, transparencyReport };
 }
 
-function validateTargetTier({ draftState, targetTierIndex }): { error?: any; info?: string } | undefined {
+function validateTargetTier({ draftState, targetTierIndex }): { error?: ErrorType; info?: string } | undefined {
   if (targetTierIndex === undefined) return undefined;
 
   if (targetTierIndex < 0 || targetTierIndex >= draftState.tiers.length) {

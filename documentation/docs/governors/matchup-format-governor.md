@@ -1,12 +1,23 @@
 ---
-title: matchUpFormat Governor
+title: matchUpFormat Tools
 ---
 
 ```js
-import { matchUpFormatGovernor } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
+// or the domain alone
+import { parse, stringify, isValidMatchUpFormat } from 'competition-factory/tools/formats';
 ```
 
-The **matchUpFormatGovernor** provides utilities for parsing, validating, and generating matchUp format codes. These format codes define scoring rules for matches (sets, games, tiebreaks, timed sets, etc.) across any sport.
+:::info 8.0.0
+
+`matchUpFormatGovernor` and its root alias `matchUpFormatCode` are retired in 8.0.0. `tools.formats` is the single
+format surface, including the format validators: replace `tools.formats.` and `matchUpFormatCode.` with
+`tools.formats.`. `isValidMatchUpFormat` is also an engine method, carried by `matchUpGovernor` and `queryGovernor`. See
+the [migration guide](/docs/migration-8.0.0#by-governor).
+
+:::
+
+**`tools.formats`** provides utilities for parsing, validating and generating matchUp format codes. These format codes define scoring rules for matches (sets, games, tiebreaks, timed sets, etc.) across any sport.
 
 **See also:** [matchUpFormat Codes](/docs/codes/matchup-format) for the complete format specification, grammar reference, and cross-sport format examples.
 
@@ -98,7 +109,7 @@ matchUpFormatCode: string; // CODES format code (e.g., "SET3-S:6/TB7")
 
 ```js
 // Parse standard tennis format
-const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7');
+const parsed = tools.formats.parse('SET3-S:6/TB7');
 // {
 //   bestOf: 3,
 //   setFormat: {
@@ -109,7 +120,7 @@ const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7');
 // }
 
 // Parse with final set variation
-const parsed = matchUpFormatGovernor.parse('SET5-S:6/TB7-F:6/TB10');
+const parsed = tools.formats.parse('SET5-S:6/TB7-F:6/TB10');
 // {
 //   bestOf: 5,
 //   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
@@ -117,7 +128,7 @@ const parsed = matchUpFormatGovernor.parse('SET5-S:6/TB7-F:6/TB10');
 // }
 
 // Parse timed set
-const parsed = matchUpFormatGovernor.parse('T20');
+const parsed = tools.formats.parse('T20');
 // {
 //   bestOf: 1,
 //   simplified: true,
@@ -125,21 +136,21 @@ const parsed = matchUpFormatGovernor.parse('T20');
 // }
 
 // Parse short set with early tiebreak
-const parsed = matchUpFormatGovernor.parse('SET1-S:4/TB7@3');
+const parsed = tools.formats.parse('SET1-S:4/TB7@3');
 // {
 //   bestOf: 1,
 //   setFormat: { setTo: 4, tiebreakAt: 3, tiebreakFormat: { tiebreakTo: 7 } }
 // }
 
 // Parse pickleball with rally scoring
-const parsed = matchUpFormatGovernor.parse('SET3-S:TB11@RALLY');
+const parsed = tools.formats.parse('SET3-S:TB11@RALLY');
 // {
 //   bestOf: 3,
 //   setFormat: { tiebreakSet: { tiebreakTo: 11, modifier: 'RALLY' } }
 // }
 
 // Parse non-SET root (soccer)
-const parsed = matchUpFormatGovernor.parse('HAL2A-S:T45');
+const parsed = tools.formats.parse('HAL2A-S:T45');
 // {
 //   matchRoot: 'HAL',
 //   bestOf: 2,
@@ -148,7 +159,7 @@ const parsed = matchUpFormatGovernor.parse('HAL2A-S:T45');
 // }
 
 // Parse with game format (TYPTI)
-const parsed = matchUpFormatGovernor.parse('SET5-S:5-G:3C');
+const parsed = tools.formats.parse('SET5-S:5-G:3C');
 // {
 //   bestOf: 5,
 //   setFormat: { setTo: 5, noTiebreak: true },
@@ -156,7 +167,7 @@ const parsed = matchUpFormatGovernor.parse('SET5-S:5-G:3C');
 // }
 
 // Parse INTENNSE format
-const parsed = matchUpFormatGovernor.parse('SET7XA-S:T10P');
+const parsed = tools.formats.parse('SET7XA-S:T10P');
 // {
 //   exactly: 7,
 //   aggregate: true,
@@ -164,7 +175,7 @@ const parsed = matchUpFormatGovernor.parse('SET7XA-S:T10P');
 // }
 
 // Parse Padel Star Point format
-const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7-G:TN3D');
+const parsed = tools.formats.parse('SET3-S:6/TB7-G:TN3D');
 // {
 //   bestOf: 3,
 //   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
@@ -173,14 +184,14 @@ const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7-G:TN3D');
 
 // `-G:TN` is the default traditional game: an equivalent spelling of no `-G:` section, parsed without a
 // gameFormat and written without the section (`SET3-S:6/TB7`)
-const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7-G:TN');
+const parsed = tools.formats.parse('SET3-S:6/TB7-G:TN');
 // {
 //   bestOf: 3,
 //   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } }
 // }
 
 // Parse outs-based format (wiffle ball)
-const parsed = matchUpFormatGovernor.parse('INN4XA-S:O3-M:T50');
+const parsed = tools.formats.parse('INN4XA-S:O3-M:T50');
 // {
 //   matchRoot: 'INN',
 //   exactly: 4,
@@ -190,7 +201,7 @@ const parsed = matchUpFormatGovernor.parse('INN4XA-S:O3-M:T50');
 // }
 
 // Parse match constraint with tennis format
-const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7-M:T120');
+const parsed = tools.formats.parse('SET3-S:6/TB7-M:T120');
 // {
 //   bestOf: 3,
 //   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
@@ -198,20 +209,20 @@ const parsed = matchUpFormatGovernor.parse('SET3-S:6/TB7-M:T120');
 // }
 
 // Invalid format returns undefined
-const parsed = matchUpFormatGovernor.parse('INVALID');
+const parsed = tools.formats.parse('INVALID');
 // undefined
 ```
 
 **Notes:**
 
-- Returns `undefined` for a code that is not well-formed, including every code that does not round-trip through `stringify` (since 7.5.0; see [Validation Logic](#isvalid--isvalidmatchupformat)). It reads two well-formed kinds that `isValidMatchUpFormat` refuses for new use, so a stored format of either kind still parses and scores
+- Returns `undefined` for a code that is not well-formed, including every code that does not round-trip through `stringify` (see [Validation Logic](#isvalid--isvalidmatchupformat)). It reads two well-formed kinds that `isValidMatchUpFormat` refuses for new use, so a stored format of either kind still parses and scores
 - Supports standard sets, timed sets, and tiebreak sets
 - Handles special cases like no-advantage (NoAD) games and tiebreaks
 - Timed sets can be games-based (G) or points-based (P); aggregate scoring is signaled by the match-level `A` modifier
 - `matchRoot` is only included when the root is not `SET` (backward compatibility)
 - `aggregate` is only included when `true`
-- Sections must appear in the canonical order (`-S:`, `-G:`, `-F:`, `-M:`); a code with sections out of order is refused (since 7.5.0)
-- Any best-of count parses, for every root (since 7.5.0); an even implicit best-of count is refused for new use (since 7.28.0, see [validateMatchUpFormat](#validatematchupformat))
+- Sections must appear in the canonical order (`-S:`, `-G:`, `-F:`, `-M:`); a code with sections out of order is refused
+- Any best-of count parses, for every root; an even implicit best-of count is refused for new use (see [validateMatchUpFormat](#validatematchupformat))
 - Format grammar: `{ROOT}{count}[X][A]-S:{setSpec}[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]`
 - Outs-based set format (`-S:O3`) is for innings-based sports (baseball, wiffle ball)
 - Match constraint (`-M:T50`) sets a match-level time cap that applies across all segments
@@ -268,7 +279,7 @@ string | undefined; // Format code string, or undefined if invalid
 
 ```js
 // Stringify standard format
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 3,
   setFormat: {
     setTo: 6,
@@ -279,7 +290,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "SET3-S:6/TB7"
 
 // Stringify with final set variation
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 5,
   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
   finalSetFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 10 } },
@@ -287,7 +298,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "SET5-S:6/TB7-F:6/TB10"
 
 // Stringify timed set
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 1,
   simplified: true,
   setFormat: { timed: true, minutes: 20 },
@@ -295,7 +306,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "T20"
 
 // Stringify with non-SET root (soccer)
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   matchRoot: 'HAL',
   bestOf: 2,
   aggregate: true,
@@ -304,7 +315,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "HAL2A-S:T45"
 
 // Stringify with game format (TYPTI)
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 5,
   setFormat: { setTo: 5, noTiebreak: true },
   gameFormat: { type: 'CONSECUTIVE', count: 3 },
@@ -312,7 +323,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "SET5-S:5-G:3C"
 
 // Stringify Padel Star Point format
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 3,
   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
   gameFormat: { type: 'TRADITIONAL', deuceAfter: 3 },
@@ -320,7 +331,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "SET3-S:6/TB7-G:TN3D"
 
 // Stringify INTENNSE format
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   exactly: 7,
   aggregate: true,
   setFormat: { timed: true, minutes: 10, based: 'P' },
@@ -328,14 +339,14 @@ const formatString = matchUpFormatGovernor.stringify({
 // "SET7XA-S:T10P"
 
 // Stringify with early tiebreak (redundant tiebreakAt omitted by default)
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 1,
   setFormat: { setTo: 4, tiebreakAt: 3, tiebreakFormat: { tiebreakTo: 7 } },
 });
 // "SET1-S:4/TB7@3"
 
 // Preserve redundant tiebreakAt (when tiebreakAt equals setTo)
-const formatString = matchUpFormatGovernor.stringify(
+const formatString = tools.formats.stringify(
   {
     bestOf: 1,
     setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
@@ -345,14 +356,14 @@ const formatString = matchUpFormatGovernor.stringify(
 // "SET1-S:6/TB7@6" (with preserveRedundant: true)
 
 // Without preserveRedundant, @6 is omitted
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 1,
   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
 });
 // "SET1-S:6/TB7" (default behavior)
 
 // Stringify outs-based format (wiffle ball)
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   matchRoot: 'INN',
   exactly: 4,
   aggregate: true,
@@ -362,7 +373,7 @@ const formatString = matchUpFormatGovernor.stringify({
 // "INN4XA-S:O3-M:T50"
 
 // Stringify with match constraint on tennis format
-const formatString = matchUpFormatGovernor.stringify({
+const formatString = tools.formats.stringify({
   bestOf: 3,
   setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } },
   matchUpConstraint: { timed: true, minutes: 120 },
@@ -395,7 +406,7 @@ The same new-use verdict as `isValidMatchUpFormat`, with an explanation when a c
 implicit best-of count.
 
 ```ts
-matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB10' });
+tools.formats.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB10' });
 // {
 //   valid: false,
 //   error: UNRECOGNIZED_MATCHUP_FORMAT,
@@ -404,16 +415,14 @@ matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET2-S:6/TB7-F:TB1
 //          segment, use SET3-S:6/TB7-F:TB10.'
 // }
 
-matchUpFormatGovernor.validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' }); // { valid: true }
+tools.formats.validateMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' }); // { valid: true }
 ```
 
 Mutations that set a format carry the same explanation with their refusal: in `info` from `applyMatchUpFormat`,
 in `info.message` where the format fails parameter validation, and in `errors` from collection definition
 validation.
 
-`validateMatchUpFormat` and `isValidMatchUpFormat` are also `tools.formats.validateMatchUpFormat` and
-`tools.formats.isValidMatchUpFormat`, the same functions; `tools.formats` is their home in 8.0.0, when this governor is
-retired. The `isValid` alias is not carried over: use `isValidMatchUpFormat`.
+The validators moved to `tools.formats` in 8.0.0. Replace the former governor alias `isValid` with `tools.formats.isValidMatchUpFormat`.
 
 ---
 
@@ -476,73 +485,73 @@ form. The full rules are the [grammar specification](/docs/codes/matchup-format-
 
 ```js
 // Valid standard formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7',
 }); // true
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET5-S:6/TB7-F:6/TB10',
 }); // true
 
 // Valid timed formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'T20',
 }); // true
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'T20G',
 }); // true (games-based, G is optional)
 
 // Valid multi-root formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'HAL2A-S:T45',
 }); // true (soccer)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'QTR4A-S:T12',
 }); // true (basketball)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'RND12A-S:T3',
 }); // true (boxing)
 
 // Valid game format sections
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET5-S:5-G:3C',
 }); // true (TYPTI)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7-G:TN3D',
 }); // true (Padel Star Point)
 
 // Valid outs-based and match constraint formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'INN4XA-S:O3-M:T50',
 }); // true (BLW Wiffle Ball)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:6/TB7-M:T120',
 }); // true (tennis with match time cap)
 
 // Valid pickleball formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:TB11@RALLY',
 }); // true
 
 // Invalid formats
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'INVALID',
 }); // false
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:5-G:INVALID',
 }); // false (unknown game format)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: 'SET3-S:5-G:3C-G:4C',
 }); // false (duplicate -G: section)
 
-matchUpFormatGovernor.isValidMatchUpFormat({
+tools.formats.isValidMatchUpFormat({
   matchUpFormat: '',
 }); // false (empty string)
 ```
@@ -555,7 +564,6 @@ matchUpFormatGovernor.isValidMatchUpFormat({
 - The 'G' suffix on timed sets is stripped during validation (games-based is default), but only the timed-basis `G` (e.g., `T10G`), not the `-G:` section key
 - NoAD (no-advantage) is supported for both games and tiebreaks
 - Format must follow the grammar exactly
-- Both `isValid` and `isValidMatchUpFormat` are available (same function, different export names)
 - All [match root types](/docs/codes/matchup-format#match-root-types) are validated
 - See [matchUpFormat Codes](/docs/codes/matchup-format) for the complete format specification
 
@@ -566,15 +574,15 @@ matchUpFormatGovernor.isValidMatchUpFormat({
 A format decided by **aggregate** points over **exactly** N sets settles a level total with a sudden-death tiebreak (`SET3XA-S:T10-F:TB1`). That tiebreak is **not one of the N sets**: it is set N + 1, played only when the totals are level. So the final-set format (`-F:`) of such a format governs set N + 1, never set N. Every other format keeps its own reading of which set is the final one.
 
 ```js
-const parsed = matchUpFormatGovernor.parse('SET3XA-S:T10-F:TB1');
+const parsed = tools.formats.parse('SET3XA-S:T10-F:TB1');
 
-matchUpFormatGovernor.aggregateDeciderSetNumber(parsed); // 4
-matchUpFormatGovernor.aggregateDeciderSetNumber(matchUpFormatGovernor.parse('SET3X-S:T10')); // undefined (not aggregate)
+tools.formats.aggregateDeciderSetNumber(parsed); // 4
+tools.formats.aggregateDeciderSetNumber(tools.formats.parse('SET3X-S:T10')); // undefined (not aggregate)
 
 // whether -F: governs a set: the decider's number for an aggregate format, otherwise the caller's own reading
-matchUpFormatGovernor.finalSetGoverns(parsed, 3, true); // false: bolt 3 is a timed bolt
-matchUpFormatGovernor.finalSetGoverns(parsed, 4, false); // true: set 4 is the sudden death
-matchUpFormatGovernor.finalSetGoverns(matchUpFormatGovernor.parse('SET3-S:6/TB7-F:TB10'), 3, true); // true
+tools.formats.finalSetGoverns(parsed, 3, true); // false: bolt 3 is a timed bolt
+tools.formats.finalSetGoverns(parsed, 4, false); // true: set 4 is the sudden death
+tools.formats.finalSetGoverns(tools.formats.parse('SET3-S:6/TB7-F:TB10'), 3, true); // true
 ```
 
 Use these wherever a set's format is chosen by its number, so the rule lives in one place.

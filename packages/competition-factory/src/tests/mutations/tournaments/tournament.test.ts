@@ -1,6 +1,7 @@
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
+import { defined } from '@Tests/helpers/defined';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { parseScoreString } from '@Scoring/parse/parseScoreString';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import { policyComposer } from '@Global/policyComposer';
@@ -18,7 +19,7 @@ const { SINGLES } = eventConstants;
 // composer says so in a way a fixture never could: leaving `validSeedPositions` unset is what keeps
 // manual seed placement inside a valid seed block.
 const SEEDING_POSITIONS_ENFORCED = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .unset('validSeedPositions')
   .set('policyName', 'ITF SEEDING, POSITIONS ENFORCED')
   .build();
@@ -42,7 +43,7 @@ it('can generate a tournament with events and draws', () => {
   const { eventId } = eventResult;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 

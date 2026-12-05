@@ -1,3 +1,5 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -6,10 +8,11 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { INTENNSE_2026 } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import { TALLY } from '@Constants/extensionConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
+import { TALLY } from '@Constants/extensionConstants';
+
+const { INTENNSE_2026 } = tieFormatConstants;
 
 /**
  * A ROUND ROBIN TEAM TIE WHOSE LINES ALL FINISH LEVEL IS A DRAW: COMPLETED,
@@ -21,11 +24,11 @@ import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
  */
 function setup(drawType: string) {
   mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormatName: INTENNSE_2026 }],
+    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(INTENNSE_2026) }],
     setState: true,
   });
   const { drawId } = tournamentEngine.getTournament().tournamentRecord.events[0].drawDefinitions[0];
-  expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const tie = matchUps.find(
     (matchUp) =>

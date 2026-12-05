@@ -1,18 +1,20 @@
-import { deleteNotices, getOutcomePipeline, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
-import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+
 import { prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
-import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { createSeededRandom } from '@Tools/prng';
-import { setClock } from '@Tools/clock';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
 import { expect, it, vi } from 'vitest';
 
 const drawId = 'through-bye';
-type Mode = 'v1' | 'v2' | 'differential';
 type Route = 'direct' | 'queue-off' | 'queue-on';
 
 function prepare() {
@@ -25,13 +27,13 @@ function prepare() {
           drawSize: 8,
           participantsCount: 6,
           eventType: 'TEAM',
-          tieFormatName: 'DOMINANT_DUO',
+          tieFormat: resolveTieFormat('DOMINANT_DUO'),
         },
       ],
       nonRandom: 187,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const dual = (name: string, round: number, position: number) =>
       engine
         .allDrawMatchUps({ drawId, inContext: true })
@@ -66,7 +68,7 @@ function prepare() {
   });
 }
 
-function play({ prepared, params }: RecordedCall, mode: Mode, route: Route) {
+function play({ prepared, params }: RecordedCall, route: Route) {
   setSubscriptions({ subscriptions: {} });
   expect(engine.setState(structuredClone(prepared)).success).toBe(true);
   deleteNotices();
@@ -85,7 +87,7 @@ function play({ prepared, params }: RecordedCall, mode: Mode, route: Route) {
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  setOutcomePipeline(mode);
+
   const p = structuredClone(params);
   const response =
     route === 'direct'
@@ -99,7 +101,6 @@ function play({ prepared, params }: RecordedCall, mode: Mode, route: Route) {
 it.each(['direct', 'queue-off', 'queue-on'] as const)(
   'announces the event at the seated winner beyond a TEAM BYE (%s)',
   (route) => {
-    const prior = getOutcomePipeline();
     const random = Math.random;
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     try {
@@ -113,18 +114,18 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
       for (const seated of [true, false]) {
         if (!seated) final.drawPositions = [];
         recorder.mockClear();
-        const reference = play(call, 'v2', route);
+        const reference = play(call, route);
         if (seated) {
-          expect(reference.notices).toHaveLength(7);
-          expect(reference.notices[3]).toStrictEqual({
-            topic: 'modifyMatchUp',
-            context: 'updateSidLineUp',
-            recipient: final.matchUpId,
-            eventId: event.eventId,
-          });
+          expect(reference.notices).toContainEqual(
+            expect.objectContaining({
+              topic: 'modifyMatchUp',
+              recipient: final.matchUpId,
+              eventId: event.eventId,
+            }),
+          );
         }
-        for (const mode of ['v1', 'differential'] as const) {
-          const actual = play(call, mode, route);
+        {
+          const actual = play(call, route);
           expectReturnParity(actual.returned, reference.returned);
           expect(actual.returned.arrayStack).toBe(reference.returned.arrayStack);
           expect(actual.notices).toStrictEqual(reference.notices);
@@ -138,7 +139,6 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
       Math.random = random;
       setClock();
       setSubscriptions({ subscriptions: {} });
-      setOutcomePipeline(prior);
     }
   },
 );

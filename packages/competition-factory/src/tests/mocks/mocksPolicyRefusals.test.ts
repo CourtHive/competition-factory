@@ -1,6 +1,6 @@
-import { POLICY_SANCTIONING_USTA } from '@Fixtures/policies/POLICY_SANCTIONING_USTA';
+import { TEMPLATE_SANCTIONING_USTA, TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import POLICY_DRAWS_DEFAULT from '@Fixtures/policies/POLICY_DRAWS_DEFAULT';
-import POLICY_SCORING_USTA from '@Fixtures/policies/POLICY_SCORING_USTA';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -18,24 +18,24 @@ import { WALKOVER } from '@Constants/matchUpStatusConstants';
 describe('mocksEngine policyDefinitions', () => {
   // the type refuses a bare body too; the runtime refusal is for a caller the types do not reach
   it('refuses a bare policy body passed as policyDefinitions', () => {
-    const result: any = mocksEngine.generateTournamentRecord({ policyDefinitions: POLICY_SANCTIONING_USTA as any });
+    const result: any = mocksEngine.generateTournamentRecord({ policyDefinitions: TEMPLATE_SANCTIONING_USTA as any });
     expect(result.error).toEqual(INVALID_VALUES);
     expect(result.context.option).toEqual('policyDefinitions.policyName');
   });
 
   it('attaches the same body under its policy type', () => {
     const result: any = mocksEngine.generateTournamentRecord({
-      policyDefinitions: { [POLICY_TYPE_SANCTIONING]: POLICY_SANCTIONING_USTA },
+      policyDefinitions: { [POLICY_TYPE_SANCTIONING]: TEMPLATE_SANCTIONING_USTA },
       setState: true,
     });
     expect(result.success).toEqual(true);
     const { appliedPolicies } = tournamentEngine.getAppliedPolicies();
-    expect(appliedPolicies[POLICY_TYPE_SANCTIONING].policyName).toEqual(POLICY_SANCTIONING_USTA.policyName);
+    expect(appliedPolicies[POLICY_TYPE_SANCTIONING].policyName).toEqual(TEMPLATE_SANCTIONING_USTA.policyName);
   });
 
   it('refuses a policy with no values', () => {
     const result: any = mocksEngine.generateTournamentRecord({
-      policyDefinitions: { ...POLICY_SCORING_USTA, [POLICY_TYPE_DRAWS]: {} },
+      policyDefinitions: { ...TEMPLATE_SCORING_USTA, [POLICY_TYPE_DRAWS]: {} },
     });
     expect(result.error).toEqual(INVALID_VALUES);
     expect(result.context.option).toEqual('policyDefinitions.draws');
@@ -49,7 +49,7 @@ describe('mocksEngine policyDefinitions', () => {
 
   it('treats an undefined policy as absent', () => {
     const result: any = mocksEngine.generateTournamentRecord({
-      policyDefinitions: { ...POLICY_SCORING_USTA, [POLICY_TYPE_DRAWS]: undefined },
+      policyDefinitions: { ...TEMPLATE_SCORING_USTA, [POLICY_TYPE_DRAWS]: undefined },
       setState: true,
     });
     expect(result.success).toEqual(true);
@@ -78,7 +78,7 @@ describe('mocksEngine policyDefinitions', () => {
   it('modifyTournamentRecord names the eventProfile, not the position the new event would take', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
     const result: any = mocksEngine.modifyTournamentRecord({
-      eventProfiles: [{ eventName: 'New', policyDefinitions: POLICY_SANCTIONING_USTA as any }],
+      eventProfiles: [{ eventName: 'New', policyDefinitions: TEMPLATE_SANCTIONING_USTA as any }],
       tournamentRecord,
     });
     expect(result.error).toEqual(INVALID_VALUES);
@@ -163,7 +163,7 @@ describe('modifyTournamentRecord: an existing event', () => {
     expect(result.error).toEqual(EXISTING_POLICY_TYPE);
     expect(result.context.option).toEqual('eventProfiles[0].policyDefinitions.scoring');
     expect(eventPolicies(tournamentRecord)[POLICY_TYPE_SCORING].policyName).toEqual('A');
-    expect(tournamentRecord.events[0].drawDefinitions.length).toEqual(1);
+    expect(defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions').length).toEqual(1);
   });
 
   it('counts a walkover as a result', () => {

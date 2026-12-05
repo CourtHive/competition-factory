@@ -13,9 +13,9 @@ import { addDaysToDate } from '@Tools/civilDateTime';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
-import { Event, Tournament, EventTypeUnion, DrawDefinition } from '@Types/tournamentTypes';
-import { ScheduleTiming, ScheduleVisibilityFilters } from '@Types/factoryTypes';
-import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import { Event, Tournament, EventTypeUnion, DrawDefinition, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
+import { ScheduleTiming, ScheduleVisibilityFilters, EventPublishStatus } from '@Types/factoryTypes';
+import { ErrorType, MISSING_MATCHUP } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -45,7 +45,7 @@ type GetMatchUpScheduleDetailsArgs = {
   usePublishState?: boolean;
   matchUp: HydratedMatchUp;
   matchUpFormat?: string;
-  publishStatus?: any;
+  publishStatus?: EventPublishStatus;
   event?: Event;
 };
 /**
@@ -73,7 +73,12 @@ function startIsSettled(matchUp: HydratedMatchUp): boolean {
   return !!matchUp?.score?.sets?.length;
 }
 
-export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs) {
+export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs): {
+  schedule?: HydratedMatchUpSchedule;
+  /** a completed matchUp's end date: its stored endDate, else the date it ended or was scheduled */
+  endDate?: string;
+  error?: ErrorType;
+} {
   let event = params.event;
   let matchUpType: any = params.matchUpType;
   const {
@@ -321,6 +326,53 @@ function afterRecovery({ endTime, scheduledTime, scheduledDate, minutes }: After
   };
 }
 
+type RecoveryWindowsArgs = {
+  typeChangeRecoveryMinutes?: number;
+  recoveryMinutes?: number;
+  averageMinutes?: number;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  endTime?: string;
+};
+/**
+ * When a matchUp's recovery ends, by time and date, and when it ends before a matchUp of another type: from the
+ * recorded end of play plus the recovery minutes, else from the start plus the average and the recovery minutes.
+ */
+export function recoveryWindows({
+  typeChangeRecoveryMinutes = 0,
+  recoveryMinutes = 0,
+  averageMinutes = 0,
+  scheduledDate,
+  scheduledTime,
+  endTime,
+}: RecoveryWindowsArgs): {
+  typeChangeTimeAfterRecovery?: string;
+  typeChangeDateAfterRecovery?: string;
+  timeAfterRecovery?: string;
+  dateAfterRecovery?: string;
+} {
+  let timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery;
+  if (averageMinutes || recoveryMinutes) {
+    const minutes = endTime ? recoveryMinutes : averageMinutes + recoveryMinutes;
+    ({ time: timeAfterRecovery, date: dateAfterRecovery } = afterRecovery({
+      scheduledDate,
+      scheduledTime,
+      endTime,
+      minutes,
+    }));
+  }
+  if (typeChangeRecoveryMinutes) {
+    const minutes = endTime ? typeChangeRecoveryMinutes : averageMinutes + typeChangeRecoveryMinutes;
+    ({ time: typeChangeTimeAfterRecovery, date: typeChangeDateAfterRecovery } = afterRecovery({
+      scheduledDate,
+      scheduledTime,
+      endTime,
+      minutes,
+    }));
+  }
+  return { timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery };
+}
+
 type ComputeRecoveryTimesArgs = {
   scheduleTiming?: unknown;
   afterRecoveryTimes?: boolean;
@@ -365,24 +417,15 @@ function computeRecoveryTimes({
       eventType,
     }));
 
-    if (averageMinutes || recoveryMinutes) {
-      const minutes = endTime ? recoveryMinutes : averageMinutes + recoveryMinutes;
-      ({ time: timeAfterRecovery, date: dateAfterRecovery } = afterRecovery({
+    ({ timeAfterRecovery, dateAfterRecovery, typeChangeTimeAfterRecovery, typeChangeDateAfterRecovery } =
+      recoveryWindows({
+        typeChangeRecoveryMinutes,
+        recoveryMinutes,
+        averageMinutes,
         scheduledDate,
         scheduledTime,
         endTime,
-        minutes,
       }));
-    }
-    if (typeChangeRecoveryMinutes) {
-      const minutes = endTime ? typeChangeRecoveryMinutes : averageMinutes + typeChangeRecoveryMinutes;
-      ({ time: typeChangeTimeAfterRecovery, date: typeChangeDateAfterRecovery } = afterRecovery({
-        scheduledDate,
-        scheduledTime,
-        endTime,
-        minutes,
-      }));
-    }
   }
 
   return {

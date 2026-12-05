@@ -74,7 +74,7 @@ submission. The engine remains authoritative when the outcome is submitted.
       substitution?: string[];              // Process codes applied to substitutions
     };
 
-    // Substitution behavior
+    // Substitution behavior (read from the policy passed with the call, else the attached one)
     substituteAfterCompleted?: boolean;     // Allow substitution after completion
     substituteWithoutScore?: boolean;       // Allow substitution when no score present
   }
@@ -112,7 +112,7 @@ under any policy, so no `enabledActions` list removes them. To stop a matchUp be
 | **PENALTY**        | `PENALTY`        | `addPenalty`                    | Add penalty during matchUp                          |
 
 Before 2026-10-30 the `SCHEDULE` action named `setMatchUpStatus`, and `START`, `END` and `REFEREE` carried no method.
-`SCHEDULE_METHOD` (`setMatchUpStatus`) is deprecated as misnamed; `SCORE_METHOD` is the same value.
+`SCHEDULE_METHOD` (`setMatchUpStatus`), misnamed, is removed in 8.0.0; use `SCORE_METHOD`, the same value.
 
 ### Scheduling and staffing actions
 
@@ -139,12 +139,62 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 
 ### Team Event Actions
 
-| Action                  | Constant              | Method                          | Description                            |
-| ----------------------- | --------------------- | ------------------------------- | -------------------------------------- |
-| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`         | Substitute participant in team matchUp |
-| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | Reverse substitution            | Remove substitution                    |
-| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | Team position change            | Replace team position participant      |
-| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId` | Remove participant from team position  |
+| Action                  | Constant              | Method                           | Description                            |
+| ----------------------- | --------------------- | -------------------------------- | -------------------------------------- |
+| **SUBSTITUTION**        | `SUBSTITUTION`        | `substituteParticipant`          | Substitute participant in team matchUp |
+| **REMOVE_SUBSTITUTION** | `REMOVE_SUBSTITUTION` | `removeTieMatchUpParticipantId`  | Remove substitution                    |
+| **REPLACE_PARTICIPANT** | `REPLACE_PARTICIPANT` | `replaceTieMatchUpParticipantId` | Replace team position participant      |
+| **REMOVE_PARTICIPANT**  | `REMOVE_PARTICIPANT`  | `removeTieMatchUpParticipantId`  | Remove participant from team position  |
+| **ASSIGN**              | `ASSIGN_PARTICIPANT`  | `assignTieMatchUpParticipantId`  | Assign participant to team position    |
+
+Each of these actions is governed by `enabledActions` and `disabledActions`, under the action's value. Assignment's
+value is `'ASSIGN'`: its constant, `ASSIGN_PARTICIPANT`, is exported with the position action constants, not the
+matchUp action constants. To stop directors changing line-ups on a structure, for example:
+
+```js
+import { positionActionConstants, matchUpActionConstants } from 'competition-factory';
+const { REMOVE_PARTICIPANT, REPLACE_PARTICIPANT, SUBSTITUTION, REMOVE_SUBSTITUTION } = matchUpActionConstants;
+const { ASSIGN_PARTICIPANT } = positionActionConstants;
+
+const lockedLineUpsPolicy = {
+  matchUpActions: {
+    enabledStructures: [
+      {
+        stages: [],
+        stageSequences: [],
+        enabledActions: [],
+        disabledActions: [
+          ASSIGN_PARTICIPANT,
+          REMOVE_PARTICIPANT,
+          REPLACE_PARTICIPANT,
+          SUBSTITUTION,
+          REMOVE_SUBSTITUTION,
+        ],
+      },
+    ],
+  },
+};
+```
+
+`SUBSTITUTION` is further limited by `substituteWithoutScore` (offered before the line has a score only when `true`)
+and `substituteAfterCompleted` (offered on a completed line only when `true`). Both are read from the matchUp actions
+policy in force for the matchUp: the one passed with the call as `policyDefinitions`, else the one attached to the
+draw, event or tournament, else the default (both `false`). A policy passed with the call replaces the attached
+matchUp actions policy as a whole, so include `enabledStructures` and `participants` in it if they matter.
+
+Each payload names its method's parameters, so the caller fills the declared fields and calls the method with the
+payload as it stands:
+
+- `SUBSTITUTION`: `existingParticipantId` from `existingParticipantIds`, `substituteParticipantId` from `availableParticipantIds`.
+- `REPLACE_PARTICIPANT`: `existingParticipantId` from `existingParticipantIds`, `newParticipantId` from `availableParticipantIds`.
+- `REMOVE_PARTICIPANT`: `participantId` from `existingParticipantIds`.
+- `REMOVE_SUBSTITUTION`: `participantId` from `substitutedParticipantIds`.
+- `ASSIGN_PARTICIPANT` (`assignTieMatchUpParticipantId`): `participantId` from `availableParticipantIds`.
+
+`REMOVE_PARTICIPANT` is not offered on a line with an outcome, a score or a winner given without one, unless the side
+has substituted: `removeTieMatchUpParticipantId` refuses that removal with `EXISTING_OUTCOME`. A team that leaves a
+dual it had advanced into, as when the BYE it passed is replaced by a participant, takes its lineUp with it, so the
+dual's lines name nobody for that side and nothing is offered there.
 
 ### Team Collection Position Actions
 
@@ -159,7 +209,7 @@ and each can be switched off with `enabledActions` / `disabledActions`.
 ## Default Policy
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
@@ -205,7 +255,7 @@ const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 ### Enable All MatchUp Actions
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 // Allow all matchUp actions without restrictions
@@ -527,7 +577,7 @@ match.
 - `EXIT` - Record a `WALKOVER` or `DEFAULTED` against the participant already there. The payload names
   `exitingParticipantId`, `exitingSideNumber` and the `matchUpStatuses` offered, and its
   `outcome.winningSide` already awards the EMPTY side; supply `outcome.matchUpStatus` (and optionally
-  `matchUpStatusCodes`) and call `setMatchUpStatus`. Whoever later arrives takes the walkover and advances.
+  a reason in `sideStatusCodes`, keyed by the exiting side) and call `setMatchUpStatus`. Whoever later arrives takes the walkover and advances.
 
 Offered exactly where the engine accepts it, and independent of `propagateExitStatus`, which decides only
 whether the exit is carried into the loser's next matchUp. Not offered on an AD_HOC matchUp (its sides
@@ -585,7 +635,6 @@ const {
   sideNumber, // Optional - for team position actions
   participantId, // Optional - for participant-specific actions
   enforceGender, // Optional - override policy gender enforcement
-  restrictAdHocRoundParticipants, // Deprecated, no effect - ad hoc rounds never offer a participant already in the round
 });
 
 // Each validAction contains:
@@ -771,7 +820,7 @@ const processCodes = matchUp.processCodes;
 
 ```js
 import { expect, it } from 'vitest';
-import { mocksEngine, tournamentEngine } from 'tods-competition-factory';
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 it('returns correct actions for unplayed matchUp', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -869,7 +918,7 @@ it('returns isByeMatchUp for BYE matchUps', () => {
 ### Test 4: Verify Gender Enforcement
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 it('enforces gender restrictions', () => {
@@ -903,7 +952,7 @@ it('enforces gender restrictions', () => {
 ### Test 5: Verify Custom Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
 it('respects custom action restrictions', () => {
@@ -1009,7 +1058,7 @@ matchUpActions({
 - **Gender Enforcement**: Prevents cross-gender assignments in gendered events
 - **Category Enforcement**: Prevents cross-category assignments
 - **Process Codes**: Applied automatically to substitutions for tracking
-- **Substitution Rules**: Controlled by `substituteAfterCompleted` and `substituteWithoutScore`
+- **Substitution Rules**: Controlled by `substituteAfterCompleted` and `substituteWithoutScore`, attached or passed
 - **Policy Precedence**: Specified policyDefinitions override attached policies
 - **Team Events**: Additional actions for collection matchUps and tie positions
 

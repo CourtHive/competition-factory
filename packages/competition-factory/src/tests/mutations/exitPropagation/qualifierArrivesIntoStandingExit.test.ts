@@ -21,9 +21,8 @@ import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
  * `positionClear` over its matchUp, which collapses the matchUp's status. A bare qualifier placeholder
  * holds nothing to clear, so it is not cleared.
  *
- * `propagateExitStatus` is on: without it `checkParticipants` requires two participants for an exit,
- * and the award to an empty seat is refused outright (ERR_INVALID_MATCHUP_STATUS) — the documented
- * rule, and not what this file is about.
+ * `propagateExitStatus` is on here. The award is accepted without it too
+ * (`anExitAwardedToAQualifierSeatKeepsItsWinner`); this file is about the qualifier's arrival.
  */
 
 const all = (drawId: string): any[] => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];

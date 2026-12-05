@@ -1,19 +1,11 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { BYE, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A RESULT RE-ENTERED WHERE ITS WINNER HAS PLAYED ON DIRECTS NOBODY, WHEREVER ITS LOSER STANDS (record soak
@@ -33,8 +25,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * carries or withdraws an exit there is v1's too, settled where v1 finds the loser.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const structureOf = (drawDefinition, stage: string) => drawDefinition.structures.find((s) => s.stage === stage);
 
 function generate(completeAllMatchUps: boolean) {
@@ -53,7 +43,7 @@ const inRound = (matchUps, roundNumber: number) =>
 /** the consolation seats of two first-round losers exchanged, and the stored edges with them: placed by another feed */
 function placedByAnotherFeed() {
   const { tournamentRecord, drawId } = generate(true);
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   // the first and third: the losers of the first and second share a consolation matchUp
   const [first, , second] = inRound(structureOf(drawDefinition, MAIN).matchUps, 1);
   const assignments = structureOf(drawDefinition, CONSOLATION).positionAssignments;
@@ -77,7 +67,7 @@ function placedByAnotherFeed() {
 /** the loser's consolation seat stored as a BYE, their opponent sent on past it: the loser was never placed */
 function neverPlaced() {
   const { tournamentRecord, drawId } = generate(true);
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
   const [first] = inRound(structureOf(drawDefinition, MAIN).matchUps, 1);
   const loserPosition = first.drawPositions[2 - first.winningSide];
   const loserId = structureOf(drawDefinition, MAIN).positionAssignments.find(
@@ -109,10 +99,9 @@ const RELABELS: [string, object][] = [
   ['a retirement', { matchUpStatus: RETIRED }],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   describe.each(SHAPES)('a loser %s', (_name, shape, consistent) => {
     it.each(RELABELS)('re-entered as %s, the matchUp is written and nobody is directed', (_relabel, change) => {
-      setOutcomePipeline(mode);
       const { tournamentRecord, drawId, matchUpId, linkTargetId } = shape();
       tournamentEngine.setState(tournamentRecord);
       if (consistent) expect(tournamentEngine.getDrawInconsistencies({ drawId }).valid).toEqual(true);

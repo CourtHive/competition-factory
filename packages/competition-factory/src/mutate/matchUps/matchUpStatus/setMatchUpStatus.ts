@@ -1,50 +1,80 @@
-import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
 import { announceGoesTo, setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
-import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
-import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { lapsingDeclines, type DeclinedSeat } from '@Query/drawDefinition/positionActionRefusal';
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
+import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
+import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
+import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
+import { matchUpHoldsScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
+import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
+import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
+import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
-import { matchUpHoldsScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
-import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
+import { withAssignmentWrites } from '@Mutate/matchUps/outcome/assignmentNotices';
+import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
+import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
-import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
+import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
+import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
-import { replayedInstants } from '@Tools/replayedInstants';
-import { replayedDraws } from '@Tools/replayedDraws';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { matchUpScore } from '@Scoring/views/matchUpScore';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { matchUpScore } from '@Scoring/views/matchUpScore';
+import { replayedInstants } from '@Tools/replayedInstants';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { holdGoesTo } from '@Query/matchUps/addGoesTo';
+import { replayedDraws } from '@Tools/replayedDraws';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isDoubleExit } from '@Validators/isExit';
 import { findPolicy } from '@Acquire/findPolicy';
+import { cloneState } from '@Tools/cloneState';
 import { findEvent } from '@Acquire/findEvent';
 import { isString } from '@Tools/objects';
+import {
+  cycleModifiedTournamentIds,
+  cycleModifiedTopics,
+  restoreMutationStatus,
+  readMutationStatus,
+  getNoticeBuffer,
+  setNoticeBuffer,
+  markModified,
+} from '@Global/state/globalState';
 
 // constants and types
-import { DrawDefinition, Event, MatchUp, MatchUpStatusUnion, Set as SetType, Tournament } from '@Types/tournamentTypes';
-import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
-import { MatchUpsMap, PolicyDefinitions, ResultType, ResultWarning, TournamentRecords } from '@Types/factoryTypes';
 import { INVALID_VALUES, INVALID_WINNING_SIDE, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
+import { DrawDefinition, Event, MatchUp, Set as SetType, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
+import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
 import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
 import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/matchUpTypes';
+import {
+  MatchUpOutcome,
+  MatchUpsMap,
+  PolicyDefinitions,
+  ResultType,
+  ResultWarning,
+  TournamentRecords,
+  MatchUpScheduleRequest,
+} from '@Types/factoryTypes';
 
 /**
  * Sets either matchUpStatus or score and winningSide; values to be set are passed in outcome object.
@@ -52,6 +82,8 @@ import { TEAM } from '@Constants/matchUpTypes';
  */
 
 type SetMatchUpStatusArgs = {
+  /** Permit this write on matchUps whose side-exit provenance still uses numeric keys. */
+  force?: boolean;
   tournamentRecords?: { [key: string]: Tournament };
   policyDefinitions?: PolicyDefinitions;
   disableScoreValidation?: boolean;
@@ -68,10 +100,10 @@ type SetMatchUpStatusArgs = {
   matchUpId: string;
   eventId?: string;
   drawId?: string;
-  schedule?: any;
+  schedule?: MatchUpScheduleRequest;
   notes?: string;
   event?: Event;
-  outcome?: any;
+  outcome?: MatchUpOutcome;
   /** private to the bulk writers: what to return, unwritten, for a call v2 neither refuses nor owns */
   bound?: { unowned: ResultType };
 };
@@ -108,8 +140,6 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [MATCHUP_ID]: true }]);
   if (paramsCheck.error) return paramsCheck;
 
-  const stack = 'setMatchUpStatus';
-
   // DECISION: Resolve tournament records to support multi-tournament operations
   // WHY: Enables setting matchUp status across multiple tournaments in a single operation
   const tournamentRecords = resolveTournamentRecords(params);
@@ -119,6 +149,19 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
 
+  if (params.force === true) {
+    const { tournamentRecord, drawDefinition, event, matchUpId } = params;
+    return forceProvenanceWrite({
+      records: { tournamentRecord, drawDefinition, event, tournamentRecords },
+      matchUpId,
+      run: (records) => setResolvedMatchUpStatus({ ...params, ...records }, resolveTournamentRecords(records)),
+    });
+  }
+  return setResolvedMatchUpStatus(params, tournamentRecords);
+}
+
+function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecords: TournamentRecords): ResultType {
+  const stack = 'setMatchUpStatus';
   const {
     disableScoreValidation,
     policyDefinitions,
@@ -138,6 +181,16 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   // here instead lets the preflight, the before-snapshot and the warning below read the same flat array
   // the cascade writes through, so none of them walks the draw again. Its matchUps are the live objects.
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const callMatchUp = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
+  if (params.force !== true) {
+    const refusal = unmigratedProvenanceRefusal(callMatchUp);
+    if (refusal) return decorateResult({ result: { error: refusal.error }, info: refusal.info, stack });
+  }
+  // a result whose loser declined the consolation (their seat replaced with a BYE) lapses that decline when it is
+  // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
+  // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
+  const lapsing = lapsingDeclines({ drawDefinition, matchUpsMap, matchUpId, winningSide: params.outcome?.winningSide });
+  if (lapsing.length) return withOutcomeWriterNotices(params, matchUpId, () => lapseThenSet(params, lapsing));
   const rotating = preflightOutcome(params, matchUpsMap);
   if (rotating.error) return rotating;
   params = { ...params, ...rotating, outcome: params.outcome && { ...params.outcome, ...rotating } };
@@ -172,6 +225,11 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   if (outcome?.winningSide != null && ![1, 2].includes(outcome.winningSide)) {
     return { error: INVALID_WINNING_SIDE };
   }
+
+  // REASONS ARE READ ONCE, HERE, keyed as they are stored: `sideStatusCodes`, `matchUpStatusCode`, and the explicit
+  // `clearStatusCodes`. Refused before the first write, as an invalid winner is.
+  const reasons = readStatusReasonsInput(outcome);
+  if (reasons.error) return decorateResult({ result: { error: reasons.error }, info: reasons.info, stack });
 
   // NOTES ARE VALIDATED BEFORE THE FIRST WRITE. They are written last, onto the matchUp, after `modifyMatchUpScore` has
   // already written its score and status, and `addNotes` refused `notes: 123` there: an error over a result that had
@@ -232,10 +290,12 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   }
 
   // once, here, so the v2 decision and v1's writes read the same score
-  keepDualAggregate({ enableAutoCalc, matchUpsMap, matchUpId, outcome });
+  keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
   // and refused here, before either pipeline: a winner on a level TEAM tie records how it was decided
-  const levelDual = levelDualRefusal({ ...params, matchUpsMap, outcome });
+  const levelDual = levelDualRefusal({ ...params, matchUpsMap, stored: callMatchUp, outcome });
   if (levelDual) return decorateResult({ result: levelDual, stack });
+  // the reasons the call writes on its matchUp, read against those it holds now (`writeStatusReasons`)
+  const statusReasons = callStatusReasons(matchUpId, reasons.input, callMatchUp);
 
   // read BEFORE the mutation: `reconcileDeciders` acts only on a final whose winner has changed
   const finalsBefore = getDeciderFinals(drawDefinition);
@@ -250,12 +310,11 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
     matchUpsMap.drawMatchUps.filter((matchUp) => matchUpWillNeverBePlayed({ matchUp })).map((m) => m.matchUpId),
   );
 
-  // The v2 pipeline decides the refusals (§ 2) before v1 runs. Under `v2` its refusal is the answer
-  // and v1 is not asked; under `differential` v1 runs as well and the two must agree. Under `v1`,
-  // the default, this is a no-op. See `src/mutate/matchUps/outcome/`.
+  // The v2 pipeline decides first (§ 2): its refusal is the answer, a call it owns is written by it, and only a call it
+  // leaves is run by v1's writers. See `src/mutate/matchUps/outcome/`.
   // A RECORDED CALL DRAWS ONCE. v1 run on a copy (`writeOnCopy`, the recorded cascade) takes its random draws from the
-  // source, and they are kept; v1 run on the stored record after it (`differential`, or a recording refused or
-  // dropped) is handed those draws first, in order. Every stream is read as v1 alone reads it, in every mode.
+  // source, and they are kept; v1 run on the stored record after it (a recording refused or dropped) is handed those
+  // draws first, in order. Every stream is read as v1 alone reads it.
   // AND READS THE CLOCK ONCE. Outside an engine call there is no captured instant, and each stamp reads the source
   // where it is written: the copy's readings are kept and handed, in order, to v1's run on the stored record, so the
   // source is read as v1 alone reads it and both runs stamp the same instants (`replayedInstants.ts`).
@@ -263,9 +322,12 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   // each copy this call's v1 wrote, with the readings its settle passes were handed
   const copies = new WeakMap<object, V1Target>();
   const instants = replayedInstants();
+  let rehearsed = false;
+  let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
   const v2 = decideOutcomeV2({
+    force: params.force,
     request: {
-      matchUpStatusCodes: outcome?.matchUpStatusCodes,
+      statusReasons,
       matchUpStatus: outcome?.matchUpStatus,
       winningSide: outcome?.winningSide,
       score: outcome?.score,
@@ -281,7 +343,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
         enableAutoCalc,
       },
     },
-    writeOnCopy: (copy) => draws.record(() => instants.record(() => writeOnCopy(copy))),
+    writeOnCopy: (copy, changed) => draws.record(() => instants.record(() => writeOnCopy(copy, changed))),
     settleOnCopy,
     instantsExact: instants.exact,
     recordDraws: draws.record,
@@ -295,7 +357,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   if (v2.refused) return decorateResult({ result: v2.refused, stack });
   // refused by v1 itself, on a copy: its result has been through `runV1`, and is returned as v1 returns it
   if (v2.refusedOnCopy) return v2.refusedOnCopy;
-  // S2: a call v2 owns has been written by it (`outcome/apply.ts`); v1 is not asked, and the warnings are v1's own
+  // a call v2 owns has been written by it (`outcome/apply.ts`); v1 is not asked, and the warnings are v1's own
   // a call recorded whole returns what v1 returned for it on the copy, its warnings among them
   if (v2.owned)
     return v2.recorded || v2.finished
@@ -313,7 +375,29 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
     matchUpsMap,
     params,
   };
-  return draws.replay(() => instants.replay(() => (v2.runV1 ? v2.runV1(() => runV1(stored)) : runV1(stored))));
+  const refusal = fallbackProvenanceRefusal();
+  if (refusal) return decorateResult({ result: refusal, stack });
+  return withOutcomeWriterNotices(params, matchUpId, () => draws.replay(() => instants.replay(() => runV1(stored))));
+
+  /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
+   * A route that made no recording still needs one check before its first live write. */
+  function fallbackProvenanceRefusal() {
+    if (params.force === true || rehearsed) return rehearsalRefusal;
+    const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
+    const before = readBefore(copy.drawDefinition);
+    try {
+      withDraftWrites(() =>
+        withoutSettleTelemetry(() =>
+          draws.record(() =>
+            instants.record(() => writeOnCopy(copy, () => changedMatchUps(copy.drawDefinition, before))),
+          ),
+        ),
+      );
+    } catch {
+      // A scoring exception belongs to the live call, with the writes and readings up to its throw.
+    }
+    return rehearsalRefusal;
+  }
 
   /**
    * RECORDED (`outcome/plan/recordedCall.ts`): this call's v1 write on a copy of the record, with the copy's own map
@@ -321,7 +405,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
    * (every record the engine holds) is handed the copy of each, the one it is made in among them. Not for a call
    * naming a record the copy does not hold.
    */
-  function writeOnCopy(copy: RecordCopy) {
+  function writeOnCopy(copy: RecordCopy, changed?: () => Iterable<MatchUp>) {
     const records = copiedRecords(copy);
     if (!records) return undefined;
     const copied = copy.tournamentRecord;
@@ -335,10 +419,15 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
       finalsBefore: getDeciderFinals(copy.drawDefinition),
       tournamentRecords: records,
       matchUpsMap: map,
-      onCopy: true,
     };
     copies.set(copy.drawDefinition, target);
-    return runV1(target);
+    rehearsed = true;
+    const ran = runV1(target);
+    if (ran.success && changed && params.force !== true) {
+      const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
+      rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
+    }
+    return ran;
   }
 
   /**
@@ -360,6 +449,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
     if (!target) return undefined;
     const map = getMatchUpsMap({ drawDefinition: copy.drawDefinition });
     return settleAfterWrite({
+      unstampedBefore: unstampedResults(map.drawMatchUps),
       doubleExitsBefore: new Set(
         map.drawMatchUps.filter((matchUp) => isDoubleExit(matchUp.matchUpStatus)).map((m) => m.matchUpId),
       ),
@@ -389,10 +479,12 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   }
 
   function runV1(target: V1Target): ResultType {
+    return withAssignmentWrites(target.params, () => writeOutcome(target));
+  }
+
+  function writeOutcome(target: V1Target): ResultType {
     const { params, tournamentRecords, matchUpsMap, finalsBefore, deciderSnapshotBefore, doubleExitsBefore } = target;
     const { tournamentRecord, drawDefinition, event } = params;
-    // a copy's write is compared with nothing: it is what v2 plans from
-    const compare = target.onCopy ? undefined : v2.compare;
     // A REFUSED CALL STORES NONE OF THE MISSING EDGES: a refused call does not store a draw's missing edges, in v1
     // either. `setMatchUpState` writes them before deciding anything, and takes
     // them back on its own refusal; what it held is held here too, for a refusal met after it returned.
@@ -402,11 +494,12 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
       return decorateResult({ result: refusal, stack });
     };
 
+    const unstampedBefore = unstampedResults(matchUpsMap.drawMatchUps);
     // DECISION: Delegate to setMatchUpState for core status/score setting logic
     // WHY: Separation of concerns - setMatchUpStatus handles API/validation/orchestration,
     // setMatchUpState handles actual state mutations and participant progression logic
     const result = setMatchUpState({
-      matchUpStatusCodes: outcome?.matchUpStatusCodes,
+      statusReasons,
       matchUpsMap,
       edgesHeld: !!heldEdges,
       matchUpStatus: outcome?.matchUpStatus,
@@ -432,19 +525,14 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
     for (const context of [result.context, ...(result.context?.queuedExitContexts ?? [])]) {
       if (!context?.progressExitStatus) continue;
       const propagated = propagateExitFrom({ context, params, propagateExitStatus });
-      if (propagated?.error) {
-        compare?.(propagated);
-        return refuse(propagated);
-      }
+      if (propagated?.error) return refuse(propagated);
     }
     // A REFUSAL CHANGES NOTHING, so nothing below it runs: no step here may repair, on a refused call, what an earlier
     // call left (census F2, 2026-10-11: the settle step ran after `setMatchUpState` refused, and its reconciliation
     // was the refused call's only write in 55 of 92 refusals after a write).
-    if (result.error) {
-      compare?.(result);
-      return refuse(result);
-    }
+    if (result.error) return refuse(result);
     const settled = settleAfterWrite({
+      unstampedBefore,
       params: { ...params, matchUpId },
       deciderSnapshotBefore,
       propagateExitStatus,
@@ -452,10 +540,7 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
       finalsBefore,
       matchUpsMap,
     });
-    if (settled.error) {
-      compare?.(settled);
-      return refuse(settled);
-    }
+    if (settled.error) return refuse(settled);
     const warnings = [
       ...(settled.exhausted ? [{ code: FORWARD_SETTLE_EXHAUSTED, matchUpIds: [settled.exhausted] }] : []),
       ...callWarnings({ params, matchUpsMap, neverPlayedBefore, disableScoreValidation, outcome }),
@@ -464,8 +549,6 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
 
     // nothing is refused past here: a call that wrote the draw's missing edges announces the draw, once
     announceGoesTo({ hold: heldEdges, tournamentRecord, drawDefinition, event });
-
-    compare?.(result);
 
     return decorateResult({ result: withoutPropagationContext(result), stack });
   }
@@ -477,7 +560,6 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
  * and the source's facts. They are plumbing, consumed by `propagateExitFrom` above.
  */
 const PROPAGATION_CONTEXT_KEYS = [
-  'sourceMatchUpStatusCodes',
   'sourceMatchUpStatus',
   'queuedExitContexts',
   'progressExitStatus',
@@ -488,7 +570,7 @@ const PROPAGATION_CONTEXT_KEYS = [
   'matchUpsMap',
 ];
 
-/** what one run of v1's write is made on: the stored record, or a recorder's copy of it (`onCopy`) */
+/** what one run of v1's write is made on: the stored record, or a recorder's copy of it */
 type V1Target = {
   deciderSnapshotBefore: ReturnType<typeof getDeciderSnapshot>;
   finalsBefore: ReturnType<typeof getDeciderFinals>;
@@ -496,32 +578,33 @@ type V1Target = {
   doubleExitsBefore: Set<string>;
   params: SetMatchUpStatusArgs;
   matchUpsMap: MatchUpsMap;
-  onCopy?: boolean;
 };
 
 type LevelDualArgs = Pick<SetMatchUpStatusArgs, 'drawDefinition' | 'enableAutoCalc' | 'outcome' | 'event'> & {
   matchUpsMap: MatchUpsMap;
-  matchUpId: string;
+  stored?: MatchUp;
 };
 
-type KeepDualAggregateArgs = Pick<SetMatchUpStatusArgs, 'enableAutoCalc' | 'outcome'> & {
-  matchUpsMap: MatchUpsMap;
-  matchUpId: string;
-};
+type KeepDualAggregateArgs = Pick<SetMatchUpStatusArgs, 'enableAutoCalc' | 'outcome'> & { stored?: MatchUp };
 
 /**
  * A dual given a score without sets keeps its aggregate: the score is laid over the dual's own (`isPartialDualScore`).
  * Swapped for it, a level tie's aggregate was wiped when its decision was recorded.
  */
-function keepDualAggregate({ enableAutoCalc, matchUpsMap, matchUpId, outcome }: KeepDualAggregateArgs) {
+function keepDualAggregate({ enableAutoCalc, stored: dual, outcome }: KeepDualAggregateArgs) {
   // enabling auto-calc projects the dual's whole score from its lines (`handleTeamAutoCalc`)
   if (!outcome || enableAutoCalc || !isPartialDualScore(outcome.score)) return;
-  const dual = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
   if (dual?.matchUpType === TEAM) outcome.score = { ...dual.score, ...outcome.score };
 }
 
-function levelDualRefusal({ drawDefinition, enableAutoCalc, matchUpsMap, matchUpId, outcome, event }: LevelDualArgs) {
-  const dual = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
+function levelDualRefusal({
+  drawDefinition,
+  enableAutoCalc,
+  matchUpsMap,
+  stored: dual,
+  outcome,
+  event,
+}: LevelDualArgs) {
   if (dual?.matchUpType !== TEAM) return undefined;
   return levelDualDecisionRefusal({
     matchUpStatus: outcome?.matchUpStatus,
@@ -566,11 +649,8 @@ const setHasValue = (set: SetType) =>
  * scoreless period (`1-0, 0-0, 1-0`). A 0-0 period is played when the result is complete, the period closed, or
  * play followed it; a trailing 0-0 in an unfinished match stays a placeholder.
  */
-function recordedSets(
-  outcome: { score: { sets: SetType[] }; matchUpStatus?: MatchUpStatusUnion; winningSide?: number },
-  format?: string,
-) {
-  const { sets } = outcome.score;
+function recordedSets(outcome: MatchUpOutcome, format?: string) {
+  const { sets } = outcome.score as { sets: SetType[] };
   const aggregate = isAggregateFormat(parse(format ?? ''));
   const complete = outcome.matchUpStatus === COMPLETED || (!outcome.matchUpStatus && !!outcome.winningSide);
   const goalless = (set: SetType) => isZero(set.side1Score) && isZero(set.side2Score);
@@ -679,7 +759,7 @@ function preflightOutcome(params: SetMatchUpStatusArgs, matchUpsMap: MatchUpsMap
  * (e.g., East → West → South → Southeast). Iteration is safer than deep recursion.
  * Failsafe prevents infinite loops if there's a circular reference or bug.
  *
- * A REFUSED WRITE IS RETURNED, never dropped (F3). The loop used to read only `context`, so a
+ * A REFUSED WRITE IS RETURNED, never dropped. The loop used to read only `context`, so a
  * refusal here reported success over a draw the cascade had left half-written.
  */
 function propagateExitFrom({
@@ -687,10 +767,12 @@ function propagateExitFrom({
   context,
   params,
 }: {
-  context: NonNullable<ResultType['context']>;
+  // the loser's consolation matchUp, which the bound below names
+  context: NonNullable<ResultType['context']> & { loserMatchUp?: { matchUpId?: string } };
   propagateExitStatus?: boolean;
   params: SetMatchUpStatusArgs;
 }): ResultType | undefined {
+  let immediateFeederId: string | undefined;
   let iterate = true;
   let failsafe = 0;
   while (iterate && failsafe < SETTLE_PASS_LIMITS.exitLevels) {
@@ -698,7 +780,8 @@ function propagateExitFrom({
     failsafe += 1;
     // set the consolation matchUp's status (e.g. WALKOVER when only one participant has arrived)
     const progressResult = progressExitStatus({
-      sourceMatchUpStatusCodes: context.sourceMatchUpStatusCodes,
+      immediateFeederId,
+      directLoser: failsafe === 1 && context.sourceMatchUpId === params.matchUpId,
       sourceMatchUpStatus: context.sourceMatchUpStatus,
       sourceWinningSide: context.sourceWinningSide,
       loserParticipantId: context.loserParticipantId,
@@ -713,6 +796,7 @@ function propagateExitFrom({
     if (progressResult.error) return progressResult;
     // the consolation matchUp itself may feed another level of consolation
     if (progressResult.context?.loserMatchUp) {
+      immediateFeederId = context.loserMatchUp?.matchUpId;
       Object.assign(context, progressResult.context);
       iterate = true;
     }
@@ -754,4 +838,43 @@ function ownedResult({ owned, params, matchUpsMap, neverPlayedBefore, stack }: O
   const { disableScoreValidation, outcome } = params;
   const warnings = callWarnings({ params, matchUpsMap, neverPlayedBefore, disableScoreValidation, outcome });
   return decorateResult({ result: warnings.length ? { ...owned, warnings } : owned, stack });
+}
+
+/**
+ * the declines `seats` lapse (each BYE removed, its seat fed again), then the call itself, in one pass over the stored
+ * draw. Only this draw is copied first, and only for a call that lapses a decline; a refusal anywhere restores it in
+ * place, so the refused call leaves the record as it was.
+ */
+function lapseThenSet(params: SetMatchUpStatusArgs, seats: DeclinedSeat[]): ResultType {
+  const { tournamentRecord, drawDefinition, event } = params;
+  const draw = drawDefinition as DrawDefinition;
+  // the draw, the notice buffer and the modified marks as they stand: a refusal puts all three back
+  const saved = makeDeepCopy(draw, false, true);
+  const notices = getNoticeBuffer();
+  const status = readMutationStatus();
+  const tournamentIds = cycleModifiedTournamentIds();
+  const topics = cycleModifiedTopics();
+  const remark = () => {
+    for (const tournamentId of tournamentIds ?? []) markModified(tournamentId, [...(topics ?? [])][0]);
+    for (const topic of topics ?? []) markModified([...(tournamentIds ?? [])][0], topic);
+  };
+  const refuse = (result: ResultType) => {
+    for (const key of Object.keys(draw)) delete (draw as any)[key];
+    Object.assign(draw, saved);
+    setNoticeBuffer(notices);
+    cycleModifiedTournamentIds();
+    cycleModifiedTopics();
+    remark();
+    restoreMutationStatus(status);
+    return result;
+  };
+  for (const { structureId, drawPosition } of seats) {
+    const removed = removeAssignment({ tournamentRecord, drawDefinition, event, structureId, drawPosition });
+    if (removed.error) return refuse(removed);
+  }
+  lapseDeclines(draw, seats);
+  const result = setMatchUpStatus({ ...params, matchUpsMap: undefined } as SetMatchUpStatusArgs);
+  if (result.error) return refuse(result);
+  remark();
+  return result;
 }

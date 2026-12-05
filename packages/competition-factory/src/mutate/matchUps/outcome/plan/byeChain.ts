@@ -1,14 +1,17 @@
 import { buildCarriedExitProvenance, buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus, arrivedByResult, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { positionTargets } from '@Query/matchUp/positionTargets';
+import { plannedWinnerReceipt } from './producedTarget';
 import { findStructure } from '@Acquire/findStructure';
 import { carriedByeReplay } from './carriedByeSeat';
 import { currentLinkedSeat } from '../view';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -30,7 +33,7 @@ import type {
 } from '../types';
 
 /**
- * The BYEs a double exit with loser links places and what they send on (S5, S6, S7): the chain from a seat, double
+ * The BYEs a double exit with loser links places and what they send on: the chain from a seat, double
  * BYEs, the walk of v1's recursion, held losers under `doubleExitPropagateBye: false`, and the produced loser on its
  * structure's final.
  */
@@ -192,11 +195,15 @@ function displacedByeOps(working: WorkingView, holders: MatchUp[], seat: Seat, n
     });
     if (side !== 1 && side !== 2) return [];
     const provenance = getSideExitProvenance({ matchUp: held });
-    if (!carriedExitStatus(provenance?.[side])) return [];
+    const receiver = working.inContextDrawMatchUps.find((entry) => entry.matchUpId === held.matchUpId);
+    if (!provenance || !receiver) return [];
+    const own = currentReceiptKey(held, receiver, working.drawDefinition, side);
+    if (!own || !carriedExitStatus(provenance[own])) return [];
     const kept = { ...provenance };
-    delete kept[side];
-    const other = kept[3 - side];
-    if (other?.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete kept[3 - side];
+    delete kept[own];
+    const opposite = currentReceiptKey(held, receiver, working.drawDefinition, 3 - side);
+    const other = opposite && kept[opposite];
+    if (opposite && other && other.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete kept[opposite];
     return [
       {
         op: 'setSideExitProvenance',
@@ -234,7 +241,7 @@ function displacedByeLineUps(working: WorkingView, seat: Seat, named: boolean): 
 
 function byeResultOps(entry: MatchUp, quiet: { announcesEvent?: false }): OutcomeOp[] {
   const provenance = getSideExitProvenance({ matchUp: entry });
-  const arrivals = ([1, 2] as const).filter((side) => arrivedByResult(provenance?.[side]));
+  const arrivals = Object.keys(provenance ?? {}).filter((key) => arrivedByResult(provenance?.[key]));
   const kept = { ...provenance };
   for (const side of arrivals) delete kept[side];
   return [
@@ -251,7 +258,7 @@ function byeResultOps(entry: MatchUp, quiet: { announcesEvent?: false }): Outcom
  * position going on into a clean matchUp with room (or nowhere, a final), and each further seat (`levels`, read before the
  * call) behind a link with no condition, in a first round, free with nobody and no BYE beside it, its matchUp to be played
  * holding no result, exit, codes or provenance. A matchUp holding no other position that links its loser on, and a walk
- * that reached v1's bound (F9), are v1's. `announced`: whether v1 names the event for the first seat (deeper seats are
+ * that reached v1's bound, are v1's. `announced`: whether v1 names the event for the first seat (deeper seats are
  * placed with none)
  */
 function byeChain(...args: Parameters<typeof byeChainProgram>): ReturnType<typeof byeChainProgram> {
@@ -300,11 +307,11 @@ function byeChainProgram(
     planned.matchUpIds.push(...step.matchUpIds);
     if (index === 0 && step.onward) planned.onward = step.onward;
     // a double BYE's matchUp was a BYE already, and sent its BYE across its loser link when it became one: v1 places
-    // nothing more there (measured: every such seat the view reads holds that BYE), and the chain ends (S7)
+    // nothing more there (measured: every such seat the view reads holds that BYE), and the chain ends
     if (!step.entry.loserMatchUpId || beside) return planned;
     const level = chain?.levels[index];
     if (!step.opposed || !chain || chain.bounded || level?.fromMatchUpId !== step.entry.matchUpId) return undefined;
-    // the seat beyond holds a BYE already: v1 places nothing there, and the chain ends (S6 tail, the BYE chain)
+    // the seat beyond holds a BYE already: v1 places nothing there, and the chain ends (the BYE chain)
     if (level.seat?.bye) return planned;
     const clean = cleanByeLevel(view, level);
     if (!clean) return undefined;
@@ -393,7 +400,7 @@ function byeAdvanced(
   const held = (onward?.drawPositions ?? []).filter((position): position is number => !!position);
   const others = held.filter((position) => position !== seatPosition);
   if (!onward || onward.structureId !== entry.structureId || onward.loserMatchUpId) return undefined;
-  // a BYE the position passed through (a feed round's fed BYE included, S6 tail): left as it stands, the BYE going on
+  // a BYE the position passed through (a feed round's fed BYE included): left as it stands, the BYE going on
   // where the position stands
   if (onward.matchUpStatus === BYE && byeOpposite(onward, seatPosition))
     return byeAdvanced(view, onward, seatPosition, quiet);
@@ -404,7 +411,7 @@ function byeAdvanced(
     { op: 'setMatchUpBye', matchUpId: onward.matchUpId, ...quiet },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
   ];
-  // nothing beside it, or the structure's last round: the position beside it goes nowhere (S6 tail, the BYE chain)
+  // nothing beside it, or the structure's last round: the position beside it goes nowhere (the BYE chain)
   if (!others.length || !onward.winnerMatchUpId) return { ops: bye, matchUpIds: [onward.matchUpId] };
   const next = onwardFrom(view, onward, others[0]);
   if (!next) return undefined;
@@ -428,7 +435,7 @@ function throughHeldBye(
   if (!next || next.structureId !== entry.structureId || next.matchUpStatus !== BYE || next.loserMatchUpId)
     return undefined;
   if (held.length !== 1 || held.includes(drawPosition) || !next.sides?.some((side) => side.bye)) return undefined;
-  if (Object.keys(next.sideExitProvenance ?? {}).length || next.matchUpStatusCodes?.length) return undefined;
+  if (Object.keys(next.sideExitProvenance ?? {}).length || holdsReasons(next)) return undefined;
   const beyond = onwardFrom(view, next, drawPosition);
   if (!beyond) return undefined;
   const into = { matchUpId: next.matchUpId, drawPositions: [...held, drawPosition].sort((a, b) => a - b) };
@@ -451,7 +458,7 @@ function cleanByeLevel(view: OutcomeView, level: CarryLevel): 'clean' | 'doubled
   const doubled = level.seat.opponentBye;
   if (level.seat.opponentHeld && !doubled) return false;
   if (level.matchUpStatus !== (doubled ? BYE : TO_BE_PLAYED) || level.hasResult || level.carriesExit) return false;
-  if (!level.record || level.record.provenance || level.record.matchUpStatusCodes?.length) return false;
+  if (!level.record || level.record.provenance || level.record.reasons) return false;
   if (indexed(view, level.matchUpId)?.roundNumber !== 1) return false;
   return doubled ? 'doubled' : 'clean';
 }
@@ -479,8 +486,14 @@ type DoubleExitSeats = {
   /** under `doubleExitPropagateBye: false`, a BYE opposite the loser seat: the exit recorded there and carried on */
   heldLoser?: HeldLoser;
   /** the held exit carried on past the unfillable seat's BYE: the matchUp it lands in and the position's advance there,
-   * which v1 makes after the produced exit (S7) */
-  heldBeyond?: { matchUpId: string; arrivalSide: 1 | 2; advanceOps: OutcomeOp[] };
+   * which v1 makes after the produced exit */
+  heldBeyond?: {
+    matchUpId: string;
+    feederId: string;
+    arrivalSide: 1 | 2;
+    receiver: HydratedMatchUp;
+    advanceOps: OutcomeOp[];
+  };
 };
 
 type HeldLoser = {
@@ -489,22 +502,25 @@ type HeldLoser = {
   /** its structure, which v1's writes there stamp */
   structureId: string;
   seatSide: 1 | 2;
-  /** the BYE-held matchUps past it the seat's position already stands in, each recording the exit on that side (S7) */
+  /** the BYE-held matchUps past it the seat's position already stands in, each recording the exit on that side */
   relays: { matchUpId: string; sideNumber: 1 | 2 }[];
   /** the matchUp the seat's position stands in past the BYEs, which takes the exit pending; none in the last round */
   onward?: { matchUpId: string; arrivalSide: 1 | 2; awarded?: HeldAward };
 };
 
-/** a participant standing opposite the held exit's landing: the exit is theirs, and they go on (S7) */
+/** a participant standing opposite the held exit's landing: the exit is theirs, and they go on */
 type HeldAward = { next?: { matchUpId: string; drawPositions: number[] } };
 
 type ProducedLoser = {
+  directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   matchUpId: string;
   /** the loser matchUp's structure, which v1's score write there stamps */
   structureId: string;
   /** the side the loser seat is on, which the exit's origin is recorded on; the exit is awarded to the other */
   seatSide: 1 | 2;
-  /** the empty position opposite, advanced ahead of the arrival it awaits (a reservation); none from a final (S7) */
+  /** the participant opposite, who wins the exit; nobody there leaves it pending until somebody arrives */
+  opponentHeld: boolean;
+  /** the participant opposite advanced into the next matchUp; none from a final or with nobody opposite */
   onward?: { matchUpId: string; drawPositions: number[] };
   /** the loser matchUp's own loser seat, which nobody will lose into: a BYE placed with no event, and its chain */
   beyond?: ByeChain;
@@ -527,7 +543,7 @@ function doubleExitSeats(
   const seats = serveSeats(view, entry, frame, project);
   if (seats === false) return undefined;
   if (seats || !frame.propagatesBye) return seats;
-  // the chain's shapes refused: the seats as v1's `assignDrawPositionBye` recursion walks them (S6 tail, the BYE chain)
+  // the chain's shapes refused: the seats as v1's `assignDrawPositionBye` recursion walks them (the BYE chain)
   return walkedSeats(view, entry);
 }
 
@@ -556,7 +572,7 @@ export function sourceSeatFrame(
       linked: !!targets.loserLink || !!targets.loserMatchUpId,
       ...(structureId && drawPosition && matchUpId ? { at: { structureId, drawPosition, matchUpId } } : {}),
       linkCondition: targets.loserLink?.linkCondition,
-      // a fed seat (a feed round's) takes a BYE whatever `doubleExitPropagateBye` says (S7)
+      // a fed seat (a feed round's) takes a BYE whatever `doubleExitPropagateBye` says
       fed: !!indexed(view, matchUpId)?.feedRound,
       opponentBye: !!targets.loserTargetSeat?.opponentBye,
     },
@@ -715,25 +731,8 @@ function walkChainProgram(walk: ByeWalk): ByeChain {
       matchUpId,
       ...quiet(named),
     })),
-    writes: walk.writes.flatMap((write, index): OutcomeOp[] => {
+    writes: walk.writes.flatMap((write): OutcomeOp[] => {
       if (write.kind === 'advance') return throughByeOps(write);
-      // a displaced carrier's landing: the carry withdrawn, the matchUp a BYE, its `scoredTime` taken by the pass that
-      // announces it (`withdrawDisplacedCarry`, `setMatchUpStatusBYE`, `reconcileScoredTimes`)
-      if (write.kind === 'displaced') {
-        const bye = walk.writes[index + 1];
-        return [
-          { op: 'setSideExitProvenance', matchUpId: write.matchUpId },
-          { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...(bye?.kind === 'bye' ? quiet(bye.named) : {}) },
-          {
-            op: 'setMatchUpResult',
-            matchUpId: write.matchUpId,
-            matchUpStatus: BYE,
-            announcedAs: 'reconcileScoredTimes',
-          },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },
-        ];
-      }
-      if (walk.writes[index - 1]?.kind === 'displaced') return [];
       return [
         { op: 'setMatchUpBye', matchUpId: write.matchUpId, ...quiet(write.named) },
         { op: 'stampUpdatedAt', entity: 'matchUp', id: write.matchUpId },
@@ -796,7 +795,7 @@ function projectedUnfillable(
 }
 
 /**
- * The held exit's landing the unfillable seat's BYE makes a BYE (S7): the exit carried on past it (`heldBeyond`), and the
+ * The held exit's landing the unfillable seat's BYE makes a BYE: the exit carried on past it (`heldBeyond`), and the
  * position's advance there taken out of the unfillable chain's writes, made after the produced exit. False where it is
  * not planned; true where there is nothing to join
  */
@@ -827,8 +826,7 @@ export function ownByeChain(view: OutcomeView): ByeChain | undefined {
   if (!seat?.free) return undefined;
   if (targets.loserMatchUpStatus !== (doubled ? BYE : TO_BE_PLAYED)) return undefined;
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) return undefined;
-  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.matchUpStatusCodes?.length)
-    return undefined;
+  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
   const first = { structureId: loserStructureId, drawPosition: loserTargetDrawPosition, matchUpId: loserMatchUpId };
   return byeChain(view, first, targets.byeLevels?.own, true, doubled);
 }
@@ -849,8 +847,7 @@ export function keptOutByeChain(
   if (!loserMatchUpId || !seat?.free || seat.opponentBye) return undefined;
   if (targets.loserMatchUpStatus !== TO_BE_PLAYED) return undefined;
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) return undefined;
-  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.matchUpStatusCodes?.length)
-    return undefined;
+  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
   return byeChain(view, { ...bye, matchUpId: loserMatchUpId }, undefined, true, false);
 }
 
@@ -872,8 +869,9 @@ export function unfillableByeChain(
   if (unfillable.seat.opponentBye && !standing) return undefined;
   if (unfillable.matchUpStatus !== (standing ? BYE : TO_BE_PLAYED) || unfillable.hasResult) return undefined;
   const record = indexed(view, unfillable.matchUpId);
-  if (!record || record.matchUpStatusCodes?.length || Object.keys(record.sideExitProvenance ?? {}).length)
-    return undefined;
+  // No reason check: a reason the matchUp holds changes nothing the BYE and its chain write, and the BYE drops it, as
+  // any write does on a status that takes no reason
+  if (!record || Object.keys(record.sideExitProvenance ?? {}).length) return undefined;
   const { structureId, drawPosition, matchUpId } = unfillable;
   const first = { structureId, drawPosition, matchUpId };
   return byeChain(view, first, from.levels, false, standing);
@@ -886,7 +884,7 @@ export function unfillableByeChain(
  * double exit produces on the BYE matchUp, on the seat's side, its score removed (`stampExitOnByeHeldLoserTarget`), and
  * carries it on (`carryExitOnward`) into the matchUp the seat's position already stands in, advanced there by the BYE.
  * Where that matchUp is BYE-held too (a double BYE beyond), the exit is recorded there as well and carried on again, to
- * the structure's last round or to a matchUp to be played, where it lands pending with its origin on that side (S7).
+ * the structure's last round or to a matchUp to be played, where it lands pending with its origin on that side.
  * Planned behind a link with no condition, each BYE matchUp holding no codes or provenance, and the landing to be played
  * holding no result, BYE, exit or provenance and nobody on the other side, whose other feeder is still to be played or a
  * BYE (the position it advanced waits for its arrival), or which is a fed seat.
@@ -898,8 +896,7 @@ function heldLoser(view: OutcomeView): HeldLoser | undefined {
   if (targets.loserLink?.linkCondition || !byeMatchUp || !drawPosition || !seat?.free) return undefined;
   if (targets.loserMatchUpStatus !== BYE || targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
     return undefined;
-  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.matchUpStatusCodes?.length)
-    return undefined;
+  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
   const seatSide = byeMatchUp.feedRound ? 1 : sideOf(byeMatchUp, drawPosition);
   if (!seatSide) return undefined;
   const held = { byeMatchUpId: byeMatchUp.matchUpId, structureId: byeMatchUp.structureId, seatSide: seatSide as 1 | 2 };
@@ -912,7 +909,7 @@ function heldLoser(view: OutcomeView): HeldLoser | undefined {
     const arrivalSide = sideOf(onward, drawPosition);
     if (!arrivalSide || onward.structureId !== byeMatchUp.structureId || onward.winningSide) return undefined;
     if (onward.score?.scoreStringSide1 || Object.keys(onward.sideExitProvenance ?? {}).length) return undefined;
-    if (onward.matchUpStatusCodes?.length) return undefined;
+    if (holdsReasons(onward)) return undefined;
     const other = onward.sides?.find((side) => side.sideNumber === 3 - arrivalSide);
     if (onward.matchUpStatus === BYE) {
       // a BYE-held matchUp the position passes: the BYE stands opposite it
@@ -921,7 +918,7 @@ function heldLoser(view: OutcomeView): HeldLoser | undefined {
       from = onward;
       continue;
     }
-    // a participant standing opposite: the exit is awarded to them, and they go on into a clean next matchUp (S7)
+    // a participant standing opposite: the exit is awarded to them, and they go on into a clean next matchUp
     const awarded = other?.participantId ? heldAward(view, onward, other.drawPosition) : undefined;
     if (other?.participantId && !awarded) return undefined;
     if (!awarded && !heldLanding(view, from, onward, arrivalSide)) return undefined;
@@ -957,8 +954,8 @@ function heldLanding(view: OutcomeView, from: HydratedMatchUp, landing: Hydrated
 }
 
 /**
- * The held exit's landing made a BYE by the unfillable seat's BYE (FIRST_MATCH_LOSER_CONSOLATION, behind FIRST_MATCHUP,
- * S7): the landing keeps the exit's origin as it becomes a BYE, and once the produced exit is written v1 advances the
+ * The held exit's landing made a BYE by the unfillable seat's BYE (FIRST_MATCH_LOSER_CONSOLATION, behind FIRST_MATCHUP):
+ * the landing keeps the exit's origin as it becomes a BYE, and once the produced exit is written v1 advances the
  * position on into the matchUp after it and writes the exit there, pending, with the tournament and no event. Planned
  * where that matchUp is a clean landing in the structure, the position arriving beside another in their order, or alone
  * on the side its feeder's place sends it to. A landing in the structure's last round is v1's (no call measured reaches it)
@@ -968,40 +965,60 @@ function heldBeyond(
   held: HeldLoser,
   unfillable: ByeChain,
   drawPosition: number,
-): { matchUpId: string; arrivalSide: 1 | 2 } | undefined {
+): Omit<NonNullable<DoubleExitSeats['heldBeyond']>, 'advanceOps'> | undefined {
   const landing = indexed(view, held.onward?.matchUpId);
   const beyond = indexed(view, unfillable.onward?.matchUpId);
-  // the landing in the structure's last round: no measured call reaches it (S7), v1's
+  // the landing in the structure's last round: no measured call reaches it, v1's
   if (!landing || !beyond || unfillable.matchUpIds[0] !== landing.matchUpId) return undefined;
   if (beyond.structureId !== landing.structureId || beyond.feedRound || beyond.winningSide) return undefined;
   if (beyond.score?.scoreStringSide1 || Object.keys(beyond.sideExitProvenance ?? {}).length) return undefined;
   // a participant standing there is awarded the exit (sides read before the advance re-orders them): v1's
-  if (beyond.matchUpStatusCodes?.length || beyond.sides?.some((side) => side.participantId)) return undefined;
+  if (holdsReasons(beyond) || beyond.sides?.some((side) => side.participantId)) return undefined;
   // the side the held position takes: beside another position, in their order (the lower side 1); alone in a round that
   // is not fed, the side its feeder's place sends it to, as the structure pairs it (`getOrderedDrawPositions`)
   const positions = unfillable.onward?.drawPositions ?? [];
   if (!positions.includes(drawPosition) || positions.length > 2) return undefined;
   const fedFrom = (2 - ((landing.roundPosition ?? 0) % 2)) as 1 | 2;
   const arrivalSide = positions.length === 2 ? lowerFirst(positions, drawPosition) : fedFrom;
-  return heldLanding(view, landing, beyond, arrivalSide) ? { matchUpId: beyond.matchUpId, arrivalSide } : undefined;
+  if (!heldLanding(view, landing, beyond, arrivalSide)) return undefined;
+  // The advance is committed before this receipt. The remaining position can change sides when its partner arrives.
+  const receiver = {
+    ...beyond,
+    drawPositions: positions,
+    sides: positions.flatMap((position) =>
+      position
+        ? [{ drawPosition: position, sideNumber: position === drawPosition ? arrivalSide : 3 - arrivalSide }]
+        : [],
+    ),
+  };
+  return { matchUpId: beyond.matchUpId, feederId: landing.matchUpId, arrivalSide, receiver };
 }
 
 /** the held exit written where it lands past the unfillable seat's BYE: pending, its origin on the arrival side */
-function heldBeyondOps(frame: SeatFrame, beyond: { matchUpId: string; arrivalSide: 1 | 2 }): OutcomeOp[] {
+function heldBeyondOps(
+  view: OutcomeView,
+  frame: SeatFrame,
+  beyond: NonNullable<DoubleExitSeats['heldBeyond']>,
+): OutcomeOp[] {
   const status = frame.cascadeStatus;
-  const provenance = buildCarriedExitProvenance({
+  const built = buildCarriedExitProvenance({
     ...frame.lineage,
     matchUpStatus: status,
     exitingSideNumber: beyond.arrivalSide,
   });
   const { matchUpId } = beyond;
+  const provenance = plannedWinnerReceipt(
+    view,
+    built,
+    beyond.receiver,
+    indexed(view, beyond.feederId),
+    beyond.arrivalSide,
+  );
   return [
     {
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
-      matchUpStatusCodes: [],
-      stampsScoredTime: false,
       inContextBare: true,
       resetsScore: true,
       score: toBePlayed.score,
@@ -1012,7 +1029,7 @@ function heldBeyondOps(frame: SeatFrame, beyond: { matchUpId: string; arrivalSid
 }
 
 /** the exit recorded on the BYE matchUps and carried on, as v1 writes them, the loser matchUp first */
-function heldLoserOps(frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
+function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
   const status = frame.cascadeStatus;
   const entry = (exitingSideNumber: 1 | 2) =>
     buildCarriedExitProvenance({
@@ -1021,21 +1038,24 @@ function heldLoserOps(frame: SeatFrame, held: HeldLoser): OutcomeOp[] {
       exitingSideNumber,
     });
   const blank = toBePlayed.score;
+  let previousFeederId: string | undefined;
   const write = (
     matchUpId: string,
     matchUpStatus: MatchUpStatusUnion,
     side: 1 | 2,
     awarded?: HeldAward,
   ): OutcomeOp[] => {
-    const provenance = entry(side);
+    const built = entry(side);
+    const provenance = previousFeederId
+      ? plannedWinnerReceipt(view, built, indexed(view, matchUpId), indexed(view, previousFeederId), side)
+      : keyDirectLoserReceipt(built, view.targets.directLoserSeat, matchUpId, side);
+    previousFeederId = matchUpId;
     return [
       {
         op: 'setMatchUpResult',
         matchUpId,
         matchUpStatus,
         ...(awarded ? { winningSide: (3 - side) as 1 | 2 } : {}),
-        matchUpStatusCodes: [],
-        stampsScoredTime: false,
         announcesContext: false,
         resetsScore: true,
         score: blank,
@@ -1077,9 +1097,9 @@ export const producedLoserMatchUpIds = (produced?: ProducedLoser) =>
 
 /**
  * Under `doubleExitPropagateBye: false` nobody loses the double exit, and its loser matchUp takes a produced exit
- * (`handleLoserMatchUp` → `conditionallyAdvanceDrawPosition`): the double exit's flavour, awarded to the side opposite the
- * seat, its origin recorded on the seat's side, and the position opposite advanced into the next matchUp: a participant
- * standing there goes on, an empty position goes ahead of the arrival it awaits (a reservation). Planned only in a first
+ * (`handleLoserMatchUp` → `conditionallyAdvanceDrawPosition`): the double exit's flavour, its origin recorded on the
+ * seat's side. A participant standing opposite is awarded it and goes on into the next matchUp; an empty position
+ * opposite is awarded nothing, and the exit waits there, pending, for its arrival. Planned only in a first
  * round, not fed (a fed seat takes a BYE whatever the policy), behind a link with no condition: the seat free with no
  * BYE opposite, the matchUp to be played holding no result, exit, codes or provenance, and the advance into a clean
  * matchUp with room. A loser matchUp that links its own loser on (COMPASS, OLYMPIC) leaves that seat to nobody: a BYE,
@@ -1096,17 +1116,20 @@ export function producedLoser(view: OutcomeView): ProducedLoser | undefined {
   if (!seat?.free || seat.opponentBye) return undefined;
   if (targets.loserMatchUpStatus !== TO_BE_PLAYED || targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
     return undefined;
-  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.matchUpStatusCodes?.length)
-    return undefined;
+  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
   const seatSide = sideOf(loserMatchUp, loserTargetDrawPosition);
   const opposite = (targets.loserMatchUpDrawPositions ?? []).filter((position) => position !== loserTargetDrawPosition);
-  const onward = opposite.length === 1 ? onwardFrom(view, loserMatchUp, opposite[0]) : undefined;
+  const opponentHeld = !!loserMatchUp.sides?.find((side) => side.sideNumber === 3 - (seatSide ?? 0))?.participantId;
+  const onward = opponentHeld && opposite.length === 1 ? onwardFrom(view, loserMatchUp, opposite[0]) : undefined;
   // the loser matchUp its structure's final (a one-round structure, COMPASS's North): the exit is written there and
-  // nothing advances (S7)
-  if (!seatSide || (!onward && (loserMatchUp.winnerMatchUpId || opposite.length !== 1))) return undefined;
+  // nothing advances; with nobody opposite it waits there, pending, and nothing advances either
+  if (!seatSide || (opponentHeld && !onward && (loserMatchUp.winnerMatchUpId || opposite.length !== 1)))
+    return undefined;
   const produced: ProducedLoser = {
+    directLoserSeat: targets.directLoserSeat,
     matchUpId: loserMatchUp.matchUpId,
     structureId: loserMatchUp.structureId,
+    opponentHeld,
     seatSide,
     onward,
   };
@@ -1131,20 +1154,19 @@ export function producedLoserOps(
   produced: ProducedLoser,
 ): OutcomeOp[] {
   const matchUpStatus = frame.cascadeStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: frame.lineage.previousMatchUpStatus,
     sourceMatchUpId: frame.lineage.sourceMatchUpId,
     sourceSideNumber: produced.seatSide,
   });
+  const provenance = keyDirectLoserReceipt(built, produced.directLoserSeat, produced.matchUpId, produced.seatSide);
   return [
     ...(produced.beyond ? [...produced.beyond.assigns, ...produced.beyond.writes] : []),
     {
       op: 'setMatchUpResult',
       matchUpId: produced.matchUpId,
       matchUpStatus,
-      winningSide: (3 - produced.seatSide) as 1 | 2,
-      matchUpStatusCodes: [],
-      stampsScoredTime: false,
+      ...(produced.opponentHeld ? { winningSide: (3 - produced.seatSide) as 1 | 2 } : {}),
       ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: produced.matchUpId, provenance }] : []),
@@ -1174,7 +1196,7 @@ export function doubleExitSeatOps(
   following: OutcomeOp[] = [],
 ): { kind: 'planned' | 'not-required'; targetMatchUpId?: string; ops: OutcomeOp[]; after: OutcomeOp[] } | undefined {
   const entry = direction?.produced ? indexed(view, direction.produced.matchUpId) : undefined;
-  // a final produces nothing: its own seat's BYE alone (S6 tail, family 8)
+  // a final produces nothing: its own seat's BYE alone (family 8)
   const final = !view.targets.winnerMatchUpId && !direction?.decider;
   // Convergence and other produced writers certify their own seats. This is distinct from failed planning.
   if (!entry && !final) return { kind: 'not-required', ops: [], after: [] };
@@ -1190,12 +1212,12 @@ export function doubleExitSeatOps(
     targetMatchUpId: entry?.matchUpId,
     ops: [
       ...(produced ? producedLoserOps(frame, produced) : []),
-      ...(held ? heldLoserOps(frame, held) : []),
+      ...(held ? heldLoserOps(view, frame, held) : []),
       ...(own ? [...own.assigns, ...own.writes] : []),
       ...(unfillable ? [...unfillable.assigns, ...unfillable.writes] : []),
     ],
     after: [
-      ...(seats.heldBeyond ? [...seats.heldBeyond.advanceOps, ...heldBeyondOps(frame, seats.heldBeyond)] : []),
+      ...(seats.heldBeyond ? [...seats.heldBeyond.advanceOps, ...heldBeyondOps(view, frame, seats.heldBeyond)] : []),
       ...(seats.after ?? []),
     ],
   };

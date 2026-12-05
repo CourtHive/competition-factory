@@ -1,6 +1,6 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { replayFailure } from '@Tests/testHarness/exitPropagation/sweep';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
@@ -33,7 +33,7 @@ import {
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Step, Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
 import {
   COMPASS,
@@ -46,11 +46,6 @@ import {
   ROUND_ROBIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 // Fixtures
 import { POLICY_SCORING_DEFAULT } from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
@@ -73,21 +68,20 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.bound
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 describe('under v2, a FIRST_MATCHUP reservation is v2s', () => {
   it('FIRST_MATCH_LOSER_CONSOLATION: the second winner into Main round 2 reserves its loser seat with a BYE', () => {
-    const v1 = play(OUTCOME_PIPELINE_V1, FMLC_RESERVATION);
+    const v1 = play(FMLC_RESERVATION);
     // CONTROL: v1 reserved the seat, so the scenario exercises the reservation
     const reserved = JSON.parse(v1.record)
       .events[0].drawDefinitions[0].structures.find((structure: any) => structure.structureName === 'Consolation')
       .positionAssignments.filter((assignment: any) => assignment.bye && assignment.byeFromPropagation);
     expect(reserved.length).toEqual(1);
 
-    const v2 = play(OUTCOME_PIPELINE_V2, FMLC_RESERVATION);
+    const v2 = play(FMLC_RESERVATION);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
@@ -97,45 +91,48 @@ describe('under v2, a FIRST_MATCHUP reservation is v2s', () => {
 
 describe('under v2, an exit v2 does not plan is v1s, whole', () => {
   it('F9: a carry that would reach v1s bound is v1s, which refuses there; v2 never plans the bound', () => {
+    // East 1/2's loser already holds the West seat opposite, so the carried walkover is decided there at once and its
+    // carrier goes on to South: two levels. A carry onto an empty seat waits, pending, and goes no further
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: COMPASS },
+      setup: [{ target: R1(2, 'East'), outcome: won(1) }],
       steps: [{ target: R1(1, 'East'), outcome: walkover(1), params: CARRIED }],
     };
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 1;
     try {
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+      const v1 = play(scenario);
+      const v2 = play(scenario);
       // CONTROL: East's carry goes West then South, two levels, so a bound of one stops it
       expect(v1.results[0].error?.code).toEqual(SETTLE_BOUND_REACHED.code);
       // v2 runs v1 whole on a copy, which refuses at the bound: that refusal is returned, and nothing is written
       expect(v2.v1Writes).toEqual(0);
       expect(v2.results).toEqual(v1.results);
       expect(v2.record).toEqual(v2.recordBefore);
-      expect(v1.record).not.toEqual(v1.recordBefore);
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }
   });
 
   it('F9 (S6 tail): a BYE passage costs v1 one iteration per BYE passed, so a carry within the levels can still reach the bound', () => {
-    // COMPASS 16/13: East 1/5's carry lands in West (one iteration), then passes two BYE-held matchUps in South (two more)
+    // COMPASS 16/13: East 1/5's carry lands in West (one iteration) opposite East 1/6's loser, who decides it, then
+    // passes two BYE-held matchUps in South (two more)
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, participantsCount: 13, drawType: COMPASS },
+      setup: [{ target: R1(6, 'East'), outcome: won(1) }],
       steps: [{ target: R1(5, 'East'), outcome: walkover(1), params: CARRIED }],
     };
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 2;
     try {
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+      const v1 = play(scenario);
+      const v2 = play(scenario);
       // CONTROL: v1 refuses at the bound
       expect(v1.results[0].error?.code).toEqual(SETTLE_BOUND_REACHED.code);
       // v2 runs v1 whole on a copy, which refuses at the bound: that refusal is returned, and nothing is written
       expect(v2.v1Writes).toEqual(0);
       expect(v2.results).toEqual(v1.results);
       expect(v2.record).toEqual(v2.recordBefore);
-      expect(v1.record).not.toEqual(v1.recordBefore);
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }
@@ -153,8 +150,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: cleared }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.record).toEqual(v1.record);
@@ -184,7 +181,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       at('West|1|6', { winningSide: 2 }),
       at('East|1|9', cleared),
     ];
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
+
     expect(replayFailure(config, schedule, 'olympic-policy-off-differential-2', POLICY_OFF)).toBeNull();
   });
 
@@ -212,7 +209,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       at('East|1|7', { matchUpStatus: DEFAULTED, winningSide: 1 }),
     ];
     // under `differential`: the shadow of such a branch diverges from v1's record, which the replay reports as a finding
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
+
     expect(replayFailure(config, schedule, 'olympic-policy-off-differential', POLICY_OFF)).toBeNull();
   });
 
@@ -225,8 +222,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1, 'East'), outcome: { matchUpStatus: DOUBLE_WALKOVER } }],
       steps: [{ target: R1(1, 'East'), outcome: cleared }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
@@ -239,8 +236,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED }],
       steps: [{ target: R1(1, 'Main'), outcome: cleared }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -255,16 +252,16 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [...PLAYED_ON(walkover(1), CARRIED), ...AWARDEE_PLAYED_ON],
       steps: [{ target: R1(1, 'Main'), outcome: exited(DEFAULTED, 1), params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
     // and the direction v2 plans for it says nothing v1 does not write: the carry is not read as the exit it would be
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
-    expect(compared.results[0].success).toEqual(true);
+
+    expect(v2.results[0].success).toEqual(true);
   });
 
   // ...and a relabel to a played result once the awardee has played on is a change of kind over a recorded result: refused
@@ -275,8 +272,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [...PLAYED_ON(walkover(1), CARRIED), ...AWARDEE_PLAYED_ON],
       steps: [{ target: R1(1, 'Main'), outcome: won(1), params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].error).toBeDefined();
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -294,13 +291,13 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: won(2), params: SWAP_CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);
     if (v1.results[0].success) expect(v2.v1Writes).toEqual(0);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
   });
 
@@ -317,8 +314,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ['Main|2|1', { matchUpStatus: WALKOVER, winningSide: 2 }],
       ['Backdraw|3|1', { matchUpStatus: DOUBLE_WALKOVER }],
     ];
-    const run = (mode: OutcomePipelineMode) => {
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+    const run = () => {
       setClock('2026-10-25T00:00:00.000Z');
       setSubscriptions({ subscriptions: {} });
       mocksEngine.generateTournamentRecord({
@@ -334,7 +330,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
         tournamentEngine.setMatchUpStatus({ ...SWAP_CARRIED, matchUpId: find(key).matchUpId, outcome, drawId: 'd' });
       // every step under the mode: the sixth flips Main|2|1 from a default to a walkover for the other side, onto a
       // Backdraw seat holding that default's carry beside a pending exit
-      setOutcomePipeline(mode);
+
       v1Writes.count = 0;
       for (const [key, outcome] of steps) expect(submit(key, outcome).success).toEqual(true);
       const flipped = find('Main|1|2');
@@ -345,13 +341,13 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
         record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
       };
     };
-    const v1 = run(OUTCOME_PIPELINE_V1);
-    const v2 = run(OUTCOME_PIPELINE_V2);
+    const v1 = run();
+    const v2 = run();
     expect(v1.result.success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.record).toEqual(v1.record);
-    const compared = run(OUTCOME_PIPELINE_DIFFERENTIAL);
-    expect(compared.result.success).toEqual(true);
+
+    expect(v2.result.success).toEqual(true);
   });
 
   // the consolation matchUp holds both feeders' carries: withdrawing one is not the plain withdrawal
@@ -364,8 +360,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: won(1), params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -379,8 +375,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1, 'Main'), outcome: won(1) }],
       steps: [{ target: R1(1, 'Main'), outcome: walkover(2), params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -399,8 +395,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       },
     ],
   ])('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -415,8 +411,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED }],
       steps: [{ target: R1(1, 'Main'), outcome: { matchUpStatus: DOUBLE_WALKOVER } }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -433,8 +429,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: won(1) }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.record).toEqual(v1.record);
@@ -447,8 +443,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       policyDefinitions: POLICY_SCORING_DEFAULT,
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
@@ -461,8 +457,8 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1), outcome: walkover(1) }],
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
@@ -556,8 +552,8 @@ describe('under v2, a dissolved convergence beyond the clear is v2s; given a win
     ],
   ];
   it.each(V1S)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.record).toEqual(v1.record);
@@ -604,8 +600,8 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
     ],
   ];
   it.each(REFUSED)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     // CONTROL: v1 refused
     expect(v1.results.every((result: any) => result.error)).toEqual(true);
     expect(v2.results).toEqual(v1.results);
@@ -620,18 +616,13 @@ describe('under v2, notes on a double exit are recorded (batch 5: v1 forwards th
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       steps: [{ target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER }, params: NOTED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const applied = () => getDifferentialTally()['shadow:applied']?.compared ?? 0;
-    const deferred = () => getDifferentialTally()['shadow:abstain:notes']?.deferred ?? 0;
-    const before = { applied: applied(), deferred: deferred() };
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
-    expect({ applied: applied(), deferred: deferred() }).toEqual({ ...before, applied: before.applied + 1 });
-    expect(v1.v1Writes).toBeGreaterThan(0);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.record).toEqual(v1.record);
   });
 });
 
@@ -656,18 +647,13 @@ describe('the convergence beyond a relayed copy that feeds on is v1s (the geomet
       ],
       steps: [{ target: MAIN(2, 3), outcome: cleared, params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const deferred = () => getDifferentialTally()['shadow:applied']?.compared ?? 0;
-    const before = deferred();
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
-    expect(deferred()).toEqual(before + 1);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 });

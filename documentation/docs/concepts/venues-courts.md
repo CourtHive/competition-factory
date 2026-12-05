@@ -64,7 +64,7 @@ A **venue** represents a physical location that contains one or more courts. Ven
 ### Creating Venues
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Create a venue
 const result = tournamentEngine.addVenue({
@@ -318,20 +318,19 @@ const dateAvailability = [
 ];
 ```
 
-### Multiple Time Blocks
+### One Window Per Date
 
-Courts can have multiple availability windows per day:
+A court (or venue) has at most one availability window per date, and at most one undated (default) window. A dated window replaces the undated one for its date. Writers that store `dateAvailability` refuse a second window for the same date with `INVALID_VALUES`, and a `context` naming the date (`{ undated: true }` for a second undated window). `modifyCourtAvailability` first merges windows that overlap or touch, so only windows that stay apart are refused.
+
+A gap in a day, such as a lunch closure, is a booking inside the one window:
 
 ```js
 // Morning and evening sessions (closed for lunch)
 dateAvailability: [
   {
     startTime: '08:00',
-    endTime: '13:00',
-  },
-  {
-    startTime: '15:00',
     endTime: '21:00',
+    bookings: [{ startTime: '13:00', endTime: '15:00', bookingType: 'CLOSED' }],
   },
 ];
 ```
@@ -389,6 +388,8 @@ tournamentEngine.modifyCourtAvailability({
   ],
 });
 ```
+
+The change is refused with `SCHEDULE_CONFLICT_COURT_UNAVAILABLE` when a matchUp already scheduled on the court, and not yet completed, would fall outside the new windows for its date (or, when there are none for that date, outside the undated windows). Pass `force: true` to store it anyway; see [modifyCourtAvailability](../governors/venue-governor.md#modifycourtavailability).
 
 ---
 

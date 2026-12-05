@@ -3,14 +3,8 @@
  */
 
 import { describe, test, expect } from 'vitest';
-import {
-  createMatchUp,
-  addPoint,
-  getScore,
-  getScoreboard,
-  getWinner,
-  isComplete,
-} from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore, getScoreboard, getWinner, isComplete } from '@Assemblies/tools/scoring';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 
 describe('Query Functions', () => {
   describe('getWinner', () => {

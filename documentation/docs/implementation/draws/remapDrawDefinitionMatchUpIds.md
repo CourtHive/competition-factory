@@ -4,9 +4,9 @@ title: remapDrawDefinitionMatchUpIds
 
 # remapDrawDefinitionMatchUpIds
 
-:::warning 8.0.0 engine API transition
+:::warning Removed engine route
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method was **removed from the public governors in 8.0.0**. Calling `remapDrawDefinitionMatchUpIds` on a tournament engine returns `ERR_METHOD_REMOVED`. To preserve external matchUp IDs while creating a draw, pass `targetMatchUpIds` to `generateDrawDefinition`. The generator applies the remapping before returning the draw.
 
 :::
 
@@ -33,27 +33,22 @@ export function remapDrawDefinitionMatchUpIds({
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
-
-## Consumer evidence
-
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The retired engine call returns the removal error before writing to the tournament record.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `drawsGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor exports:** `drawsGovernor`.
+- **Standalone package API after 8.0.0:** decision pending. The package has no standalone export for this function.
 - **Implementation:** [`src/mutate/drawDefinitions/remapDrawDefinitionMatchUpIds.ts` — `remapDrawDefinitionMatchUpIds`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/drawDefinitions/remapDrawDefinitionMatchUpIds.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
+- To preserve external matchUp IDs while creating a draw, pass `targetMatchUpIds` to `generateDrawDefinition`. The generator applies the remapping before returning the draw.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The following examples describe the 7.x API.
 
 ### From governors/generation/remapDrawDefinitionMatchUpIds.md
 
-Remap specific matchUpIds on a fully generated draw definition using targeted location fingerprints. This is the recommended approach for preserving external matchUp IDs when importing draws from other tournament management systems.
+Remap specific matchUpIds on a fully generated draw definition using targeted location fingerprints. In 8.0.0, supply these targets when generating the draw.
 
 ## The Problem
 
@@ -84,10 +79,10 @@ Source System                Factory Generation              Remap
 
 ### 7.x engine route
 
-Destructuring this method from `tournamentEngine` still uses the engine route. It is not a standalone package import or an 8.x migration.
+In 7.x the following code obtained the method from the tournament engine.
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 const { remapDrawDefinitionMatchUpIds } = tournamentEngine;
 
 const result = remapDrawDefinitionMatchUpIds({
@@ -244,7 +239,7 @@ For example, if semi-final matchUp `old-sf1` has `winnerMatchUpId: 'old-final'`,
 A typical workflow for importing a draw from an external system:
 
 ```js
-import { tournamentEngine, mocksEngine } from 'tods-competition-factory';
+import { tournamentEngine, mocksEngine } from 'competition-factory';
 
 // 1. Create tournament and event with participants from external data
 //    (participants, entries, event metadata)

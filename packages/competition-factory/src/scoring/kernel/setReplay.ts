@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { overtimeLayout, scoringPeriod } from '@Helpers/matchUpFormatCode/overtimeContext';
 import { createContext, initialState, positionOf, step } from './reduce';
 import { finalGoverns } from '@Helpers/matchUpFormatCode/matchRule';
@@ -18,7 +19,7 @@ import type { ScoringState } from './types';
  * won it, and what is the next set played to. `ScoringEngine.addSet` answers by offering each set to the kernel's
  * `step`; so does this, with the same context and the same `live` flag, so the answers cannot differ. What the
  * engine adds around `step` (a timeline, timestamps, a materialized record, statistics, events) is not needed to
- * answer them, and it is what reads the engine's clock and global state, which `tods-competition-factory/
+ * answer them, and it is what reads the engine's clock and global state, which `competition-factory/
  * score-entry-state` must never reach.
  *
  * The replay stops at the first set the rules do not take: refused (an impossible set, with the rule's message, which
@@ -106,5 +107,5 @@ export function setInPlayFormat(
     return period?.phase === 'DECIDER' ? structure.finalSetFormat : structure.setFormat;
   }
   const final = finalGoverns(match, setNumber, setsWon(state.sets.slice(0, setNumber - 1)));
-  return final && structure.finalSetFormat ? structure.finalSetFormat : structure.setFormat;
+  return governingSetFormat(structure, setNumber, final);
 }

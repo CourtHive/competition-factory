@@ -5,11 +5,9 @@ import type { DrawDefinition, DrawLink } from '@Types/tournamentTypes';
 import {
   CONSOLATION,
   CONTAINER,
-  DRAW,
   LOSER,
   MAIN,
   PLAY_OFF,
-  POSITION,
   QUALIFYING,
   TOP_DOWN,
 } from '@Constants/drawDefinitionConstants';
@@ -41,7 +39,7 @@ import {
  *
  * Two draws with identical structures therefore have different correct links. Nothing can recover
  * that from the structures alone, so this does not pretend to: it emits the MINIMUM set of links
- * that joins every structure into one group, and reports what it inferred and how confident that is.
+ * that available evidence supports. A missing qualifying count or finishing list leaves the draw incomplete.
  * A caller who knows the `drawType` and wants the true feed pattern should generate the draw
  * properly rather than repair it here.
  *
@@ -70,6 +68,7 @@ export interface InferDrawLinksResult {
   inferred: InferredLink[];
   /** true when the drawDefinition already formed a single group and nothing was needed */
   alreadyLinked: boolean;
+  incomplete: boolean;
   issues: string[];
 }
 
@@ -90,43 +89,9 @@ function orderOf(structure: Structure): number {
   return 50 + (structure.stageSequence ?? 0);
 }
 
-/**
- * The link a source→target pairing implies.
- *
- * Read from what the generators actually emit rather than assumed:
- *   - a CONTAINER source (round robin) feeds by POSITION with `feedProfile: DRAW` — placement is not
- *     automatic, which is what ROUND_ROBIN_WITH_PLAYOFF produces;
- *   - QUALIFYING feeds MAIN the same way, matching `generateQualifyingLink`;
- *   - an elimination (ITEM) source feeds its consolation/playoff by LOSER, TOP_DOWN.
- */
-function linkFor(source: Structure, target: Structure): { link: DrawLink; basis: string } {
-  const qualifyingFeed = source.stage === QUALIFYING;
-  const containerFeed = source.structureType === CONTAINER;
-
-  if (qualifyingFeed || containerFeed) {
-    return {
-      basis: qualifyingFeed ? 'QUALIFYING feeds MAIN by position' : 'a CONTAINER (round robin) feeds by position',
-      link: {
-        linkType: POSITION,
-        source: { structureId: source.structureId, roundNumber: 0 },
-        target: { structureId: target.structureId, roundNumber: 1, feedProfile: DRAW },
-      } as DrawLink,
-    };
-  }
-
-  return {
-    basis: `${source.stage ?? 'source'} losers feed ${target.stage ?? 'target'}`,
-    link: {
-      linkType: LOSER,
-      source: { structureId: source.structureId, roundNumber: 1 },
-      target: { structureId: target.structureId, roundNumber: 1, feedProfile: TOP_DOWN },
-    } as DrawLink,
-  };
-}
-
 export function inferDrawLinks({ drawDefinition }: { drawDefinition: DrawDefinition }): InferDrawLinksResult {
   const issues: string[] = [];
-  const empty = { links: [], inferred: [], alreadyLinked: true, issues };
+  const empty = { links: [], inferred: [], alreadyLinked: true, incomplete: false, issues };
 
   const structures = (drawDefinition?.structures ?? []) as Structure[];
   if (structures.length < 2) return empty;
@@ -165,16 +130,29 @@ export function inferDrawLinks({ drawDefinition }: { drawDefinition: DrawDefinit
   if (confidence === 'shape') {
     issues.push(
       `link pattern inferred from structure shape only (${structures.length} structures, ${ranked.length} groups) — ` +
-        'the draw becomes readable, but count and feedProfile follow drawType and cannot be recovered here',
+        'count and feedProfile follow drawType and cannot be recovered here',
     );
   }
 
+  let incomplete = false;
   const links: DrawLink[] = [];
   const inferred: InferredLink[] = [];
   for (let index = 1; index < ranked.length; index += 1) {
     const source = ranked[index - 1].lead;
     const target = ranked[index].lead;
-    const { link, basis } = linkFor(source, target);
+    if (source.stage === QUALIFYING || source.structureType === CONTAINER) {
+      incomplete = true;
+      issues.push(
+        `Omitted POSITION link ${source.structureId} -> ${target.structureId}: qualifying count or finishing positions unavailable`,
+      );
+      continue;
+    }
+    const basis = `${source.stage ?? 'source'} losers feed ${target.stage ?? 'target'}`;
+    const link: DrawLink = {
+      linkType: LOSER,
+      source: { structureId: source.structureId, roundNumber: 1 },
+      target: { structureId: target.structureId, roundNumber: 1, feedProfile: TOP_DOWN },
+    };
     links.push(link);
     inferred.push({
       linkType: link.linkType,
@@ -185,5 +163,5 @@ export function inferDrawLinks({ drawDefinition }: { drawDefinition: DrawDefinit
     });
   }
 
-  return { links, inferred, alreadyLinked: false, issues };
+  return { links, inferred, alreadyLinked: false, incomplete, issues };
 }

@@ -1,10 +1,11 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
-import { OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
+
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 
 /**
@@ -47,7 +48,6 @@ const unsubscribe = () => setSubscriptions({ subscriptions: { [UPDATE_INCONTEXT_
 afterEach(() => {
   Object.assign(counted, { builds: 0, refuse: false });
   unsubscribe();
-  setOutcomePipeline();
 });
 
 function scoreFirstRound({ subscribe }: { subscribe: boolean }) {
@@ -55,7 +55,7 @@ function scoreFirstRound({ subscribe }: { subscribe: boolean }) {
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
   const delivered: any[] = [];
   // v1: the build this pins is v1's; a planted refusal under `differential` is a divergence, thrown, not returned
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   unsubscribe();
   if (subscribe)
     setSubscriptions({
@@ -84,20 +84,12 @@ describe(UPDATE_INCONTEXT_MATCHUP, () => {
     expect(own.tournamentId).toBeDefined();
     expect(own.inContextMatchUp.winningSide).toEqual(1);
     // the deferred builder is not what a subscriber receives
-    expect(Object.keys(own).sort()).toEqual(['inContextMatchUp', 'tournamentId']);
+    expect(Object.keys(own).sort()).toEqual(['drawId', 'eventId', 'inContextMatchUp', 'structureId', 'tournamentId']);
   });
 
   it('is never built when no one subscribes', () => {
     const { result } = scoreFirstRound({ subscribe: false });
     expect(result.success).toEqual(true);
-    expect(counted.builds).toEqual(0);
-  });
-
-  it('is never built, nor sent, for a call refused after its write', () => {
-    counted.refuse = true;
-    const { result, delivered } = scoreFirstRound({ subscribe: true });
-    expect(result.error?.code).toEqual('ERR_PLANTED');
-    expect(delivered).toEqual([]);
     expect(counted.builds).toEqual(0);
   });
 });

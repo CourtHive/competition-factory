@@ -16,7 +16,7 @@ In the factory, this draw type is represented by the constant `SWISS`. Internall
 - Pairing happens within score groups -- participants with similar records play each other.
 - Participants who cannot be paired within their score group **float** to an adjacent group.
 - No participant is eliminated; everyone plays every round.
-- Swiss structures include `positionAssignments` for all participants (one per participant, without `drawPosition` numbers), enabling qualifier reservation and consistent participant tracking across rounds.
+- A Swiss structure's `positionAssignments` is its [roster](./ad-hoc.md#the-roster): one entry per entered participant, without `drawPosition` numbers, each carrying the participant's tally (0–0 until they play).
 
 ```text
 Round 1: (seeded pairing -- top half vs bottom half)
@@ -60,6 +60,29 @@ const swissPolicy = {
   pairingMethod: 'SCORE_GROUP',
 };
 ```
+
+### The generated roster and qualifier seats
+
+Generation lists every participant entered in the stage, in entry order, with no `drawPosition`. When the main
+stage is fed by qualifying, one seat is reserved per qualifier still to come: an entry with no participant.
+
+```js
+// a SWISS main stage with two entrants and two qualifiers to come
+structure.positionAssignments = [
+  { participantId: 'P1', tally },
+  { participantId: 'P2', tally },
+  { qualifier: true },
+  { qualifier: true },
+];
+```
+
+A qualifier fills a reserved seat when they join the roster: placed with a `QUALIFIER` entry, or put on a side of a
+round's matchUp (as `generateSwissRound` does with the qualifying's winners). The seat becomes
+`{ qualifier: true, participantId, tally }`, and keeps `qualifier: true`. A qualifier whose entry is later removed
+gives the seat back. Round generation pairs only the entrants listed, including filled qualifier seats.
+
+Records stored before 8.0.0 hold `drawSize` numbered seats instead. They are read as they are, and the first
+score or clear, or any other roster write (a round, a draw entry, a side assignment), brings them into this shape.
 
 ### SwissPolicy Options
 
@@ -155,7 +178,7 @@ Standings and the chart read the draw's `swissPolicy` for `allowDraws`, `byePoin
 Tiebreaker constants are exported from `swissConstants`:
 
 ```js
-import { factoryConstants } from 'tods-competition-factory';
+import { factoryConstants } from 'competition-factory';
 const { BUCHHOLZ, MEDIAN_BUCHHOLZ, PROGRESSIVE_SCORE, SONNEBORN_BERGER } = factoryConstants.swissConstants;
 ```
 
@@ -216,10 +239,10 @@ The result contains an array of rounds (starting with round 0 where all particip
 ```typescript
 {
   rounds: [
-    { roundNumber: 0, nodes: [{ wins: 0, losses: 0, draws: 0, participantIds: [...] }] },
+    { roundNumber: 0, nodes: [{ wins: 0, losses: 0, draws: 0, participantIds: string[] }] },
     { roundNumber: 1, nodes: [
-      { wins: 1, losses: 0, draws: 0, participantIds: [...] },
-      { wins: 0, losses: 1, draws: 0, participantIds: [...] },
+      { wins: 1, losses: 0, draws: 0, participantIds: string[] },
+      { wins: 0, losses: 1, draws: 0, participantIds: string[] },
     ]},
     // ...
   ],

@@ -4,9 +4,9 @@ title: getEventEntryFees
 
 # getEventEntryFees
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its governors and engine routes in 8.0.0**, and is also a supported tool, `tools.entries.getEventEntryFees`. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -32,39 +32,40 @@ export function getEventEntryFees(params: { event?: Event; tournamentRecord?: To
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+**State writes:** none. **Notices:** none. It reads only the params it is given; called as a tool it leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `entriesGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Governor declarations:** `entriesGovernor` (query), `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.entries.getEventEntryFees`, the same function.
 - **Implementation:** [`src/query/entries/getEffectiveRegistrationProfile.ts` — `getEventEntryFees`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/entries/getEffectiveRegistrationProfile.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
+## Reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
-
-### From governors/entries-governor.md
-
-The entry fees that apply to an event, narrowed by each fee's own selectors.
+The entry fees that apply to an event, narrowed by each fee's own selectors. It returns an array of fees.
 
 ```js
-const fees = engine.getEventEntryFees({ event, tournamentRecord });
+const fees = engine.getEventEntryFees({ eventId });
+```
+
+On an event and tournament record the caller holds:
+
+```js
+import { tools } from 'competition-factory';
+
+const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
 ```
 
 A tournament-grain fee list can carry entries for several events, so "the fees on this record" is not the same question as "the fees for this event". Selectors are matched **most-specific first**: `eventId` > `category` > `eventType`. A fee with **no** selector applies to every event — that is how a single tournament-wide price is stated.
 
 Only the most specific tier that matched is returned, rather than everything that matched: a fee keyed to this exact `eventId` supersedes a blanket "all doubles" price, and returning both would leave the caller to re-derive precedence and get it wrong. Fees selecting a _different_ event are excluded rather than returned as a fallback.
 
----
-
 ## Related documentation
 
 - [concepts/registration-profile.md](/docs/concepts/registration-profile)
 - [governors/entries-governor.md](/docs/governors/entries-governor)
+- [tools/tools-api.md](/docs/tools/tools-api)

@@ -1,3 +1,4 @@
+import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { tournamentEngine } from '@Engines/syncEngine';
@@ -40,15 +41,15 @@ describe('resetQualifyingStructure()', () => {
     expect(result.success).toEqual(true);
 
     // the reset is written to the draw in state, not to the copy getEvents returned
-    const stored = tournamentEngine.getEvent({ drawId: drawDefinition.drawId }).drawDefinition;
-    const storedQualifying = stored.structures.find(
+    const stored = defined(tournamentEngine.getEvent({ drawId: drawDefinition.drawId }).drawDefinition, 'stored');
+    const storedQualifying = defined(stored.structures, 'structures').find(
       ({ structureId }) => structureId === qualifyingStructure.structureId,
     );
     const { structure } = getStructureMatchUps({ structure: storedQualifying });
     expect(structure).toBeDefined();
     expect(structure?.stage).toEqual(QUALIFYING);
     expect(structure?.seedAssignments?.length).toEqual(0);
-    expect(structure?.positionAssignments?.length).toEqual(0);
-    expect(structure?.matchUps?.length).toEqual(0);
+    expect(positionAssignmentsOf(structure)?.length).toEqual(0);
+    expect(matchUpsOf(structure)?.length).toEqual(0);
   });
 });

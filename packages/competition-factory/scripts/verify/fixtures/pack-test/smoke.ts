@@ -7,6 +7,10 @@
  * published artifact — caught here, before users hit it.
  */
 
+import type { addFinishingRounds as cjsFinishingRounds } from 'competition-factory/finishing-rounds' with {
+  'resolution-mode': 'require',
+};
+import { addFinishingRounds } from 'competition-factory/finishing-rounds';
 import type {
   Episode,
   EpisodeGame,
@@ -14,7 +18,7 @@ import type {
   EpisodePoint,
   EpisodeSet,
   PointsToDecoration,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 
 import {
   tournamentEngine,
@@ -28,7 +32,7 @@ import {
   // Exported as `version` (the source name `factoryVersion` is aliased at the
   // package boundary). Aliased to `factoryVersion` here to avoid shadowing.
   version as factoryVersion,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 
 import type {
   FactoryEngineTyped,
@@ -42,7 +46,11 @@ import type {
   Venue,
   HydratedMatchUp,
   HydratedParticipant,
-} from 'tods-competition-factory';
+  MethodRemovedResult,
+  MutationFootprint,
+  QueryFootprint,
+  RecordFootprint,
+} from 'competition-factory';
 
 // --- Cast to the typed engine surface ---
 
@@ -59,6 +67,22 @@ const queryPartial: Tournament = tools.reduceRecordToFootprint({
 });
 void eventScopes;
 void queryPartial;
+
+// --- an overloaded tool's ReturnType names its result, not a removed option's refusal ---
+// `ReturnType` resolves against the last overload of the published declaration, so this reads the order consumers get.
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type PlannedFootprint = ReturnType<typeof tools.getMutationFootprint>;
+const plannedIsMutationFootprint: Equal<PlannedFootprint, MutationFootprint> = true;
+const queriedIsQueryFootprint: Equal<ReturnType<typeof tools.getQueryFootprint>, QueryFootprint> = true;
+const footprintsShareOneShape: Equal<MutationFootprint, RecordFootprint> = true;
+const filteredIsNotUndefined: Equal<ReturnType<typeof tools.attributeFilter>, unknown> = true;
+const plannedDrawIds = (footprint: PlannedFootprint): string[] => footprint.drawIds;
+const refusal: MethodRemovedResult = tools.getMutationFootprint({ methods: [], outcomePipeline: 'v2' });
+// @ts-expect-error a removed option's refusal carries no footprint
+void refusal.shards;
+void [plannedIsMutationFootprint, queriedIsQueryFootprint, footprintsShareOneShape, filteredIsNotUndefined];
+void plannedDrawIds;
 
 // --- Engine method via the typed surface (typed param + return) ---
 
@@ -158,3 +182,7 @@ const carriesPointsToMatch: SmokePointsTo['pointsToMatch'] = [0, 0];
 
 export type { SmokeGame, SmokeSet, SmokePoint };
 export { neededIsEpisodeNeeded, carriesPointsToMatch };
+
+// The standalone package entry includes its input and return declarations.
+addFinishingRounds({ matchUps: [], finishingPositionOffset: 2 });
+export const requireStamp: typeof cjsFinishingRounds = addFinishingRounds;

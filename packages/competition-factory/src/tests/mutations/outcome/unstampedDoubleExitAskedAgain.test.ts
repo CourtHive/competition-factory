@@ -1,5 +1,8 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it } from 'vitest';
@@ -8,13 +11,9 @@ import { setClock } from '@Tools/clock';
 // constants
 import { AD_HOC, FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { TEAM } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 /**
  * A DOUBLE EXIT STORED WITH NO `scoredTime`, ASKED AGAIN, IS STAMPED. A double exit asked for again is satisfied: v1
@@ -23,13 +22,12 @@ import {
  * one write. v2 planned no write at all, in every draw but a lucky one (`luckyDoubleExit.test.ts`).
  */
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 const DRAW_ID = 'd';
-const TEAM_DRAW = { eventType: TEAM, tieFormatName: DOMINANT_DUO };
+const TEAM_DRAW = { eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO) };
 
 function storedMatchUp(record: any, matchUpId: string): any {
   let found: any;
@@ -58,7 +56,7 @@ it.each([
       nonRandom: 1,
     });
     if ('eventType' in profile)
-      tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+      generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
     const first = tournamentEngine
       .allDrawMatchUps({ drawId: DRAW_ID, inContext: true })
       .matchUps.find((matchUp: any) => !matchUp.collectionId && matchUp.matchUpStatus === TO_BE_PLAYED);
@@ -76,13 +74,13 @@ it.each([
   const matchUpId = call.params.matchUpId as string;
   expect(storedMatchUp(call.prepared, matchUpId).schedule).toBeUndefined();
 
-  const v1 = playCall(OUTCOME_PIPELINE_V1, call);
+  const v1 = playCall(call);
   expect(v1.result).toEqual({ success: true });
   const written = storedMatchUp(JSON.parse(v1.record), matchUpId);
   expect(written.matchUpStatus).toEqual(status);
   expect(written.schedule?.scoredTime).toBeDefined();
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-    const actual = playCall(mode, call);
+  {
+    const actual = playCall(call);
     expectPlayedParity(actual, v1);
   }
 });

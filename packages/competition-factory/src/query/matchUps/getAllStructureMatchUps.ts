@@ -17,6 +17,7 @@ import { getRoundContextProfile } from './getRoundContextProfile';
 import { withContextExclusion } from './contextExclusion';
 import { addMatchUpContext } from './addMatchUpContext';
 import { filterMatchUps } from '@Query/filterMatchUps';
+import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 
 // constants and types
@@ -24,6 +25,7 @@ import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { ScoringSequencePolicy } from '@Types/policyShapes';
 import {
   ContextContent,
   ContextProfile,
@@ -36,6 +38,7 @@ import {
   RoundProfile,
   ScheduleTiming,
   ScheduleVisibilityFilters,
+  EventPublishStatus,
 } from '@Types/factoryTypes';
 import {
   Participant,
@@ -60,7 +63,8 @@ type GetAllStructureMatchUps = {
   policyDefinitions?: PolicyDefinitions;
   seedAssignments?: SeedAssignment[];
   provisionalPositioning?: boolean;
-  context?: { [key: string]: any };
+  /** added to every matchUp returned: the event and draw context the getters pass, and keys of a caller's own */
+  context?: { eventId?: string } & Record<string, unknown>;
   contextContent?: ContextContent;
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;
@@ -84,7 +88,9 @@ type GetAllStructureMatchUps = {
   exitProfiles?: ExitProfiles;
   matchUpsMap?: MatchUpsMap;
   structure?: Structure;
-  publishStatus?: any;
+  /** the structure to read, when `structure` is not given; found in `drawDefinition` */
+  structureId?: string;
+  publishStatus?: EventPublishStatus;
   inContext?: boolean;
   event?: Event;
 };
@@ -110,6 +116,16 @@ export function getAllStructureMatchUps(params: GetAllStructureMatchUps): AllStr
   return withContextExclusion(params, getAllStructureMatchUpsUnredacted);
 }
 
+/** An engine call names the structure by `structureId`; it is found in the draw the engine resolved from `drawId`. */
+function resolveStructure({ structure, structureId, drawDefinition }: GetAllStructureMatchUps): {
+  structure?: Structure;
+  error?: ErrorType;
+} {
+  if (structure || !structureId || !drawDefinition) return { structure };
+  const result = findStructure({ drawDefinition, structureId });
+  return { structure: result.structure, error: result.error };
+}
+
 function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): AllStructureMatchUpsResult {
   const {
     provisionalPositioning,
@@ -119,20 +135,25 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     contextProfile,
     drawDefinition,
     context = {},
-    structure,
     event,
   } = params;
-  const inContext = params.inContext || matchUpFilters?.readyToScore || contextFilters?.readyToScore;
+  // readiness and the participants of a matchUp are read from the hydrated matchUp
+  const inContext =
+    params.inContext ||
+    matchUpFilters?.readyToScore ||
+    contextFilters?.readyToScore ||
+    !!matchUpFilters?.hasParticipantsCount;
 
   let { seedAssignments, contextContent, exitProfiles, matchUpsMap } = params;
 
   let collectionPositionMatchUps: Record<number, MatchUp[]> = {};
   let roundMatchUps: Record<number, MatchUp[]> = {};
 
+  const { structure, error } = resolveStructure(params);
   if (!structure) {
     return {
       collectionPositionMatchUps,
-      error: MISSING_STRUCTURE,
+      error: error ?? MISSING_STRUCTURE,
       roundMatchUps,
       matchUps: [],
     };
@@ -178,14 +199,14 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     ...params.policyDefinitions,
   };
 
-  const structureScoringPolicies = appliedPolicies?.scoring?.structures;
-  const stageSpecificPolicies = structure.stage && structureScoringPolicies?.stage?.[structure.stage];
+  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
+  const stageSpecificPolicies = structure.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
   const sequenceSpecificPolicies =
     structure.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
   const requireAllPositionsAssigned =
     appliedPolicies?.scoring?.requireAllPositionsAssigned ||
     stageSpecificPolicies?.requireAllPositionsAssigned ||
-    sequenceSpecificPolicies?.requireAllPositionsAssigned;
+    (sequenceSpecificPolicies as ScoringSequencePolicy | undefined)?.requireAllPositionsAssigned;
 
   matchUpsMap ??= getMatchUpsMap({ drawDefinition, structure });
 

@@ -8,13 +8,15 @@ The **Seeding Policy** controls how seeds are positioned in draw structures, how
 
 ## Reaching the built-in policies
 
-The policy fixtures are reached through the `fixtures` namespace. There are **no** root-level
-`POLICY_*` exports, and no default export:
+The factory's own policies are reached through the `fixtures` namespace. There are **no** root-level
+`POLICY_*` exports, and no default export. Organisation policies, such as `TEMPLATE_SEEDING_ITF`, are published by the
+catalogue package, `@courthive/competition-catalogue`:
 
 ```javascript
-import { drawDefinitionConstants, fixtures, policyConstants, tournamentEngine } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures, policyConstants, tournamentEngine } from 'competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 
-const { POLICY_SEEDING_DEFAULT, POLICY_SEEDING_ITF, POLICY_SEEDING_BYES } = fixtures.policies;
+const { POLICY_SEEDING_DEFAULT, POLICY_SEEDING_BYES } = fixtures.policies;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 const { CLUSTER, SEPARATE, WATERFALL } = drawDefinitionConstants;
 ```
@@ -23,13 +25,10 @@ const { CLUSTER, SEPARATE, WATERFALL } = drawDefinitionConstants;
 
 ```javascript
 // These do NOT work — each resolves to `undefined`:
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SEEDING_ITF } = fixtures.policies; // ✗
-import { policyConstants } from 'tods-competition-factory';
-const { POLICY_TYPE_SEEDING } = policyConstants; // ✗
-import { drawDefinitionConstants } from 'tods-competition-factory';
-const { CLUSTER } = drawDefinitionConstants; // ✗
-import { tournamentEngine } from 'tods-competition-factory'; // ✗ no default export
+import { POLICY_SEEDING_DEFAULT } from 'competition-factory'; // ✗ no root-level POLICY_* export
+import { fixtures } from 'competition-factory';
+const { TEMPLATE_SEEDING_ITF } = fixtures.policies; // ✗ an organisation policy: import it from the catalogue package
+import tournamentEngine from 'competition-factory'; // ✗ no default export
 ```
 
 An `undefined` policy fails **silently**: `policyDefinitions: undefined` reads as "no policy
@@ -228,7 +227,7 @@ drawTypes: {
 
 ```javascript
 // USTA style: SEPARATE for elimination, WATERFALL for Round Robin
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
 
 const seedingPolicy = {
@@ -327,8 +326,12 @@ Controls whether seed positioning uses deterministic (non-random) placement with
 **Notes:**
 
 - When `false` (default): Seeds randomized within their block
-- When `true`: Seeds placed deterministically
+- When `true`: Seeds placed deterministically, in elimination, qualifying and round robin structures alike. Within a
+  seed block the lowest seed value takes the block's lowest draw position, and a tied seed value is broken by seed
+  number: in a 32 draw seeds 3 and 4 take positions 9 and 24, and seeds 5-8 take 5, 13, 20 and 28 (8, 16, 17 and 25
+  with `CLUSTER`)
 - Does not affect which positions are valid for seeds, only their assignment order
+- Until 8.0.0 elimination structures ignored `nonRandom` and shuffled seeds within their blocks
 
 ---
 
@@ -348,11 +351,11 @@ differently (`SEPARATE` vs `CLUSTER`). `validSeedPositions` is consulted only by
 
 There are three states, not two:
 
-| setting            | a seed may be placed                                   | used by                                                                      |
-| ------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `{ ignore: true }` | in **any** draw position                               | `POLICY_SEEDING_DEFAULT` (USTA), `POLICY_SEEDING_ITF`, `POLICY_SEEDING_BYES` |
-| **absent**         | in any position belonging to **some** valid seed block | the default                                                                  |
-| `{ strict: true }` | only in positions of **that seed's own** block         | —                                                                            |
+| setting            | a seed may be placed                                   | used by                                                                        |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `{ ignore: true }` | in **any** draw position                               | `POLICY_SEEDING_DEFAULT` (USTA), `TEMPLATE_SEEDING_ITF`, `POLICY_SEEDING_BYES` |
+| **absent**         | in any position belonging to **some** valid seed block | the default                                                                    |
+| `{ strict: true }` | only in positions of **that seed's own** block         | —                                                                              |
 
 The middle row is the one that is easy to get wrong. With the key absent, seed 1 is not pinned to
 position 1 — it may sit anywhere in the union of all seed-block positions. Only `strict: true`
@@ -361,9 +364,10 @@ confines a seed to its own block.
 **Examples:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
-const { POLICY_SEEDING_ITF, POLICY_SEEDING_DEFAULT } = fixtures.policies;
+const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 // Both carry validSeedPositions: { ignore: true } — hand placement anywhere.
 
 // Confine hand placement to seed-block positions by OMITTING the key (see
@@ -460,7 +464,7 @@ const policy = {
 **Notes:**
 
 - Required for tournaments using rating-based seeding where ties occur
-- Both POLICY_SEEDING_ITF and POLICY_SEEDING_DEFAULT set `true`
+- Both TEMPLATE_SEEDING_ITF and POLICY_SEEDING_DEFAULT set `true`
 - **Absent means `true`, not `false`.** The engine reads
   `typeof duplicateSeedNumbers === 'boolean' ? duplicateSeedNumbers : true`, so omitting the key is
   identical to setting it `true`; only an explicit `false` requires unique seed numbers. The
@@ -548,19 +552,19 @@ Automatically adjusts seeds count based on the minimum draw size that accommodat
 **Type:** `boolean` (optional)  
 **Default:** `false`
 
-Controls whether BYEs in container structures (Round Robin with Playoff) respect seed positions.
+Controls whether BYEs in round robin groups (container structures: ROUND_ROBIN and the groups of
+ROUND_ROBIN_WITH_PLAYOFF) go to seeds in seed order. It has no effect on elimination structures, whose BYEs always go
+to the seeds' opponents' positions in seed order.
 
 **When `true`:**
 
-- BYEs are placed randomly or by other criteria
-- Seed positions do not influence BYE placement
+- BYEs in round robin groups are not allocated in seed order
 - Used in POLICY_SEEDING_BYES
 
 **When `false` (default):**
 
-- BYEs are placed to avoid seeded positions where possible
-- Protects seeds from BYE positions
-- Standard behavior for most tournaments
+- BYEs go to seeds in seed order: seed 1's group (or opponent position) takes the first BYE, seed 2's the next
+- A BYE never takes a seed's own position
 
 **Examples:**
 
@@ -582,7 +586,7 @@ Controls whether BYEs in container structures (Round Robin with Playoff) respect
 
 ```javascript
 // Round Robin with Playoff - BYEs ignore seeds
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 
 const policy = {
@@ -749,7 +753,7 @@ A 128-draw with 32 seeds becomes one with 32 seeds _plus one_.
 
 ```javascript
 const protectedSeeding = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .set('policyName', 'PROTECTED RANKING SEEDING')
   .set('additionalSeeds', { maxCount: 4, bases: ['PROTECTED_RANKING'] })
   .build();
@@ -803,7 +807,7 @@ composed variant are for.
 **Full Policy:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 // Policy structure:
@@ -841,7 +845,7 @@ const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 ---
 
-### POLICY_SEEDING_ITF
+### TEMPLATE_SEEDING_ITF
 
 **Purpose:** International Tennis Federation standard seeding  
 **Positioning:** CLUSTER (seeds may be adjacent)  
@@ -850,8 +854,8 @@ const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 **Full Policy:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SEEDING_ITF } = fixtures.policies;
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // Policy structure:
 {
@@ -896,7 +900,7 @@ const { POLICY_SEEDING_ITF } = fixtures.policies;
 **Full Policy:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
 // Policy structure:
@@ -929,7 +933,7 @@ const { POLICY_SEEDING_BYES } = fixtures.policies;
 **Use Case:**
 
 ```javascript
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
@@ -947,7 +951,7 @@ tournamentEngine.generateDrawDefinition({
 
 ## Composing a variant {#composing-a-variant}
 
-`POLICY_SEEDING_NATIONAL` used to sit here. It was removed in 7.x: it was `POLICY_SEEDING_ITF` with
+`POLICY_SEEDING_NATIONAL` used to sit here. It was removed because it was `TEMPLATE_SEEDING_ITF` with
 two keys omitted, one of which (`duplicateSeedNumbers`) does nothing when omitted, so its entire
 distinguishing content was a single absent key. It was never exported, so nothing could import it.
 
@@ -955,14 +959,14 @@ Express that — or any federation's rules — with [`policyComposer`](../engine
 is a root export:
 
 ```javascript
-import { fixtures, policyComposer, policyConstants } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures, policyComposer, policyConstants } from 'competition-factory';
 
 const { POLICY_TYPE_SEEDING } = policyConstants;
-const { POLICY_SEEDING_ITF } = fixtures.policies;
 
 // ITF rules, but a seed may not be hand-placed outside a seed block.
 const positionsEnforced = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .unset('validSeedPositions')
   .set('policyName', 'ITF SEEDING, POSITIONS ENFORCED')
   .build();
@@ -976,7 +980,7 @@ gets. All three built-ins stop at `drawSize / 4`:
 ```javascript
 // 16 seeds in a 32 draw, where the built-ins allow 8.
 const deepSeeding = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .set('policyName', 'DEEP SEEDING')
   .set('seedsCountThresholds', [
     { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
@@ -1010,10 +1014,10 @@ result in `policyRegistry` in one step.
 ### Basic Usage
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // Using built-in USTA policy
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 tournamentEngine.generateDrawDefinition({
@@ -1027,7 +1031,7 @@ tournamentEngine.generateDrawDefinition({
 ### Custom Seeding Policy
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1059,7 +1063,7 @@ tournamentEngine.generateDrawDefinition({
 ### Mixed Draw Type Seeding
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1100,7 +1104,7 @@ tournamentEngine.generateDrawDefinition({
 ### Using ADJACENT (Synonym for CLUSTER)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ADJACENT } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1147,7 +1151,7 @@ tournamentEngine.generateDrawDefinition({
 ### Qualification Draw Seeding
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { CLUSTER } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1212,8 +1216,8 @@ const conservativePolicy = {
 ### Scenario 1: USTA Junior Tournament
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
-import { fixtures } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 // Setup
@@ -1266,9 +1270,9 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 2: ITF World Tour Event
 
 ```javascript
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { SINGLE_ELIMINATION } = drawDefinitionConstants;
-const { POLICY_SEEDING_ITF } = fixtures.policies;
 
 // 98 players for main draw
 const mainDrawPlayers = [...]; // 98 players
@@ -1289,7 +1293,7 @@ const eventId = tournamentEngine.addEvent({
 const { drawId: qualifyingDrawId } = tournamentEngine.generateDrawDefinition({
   eventId,
   stage: 'QUALIFYING',
-  policyDefinitions: POLICY_SEEDING_ITF,
+  policyDefinitions: TEMPLATE_SEEDING_ITF,
   participants: qualifyingPlayers,
   drawSize: 64,
   seedsCount: 16 // 48 participants >= 48 threshold
@@ -1299,7 +1303,7 @@ const { drawId: qualifyingDrawId } = tournamentEngine.generateDrawDefinition({
 const { drawId: mainDrawId } = tournamentEngine.generateDrawDefinition({
   eventId,
   stage: 'MAIN',
-  policyDefinitions: POLICY_SEEDING_ITF,
+  policyDefinitions: TEMPLATE_SEEDING_ITF,
   participants: mainDrawPlayers,
   drawSize: 128,
   seedsCount: 32 // 98 participants >= 97 threshold (ITF lower than USTA)
@@ -1317,7 +1321,7 @@ const { drawId: mainDrawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 3: Club Round Robin with Playoff
 
 ```javascript
-import { drawDefinitionConstants, fixtures } from 'tods-competition-factory';
+import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
@@ -1361,7 +1365,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 4: Professional Tournament with Custom Thresholds
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1509,7 +1513,6 @@ Engine randomly distributes duplicate seeds within their appropriate blocks.
 **Large Draws:**
 
 - 256+ draws with 64 seeds: complex calculations
-- Recommendation: Use `nonRandom: false` (default) for faster generation
 
 **Many Participants:**
 
@@ -1559,12 +1562,12 @@ Seeding policy works with:
 Example:
 
 ```javascript
-import { fixtures, policyConstants } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_AVOIDANCE } = policyConstants;
-const { POLICY_SEEDING_ITF } = fixtures.policies;
 
 const combinedPolicies = {
-  ...POLICY_SEEDING_ITF,
+  ...TEMPLATE_SEEDING_ITF,
   [POLICY_TYPE_AVOIDANCE]: {
     // Avoidance rules
   },
@@ -1583,7 +1586,7 @@ tournamentEngine.generateDrawDefinition({
 ### Query Methods
 
 :::info `isValidSeedPosition` is public; the seed-block helpers are not
-`isValidSeedPosition` is on the engine surface as of 7.x — see
+`isValidSeedPosition` is on the engine surface — see
 [below](#isvalidseedposition). `getSeedBlocks` and `getValidSeedBlocks` remain **internal**:
 reachable by module path inside this repository, but exported neither as root names nor through a
 governor. They are described here because they explain how seed blocks are derived, not as an API.
@@ -1597,7 +1600,7 @@ offering `SEED_VALUE` / `REMOVE_SEED`. A client doing manual seed placement shou
 than re-deriving seed blocks, so that its rules and the engine's cannot drift apart.
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const valid = tournamentEngine.isValidSeedPosition({
   appliedPolicies, // optional — read from the drawDefinition when omitted
@@ -1635,7 +1638,7 @@ Seed blocks for a specific structure with the policy applied.
 const { validSeedBlocks } = getValidSeedBlocks({
   structure,
   drawDefinition,
-  appliedPolicies: POLICY_SEEDING_ITF,
+  appliedPolicies: TEMPLATE_SEEDING_ITF,
 });
 ```
 
@@ -1683,7 +1686,7 @@ Primary method for draw generation with seeding policy.
 tournamentEngine.generateDrawDefinition({
   drawSize: 32,
   seedsCount: 8,
-  policyDefinitions: POLICY_SEEDING_ITF,
+  policyDefinitions: TEMPLATE_SEEDING_ITF,
   // ...
 });
 ```
@@ -1850,7 +1853,7 @@ The **Seeding Policy** is one of the most critical tournament policies, controll
 **Four built-in policies provided:**
 
 - **POLICY_SEEDING_DEFAULT** - USTA style (SEPARATE positioning)
-- **POLICY_SEEDING_ITF** - ITF style (CLUSTER positioning)
+- **TEMPLATE_SEEDING_ITF** - ITF style (CLUSTER positioning)
 - **POLICY_SEEDING_BYES** - BYE placement ignores seeding
 
 The policy ensures fair competitive balance by strategically placing top players throughout the draw, preventing early meetings between the strongest competitors.

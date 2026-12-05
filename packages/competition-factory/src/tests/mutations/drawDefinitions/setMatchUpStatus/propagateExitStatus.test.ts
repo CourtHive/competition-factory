@@ -1,7 +1,7 @@
 import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/producedExitPolicy';
 import { removeAssignment } from '@Tests/mutations/drawDefinitions/testingUtilities';
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
-import POLICY_SCORING_USTA from '@Fixtures/policies/POLICY_SCORING_USTA';
+import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
 import type { PolicyDefinitions } from '@Types/factoryTypes';
 import tournamentEngine from '@Engines/syncEngine';
@@ -30,27 +30,27 @@ test.for([
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 2,
-      matchUpStatusCodes: ['W1'], //injury
+      sideStatusCodes: { 1: 'W1' }, //injury
     },
-    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawMatchUpStatusCodes: ['W1'] },
+    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawSideStatusCodes: { 1: 'W1' } },
   ],
   [
     {
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 2,
-      matchUpStatusCodes: ['W2'], //illness
+      sideStatusCodes: { 1: 'W2' }, //illness
     },
-    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawMatchUpStatusCodes: ['W2'] },
+    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawSideStatusCodes: { 1: 'W2' } },
   ],
   [
     {
       //outcome
       matchUpStatus: DEFAULTED,
       winningSide: 2,
-      matchUpStatusCodes: ['DM'], //misconduct
+      sideStatusCodes: { 1: 'DM' }, //misconduct
     },
-    { expectedBackDrawMatchUpStatus: DEFAULTED, expectedBackDrawMatchUpStatusCodes: ['DM'] },
+    { expectedBackDrawMatchUpStatus: DEFAULTED, expectedBackDrawSideStatusCodes: { 1: 'DM' } },
   ],
   [
     {
@@ -58,9 +58,9 @@ test.for([
       // when propagating RETIRED status, the loserMatchUp should be marked as WALKOVER
       matchUpStatus: RETIRED,
       winningSide: 2,
-      matchUpStatusCodes: ['RJ'], //Injury
+      sideStatusCodes: { 1: 'RJ' }, //Injury
     },
-    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawMatchUpStatusCodes: ['RJ'] },
+    { expectedBackDrawMatchUpStatus: WALKOVER, expectedBackDrawSideStatusCodes: { 1: 'RJ' } },
   ],
 ])('can propagate an %s exit status and result in a %s', ([outcome, expected]) => {
   const idPrefix = 'matchUp';
@@ -94,9 +94,36 @@ test.for([
   expect(matchUp?.readyToScore).toEqual(false);
   expect(matchUp?.winningSide).toEqual(2);
 
+  // PENDING: the exit is carried into the consolation matchUp, whose other seat awaits the loser of matchUp-1-2.
+  // It is recorded there with no winningSide, and nobody advances from it.
   let loserMatchUp = matchUps?.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
+  const carrierId = matchUp?.sides?.[0]?.participantId;
   expect(loserMatchUp?.matchUpStatus).toEqual(expected.expectedBackDrawMatchUpStatus);
-  expect(loserMatchUp?.matchUpStatusCodes).toEqual(expected.expectedBackDrawMatchUpStatusCodes);
+  expect(loserMatchUp?.winningSide).toBeUndefined();
+  expect(loserMatchUp?.sides?.map((side) => side.participantId)).toEqual([carrierId, undefined]);
+  let nextMatchUp = matchUps?.find((mU) => mU.matchUpId === loserMatchUp?.winnerMatchUpId);
+  expect(nextMatchUp?.sides?.filter((side) => side.participantId).length).toEqual(0);
+
+  // the awaited participant arrives: the loser of matchUp-1-2
+  matchUpId = 'matchUp-1-2';
+  const { outcome: completed } = mocksEngine.generateOutcomeFromScoreString({
+    matchUpStatus: COMPLETED,
+    scoreString: '6-1 6-1',
+    winningSide: 1,
+  });
+  result = tournamentEngine.setMatchUpStatus({ outcome: completed, matchUpId, drawId });
+  expect(result.success).toEqual(true);
+
+  // RESOLVED: the walkover is decided for the arrival, who advances; the carried reason sits on the carrier's side
+  const resolvedMatchUps = factory.tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps;
+  const arrivalId = resolvedMatchUps?.find((mU) => mU.matchUpId === matchUpId)?.sides?.[1]?.participantId;
+  loserMatchUp = resolvedMatchUps?.find((mU) => mU.matchUpId === loserMatchUp?.matchUpId);
+  expect(loserMatchUp?.matchUpStatus).toEqual(expected.expectedBackDrawMatchUpStatus);
+  expect(loserMatchUp?.sides?.map((side) => side.participantId)).toEqual([carrierId, arrivalId]);
+  expect(loserMatchUp?.winningSide).toEqual(2);
+  nextMatchUp = resolvedMatchUps?.find((mU) => mU.matchUpId === loserMatchUp?.winnerMatchUpId);
+  expect(nextMatchUp?.sides?.map((side) => side.participantId)).toContain(arrivalId);
+  expect(loserMatchUp?.sideStatusCodes).toEqual(expected.expectedBackDrawSideStatusCodes);
 });
 
 test(`it sets the correct status codes in a consolation match when a WO is propagated to a match with already an opponent.`, () => {
@@ -118,7 +145,7 @@ test(`it sets the correct status codes in a consolation match when a WO is propa
         scoreStringSide2: '[3-11]',
       },
       matchUpStatus: COMPLETED,
-      matchUpStatusCodes: [],
+      clearStatusCodes: true,
       winningSide: 1,
     },
     matchUpId,
@@ -138,7 +165,7 @@ test(`it sets the correct status codes in a consolation match when a WO is propa
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 2,
-      matchUpStatusCodes: ['W2'], //illness
+      sideStatusCodes: { 1: 'W2' }, //illness
     },
     propagateExitStatus: true,
     matchUpId,
@@ -152,10 +179,8 @@ test(`it sets the correct status codes in a consolation match when a WO is propa
   //get the updated loser matchup
   let loserMatchUp = matchUps?.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
   expect(loserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  // matchUpStatusCodes are position-dependent: the propagated WO participant feeds
-  // in on side 2 here, so the code sits at index 1 → ['', 'W2'] (not ['W2'], which
-  // would mis-map the walkover to the opponent on side 1).
-  expect(loserMatchUp?.matchUpStatusCodes).toEqual(['', 'W2']);
+  // the propagated WO participant feeds in on side 2 here, so the reason is side 2's
+  expect(loserMatchUp?.sideStatusCodes).toEqual({ 2: 'W2' });
   // the present opponent (side 1) takes the walkover win
   expect(loserMatchUp?.winningSide).toEqual(1);
 });
@@ -166,36 +191,36 @@ test.for([
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 1,
-      matchUpStatusCodes: ['W1'], //injury
+      sideStatusCodes: { 2: 'W1' }, //injury
     },
-    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawMatchUpStatusCodes: ['WO', 'W1'] },
+    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawSideStatusCodes: { 2: 'W1' } },
   ],
   [
     {
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 2,
-      matchUpStatusCodes: ['W1'], //injury
+      sideStatusCodes: { 1: 'W1' }, //injury
     },
-    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawMatchUpStatusCodes: ['WO', 'W1'] },
+    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawSideStatusCodes: { 2: 'W1' } },
   ],
   [
     {
       //outcome
       matchUpStatus: DEFAULTED,
       winningSide: 1,
-      matchUpStatusCodes: ['DM'],
+      sideStatusCodes: { 2: 'DM' },
     },
-    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawMatchUpStatusCodes: ['WO', 'DM'] },
+    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawSideStatusCodes: { 2: 'DM' } },
   ],
   [
     {
       //outcome
       matchUpStatus: DEFAULTED,
       winningSide: 2,
-      matchUpStatusCodes: ['DM'],
+      sideStatusCodes: { 1: 'DM' },
     },
-    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawMatchUpStatusCodes: ['WO', 'DM'] },
+    { expectedBackDrawMatchUpStatus: DOUBLE_WALKOVER, expectedBackDrawSideStatusCodes: { 2: 'DM' } },
   ],
 ])(
   'can propagate a %s to a consolation match with already the result of a double walkover, resulting in %s',
@@ -216,7 +241,7 @@ test.for([
       outcome: {
         //outcome
         matchUpStatus: DOUBLE_WALKOVER,
-        matchUpStatusCodes: ['WOWO', 'WOWO'],
+        sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
       },
       matchUpId: firstMatchUpId,
       drawId,
@@ -241,7 +266,7 @@ test.for([
     //consolation match should result in a DOUBLE_WALKOVER
     let loserMatchUp = matchUps?.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
     expect(loserMatchUp?.matchUpStatus).toEqual(expected.expectedBackDrawMatchUpStatus);
-    expect(loserMatchUp?.matchUpStatusCodes).toEqual(expected.expectedBackDrawMatchUpStatusCodes);
+    expect(loserMatchUp?.sideStatusCodes).toEqual(expected.expectedBackDrawSideStatusCodes);
   },
 );
 
@@ -260,7 +285,7 @@ test('can propagate a default to a consolation match with already the result of 
     outcome: {
       //outcome
       matchUpStatus: DOUBLE_DEFAULT,
-      matchUpStatusCodes: ['DD', 'DD'],
+      sideStatusCodes: { 1: 'DD', 2: 'DD' },
     },
     matchUpId: firstMatchUpId,
     drawId,
@@ -273,7 +298,7 @@ test('can propagate a default to a consolation match with already the result of 
     outcome: {
       matchUpStatus: DEFAULTED,
       winningSide: 2,
-      matchUpStatusCodes: ['DM'],
+      sideStatusCodes: { 1: 'DM' },
     },
     propagateExitStatus: true,
     matchUpId: secondMatchUpId,
@@ -303,7 +328,7 @@ test('can propagate a default to a consolation match with already the result of 
   //
   // The divergence this NOTE used to describe — matchUpStatus saying DOUBLE_WALKOVER while the
   // codes said default — is now closed: RULE 4 derives the flavour instead of hardcoding it.
-  expect(loserMatchUp?.matchUpStatusCodes).toEqual(['DEF', 'DM']);
+  expect(loserMatchUp?.sideStatusCodes).toEqual({ 2: 'DM' });
 });
 
 test('can propagate an exit status and progress the already existing opponent in the back draw match', () => {
@@ -362,7 +387,7 @@ test('can propagate an exit status and progress the already existing opponent in
       //outcome
       matchUpStatus: WALKOVER,
       winningSide: 2,
-      matchUpStatusCodes: ['W1'], //injury
+      sideStatusCodes: { 1: 'W1' }, //injury
     },
     matchUpId,
     drawId,
@@ -403,15 +428,28 @@ test('can propagate an exit status in a compass draw', () => {
   });
   expect(result.success).toEqual(true);
 
-  const matchUps = factory.tournamentEngine.allDrawMatchUps({ drawId }).matchUps;
-  const matchUp = matchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
-  expect(matchUp?.matchUpStatus).toEqual(WALKOVER);
-  const westLoserMatchUp = matchUps?.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
-  expect(westLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  const southLoserMatchUp = matchUps?.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
-  expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  const southEastLoserMatchUp = matchUps?.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
-  expect(southEastLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  // The carried exit WAITS in each back-draw matchUp for the participant who will stand opposite it: it is recorded
+  // there with no winningSide, and the carrier goes no further until that participant arrives.
+  const getChain = () => {
+    const matchUps = factory.tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps;
+    const east = matchUps?.find((mU) => mU.matchUpId === matchUpId);
+    const west = matchUps?.find((mU) => mU.matchUpId === east?.loserMatchUpId);
+    const south = matchUps?.find((mU) => mU.matchUpId === west?.loserMatchUpId);
+    const southEast = matchUps?.find((mU) => mU.matchUpId === south?.loserMatchUpId);
+    return { east, west, south, southEast };
+  };
+  const occupied = (matchUp: any) => matchUp?.sides?.filter((side: any) => side.participantId).length;
+
+  let chain = getChain();
+  expect(chain.east?.matchUpStatus).toEqual(WALKOVER);
+  expect(chain.east?.winningSide).toEqual(2);
+  expect(chain.west?.matchUpStatus).toEqual(WALKOVER);
+  expect(chain.west?.winningSide).toBeUndefined();
+  expect(occupied(chain.west)).toEqual(1);
+  expect(chain.south?.matchUpStatus).toEqual(TO_BE_PLAYED);
+  expect(occupied(chain.south)).toEqual(0);
+  expect(chain.southEast?.matchUpStatus).toEqual(TO_BE_PLAYED);
+  expect(occupied(chain.southEast)).toEqual(0);
 
   // create an outcome for completing matchUps
   const { outcome } = mocksEngine.generateOutcomeFromScoreString({
@@ -436,6 +474,22 @@ test('can propagate an exit status in a compass draw', () => {
   });
   expect(unique(scoreResults)).toEqual([true]);
 
+  // the awaited participant has arrived in WEST: the walkover is decided for them, and the carrier goes on to SOUTH,
+  // where the exit waits again
+  chain = getChain();
+  expect(chain.west?.matchUpStatus).toEqual(WALKOVER);
+  expect(occupied(chain.west)).toEqual(2);
+  expect(chain.west?.winningSide).toBeDefined();
+  expect(chain.west?.sides?.[chain.west.winningSide - 1]?.participantId).not.toEqual(
+    chain.east?.sides?.[0]?.participantId,
+  );
+  expect(chain.south?.matchUpStatus).toEqual(WALKOVER);
+  expect(chain.south?.winningSide).toBeUndefined();
+  expect(chain.south?.sides?.map((side) => side.participantId).filter(Boolean)).toEqual([
+    chain.east?.sides?.[0]?.participantId,
+  ]);
+  expect(chain.southEast?.matchUpStatus).toEqual(TO_BE_PLAYED);
+
   // now complete all remaining first round matchUps in the WEST structure
   // only WEST will have first round matchUps which are both readyToScore and TO_BE_PLAYED
   readyToScore = tournamentEngine
@@ -453,6 +507,14 @@ test('can propagate an exit status in a compass draw', () => {
   });
   expect(unique(scoreResults)).toEqual([true]);
 
+  // the arrival in SOUTH decides it in turn, and the carrier waits in SOUTHEAST
+  chain = getChain();
+  expect(occupied(chain.south)).toEqual(2);
+  expect(chain.south?.winningSide).toBeDefined();
+  expect(chain.southEast?.matchUpStatus).toEqual(WALKOVER);
+  expect(chain.southEast?.winningSide).toBeUndefined();
+  expect(occupied(chain.southEast)).toEqual(1);
+
   // now complete all remaining first round matchUps in the SOUTH structure
   // only SOUTH will have first round matchUps which are both readyToScore and TO_BE_PLAYED
   readyToScore = tournamentEngine
@@ -469,6 +531,12 @@ test('can propagate an exit status in a compass draw', () => {
     return result.success;
   });
   expect(unique(scoreResults)).toEqual([true]);
+
+  // the arrival in SOUTHEAST decides the last of the carried walkovers
+  chain = getChain();
+  expect(chain.southEast?.matchUpStatus).toEqual(WALKOVER);
+  expect(occupied(chain.southEast)).toEqual(2);
+  expect(chain.southEast?.winningSide).toBeDefined();
 
   // now complete all remaining first round matchUps in the SOUTHEAST structure
   // only SOUTHEAST will have first round matchUps which are both readyToScore and TO_BE_PLAYED
@@ -532,7 +600,7 @@ test('can automatically progress the winner in a feed in round that already had 
   //setting round 2 match 1 as a WO and propagating the exit to the consolation draw
   let matchUpId = 'm-2-1';
   let result = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W0'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W0' } },
     propagateExitStatus: true,
     matchUpId,
     drawId,
@@ -579,8 +647,9 @@ test('FMLC: propagated WO against a consolation BYE stays a BYE and the exit cas
   // - When R2P1 is set as WALKOVER (propagated), the WO participant is fed into consolation R2P1 against that BYE.
   // Spec: a BYE is not a walkover. The feed-in matchUp stays a BYE, the participant
   // advances through it, and the WALKOVER (exit) is applied at the next round where
-  // the participant lands — with the non-exit side winning and the code on the
-  // participant's side (position-aware).
+  // the participant lands. The other seat there is still empty, so the exit is PENDING:
+  // no winningSide until the winner of consolation R1P2 arrives, who then takes the
+  // walkover, with the code on the exiting participant's side (position-aware).
   const idPrefix = 'm';
   const drawId = 'drawId';
   mocksEngine.generateTournamentRecord({
@@ -608,7 +677,7 @@ test('FMLC: propagated WO against a consolation BYE stays a BYE and the exit cas
   tournamentEngine.setMatchUpStatus({ matchUpId: 'm-1-4', outcome, drawId });
 
   const result = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     propagateExitStatus: true,
     matchUpId: 'm-2-1',
     drawId,
@@ -625,19 +694,30 @@ test('FMLC: propagated WO against a consolation BYE stays a BYE and the exit cas
   const woPlayerId = consolationFeedInMatchUp?.sides?.find((s) => s.participantId)?.participantId;
   expect(woPlayerId).toBeDefined();
 
-  // The exit (WALKOVER) cascades onto the next round where the participant landed.
-  const consolationR3MatchUp = consolationMatchUps.find(
+  // The exit (WALKOVER) cascades onto the next round where the participant landed, and waits there:
+  // the other seat is empty, so nobody is awarded it.
+  let consolationR3MatchUp = consolationMatchUps.find(
     (m) => m.roundNumber === 3 && m.sides?.some((s) => s.participantId === woPlayerId),
   );
   expect(consolationR3MatchUp?.matchUpStatus).toEqual(WALKOVER);
-
-  // The side WITHOUT the exit (the empty slot awaiting the other R2 winner) wins.
+  expect(consolationR3MatchUp?.winningSide).toBeUndefined();
+  expect(consolationR3MatchUp?.sides?.filter((s) => s.participantId).length).toEqual(1);
   const woSideNumber = consolationR3MatchUp?.sides?.find((s) => s.participantId === woPlayerId)?.sideNumber;
-  expect(consolationR3MatchUp?.winningSide).toEqual(woSideNumber === 1 ? 2 : 1);
 
-  // The carried code is position-aware: it sits on the participant's side.
-  const expectedCodes = woSideNumber === 1 ? ['W1'] : ['', 'W1'];
-  expect(consolationR3MatchUp?.matchUpStatusCodes).toEqual(expectedCodes);
+  // The awaited participant arrives: the winner of consolation R1P2 passes through the R2P2 BYE.
+  const feeder = consolationMatchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 2);
+  expect(tournamentEngine.setMatchUpStatus({ matchUpId: feeder?.matchUpId, outcome, drawId }).success).toEqual(true);
+  const arrivalId = feeder?.sides?.[0]?.participantId;
+
+  // The walkover is decided for the arrival; the carried reason sits on the exiting participant's side.
+  consolationR3MatchUp = tournamentEngine
+    .allDrawMatchUps({ drawId, inContext: true })
+    .matchUps.find((m) => m.matchUpId === consolationR3MatchUp?.matchUpId);
+  expect(consolationR3MatchUp?.matchUpStatus).toEqual(WALKOVER);
+  const arrivalSideNumber = consolationR3MatchUp?.sides?.find((s) => s.participantId === arrivalId)?.sideNumber;
+  expect(arrivalSideNumber).toEqual(woSideNumber === 1 ? 2 : 1);
+  expect(consolationR3MatchUp?.winningSide).toEqual(arrivalSideNumber);
+  expect(consolationR3MatchUp?.sideStatusCodes).toEqual({ [woSideNumber as number]: 'W1' });
 });
 
 test('FMLC: WO player advanced into a pre-seeded consolation slot fires a modifyMatchUp notice', () => {
@@ -682,7 +762,7 @@ test('FMLC: WO player advanced into a pre-seeded consolation slot fires a modify
   // Capture notices only for the propagated WALKOVER mutation under test
   noticedMatchUpIds.clear();
   const result = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     propagateExitStatus: true,
     matchUpId: 'm-2-1',
     drawId,
@@ -713,9 +793,9 @@ test('FMLC: propagated WO cascades through a consolation BYE, then a later fall-
   // Reproduces the reported drawSize-32 scenario:
   // - Two first-round BYE winners meet in main R2P2; a WALKOVER there feeds the
   //   loser into the consolation where it advances through a BYE to a later round,
-  //   leaving a pending WALKOVER whose winning side is an empty feed slot.
+  //   leaving a pending WALKOVER: no winningSide while the opposite feed slot is empty.
   // - A later main completion (R2P1) sends a second-match loser through as a BYE,
-  //   which advances the consolation opponent INTO that empty winning slot. They
+  //   which advances the consolation opponent INTO that empty slot. They
   //   take the walkover (auto-resolve): keep WALKOVER, they win, the exiting player
   //   keeps the position-aware code, and only the winner advances (no loser leak).
   const drawId = 'drawId';
@@ -755,7 +835,7 @@ test('FMLC: propagated WO cascades through a consolation BYE, then a later fall-
   const woMatchUp = mainMatchUp(2, 2);
   const woPlayerId = woMatchUp.sides.find((s) => s.sideNumber === 1).participantId;
   const woResult = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     propagateExitStatus: true,
     matchUpId: woMatchUp.matchUpId,
     drawId,
@@ -768,17 +848,17 @@ test('FMLC: propagated WO cascades through a consolation BYE, then a later fall-
   );
   expect(pendingWo).toBeDefined();
   const woSide = pendingWo.sides.find((s) => s.participantId === woPlayerId).sideNumber;
-  // the empty (no-exit) side is the winner while it awaits the fall-through participant
-  expect(pendingWo.winningSide).toEqual(woSide === 1 ? 2 : 1);
-  expect(pendingWo.matchUpStatusCodes[woSide - 1]).toEqual('W1');
-  // only the exiting participant is present; the winning side is still an empty feed slot
+  // nobody is awarded the walkover while the opposite seat awaits the fall-through participant
+  expect(pendingWo.winningSide).toBeUndefined();
+  // only the exiting participant is present; the opposite side is still an empty feed slot
   expect(pendingWo.sides.filter((s) => s.participantId).length).toEqual(1);
+  expect(pendingWo.sides.find((s) => s.sideNumber !== woSide).participantId).toBeUndefined();
 
   // a later main completion (R2P1) drops a second-match loser through as a BYE
   const completeResult = tournamentEngine.setMatchUpStatus({ matchUpId: mainMatchUp(2, 1).matchUpId, outcome, drawId });
   expect(completeResult.success).toEqual(true);
 
-  // AUTO-RESOLVE: the advancing opponent now occupies the winning slot and wins the walkover
+  // AUTO-RESOLVE: the advancing opponent now occupies the empty slot and wins the walkover
   const resolvedWo = consolationMatchUps().find((m) => m.matchUpId === pendingWo.matchUpId);
   expect(resolvedWo.matchUpStatus).toEqual(WALKOVER);
   const resolvedWoSide = resolvedWo.sides.find((s) => s.participantId === woPlayerId).sideNumber;
@@ -787,8 +867,6 @@ test('FMLC: propagated WO cascades through a consolation BYE, then a later fall-
   expect(resolvedWo.winningSide).not.toEqual(resolvedWoSide);
   expect(winnerParticipantId).toBeDefined();
   expect(winnerParticipantId).not.toEqual(woPlayerId);
-  // the exiting player keeps the position-aware code on their side
-  expect(resolvedWo.matchUpStatusCodes[resolvedWoSide - 1]).toEqual('W1');
 
   // no leak: the next consolation round holds only the walkover winner, not the WO player
   const nextRound = consolationMatchUps().find(
@@ -797,6 +875,9 @@ test('FMLC: propagated WO cascades through a consolation BYE, then a later fall-
   );
   expect(nextRound).toBeDefined();
   expect(nextRound.sides.some((s) => s.participantId === woPlayerId)).toEqual(false);
+
+  // the exiting player keeps the position-aware code on their side
+  expect(resolvedWo.sideStatusCodes?.[resolvedWoSide]).toEqual('W1');
 });
 
 // module-level accessors shared by the two undo tests' setup
@@ -839,7 +920,7 @@ function buildAutoResolveCascade({ exitStatus = WALKOVER, exitCode = 'W1' } = {}
   const woMatchUp = mainMatchUp(2, 2);
   const woPlayerId = woMatchUp.sides.find((s) => s.sideNumber === 1).participantId;
   tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: exitStatus, winningSide: 2, matchUpStatusCodes: [exitCode] },
+    outcome: { matchUpStatus: exitStatus, winningSide: 2, sideStatusCodes: { 1: exitCode } },
     propagateExitStatus: true,
     matchUpId: woMatchUp.matchUpId,
     drawId,
@@ -907,15 +988,15 @@ test('FMLC: resetting the fall-through source is ALLOWED while the consolation e
   expect(result.error).toBeUndefined();
 
   // The fall-through is taken back and the matchUp returns to the state forward play left it in before `Main|2|1`
-  // was played: pWo's carried walkover still stands, awarded to the empty seat awaiting an opponent (RULE 2). The
-  // reset clears a position this matchUp never stored, so it takes nothing from the side that holds one; it used to
-  // drop pWo's carry with it, leaving TO_BE_PLAYED (census 20490105 is the same clear).
+  // was played: pWo's carried walkover is PENDING again, with no winningSide, its opposite seat empty and awaiting
+  // an opponent. The reset clears a position this matchUp never stored, so it takes nothing from the side that holds
+  // one; it used to drop pWo's carry with it, leaving TO_BE_PLAYED (census 20490105 is the same clear).
   const exit = consolationMatchUp(exitMatchUpId);
   expect(exit.matchUpStatus).toEqual(WALKOVER);
   const carrier = exit.sides.find((s) => s.participantId === woPlayerId);
   expect(carrier?.sideNumber).toBeDefined();
-  expect(exit.winningSide).toEqual(3 - carrier.sideNumber);
-  expect(exit.sides.find((s) => s.sideNumber === exit.winningSide)?.participantId).toBeUndefined();
+  expect(exit.winningSide).toBeUndefined();
+  expect(exit.sides.find((s) => s.sideNumber === 3 - carrier.sideNumber)?.participantId).toBeUndefined();
   const beyond = consolationMatchUps().filter(
     (m) => m.roundNumber > exit.roundNumber && m.sides?.some((s) => s.participantId === advPlayerId),
   );
@@ -978,7 +1059,7 @@ test('FMLC: resetting a source while its propagated exit is still PENDING is all
   const woPlayerId = woMatchUp.sides.find((s) => s.sideNumber === 1).participantId;
   // ONLY the WALKOVER (no later fall-through) → the consolation exit stays PENDING
   tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     propagateExitStatus: true,
     matchUpId: woMatchUp.matchUpId,
     drawId,
@@ -999,11 +1080,11 @@ test('FMLC: resetting a source while its propagated exit is still PENDING is all
   });
   expect(result.success).toEqual(true);
 
-  // the pending exit clears cleanly: no participant, no stale winningSide, no stale codes
+  // the pending exit clears cleanly: no participant, no stale winningSide, no positional codes
   const cleared = consolationMatchUps().find((m) => m.matchUpId === pending.matchUpId);
   expect(cleared.matchUpStatus).toEqual(TO_BE_PLAYED);
   expect(cleared.winningSide).toBeUndefined();
-  expect((cleared.matchUpStatusCodes ?? []).filter(Boolean).length).toEqual(0);
+  expect(cleared.matchUpStatusCodes).toBeUndefined();
   expect(cleared.sides.some((s) => s.participantId === woPlayerId)).toEqual(false);
 });
 
@@ -1037,7 +1118,7 @@ function consolationHasPropagatedExit({
 
   const woMatchUp = structureMatchUpAt(drawId, mainStructure.structureId, 2, 2);
   const params: any = {
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     matchUpId: woMatchUp.matchUpId,
     drawId,
   };
@@ -1050,7 +1131,7 @@ function consolationHasPropagatedExit({
 
 test('scoring policy gates propagateExitStatus: USTA policy (true) propagates with no params flag', () => {
   setSubscriptions({});
-  expect(consolationHasPropagatedExit({ suffix: 'usta', policyDefinitions: POLICY_SCORING_USTA })).toEqual(true);
+  expect(consolationHasPropagatedExit({ suffix: 'usta', policyDefinitions: TEMPLATE_SCORING_USTA })).toEqual(true);
 });
 
 test('scoring policy gates propagateExitStatus: DEFAULT policy (false) does not propagate with no params flag', () => {
@@ -1075,7 +1156,7 @@ test('scoring policy gates propagateExitStatus: params true overrides an absent/
 });
 
 // A pending propagated exit can be resolved by a REAL consolation match (not just a
-// BYE fall-through): the winner advances into the exit's empty winner slot. drawPositions
+// BYE fall-through): the winner advances into the exit's empty opposite seat. drawPositions
 // is re-sorted on advancement, so winningSide (and the carried exit code) must follow the
 // participants to their new sides — the real-match path previously kept the pre-sort
 // winningSide, leaving it pointing at the exit/loser while the winner advanced onward.
@@ -1115,13 +1196,20 @@ test('FMLC real-match fall-through: winningSide and exit code follow the partici
   tournamentEngine.setMatchUpStatus({ matchUpId: mainMatchUp(1, 2).matchUpId, outcome: win1, drawId });
   const exitId = mainMatchUp(2, 2).sides.find((s) => s.sideNumber === 1).participantId; // WALKOVER loser (the exit)
   tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: WALKOVER, winningSide: 2, matchUpStatusCodes: ['W1'] },
+    outcome: { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } },
     propagateExitStatus: true,
     matchUpId: mainMatchUp(2, 2).matchUpId,
     drawId,
   });
   // main R2P1 completion drops a real loser into the consolation, making R2P1 a real match
   tournamentEngine.setMatchUpStatus({ matchUpId: mainMatchUp(2, 1).matchUpId, outcome: win2, drawId });
+
+  // PENDING: the carried walkover waits in consolation R3P1 for the winner of consolation R2P1; nobody is awarded it
+  const pending = consolationMatchUp(3, 1);
+  expect(pending.matchUpStatus).toEqual(WALKOVER);
+  expect(pending.winningSide).toBeUndefined();
+  expect(pending.sides.map((s) => s.participantId).filter(Boolean)).toEqual([exitId]);
+  expect(consolationMatchUp(4, 1).sides.some((s) => s.participantId)).toEqual(false);
 
   const consR2P1 = consolationMatchUp(2, 1);
   const advancingWinnerId = consR2P1.sides.find((s) => s.sideNumber === 2).participantId; // winningSide 2 advances
@@ -1140,12 +1228,12 @@ test('FMLC real-match fall-through: winningSide and exit code follow the partici
   expect(loserSide?.participantId).toEqual(exitId);
   expect(nextRound.sides.find((s) => s.participantId)?.participantId).toEqual(advancingWinnerId);
   // the carried exit code sits on the exit (loser) side, never the winner
-  expect(exit.matchUpStatusCodes?.[loserSide.sideNumber - 1]).toEqual('W1');
-  expect(exit.matchUpStatusCodes?.[winnerSide.sideNumber - 1] || '').toEqual('');
+  expect(exit.sideStatusCodes?.[loserSide.sideNumber]).toEqual('W1');
+  expect(exit.sideStatusCodes?.[winnerSide.sideNumber]).toBeUndefined();
 });
 // COMPASS back draws are fed only at round 1 and halve thereafter, so no round is a
 // feedRound. A propagated exit that advances through back-draw BYEs therefore comes to
-// rest as a PENDING exit (empty winning slot) on a natural round.
+// rest as a PENDING exit (no winningSide, opposite seat empty) on a natural round.
 test('COMPASS: a pending exit on a non-feed back-draw round does not block scoring the matchUp that feeds it', () => {
   const drawId = 'drawId';
   mocksEngine.generateTournamentRecord({
@@ -1165,7 +1253,7 @@ test('COMPASS: a pending exit on a non-feed back-draw round does not block scori
   const retiredParticipantId = exitMatchUp.sides.find((s) => s.sideNumber === 2).participantId;
 
   let result = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: RETIRED, winningSide: 1, matchUpStatusCodes: ['RJ'] },
+    outcome: { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' } },
     // the subject here is the PENDING EXIT on a non-feed back-draw round, not the retirement default
     // — the retirement is only the vehicle that deposits one. Retirement propagation is policy-gated
     // and defaults OFF, so this asks for it to keep testing what it was written for.
@@ -1176,22 +1264,19 @@ test('COMPASS: a pending exit on a non-feed back-draw round does not block scori
   });
   expect(result.success).toEqual(true);
 
-  // the retiring participant advanced through two West BYEs, depositing a pending exit
+  // the retiring participant advanced through two West BYEs, depositing a pending exit: no winningSide,
+  // and the seat opposite the carrier empty
   const pendingExit = drawMatchUps().find(
-    (m) =>
-      m.matchUpStatus === WALKOVER &&
-      m.winningSide &&
-      !m.sides.find((s) => s.sideNumber === m.winningSide)?.participant,
+    (m) => m.matchUpStatus === WALKOVER && m.sides.some((s) => s.participantId === retiredParticipantId),
   );
   expect(pendingExit).toBeDefined();
   expect(pendingExit.structureName).toEqual('West');
   expect(pendingExit.feedRound).toBeFalsy();
-  expect(pendingExit.sides.find((s) => s.sideNumber !== pendingExit.winningSide).participantId).toEqual(
-    retiredParticipantId,
-  );
+  expect(pendingExit.winningSide).toBeUndefined();
+  expect(pendingExit.sides.map((s) => s.participantId).filter(Boolean)).toEqual([retiredParticipantId]);
 
   // the loser of the second contested matchUp is the participant who will fall through
-  // into that empty winning slot; scoring it must be allowed
+  // into that empty seat; scoring it must be allowed
   const fallThroughParticipantId = feederMatchUp.sides.find((s) => s.sideNumber === 2).participantId;
   const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-3', winningSide: 1 });
   result = tournamentEngine.setMatchUpStatus({ matchUpId: feederMatchUp.matchUpId, outcome, drawId });
@@ -1231,7 +1316,7 @@ test('COMPASS: once the back-draw exit has RESOLVED, the fall-through source may
   const [exitMatchUp, feederMatchUp] = contested;
 
   let result = tournamentEngine.setMatchUpStatus({
-    outcome: { matchUpStatus: RETIRED, winningSide: 1, matchUpStatusCodes: ['RJ'] },
+    outcome: { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' } },
     // the subject here is the PENDING EXIT on a non-feed back-draw round, not the retirement default
     // — the retirement is only the vehicle that deposits one. Retirement propagation is policy-gated
     // and defaults OFF, so this asks for it to keep testing what it was written for.

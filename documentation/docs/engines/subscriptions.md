@@ -8,9 +8,9 @@ The payload for each subscription is an array of objects, with each element of t
 
 A call that returns an error delivers no notices, with one exception. A bulk mutation that commits some items and then refuses another returns its error with `committed: true`. Unless rollback was requested, the engine then delivers the notices of the committed items in the usual topic order. A refused item buffers no notices. Inside an `executionQueue` without rollback, the directives that succeeded before a refusal are announced in the same way, whatever the refusing directive (see [Transaction Pattern](/docs/engines/mutation-engines#transaction-pattern)).
 
-In 7.x, subscription payloads are read-only, including the array and every object reachable through it. To update a score, take the matchUp ID from the notice and use it in a subsequent `setMatchUpStatus` call. Keep display-only annotations in a separate application object.
+Subscription payloads are read-only, including the array and every object reachable through it. To update a score, take the matchUp ID from the notice and use it in a subsequent `setMatchUpStatus` call. Keep display-only annotations in a separate application object.
 
-### Auditing a provider or subscriber
+## Auditing a provider or subscriber
 
 The published package delivers each payload as it is: in some pipelines it is the live record object, and copying or freezing it would add latency. A standalone audit engine checks for writes instead. Build it from a Factory source checkout at the revision you want to audit, with Git, Node 24 or later and the pnpm version in the checkout's `packageManager` field. From the workspace root run:
 
@@ -20,12 +20,11 @@ cd packages/competition-factory
 pnpm build:notice-diagnostics
 ```
 
-The build writes two standalone Node entry points in `.diagnostics/notice-payloads/`. You can copy the matching file into your integration test project. Use the provider, selector and engine from the same imported instance throughout the audit. For ESM:
+The build writes two standalone Node entry points in `.diagnostics/notice-payloads/`. You can copy the matching file into your integration test project. Its write check is on from the moment it loads. Use the provider and engine from the same imported instance throughout the audit. For ESM:
 
 ```js
 import { globalState, syncEngine } from './.diagnostics/notice-payloads/index.mjs';
 
-globalState.setOutcomePipeline('differential', { checkNoticePayloadWrites: true });
 // Install your provider on globalState, or register your subscriber, then exercise syncEngine.
 ```
 
@@ -33,12 +32,11 @@ For CommonJS:
 
 ```js
 const { globalState, syncEngine } = require('./.diagnostics/notice-payloads/index.cjs');
-globalState.setOutcomePipeline('differential', { checkNoticePayloadWrites: true });
 ```
 
-The audit engine hands enqueue (`addNotice`) and subscriber delivery (`callListener`) a read-only view of each payload, including nested references retained after delivery and lazily built payloads. A write through a view throws a `TypeError`. A synchronous subscriber's throw rejects the delivery promise, as any subscriber error does. Views preserve aliases within the delivery. A reference you held before the notice was raised has a different identity from its view, and native `structuredClone` cannot clone a view. The write check is offered with the differential pipeline only. Any later `setOutcomePipeline` call without the option resumes raw delivery for new payloads; views already retained still reject writes. In the published package the option is ignored and the detector is absent.
+The audit engine hands enqueue (`addNotice`) and subscriber delivery (`callListener`) a read-only view of each payload, including nested references retained after delivery and lazily built payloads. A write through a view throws a `TypeError`. A synchronous subscriber's throw rejects the delivery promise, as any subscriber error does. Views preserve aliases within the delivery. A reference you held before the notice was raised has a different identity from its view, and native `structuredClone` cannot clone a view. In the published package the detector is absent. (In 7.x the audit build turned the check on with `setOutcomePipeline('differential', { checkNoticePayloadWrites: true })`; 8.0.0 removes that selector.)
 
-In the Factory source test suite, `NOTICE_PAYLOAD_WRITE_CHECK=1` compiles the detector in and turns it on for every test in any pipeline. A write through a payload then fails its test, even when the throw is caught. For example, run `NOTICE_PAYLOAD_WRITE_CHECK=1 OUTCOME_PIPELINE=differential pnpm exec vitest run path/to/provider.test.ts` from the package directory.
+In the Factory source test suite, `NOTICE_PAYLOAD_WRITE_CHECK=1` compiles the detector in and turns it on for every test. A write through a payload then fails its test, even when the throw is caught. For example, run `NOTICE_PAYLOAD_WRITE_CHECK=1 pnpm exec vitest run path/to/provider.test.ts` from the package directory.
 
 :::info
 All engine methods may be passed the additional parameter `{ delayNotify: true }`, in which case subscription methods are **_not_** called until a subsequent engine method is invoked.
@@ -117,7 +115,7 @@ const subscriptions = {
 Subscriptions are defined once for all engines.
 
 ```js
-import { globalState } from 'tods-competition-factory';
+import { globalState } from 'competition-factory';
 const { setSubscriptions } = globalState;
 
 setSubscriptions({ subscriptions });
@@ -169,6 +167,19 @@ the draw, event or tournament it removes from; `setTournamentStatus` sends `MODI
 existing `drawId` changes nothing until `addDrawDefinition({ allowReplacement: true })` commits it.
 `addEventEntryPairs` sends `ADD_PARTICIPANTS` once, from `addParticipants`, with the `tournamentId`.
 
+## Reading outcome notices
+
+An engine call delivers one notice per topic and entity key. When a key is written more than once, its notice
+carries the final payload and retains any identity fields an earlier write supplied and the last write omitted.
+Within a topic, delivery order is unspecified. Index notices by their topic and entity key when replaying a batch.
+
+A satisfied outcome call leaves the record as it was. It sends no notice and advances neither an entity's
+`updatedAt` nor the factory stamp. An entity’s `updatedAt` advances once per engine call that stamps it,
+using the captured clock. If its previous `updatedAt` is equal to or later than that instant, Factory adds one
+millisecond to the previous value. Use this strictly increasing value to order writes to the same entity.
+For a matchUp, the enclosing draw and its top-level structure are stamped. In a round robin that structure is
+the container. Stamping the matchUp also removes legacy positional codes and stale status reasons.
+
 ## The MODIFY_MATCHUP envelope
 
 `tournamentId`, `eventId`, `drawId` and `structureId` ride the notice **envelope**, alongside the `matchUp` itself:
@@ -184,6 +195,16 @@ existing `drawId` changes nothing until `addDrawDefinition({ allowReplacement: t
 A subscriber that only needs to know _which_ event or structure changed — cache eviction, fan-out routing, a read-model projection — should not have to hydrate the matchUp to find out.
 
 `eventId` and `structureId` are populated best-effort rather than being required of every call site. A stored matchUp carries no `structureId` (only an inContext one does), so a notice emitted from a mutation that holds only a `drawDefinition` resolves it from the draw. Likewise a caller that supplies `event` rather than `eventId` still produces a populated `eventId`. Both are also populated for **propagated** matchUps — the downstream matchUps a result advances into — so a subscriber sees the same attribution on the matchUp a winner moves to as on the one that was scored.
+
+For an outcome change on a tournament record, including a propagated result or assignment, all four ids are
+present. A team line names the structure holding its dual, and a round-robin match names its group.
+A draw notice is keyed by draw and carries the structure of its last contributing notice. Use matchUp and
+assignment notices to identify each affected structure when a call crosses a draw link.
+`context` is diagnostic information. Its wording and the writer it names can change between versions.
+
+A subscriber to `UPDATE_INCONTEXT_MATCHUP` receives one fully hydrated matchUp per changed result, built from
+the tournament record at delivery. A result that a call awards or withdraws downstream is included. A position
+change alone sends a matchUp modification and does not request another result hydration.
 
 Notices additionally carry a flattened sanctioning origin — `originOrganisationId`, `originTournamentId`, `originEventId`, `originDrawId` — absent in the ordinary single-sanction case. The most specific grain wins: an origin declared on the draw takes precedence over one declared on the event, so a flight that models a draw but no event still carries attribution.
 
@@ -206,8 +227,10 @@ off1();
 tournamentEngine.off('addMatchUps', off2 as never); // by reference no longer needed
 tournamentEngine.off('addMatchUps'); // clears any remaining
 
-// promise-based, with optional predicate
-const matchUp = await tournamentEngine.waitFor('modifyMatchUp', (p) => p.matchUp.matchUpId === targetId);
+// promise-based, with optional predicate: settles when a later call modifies that matchUp
+const modified = tournamentEngine.waitFor('modifyMatchUp', (p) => p.matchUp.matchUpId === matchUpId);
+tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: 'WALKOVER', winningSide: 1 } });
+const matchUp = await modified;
 ```
 
 `TopicPayloadMap` (exported from the package as a type) precisely types the highest-traffic topics — `addEvent`, `addDrawDefinition`, `modifyDrawDefinition`, `deletedDrawIds`, `addMatchUps`, `modifyMatchUp`, `deletedMatchUpIds`, `addParticipants`, `modifyParticipants`, `deleteParticipants`, `publishEvent`, `modifyTournamentDetail`. Topics outside the map are still subscribable; their payload arrives as `unknown` and the caller narrows at the call site.

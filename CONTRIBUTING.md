@@ -1,4 +1,4 @@
-# Contributing to tods-competition-factory
+# Contributing to competition-factory
 
 Thanks for wanting to improve the Competition Factory. This is an MIT-licensed public repository:
 **you do not need write access to contribute.** Fork it, push a branch to your fork, and open a pull
@@ -67,7 +67,7 @@ Requirements: **Node >= 22** and **pnpm**, which `corepack enable` provides at t
 `package.json`. **Never run `npm install`** — it corrupts the pnpm-managed store and rewrites the
 lockfile.
 
-The repository is a pnpm workspace. The published package, `tods-competition-factory`, lives in
+The repository is a pnpm workspace. The published package, `competition-factory`, lives in
 `packages/competition-factory` (its `src/`, `scripts/`, configs and `package.json`); the root holds the
 workspace tooling (Husky, lint-staged, commitlint, Prettier, markdownlint) and `documentation/`. Run
 `pnpm install` at the root. The root forwards `build`, `test`, `check-types` and the pre-commit gates to
@@ -107,7 +107,7 @@ tool and is not run in CI; you do not need it.)
 
 A Husky pre-commit hook runs `lint-staged` plus a type check of `src` AND the test files, so staged files are
 linted and formatted on commit. Since 7.7.0 it also runs the cheap gates CI's `gates` job runs — `verify:generated`
-(with the `any-count` ratchet), the two type ratchets (`implicit-any`, `hard-union`) and
+(with the `any-count` ratchet), the `implicit-any` type ratchet and
 `verify:exit-tenant` — about 20 seconds, so a ratchet rise is refused at `git commit` rather than twenty
 minutes into a CI run.
 
@@ -167,13 +167,19 @@ maintainer approves it. That is normal; the run will start once approved.
 Prose documentation is a Docusaurus site under `documentation/`, which is **its own pnpm install
 root** — a root `pnpm install` does not install it.
 
+The site's demos import `competition-factory` and `@courthive/competition-catalogue` from this repository
+(`link:` dependencies), so build both before starting the site:
+
 ```bash
+pnpm --dir packages/competition-factory build
+pnpm --dir packages/competition-catalogue build
 cd documentation
 pnpm install
 pnpm start          # local docs server on :3030
 ```
 
-`docs.yml` builds the site on PRs that touch `documentation/`, with broken links treated as errors.
+`docs.yml` builds the site on PRs that touch `documentation/` or either package's sources, with broken links treated
+as errors.
 
 ## Code style
 

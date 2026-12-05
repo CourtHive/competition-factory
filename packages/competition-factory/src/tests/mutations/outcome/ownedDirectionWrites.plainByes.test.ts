@@ -1,5 +1,5 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
@@ -16,11 +16,6 @@ import {
 // constants and types
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -40,31 +35,21 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.plain
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 describe('C20 a plain loser goes on through a BYE chain or a last-round BYE', () => {
   it.each(PLAIN_BYE_ARRIVALS)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const tally = () => ({
-      applied: getDifferentialTally()['shadow:applied']?.compared ?? 0,
-      cascade: getDifferentialTally()['shadow:abstain:cascade']?.deferred ?? 0,
-    });
-    const before = tally();
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
     // the linked-winner control is recorded whole (batch 3), a TEAM one too (batch 4b)
-    expect(tally()).toEqual({ applied: before.applied + 1, cascade: before.cascade });
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+
+    expect(compared.v1Writes).toEqual(0);
   });
 });
 
@@ -75,8 +60,8 @@ describe('C20 previously deferred BYE arrivals', () => {
       drawProfile: { drawSize: 16, participantsCount: 10, drawType: COMPASS },
       steps: [{ target: R1(2, 'East'), outcome: retired(1), params: CARRIED }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+    const v1 = play(scenario);
+    const v2 = play(scenario);
     expect(v1.results[0].success).toEqual(true);
     expect(v2.v1Writes).toEqual(0);
     expect(v2.results).toEqual(v1.results);
@@ -89,16 +74,15 @@ describe('C20 the pending-exit winner whose loser passes a last-round BYE', () =
   it.each(PENDING_WINNERS.filter(([, scenario]) => !pendingWinnerIsOwned(scenario) && !scenario.policyDefinitions))(
     '%s',
     (_label, scenario) => {
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-      const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario);
+      const v1 = play(scenario);
+      const compared = play(scenario);
+
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
-      expect(v2.v1Writes).toEqual(0);
-      for (const actual of [compared, v2]) {
-        expect(actual.results).toEqual(v1.results);
-        expect(actual.record).toEqual(v1.record);
-        expect(actual.notices).toEqual(v1.notices);
-      }
+      expect(compared.v1Writes).toEqual(0);
+
+      expect(compared.results).toEqual(v1.results);
+      expect(compared.record).toEqual(v1.record);
+      expect(compared.notices).toEqual(v1.notices);
     },
   );
 });

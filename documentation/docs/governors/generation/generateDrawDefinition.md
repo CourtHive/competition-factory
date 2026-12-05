@@ -113,12 +113,14 @@ larger than the entrants can pair) are returned to the caller rather than leavin
 | Parameter            | Type        | Description                                                       |
 | -------------------- | ----------- | ----------------------------------------------------------------- |
 | `tieFormat`          | `TieFormat` | `{ collectionDefinitions, winCriteria }` for team/dual matchUps   |
-| `tieFormatName`      | `string`    | Named tie format preset                                           |
+| `tieFormatName`      | `string`    | Selects, by label, a tie format the event holds                   |
 | `hydrateCollections` | `boolean`   | Propagate event `category` and `gender` to collection definitions |
 
-A `tieFormatName` is matched first against the event's own tie formats (`event.tieFormats[]`, then `event.tieFormat`)
-by their `tieFormatName`, and then against the named presets in `tieFormatConstants`. A name that matches neither is
-refused with `INVALID_VALUES`, as `addEvent` refuses it. Earlier releases built the STANDARD format for it silently.
+A `tieFormatName` is matched against the event's own tie formats (`event.tieFormats[]`, then `event.tieFormat`) by
+their `tieFormatName`. The factory holds no named formats, so a name the event does not hold is refused with
+`INVALID_VALUES`; pass a `tieFormat` object instead (the catalogue package, `@courthive/competition-catalogue`,
+publishes named ones: `resolveTieFormat(name)`). Before 8.0.0 such a name was looked up among the factory's own
+named formats.
 
 ## Return Value
 
@@ -127,13 +129,18 @@ refused with `INVALID_VALUES`, as `addEvent` refuses it. Earlier releases built 
   drawDefinition: DrawDefinition;     // The fully generated draw
   structureId: string;                // Main structure ID
   existingDrawDefinition: boolean;    // true if draw already existed
-  qualifyingConflicts?: any[];        // Conflicts during qualifying generation
+  qualifyingConflicts?: PositioningConflict[]; // Residual conflicts positioning each qualifying structure
   positioningReports?: any[];         // Details of automated positioning decisions
-  conflicts?: any[];                  // General generation conflicts
+  conflicts?: PositioningConflict[];  // Residual conflicts positioning the MAIN structure
   warnings?: ResultWarning[];         // ENTRIES_NOT_PLACED per stage that left entries out (present when any)
   success: boolean;
 }
 ```
+
+`conflicts` and `qualifyingConflicts` report what automated positioning could not repair (an avoidance policy that
+could not keep every pairing apart): one `PositioningConflict` per structure and kind with a non-zero count,
+`{ conflictType: 'unseededConflicts' | 'qualifierConflicts', conflictsCount, structureId, stage, stageSequence }`. Both
+are empty arrays when positioning left no conflicts. Before 8.0.0 both were always empty.
 
 `warnings` is present when generation left entries out because their stage was full: generating from the event's
 entries (or, when qualifying is added to an existing draw without `drawEntries`, from the event's `QUALIFYING`
@@ -266,7 +273,7 @@ type TargetMatchUpId = {
 };
 ```
 
-This is the recommended approach for **preserving external matchUp IDs** when importing draws from other tournament management systems. See [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) for the standalone function and detailed use cases.
+This is the recommended approach for **preserving external matchUp IDs** when importing draws from other tournament management systems. The generator applies the supplied targets before returning the draw. [Matching rules](/docs/implementation/draws/remapDrawDefinitionMatchUpIds)
 
 **Example:**
 
@@ -316,6 +323,6 @@ reconstructed.
 
 - [Draw Types](/docs/concepts/draw-types) — all supported draw type configurations
 - [Exit Profiles](/docs/concepts/exit-profiles) — how structures are fingerprinted in multi-structure draws
-- [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) — standalone post-generation ID remapping
+- [remapDrawDefinitionMatchUpIds](/docs/governors/generation/remapDrawDefinitionMatchUpIds) — matching rules for external IDs
 - [Policies](/docs/concepts/policies) — seeding, avoidance, and positioning policies
 - [Flights](/docs/concepts/events/flights) — splitting entries across multiple draws

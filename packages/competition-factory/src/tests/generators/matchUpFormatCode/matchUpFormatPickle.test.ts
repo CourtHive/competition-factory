@@ -1,4 +1,4 @@
-import * as matchUpFormatCode from '@Assemblies/governors/matchUpFormatGovernor';
+import * as matchUpFormatCode from '@Assemblies/tools/formats';
 import { expect, it } from 'vitest';
 
 // constants

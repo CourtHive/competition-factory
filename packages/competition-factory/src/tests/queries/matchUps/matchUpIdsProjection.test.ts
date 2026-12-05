@@ -1,6 +1,8 @@
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, test, vi } from 'vitest';
 
 // constants and types
@@ -81,13 +83,15 @@ test('only the named matchUps are hydrated, and a named line hydrates its dual',
 
 test('roundMatchUps follows the filtered matchUps, as before', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 16 }] });
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
-  const structure = drawDefinition.structures[0];
-  const roundTwo = structure.matchUps.filter(({ roundNumber }) => roundNumber === 2).map(({ matchUpId }) => matchUpId);
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+  const structure = defined(drawDefinition.structures, 'structures')[0];
+  const roundTwo = defined(matchUpsOf(structure), 'matchUps')
+    .filter(({ roundNumber }) => roundNumber === 2)
+    .map(({ matchUpId }) => matchUpId);
 
   const result: any = getAllStructureMatchUps({
     matchUpFilters: { matchUpIds: roundTwo },
-    event: tournamentRecord.events[0],
+    event: defined(tournamentRecord.events, 'events')[0],
     tournamentRecord,
     inContext: true,
     drawDefinition,

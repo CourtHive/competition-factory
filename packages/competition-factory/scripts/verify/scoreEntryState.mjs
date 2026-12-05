@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * verify:score-entry-state — `tods-competition-factory/score-entry-state` reaches only score-entry and scoring code.
+ * verify:score-entry-state — `competition-factory/score-entry-state` reaches only score-entry and scoring code.
  *
  * WHY THIS EXISTS
  * The subpath is a headless score-entry state engine that a browser, a worker or a Node process holds WITHOUT a

@@ -1,12 +1,13 @@
 import { getTargetElement } from './getTargetElement';
 import { isConvertableInteger } from '@Tools/math';
+import type { FlightConfig } from '@Types/rankingTypes';
 
 type GetAwardPointsArgs = {
   participantWon?: boolean;
   flightNumber?: number;
-  drawSize: number;
+  drawSize?: number;
   valueObj: any;
-  flights?: any;
+  flights?: FlightConfig;
   level?: number;
 };
 export function getAwardPoints({
@@ -21,7 +22,7 @@ export function getAwardPoints({
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
-      return arrayMember.value || arrayMember.v;
+      return arrayMember?.value || arrayMember?.v; // no member for this flight: no flight value
     }
     if (typeof targetElement === 'object') {
       const flights = targetElement.flights || targetElement.f;
@@ -38,16 +39,21 @@ export function getAwardPoints({
   };
 
   let awardPoints = 0;
-  let requireWin;
+  let requireWin: boolean | undefined;
   let s, t, d;
 
   const winAccessor = (participantWon && 'won') || (participantWon === false && 'lost') || undefined;
 
+  // without a drawSize only a default definition (one naming no drawSize or drawSizes) applies
+  const hasDrawSize = drawSize !== undefined;
+
   if (Array.isArray(valueObj)) {
-    let sizeDefined = valueObj.find((obj) => obj.drawSize === drawSize || obj.drawSizes?.includes(drawSize));
+    let sizeDefined =
+      hasDrawSize && valueObj.find((obj) => obj.drawSize === drawSize || obj.drawSizes?.includes(drawSize));
 
     // threshold attribute allows a definition for e.g. drawSize: 16 to apply to all LARGER drawSizes
-    let thresholdMatched = valueObj.find((obj) => obj.drawSize && obj.threshold && drawSize > obj.drawSize);
+    let thresholdMatched =
+      hasDrawSize && valueObj.find((obj) => obj.drawSize && obj.threshold && drawSize > obj.drawSize);
     // a default definition can be provided which has no drawSize or drawSizes
     let defaultDef = valueObj.find((obj) => !obj.drawSize && !obj.drawSizes?.length);
 
@@ -63,7 +69,7 @@ export function getAwardPoints({
 
     requireWin = (s && sizeDefined.requireWin) || (t && thresholdMatched.requireWin) || defaultDef?.requireWin;
   } else if (typeof valueObj === 'object') {
-    let sizeDefined = valueObj?.drawSizes?.[drawSize];
+    let sizeDefined = hasDrawSize ? valueObj?.drawSizes?.[drawSize] : undefined;
     let defaultDef = valueObj;
     if (winAccessor !== undefined) {
       sizeDefined = sizeDefined?.[winAccessor];

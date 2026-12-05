@@ -1,3 +1,4 @@
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 
@@ -24,7 +25,6 @@ type SetMatchUpDrawPositionsArgs = {
  *
  *  - `sideExitProvenance`: which side an exit arrived at, and from where;
  *  - `sideStatusCodes`: the reason code a side's exit carries (the badge beside the participant);
- *  - `matchUpStatusCodes`: the same reasons, positionally, for display;
  *  - `winningSide`, except where the caller assigns it itself.
  *
  * `winningSide` was the only one re-keyed, on arrival. The census found the rest stale eight times in 1,800 seeds,
@@ -104,10 +104,14 @@ function occupantChangesSide({ matchUp, before, after, drawDefinition, structure
   return !!sideBefore && !!sideAfter && sideBefore !== sideAfter;
 }
 
-const swapKeys = (record?: Record<string | number, any>) => {
+const swapKeys = (record?: Record<string | number, any>, keepNamedKeys = false) => {
   if (!record) return record;
-  const swapped: Record<number, any> = {};
+  const swapped: typeof record = {};
   for (const [key, value] of Object.entries(record)) {
+    if (keepNamedKeys && key !== '1' && key !== '2') {
+      swapped[key] = value;
+      continue;
+    }
     const sideNumber = Number(key);
     const other = sideNumber === 1 || sideNumber === 2 ? 3 - sideNumber : sideNumber;
     swapped[other] = value?.sideNumber ? { ...value, sideNumber: other } : value;
@@ -116,12 +120,8 @@ const swapKeys = (record?: Record<string | number, any>) => {
 };
 
 export function swapSideFacts(matchUp: MatchUp, rekeyWinningSide: boolean) {
-  if (matchUp.sideExitProvenance) matchUp.sideExitProvenance = swapKeys(matchUp.sideExitProvenance);
+  if (hasPositionalReceipts(matchUp)) matchUp.sideExitProvenance = swapKeys(matchUp.sideExitProvenance, true);
   if (matchUp.sideStatusCodes) matchUp.sideStatusCodes = swapKeys(matchUp.sideStatusCodes);
-  if (matchUp.matchUpStatusCodes?.length) {
-    const [side1, side2] = matchUp.matchUpStatusCodes;
-    matchUp.matchUpStatusCodes = [side2 ?? '', side1 ?? ''];
-  }
   if (rekeyWinningSide && (matchUp.winningSide === 1 || matchUp.winningSide === 2)) {
     matchUp.winningSide = 3 - matchUp.winningSide;
   }

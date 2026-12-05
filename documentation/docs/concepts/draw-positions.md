@@ -7,6 +7,8 @@ slots, and everything a draw sheet renders is derived from that reference. This 
 rules that govern the `drawPositions` array — the ones that are load-bearing, easy to violate, and
 not obvious from the type.
 
+<!-- docs-fences:partial — one field of a matchUp and its type -->
+
 ```ts
 matchUp.drawPositions: number[]   // at most two, stored ASCENDING, usually compacted (round robin excepted: § 2)
 ```
@@ -72,7 +74,7 @@ When a seat fills or empties, the participant who stays can change side, and wha
 records by side (`winningSide`, `sideExitProvenance`, the status codes) moves with them. The side the
 stayer takes is read from the state being written, not the stored one: read against a stored pair
 that still holds the leaving position, a lone survivor sat on the wrong side and an award went on
-naming the participant the exit was against (census run-17 baseline, DOUBLE_ELIMINATION 16/14).
+naming the participant the exit was against (observed in a DOUBLE_ELIMINATION draw).
 
 ## 3. When both positions are present, side 1 is the LOWER drawPosition
 
@@ -158,6 +160,8 @@ The Main structure is generated as a feed-in of `drawSize + 1` with
 `feedInMatchUps` that the final round is fed **by a link from another structure**, and link-fed
 positions are subtracted from the local allocation:
 
+<!-- docs-fences:partial — one line quoted from feedInMatchUps -->
+
 ```ts
 positionsFed = positionsFed - positionsFedByLinks;
 ```
@@ -219,7 +223,7 @@ matchUp:
 
 | spelling         | written by                                                                                          |
 | ---------------- | --------------------------------------------------------------------------------------------------- |
-| `[5]`            | every writer since 7.7.0, through `normalizeDrawPositions`                                          |
+| `[5]`            | every writer, through `normalizeDrawPositions`                                                      |
 | `[undefined, 5]` | records written before 7.7.0 (`releaseAdvancedDrawPosition`, `positionClear`, BYE advancement)      |
 | `[]`             | `buildRound`, `resetDrawDefinition`, `luckyDrawAdvancement`, and any removal that empties a matchUp |
 | absent           | `pruneDrawDefinition`                                                                               |

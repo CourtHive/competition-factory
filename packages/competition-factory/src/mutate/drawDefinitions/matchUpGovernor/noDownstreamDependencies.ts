@@ -180,7 +180,7 @@ function scoresWithNoWinningSide(params): boolean {
  * that `attemptToSetWinningSide` does not take first (no winner, no dual trigger, no exit to propagate) and that manual
  * scoring (the dual's auto-calc disabled) does not send to `attemptToModifyScore`. The arm after the status route
  * (`removeWinningSide`) needs a stored winner, which a matchUp holding no drawPositions never has. `setMatchUpState`
- * asks this before the dual's writes, for § 2 row 24's removal clause (S7).
+ * asks this before the dual's writes, for § 2 row 24's removal clause.
  */
 export function removesDirected(params): boolean {
   const { matchUpStatus, winningSide, dualMatchUp, disableAutoCalc } = params;
@@ -193,7 +193,7 @@ export function removesDirected(params): boolean {
 /**
  * Whether the dispatch above sends the call to `attemptToSetMatchUpStatus` and that function refuses it at its
  * fallthrough (`statusFallsThrough`): no winner, no dual trigger, no exit to carry, no score that is a removal's, and a
- * status named that no route accepts. `setMatchUpState` asks this before a TEAM dual's own writes (S7, item 3).
+ * status named that no route accepts. `setMatchUpState` asks this before a TEAM dual's own writes (item 3).
  */
 export function refusesStatusRoute(
   params: StatusRouteParams & { winningSide?: number; dualWinningSideChange?: boolean },
@@ -226,6 +226,8 @@ function scoreModification(params) {
   // mode, 2026-10-02; pinned by `lineWithAWinnerIsCompleted.test.ts`.
   const matchUpStatus = params.matchUpStatus ?? (params.winningSide ? COMPLETED : undefined);
   const result = modifyMatchUpScore({ ...params, matchUpStatus, context: stack });
+  // a failed line write is the answer: the dual is not retallied over it
+  if (result.error) return decorateResult({ result, stack });
 
   // recalculate dualMatchUp score if isCollectionMatchUp
   if (params.isCollectionMatchUp) {

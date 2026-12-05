@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { WALKOVER, COMPLETED, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { RANKING, SCALE } from '@Constants/scaleConstants';
 import { SINGLES } from '@Constants/eventConstants';
 
@@ -19,7 +20,13 @@ function makeParticipant(id: string, rank?: number, scaleName = 'TEST', date?: s
   return { participantId: id, timeItems };
 }
 
-function makeMatchUp(matchUpId: string, winningSide: number, side1Id: string, side2Id: string, status = COMPLETED) {
+function makeMatchUp(
+  matchUpId: string,
+  winningSide: number,
+  side1Id: string,
+  side2Id: string,
+  status: MatchUpStatusUnion = COMPLETED,
+) {
   return {
     matchUpId,
     winningSide,
@@ -243,7 +250,7 @@ describe('getQualityWinPoints', () => {
     const matchUp = {
       matchUpId: 'm1',
       winningSide: 1,
-      matchUpStatus: COMPLETED,
+      matchUpStatus: COMPLETED as MatchUpStatusUnion,
       sides: [{ sideNumber: 1, participantId: 'p1' }],
     };
     const result = getQualityWinPoints({

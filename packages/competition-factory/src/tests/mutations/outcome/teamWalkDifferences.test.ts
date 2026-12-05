@@ -1,5 +1,8 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { afterEach, describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -13,7 +16,6 @@ import {
 
 // constants and types
 import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { DOMINANT_DUO, USTA_COLLEGE } from '@Constants/tieFormatConstants';
 import { NO_VALID_ACTIONS } from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -26,11 +28,8 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO, USTA_COLLEGE } = tieFormatConstants;
 
 /**
  * WHAT THE SEEDED TEAM WALKS STILL FOUND BETWEEN v1 AND v2 (close-out, 2026-11-18): each difference as its smallest
@@ -39,7 +38,6 @@ import {
  * so it holds whichever pipeline writes.
  */
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -50,13 +48,13 @@ const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreStrin
 
 function generate(drawProfile: Record<string, unknown>) {
   mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ eventType: TEAM, tieFormatName: DOMINANT_DUO, ...drawProfile, drawId: DRAW_ID }],
+    drawProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO), ...drawProfile, drawId: DRAW_ID }],
     setState: true,
     nonRandom: 1,
   });
-  expect(
-    tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID }).success,
-  ).toEqual(true);
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID }).success).toEqual(
+    true,
+  );
 }
 
 const duals = (): any[] =>
@@ -95,9 +93,9 @@ function storedMatchUp(record: string, matchUpId: string): any {
 
 /** the call under v1, then under v2 and the differential, which leave what v1 leaves */
 function alike(call: RecordedCall) {
-  const v1 = playCall(OUTCOME_PIPELINE_V1, call);
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-    const actual = playCall(mode, call);
+  const v1 = playCall(call);
+  {
+    const actual = playCall(call);
     expectPlayedParity(actual, v1);
   }
   return v1;
@@ -225,7 +223,7 @@ describe("a team's line-up written on a dual whose sides are stored", () => {
   // rebuilt both sides, numbering a side stored without a number
   it('a winner entered again: the next dual keeps its other side as stored', () => {
     const prepared = prepareCall(() => {
-      generate({ drawSize: 8, tieFormatName: USTA_COLLEGE });
+      generate({ drawSize: 8, tieFormat: resolveTieFormat(USTA_COLLEGE) });
       const first = dual('Main', 1, 3);
       enter(first.matchUpId, { winningSide: 1 });
       // a call on the next dual stores its sides: the arrived team's, and one for the seat nobody holds
@@ -249,7 +247,7 @@ describe("a round robin's tally keeps the score of a line whose winner is entere
     ['the other winner', 1],
   ])('%s, named alone', (_label, winningSide) => {
     const prepared = prepareCall(() => {
-      generate({ drawSize: 4, drawType: ROUND_ROBIN, tieFormatName: USTA_COLLEGE });
+      generate({ drawSize: 4, drawType: ROUND_ROBIN, tieFormat: resolveTieFormat(USTA_COLLEGE) });
       const [first] = duals();
       const singles = first.tieMatchUps.find((tieMatchUp: any) => tieMatchUp.matchUpType === 'SINGLES').matchUpId;
       enter(singles, won(2));
@@ -269,22 +267,34 @@ describe("a round robin's tally keeps the score of a line whose winner is entere
   });
 });
 
-describe("a team's line-up notice keeps the event an earlier notice of the call gave its dual", () => {
-  // `updateSideLineUp` announces with no event, and v1 keeps the event of a notice the same call already made for the
-  // matchUp. v2 marked the line-up's notice eventless wherever the assignment wrote it
-  it('a changed winner: the dual its loser link feeds was announced when the first loser was taken back', () => {
+describe("a team's line-up notice identifies the receiving dual", () => {
+  it('names the event when a changed winner feeds the loser link', () => {
+    let receiverId: string;
     const prepared = prepareCall(() => {
-      generate({ drawSize: 8, participantsCount: 7, drawType: FEED_IN_CHAMPIONSHIP, tieFormatName: USTA_COLLEGE });
+      generate({
+        drawSize: 8,
+        participantsCount: 7,
+        drawType: FEED_IN_CHAMPIONSHIP,
+        tieFormat: resolveTieFormat(USTA_COLLEGE),
+      });
       const first = dual('Main', 1, 3);
+      receiverId = first.loserMatchUpId;
       enter(first.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 });
       const retired = generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide: 1 }).outcome;
       return call(first.matchUpId, { ...retired, matchUpStatus: RETIRED });
     });
     const v1 = alike(prepared);
     expect(v1.result.success).toEqual(true);
-    const lineUpNotices = v1.notices.filter((notice) => notice.includes('"context":"updateSidLineUp"'));
-    expect(lineUpNotices.length).toEqual(1);
-    expect(lineUpNotices[0]).toContain('"eventId"');
+    const modified = v1.notices
+      .filter((notice) => notice.startsWith('modifyMatchUp '))
+      .map((notice) => JSON.parse(notice.slice('modifyMatchUp '.length)));
+    expect(modified).toContainEqual(
+      expect.objectContaining({
+        matchUp: expect.objectContaining({ matchUpId: receiverId! }),
+        eventId: prepared.prepared.events![0].eventId,
+        tournamentId: prepared.prepared.tournamentId,
+      }),
+    );
   });
 });
 
@@ -296,7 +306,7 @@ describe('a line on a dual decided by its own call leaves the dual decided', () 
     ['an elimination draw', { drawSize: 8 }],
   ])('%s: a doubles line won on a dual decided by its own call', (_label, profile) => {
     const prepared = prepareCall(() => {
-      generate({ ...profile, tieFormatName: USTA_COLLEGE });
+      generate({ ...profile, tieFormat: resolveTieFormat(USTA_COLLEGE) });
       const [first] = duals();
       enter(first.matchUpId, { winningSide: 2 });
       const doubles = first.tieMatchUps.find((tieMatchUp: any) => tieMatchUp.matchUpType === 'DOUBLES').matchUpId;

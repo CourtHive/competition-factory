@@ -1,5 +1,6 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { instanceCount } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
 import { expect, it } from 'vitest';
@@ -10,13 +11,17 @@ import { DrawDefinition } from '@Types/tournamentTypes';
 import { ERROR } from '@Constants/resultConstants';
 
 it('can generate compass draws', () => {
-  let result: any = playoffDraw({
+  // drawTypeCoercion (default true) generates a COMPASS below drawSize 4 as SINGLE_ELIMINATION, its drawSize rounded
+  // up to a power of 2
+  let { result, drawDefinition }: any = playoffDraw({
     drawType: COMPASS,
     drawSize: 3,
-  }).result;
-  expect(result).toHaveProperty(ERROR);
+  });
+  expect(result).not.toHaveProperty(ERROR);
+  expect(drawDefinition.structures?.length).toEqual(1);
+  expect(drawDefinition.structures?.[0].positionAssignments?.length).toEqual(4);
 
-  let drawDefinition =
+  drawDefinition =
     playoffDraw({
       drawType: COMPASS,
       drawSize: 4,
@@ -388,8 +393,8 @@ it('can generate elimination which specifies drawPositions to playoff', () => {
     }).drawDefinition ?? {};
   expect(drawDefinition.links?.length).toEqual(1);
   expect(drawDefinition.structures?.length).toEqual(2);
-  expect(drawDefinition.structures?.[0].matchUps?.length).toEqual(15);
-  expect(drawDefinition.structures?.[1].matchUps?.length).toEqual(1);
+  expect(matchUpsOf(drawDefinition.structures?.[0])?.length).toEqual(15);
+  expect(matchUpsOf(drawDefinition.structures?.[1])?.length).toEqual(1);
 
   drawDefinition =
     playoffDraw({
@@ -399,10 +404,10 @@ it('can generate elimination which specifies drawPositions to playoff', () => {
     }).drawDefinition ?? {};
   expect(drawDefinition.links?.length).toEqual(3);
   expect(drawDefinition.structures?.length).toEqual(4);
-  expect(drawDefinition.structures?.[0].matchUps?.length).toEqual(15);
-  expect(drawDefinition.structures?.[1].matchUps?.length).toEqual(3);
-  expect(drawDefinition.structures?.[2].matchUps?.length).toEqual(1);
-  expect(drawDefinition.structures?.[3].matchUps?.length).toEqual(1);
+  expect(matchUpsOf(drawDefinition.structures?.[0])?.length).toEqual(15);
+  expect(matchUpsOf(drawDefinition.structures?.[1])?.length).toEqual(3);
+  expect(matchUpsOf(drawDefinition.structures?.[2])?.length).toEqual(1);
+  expect(matchUpsOf(drawDefinition.structures?.[3])?.length).toEqual(1);
 
   drawDefinition =
     playoffDraw({
@@ -412,17 +417,17 @@ it('can generate elimination which specifies drawPositions to playoff', () => {
     }).drawDefinition ?? {};
   expect(drawDefinition.links?.length).toEqual(3);
   expect(drawDefinition.structures?.length).toEqual(4);
-  expect(drawDefinition.structures?.[0].matchUps?.length).toEqual(31);
-  expect(drawDefinition.structures?.[1].matchUps?.length).toEqual(3);
-  expect(drawDefinition.structures?.[2].matchUps?.length).toEqual(1);
-  expect(drawDefinition.structures?.[3].matchUps?.length).toEqual(1);
+  expect(matchUpsOf(drawDefinition.structures?.[0])?.length).toEqual(31);
+  expect(matchUpsOf(drawDefinition.structures?.[1])?.length).toEqual(3);
+  expect(matchUpsOf(drawDefinition.structures?.[2])?.length).toEqual(1);
+  expect(matchUpsOf(drawDefinition.structures?.[3])?.length).toEqual(1);
 });
 
 function playoffDraw(params) {
   const { drawSize, drawType, finishingPositionLimit } = params;
   const drawDefinition: DrawDefinition = newDrawDefinition();
 
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     finishingPositionLimit,
     drawDefinition,
     drawSize,

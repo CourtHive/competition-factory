@@ -1,3 +1,5 @@
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, test } from 'vitest';
 
 import mocksEngine from '@Assemblies/engines/mock';
@@ -5,7 +7,6 @@ import * as governors from '@Assemblies/governors';
 import tournamentEngine from '@Engines/syncEngine';
 
 // Fixtures
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 /**
  * Two reachability gaps, found by a documentation-import sweep rather than by any test.
@@ -29,7 +30,7 @@ describe('seed-position validity is reachable through the engine', () => {
       drawProfiles: [{ drawSize: 32, participantsCount: 32, seedsCount: 8 }],
       setState: true,
     });
-    const { drawId } = tournamentRecord.events[0].drawDefinitions[0];
+    const { drawId } = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const result: any = tournamentEngine.getEvent({ drawId });
     const drawDefinition = result.drawDefinition;
     return { drawDefinition, structureId: drawDefinition.structures[0].structureId };
@@ -41,9 +42,9 @@ describe('seed-position validity is reachable through the engine', () => {
 
   test('accepts any position when the policy ignores seed positions', () => {
     const { drawDefinition, structureId } = draw32();
-    // POLICY_SEEDING_ITF carries validSeedPositions: { ignore: true } — hand placement anywhere.
+    // TEMPLATE_SEEDING_ITF carries validSeedPositions: { ignore: true } — hand placement anywhere.
     const valid = tournamentEngine.isValidSeedPosition({
-      appliedPolicies: POLICY_SEEDING_ITF,
+      appliedPolicies: TEMPLATE_SEEDING_ITF,
       drawPosition: 3,
       drawDefinition,
       structureId,
@@ -68,10 +69,10 @@ describe('seed-position validity is reachable through the engine', () => {
 
     // Asserting BOTH ends, so neither arm can pass vacuously: ignore accepts the whole draw, and
     // omitting the key restricts to seed-block positions.
-    const ignoring = accepted(POLICY_SEEDING_ITF);
+    const ignoring = accepted(TEMPLATE_SEEDING_ITF);
     expect(ignoring).toHaveLength(32);
 
-    const enforced = accepted({ seeding: { ...POLICY_SEEDING_ITF.seeding, validSeedPositions: undefined } });
+    const enforced = accepted({ seeding: { ...TEMPLATE_SEEDING_ITF.seeding, validSeedPositions: undefined } });
     expect(enforced.length).toBeGreaterThan(0);
     expect(enforced.length).toBeLessThan(32);
   });

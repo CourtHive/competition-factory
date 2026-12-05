@@ -98,12 +98,12 @@ for (const award of result.eventAwards) {
 
 **Parameters:**
 
-| Parameter           | Type                | Description                                                                                                                                                                             |
-| ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `policyDefinitions` | `PolicyDefinitions` | Ranking policy (must include `POLICY_TYPE_RANKING_POINTS`)                                                                                                                              |
-| `policyName`        | `string`            | Resolved via `policyRegistry.lookup` as a last-resort fallback when neither `policyDefinitions` nor a tournament-attached policy is available. Used for CFS-served federation policies. |
-| `eventId`           | `string`            | Event to scope results to                                                                                                                                                               |
-| `level`             | `number`            | Tournament level for level-keyed point values. Omit for level-independent policies like Basic.                                                                                          |
+| Parameter           | Type                | Description                                                                                                                                                                   |
+| ------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policyDefinitions` | `PolicyDefinitions` | Optional ranking policy (`POLICY_TYPE_RANKING_POINTS`). Without one, the policy attached to the event, else to the tournament, is used, as `getTournamentPoints` does.        |
+| `policyName`        | `string`            | Resolved via `policyRegistry.lookup` as a last-resort fallback when neither `policyDefinitions` nor an attached policy is available. Used for CFS-served federation policies. |
+| `eventId`           | `string`            | Event to scope results to                                                                                                                                                     |
+| `level`             | `number`            | Tournament level for level-keyed point values. Omit for level-independent policies like Basic.                                                                                |
 
 **Returns:** `eventAwards` is a flat array sorted by points descending, then by participant name. Each award includes `participantId`, `participantName`, `personId`, `points`, `positionPoints`, `perWinPoints`, `bonusPoints`, `winCount`, `rangeAccessor`, `drawId`, `drawType`, and `eventType`. The response also includes `eventName`, `eventType`, and `isDoubles` for display purposes.
 
@@ -195,6 +195,8 @@ Selects the best-matching award profile using [specificity scoring](/docs/scale-
 
 ### getAwardPoints
 
+Use `tools.rankings.getAwardPoints` with the same params object in 8.0.0.
+
 ```ts
 getAwardPoints(params: {
   valueObj: PositionValue;
@@ -206,7 +208,7 @@ getAwardPoints(params: {
 }): { awardPoints: number; requireWin?: boolean }
 ```
 
-Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors.
+Resolves a position value object into numeric points. Handles level-keyed values, draw size thresholds, flight lookups, and won/lost accessors. Without `drawSize`, only a definition that names no `drawSize` or `drawSizes` applies. A flight number with no matching flight entry falls back to the level or default value.
 
 ---
 
@@ -230,7 +232,7 @@ generateRankingList(params: {
 Aggregates point awards from multiple tournaments into a sorted ranking list. This is a pure computation function — it does not access tournament state.
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
+import { scaleEngine } from 'competition-factory';
 const { generateRankingList } = scaleEngine;
 
 const rankingList = generateRankingList({
@@ -283,8 +285,8 @@ getParticipantPoints(params: {
 Returns a per-participant breakdown showing which results count and which are dropped, organized by bucket.
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
-const { getParticipantPoints } = scaleEngine;
+import { tools } from 'competition-factory';
+const { getParticipantPoints } = tools.rankings;
 
 const { buckets, totalPoints } = getParticipantPoints({
   pointAwards: allAwards,
@@ -313,6 +315,8 @@ for (const bucket of buckets) {
 ## Quality Win Methods
 
 ### getQualityWinPoints
+
+Call `tools.rankings.getQualityWinPoints(params)` for quality-win bonuses.
 
 ```ts
 getQualityWinPoints(params: {
@@ -344,7 +348,7 @@ Generates dynamic ELO-style ratings from completed matchUp results. Processes sp
 
 ```js
 const {
-  modifiedScaleValues, // { [participantId]: newRating }
+  modifiedScaleValues, // { [participantId]: scaleItem } - the new scale item; its scaleValue is the new rating
   processedMatchUpIds, // matchUpIds that were processed
   ratingsPolicyNames, // the policyName of each ratings policy the run rated by
   outputScaleName, // the scaleName used for output

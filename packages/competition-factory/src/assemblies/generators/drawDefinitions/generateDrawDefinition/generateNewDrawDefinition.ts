@@ -1,6 +1,8 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
-import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
+import { generateDrawTopologyDraft } from '@Generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import type { AutomatedPositioningConflicts, PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
+import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { isSanctionLimitedStatus } from '@Query/drawDefinition/checkSanctionedEntryLimits';
+import type { StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { addDrawEntry } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
 import { getQualifiersCount } from '@Query/drawDefinition/getQualifiersCount';
@@ -18,21 +20,19 @@ import { ensureInt } from '@Tools/ensureInt';
 // constants and types
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { INSUFFICIENT_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
-import { MAIN, POSITION, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { EntryNotPlaced, ResultType } from '@Types/factoryTypes';
 import { DrawDefinition } from '@Types/tournamentTypes';
 
 export function generateNewDrawDefinition(params): ResultType & {
   entriesNotPlaced?: EntryNotPlaced[];
   drawDefinition?: DrawDefinition;
-  positioningReports?: any[];
+  positioningReports?: StagePositioningReport[];
   structureId?: string;
-  conflicts?: any[];
+  conflicts?: AutomatedPositioningConflicts;
+  positioningConflicts?: PositioningConflict[];
 } {
-  const drawTypeResult = generateDrawTypeAndModifyDrawDefinition({
-    ...params,
-    modifyOriginal: false,
-  });
+  const drawTypeResult = generateDrawTopologyDraft(params);
   if (drawTypeResult.error) return drawTypeResult;
   const drawDefinition = drawTypeResult.drawDefinition;
 
@@ -52,8 +52,8 @@ export function generateNewDrawDefinition(params): ResultType & {
     event,
   } = params;
 
-  const positioningReports: any[] = [];
-  let conflicts: any[] = [];
+  const positioningReports: StagePositioningReport[] = [];
+  let conflicts: AutomatedPositioningConflicts | undefined;
 
   // tournamentRecord and event resolve the sanctioning constraints addDrawEntry applies
   const addResult = addEntries({
@@ -95,17 +95,12 @@ export function generateNewDrawDefinition(params): ResultType & {
       qualifyingOnly,
       tieFormat: params.tieFormat,
     });
-    const { link } = generateQualifyingLink({
-      sourceStructureId: qualifyingStructure.structureId,
-      targetStructureId: mainStructureId,
-      qualifyingPositions: qualifiersCount,
-      sourceRoundNumber: 0,
-      linkType: POSITION,
-    });
+    const pending = pendingQualifyingLink(qualifyingStructure.structureId, mainStructureId, qualifiersCount);
+    if (pending.error) return pending;
     drawDefinition.structures ??= [];
     drawDefinition.structures.push(qualifyingStructure);
     drawDefinition.links ??= [];
-    drawDefinition.links.push(link);
+    drawDefinition.links.push(pending.link);
   }
 
   // direct entries and qualifiers must fit the MAIN draw; an overfull draw cannot be positioned
@@ -144,7 +139,8 @@ export function generateNewDrawDefinition(params): ResultType & {
     if (adHocResult?.error) return adHocResult;
   }
 
-  return { drawDefinition, positioningReports, conflicts, structureId, entriesNotPlaced };
+  const positioningConflicts = structureResult.positioningConflicts;
+  return { drawDefinition, positioningReports, conflicts, positioningConflicts, structureId, entriesNotPlaced };
 }
 
 function addEntries(params): ResultType & { entriesNotPlaced?: EntryNotPlaced[] } {

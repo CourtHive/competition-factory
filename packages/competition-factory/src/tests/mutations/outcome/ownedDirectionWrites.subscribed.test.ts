@@ -1,4 +1,6 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -26,11 +28,6 @@ import {
 import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -50,7 +47,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.subsc
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -58,8 +54,8 @@ afterEach(() => {
 describe('M1 notice contracts also compare with in-context subscribers under differential', () => {
   const noops = SCENARIOS.filter(([label]) => label.includes('asked for again'));
   it.each([...noops, ...NOTICE_RELAY_CARRIES])('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results.every((result: any) => result.success)).toEqual(true);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -68,8 +64,8 @@ describe('M1 notice contracts also compare with in-context subscribers under dif
 
 describe('S7 converged produced relays compare subscribed differential notices', () => {
   it.each(CONVERGED_RELAY_CAPTURES)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -78,8 +74,8 @@ describe('S7 converged produced relays compare subscribed differential notices',
 
 describe('S7 CURTIS standing BYE compares subscribed differential notices', () => {
   it.each(STANDING_BYE_CAPTURES)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
@@ -89,8 +85,8 @@ describe('S7 CURTIS standing BYE compares subscribed differential notices', () =
 
 describe('S7 FMLC FIRST_MATCHUP arrivals compare subscribed differential notices', () => {
   it.each(FIRST_MATCHUP_OWNED)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -99,8 +95,8 @@ describe('S7 FMLC FIRST_MATCHUP arrivals compare subscribed differential notices
 
 describe('S7 indirect compound clears compare subscribed differential notices', () => {
   it.each(INDIRECT_COMPOUND_CLEARS)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -117,13 +113,12 @@ describe('S7 the original indirect compound winner remains v1s', () => {
       ...captured![1],
       steps: [{ ...captured![1].steps[0], outcome: { matchUpStatus: WALKOVER, winningSide: 1 } }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.v1Writes).toEqual(2);
-    expect(v1.notices).toHaveLength(18);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const compared = play(mode, scenario);
-      expect(compared.v1Writes).toEqual(mode === OUTCOME_PIPELINE_V2 ? 0 : 2);
+    assertResultNotices(v1);
+    {
+      const compared = play(scenario);
+      expect(compared.v1Writes).toEqual(0);
       expect(compared.results).toEqual(v1.results);
       expect(compared.record).toEqual(v1.record);
       expect(compared.notices).toEqual(v1.notices);
@@ -133,8 +128,8 @@ describe('S7 the original indirect compound winner remains v1s', () => {
 
 describe('S7 terminal direct relays compare subscribed differential notices', () => {
   it.each([...TERMINAL_RELAY_CAPTURES, ...TERMINAL_TRUE_CLEARS])('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -143,12 +138,11 @@ describe('S7 terminal direct relays compare subscribed differential notices', ()
 
 describe('S7 terminal propagation winners remain v1s', () => {
   it.each(TERMINAL_TRUE_WINNERS)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.v1Writes).toEqual(1);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const compared = play(mode, scenario);
-      expect(compared.v1Writes).toEqual(mode === OUTCOME_PIPELINE_V2 ? 0 : 1);
+    {
+      const compared = play(scenario);
+      expect(compared.v1Writes).toEqual(0);
       expect(compared.results).toEqual(v1.results);
       expect(compared.record).toEqual(v1.record);
       expect(compared.notices).toEqual(v1.notices);
@@ -159,7 +153,7 @@ describe('S7 terminal propagation winners remain v1s', () => {
 describe('S7 occupied-final results compare subscribed differential notices', () => {
   it('the public setup has a real carrier beside the relay producer in a final', () => {
     const [, scenario] = OCCUPIED_FINAL_CLEARS[0];
-    play(OUTCOME_PIPELINE_V1, { ...scenario, steps: [] });
+    play({ ...scenario, steps: [] });
     const matchUps = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
     const at = (structureName: string, roundNumber: number, roundPosition: number) =>
       matchUps.find(
@@ -185,8 +179,8 @@ describe('S7 occupied-final results compare subscribed differential notices', ()
     ).toEqual([producer.matchUpId, carrierSource.matchUpId].sort());
   });
   it.each(OCCUPIED_FINAL_RELAY_CAPTURES)('%s', (_label, scenario) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    const v1 = play(scenario);
+    const compared = play(scenario);
     expect(compared.results).toEqual(v1.results);
     expect(compared.record).toEqual(v1.record);
     expect(compared.notices).toEqual(v1.notices);
@@ -209,14 +203,13 @@ describe('S7 occupied-final winner scope controls are recorded whole', () => {
       ...captured![1],
       steps: [{ ...captured![1].steps[0], outcome, params }],
     };
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThan(0);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const compared = play(mode, scenario);
+    {
+      const compared = play(scenario);
       // recorded whole (batch 3; the carried notes, which the planners refuse apart, since batch 5)
-      const recorded = mode === OUTCOME_PIPELINE_V2;
-      expect(compared.v1Writes).toEqual(recorded ? 0 : v1.v1Writes);
+
+      expect(compared.v1Writes).toEqual(0);
       expect(compared.results).toEqual(v1.results);
       expect(compared.record).toEqual(v1.record);
       expect(compared.notices).toEqual(v1.notices);
@@ -245,14 +238,13 @@ describe('S7 the nonterminal outer occupied correction remains v1s', () => {
     const random = Math.random;
     try {
       Math.random = createSeededRandom(2519021469);
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+      const v1 = play(scenario);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
-      expect(v1.v1Writes).toEqual(2);
-      expect(v1.notices).toHaveLength(12);
-      for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+      assertResultNotices(v1);
+      {
         Math.random = createSeededRandom(2519021469);
-        const compared = play(mode, scenario);
-        expect(compared.v1Writes).toEqual(mode === OUTCOME_PIPELINE_V2 ? 0 : 2);
+        const compared = play(scenario);
+        expect(compared.v1Writes).toEqual(0);
         expect(compared.results).toEqual(v1.results);
         expect(compared.record).toEqual(v1.record);
         expect(compared.notices).toEqual(v1.notices);

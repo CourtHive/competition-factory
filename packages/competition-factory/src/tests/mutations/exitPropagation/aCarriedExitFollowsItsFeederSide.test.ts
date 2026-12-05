@@ -1,3 +1,5 @@
+import { captureNotices } from '../notifications/noticeConformance/harness';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { reconcileProvenanceSides } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -482,10 +484,67 @@ it.each([
   const target = drawDefinition.structures
     .flatMap((structure: any) => structure.matchUps ?? [])
     .find((matchUp: any) => matchUp.matchUpId === targetId);
-  const entry = target.sideExitProvenance[1];
+  const [entry] = Object.values(target.sideExitProvenance ?? {});
+  expect(entry).toMatchObject({ sourceMatchUpId: expect.any(String), matchUpStatus: WALKOVER });
   target.sideExitProvenance = { 2: entry };
   Object.assign(target, result);
   const before = structuredClone(drawDefinition);
   reconcileProvenanceSides({ drawDefinition });
   expect(drawDefinition).toEqual(before);
+});
+
+it('reconciles an undecided imported positional receipt to the side reached by its historic feeder', () => {
+  const drawId = 'imported-side-key';
+  const drawDefinition = build(SCHEDULE, drawId);
+  const targetId = getDrawMatchUps(drawId).find((m) => coordinate(m) === TARGET).matchUpId;
+  const target = drawDefinition.structures
+    .flatMap((structure: any) => structure.matchUps ?? [])
+    .find((m: any) => m.matchUpId === targetId);
+  const [entry] = Object.values(target.sideExitProvenance ?? {});
+  expect(entry).toMatchObject({ sourceMatchUpId: expect.any(String), matchUpStatus: WALKOVER });
+  target.sideExitProvenance = { 2: entry };
+  reconcileProvenanceSides({ drawDefinition });
+  expect(target.sideExitProvenance).toEqual({ 1: entry });
+  const before = structuredClone(drawDefinition);
+  reconcileProvenanceSides({ drawDefinition });
+  expect(drawDefinition).toEqual(before);
+});
+
+it('announces the carried walkover while scoring, before its main-draw consequences', () => {
+  const drawId = 'notify-carried-walkover';
+  const trigger = FULL_SCHEDULE.findIndex(
+    (step) => coordinate(step) === 'Main|1|13' && step.outcome.matchUpStatus === DOUBLE_WALKOVER,
+  );
+  expect(trigger).toBeGreaterThan(0);
+  expect(
+    replay(CONFIG, FULL_SCHEDULE.slice(0, trigger), drawId, POLICY_OFF, undefined, { relational: false }).verdict,
+  ).toBe('clean');
+  const matches = getDrawMatchUps(drawId);
+  const target = matches.find((m) => coordinate(m) === 'Main|1|13');
+  const notices = captureNotices(() => {
+    const result = observeMutation({
+      drawId,
+      matchUpId: target.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: DOUBLE_WALKOVER },
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.thrown).toBeUndefined();
+  });
+  const rows = notices
+    .filter((n) => n.topic === MODIFY_MATCHUP)
+    .map(({ payload }) => [
+      coordinate(matches.find((m) => m.matchUpId === payload.matchUp.matchUpId)),
+      payload.matchUp.matchUpStatus,
+      payload.context,
+    ]);
+  expect(rows).toEqual([
+    ['Main|1|13', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Consolation|1|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Consolation|2|7', 'BYE', 'modifyMatchUpScore'],
+    ['Consolation|3|4', WALKOVER, 'modifyMatchUpScore'],
+    ['Main|2|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
+    ['Main|3|4', WALKOVER, 'modifyMatchUpScore'],
+    ['Main|4|2', 'TO_BE_PLAYED', 'assignMatchUpDrawPosition'],
+  ]);
 });

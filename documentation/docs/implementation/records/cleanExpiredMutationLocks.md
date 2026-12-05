@@ -6,7 +6,7 @@ title: cleanExpiredMutationLocks
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from `tournamentGovernor.query.cleanExpiredMutationLocks` at 8.0.0**. Its 7.x route still works. The name stays on `queryGovernor`, so the engine method stays too. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+The query aliases are **removed from `tournamentGovernor.query` and `queryGovernor` in 8.0.0**. Use `tournamentGovernor.mutate.cleanExpiredMutationLocks` for the write. The flat `tournamentGovernor.cleanExpiredMutationLocks` and the engine method of an engine assembled with `tournamentGovernor` remain available. A fresh engine that imports only `tournamentGovernor.query` or `queryGovernor` has no `cleanExpiredMutationLocks` method.
 
 :::
 
@@ -24,10 +24,10 @@ export function cleanExpiredMutationLocks(params: CleanExpiredArgs):;
 
 ## Availability and ownership
 
-- **Production governor declarations:** `tournamentGovernor` (the `query` placement only).
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `tournamentGovernor` (the `query` placement only) and `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported at `tournamentGovernor.mutate.cleanExpiredMutationLocks`.
 - **Implementation:** [`src/mutate/tournaments/mutationLocks/cleanExpiredMutationLocks.ts` — `cleanExpiredMutationLocks`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/mutate/tournaments/mutationLocks/cleanExpiredMutationLocks.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** use `tournamentGovernor.mutate.cleanExpiredMutationLocks` (or `tournamentGovernor.cleanExpiredMutationLocks`); the function writes, so only its `query` placement goes. The engine method is unchanged.
+- **Replacement workflow:** use `tournamentGovernor.mutate.cleanExpiredMutationLocks` (or `tournamentGovernor.cleanExpiredMutationLocks`); the function writes, so its `query` placements go. The engine method stays on any engine assembled with `tournamentGovernor`.
 
 ## Related documentation
 

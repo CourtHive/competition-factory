@@ -1,4 +1,6 @@
+import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
+import { defined } from '@Tests/helpers/defined';
 import { getDrawStructures } from '@Acquire/findStructure';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -28,7 +30,7 @@ it('correctly assigns BYE positions in consolation structure', () => {
   const { event: createdEvent } = result;
   const { eventId } = createdEvent;
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   tournamentEngine.addEventEntries({ eventId, participantIds });
 
   const { drawDefinition } = tournamentEngine.generateDrawDefinition({
@@ -44,7 +46,7 @@ it('correctly assigns BYE positions in consolation structure', () => {
     structures: [consolationStructure],
   } = getDrawStructures({ drawDefinition, stage: CONSOLATION });
 
-  const { roundMatchUps } = getRoundMatchUps(consolationStructure);
+  const { roundMatchUps } = getRoundMatchUps(requireItemStructure(consolationStructure));
   const round1ByeCount = roundMatchUps?.[1].map((matchUp) => matchUp.matchUpStatus === BYE).length;
   expect(round1ByeCount).toEqual(8);
   const round2ByeCount = roundMatchUps?.[2].map((matchUp) => matchUp.matchUpStatus === BYE).length;

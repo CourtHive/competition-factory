@@ -11,7 +11,7 @@ test('an item as stored, with no structureType, reads exactly as the property do
   const item: Structure = { structureId: 'item', matchUps, positionAssignments };
   expect(matchUpsOf(item)).toBe(item.matchUps);
   expect(positionAssignmentsOf(item)).toBe(item.positionAssignments);
-  expect(structuresOf(item)).toBe(item.structures);
+  expect(item).not.toHaveProperty('structures');
   expect(structuresOf(item)).toBeUndefined();
 });
 
@@ -19,7 +19,7 @@ test('a container reads its structures and nothing else, exactly as the property
   const group: Structure = { structureId: 'group', structureType: 'ITEM', matchUps };
   const container: Structure = { structureId: 'container', structureType: 'CONTAINER', structures: [group] };
   expect(structuresOf(container)).toBe(container.structures);
-  expect(matchUpsOf(container)).toBe(container.matchUps);
+  expect(container).not.toHaveProperty('matchUps');
   expect(matchUpsOf(container)).toBeUndefined();
   expect(positionAssignmentsOf(container)).toBeUndefined();
 });

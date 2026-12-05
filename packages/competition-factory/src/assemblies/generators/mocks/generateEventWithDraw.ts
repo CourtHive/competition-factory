@@ -1,11 +1,13 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
-import { attributeCatalogueNames, catalogueNameWarned, warnCatalogueName } from '@Tools/catalogueNameWarnings';
 import { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
+import { addDynamicRatings } from '@Mutate/participants/scaleItems/addDynamicRatings';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { completeDrawMatchUps } from '@Generators/simulation/completeDrawMatchUps';
-import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { getQualifyingEntryPlan } from '@Helpers/entries/getQualifyingEntryPlan';
+import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { resolveCompletionOptions } from './resolveCompletionOptions';
 import { addEventTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { applyOutcomes } from '@Mutate/simulation/applyOutcomes';
@@ -15,6 +17,7 @@ import { addExtension } from '@Mutate/extensions/addExtension';
 import { generateParticipants } from './generateParticipants';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
+import { withMockCollectionIds } from './mockCollectionIds';
 import { coercedGender } from '@Helpers/coercedGender';
 import { processTieFormat } from './processTieFormat';
 import { isGendered } from '@Validators/isGendered';
@@ -38,18 +41,21 @@ import {
 
 // constants and types
 import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import type { MockCompletionOptions, MockDrawProfile, MockParticipantsProfile } from '@Types/mocksTypes';
 import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { Participant, DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
 import { SINGLES, DOUBLES, HYBRID } from '@Constants/eventConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { ALTERNATE } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Participant } from '@Types/tournamentTypes';
 import { nameMocks } from './nameMocks';
 
 /** A TEAM draw's team size, and the individuals it needs, by gender (written into `gendersCount`). */
@@ -63,7 +69,6 @@ function teamParticipantsShape({
   drawProfileCopy: {
     teamGenders?: Record<string, number>;
     alternatesCount?: number;
-    tieFormatName?: string;
     tieFormat?: unknown;
   };
   gendersCount: Record<string, number>;
@@ -72,7 +77,6 @@ function teamParticipantsShape({
   drawSize: number;
 }) {
   let { teamSize, genders } = processTieFormat({
-    tieFormatName: drawProfileCopy.tieFormatName,
     tieFormat: drawProfileCopy.tieFormat,
     alternatesCount: drawProfileCopy.alternatesCount || 0,
     drawSize,
@@ -124,7 +128,7 @@ function generateEventParticipants({
   gender,
   random,
   uuids,
-}) {
+}): ResultType & { uniqueParticipantIds?: string[]; targetParticipants?: Participant[] } {
   let individualParticipantCount = drawParticipantsCount;
   const gendersCount = { [MALE]: 0, [FEMALE]: 0 };
   let teamSize, genders;
@@ -213,7 +217,7 @@ function generateEventParticipants({
       random,
     });
     if (teamResult.error) return teamResult;
-    targetParticipants = teamResult.teamParticipants;
+    targetParticipants = teamResult.teamParticipants!;
   }
 
   if (isHybrid) {
@@ -224,7 +228,7 @@ function generateEventParticipants({
       random,
     });
     if (hybridResult.error) return hybridResult;
-    targetParticipants = hybridResult.targetParticipants;
+    targetParticipants = hybridResult.targetParticipants!;
   }
 
   return { uniqueParticipantIds, targetParticipants };
@@ -239,7 +243,7 @@ function buildTeamParticipants({
   teamSize,
   unique,
   random,
-}) {
+}): ResultType & { teamParticipants?: Participant[] } {
   const maleIndividualParticipantIds = genders[MALE]
     ? unique
         .filter(({ participantType: pt, person }) => pt === INDIVIDUAL && person?.sex === MALE)
@@ -265,7 +269,7 @@ function buildTeamParticipants({
   let fIndex = 0,
     mIndex = 0,
     rIndex = 0;
-  const teamParticipants = generateRange(0, drawParticipantsCount).map((teamIndex) => {
+  const teamParticipants: Participant[] = generateRange(0, drawParticipantsCount).map((teamIndex) => {
     const fPIDs = femaleIndividualParticipantIds.slice(fIndex, fIndex + genders[FEMALE]);
     const mPIDs = maleIndividualParticipantIds.slice(mIndex, mIndex + genders[MALE]);
     const rIDs = remainingParticipantIds.slice(rIndex, rIndex + mixedCount);
@@ -316,7 +320,9 @@ function buildTeamParticipants({
   return { teamParticipants };
 }
 
-function buildHybridParticipants({ drawParticipantsCount, tournamentRecord, unique, random }) {
+type HybridResult = ResultType & { targetParticipants?: Participant[] };
+
+function buildHybridParticipants({ drawParticipantsCount, tournamentRecord, unique, random }): HybridResult {
   const individuals = unique.filter(({ participantType: pt }) => pt === INDIVIDUAL);
   const soloCount = drawParticipantsCount - Math.floor(drawParticipantsCount / 2);
   const pairMemberIndividuals = individuals.slice(soloCount);
@@ -512,7 +518,6 @@ function processIterativeAdHoc({
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
       eventType: drawProfile.drawMatic?.eventType ?? drawProfile.matchUpType,
-      updateParticipantRatings: !!scaleName,
       dynamicRatings: !!scaleName,
       generateMatchUps: true,
       tournamentRecord,
@@ -523,6 +528,15 @@ function processIterativeAdHoc({
       event,
     });
     if (drawMaticResult.error) return drawMaticResult;
+    for (const { ratingChanges } of drawMaticResult.roundResults ?? []) {
+      if (!ratingChanges) continue;
+      const applied = addDynamicRatings({
+        tournamentRecord,
+        modifiedScaleValues: ratingChanges,
+        removePriorValues: true,
+      });
+      if (applied.error) return applied;
+    }
 
     if (drawMaticResult.matchUps?.length) {
       const addResult = addAdHocMatchUpsRecorded({
@@ -661,19 +675,16 @@ function generateAndAttachDraw({
     ? { ...makeDeepCopy(drawProfile, false, true), roundsCount: 1, automated: drawProfile.automated ?? true }
     : makeDeepCopy(drawProfile, false, true);
 
-  // the profile's tieFormatName reaches generateDrawDefinition: a warning for it names the mocks profile
-  const result = attributeCatalogueNames('mocksProfile', () =>
-    generateDrawDefinition({
-      ...drawProfileForGeneration,
-      tournamentRecord,
-      seedingScaleName,
-      matchUpFormat,
-      eventId,
-      isMock,
-      random,
-      event,
-    }),
-  );
+  const result = generateDrawDefinition({
+    ...drawProfileForGeneration,
+    tournamentRecord,
+    seedingScaleName,
+    matchUpFormat,
+    eventId,
+    isMock,
+    random,
+    event,
+  });
 
   if (result.error) return result;
   if (!result.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
@@ -755,6 +766,7 @@ function generateAndAttachDraw({
       drawEntries: drawDefinition.entries,
       drawName: drawName || drawType,
       qualifyingPositions,
+      force: true, // a mock event's draws may share participants
       drawId,
       event,
       stage,
@@ -765,9 +777,43 @@ function generateAndAttachDraw({
   return { drawDefinition, drawId };
 }
 
-export function generateEventWithDraw(params) {
+/** Typed as succeeding, like `generateTournamentRecord`: a refusal still returns `{ error }` at runtime. */
+export type GenerateEventWithDrawResult = ResultType & {
+  targetParticipants: Participant[];
+  drawDefinition?: DrawDefinition;
+  uniqueParticipantIds: string[];
+  eventId: string;
+  drawId?: string;
+  event: Event;
+};
+
+export type GenerateEventWithDrawArgs = MockCompletionOptions & {
+  drawProfile: MockDrawProfile;
+  participantsProfile?: MockParticipantsProfile;
+  ratingsParameters?: Record<string, unknown>;
+  /** participants already placed by earlier profiles of the same call */
+  allUniqueParticipantIds?: string[];
+  useExistingParticipants?: boolean;
+  hydrateCollections?: boolean;
+  autoEntryPositions?: boolean;
+  tournamentRecord?: Tournament;
+  /** add the event to `tournamentRecord`, which it then requires */
+  addToRecord?: boolean;
+  random?: () => number;
+  /** the position of this profile among the call's drawProfiles */
+  drawIndex?: number;
+  startDate?: string;
+  uuids?: string[];
+  isMock?: boolean;
+  nonRandom?: number;
+  setState?: boolean;
+  /** generateTournamentRecord's queue of outcomes to apply after scheduling; internal */
+  deferredOutcomes?: (() => ResultType | undefined)[];
+};
+
+export function generateEventWithDraw(params: GenerateEventWithDrawArgs): GenerateEventWithDrawResult {
   const paramsCheck = checkRequiredParameters(params, [{ drawProfile: true, _ofType: OBJECT }]);
-  if (paramsCheck.error) return paramsCheck;
+  if (paramsCheck.error) return paramsCheck as GenerateEventWithDrawResult;
 
   const {
     allUniqueParticipantIds = [],
@@ -794,9 +840,16 @@ export function generateEventWithDraw(params) {
 
   const drawProfileCopy = makeDeepCopy(drawProfile, false, true);
 
+  // as a client's draw: a profile without a matchUpFormat takes the scoring policy's default, the profile's own policy
+  // before the tournament's, and only then the built-in standard
+  const profilePolicies = drawProfile.policyDefinitions as PolicyDefinitions | undefined;
+  const policyDefaultMatchUpFormat =
+    profilePolicies?.[POLICY_TYPE_SCORING]?.defaultMatchUpFormat ??
+    getAppliedPolicies({ tournamentRecord }).appliedPolicies?.[POLICY_TYPE_SCORING]?.defaultMatchUpFormat;
+
   const {
     excessParticipantAlternates = true,
-    matchUpFormat = FORMAT_STANDARD,
+    matchUpFormat = policyDefaultMatchUpFormat ?? FORMAT_STANDARD,
     drawType = SINGLE_ELIMINATION,
     tournamentAlternates = 0,
     alternatesCount = 0,
@@ -806,7 +859,6 @@ export function generateEventWithDraw(params) {
     eventExtensions,
     drawExtensions,
     completionGoal,
-    tieFormatName,
     buildTeams,
     seedsCount,
     timeItems,
@@ -821,6 +873,9 @@ export function generateEventWithDraw(params) {
 
   const eventId = drawProfileCopy.eventId || UUID(undefined, random);
   const eventType = drawProfile.eventType || drawProfile.matchUpType || SINGLES;
+  // a tieFormat, tieFormatName or tieFormatId on a profile that is not TEAM is refused before anything is generated
+  const tieFormatRefusal = nonTeamTieFormatRefusal(drawProfile, eventType);
+  if (tieFormatRefusal) return tieFormatRefusal as GenerateEventWithDrawResult;
   const isHybrid = eventType === HYBRID;
   const participantType = eventType === DOUBLES ? PAIR : INDIVIDUAL;
 
@@ -831,7 +886,6 @@ export function generateEventWithDraw(params) {
     eventType,
     category,
     gender,
-    tieFormatName,
     hydrateCollections,
     isMock,
   });
@@ -846,7 +900,7 @@ export function generateEventWithDraw(params) {
   // positions a qualifiersCount reserves are not filled by direct entries
   const directCapacity = drawSize && drawSize - (drawProfile.qualifiersCount ?? 0);
   const participantsCount =
-    (!drawProfile.participantsCount || drawProfile.participantsCount > directCapacity
+    (!drawProfile.participantsCount || drawProfile.participantsCount > (directCapacity as number) // a missing capacity compares false
       ? directCapacity
       : drawProfile.participantsCount) || 0;
 
@@ -864,10 +918,10 @@ export function generateEventWithDraw(params) {
 
   // in a client's order: the event is added (public addEvent, no bypass) before it has entries or a draw, and
   // everything after is written to the stored event. Without a record to add it to it is built off the record
-  const added = addToRecord ? addEventRecorded({ tournamentRecord, event: mockEvent }) : undefined;
-  if (added?.error) return added;
+  const added = addToRecord ? addEventRecorded({ tournamentRecord: tournamentRecord!, event: mockEvent }) : undefined;
+  if (added?.error) return added as GenerateEventWithDrawResult;
   const event = added
-    ? tournamentRecord.events.find((stored: { eventId: string }) => stored.eventId === eventId)
+    ? tournamentRecord!.events!.find((stored: { eventId: string }) => stored.eventId === eventId)
     : mockEvent;
 
   const uniqueParticipantIds: string[] = [];
@@ -878,6 +932,7 @@ export function generateEventWithDraw(params) {
   // `gender: ANY` is "no gender constraint" — see getParticipantsCount.ts.
   // `teamGenders` / `teamNames` are read only by buildTeamParticipants, so a TEAM draw that asks for either builds its
   // own teams: the tournament pool's teams are dealt in order, gender-blind and named `Team N`.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
   const shapesTeams = eventType === TEAM && Boolean(drawProfile.teamGenders || drawProfile.teamNames?.length);
   const needsUniqueParticipants =
     !useExistingParticipants &&
@@ -913,10 +968,10 @@ export function generateEventWithDraw(params) {
       random,
       uuids,
     });
-    if (genResult.error) return genResult;
+    if (genResult.error) return genResult as GenerateEventWithDrawResult;
 
-    genResult.uniqueParticipantIds.forEach((id) => uniqueParticipantIds.push(id));
-    targetParticipants = genResult.targetParticipants;
+    genResult.uniqueParticipantIds!.forEach((id) => uniqueParticipantIds.push(id));
+    targetParticipants = genResult.targetParticipants as Participant[]; // present on success
   }
 
   const { consideredParticipants, participantIds, isEventParticipantType, isEventGender } =
@@ -965,6 +1020,8 @@ export function generateEventWithDraw(params) {
     drawProfile.automated !== false &&
     (drawProfileCopy.roundsCount ?? 1) > 1;
 
+  // the draw takes the event's copy of a profile's tieFormat, whose mock collection ids its matchUps then carry
+  const drawProfileForDraw = isObject(drawProfile.tieFormat) ? { ...drawProfile, tieFormat } : drawProfile;
   const genResult = generateAndAttachDraw({
     deferredOutcomes: params.deferredOutcomes,
     matchUpStatusProfile,
@@ -977,7 +1034,7 @@ export function generateEventWithDraw(params) {
     iterativeAdHoc,
     completionGoal,
     matchUpFormat,
-    drawProfile,
+    drawProfile: drawProfileForDraw,
     drawType,
     category,
     generate,
@@ -994,7 +1051,7 @@ export function generateEventWithDraw(params) {
 
   return {
     ...SUCCESS,
-    event: definedAttributes(event),
+    event: definedAttributes(event as Event),
     drawDefinition: genResult.drawDefinition,
     uniqueParticipantIds,
     targetParticipants,
@@ -1057,11 +1114,10 @@ function resolveTieFormat({
   eventType,
   category,
   gender,
-  tieFormatName,
   hydrateCollections,
   isMock,
 }) {
-  if (isObject(drawProfile.tieFormat)) return drawProfile.tieFormat;
+  if (isObject(drawProfile.tieFormat)) return withMockCollectionIds(drawProfile.tieFormat, { eventId, isMock });
 
   if (drawProfile.tieFormatId) {
     const found = tournamentRecord?.events
@@ -1071,10 +1127,8 @@ function resolveTieFormat({
   }
 
   if (eventType === TEAM) {
-    if (!catalogueNameWarned.mocksProfile && tieFormatName) warnCatalogueName('mocksProfile', tieFormatName);
     return tieFormatDefaults({
       event: { eventId, category, gender },
-      namedFormat: tieFormatName,
       hydrateCollections,
       isMock,
     });

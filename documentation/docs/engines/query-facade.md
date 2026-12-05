@@ -4,13 +4,17 @@ title: Query Facade (engine.q)
 
 `engine.q.*` is a thin ergonomic layer over the factory's read methods. Every underlying query returns a result envelope like `{ events, error }` or `{ drawDefinition, error }`; the facade unwraps that envelope and returns the primary value directly. The original engine methods stay intact — `engine.q` is purely additive, opt-in per call site.
 
+Before, a manual unwrap at every site:
+
 ```ts
-// before — manual unwrap, every site
 const events = tournamentEngine.getEvents()?.events ?? [];
 const event = tournamentEngine.getEvent({ eventId })?.event;
 const drawDefinition = tournamentEngine.findDrawDefinition({ drawId })?.drawDefinition;
+```
 
-// after — engine.q
+After, with `engine.q`:
+
+```ts
 const events = tournamentEngine.q.events();
 const event = tournamentEngine.q.event({ eventId });
 const drawDefinition = tournamentEngine.q.drawDefinition({ drawId });
@@ -40,8 +44,8 @@ Each method accepts the same arguments as the underlying engine call (e.g. `engi
 The facade is exposed as `q: QueryFacade` on `FactoryEngineTyped`. Consumers opting into the typed engine surface get IDE autocomplete on the facade methods:
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { FactoryEngineTyped } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { FactoryEngineTyped } from 'competition-factory';
 
 const engine = tournamentEngine as FactoryEngineTyped;
 const events = engine.q.events(); // Event[]
@@ -51,7 +55,7 @@ const event = engine.q.event({ eventId }); // Event | undefined
 `QueryFacade` is also exported directly for consumers that want to type a slot or parameter:
 
 ```ts
-import type { QueryFacade } from 'tods-competition-factory';
+import type { QueryFacade } from 'competition-factory';
 
 function renderEventsList(q: QueryFacade) {
   return q.events().map((e) => renderEvent(e));

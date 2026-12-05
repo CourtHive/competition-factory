@@ -1,3 +1,4 @@
+import { holdsReasons } from './reasons';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -14,7 +15,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
 
 /**
- * THE UNWIND WALK (S6 tail): v1's removal of a propagated BYE (`removeDirectedBye` → `clearDrawPosition` →
+ * THE UNWIND WALK: v1's removal of a propagated BYE (`removeDirectedBye` → `clearDrawPosition` →
  * `drawPositionRemovals`, with `releaseUndecidedAdvancements`, `releaseAdvancedDrawPosition`'s vacated-BYE recursion and
  * `handleLoserMatchUpRemoval`'s loser cascade) run on a copy of the draw, as the BYE walk (`byeWalk`) runs v1's
  * placement. It covers the plain recursion: every matchUp it reaches holds no result, score, codes or provenance, a BYE
@@ -90,7 +91,7 @@ function clean(matchUp: SimMatchUp): boolean {
     (matchUp.matchUpStatus === TO_BE_PLAYED || matchUp.matchUpStatus === BYE) &&
     !stored.winningSide &&
     !checkScoreHasValue({ score: stored.score }) &&
-    !stored.matchUpStatusCodes?.length &&
+    !holdsReasons(stored) &&
     !Object.keys(stored.sideExitProvenance ?? {}).length &&
     !stored.sides?.some((side) => (side as { lineUp?: unknown[] } | undefined)?.lineUp?.length)
   );
@@ -281,7 +282,7 @@ function removeDrawPosition(sim: Sim, matchUps: SimMatchUp[], matchUp: SimMatchU
   if (!keeps && first && (matchUp.roundNumber ?? 0) > first) {
     matchUp.positions = matchUp.positions.filter((position) => position !== drawPosition);
     // a participant's position across a WINNER link out of this round (`releaseLinkedWinnerAdvancement`): v1's. A BYE's
-    // position names nobody to release there, and v1 returns without a write (S7: DOUBLE_ELIMINATION's Backdraw final)
+    // position names nobody to release there, and v1 returns without a write (DOUBLE_ELIMINATION's Backdraw final)
     if (
       sim.winnerLinkRounds.has(roundKey(structureId, matchUp.roundNumber)) &&
       sim.participants.has(seatKey(structureId, drawPosition))

@@ -133,16 +133,7 @@ test('adHoc matchUpActions can restrict adHoc round participants to diallow recu
   assignAction = validActions.find((action) => action.type === ASSIGN_PARTICIPANT);
   expect(assignAction.availableParticipantIds.includes(targetParticipantId)).toEqual(false);
 
-  // no longer possible to override: assignment refuses a participant already in the round, so the
-  // deprecated flag cannot bring one back into the options
-  validActions = tournamentEngine.positionActions({
-    restrictAdHocRoundParticipants: false,
-    ...matchUps[1],
-    sideNumber: 1,
-  }).validActions;
-  assignAction = validActions.find((action) => action.type === ASSIGN_PARTICIPANT);
-  expect(assignAction.availableParticipantIds.includes(targetParticipantId)).toEqual(false);
-
+  // assignment refuses a participant already in the round, so nothing can bring one back into the options
   assignResult = tournamentEngine[assignAction.method]({ ...assignAction.payload, participantId: targetParticipantId });
   expect(assignResult.error?.code).toEqual('ERR_EXISTING_ROUND_PARTICIPANT');
 
@@ -200,9 +191,13 @@ test('adHoc matchUpActions can restrict adHoc round participants to diallow recu
   });
   expect(scoringResult.success).toEqual(true);
 
+  // the list is the roster, in entry order: the scored participant's entry is found by participantId
   const drawDefinition = tournamentEngine.getEvent({ drawId }).drawDefinition;
+  const scoredParticipantId = modifiedMatchUp.sides.find(({ sideNumber }) => sideNumber === 2).participantId;
   const tally = firstClassOrExtension({
-    element: drawDefinition.structures[0].positionAssignments[0],
+    element: drawDefinition.structures[0].positionAssignments.find(
+      ({ participantId }) => participantId === scoredParticipantId,
+    ),
     attribute: 'tally',
     name: 'tally',
   });

@@ -96,7 +96,8 @@ export function buildConflictsView({
   const drawIds = unique(matchUps.map(({ drawId }) => drawId));
   // the graph's participant dependencies are never read here, so it is read from the stored draws (no hydration)
   const depsResult = getLeanMatchUpDependencies({ tournamentRecords, drawIds });
-  const matchUpDependencies = depsResult.matchUpDependencies;
+  // given its matchUps, getMatchUpDependencies does not refuse: the graph is present
+  const matchUpDependencies = depsResult.matchUpDependencies!;
   const reachability = getParticipantReachability({ matchUpDependencies, matchUps });
 
   // each tournament's timing resolver and zone, made once; a matchUp finds its tournament by id (else the first)

@@ -102,8 +102,17 @@ export function carriedExitStatus(entry?: SideExitProvenanceEntry): MatchUpStatu
  * When the question is narrower — "was it produced by THIS matchUp", which is what an undo has to
  * ask — use {@link exitCarriedFrom}, which additionally requires a carried exit to name that source.
  */
+/**
+ * A single exit a director RECORDED here before the opponent arrived names this
+ * matchUp as its own source. It is pending like a carried one, but it is the director's to change, not an origin's.
+ */
+export function isRecordedHere(matchUp?: MatchUp): boolean {
+  const entries = Object.values(matchUp?.sideExitProvenance ?? {}).filter(Boolean);
+  return !!entries.length && entries.every((entry) => entry.sourceMatchUpId === matchUp?.matchUpId);
+}
+
 export function isPropagatedExit({ matchUp }: { matchUp?: MatchUp }): boolean {
-  return getExitSides({ matchUp }).length > 0;
+  return Object.values(matchUp?.sideExitProvenance ?? {}).some((entry) => !!carriedExitStatus(entry));
 }
 
 /**
@@ -131,9 +140,12 @@ export function isPropagatedExit({ matchUp }: { matchUp?: MatchUp }): boolean {
  * entry what it is.
  */
 export function getExitSides({ matchUp }: { matchUp?: MatchUp }): number[] {
-  const provenance = getSideExitProvenance({ matchUp });
-  if (!provenance) return [];
-  return [1, 2].filter((sideNumber) => carriedExitStatus(provenance[sideNumber]) !== undefined);
+  return exitReceiptSides(getSideExitProvenance({ matchUp }));
+}
+
+/** The current sides holding a carried exit after the receiver has been resolved. */
+export function exitReceiptSides(provenance?: SideExitProvenance): number[] {
+  return provenance ? [1, 2].filter((side) => !!carriedExitStatus(provenance[side])) : [];
 }
 
 /**
@@ -165,5 +177,7 @@ export function exitCarriedFrom({
   if (!sourceMatchUpId) return false;
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
-  return getExitSides({ matchUp }).some((sideNumber) => provenance[sideNumber]?.sourceMatchUpId === sourceMatchUpId);
+  return Object.values(provenance).some(
+    (entry) => entry?.sourceMatchUpId === sourceMatchUpId && !!carriedExitStatus(entry),
+  );
 }

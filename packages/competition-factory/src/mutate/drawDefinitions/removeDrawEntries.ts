@@ -2,11 +2,14 @@ import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedPart
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { refreshEntryPositions } from '@Mutate/entries/refreshEntryPositions';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { writeAdHocRosters } from '@Mutate/structures/adHocRoster';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { overlap } from '@Tools/arrays';
 
 // constants
+import type { DrawDefinition, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   MISSING_EVENT,
@@ -15,6 +18,16 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
 } from '@Constants/errorConditionConstants';
 
+type RemoveDrawEntriesArgs = {
+  autoEntryPositions?: boolean;
+  tournamentRecord: Tournament;
+  participantIds: string[];
+  drawDefinition: DrawDefinition;
+  disableNotice?: boolean;
+  drawId: string;
+  stages?: StageTypeUnion[];
+  event: Event;
+};
 export function removeDrawEntries({
   autoEntryPositions = true,
   tournamentRecord,
@@ -24,7 +37,7 @@ export function removeDrawEntries({
   drawId,
   stages,
   event,
-}) {
+}: RemoveDrawEntriesArgs) {
   if (!event) return { error: MISSING_EVENT };
   if (!drawId) return { error: MISSING_DRAW_ID };
   if (!participantIds?.length) return { error: MISSING_PARTICIPANT_IDS };
@@ -74,6 +87,14 @@ export function removeDrawEntries({
         eventId: event?.eventId,
       });
     }
+    // a participant no longer entered leaves the draw's ad hoc rosters (`writeAdHocRoster`)
+    const { changed } = writeAdHocRosters({
+      tournamentRecord,
+      drawDefinition,
+      event,
+      removeParticipantIds: participantIds,
+    });
+    if (!disableNotice && changed) modifyDrawNotice({ drawDefinition });
   }
 
   return { ...SUCCESS };

@@ -6,7 +6,7 @@ Version 5.0.0 of the Competition Factory ships **two breaking changes** and a de
 
 For upgrade mechanics (typed-engine opt-out, mode-agnostic readers, the promoted-attribute tables) see the [4.x to 5.0.0 migration guide](./migration-5.0.0).
 
-For the full per-commit changelog see [CHANGELOG.md](https://github.com/CourtHive/competition-factory/blob/master/CHANGELOG.md).
+For the full per-commit changelog see [CHANGELOG.md](https://github.com/CourtHive/competition-factory/blob/master/packages/competition-factory/CHANGELOG.md).
 
 ## The headline changes
 
@@ -24,7 +24,7 @@ Consumers who never read the legacy envelope directly see nothing change at runt
 
 Both singleton exports are now `FactoryEngineTyped` — closed-shape, autocomplete-rich, ~89% of the method surface carrying real param + return types lifted from the source declarations via `MethodSignatures`. Typoed method names are caught at compile time. The developer-JOY facades below (`engine.q.*`, `engine.dryRun`, `engine.explain`, `engine.inspect`, `engine.on/once/off/waitFor`, `engine.build.*`) all surface automatically with precise generics.
 
-Consumers that can't take the typed lift yet can import `tournamentEngineUntyped` / `competitionEngineUntyped` for the legacy open shape — same runtime singleton, different static type.
+Consumers that can't take the typed lift yet can import `tournamentEngineUntyped` / `competitionEngineUntyped` for the legacy open shape — same runtime singleton, different static type. (8.0.0 removes both; see the [8.0.0 migration guide](./migration-8.0.0.md#removed-options-constants-and-fields).)
 
 → Full details: [Typed Engine Surface](./engines/typed-engine.md).
 
@@ -55,7 +55,7 @@ The loud counterpart. `unwrap(result)` lifts the legacy POJO envelope into a thr
 
 ```ts
 const { events } = unwrap(engine.getEvents()); // throws on error
-const { events = [] } = unwrapOr(engine.getEvents(), { events: [] });
+const { events: orEmpty = [] } = unwrapOr(engine.getEvents(), { events: [] });
 ```
 
 → [Unwrap](./engines/unwrap.md).
@@ -65,7 +65,7 @@ const { events = [] } = unwrapOr(engine.getEvents(), { events: [] });
 Preview what a mutation _would_ do without committing. `dryRun(directives)` returns the per-method results plus an RFC 6902 patch of "what would change" plus the topics that would have fired. `explain(method, params)` projects that down to `{ wouldSucceed, reason, willEmitTopics, touchesPaths }` for UI tooltips and per-button-state gates:
 
 ```ts
-const { wouldSucceed, touchesPaths } = engine.explain('deleteDrawDefinition', { drawId });
+const { wouldSucceed, touchesPaths } = engine.explain('deleteDrawDefinitions', { drawIds: [drawId] }); // or SCORES_PRESENT
 const tooltip = wouldSucceed ? `Will change ${touchesPaths.length} fields` : `Cannot: …`;
 ```
 
@@ -87,9 +87,11 @@ One typed call returns "what's loaded right now": factory version, write-mode fl
 
 First-class subscription surface on the engine. Topics are typed; payloads infer from the topic name. `once` and `off` are the obvious complements; `waitFor` returns a Promise that resolves with the next matching emission, handy for sequential test scaffolding and "wait for the addMatchUps that resulted from my generateDrawDefinition" flows:
 
+<!-- docs-fences:partial — waitFor settles on a later call, which the excerpt leaves out -->
+
 ```ts
 const off = engine.on('addMatchUps', (e) => updateUi(e.matchUps));
-await engine.waitFor('modifyMatchUp', (e) => e.matchUpId === id);
+await engine.waitFor('modifyMatchUp', (e) => e.matchUp.matchUpId === id);
 ```
 
 → [Subscriptions](./engines/subscriptions.md).
@@ -114,8 +116,10 @@ const { eventId, drawIds } = engine.build
 The legacy `{ message, code, info? }` POJO envelope gets a real Error subclass with `cause`, `methodName`, `path`, structured `context`, and lazily-resolved actionable `suggestions`. Thirteen subclasses cover the highest-fan-in codes — match by `instanceof` rather than re-parsing the code string. `toJSON()` still emits the legacy shape so existing consumers keep working:
 
 ```ts
+declare function showToast(message: string, options?: object): void; // your application's own
+
 try {
-  const { event } = unwrap(engine.getEvent({ eventId: 'missing' }));
+  const { event } = unwrap(engine.getEvent({ eventId: 'missing' })); // throws: NOT_FOUND_EVENT
 } catch (e) {
   if (e instanceof EventNotFoundError) {
     showToast(e.message, { suggestions: e.suggestions });
@@ -131,7 +135,7 @@ Kills the nested-spread hell that shows up wherever a consumer needs to express 
 
 ```ts
 policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_USTA_DEFAULT)
+  .extend(POLICY_SEEDING_DEFAULT)
   .set('policyName', 'CTS SEEDING')
   .set('seedingProfile.positioning', CLUSTER)
   .register({ name: 'CTS_DEFAULT' });

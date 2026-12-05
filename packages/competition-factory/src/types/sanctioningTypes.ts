@@ -256,7 +256,7 @@ export interface TournamentProposal {
 
   // Financial
   totalPrizeMoney?: PrizeMoney[];
-  entryFees?: EntryFee[];
+  entryFees?: RegistrationEntryFee[];
   /**
    * The levy the authority charges to sanction the competition.
    *
@@ -363,16 +363,6 @@ export interface Coordinates {
   longitude: number;
 }
 
-/**
- * @deprecated Use {@link RegistrationEntryFee}, which this now aliases; removed in 8.0.0.
- *
- * `EntryFee` was a byte-identical duplicate of `RegistrationEntryFee` — same five fields, same
- * meaning, two declarations. Retained as an alias rather than deleted because it is a PUBLIC export
- * of this package: removing it would fail `verify:surface` and would not be a minor release.
- * Remove in the next major if still unused.
- */
-export type EntryFee = RegistrationEntryFee;
-
 export interface OfficialProposal {
   /** Matched exactly against `PersonnelRole.roleName`. */
   role: PersonnelRoleCode;
@@ -436,9 +426,12 @@ export interface Amendment {
 }
 
 export interface ProposalChange {
+  /** the dotted path of the changed field in the sanctioning record */
   field: string;
-  previousValue: any;
-  proposedValue: any;
+  /** the field's value before the proposal, whatever its type at that path */
+  previousValue: unknown;
+  /** the value the proposal assigns at that path */
+  proposedValue: unknown;
   changeType: 'MODIFIED' | 'ADDED' | 'REMOVED';
 }
 
@@ -465,7 +458,8 @@ export const ComplianceItemTypeEnum = {
   CUSTOM: 'CUSTOM',
 } as const;
 
-export type ComplianceItemType = (typeof ComplianceItemTypeEnum)[keyof typeof ComplianceItemTypeEnum];
+/** A compliance item's type: one the enum names, or a sanctioning body's own. */
+export type ComplianceItemType = (typeof ComplianceItemTypeEnum)[keyof typeof ComplianceItemTypeEnum] | (string & {});
 
 export interface ComplianceItem {
   itemId: string;
@@ -476,7 +470,8 @@ export interface ComplianceItem {
   deadline?: string;
   submittedAt?: string;
   verifiedAt?: string;
-  value?: any;
+  /** what `submitComplianceItem` was given: its shape is the sanctioning body's own */
+  value?: unknown;
   extensions?: Extension[];
 }
 
@@ -675,7 +670,7 @@ export type SanctioningRecords = {
 
 export type SanctioningDirective = {
   pipe?: { [key: string]: boolean };
-  params?: { [key: string]: any };
+  params?: Record<string, unknown>;
   method: string;
 };
 

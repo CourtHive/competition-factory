@@ -12,10 +12,15 @@ import { getTournamentId } from '@Global/state/globalState';
 import { withContextExclusion } from './contextExclusion';
 import { isConvertableInteger } from '@Tools/math';
 import { extractDate } from '@Tools/dateTime';
+import { competitionNow } from '@Tools/clock';
 
 // constants and types
 import { ContextProfile, MatchUpFilters, PolicyDefinitions, TournamentRecords } from '@Types/factoryTypes';
-import type { CompetitionScheduleMatchUpsResult, CourtData } from '@Types/viewTypes';
+import type {
+  CompetitionScheduleMatchUpsResult,
+  CourtData,
+  TournamentPublishState as PublishState,
+} from '@Types/viewTypes';
 import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { BYE, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
@@ -75,7 +80,7 @@ function competitionScheduleMatchUpsUnredacted(
   // PUBLISH.STATUS is attached at the tournament level by `publishOrderOfPlay`
   const tournamentId = activeTournamentId ?? getTournamentId() ?? Object.keys(tournamentRecords)[0];
   const tournamentPublishStatus = usePublishState
-    ? getTournamentPublishStatus({ tournamentRecord: tournamentRecords[tournamentId], status })
+    ? (getTournamentPublishStatus({ tournamentRecord: tournamentRecords[tournamentId], status }) as PublishState)
     : undefined;
 
   const allCompletedMatchUps = alwaysReturnCompleted
@@ -90,7 +95,7 @@ function competitionScheduleMatchUpsUnredacted(
     : [];
 
   // if { usePublishState: true } return only completed matchUps unless orderOfPLay is published
-  if (usePublishState && !isVisiblyPublished(tournamentPublishStatus?.orderOfPlay)) {
+  if (usePublishState && !isVisiblyPublished(tournamentPublishStatus?.orderOfPlay, competitionNow())) {
     return {
       completedMatchUps: allCompletedMatchUps,
       dateMatchUps: [],
@@ -255,7 +260,7 @@ function getEmbargoedDates(publishedOrderOfPlay): Set<string> | undefined {
   const dateEmbargoes = publishedOrderOfPlay?.dateEmbargoes;
   if (!dateEmbargoes) return undefined;
   const dates = Object.entries(dateEmbargoes)
-    .filter(([, embargo]) => isEmbargoed({ embargo: embargo as string }))
+    .filter(([, embargo]) => isEmbargoed({ embargo: embargo as string }, competitionNow()))
     .map(([date]) => date);
   return new Set(dates);
 }
@@ -333,7 +338,7 @@ function applyCompletedExclusion(params, alwaysReturnCompleted) {
 
 function filterByPublishState(matchUp, detailsMap) {
   const { drawId, structureId, stage } = matchUp;
-  if (!isVisiblyPublished(detailsMap?.[drawId]?.publishingDetail)) return false;
+  if (!isVisiblyPublished(detailsMap?.[drawId]?.publishingDetail, competitionNow())) return false;
   return isStructureVisible({ drawDetail: detailsMap[drawId], structureId, stage });
 }
 
@@ -354,7 +359,7 @@ function filterByRoundVisibility(matchUp, detailsMap) {
 
     if (!roundDetail.published) return false;
 
-    if (isEmbargoed(roundDetail)) {
+    if (isEmbargoed(roundDetail, competitionNow())) {
       matchUp.schedule = undefined;
       return true;
     }

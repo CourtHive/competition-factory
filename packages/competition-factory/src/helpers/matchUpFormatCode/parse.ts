@@ -3,6 +3,7 @@ import { parseOvertimeFormat, type OvertimeFormat } from './overtimeFormat';
 import { parseCombinedPointFormat } from './combinedPointFormat';
 import { isConvertableInteger } from '@Tools/numeric';
 import { isString } from '@Tools/objects';
+import { hasNumberedSetSection, supportsNumberedSets, supportsNumberedSegment } from './numberedSets';
 import { stringify } from './stringify';
 
 // constants
@@ -26,7 +27,7 @@ type TiebreakFormat = {
 export type SetFormat = {
   tiebreakFormat?: TiebreakFormat;
   tiebreakSet?: TiebreakFormat;
-  tiebreakAt?: string | number;
+  tiebreakAt?: number;
   noTiebreak?: boolean;
   modifier?: string;
   minutes?: number;
@@ -38,10 +39,10 @@ export type SetFormat = {
   outs?: number;
   /** a shootout of this many rounds, entered as a tally: only ever the final set (`-F:SO5`) */
   shootout?: number;
-  combinedPointTotal?: number;
-  tieResolution?: RotatingPartnerScoreContract['tieResolution'];
-  winningMargin?: number;
-};
+} & (
+  | RotatingPartnerScoreContract
+  | { combinedPointTotal?: undefined; tieResolution?: undefined; winningMargin?: undefined }
+);
 
 type SetFormatResult = SetFormat | undefined | false;
 
@@ -60,11 +61,12 @@ export type ParsedFormat = {
   matchRoot?: string; // only included when NOT 'SET' (backward compat)
   aggregate?: boolean; // only included when true (match-level A mod)
   matchMods?: string[]; // raw unknown modifiers for forward compat
-  finalSetFormat?: any;
+  numberedSetFormats?: Record<number, SetFormat>;
+  finalSetFormat?: SetFormat;
   overtimeFormat?: OvertimeFormat;
   simplified?: boolean;
   exactly?: number;
-  setFormat?: any;
+  setFormat?: SetFormat;
   bestOf?: number;
   gameFormat?: GameFormat; // for -G: section
   matchUpConstraint?: { timed?: boolean; minutes?: number }; // for -M: section
@@ -99,7 +101,9 @@ export type ParsedFormat = {
  */
 const wellFormed = new Map<string, boolean>();
 
+export function parse(matchUpFormatCode: string): (ParsedFormat & { setFormat: SetFormat }) | undefined;
 export function parse(matchUpFormatCode: string): ParsedFormat | undefined {
+  if (hasNumberedSetSection(matchUpFormatCode)) return parseNumberedMatch(matchUpFormatCode);
   const parsed = canonicalObject(parseLenient(matchUpFormatCode));
   if (!parsed) return undefined;
   let isWellFormed = wellFormed.get(matchUpFormatCode);
@@ -108,6 +112,48 @@ export function parse(matchUpFormatCode: string): ParsedFormat | undefined {
     wellFormed.set(matchUpFormatCode, isWellFormed);
   }
   return isWellFormed ? parsed : undefined;
+}
+
+/** Parse the contiguous ordinal sections with the same strict segment codec as ordinary sets.
+ * Validate their positions before removing redundant overrides or folding the last ordinal into -F.
+ */
+function parseNumberedMatch(code: string): ParsedFormat | undefined {
+  const [head, ordinary, ...sections] = code.split('-');
+  if (!/^SET[1-9]\d*$/.test(head) || !ordinary?.startsWith('S:')) return undefined;
+  const n = Number(head.slice(3));
+  const overrides: Record<number, SetFormat> = {};
+  let previous = 1;
+  let index = 0;
+  for (; index < sections.length; index++) {
+    const ordinal = /^S([1-9]\d*):(.+)$/.exec(sections[index]);
+    if (!ordinal) break;
+    const number = Number(ordinal[1]);
+    if (number <= previous || number > n) return undefined;
+    const segment = parse('SET1-S:' + ordinal[2])?.setFormat;
+    if (!segment || !supportsNumberedSegment(segment)) return undefined;
+    overrides[number] = segment;
+    previous = number;
+  }
+  const tail = sections.slice(index);
+  if (!index || tail.some((section) => /^S\d/.test(section))) return undefined;
+  const parsed = parse([head, ordinary, ...tail].join('-'));
+  if (!parsed || !supportsNumberedSets(parsed) || !supportsNumberedSegment(parsed.setFormat)) return undefined;
+  if (parsed.finalSetFormat && !supportsNumberedSegment(parsed.finalSetFormat)) return undefined;
+  const last = overrides[n];
+  if (last) {
+    // parse may already have omitted an explicit -F identical to the default.
+    if (
+      tail.some((section) => section.startsWith('F:')) &&
+      !sameSegment(last, parsed.finalSetFormat ?? parsed.setFormat)
+    )
+      return undefined;
+    if (!sameSegment(last, parsed.setFormat)) parsed.finalSetFormat = last;
+    delete overrides[n];
+  }
+  for (const [key, segment] of Object.entries(overrides))
+    if (sameSegment(segment, parsed.setFormat)) delete overrides[Number(key)];
+  if (Object.keys(overrides).length) parsed.numberedSetFormats = overrides;
+  return parsed;
 }
 
 /** The parsed object without what an equivalent spelling adds: a final set like the set, a timed `G`, a default game. */
@@ -121,7 +167,7 @@ function canonicalObject(parsed?: ParsedFormat): ParsedFormat | undefined {
   return parsed;
 }
 
-function sameSegment(a: object, b: object): boolean {
+function sameSegment(a: object, b: object | undefined): boolean {
   const sorted = (value: unknown): unknown =>
     value && typeof value === 'object'
       ? Object.fromEntries(
@@ -398,7 +444,7 @@ function buildParsedFormat({
   if (!validSetsFormat || !validFinalSet) return undefined;
 
   // Built without `definedAttributes`, which reads the engine's deep-copy setting from global state: a format is
-  // parsed by score entry with no engine at all (`tods-competition-factory/score-entry-state`). The two agree: a
+  // parsed by score entry with no engine at all (`competition-factory/score-entry-state`). The two agree: a
   // parsed setFormat holds no `undefined`, `null` or `''` at any depth, so the deep and shallow forms of
   // `definedAttributes` both returned exactly these keys, in this order (measured 2026-11-19 over every format code in
   // the factory's source and docs, 377 that parse).
@@ -483,7 +529,7 @@ function buildSetFormatResult(
   setTo: number,
   NoAD: boolean,
   tiebreakFormat: TiebreakFormat | undefined,
-  tiebreakAt: string | number | undefined,
+  tiebreakAt: number | undefined,
   winBy: number | undefined,
 ): SetFormat {
   const result: SetFormat = { setTo };
@@ -501,6 +547,8 @@ function buildSetFormatResult(
   return result;
 }
 
+function parseTiebreakAt(setFormatString: string, expectNumber?: true): number | false | undefined;
+function parseTiebreakAt(setFormatString: string, expectNumber: false): string | false | undefined;
 function parseTiebreakAt(setFormatString: string, expectNumber: boolean = true) {
   const tiebreakAtValue = setFormatString?.indexOf('@') > 0 && setFormatString.split('@');
   if (tiebreakAtValue) {

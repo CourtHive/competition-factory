@@ -133,7 +133,7 @@ test.each(scenarios)('FEED_IN_CHAMPIONSHIP to RSF has proper sourceDrawPositionR
     );
     if (rsr.length) {
       roundSourceRanges[finishingRound] = rsr;
-      const reduction = rsr.map((range) => accumulate(range.split('-').map(Number)));
+      const reduction = rsr.map((range) => accumulate(defined(range).split('-').map(Number)));
       const direction = reduction[0] < reduction[reduction.length - 1] ? 'ascending' : 'descending';
       directions.push(direction);
     }
@@ -161,8 +161,10 @@ test.each(scenarios)(
       setState: true,
     });
 
-    const drawDefinition = tournamentEngine.getEvent({ drawId }).drawDefinition;
-    const mainStructure = drawDefinition.structures.find((structure) => structure.stage === MAIN);
+    const drawDefinition = defined(tournamentEngine.getEvent({ drawId }).drawDefinition, 'drawDefinition');
+    const mainStructure = defined(drawDefinition.structures, 'structures').find(
+      (structure) => structure.stage === MAIN,
+    );
     const matchUps = defined(tournamentEngine.allTournamentMatchUps().matchUps, 'matchUps');
     const consolationMatchUps = matchUps.filter((matchUp) => matchUp.stage === CONSOLATION);
     const positionAssignments = defined(

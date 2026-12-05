@@ -1,6 +1,6 @@
 import { deleteNotices, getDevContext, getInvokeObserver, getMethods } from '@Global/state/globalState';
 import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
-import { ownMethod } from '@Tools/ownMethod';
+import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
 import { caughtErrorResult, executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
 import { cannotPartlyCommit, captureRollback } from '@Assemblies/engines/parts/rollbackSnapshot';
 import { restoreOperation } from '@Assemblies/engines/parts/operationState';
@@ -50,7 +50,8 @@ export async function asyncEngineInvoke(engine: { [key: string]: any }, args: an
   const unthreadedSource = seedCall(params);
 
   // a destructured passedMethod also reads inherited names (args.constructor is Object), so only an own one counts
-  const method = ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownMethod(getMethods(), methodName);
+  const method =
+    ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownRegisteredMethod(getMethods(), methodName);
   if (!method) return logMethodNotFound({ methodName, params });
 
   // one instant for the whole call, captured before anything is written; see tools/clock.ts

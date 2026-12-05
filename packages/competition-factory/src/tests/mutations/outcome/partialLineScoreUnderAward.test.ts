@@ -1,10 +1,10 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import format from '@Fixtures/scoring/tieFormats/INTENNSE_2026.json';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { tieFormats } from '@courthive/competition-catalogue';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
 
-afterEach(() => setOutcomePipeline('v1'));
+const format = tieFormats.INTENNSE_2026;
 
 it.each([
   { award: true, explicitStatus: false },
@@ -13,7 +13,7 @@ it.each([
 ])('keeps a partial BOLT score (award $award, explicit status $explicitStatus)', ({ award, explicitStatus }) => {
   const drawId = 'playoff';
   const matches = () => engine.getTournament().tournamentRecord!.events![0].drawDefinitions![0].structures[0].matchUps!;
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 },
     drawProfiles: [
@@ -28,7 +28,7 @@ it.each([
     nonRandom: 2027,
     setState: true,
   });
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const [semi] = matches();
   const line = semi.tieMatchUps!.find((m) => m.matchUpType === 'SINGLES')!;
   if (award) {
@@ -43,9 +43,9 @@ it.each([
   const entry = structuredClone(engine.getTournament().tournamentRecord!);
   const set = { setNumber: 1, side1Score: 7, side2Score: 6 };
   const outcome = { score: { sets: [set] }, ...(explicitStatus ? { matchUpStatus: 'IN_PROGRESS' as const } : {}) };
-  for (const mode of ['v1', 'v2', 'differential'] as const) {
+  {
     expect(engine.setState(structuredClone(entry)).success).toBe(true);
-    setOutcomePipeline(mode);
+
     expect(
       engine.setMatchUpStatus({ drawId, matchUpId: line.matchUpId, outcome: structuredClone(outcome) }).success,
     ).toBe(true);

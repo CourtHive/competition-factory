@@ -1,3 +1,8 @@
+import {
+  governingSetFormat,
+  hasNumberedSetSection,
+  INVALID_NUMBERED_FORMAT,
+} from '@Helpers/matchUpFormatCode/numberedSets';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 /**
@@ -16,6 +21,7 @@ import { isMatchUpStatus } from '@Constants/isMatchUpStatus';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { setPlayedAfterDecision } from './setCount';
 import {
+  timedSetWinningSide,
   tiebreakSetGames,
   isTiebreakGamesScore,
   tiebreakSetCeiling,
@@ -274,8 +280,8 @@ function validateTiebreakWinner(
 function validateTiebreakSet(
   winnerScore: number,
   loserScore: number,
-  setTo: number,
-  tiebreakAt: number,
+  setTo: number | undefined,
+  tiebreakAt: number | undefined,
   side1TiebreakScore: number,
   side2TiebreakScore: number,
   tiebreakFormat: any,
@@ -314,12 +320,12 @@ function validateTiebreakSet(
 function validateIncompleteSet(
   winnerScore: number,
   loserScore: number,
-  setFormat: { setTo: number | undefined; tiebreakAt?: number; NoAD?: boolean; winBy?: number },
+  setFormat: { setTo: number | undefined; tiebreakAt?: number; winBy?: number },
 ): { isValid: boolean; error?: string } {
-  const { NoAD, setTo, tiebreakAt, winBy } = setFormat;
+  const { setTo, tiebreakAt, winBy } = setFormat;
   if (!setTo) return { isValid: true };
 
-  const ceiling = getMaxSetScore({ NoAD, setTo, tiebreakAt, winBy }) ?? setTo + 10;
+  const ceiling = getMaxSetScore({ setTo, tiebreakAt, winBy }) ?? setTo + 10;
 
   if (winnerScore > ceiling || loserScore > ceiling) {
     return {
@@ -332,7 +338,7 @@ function validateIncompleteSet(
 
 function validateRegularSet(
   scores: { side1: number; side2: number; winner: number; loser: number; diff: number },
-  setFormat: { setTo: number | undefined; tiebreakAt: number | undefined; NoAD?: boolean; winBy?: number },
+  setFormat: { setTo: number | undefined; tiebreakAt: number | undefined; winBy?: number },
   allowIncomplete: boolean | undefined,
 ): { isValid: boolean; error?: string } {
   const { side1: side1Score, side2: side2Score, winner: winnerScore, loser: loserScore, diff: scoreDiff } = scores;
@@ -353,7 +359,7 @@ function validateRegularSet(
   return { isValid: true };
 }
 
-/** A timed set: a completed one needs a score, and a tied points-based one its tiebreak. */
+/** A completed timed set needs a result under its declared rule for a tie at time. */
 function validateTimedSet(
   set: SetType,
   setFormat: any,
@@ -366,19 +372,20 @@ function validateTimedSet(
     const side1Score = set.side1Score ?? 0;
     const side2Score = set.side2Score ?? 0;
 
-    // At least one side should have a score for completed timed set, but for a period of an aggregate, which
-    // counts toward a total and may finish 0-0 (a goalless half, a scoreless overtime period). A 0-0 period
-    // never has a winner: one that names one is refused (and so is a decider's tiebreak in a bolt's place)
-    if (side1Score === 0 && side2Score === 0 && (!aggregate || set.winningSide)) {
-      return { isValid: false, error: 'Timed set requires at least one side to have scored' };
-    }
-
-    // For points-based (not aggregate), tied scores need tiebreak if format specifies
-    if (setFormat.based === 'P' && side1Score === side2Score && side1Score > 0 && setFormat.tiebreakFormat) {
-      const hasTiebreak = set.side1TiebreakScore !== undefined || set.side2TiebreakScore !== undefined;
-      if (!hasTiebreak) {
-        return { isValid: false, error: 'Tied timed set requires tiebreak' };
+    if (setFormat.tiebreakFormat) {
+      const winner = timedSetWinningSide(set, setFormat.tiebreakFormat);
+      if (!winner) {
+        const missing = set.side1TiebreakScore === undefined && set.side2TiebreakScore === undefined;
+        return {
+          isValid: false,
+          error: missing ? 'Tied timed set requires tiebreak' : 'Timed tiebreak points do not decide the reported set',
+        };
       }
+      if (set.winningSide && winner !== set.winningSide)
+        return { isValid: false, error: 'Timed tiebreak contradicts the set winner' };
+    } else if (side1Score === 0 && side2Score === 0 && (!aggregate || set.winningSide)) {
+      // Aggregate periods may end scoreless with no winner.
+      return { isValid: false, error: 'Timed set requires at least one side to have scored' };
     }
     // For aggregate (match-level A), tied individual sets are fine - winner determined by total aggregate
   }
@@ -405,11 +412,32 @@ function unreadableFormat(matchUpFormat: unknown): boolean {
   return matchUpFormat !== undefined && matchUpFormat !== null && typeof matchUpFormat !== 'string';
 }
 
+function unparsedScoreFormat(code: string) {
+  return hasNumberedSetSection(code) ? { isValid: false, error: INVALID_NUMBERED_FORMAT } : { isValid: true };
+}
+
+function numberedPositionError(setNumber: number | undefined, bestOf: number, position?: number, final?: boolean) {
+  if (position !== undefined && setNumber !== position) return `Expected set number ${position}`;
+  if (setNumber === undefined) return final ? undefined : 'A numbered set format requires a set number';
+  if (!Number.isSafeInteger(setNumber) || setNumber < 1 || setNumber > bestOf)
+    return 'Set number is outside the match format';
+  return undefined;
+}
+
+export function validateSetScore(
+  set: unknown,
+  matchUpFormat?: string,
+  isDecidingSet?: boolean,
+  allowIncomplete?: boolean,
+  position?: number,
+): { isValid: boolean; error?: string };
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function validateSetScore(
   set: any,
   matchUpFormat?: string,
   isDecidingSet?: boolean,
   allowIncomplete?: boolean,
+  position?: number,
 ): { isValid: boolean; error?: string } {
   // input it cannot read is refused, never passed as valid: through an engine a params object arrived as `set`
   if (!set || typeof set !== 'object' || Array.isArray(set)) return { isValid: false, error: UNREADABLE_SET };
@@ -419,9 +447,15 @@ export function validateSetScore(
   if (!matchUpFormat) return { isValid: true };
 
   const parsed = parse(matchUpFormat);
-  if (!parsed) return { isValid: true };
+  if (!parsed) return unparsedScoreFormat(matchUpFormat);
 
-  const setFormat = isDecidingSet && parsed.finalSetFormat ? parsed.finalSetFormat : parsed.setFormat;
+  const setNumber = set.setNumber ?? position;
+  if (parsed.numberedSetFormats) {
+    const error = numberedPositionError(setNumber, parsed.bestOf!, position, isDecidingSet);
+    if (error) return { isValid: false, error };
+  }
+  const final = parsed.numberedSetFormats && setNumber !== undefined ? setNumber === parsed.bestOf : isDecidingSet;
+  const setFormat = governingSetFormat(parsed, setNumber, final);
   if (!setFormat) return { isValid: true };
 
   if (setFormat.combinedPointTotal) {
@@ -469,6 +503,7 @@ export function validateSetScore(
   // valid set in `SET1-S:6`, an advantage set, and `retainScoreForFormat` kept it across a change of
   // format (measured 2026-10-02). `parse` writes `noTiebreak` for such a set; a hand-built format with
   // neither tiebreak field reads the same way.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Preserve the truthy fallback for scoring inputs.
   const formatHasTiebreak = !setFormat.noTiebreak && !!(tiebreakFormat || typeof tiebreakAt === 'number');
   if (hasExplicitTiebreak && !formatHasTiebreak) {
     return { isValid: false, error: 'Tiebreak scores recorded for a set whose format has no tiebreak' };
@@ -493,7 +528,7 @@ export function validateSetScore(
 
   return validateRegularSet(
     { side1: side1Score, side2: side2Score, winner: winnerScore, loser: loserScore, diff: scoreDiff },
-    { setTo, tiebreakAt, NoAD: setFormat.NoAD, winBy: setFormat.winBy },
+    { setTo, tiebreakAt, winBy: setFormat.winBy },
     allowIncomplete,
   );
 }
@@ -517,6 +552,7 @@ export function validateMatchUpScore(
   }
 
   // Parse matchUpFormat once
+  const parsed = parse(matchUpFormat ?? '');
   const bestOfMatch = matchUpFormat?.match(/SET(\d+)/)?.[1];
   const bestOfSets = bestOfMatch ? Number.parseInt(bestOfMatch) : 3;
 
@@ -538,15 +574,17 @@ export function validateMatchUpScore(
   // Validate each set against matchUpFormat
   for (let i = 0; i < sets.length; i++) {
     const set = sets[i];
+    if (!set || typeof set !== 'object' || Array.isArray(set))
+      return { isValid: false, error: `Set ${i + 1}: ${UNREADABLE_SET}` };
 
     // Check if this specific set is the deciding set (last possible set in the match)
-    const isDecidingSet = finalSetGoverns(parse(matchUpFormat ?? ''), i + 1, i + 1 === bestOfSets);
+    const isDecidingSet = finalSetGoverns(parsed, i + 1, i + 1 === bestOfSets);
     const isLastSet = i === sets.length - 1;
 
-    const setHasWinner = set.winningSide !== undefined;
+    const setHasWinner = set?.winningSide !== undefined;
     const allowIncomplete = isLastSet && (lastSetMayBeOpen || (matchInProgress && !setHasWinner));
 
-    const setValidation = validateSetScore(set, matchUpFormat, isDecidingSet, allowIncomplete);
+    const setValidation = validateSetScore(set, matchUpFormat, isDecidingSet, allowIncomplete, i + 1);
 
     if (!setValidation.isValid) {
       return {
@@ -563,11 +601,11 @@ export function validateMatchUpScore(
 
   // An `exactly` format is COMPLETED only once every set is played — the engine's `analyzeScore` refuses
   // fewer, and a dialog gating Submit here must not offer it
-  const exactly = parse(matchUpFormat ?? '')?.exactly;
+  const exactly = parsed?.exactly;
   if (exactly && matchUpStatus === COMPLETED && sets.length < exactly) {
     return { isValid: false, error: `exactly ${exactly} sets are played; ${sets.length} recorded` };
   }
-  const unlevelDecider = unlevelDeciderRefusal(parse(matchUpFormat ?? ''), sets);
+  const unlevelDecider = unlevelDeciderRefusal(parsed, sets);
   if (unlevelDecider) return { isValid: false, error: unlevelDecider };
 
   return { isValid: true };

@@ -1,5 +1,6 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -7,14 +8,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TALLY } from '@Constants/extensionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A GROUP'S TALLY READS EACH MATCHUP UNDER THE FORMAT ITS CONTAINER GIVES IT (record soak 2026-11-18, class D8: 24
@@ -30,8 +23,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * `gamesLost`, `gamesPct`, `gamesDiff` and `GEMscore` differed by that game, and v2 wrote the other values.
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const sets = (scores: [number, number, number?, number?][]) =>
   scores.map(([side1Score, side2Score, side1TiebreakScore, side2TiebreakScore], index) => ({
     setNumber: index + 1,
@@ -41,7 +32,7 @@ const sets = (scores: [number, number, number?, number?][]) =>
     winningSide: (side1TiebreakScore ?? side1Score) > (side2TiebreakScore ?? side2Score) ? 1 : 2,
   }));
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it('credits the match tiebreak as the container format reads it', () => {
     const {
       tournamentRecord,
@@ -49,12 +40,15 @@ describe.each(MODES)('pipeline %s', (mode) => {
     } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType: ROUND_ROBIN, drawSize: 4, matchUpFormat: 'SET3-S:6/TB7' }],
     });
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     drawDefinition.matchUpFormat = 'SET3-S:6/TB7';
-    drawDefinition.structures[0].matchUpFormat = 'SET3-S:6/TB7-F:TB10';
-    for (const matchUp of drawDefinition.structures[0].structures[0].matchUps) delete matchUp.matchUpFormat;
+    defined(drawDefinition.structures, 'structures')[0].matchUpFormat = 'SET3-S:6/TB7-F:TB10';
+    for (const matchUp of defined(
+      matchUpsOf(defined(structuresOf(defined(drawDefinition.structures, 'structures')[0]), 'structures')[0]),
+      'matchUps',
+    ))
+      delete matchUp.matchUpFormat;
     tournamentEngine.setState(tournamentRecord);
-    setOutcomePipeline(mode);
 
     const [{ matchUpId }] = tournamentEngine.allDrawMatchUps({ drawId }).matchUps;
     const score = {

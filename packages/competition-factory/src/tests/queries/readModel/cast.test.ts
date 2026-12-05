@@ -1,3 +1,5 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
@@ -8,8 +10,9 @@ import { SINGLES_EVENT, DOUBLES_EVENT, TEAM_EVENT } from '@Constants/eventConsta
 import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { ROUND_ROBIN, MAIN, CONTAINER } from '@Constants/drawDefinitionConstants';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { COLLEGE_DEFAULT } from '@Constants/tieFormatConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
+
+const { COLLEGE_DEFAULT } = tieFormatConstants;
 
 describe('cast — singles (STANDARD)', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -93,7 +96,9 @@ describe('cast — doubles (per-individual PAIR grain)', () => {
 
 describe('cast — team (TIE container + RUBBER nesting)', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, tieFormatName: COLLEGE_DEFAULT, eventName: 'Teams' }],
+    drawProfiles: [
+      { drawSize: 4, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(COLLEGE_DEFAULT), eventName: 'Teams' },
+    ],
     nonRandom: 1,
   });
 
@@ -243,7 +248,7 @@ describe('cast — order of play + scheduling profile', () => {
     venueProfiles: [{ venueId: 'v1', venueName: 'Club', courtsCount: 2, idPrefix: 'v1c' }],
     nonRandom: 1,
   });
-  const drawId = tournamentRecord.events[0].drawDefinitions[0].drawId;
+  const drawId = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
   // publish the order of play (PUBLIC) and set a scheduling plan directly on the record
   tournamentRecord.timeItems = [
     {

@@ -1,4 +1,5 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { defined } from '@Tests/helpers/defined';
 import { allPlayoffPositionsFilled } from '@Query/drawDefinition/structureActions';
 import { generateMatchUpOutcome } from '@Tests/helpers/generateMatchUpOutcome';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -37,7 +38,7 @@ export function roundRobinWithPlayoffsTest(params) {
   const { eventId } = createdEvent;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
@@ -135,10 +136,10 @@ export function roundRobinWithPlayoffsTest(params) {
       matchUpFormat,
     });
 
-    const structureParticipantIds = Object.keys(participantResults);
+    const structureParticipantIds = Object.keys(participantResults ?? {});
 
     structureParticipantIds.forEach((key) => {
-      const { groupOrder } = participantResults[key];
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect(orderValues.includes(groupOrder)).toEqual(true);

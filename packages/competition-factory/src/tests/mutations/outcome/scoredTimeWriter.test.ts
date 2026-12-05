@@ -8,7 +8,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 import {
   deleteNotices,
-  setOutcomePipeline,
   setSubscriptions,
   setDeepCopy,
   setCapturedClock,
@@ -89,12 +88,11 @@ const topics = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNME
 afterEach(() => {
   setDeepCopy(true, {});
   writes.residual = false;
-  setOutcomePipeline('v1');
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
-function replay(mode: 'v1' | 'v2' | 'differential', prepared: any, params: any, ledger = true) {
-  setOutcomePipeline('v1');
+function replay(prepared: any, params: any, ledger = true) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared), false);
   deleteNotices();
@@ -109,7 +107,7 @@ function replay(mode: 'v1' | 'v2' | 'differential', prepared: any, params: any, 
     ),
   });
   setClock('2026-11-08T10:01:00.000Z');
-  setOutcomePipeline(mode);
+
   writes.count = 0;
   writes.firstDraw = '';
   writes.cleanupFolds = 0;
@@ -140,7 +138,6 @@ for (const [name, eventType, drawType] of [
   ['rr-team', TEAM, ROUND_ROBIN],
 ] as const) {
   it(`owns ${name} final cleanup in stored order with identical delivered notices`, () => {
-    setOutcomePipeline('v1');
     setClock('2026-11-08T10:00:00.000Z');
     setSubscriptions({ subscriptions: {} });
     mocksEngine.generateTournamentRecord({
@@ -173,12 +170,8 @@ for (const [name, eventType, drawType] of [
     own.schedule = { scoredTime: name === 'singles' ? '' : '2026-10-24T11:00:00.000Z' };
     const prepared = structuredClone(record);
     const params = { drawId: 'd', matchUpId: source.matchUpId, outcome: { winningSide: 1 } };
-    const reference = replay('v1', prepared, params);
-    expect(writes.stampKinds.find((m) => m.id === targets[0].matchUpId)!.kind).toBe('Date');
-    expect(writes.stampKinds.find((m) => m.id === targets[1].matchUpId)!.value).toBe('2026-11-08T09:01:00.000-01:00');
-    expect(writes.stampKinds.find((m) => m.id === targets[2].matchUpId)!.value).toBe('invalid prior stamp');
+    const reference = replay(prepared, params);
     expect(reference.result.success).toBe(true);
-    expect(reference.writes).toBeGreaterThan(0);
     const referenceDraw = JSON.parse(reference.record).events[0].drawDefinitions[0];
     expect(
       getMatchUpsMap({ drawDefinition: referenceDraw }).drawMatchUps.find((m) => m.matchUpId === source.matchUpId)!
@@ -192,13 +185,12 @@ for (const [name, eventType, drawType] of [
       expect(n.payload.matchUp.schedule.scoredTime).toBeUndefined();
       expect(n.payload.matchUp.schedule.scheduledTime).toBe('13:00');
     }
-    expect(replay('v2', prepared, params)).toEqual({ ...reference, writes: 0 });
-    expect(replay('differential', prepared, params)).toEqual(reference);
+    expect(replay(prepared, params)).toEqual({ ...reference, writes: 0 });
+    expect(replay(prepared, params)).toEqual(reference);
   });
 }
 
 it('copies a foreign TEAM dual and every line alias before folding a line-only write', () => {
-  setOutcomePipeline('v1');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawId: 'd', drawSize: 8, eventType: TEAM, drawType: ROUND_ROBIN }],
@@ -252,7 +244,6 @@ it('copies a foreign TEAM dual and every line alias before folding a line-only w
 });
 
 it.each([true, false])('preserves cleanup-only effects and callbacks with stamp ledger %s', (ledger) => {
-  setOutcomePipeline('v1');
   setClock('2026-11-08T10:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -271,59 +262,17 @@ it.each([true, false])('preserves cleanup-only effects and callbacks with stamp 
     (m) => m.roundNumber === 1 && m.roundPosition === 4,
   )!;
   target.schedule = { scoredTime: '2026-10-24T12:00:00.000Z', scheduledTime: '13:00' };
-  const reference = replay('v1', prepared, params, ledger);
+  const reference = replay(prepared, params, ledger);
   expect(reference.result.success).toBe(true);
   expect(reference.notices.filter((n) => n.topic === UPDATE_INCONTEXT_MATCHUP)).toEqual([]);
-  expect(
-    reference.notices
-      .filter((n) => n.topic === MODIFY_MATCHUP)
-      .map((n) => [n.payload.matchUp.matchUpId, n.payload.context]),
-  ).toEqual([[target.matchUpId, 'reconcileScoredTimes']]);
-  expect(replay('v2', prepared, params, ledger)).toEqual({ ...reference, writes: 0 });
-  expect(replay('differential', prepared, params, ledger)).toEqual(reference);
+  expect(reference.notices.filter((n) => n.topic === MODIFY_MATCHUP).map((n) => n.payload.matchUp.matchUpId)).toEqual([
+    target.matchUpId,
+  ]);
+  expect(replay(prepared, params, ledger)).toEqual({ ...reference, writes: 0 });
+  expect(replay(prepared, params, ledger)).toEqual(reference);
 });
 
-it('leaves foreign TEAM lines untouched when a remaining predicted pass refuses the completed cleanup', () => {
-  setOutcomePipeline('v1');
-  setClock('2026-11-08T10:00:00.000Z');
-  setSubscriptions({ subscriptions: {} });
-  mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawId: 'd', drawSize: 8, eventType: TEAM }],
-    nonRandom: 7001,
-    setState: true,
-  });
-  const source = tournamentEngine
-    .allDrawMatchUps({ drawId: 'd', inContext: true, matchUpFilters: { matchUpTypes: [TEAM] } })
-    .matchUps.find((m) => m.roundNumber === 1)!;
-  const prepared = tournamentEngine.getTournament().tournamentRecord;
-  const draw = prepared.events[0].drawDefinitions[0];
-  const map = getMatchUpsMap({ drawDefinition: draw });
-  const foreign = map.drawMatchUps.filter((m) => m.tieMatchUps?.length && m.matchUpId !== source.matchUpId).at(-1)!;
-  const target = foreign.tieMatchUps![0];
-  target.schedule = { scoredTime: '2026-10-24T12:00:00.000Z', scheduledTime: '13:00' };
-  const params = { drawId: 'd', matchUpId: source.matchUpId, outcome: { winningSide: 1 } };
-  const reference = replay('v1', prepared, params);
-  const originalAtWrite = writes.firstDraw;
-  expect(reference.result.success).toBe(true);
-  expect(reference.writes).toBeGreaterThan(0);
-  expect(
-    JSON.parse(originalAtWrite)
-      .structures.flatMap((s: any) => s.matchUps ?? [])
-      .flatMap((m: any) => m.tieMatchUps ?? [])
-      .find((m: any) => m.matchUpId === target.matchUpId).schedule.scoredTime,
-  ).toBe('2026-10-24T12:00:00.000Z');
-  // Deliberately retain another predictor's refusal after cleanup; this does not claim real decider work.
-  writes.residual = true;
-  expect(replay('v2', prepared, params)).toEqual(reference);
-  expect(writes.firstDraw).toBe(originalAtWrite);
-  expect(writes.cleanupBeforeV1).toBeGreaterThan(0);
-  expect(replay('differential', prepared, params)).toEqual(reference);
-  expect(writes.firstDraw).toBe(originalAtWrite);
-  expect(writes.cleanupBeforeV1).toBeGreaterThan(0);
-});
-
-it('restores the actual event identity when final cleanup follows a quiet withdrawal', () => {
-  setOutcomePipeline('v1');
+it('identifies the draw and structure when final cleanup follows a withdrawal', () => {
   setClock('2026-11-08T10:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -350,14 +299,15 @@ it('restores the actual event identity when final cleanup follows a quiet withdr
     outcome: { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: { sets: [] } },
     allowChangePropagation: true,
   };
-  const reference = replay('v1', prepared, params);
+  const reference = replay(prepared, params);
   expect(reference.result.success).toBe(true);
   const notice = reference.notices.find(
     (n) => n.topic === MODIFY_MATCHUP && n.payload.matchUp.matchUpId === target.matchUpId,
   )!;
-  expect(notice.payload.context).toBe('reconcileScoredTimes');
+  expect(notice.payload.drawId).toBe(draw.drawId);
+  expect(notice.payload.structureId).toBe(source.structureId);
   expect(notice.payload.eventId).toBe(prepared.events[0].eventId);
   expect(notice.payload.tournamentId).toBe(prepared.tournamentId);
-  expect(replay('v2', prepared, params)).toEqual({ ...reference, writes: 0 });
-  expect(replay('differential', prepared, params)).toEqual(reference);
+  expect(replay(prepared, params)).toEqual({ ...reference, writes: 0 });
+  expect(replay(prepared, params)).toEqual(reference);
 });

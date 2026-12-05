@@ -1,5 +1,8 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { getTournamentRecords } from '@Global/state/globalState';
+
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { expect } from 'vitest';
@@ -7,7 +10,8 @@ import { expect } from 'vitest';
 // constants and types
 import { MAIN, PLAY_OFF, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
-import { INTENNSE_2026 } from '@Constants/tieFormatConstants';
+
+const { INTENNSE_2026 } = tieFormatConstants;
 
 export const drawTypes = [SINGLE_ELIMINATION, ROUND_ROBIN_WITH_PLAYOFF] as const;
 
@@ -31,7 +35,7 @@ export function timedScore(matchUp: MatchUp) {
 export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
   const linked = drawType === ROUND_ROBIN_WITH_PLAYOFF;
   const drawId = 'timed-playoff';
-  setOutcomePipeline('v1');
+
   mocks.generateTournamentRecord({
     participantsProfile: { participantsCount: 0 },
     drawProfiles: [
@@ -41,7 +45,7 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
         drawSize: linked ? 6 : 4,
         eventType: 'TEAM',
         teamGenders: { MALE: 3, FEMALE: 3 },
-        tieFormatName: INTENNSE_2026,
+        tieFormat: resolveTieFormat(INTENNSE_2026),
         ...(linked && {
           structureOptions: { groupSize: 3, playoffGroups: [{ finishingPositions: [1, 2], structureName: 'Playoff' }] },
         }),
@@ -83,6 +87,6 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
     .map((seat) => seat.participantId)
     .filter(Boolean);
   expect(new Set(occupied).size).toBe(4);
-  expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   return { drawId, matches };
 }

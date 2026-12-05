@@ -58,7 +58,7 @@ export function ensureSideLineUps({
 /**
  * THE SIDES A DUAL STORES, given the sides in context and the draw's line-ups: each side's position details from its
  * context side, and its lineUp the stored one where it has one, else the team's reference lineUp from the draw. Pure:
- * `ensureSideLineUps` writes it, and the outcome view (S7) asks it whether that write would change anything.
+ * `ensureSideLineUps` writes it, and the outcome view asks it whether that write would change anything.
  *
  * THE RAW SIDE IS MATCHED BY DRAWPOSITION, NOT BY SIDENUMBER — a side's number is not stable.
  *
@@ -93,7 +93,7 @@ export function ensuredDualSides({
     const rawSide =
       (drawPosition && rawSides.find((side) => side.drawPosition && side.drawPosition === drawPosition)) ??
       rawSides.find((side) => !side.drawPosition && side.sideNumber === sideNumber);
-    const { lineUp: noContextLineUp, ...noContextSideDetail } = rawSide ?? {};
+    const { lineUp: noContextLineUp, ...noContextSideDetail } = (rawSide as StoredDualSide | undefined) ?? {};
     const retainedLineUp = noContextLineUp?.length ? noContextLineUp : referenceLineUp;
     const lineUp = participantId ? retainedLineUp : undefined;
     return { ...noContextSideDetail, drawPosition, sideNumber, displaySideNumber, lineUp };

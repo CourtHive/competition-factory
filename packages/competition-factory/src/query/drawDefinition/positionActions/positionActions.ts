@@ -1,5 +1,7 @@
 import { getSourceStructureIdsAndRelevantLinks } from '@Query/structure/getSourceStructureIdsAndRelevantLinks';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { findParticipantSeedAssignment } from '@Query/structure/findParticipantSeedAssignment';
 import { getAssignedParticipantIds } from '@Query/drawDefinition/getAssignedParticipantIds';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getValidQualifierPlaceholderAction } from './getValidQualifierPlaceholderAction';
@@ -9,7 +11,8 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
+import { byeBesideByeAcrossWinnerLink } from './byeBesideByeAcrossWinnerLink';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getValidSeedCascadeAction } from './getValidSeedCascadeAction';
 import { getValidLuckyLosersAction } from './getValidLuckyLoserAction';
@@ -20,7 +23,9 @@ import { getParticipants } from '@Query/participants/getParticipants';
 import { getValidAssignmentActions } from './participantAssignments';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { getValidSwapAction } from './getValidSwapAction';
+import { byeAtReservedSeat } from './byeAtReservedSeat';
 import { findStructure } from '@Acquire/findStructure';
+import { unique } from '@Tools/arrays';
 import {
   activePositionsCheck,
   getEnabledStructures,
@@ -33,10 +38,10 @@ import {
 
 // constants and types
 import { INVALID_DRAW_POSITION, MISSING_DRAW_POSITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { DrawDefinition, Event, Participant, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { CONSOLATION, MAIN, POSITION, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition, Event, Participant, Tournament } from '@Types/tournamentTypes';
+import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -61,15 +66,11 @@ import {
   MODIFY_PAIR_ASSIGNMENT,
   REMOVE_SEED,
   REMOVE_SEED_METHOD,
+  SEED_CASCADE,
 } from '@Constants/positionActionConstants';
 
 type PositionActionsArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
-  /**
-   * @deprecated no effect. A participant already in an AD_HOC round is never offered for that round,
-   * because `assignMatchUpSideParticipant` refuses the assignment. Removed in 8.0.0.
-   */
-  restrictAdHocRoundParticipants?: boolean;
   tournamentParticipants?: Participant[];
   policyDefinitions?: PolicyDefinitions;
   provisionalPositioning?: boolean;
@@ -101,6 +102,7 @@ function addAssignmentActions({
   disablePlacementActions,
   positionAssignment,
   isByePosition,
+  byeWithheld,
   getValidAssignmentActions,
   positionSourceStructureIds,
   unassignedParticipantIds,
@@ -132,6 +134,7 @@ function addAssignmentActions({
       appliedPolicies,
       drawDefinition,
       isByePosition,
+      byeWithheld,
       drawPosition,
       structureId,
       event,
@@ -183,8 +186,25 @@ function addQualifyingActions({
   }
 }
 
+type RemoveAssignmentActionsArgs = {
+  positionAssignment?: PositionAssignment;
+  isLuckyDrawAdvancedPosition: boolean;
+  luckyByeLimitReached: boolean;
+  validActions: PositionAction[];
+  policyActions: ReturnType<typeof getPolicyActions>['policyActions'];
+  isActiveDrawPosition: boolean;
+  drawId: string;
+  structureId: string;
+  drawPosition: number;
+  possiblyDisablingAction: boolean;
+  isByePosition: boolean;
+  byeWithheld: boolean;
+};
+
 function addRemoveAssignmentActions({
   isLuckyDrawAdvancedPosition,
+  luckyByeLimitReached,
+  positionAssignment,
   validActions,
   policyActions,
   isActiveDrawPosition,
@@ -193,7 +213,8 @@ function addRemoveAssignmentActions({
   drawPosition,
   possiblyDisablingAction,
   isByePosition,
-}) {
+  byeWithheld,
+}: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
     validActions.push({
       type: REMOVE_ASSIGNMENT,
@@ -202,7 +223,9 @@ function addRemoveAssignmentActions({
       willDisableLinks: possiblyDisablingAction,
     });
 
-    if (!isByePosition && !isLuckyDrawAdvancedPosition) {
+    // a withdrawal needs an entry to withdraw: a BYE is nobody's (`seatRemovalRefusal`)
+    const withdrawable = !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
+    if (withdrawable && !isLuckyDrawAdvancedPosition) {
       validActions.push({
         type: WITHDRAW_PARTICIPANT,
         method: WITHDRAW_PARTICIPANT_METHOD,
@@ -211,7 +234,10 @@ function addRemoveAssignmentActions({
       });
     }
 
-    if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && !isByePosition && !isLuckyDrawAdvancedPosition) {
+    // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered;
+    // nor is a BYE beside a BYE across a WINNER link, or at a seat reserved for an arrival (`byeWithheld`)
+    const byeAllowed = !isByePosition && !isLuckyDrawAdvancedPosition && !luckyByeLimitReached && !byeWithheld;
+    if (isAvailableAction({ policyActions, action: ASSIGN_BYE }) && byeAllowed) {
       validActions.push({
         type: ASSIGN_BYE,
         method: REMOVE_ASSIGNMENT_METHOD,
@@ -227,7 +253,7 @@ function addSeedActions({
   policyActions,
   activePositionsCheck,
   activePositionOverrides,
-  activeDrawPositions,
+  playedDrawPositions,
   drawDefinition,
   structureId,
   drawPosition,
@@ -244,7 +270,7 @@ function addSeedActions({
     !isByePosition &&
     activePositionsCheck({
       activePositionOverrides,
-      activeDrawPositions,
+      playedDrawPositions,
       action: SEED_VALUE,
     }) &&
     isAvailableAction({ policyActions, action: SEED_VALUE }) &&
@@ -273,11 +299,15 @@ function addSeedActions({
     });
   }
 
+  // a seat whose participant holds no seed assignment has no seed to remove: `removeSeededParticipant` refuses it
+  // (NOT_FOUND) by the same lookup, so it is not offered
+  const seeded = !!participantId && !!findParticipantSeedAssignment({ structure, participantId });
   if (
+    seeded &&
     !isByePosition &&
     activePositionsCheck({
       activePositionOverrides,
-      activeDrawPositions,
+      playedDrawPositions,
       action: REMOVE_SEED,
     }) &&
     isAvailableAction({ policyActions, action: REMOVE_SEED }) &&
@@ -348,6 +378,7 @@ function addSwapAction({
   validActions,
   policyActions,
   getValidSwapAction,
+  activePositionOverrides,
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
@@ -364,6 +395,8 @@ function addSwapAction({
 }) {
   if (isAvailableAction({ policyActions, action: SWAP_PARTICIPANTS })) {
     const { validSwapAction } = getValidSwapAction({
+      // a policy's `activePositionOverrides` can offer SWAP at a seat with a result: the swap moves results with the seat
+      activeSwapOverride: activePositionOverrides.includes(SWAP_PARTICIPANTS),
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,
@@ -490,7 +523,7 @@ export function positionActions(params: PositionActionsArgs): ResultType & {
   hasPositionAssigned?: boolean;
   isDrawPosition?: boolean;
   isByePosition?: boolean;
-  validActions?: any[];
+  validActions?: (PositionAction | MatchUpAction)[];
 } {
   return positionActionsInternal(params);
 }
@@ -542,7 +575,14 @@ function resolvePositionContext(params: PositionActionsArgs) {
   if (result.isAdHoc) return { earlyReturn: matchUpActions(params) };
   if (result.error) return { earlyReturn: result };
 
-  const { drawPositionInitialRounds, inactiveDrawPositions, activeDrawPositions, byeDrawPositions } = result;
+  const { drawPositionInitialRounds, playedDrawPositions, exitedDrawPositions, byeDrawPositions } = result;
+  // a BYE whose opponent has played on from it is offered nothing, nor offered to a swap, as an active seat is
+  // (`heldByeSeatRefusal`)
+  const heldByeDrawPositions: number[] = result.heldByeDrawPositions ?? [];
+  const activeDrawPositions: number[] = unique([...result.activeDrawPositions, ...heldByeDrawPositions]);
+  const inactiveDrawPositions: number[] = result.inactiveDrawPositions.filter(
+    (position: number) => !heldByeDrawPositions.includes(position),
+  );
 
   const appliedPolicies =
     getAppliedPolicies({
@@ -640,6 +680,11 @@ function resolvePositionContext(params: PositionActionsArgs) {
   // Restrict actions: no withdraw, bye assignment, or seeding for these positions.
   const isLuckyDrawAdvancedPosition =
     isLuckyBasedDraw(drawDefinition.drawType) && drawPositionInitialRounds?.[drawPosition] > 1;
+  const luckyByeLimitReached = luckyDrawByeLimitReached({
+    drawType: drawDefinition.drawType,
+    positionAssignments,
+    drawPosition,
+  });
 
   if (actionsDisabled) {
     return {
@@ -659,6 +704,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
     isLuckyDrawAdvancedPosition,
     drawPositionInitialRounds,
     unassignedParticipantIds,
+    luckyByeLimitReached,
     sourceStructuresComplete,
     activePositionOverrides,
     tournamentParticipants,
@@ -671,6 +717,8 @@ function resolvePositionContext(params: PositionActionsArgs) {
     hasPositionAssigned,
     positionAssignment,
     activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
     returnParticipants,
     byeDrawPositions,
     appliedPolicies,
@@ -700,6 +748,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     isLuckyDrawAdvancedPosition,
     drawPositionInitialRounds,
     unassignedParticipantIds,
+    luckyByeLimitReached,
     sourceStructuresComplete,
     activePositionOverrides,
     tournamentParticipants,
@@ -712,6 +761,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     hasPositionAssigned,
     positionAssignment,
     activeDrawPositions,
+    playedDrawPositions,
+    exitedDrawPositions,
     returnParticipants,
     byeDrawPositions,
     appliedPolicies,
@@ -726,6 +777,21 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   } = context;
 
   const validActions: PositionAction[] = [];
+  // a BYE is not offered beside a BYE across a WINNER link (`byeBesideByeAcrossWinnerLink`), nor at a seat a matchUp
+  // not yet decided still owes (`byeAtReservedSeat`): the writers refuse both (`byeBesideByeRefusal`,
+  // `reservedSeatRefusal`); both BYE offers need an inactive seat
+  const byeWithheld =
+    byeBesideByeAcrossWinnerLink({ byeDrawPositions, drawDefinition, drawPosition, structure }) ||
+    (!isActiveDrawPosition &&
+      !isByePosition &&
+      byeAtReservedSeat({
+        inContextDrawMatchUps: params.inContextDrawMatchUps,
+        matchUpsMap: params.matchUpsMap,
+        vacating: hasPositionAssigned,
+        drawDefinition,
+        drawPosition,
+        structureId,
+      }));
 
   addAssignmentActions({
     validActions,
@@ -735,6 +801,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     disablePlacementActions,
     positionAssignment,
     isByePosition,
+    byeWithheld,
     getValidAssignmentActions,
     positionSourceStructureIds,
     unassignedParticipantIds,
@@ -772,6 +839,8 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   if (positionAssignment) {
     addRemoveAssignmentActions({
       isLuckyDrawAdvancedPosition,
+      luckyByeLimitReached,
+      positionAssignment,
       validActions,
       policyActions,
       isActiveDrawPosition,
@@ -780,6 +849,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       drawPosition,
       possiblyDisablingAction,
       isByePosition,
+      byeWithheld,
     });
 
     if (!isLuckyDrawAdvancedPosition) {
@@ -788,7 +858,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
         policyActions,
         activePositionsCheck,
         activePositionOverrides,
-        activeDrawPositions,
+        playedDrawPositions,
         drawDefinition,
         structureId,
         drawPosition,
@@ -801,11 +871,12 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     }
 
     // Seed withdrawal cascade: available when a seeded participant can be
-    // withdrawn and seeds from lower blocks can cascade up
-    if (!isLuckyDrawAdvancedPosition && !isByePosition) {
+    // withdrawn and seeds from lower blocks can cascade up, and the policy's enabledActions and disabledActions allow it
+    if (!isLuckyDrawAdvancedPosition && !isByePosition && isAvailableAction({ policyActions, action: SEED_CASCADE })) {
       const { validSeedCascadeAction } = getValidSeedCascadeAction({
         positionAssignments,
-        activeDrawPositions,
+        playedDrawPositions,
+        exitedDrawPositions,
         drawDefinition,
         isByePosition,
         structure,
@@ -829,6 +900,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       validActions,
       policyActions,
       getValidSwapAction,
+      activePositionOverrides,
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,

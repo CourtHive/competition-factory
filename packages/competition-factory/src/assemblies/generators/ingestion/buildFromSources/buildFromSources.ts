@@ -20,7 +20,15 @@
 
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { deriveSourceLinks, DerivedLink, SourceDraw, SourceStructure } from './deriveSourceLinks';
-import { Event, MatchUp, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
+import {
+  DrawDefinition,
+  Event,
+  MatchUp,
+  PositionAssignment,
+  Structure,
+  TieFormat,
+  Tournament,
+} from '@Types/tournamentTypes';
 import { inferDrawLinks, InferredLink } from '@Query/drawDefinition/inferDrawLinks';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
@@ -49,20 +57,20 @@ const UNKNOWN: SourceKind = 'unknown';
 
 export interface ClassifiedSource {
   kind: SourceKind;
-  value: any;
+  value: unknown;
 }
 
 export interface EventDataDoc {
-  tournamentInfo?: any;
-  eventInfo?: any;
-  drawsData: any[];
-  participants: any[];
+  tournamentInfo?: unknown;
+  eventInfo?: unknown;
+  drawsData: unknown[];
+  participants: unknown[];
 }
 
 export interface BuildTournamentRecordArgs {
-  eventDataDocs?: any[];
-  matchUpDocs?: any[];
-  participantDocs?: any[];
+  eventDataDocs?: unknown[];
+  matchUpDocs?: unknown[];
+  participantDocs?: unknown[];
   /**
    * Optional collector for matchUps that could not be placed. Passed in rather than returned so this
    * function's shape stays exactly what it was — callers assembling a record by hand are not broken
@@ -81,6 +89,8 @@ export interface UnbuiltStructure {
   structureId?: string;
   structureName?: string;
   reason: string;
+  /** Projected container positions whose group could not be recovered. Draw entry memberships are retained. */
+  unplacedPositionAssignments?: PositionAssignment[];
 }
 
 /** The links given to one rebuilt draw, how each was derived, and anything the source disagreed with. */
@@ -100,8 +110,8 @@ export interface UnplacedMatchUp {
 }
 
 export interface BuildFromSourcesResult {
-  /** the assembled tournamentRecord */
-  record: Record<string, any>;
+  /** the assembled tournamentRecord: what the sources held, so its keys (tournamentId among them) may be absent */
+  record: Partial<Tournament>;
   /** what each input was taken to be, by index — so a caller can show its work */
   classification: { index: number; kind: SourceKind }[];
   /** inputs that matched no known shape. Reported rather than dropped silently. */
@@ -111,7 +121,7 @@ export interface BuildFromSourcesResult {
    * Empty when nothing needed repair. Never silent: a caller that would rather refuse than repair
    * can inspect this and decide.
    */
-  inferredLinks: { drawId?: string; inferred: InferredLink[]; issues: string[] }[];
+  inferredLinks: { drawId?: string; inferred: InferredLink[]; incomplete?: true; issues: string[] }[];
   /**
    * matchUps that named a structure the draw does not contain. Empty in the ordinary case. Reported
    * rather than dropped: a shorter draw with no complaint is the hardest loss to notice.
@@ -157,7 +167,7 @@ function unwrapKeys(obj, keys) {
 }
 
 // --------------------------------------------------------------- extractors
-export function extractEventData(raw) {
+export function extractEventData(raw: unknown): EventDataDoc {
   const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentPublicEventData']);
   const eventDataNode = root?.eventData ?? root;
   return {
@@ -168,13 +178,13 @@ export function extractEventData(raw) {
   };
 }
 
-export function extractMatchUps(raw) {
+export function extractMatchUps(raw: unknown): unknown[] {
   const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentMatchUps']);
   if (Array.isArray(root)) return root;
   return root?.dateMatchUps ?? root?.matchUps ?? [];
 }
 
-export function extractParticipants(raw) {
+export function extractParticipants(raw: unknown): unknown[] {
   const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentParticipants']);
   if (Array.isArray(root)) return root;
   return root?.participants ?? [];
@@ -184,7 +194,7 @@ export function extractParticipants(raw) {
 // Sniff a raw object and return what kind of CFS response it looks like.
 // Used by `buildFromSources` so callers can pass a heterogeneous array of
 // pasted responses without explicit labeling.
-export function classifySource(raw: any): ClassifiedSource {
+export function classifySource(raw: unknown): ClassifiedSource {
   const obj = peelDataEnvelope(raw);
   if (obj === null || typeof obj !== 'object') return { kind: UNKNOWN, value: obj };
 
@@ -712,7 +722,9 @@ function buildFirstStructure(draw: SourceDraw) {
     return makeDrawShell(draw, matchUpFormat, groupStructures);
   }
 
-  const isContainer = (container.structureType ?? 'CONTAINER') === 'CONTAINER';
+  const isContainer =
+    container.structureType === CONTAINER ||
+    (!container.structureType && [...byStructure.keys()].some((id) => id !== containerId));
   const sameAsContainer = byStructure.size === 1 && byStructure.has(containerId);
 
   if (sameAsContainer || !isContainer) {
@@ -844,7 +856,7 @@ function collectSeenMatchUpIds(drawDef) {
 function insertMatchUpIntoStructure(drawDef, m) {
   let placed = false;
   walkStructures(drawDef.structures, (s) => {
-    if (placed || s.structureId !== m.structureId) return undefined;
+    if (placed || s.structureType === CONTAINER || s.structureId !== m.structureId) return undefined;
     if (!s.matchUps) s.matchUps = [];
     s.matchUps.push(cleanMatchUp(m));
     placed = true;
@@ -861,7 +873,7 @@ function buildEvents({
   unbuilt,
   derivedLinks,
 }: {
-  eventDataDocs: EventDataDoc[];
+  eventDataDocs: unknown[];
   matchUps: any[];
   unplaced?: UnplacedMatchUp[];
   unbuilt?: UnbuiltStructure[];
@@ -884,6 +896,7 @@ function buildEvents({
   for (const event of events.values()) {
     for (const drawDef of event.drawDefinitions) {
       deriveDrawEntries(drawDef);
+      finishContainerPositions(drawDef, unbuilt);
     }
     deriveEventEntries(event);
   }
@@ -982,6 +995,46 @@ function deriveDrawEntries(drawDef) {
   }
 }
 
+/**
+ * A published container projects its groups' positions as one list. The assembler uses this ordering for
+ * draw entries. A stored CODES container holds only groups. Keep any position the groups cannot account
+ * for in the import report so its source id, position and attributes can be recovered.
+ */
+function finishContainerPositions(draw: DrawDefinition, unbuilt?: UnbuiltStructure[]) {
+  walkStructures(draw.structures, (structure: Structure) => {
+    if (structure.structureType !== CONTAINER) return;
+    const projected = positionAssignmentsOf(structure);
+    if (!projected) return;
+    const children = new Map<number, PositionAssignment[]>();
+    walkStructures(structure.structures, (child: Structure) => {
+      if (child.structureType === CONTAINER) return;
+      for (const position of positionAssignmentsOf(child) ?? []) {
+        const at = children.get(position.drawPosition) ?? [];
+        at.push(position);
+        children.set(position.drawPosition, at);
+      }
+    });
+    const unresolved = projected.filter(
+      (position) =>
+        !children
+          .get(position.drawPosition)
+          ?.some((child) => Object.entries(position).every(([key, value]) => Reflect.get(child, key) === value)),
+    );
+    // The lower-level record-only API has no place to return the missing group information.
+    // Keep its ambiguous source data available for explicit migration and review.
+    if (unresolved.length && !unbuilt) return;
+    if (unresolved.length)
+      unbuilt?.push({
+        drawId: draw.drawId,
+        structureId: structure.structureId,
+        structureName: structure.structureName,
+        reason: 'container positions could not be attributed to a group',
+        unplacedPositionAssignments: unresolved,
+      });
+    Reflect.deleteProperty(structure, 'positionAssignments');
+  });
+}
+
 // An AD_HOC structure positions nobody: its participants are on its matchUps' sides, so an entry list read from
 // positionAssignments alone left every rebuilt AD_HOC draw with NO entries. Only a structure that positions no
 // participant is read this way — elsewhere the sides repeat the positions, and a TEAM draw's collection matchUps
@@ -1069,14 +1122,14 @@ function dropEmpty(obj) {
  *
  * Never silent — every repair is returned, with the confidence `inferDrawLinks` assigned it.
  */
-export function repairDrawLinks(record: Record<string, any>): BuildFromSourcesResult['inferredLinks'] {
+export function repairDrawLinks(record: Partial<Tournament>): BuildFromSourcesResult['inferredLinks'] {
   const report: BuildFromSourcesResult['inferredLinks'] = [];
   for (const event of record?.events ?? []) {
     for (const drawDefinition of event?.drawDefinitions ?? []) {
-      const { links, inferred, alreadyLinked, issues } = inferDrawLinks({ drawDefinition });
-      if (alreadyLinked || !links.length) continue;
-      drawDefinition.links = [...(drawDefinition.links ?? []), ...links];
-      report.push({ drawId: drawDefinition.drawId, inferred, issues });
+      const { links, inferred, alreadyLinked, incomplete, issues } = inferDrawLinks({ drawDefinition });
+      if (alreadyLinked) continue;
+      if (links.length) drawDefinition.links = [...(drawDefinition.links ?? []), ...links];
+      report.push({ drawId: drawDefinition.drawId, inferred, issues, ...(incomplete && { incomplete }) });
     }
   }
   return report;
@@ -1148,7 +1201,7 @@ export function buildTournamentRecord({
   unplaced,
   unbuilt,
   derivedLinks,
-}: BuildTournamentRecordArgs = {}) {
+}: BuildTournamentRecordArgs = {}): Partial<Tournament> {
   const record: Record<string, any> = buildTournamentMetadata(eventDataDocs, matchUpDocs);
   const participants = mergeParticipants({ participantDocs, eventDataDocs, matchUps: matchUpDocs });
   const venues = buildVenues(eventDataDocs);
@@ -1176,7 +1229,7 @@ export function buildTournamentRecord({
 //
 // Returns { record, classification, unknownCount } so callers can surface
 // "I skipped N sources I couldn't classify".
-export function buildFromSources(sources?: any[]): BuildFromSourcesResult {
+export function buildFromSources(sources?: unknown[]): BuildFromSourcesResult {
   const eventDataDocs: EventDataDoc[] = [];
   const matchUpDocs: any[] = [];
   const participantDocs: any[] = [];

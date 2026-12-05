@@ -1,5 +1,16 @@
-import { addMatchUpTimeItem, resetMatchUpTimeItems } from '@Mutate/timeItems/matchUps/matchUpTimeItems';
-import { addTimeItem, resetTimeItems, addEventTimeItem } from '@Mutate/timeItems/addTimeItem';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import {
+  addMatchUpPresenceAttestation,
+  addMatchUpTimeItem,
+  resetMatchUpTimeItems,
+} from '@Mutate/timeItems/matchUps/matchUpTimeItems';
+import { defined } from '@Tests/helpers/defined';
+import {
+  appendFirstClassOrTimeItem,
+  addTimeItem,
+  resetTimeItems,
+  addEventTimeItem,
+} from '@Mutate/timeItems/addTimeItem';
 import { getTimeItemValues } from '@Acquire/getTimeItemValues';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -20,6 +31,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // constants
+import { CHECKED_IN } from '@Constants/presenceConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 
 describe('addTimeItem edge cases', () => {
@@ -127,7 +139,7 @@ describe('addTimeItem edge cases', () => {
     expect(result.error).toEqual(MISSING_PARTICIPANT_ID);
 
     // valid participantId
-    const { participantId } = tournamentRecord.participants[0];
+    const { participantId } = defined(tournamentRecord.participants, 'participants')[0];
     result = tournamentEngine.addParticipantTimeItem({
       participantId,
       timeItem: { itemType: 'test.participant', itemValue: 'val' },
@@ -443,7 +455,7 @@ describe('addTimeItem and getTimeItemValues direct calls', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       participantsProfile: { participantsCount: 5 },
     });
-    const participantId = tournamentRecord.participants[0].participantId;
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
 
     const result = addTimeItem({
       timeItem: { itemType: 'test.derived', itemValue: 'val' },
@@ -540,6 +552,47 @@ describe('publishOrderOfPlay full lifecycle', () => {
   });
 });
 
+describe('stored presence attestations', () => {
+  const attestation = {
+    attestationId: 'arrival',
+    participantId: 'player',
+    state: CHECKED_IN,
+    occurredAt: '2030-01-01T09:00:00Z',
+  } as const;
+
+  it('creates a first-class presence log once when the record has no history', () => {
+    const element = {};
+    const params = { element, attribute: 'checkIns', attestation, legacyItemTypes: [] };
+    expect(appendFirstClassOrTimeItem(params).success).toBe(true);
+    expect(appendFirstClassOrTimeItem(params).success).toBe(true);
+    expect(element).toEqual({ checkIns: [attestation] });
+  });
+
+  it('refuses invalid log arguments before changing storage', () => {
+    const element = {};
+    const params = { element, attribute: 'checkIns', attestation, legacyItemTypes: [] };
+    expect(appendFirstClassOrTimeItem().error).toEqual(MISSING_VALUE);
+    expect(appendFirstClassOrTimeItem({ ...params, element: undefined }).error).toEqual(INVALID_VALUES);
+    expect(appendFirstClassOrTimeItem({ ...params, attribute: '' }).error).toEqual(INVALID_VALUES);
+    expect(element).toEqual({});
+  });
+
+  it('preserves the draw when the matchUp is absent or its attestation has no subject', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
+    const drawDefinition = defined(tournamentRecord.events?.[0].drawDefinitions?.[0]);
+    const matchUpId = defined(matchUpsOf(drawDefinition.structures?.[0])?.[0].matchUpId);
+    const before = structuredClone(drawDefinition);
+    expect(addMatchUpPresenceAttestation({ drawDefinition, matchUpId: 'missing', attestation }).error).toEqual(
+      MATCHUP_NOT_FOUND,
+    );
+    expect(
+      addMatchUpPresenceAttestation({ drawDefinition, matchUpId, attestation: { ...attestation, participantId: '' } })
+        .error,
+    ).toEqual(INVALID_VALUES);
+    expect(drawDefinition).toEqual(before);
+  });
+});
+
 describe('matchUpTimeItems direct calls', () => {
   it('addMatchUpTimeItem returns error for invalid matchUpId', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -547,7 +600,7 @@ describe('matchUpTimeItems direct calls', () => {
     });
     tournamentEngine.setState(tournamentRecord);
 
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const result = addMatchUpTimeItem({
       drawDefinition,
       matchUpId: 'nonexistent',
@@ -564,7 +617,7 @@ describe('matchUpTimeItems direct calls', () => {
 
     const { matchUps } = tournamentEngine.allTournamentMatchUps();
     const matchUp = matchUps.find((m) => m.roundNumber === 1);
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
 
     const result = addMatchUpTimeItem({
       drawDefinition,
@@ -583,7 +636,7 @@ describe('matchUpTimeItems direct calls', () => {
 
     const { matchUps } = tournamentEngine.allTournamentMatchUps();
     const matchUp = matchUps.find((m) => m.roundNumber === 1);
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
 
     // Add a timeItem first
     addMatchUpTimeItem({
@@ -605,7 +658,7 @@ describe('matchUpTimeItems direct calls', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 4 }],
     });
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
 
     const result = resetMatchUpTimeItems({
       drawDefinition,

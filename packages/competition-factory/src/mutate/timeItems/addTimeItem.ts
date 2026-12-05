@@ -1,4 +1,4 @@
-import { addNotice, writeLegacyEnabled, writeNativeEnabled } from '@Global/state/globalState';
+import { addNotice } from '@Global/state/globalState';
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
 import { withEventChangeNotice } from '@Mutate/events/eventChangeNotice';
@@ -27,8 +27,8 @@ import {
   MISSING_TIME_ITEM,
   MISSING_TOURNAMENT_RECORD,
   MISSING_VALUE,
-  UNSUPPORTED_IN_LEGACY_MODE,
 } from '@Constants/errorConditionConstants';
+import type { ResultType } from '@Types/factoryTypes';
 
 type AddTimeItemArgs = {
   tournamentRecord?: Tournament;
@@ -39,10 +39,10 @@ type AddTimeItemArgs = {
   creationTime?: boolean;
   timeItem: TimeItem;
   event?: Event;
-  element: any;
+  element?: { timeItems?: TimeItem[] };
 };
 
-export function addTimeItem(params: AddTimeItemArgs) {
+export function addTimeItem(params: AddTimeItemArgs): ResultType {
   // An engine call naming an event (`eventId`, resolved to `event`) writes to that event, which is an
   // event modification. Internal callers name their `element` and announce what they change themselves.
   const eventElement = !params?.element && !params?.participantId && !params?.drawDefinition && params?.event;
@@ -140,7 +140,7 @@ export function addParticipantTimeItem({
   disableNotice,
   participantId,
   timeItem,
-}: AddParticipantTimeItemArgs) {
+}: AddParticipantTimeItemArgs): ResultType {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!participantId) return { error: MISSING_PARTICIPANT_ID };
 
@@ -193,7 +193,6 @@ export function addParticipantPresenceAttestation({
   if (found.error) return found;
 
   const result = appendFirstClassOrTimeItem({
-    legacy: { itemType: SIGN_IN_STATUS, itemValue: attestation.state },
     promoted: getParticipantPresence(found.participant),
     legacyItemTypes: [SIGN_IN_STATUS],
     element: found.participant,
@@ -209,7 +208,7 @@ export function addParticipantPresenceAttestation({
   return result;
 }
 
-export function addTournamentTimeItem(params) {
+export function addTournamentTimeItem(params: AddTimeItemArgs): ResultType {
   const { removePriorValues, tournamentRecord, duplicateValues, creationTime, timeItem } = params;
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const result = addTimeItem({
@@ -239,7 +238,7 @@ export function addTournamentTimeItem(params) {
  * it changes the event. Internal callers pass the event alone: the publishing writers announce the
  * change with their own topics, and the mock generators write to an event that is not yet in a record.
  */
-export function addEventTimeItem(params) {
+export function addEventTimeItem(params: AddTimeItemArgs & { disableNotice?: boolean }): ResultType {
   const { removePriorValues, duplicateValues, tournamentRecord, disableNotice, creationTime, timeItem, event } = params;
   if (!event) return { error: EVENT_NOT_FOUND };
   const write = () =>
@@ -270,7 +269,6 @@ type AppendFirstClassOrTimeItemArgs = {
   attribute: string;
   attestation: PresenceAttestation;
   /** legacy mirror: the itemType to write, and the itemValue to write for it */
-  legacy?: { itemType: string; itemValue: any };
   /** every itemType this log owns, stripped from `timeItems` once NATIVE holds the history */
   legacyItemTypes: string[];
   /** attestations promoted from `timeItems` — folded in before the first NATIVE append */
@@ -285,16 +283,7 @@ type AppendFirstClassOrTimeItemArgs = {
  * `stripTimeItemsByType` — for a log that is not a normalisation, it is data loss. It is exactly how
  * `SCHEDULE.ASSIGNMENT.OFFICIAL` lost its assignment history, taking `officialType` with it.
  *
- * Mode behaviour:
- *
- * - **NATIVE** — fold any legacy history into the collection FIRST (so the log is never split across
- *   two surfaces), append, then strip the legacy itemTypes. Promote-then-append, never append-then-strip.
- * - **BRIDGE** — first-class collection AND the legacy timeItem. ⚠️ **Lossy by construction**: a
- *   timeItem has one `itemValue`, so the mirror can carry who and when but never by-whom. A BRIDGE
- *   record read by a legacy consumer silently loses `attributedTo`.
- * - **LEGACY** — timeItem only, and an attestation carrying `attributedTo` is **REFUSED**. Dropping it
- *   silently is the fail-quiet shape the architectural standards exist to prevent; a caller that wants
- *   a legacy record must be told its attribution cannot be stored, not discover it later.
+ * Fold legacy history into the collection before appending the attestation, then strip its legacy time items.
  */
 export function appendFirstClassOrTimeItem(params?: AppendFirstClassOrTimeItemArgs): {
   attestation?: PresenceAttestation;
@@ -304,7 +293,7 @@ export function appendFirstClassOrTimeItem(params?: AppendFirstClassOrTimeItemAr
   const stack = 'appendFirstClassOrTimeItem';
 
   if (typeof params !== 'object') return decorateResult({ result: { error: MISSING_VALUE }, stack });
-  const { element, attribute, attestation, legacy, legacyItemTypes, promoted } = params;
+  const { element, attribute, attestation, legacyItemTypes, promoted } = params;
 
   if (!element || typeof element !== 'object') return decorateResult({ result: { error: INVALID_VALUES }, stack });
   if (typeof attribute !== 'string' || !attribute) {
@@ -314,40 +303,21 @@ export function appendFirstClassOrTimeItem(params?: AppendFirstClassOrTimeItemAr
     return decorateResult({ result: { error: INVALID_VALUES }, stack });
   }
 
-  if (writeNativeEnabled()) {
-    if (!Array.isArray(element[attribute])) {
-      // Promote-then-append. Folding the legacy history in before the first native write is what keeps
-      // a record from holding half its log in `timeItems` and half in the collection, which no reader
-      // could reconcile without knowing which half came first.
-      element[attribute] = [...(promoted ?? [])];
-    }
-
-    // Idempotent on attestationId, so a mutation replayed after a disconnected sync appends once.
-    const exists = element[attribute].some(
-      (existing: PresenceAttestation) => existing?.attestationId === attestation.attestationId,
-    );
-    if (!exists) element[attribute].push(attestation);
-
-    if (Array.isArray(element.timeItems) && legacyItemTypes?.length) {
-      element.timeItems = element.timeItems.filter((timeItem: any) => !legacyItemTypes.includes(timeItem?.itemType));
-    }
+  if (!Array.isArray(element[attribute])) {
+    // Promote-then-append. Folding the legacy history in before the first native write is what keeps
+    // a record from holding half its log in `timeItems` and half in the collection, which no reader
+    // could reconcile without knowing which half came first.
+    element[attribute] = [...(promoted ?? [])];
   }
 
-  if (!writeLegacyEnabled()) return { ...SUCCESS, attestation };
+  // Idempotent on attestationId, so a mutation replayed after a disconnected sync appends once.
+  const exists = element[attribute].some(
+    (existing: PresenceAttestation) => existing?.attestationId === attestation.attestationId,
+  );
+  if (!exists) element[attribute].push(attestation);
 
-  if (attestation.attributedTo) {
-    return decorateResult({
-      result: { error: UNSUPPORTED_IN_LEGACY_MODE, context: { attribute, reason: 'attributedTo' } },
-      stack,
-    });
-  }
-
-  if (legacy?.itemType) {
-    const result = addTimeItem({
-      timeItem: { itemType: legacy.itemType, itemValue: legacy.itemValue, createdAt: attestation.occurredAt },
-      element,
-    });
-    if (result.error) return decorateResult({ result, stack });
+  if (Array.isArray(element.timeItems) && legacyItemTypes?.length) {
+    element.timeItems = element.timeItems.filter((timeItem: any) => !legacyItemTypes.includes(timeItem?.itemType));
   }
 
   return { ...SUCCESS, attestation };

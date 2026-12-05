@@ -1,10 +1,12 @@
-import { releaseWalk } from '../unwindWalk';
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { producedConvergedOps, producedConvergedReason } from './producedConvergence';
 import { SINGLE_EXITS, indexed, onwardFrom, pairedFeeder } from './planShared';
 import { byeHeldProduced, byeHeldProducedOps } from './byeHeldPassage';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
+import { releaseWalk } from '../unwindWalk';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, SeatObligation } from '../types';
@@ -16,12 +18,12 @@ import type { PassageOrigin } from './byeHeldPassage';
 import type { OutcomeOp } from '../ops';
 
 /**
- * What a double exit produces in the next matchUp (S5, S7): pending or awarded, beside a fed seat, past a BYE-held
+ * What a double exit produces in the next matchUp: pending or awarded, beside a fed seat, past a BYE-held
  * matchUp, converging past the BYE, as v1's `doubleExitAdvancement` and `advanceByeAdvancedDrawPosition` write it.
  */
 
 /**
- * S5: a double exit entered on a matchUp holding no result, in a structure it links nothing out of, whose next matchUp
+ * a double exit entered on a matchUp holding no result, in a structure it links nothing out of, whose next matchUp
  * receives the exit it produces (`doubleExitAdvancement`: a DOUBLE_WALKOVER produces a WALKOVER, a DOUBLE_DEFAULT a
  * DEFAULTED, on the side the double exit feeds). Planned where the next matchUp is to be played and holds no result,
  * BYE, exit, codes or provenance, and links no loser on, in two shapes:
@@ -44,9 +46,9 @@ export function producedReason(
   const { existing, targets } = view;
   if (!write || !isDoubleExit(write.matchUpStatus) || request.matchUpStatus !== write.matchUpStatus) return 'exit';
   // a matchUp in progress takes the double exit as one to be played does: v1 writes over its score (a dual's tally),
-  // leaving a dual's played lines as they stand (S7)
+  // leaving a dual's played lines as they stand
   const open = existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
-  if (!open || existing.winningSide || write.matchUpStatusCodes?.length) return 'exit';
+  if (!open || existing.winningSide) return 'exit';
   if (targets.byeTarget) return 'exit';
   // a round robin group's matchUp sends nobody on (`doubleExitAdvancement` returns at once in a container): its result
   // and the group's tally are all there is
@@ -56,7 +58,7 @@ export function producedReason(
   if (direction?.converged)
     return producedConvergedReason(view, request, write, direction, context) ? undefined : 'exit';
   // a structure's final (or the one matchUp of a one-round structure) produces nothing (`doubleExitAdvancement` finds no
-  // winner target): the own loser seat's BYE where a link feeds one, and the call's own write (S6 tail, family 8). A
+  // winner target): the own loser seat's BYE where a link feeds one, and the call's own write (family 8). A
   // final whose winner link leads on (DOUBLE_ELIMINATION's Decider) has a winner target across it: the decider's, v1's
   if (!targets.winnerMatchUpId && !direction?.decider) return { kind: 'double-exit-seats' };
   const produced = direction?.produced;
@@ -67,7 +69,7 @@ export function producedReason(
   if (target.matchUpStatus !== TO_BE_PLAYED || target.holdsResult || target.hasBye || target.carriesExit) return 'exit';
   if (target.carriedStatuses.length) return 'exit';
   const entry = indexed(view, produced.matchUpId);
-  if (!entry || entry.matchUpStatusCodes?.length || Object.keys(entry.sideExitProvenance ?? {}).length) return 'exit';
+  if (!entry || holdsReasons(entry) || Object.keys(entry.sideExitProvenance ?? {}).length) return 'exit';
   const awarded = entry.sides?.find((side) => side.sideNumber === produced.winningSide);
   if (awarded?.bye) return 'exit';
   // loser links, from this matchUp or from the next: the seats they feed take BYEs, planned outside a feed round
@@ -159,13 +161,16 @@ function producedOps(
   const reserving = !!entry?.feedRound && !awarded?.participantId;
   const onward =
     entry && (paired || reserving) && awarded?.drawPosition ? onwardFrom(view, entry, awarded.drawPosition) : undefined;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
     sourceSideNumber: 3 - produced.winningSide,
     sourceMatchUpId: request.matchUpId,
     // the opponent standing there arrived from the feeder beside this one: its origin is recorded too
     ...(paired ? { pairedMatchUpStatus: paired.matchUpStatus, pairedMatchUpId: paired.matchUpId } : {}),
   });
+  const source = indexed(view, request.matchUpId);
+  const ownReceipt = plannedWinnerReceipt(view, built, entry, source, 3 - produced.winningSide);
+  const provenance = plannedWinnerReceipt(view, ownReceipt, entry, paired, produced.winningSide);
   const award = producedAwardWriteOps(
     produced.matchUpId,
     produced.matchUpStatus,
@@ -173,7 +178,6 @@ function producedOps(
     provenance,
     onward,
   );
-  const source = indexed(view, request.matchUpId);
   if (!source || !entry || source.structureId !== entry.structureId) return award;
   const own = entry.drawPositions?.filter((dp): dp is number => !!dp && !!source.drawPositions?.includes(dp));
   if (!own?.length) return award;
@@ -204,8 +208,6 @@ export function producedAwardWriteOps(
       matchUpId,
       matchUpStatus,
       ...(winningSide ? { winningSide } : {}),
-      matchUpStatusCodes: [],
-      stampsScoredTime: false,
       ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),

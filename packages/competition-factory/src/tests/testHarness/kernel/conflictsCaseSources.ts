@@ -431,8 +431,11 @@ function authoredCase({ caseId, note, useDeepDependencies = false, build, claims
 
   // the view built from the records alone, as the operation builds it, is the view the conflicts were judged from
   const records = overTheWire([tournamentRecord]);
-  // the factory stamp names the package version, so a committed case would change with every release
+  // the factory stamp names the package version, so a committed case would change with every release; under the
+  // default stampScope ('modified') a mutation stamps the draws it changed, so theirs are removed too
   delete records[0].factory;
+  for (const event of records[0].events ?? [])
+    for (const drawDefinition of event.drawDefinitions ?? []) delete drawDefinition.factory;
   const fromRecords = conflictsViewOf({ [tournamentRecord.tournamentId]: records[0] }, DAY, useDeepDependencies);
   if (JSON.stringify(fromRecords) !== JSON.stringify(data))
     throw new Error(`${caseId}: the view from the records differs`);

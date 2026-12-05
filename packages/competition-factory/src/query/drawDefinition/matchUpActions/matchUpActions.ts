@@ -1,15 +1,16 @@
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
-import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { collectionMatchUpActions } from './collectionMatchUpActions';
 import { getParticipants } from '@Query/participants/getParticipants';
+import { operatorMatchDto } from '@Query/readModel/operatorMatchDto';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { scheduleMatchUpActions } from './scheduleMatchUpActions';
@@ -64,12 +65,8 @@ import {
 } from '@Constants/matchUpActionConstants';
 
 type MatchUpActionsArgs = {
+  operatorAudience?: 'recorder' | 'director';
   inContextDrawMatchUps?: HydratedMatchUp[];
-  /**
-   * @deprecated no effect. A participant already in an AD_HOC round is never offered for that round,
-   * because `assignMatchUpSideParticipant` refuses the assignment. Removed in 8.0.0.
-   */
-  restrictAdHocRoundParticipants?: boolean;
   tournamentParticipants?: Participant[];
   tournamentRecords?: TournamentRecords;
   policyDefinitions?: PolicyDefinitions;
@@ -86,10 +83,11 @@ type MatchUpActionsArgs = {
   event?: Event;
 };
 export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
+  operatorMatch?: ReturnType<typeof operatorMatchDto>['operatorMatch'];
   structureIsComplete?: boolean;
   isDoubleExit?: boolean;
   isByeMatchUp?: boolean;
-  validActions?: any[];
+  validActions?: MatchUpAction[];
 } {
   if (!params) return { error: INVALID_VALUES };
   let { drawDefinition, event } = params;
@@ -115,6 +113,12 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   }
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+
+  if (
+    params.operatorAudience !== undefined &&
+    (params.drawId !== drawDefinition.drawId || params.eventId !== event?.eventId)
+  )
+    return { error: MATCHUP_NOT_FOUND };
 
   // every sub-action offers participants from this event (entries, other flights, lucky losers, lineUps), so only the
   // participants the event references are built: building the whole pool made one click linear in the tournament
@@ -159,7 +163,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const { structureId } = structure ?? {};
 
   const validActions: MatchUpAction[] = [];
-  if (!structureId) return { validActions };
+  if (!structureId) return params.operatorAudience !== undefined ? { error: INVALID_VALUES } : { validActions };
 
   const isCollectionMatchUp = Boolean(matchUp.collectionId);
 
@@ -184,7 +188,16 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const structureIsComplete = isCompletedStructure({ drawDefinition, structure });
 
   const isByeMatchUp = checkIsByeMatchUp({ matchUp, isCollectionMatchUp, assignedPositions });
-  if (isByeMatchUp) return { validActions, isByeMatchUp };
+  if (isByeMatchUp)
+    return params.operatorAudience !== undefined
+      ? operatorMatchDto(
+          params.operatorAudience,
+          inContextMatchUp,
+          validActions,
+          inContextDrawMatchUps ?? [],
+          tournamentRecord.venues,
+        )
+      : { validActions, isByeMatchUp };
 
   const isDoubleExit = matchUp.matchUpStatus && [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUp.matchUpStatus);
 
@@ -192,7 +205,6 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
     validActions,
     policyActions,
     matchUpActionsPolicy,
-    specifiedPolicyDefinitions,
     inContextDrawMatchUps,
     matchUpParticipantIds,
     allPositionsAssigned,
@@ -228,6 +240,14 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
     }),
   );
 
+  if (params.operatorAudience !== undefined)
+    return operatorMatchDto(
+      params.operatorAudience,
+      inContextMatchUp,
+      validActions,
+      inContextDrawMatchUps ?? [],
+      tournamentRecord.venues,
+    );
   return { structureIsComplete, validActions, isDoubleExit, ...SUCCESS };
 }
 
@@ -281,7 +301,6 @@ function addStandardActions({
   validActions,
   policyActions,
   matchUpActionsPolicy,
-  specifiedPolicyDefinitions,
   inContextDrawMatchUps,
   matchUpParticipantIds,
   allPositionsAssigned,
@@ -304,7 +323,7 @@ function addStandardActions({
   // A carried or produced exit is changed at its ORIGIN, never here: neither SCORE nor
   // CLEAR_SCORE is offered on it, as `setMatchUpState` refuses both (`rewritesCarriedExit`). Nothing is played there,
   // so it is not staffed either: no official.
-  const carriedExit = isPropagatedExit({ matchUp });
+  const carriedExit = isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 
   if (!carriedExit && isAvailableAction({ policyActions, action: REFEREE })) {
     validActions.push({
@@ -445,7 +464,6 @@ function addStandardActions({
   if (isCollectionMatchUp && inContextMatchUp) {
     validActions.push(
       ...collectionMatchUpActions({
-        specifiedPolicyDefinitions,
         inContextDrawMatchUps,
         matchUpParticipantIds,
         matchUpActionsPolicy,
@@ -490,14 +508,16 @@ function exitBeforeTheOpponentArrives({
 
   // something stands: only a WALKOVER or DEFAULTED recorded against the present participant may be changed
   const { matchUpStatus } = inContextMatchUp;
-  if (![WALKOVER, DEFAULTED].includes(matchUpStatus) || inContextMatchUp.winningSide !== winningSide) return undefined;
+  const stands =
+    inContextMatchUp.winningSide === winningSide || (!inContextMatchUp.winningSide && isRecordedHere(inContextMatchUp));
+  if (![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
   const matchUpStatusCode = inContextMatchUp.sideStatusCodes?.[exitingSideNumber];
   return { ...exiting, recorded: { matchUpStatus, ...(matchUpStatusCode ? { matchUpStatusCode } : {}) } };
 }
 
 function isScoringActive({ appliedPolicies, allPositionsAssigned, structure }) {
-  const structureScoringPolicies = appliedPolicies?.scoring?.structures;
-  const stageSpecificPolicies = structure?.stage && structureScoringPolicies?.stage?.[structure.stage];
+  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
+  const stageSpecificPolicies = structure?.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
   const sequenceSpecificPolicies =
     structure?.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
   const requireAllPositionsAssigned =

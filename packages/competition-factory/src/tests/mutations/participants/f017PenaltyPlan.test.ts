@@ -2,13 +2,17 @@ import { captureNotices } from '../notifications/noticeConformance/harness';
 import { MODIFY_PARTICIPANTS, MUTATIONS } from '@Constants/topicConstants';
 import { PENALTY_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { modifyPenalty } from '@Mutate/participants/penalties/modifyPenalty';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { UUID } from '@Tools/UUID';
 import { setRandomSource } from '@Tools/prng';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
 
 const method = 'modifyPenalty';
-const params = { penaltyId: 'P', modifications: { penaltyType: 'Ball Abuse', notes: 'edited', penaltyId: 'ignored' } };
+const params = {
+  penaltyId: 'P',
+  modifications: { penaltyType: 'BALL_ABUSE' as const, notes: 'edited', penaltyId: 'ignored' },
+};
 function records() {
   const penalty = (penaltyCode: string) => ({ penaltyId: 'P', penaltyType: 'OTHER', penaltyCode });
   return [
@@ -85,7 +89,10 @@ it.each([
   for (let index = 0; index < visited; index++) UUID();
   const expected = UUID();
   setRandomSource(17);
-  const tournamentRecords = Object.fromEntries(records().map((record) => [record.tournamentId, record]));
+  // minimal records: only the keys the penalty search reads
+  const tournamentRecords = Object.fromEntries(
+    records().map((record) => [record.tournamentId, record]),
+  ) as unknown as TournamentRecords;
   modifyPenalty({ ...params, penaltyId, tournamentRecords });
   expect(UUID()).toBe(expected);
 });

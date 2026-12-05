@@ -23,8 +23,8 @@ addPoint(options: AddPointOptions): ScoringActionResult
 
 Add a point to the match. This is the primary input method for point-by-point scoring.
 
-A point added after the match is `COMPLETED` is not refused, and it does not change the score
-(since 7.5.0). Since 7.7.0 nothing records it either: no history entry (so `undo` cannot pop it), no
+A point added after the match is `COMPLETED` is not refused, and it does not change the score.
+Nothing records it either: no history entry (so `undo` cannot pop it), no
 `onPoint` event, and its `penaltyType` is not stamped on the last point played. The same holds for a
 point that names no winner. To add a penalty or a note to a point already played, use
 [decoratePoint](#decoratepoint) or [editPoint](#editpoint).
@@ -657,7 +657,7 @@ decoratePoint(pointIndex: number, metadata: Record<string, any>): void
 
 Attach additional metadata to a point in history. Any point can be decorated, including after the
 match is `COMPLETED`: a `penaltyType` or an annotation is a correction to the record, not a point
-played. Since 7.7.0 the metadata is kept through every later rebuild of the score (`undo`, `redo`,
+played. The metadata is kept through every later rebuild of the score (`undo`, `redo`,
 `editPoint`, `removePoint`).
 
 ```js
@@ -678,7 +678,7 @@ editPoint(
 ```
 
 Edit a point in history. By default, recalculates the score from the edited point forward. Any
-point can be edited, including after the match is `COMPLETED`. Since 7.7.0 every field given is kept
+point can be edited, including after the match is `COMPLETED`. Every field given is kept
 through later rebuilds (before, a recalculating edit kept only `winner` and `server`, and dropped
 decorations on other points), `penaltyType` can be set, and a winner given as `winningSide` takes
 effect as one given as `winner` does. With `recalculate: false` the score is left as it was; the
@@ -693,22 +693,6 @@ engine.editPoint(5, { winner: 1 });
 
 // Update metadata without recalculating
 engine.editPoint(5, { result: 'Ace' }, { recalculate: false });
-```
-
----
-
-### markHardBoundary
-
-```ts
-markHardBoundary(options: { setIndex: number; gameIndex: number }): void
-```
-
-**Deprecated, removed in the next major.** Records the game index on its set's `hardBoundaries` as an
-annotation only. Recalculation does not respect it: an edit before it still changes what follows, and a
-rebuild (`undo`, `redo`, `editPoint`, `removePoint`) discards it.
-
-```js
-engine.markHardBoundary({ setIndex: 0, gameIndex: 4 });
 ```
 
 ---

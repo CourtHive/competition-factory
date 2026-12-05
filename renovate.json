@@ -30,7 +30,7 @@
       "groupName": "nest"
     },
     {
-      "matchPackageNames": ["tods-competition-factory"],
+      "matchPackageNames": ["competition-factory", "tods-competition-factory"],
       "matchFileNames": ["documentation/**"],
       "semanticCommitType": "chore"
     },

@@ -1,3 +1,4 @@
+import { advanceDrawPosition as advancePastBye, assignDrawPositionBye } from './assignDrawPositionBye';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 /**
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -25,6 +26,7 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
  */
 
 import { releaseAdvancedDrawPositionAcrossLinks } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
+import { isPropagatedExit as sharedIsPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { removeSubsequentRoundsParticipant } from '@Mutate/matchUps/drawPositions/removeSubsequentRoundsParticipant';
 import { rekeySideFacts, setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { recordSourceSideProvenance } from '@Mutate/drawDefinitions/matchUpGovernor/recordSourceSideProvenance';
@@ -34,7 +36,6 @@ import { structureAssignedDrawPositions, getPositionAssignments } from '@Query/d
 import { getPairedPreviousMatchUpIsDoubleExit } from '@Query/matchUps/getPairedPreviousMatchUpIsDoubleExit';
 import { getUpdatedDrawPositions } from '@Mutate/drawDefinitions/matchUpGovernor/getUpdatedDrawPositions';
 import { firstRoundFeedersWon as indexedFirstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
-import { isPropagatedExit as sharedIsPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
@@ -54,13 +55,13 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { normalizeDrawPositions } from './normalizeDrawPositions';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { assignDrawPositionBye } from './assignDrawPositionBye';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
 import { SUCCESS } from '@Constants/resultConstants';
 import { clearDrawPosition } from './positionClear';
 import { HydratedMatchUp } from '@Types/hydrated';
+import { structureSeat } from './structureSeat';
 import { TEAM } from '@Constants/matchUpTypes';
 import { isExit } from '@Validators/isExit';
 import {
@@ -80,7 +81,6 @@ import {
 import {
   clearResolvedSideExitProvenance,
   participatesInExitCascade,
-  exitArrivalCodes,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 import { CONSOLATION, CONTAINER, MAIN, PLAY_OFF, QUALIFYING, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
@@ -342,13 +342,14 @@ export function assignMatchUpDrawPosition({
    * stall in the matrix that carried a single exit status.
    */
   // A correction can replace the team at a seat that has already played this dual. A director's
-  // recorded award stays with its seat. Only an actual pending exit is resolved on arrival.
+  // recorded award stays with its seat, whether it was decided at once or waited for the seat opposite to be filled
+  // (`isRecordedHere`). Only an actual pending exit is resolved on arrival.
   const replacesTeamAtRecordedExit =
     matchUp?.matchUpType === TEAM &&
     !!matchUp.winningSide &&
     !!previousSideParticipantId &&
     inContextMatchUp?.sides?.filter((side) => side.participantId).length === 2 &&
-    !sharedIsPropagatedExit({ matchUp });
+    (!sharedIsPropagatedExit({ matchUp }) || isRecordedHere(matchUp));
   const resolvesPendingExit =
     !positionAdded && participantArrivesAtExit && slotFilledByParticipant && !replacesTeamAtRecordedExit;
 
@@ -586,11 +587,6 @@ function applyPositionToMatchUp({
     // status equalled provenance in 50 of 50 — and in the other 63 the array was ALREADY EMPTY while
     // provenance held the status. So the re-siting was redundant where it ran and silently lossy
     // where it did not, which is the divergence class a projection exists to end.
-    //
-    // The exit tenant is therefore dropped rather than re-sided. Policy codes are the array's OTHER
-    // tenant and survive: see `isProjectedExitCode`.
-    const exitSideNumber = advancedExitWinningSide === 1 ? 2 : 1;
-    matchUp.matchUpStatusCodes = exitArrivalCodes(matchUp, exitSideNumber);
     clearResolvedSideExitProvenance(matchUp);
   } else if (participatesInExitCascade({ matchUp })) {
     /**
@@ -649,14 +645,14 @@ function applyPositionToMatchUp({
     // policy off: `West|2|1`, DEFAULTED to the vacant side, reached by the empty position of `East|1|3`'s double
     // default, left its loser in `Southwest|1|1` — ADVANCED_ACROSS_LINK_FROM_UNDECIDED; the other order kept the award).
     // The award names a SEAT, so it changes side with the sides re-keyed above when the empty position's arrival moves
-    // the occupant across (census run 18 F2, FEED_IN_CHAMPIONSHIP 8/7 seed 20698096: `Consolation|3|1` awarded to the
+    // the occupant across (census run 18, FEED_IN_CHAMPIONSHIP 8/7 seed 20698096: `Consolation|3|1` awarded to the
     // seat dp 3 then reached, kept as side 2 once dp 3 sorted to side 1, so it named the carrier who walked over; the
     // reservation could not be released when its exit was withdrawn, and the real winner was refused the seat).
     winningSide:
       exitWinningSide ?? (holdsStandingExit && emptyArrival ? keptAward(matchUp.winningSide, sideChanged) : undefined),
     // We keep the current status if it is already marked as WO. Deliberately the BROADER flag: an
     // empty drawPosition arriving delivers no participant and so gives no reason to change
-    // anything, but it was clearing the exit outright (SIGNAL 1, census 2026-09-20).
+    // anything, but it was clearing the exit outright (census 2026-09-20).
     matchUpStatus: holdsStandingExit ? matchUp?.matchUpStatus : matchUpStatus,
   });
 
@@ -1307,7 +1303,7 @@ function directWinnerViaLink({
    * attempt used to be made and refused (`ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`) and the refusal dropped,
    * so the draw was right by accident. Measured 2026-10-22 (factory `dev` `01ce40e544`): the only two refusals these
    * placements returned over the suite and the frozen census windows w1, w2 and de (both BYE arms) were this case, census
-   * de 9304558 under `doubleExitPropagateBye: false` and census F2 20477784 (`censusF2RefusalRegression20261011`).
+   * de 9304558 under `doubleExitPropagateBye: false` and census seed 20477784 (`censusF2RefusalRegression20261011`).
    */
   const winnerSeatedInTarget =
     !!winnerExistingDrawPosition && targetMatchUpDrawPositions.includes(winnerExistingDrawPosition);
@@ -1503,13 +1499,16 @@ export function assignDrawPosition({
     }));
   }
 
-  // both present: refused above otherwise
-  const structure = findStructure({ drawDefinition, structureId }).structure as Structure;
+  // both present: refused above otherwise. A round robin group's seat is placed through its container: its seat is
+  // one of the container's, and only the container's path updates the groups' matchUps (`placementStructureId`)
+  const found = findStructure({ drawDefinition, structureId });
+  const structure = (found.containingStructure ?? found.structure) as Structure;
+  const placedStructureId = structure.structureId;
   const positionAssignments: PositionAssignment[] =
     structureAssignedDrawPositions({ structure }).positionAssignments ?? [];
-  const positionAssignment = positionAssignments.find(
-    (assignment) => assignment.drawPosition === drawPosition,
-  ) as PositionAssignment;
+  // a seat its matchUps list but the record stored no assignment for gets one (refused above if it is no seat at all)
+  const positionAssignment = (positionAssignments.find((assignment) => assignment.drawPosition === drawPosition) ??
+    structureSeat(structure, drawPosition)) as PositionAssignment;
 
   // Idempotent no-op: the participant is already assigned to exactly this
   // drawPosition. Re-asserting the same assignment (a bulk re-sync or a retry —
@@ -1522,11 +1521,13 @@ export function assignDrawPosition({
 
   if (containsBye) {
     const result = clearDrawPosition({
+      // a loser seat emptied beside a BYE goes on as generation places it (`carryEmptiedSeatPastBye`)
+      advanceDrawPosition: advancePastBye,
+      structureId: placedStructureId,
       inContextDrawMatchUps,
       tournamentRecord,
       drawDefinition,
       drawPosition,
-      structureId,
       matchUpsMap,
       event,
     }) as { error?: ErrorType };
@@ -1535,8 +1536,8 @@ export function assignDrawPosition({
 
   if (containsParticipant && positionAssignment.participantId !== participantId) {
     const { activeDrawPositions } = getStructureDrawPositionProfiles({
+      structureId: placedStructureId,
       drawDefinition,
-      structureId,
     });
     const drawPositionIsActive = activeDrawPositions.includes(drawPosition);
     if (drawPositionIsActive) {
@@ -1562,8 +1563,8 @@ export function assignDrawPosition({
     tournamentRecord,
     drawDefinition,
     seedingProfile,
+    structureId: placedStructureId,
     participantId,
-    structureId,
     structure,
     event,
   });

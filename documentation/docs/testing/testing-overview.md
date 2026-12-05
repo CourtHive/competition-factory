@@ -13,7 +13,7 @@ The **[mocksEngine](./mocks-engine-overview.md)** is the primary tool for genera
 **Quick Start:**
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32 }],
@@ -40,7 +40,7 @@ The **[factory-server](./factory-server.md)** provides a lightweight test server
 Test individual factory methods in isolation:
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 test('can add participant to tournament', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord();
@@ -232,10 +232,10 @@ function createStandardTournament() {
 
 test('can get draw positions', () => {
   const { drawId } = createStandardTournament();
-  const { structures } = tournamentEngine.getDrawStructures({ drawId });
+  const { drawDefinition } = tournamentEngine.findDrawDefinition({ drawId });
   const { positionAssignments } = tournamentEngine.getPositionAssignments({
     drawId,
-    structureId: structures[0].structureId,
+    structureId: drawDefinition.structures[0].structureId,
   });
   expect(positionAssignments.length).toBe(32);
 });
@@ -306,8 +306,7 @@ under it by design; they pass in the ordinary run.
 
 ## Scoring format conformance
 
-Work released in 7.16.0 (#5523/#5524/#5526 and follow-ups) adds independently authored rule cases alongside
-replay/round-trip checks. At revision `97ad4dbe` (2026-10-17), the harvest contained 263 format codes
+Independently authored rule cases sit alongside replay and round-trip checks. At revision `97ad4dbe` (2026-10-17), the harvest contained 263 format codes
 in 79 cells: 75 conformance-backed, four deliberately refused input-level cells, none classified as
 missing. This is a revision-bound inventory, not a universal zero-defect proof.
 
@@ -323,8 +322,8 @@ Refused cells describe point/game input the scorer cannot model, such as outs se
 set totals. Unharvested formats, arbitrary new combinations, host clocks, non-scoring side-out rallies,
 doubles participant rotation and external roster enforcement are outside this inventory's proof.
 Scoring conformance does not prove tournament exit propagation. See
-[format support](../scoring-engine/format-support.md) and
-[adoption notes](../whats-new-7.0.0.md#adoption-notes-7160).
+[format support](../scoring-engine/format-support.md) and the
+[scoring API](../scoring-engine/scoring-engine-api.md).
 
 ## Test isolation
 

@@ -66,34 +66,34 @@ implementation of each helper — but new code should reach for the module that 
 The `dateTime` object on `tools` provides functions for working with dates and times:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ### Core Functions
 
-| Function                                         | Description                                  |
-| ------------------------------------------------ | -------------------------------------------- |
-| `dateTime.formatDate(date, separator?, order?)`  | Format a Date object to string               |
-| `dateTime.extractDate(dateTimeString)`           | Extract `YYYY-MM-DD` from a datetime string  |
-| `dateTime.extractTime(dateTimeString)`           | Extract `HH:MM` from a datetime string       |
-| `dateTime.addDays(date, days)`                   | Add days to a date                           |
-| `dateTime.addWeek(date)`                         | Add 7 days to a date                         |
-| `dateTime.addMinutesToTimeString(time, minutes)` | Add minutes to an `HH:MM` string             |
-| `dateTime.sameDay(date1, date2)`                 | Check if two dates are the same calendar day |
-| `dateTime.isISODateString(value)`                | Validate ISO 8601 date/datetime string       |
-| `dateTime.isValidEmbargoDate(value)`             | Validate ISO 8601 datetime **with timezone** |
-| `dateTime.isDate(value)`                         | Check if value is a Date object              |
-| `dateTime.isTimeString(value)`                   | Validate `HH:MM` format                      |
-| `dateTime.timeStringMinutes(time)`               | Convert `HH:MM` to total minutes             |
-| `dateTime.offsetDate(dateString)`                | Create a Date from an ISO date string        |
-| `dateTime.offsetTime(isoString?)`                | Get timezone offset in milliseconds          |
-| `dateTime.getUTCdateString(dateOrString)`        | Get `YYYY-MM-DD` in UTC                      |
-| `dateTime.timeUTC(dateOrString?)`                | Get UTC timestamp in milliseconds            |
+| Function                                         | Description                                      |
+| ------------------------------------------------ | ------------------------------------------------ |
+| `dateTime.formatDate(date, separator?, order?)`  | Format a Date object to string                   |
+| `dateTime.extractDate(dateTimeString)`           | Extract `YYYY-MM-DD` from a datetime string      |
+| `dateTime.extractTime(dateTimeString)`           | Extract `HH:MM` from a datetime string           |
+| `dateTime.addDays(date, days)`                   | Add days to a date                               |
+| `dateTime.addWeek(date)`                         | Add 7 days to a date                             |
+| `dateTime.addMinutesToTimeString(time, minutes)` | Add minutes to an `HH:MM` string                 |
+| `dateTime.sameDay(date1, date2)`                 | Check if two dates are the same calendar day     |
+| `dateTime.isISODateString(value)`                | Validate ISO 8601 date/datetime string           |
+| `dateTime.isValidEmbargoDate(value)`             | Validate ISO 8601 datetime **with timezone**     |
+| `dateTime.isDate(value)`                         | Check if value is a Date object                  |
+| `dateTime.isTimeString(value)`                   | Validate `HH:MM` format                          |
+| `dateTime.timeStringMinutes(time)`               | Convert `HH:MM` to total minutes                 |
+| `dateTime.offsetDate(dateString)`                | Create a Date from an ISO date string (required) |
+| `dateTime.offsetTime(isoString)`                 | Get timezone offset in milliseconds (required)   |
+| `dateTime.getUTCdateString(dateOrString)`        | Get `YYYY-MM-DD` in UTC (required)               |
+| `dateTime.timeUTC(dateOrString)`                 | Get UTC timestamp in milliseconds (required)     |
 
 ### Date Range Generation
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const dates = tools.generateDateRange('2024-06-10', '2024-06-15');
 // ['2024-06-10', '2024-06-11', '2024-06-12', '2024-06-13', '2024-06-14', '2024-06-15']
@@ -118,7 +118,7 @@ See [Embargo and Scheduled Rounds](/docs/concepts/publishing/publishing-embargo)
 The `timeZone` object on `tools` provides timezone-aware operations using `Intl.DateTimeFormat`. These functions handle DST transitions correctly and work in all modern JavaScript runtimes.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ### Validating Timezones
@@ -157,11 +157,15 @@ tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-06-15
 // -240
 
 // Fixed offset (no DST)
-tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata'); // 330 (UTC+5:30, always)
+const asOf = new Date('2024-06-15T12:00:00Z');
+tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata', asOf); // 330 (UTC+5:30, always)
 
 // An unrecognised or absent zone is `undefined`, never a substituted 0
-tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone'); // undefined
+tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone', asOf); // undefined
 ```
+
+The instant is required. Since 8.0.0 a missing or unreadable instant throws a `RangeError` here and in every date
+helper that used to read the clock; see [The instant is required](/docs/tools/tools-api#the-instant-is-required-asof).
 
 ### Converting Between Wall-Clock Time and UTC
 

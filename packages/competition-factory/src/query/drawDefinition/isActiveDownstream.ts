@@ -1,4 +1,4 @@
-import { getSideExitProvenance, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
+import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -7,7 +7,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 // constants and types
 import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
 import { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
-import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import { DRAW, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -135,9 +135,12 @@ function activeBelow(params, walk: Walk): boolean {
   }
 
   const {
-    targetMatchUps: { loserMatchUp, winnerMatchUp },
+    targetMatchUps: { loserMatchUp },
     targetLinks,
   } = targetData;
+  const winnerMatchUp =
+    targetData.targetMatchUps.winnerMatchUp ?? drawFedMatchUp({ targetData, inContextDrawMatchUps });
+  if (luckyLoserActive(params, walk)) return true;
 
   const loserTargetData =
     loserMatchUp &&
@@ -233,7 +236,7 @@ function activeBelow(params, walk: Walk): boolean {
    */
   const winnerSideResolved =
     !!winnerMatchUp?.sides?.find((s: HydratedSide) => s?.sideNumber === winnerMatchUp.winningSide)?.participant &&
-    !isPropagatedExit({ matchUp: winnerMatchUp });
+    !carriedHere(winnerMatchUp);
 
   /**
    * An exit RECORDED at the winnerMatchUp is a result against this source's winner, whatever the other
@@ -255,8 +258,12 @@ function activeBelow(params, walk: Walk): boolean {
   // change freely; only the source the exited participant came from is held. Census arm 9700004 (COMPASS
   // 8/7): a DEFAULTED recorded at `West|2|1` was "active" against `West|1|2`, which feeds its empty side,
   // and the convergence written there was refused after the draw had been mutated.
+  // a director's exit recorded before the opponent arrived waits, pending, and names the one participant there
+  const pendingRecordedExit =
+    !winnerMatchUp?.winningSide && isExit(winnerMatchUp?.matchUpStatus) && isRecordedHere(winnerMatchUp);
   const exitedParticipantId = winnerMatchUp?.sides?.find(
-    (side: HydratedSide) => side?.sideNumber && side.sideNumber !== winnerMatchUp.winningSide,
+    (side: HydratedSide) =>
+      side?.sideNumber && (pendingRecordedExit ? !!side.participant : side.sideNumber !== winnerMatchUp.winningSide),
   )?.participant?.participantId;
   const winningSideOccupied = !!winnerMatchUp?.sides?.find(
     (side: HydratedSide) => side?.sideNumber === winnerMatchUp?.winningSide,
@@ -267,10 +274,11 @@ function activeBelow(params, walk: Walk): boolean {
       (side: HydratedSide) => side?.participant?.participantId === exitedParticipantId,
     );
   const recordedWinnerExit =
-    !!winnerMatchUp?.winningSide &&
-    isExit(winnerMatchUp.matchUpStatus) &&
-    !isPropagatedExit({ matchUp: winnerMatchUp }) &&
-    (winningSideOccupied || exitedCameFromSource);
+    (!!winnerMatchUp?.winningSide &&
+      isExit(winnerMatchUp.matchUpStatus) &&
+      !carriedHere(winnerMatchUp) &&
+      (winningSideOccupied || exitedCameFromSource)) ||
+    (pendingRecordedExit && exitedCameFromSource);
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
@@ -320,6 +328,18 @@ function activeBelow(params, walk: Walk): boolean {
       walk,
     })
   );
+}
+
+/**
+ * AN EXIT CARRIED HERE, not one recorded here. An exit recorded before the opponent arrives is stamped with provenance
+ * naming this matchUp as its own source (`isRecordedHere`), so `isPropagatedExit` alone read it as carried once the
+ * opponent had arrived and taken it. The recorded exit then counted as inert, and the result that fed the exited
+ * participant could be flipped as if nothing downstream were decided: the writer took that participant back out, found
+ * the decided matchUp full and refused `ERR_EXISTING_POSITION_ASSIGNMENT` (found by randomized testing). This is the
+ * predicate `getStructureDrawPositionProfiles`, `matchUpActions` and `setMatchUpState` already read.
+ */
+function carriedHere(matchUp?: HydratedMatchUp): boolean {
+  return isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp);
 }
 
 /** the statuses of a matchUp whose play has started and has no result yet */
@@ -409,4 +429,66 @@ function beyondByes({
     current = next.error ? undefined : next.targetMatchUps?.winnerMatchUp;
   }
   return current;
+}
+
+/**
+ * A LUCKY LOSER'S MAIN RESULT HOLDS THE RESULT THEY LOST. A lucky loser stands in MAIN because they lost the qualifying
+ * matchUp, so their MAIN matchUp is downstream of it exactly as the qualifier's is: clearing or
+ * changing the qualifying result takes them back out of MAIN. Asked only of the winner, the clear was let
+ * through over a MAIN result the lucky loser had played, and left them there having lost nothing
+ * (ADVANCED_ACROSS_LINK_FROM_UNDECIDED), or took them out and left a walkover in MAIN naming nobody
+ * (WINNING_SIDE_WITHOUT_PARTICIPANT, EXIT_WITHOUT_LOSER); found by randomized testing. Their MAIN matchUp is asked as a
+ * winner's would be, with the qualifying matchUp as its source.
+ */
+function luckyLoserActive(
+  params: {
+    targetData: ReturnType<typeof positionTargets>;
+    inContextDrawMatchUps?: HydratedMatchUp[];
+    drawDefinition: DrawDefinition;
+  },
+  walk: Walk,
+): boolean {
+  const { inContextDrawMatchUps, drawDefinition, targetData } = params;
+  const luckyLoserMatchUp = drawFedMatchUp({ targetData, inContextDrawMatchUps, loser: true });
+  if (!luckyLoserMatchUp) return false;
+  const fedTargetData = {
+    targetMatchUps: { winnerMatchUp: luckyLoserMatchUp },
+    matchUp: targetData.matchUp,
+    targetLinks: {},
+  };
+  return activeBelow({ inContextDrawMatchUps, drawDefinition, targetData: fedTargetData }, walk);
+}
+
+/**
+ * WHERE A WINNER FED INTO A DRAW STANDS. A link whose target `feedProfile` is DRAW (a qualifying structure's final round
+ * into MAIN) names no target matchUp: its winner is placed at a drawPosition chosen when they are placed, so
+ * `positionTargets` returns no `winnerMatchUp`, and nothing the qualifier had played in MAIN was asked. Clearing the
+ * qualifying result was then let through over a MAIN result the qualifier had played, and left them there having won
+ * nothing (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized testing). The matchUp asked is the one of the link's
+ * target round that holds the source matchUp's winner, as `removeQualifier` finds it; a winner not placed yet stands
+ * nowhere and nothing is asked. With `loser`, the one holding its loser placed there as a lucky loser
+ * (`luckyLoserActive`).
+ */
+function drawFedMatchUp({
+  inContextDrawMatchUps,
+  targetData,
+  loser,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  targetData: ReturnType<typeof positionTargets>;
+  loser?: boolean;
+}): HydratedMatchUp | undefined {
+  const target = targetData?.targetLinks?.winnerTargetLink?.target;
+  const source = targetData?.matchUp;
+  if (target?.feedProfile !== DRAW || !source?.winningSide) return undefined;
+  const participantId = source.sides?.find(
+    (side: HydratedSide) => side?.sideNumber && (side.sideNumber === source.winningSide) !== !!loser,
+  )?.participantId;
+  if (!participantId) return undefined;
+  return (inContextDrawMatchUps ?? []).find(
+    (matchUp) =>
+      matchUp.structureId === target.structureId &&
+      matchUp.roundNumber === target.roundNumber &&
+      matchUp.sides?.some((side) => side?.participantId === participantId),
+  );
 }

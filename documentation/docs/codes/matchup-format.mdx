@@ -12,7 +12,7 @@ While originally designed for tennis, the format code grammar supports **any spo
 
 A matchUpFormat is the scoring structure only; see [Formats: what, how and scoring](/docs/concepts/formats) for how it relates to `tieFormat` and `competitionFormat`.
 
-**See also:** [matchUpFormat Governor](/docs/governors/matchup-format-governor) for the `parse()`, `stringify()`, and `isValidMatchUpFormat()` API reference. The [grammar specification](/docs/codes/matchup-format-grammar) states the rules exactly: what is a code, what `parse` returns and what `stringify` writes.
+**See also:** [matchUpFormat Tools](/docs/governors/matchup-format-governor) for the `tools.formats` `parse()`, `stringify()`, and `isValidMatchUpFormat()` API reference. The [grammar specification](/docs/codes/matchup-format-grammar) states the rules exactly: what is a code, what `parse` returns and what `stringify` writes.
 
 ## Interactive Format Editor
 
@@ -25,19 +25,20 @@ Configure matchUp formats interactively and generate CODES-compliant format code
 A matchUpFormat code has the structure:
 
 ```text
-{ROOT}{count}[X][A]-S:{setSpec}[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]
+{ROOT}{count}[X][A]-S:{setSpec}[-S{ordinal}:{setSpec}]…[-G:{gameSpec}][-F:{setSpec}][-M:{matchConstraint}]
 ```
 
-| Segment   | Description                              | Examples                                                      |
-| --------- | ---------------------------------------- | ------------------------------------------------------------- |
-| `{ROOT}`  | Match root type (see table below)        | `SET`, `HAL`, `QTR`, `PER`, `RND`, `FRM`, `MAP`, `MAT`, `INN` |
-| `{count}` | Number of segments                       | `3`, `5`, `7`, `12`                                           |
-| `X`       | Exactly this many segments (not best-of) | `SET7X` = exactly 7 sets                                      |
-| `A`       | Aggregate scoring across segments        | `HAL2A` = 2 halves, aggregate                                 |
-| `-S:`     | Segment (set) format specification       | `-S:6/TB7`, `-S:T10P`, `-S:TB11`, `-S:O3`                     |
-| `-G:`     | Game-level format within segments        | `-G:3C`, `-G:TN3D`                                            |
-| `-F:`     | Final segment format (when different)    | `-F:TB10`, `-F:6/TB7@12`                                      |
-| `-M:`     | Match-level constraint                   | `-M:T50` (50-minute match time cap)                           |
+| Segment         | Description                                            | Examples                                                      |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| `{ROOT}`        | Match root type (see table below)                      | `SET`, `HAL`, `QTR`, `PER`, `RND`, `FRM`, `MAP`, `MAT`, `INN` |
+| `{count}`       | Number of segments                                     | `3`, `5`, `7`, `12`                                           |
+| `X`             | Exactly this many segments (not best-of)               | `SET7X` = exactly 7 sets                                      |
+| `A`             | Aggregate scoring across segments                      | `HAL2A` = 2 halves, aggregate                                 |
+| `-S:`           | Segment (set) format specification                     | `-S:6/TB7`, `-S:T10P`, `-S:TB11`, `-S:O3`                     |
+| `-S2:` … `-SN:` | Complete rule for a numbered set in odd best-of tennis | `-S2:T20/TB7`, `-S4:4/TB7`                                    |
+| `-G:`           | Game-level format within segments                      | `-G:3C`, `-G:TN3D`                                            |
+| `-F:`           | Final segment format (when different)                  | `-F:TB10`, `-F:6/TB7@12`                                      |
+| `-M:`           | Match-level constraint                                 | `-M:T50` (50-minute match time cap)                           |
 
 ### Simplified Form
 
@@ -137,11 +138,11 @@ Unlike segment-level timed formats (`-S:T45`) where each segment is independentl
 | `A`      | Aggregate scoring across all segments | `SET7XA-S:T10P`, `HAL2A-S:T45`    |
 | `XA`     | Combined: exactly N, aggregate        | `SET7XA-S:T10P` (INTENNSE format) |
 
-In an `XA` format, `-F:` describes the sudden-death decider that settles level aggregate totals (`SET3XA-S:T10-F:TB1`). The decider is **not one of the N sets**: it is set N + 1, played only when the totals are level, so `-F:` governs set N + 1 and never set N (since 7.5.0). See [aggregateDeciderSetNumber / finalSetGoverns](/docs/governors/matchup-format-governor#aggregatedecidersetnumber--finalsetgoverns).
+In an `XA` format, `-F:` describes the sudden-death decider that settles level aggregate totals (`SET3XA-S:T10-F:TB1`). The decider is **not one of the N sets**: it is set N + 1, played only when the totals are level, so `-F:` governs set N + 1 and never set N. See [aggregateDeciderSetNumber / finalSetGoverns](/docs/governors/matchup-format-governor#aggregatedecidersetnumber--finalsetgoverns).
 
 ## Overtime and extra time
 
-Overtime codes the scoring engine scores are valid for tournament use in Factory releases after 7.29.0; a match clock with overtime, and untimed or tiebreak-bearing periods, are not. Its
+Overtime codes the scoring engine scores are valid for tournament use; a match clock with overtime, and untimed or tiebreak-bearing periods, are not. Its
 explanation and examples are split into short pages:
 
 - [Overtime syntax and overview](./overtime/index.md)
@@ -163,12 +164,12 @@ scores as it always did; setting one as a matchUp, structure, draw or collection
 (`UNRECOGNIZED_MATCHUP_FORMAT`).
 
 ```js
-import { matchUpFormatCode } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const matchUpFormat = 'SET3-S:6/TB7';
 
 // validate matchUpFormat codes
-const valid = matchUpFormatCode.isValidMatchUpFormat({ matchUpFormat });
+const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });
 
 // parse matchUpFormat codes into an object representation
 // tiebreakFormat and tiebreakSet are mutually exclusive
@@ -191,16 +192,16 @@ const {
     tiebreakFormat: { tiebreakTo },
     tiebreakSet: { tiebreakTo },
   },
-} = matchUpFormatCode.parse(matchUpFormat);
+} = tools.formats.parse(matchUpFormat);
 
 // stringify object representation
-const result = matchUpFormatCode.stringify({
+const result = tools.formats.stringify({
   bestOf: 1,
   setFormat: { timed: true, minutes: 20 },
 });
 ```
 
-**See also:** [matchUpFormat Governor](/docs/governors/matchup-format-governor) for detailed API documentation including return types, parameters, and edge cases.
+**See also:** [matchUpFormat Tools](/docs/governors/matchup-format-governor) for detailed API documentation including return types, parameters, and edge cases.
 
 ## matchUpFormat discovery
 
@@ -247,20 +248,20 @@ engine.setMatchUpStatus({
 
 #### Tennis
 
-| Format                | Code                      | Notes                                |
-| --------------------- | ------------------------- | ------------------------------------ |
-| Standard match        | `SET3-S:6/TB7`            | Best of 3 sets, tiebreak to 7 at 6-6 |
-| Grand Slam            | `SET5-S:6/TB7`            | Best of 5 sets                       |
-| ATP Doubles           | `SET3-S:6/TB7-F:TB10`     | Final set is match tiebreak to 10    |
-| Wimbledon 2019        | `SET5-S:6/TB7-F:6/TB7@12` | Final set tiebreak at 12-12          |
-| Australian Open 2019+ | `SET5-S:6/TB7-F:6/TB10`   | Final set tiebreak to 10             |
-| Short sets            | `SET3-S:4/TB7`            | Sets to 4                            |
-| Fast4                 | `SET3-S:4/TB5@3`          | Tiebreak at 3-3                      |
-| Pro set               | `SET1-S:8/TB7`            | Single set to 8                      |
-| College pro set       | `SET1-S:8/TB7@7`          | Tiebreak at 7-7                      |
-| World Team Tennis     | `SET5-S:5NOAD/TB9NOAD@4`  | NoAD games and tiebreaks             |
-| Timed 20 min          | `T20`                     | Simplified timed format              |
-| Points-based timed    | `T10P`                    | 10-minute points-based               |
+| Format                | Code                      | Notes                                            |
+| --------------------- | ------------------------- | ------------------------------------------------ |
+| Standard match        | `SET3-S:6/TB7`            | Best of 3 sets, tiebreak to 7 at 6-6             |
+| Grand Slam            | `SET5-S:6/TB7`            | Best of 5 sets                                   |
+| ATP Doubles           | `SET3-S:6NOAD/TB7-F:TB10` | No-Ad games; final set is a match tiebreak to 10 |
+| Wimbledon 2019        | `SET5-S:6/TB7-F:6/TB7@12` | Final set tiebreak at 12-12                      |
+| Australian Open 2019+ | `SET5-S:6/TB7-F:6/TB10`   | Final set tiebreak to 10                         |
+| Short sets            | `SET3-S:4/TB7`            | Sets to 4                                        |
+| Fast4                 | `SET3-S:4/TB5@3`          | Tiebreak at 3-3                                  |
+| Pro set               | `SET1-S:8/TB7`            | Single set to 8                                  |
+| College pro set       | `SET1-S:8/TB7@7`          | Tiebreak at 7-7                                  |
+| World Team Tennis     | `SET5-S:5NOAD/TB9NOAD@4`  | NoAD games and tiebreaks                         |
+| Timed 20 min          | `T20`                     | Simplified timed format                          |
+| Points-based timed    | `T10P`                    | 10-minute points-based                           |
 
 #### INTENNSE (Timed Aggregate Tennis)
 

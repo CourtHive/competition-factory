@@ -1,12 +1,12 @@
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
-import { indexed, storedLoserId } from './planShared';
-import { withdrawnExitReset } from './unwindPath';
-import { removalCertified } from './landingRemoval';
 import { heldByeCarryWithdrawal } from './carriedExit';
+import { indexed, storedLoserId } from './planShared';
+import { removalCertified } from './landingRemoval';
+import { withdrawnExitReset } from './unwindPath';
 
 // constants and types
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition, SideExitProvenanceEntry } from '@Types/tournamentTypes';
+import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -16,7 +16,7 @@ export type CarrySource = { drawDefinition?: DrawDefinition; matchUpId?: string 
  * C27: a cleared single exit whose loser carried it across the link, the carry still pending there: the loser matchUp
  * holds the exit this matchUp produced, awarded to the side opposite the carrier with nobody (and no BYE) there yet.
  * v1's `removeDirectedParticipants` takes back the exits the matchUp produced first (`withdrawProducedExits` →
- * `applyWithdrawnExits`: the loser matchUp back to be played, its provenance gone, its `scoredTime` standing), then the
+ * `applyWithdrawnExits`: the loser matchUp back to be played, its provenance gone), then the
  * winner's position (`removeDirectedWinner`), then the carrier's seat (`removeDirectedLoser`). Certified as 2c-1's
  * landing removal is (`removalCertified`): the loser matchUp the only one this matchUp's provenance reaches, the carrier
  * gone nowhere past it. Undefined, the call v1's, otherwise. Planned on the cleared route (`removedOps`) and on a result
@@ -71,18 +71,15 @@ export function takeAdmittedCarry(): string | undefined {
   return matchUpId;
 }
 
-/**
- * the pending carry withdrawn, ahead of the winner's and the carrier's removal (v1's order). A carry withdrawn through a
- * held BYE (C28) has already re-derived the BYE's codes, so the removal's rewrite of them is the quiet one (`rederived`).
- */
+/** the pending carry withdrawn, ahead of the winner's and the carrier's removal (v1's order) */
 export function withPendingCarry(
   view: OutcomeView,
   carry: CarrySource | undefined,
-  removal: (rederived?: boolean) => OutcomeOp[],
+  removal: () => OutcomeOp[],
   { reproduced }: { reproduced?: boolean } = {},
 ): OutcomeOp[] {
   const loserMatchUpId = pendingCarryWithdrawal(view, carry);
-  if (loserMatchUpId) return [...withdrawnExitReset(loserMatchUpId, { keepsScoredTime: true }), ...removal()];
+  if (loserMatchUpId) return [...withdrawnExitReset(loserMatchUpId), ...removal()];
   const held = heldByeCarryWithdrawal(view, carry?.matchUpId, { reproduced });
-  return held ? [...held, ...removal(true)] : removal();
+  return held ? [...held, ...removal()] : removal();
 }

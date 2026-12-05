@@ -2,6 +2,9 @@
  * TEST-ONLY ORACLE: getParticipantRest as it stood on factory dev before the batch (`getParticipantsRest`),
  * copied verbatim below this header. participantsRestDifferential.test.ts holds the batch to it, answer for
  * answer. Retire it once the differential has run green across a release.
+ *
+ * One rule has been applied to the copy since: a TEAM dual counts for nobody's load or rest; its lines do
+ * (`countedIds`, below). It is written out here rather than imported, so the oracle states the rule for itself.
  */
 /**
  * Participant rest — *for each individual in this matchUp, how long have they
@@ -65,16 +68,17 @@
  * actually behind the clock wins. `anchorUnreliable` is reserved for the case
  * where the whole ladder is in the future.
  */
-import { individualIds, isFinished, matchUpLabel, nameFor } from '@Query/matchUps/scheduling/getMatchUpReadiness';
+import { isFinished, matchUpLabel, nameFor } from '@Query/matchUps/scheduling/getMatchUpReadiness';
+import { makeTimingResolver, SchedulingTiming } from '@Query/matchUps/scheduling/schedulingTiming';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
-import { makeTimingResolver, SchedulingTiming } from '@Query/matchUps/scheduling/schedulingTiming';
+import { individualIds } from '@Query/matchUps/scheduling/matchUpIndividuals';
 import { getDailyLimit } from '@Query/extensions/getMatchUpDailyLimits';
 import { zonedWallClockToMs, zonedParts } from '@Tools/zonedDateTime';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
 
 // constants and types
-import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
+import { DOUBLES_MATCHUP, SINGLES_MATCHUP, TEAM } from '@Constants/matchUpTypes';
 import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
@@ -361,6 +365,21 @@ type RestContext = {
 };
 
 /**
+ * Who a begun matchUp counts for: the individuals in it, except for a TEAM dual, whose players are counted in the
+ * lines they played. A dual counts only for a side whose members are unknown, which stands for itself.
+ */
+function countedIds(matchUp: HydratedMatchUp): string[] {
+  const isDual = matchUp.matchUpType === TEAM || !!matchUp.tieMatchUps;
+  if (!isDual) return individualIds(matchUp);
+  const ids: string[] = [];
+  for (const side of matchUp.sides ?? []) {
+    const sideId = side.participantId ?? side.participant?.participantId;
+    if (sideId && !side.participant?.individualParticipantIds?.length) ids.push(sideId);
+  }
+  return ids;
+}
+
+/**
  * The matchUps on the measured day that have already begun — finished or
  * currently under way. A match that has not started yet is not load the
  * director has already spent, so it is excluded; readiness reports those as
@@ -387,7 +406,7 @@ function collectPriorMatchUps(target: HydratedMatchUp, context: RestContext): Pr
     if (!isFinished(matchUp) && !underWay) continue;
     if (placedOnlyAfter(matchUp, times, targetScheduledMs)) continue;
     results.push({
-      individuals: new Set(individualIds(matchUp)),
+      individuals: new Set(countedIds(matchUp)),
       normalizedTimes: times,
       underWay,
       matchUp,

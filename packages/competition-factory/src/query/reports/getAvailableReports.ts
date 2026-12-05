@@ -1,8 +1,8 @@
+import { MISSING_TOURNAMENT_RECORD, type ErrorType } from '@Constants/errorConditionConstants';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { ReportAvailability } from '@Types/reportTypes';
-import { Tournament } from '@Types/tournamentTypes';
+import { HydratedMatchUpSchedule, Tournament } from '@Types/tournamentTypes';
 
 // constants
 import {
@@ -135,7 +135,7 @@ type GetAvailableReportsArgs = {
 
 export function getAvailableReports({
   tournamentRecord,
-}: GetAvailableReportsArgs): { availableReports: ReportAvailability[] } | { error: any } {
+}: GetAvailableReportsArgs): { availableReports: ReportAvailability[] } | { error: ErrorType } {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const hasEvents = (tournamentRecord.events?.length ?? 0) > 0;
@@ -155,7 +155,10 @@ export function getAvailableReports({
   const hasScheduledMatchUps = (tournamentRecord.events ?? []).some((e) =>
     (e.drawDefinitions ?? []).some((d) =>
       (d.structures ?? []).some((s) =>
-        (matchUpsOf(s) ?? []).some((m) => m.schedule?.scheduledTime || m.schedule?.startTime || m.schedule?.calledAt),
+        (matchUpsOf(s) ?? []).some(
+          (m) =>
+            m.schedule?.scheduledTime || (m.schedule as HydratedMatchUpSchedule)?.startTime || m.schedule?.calledAt,
+        ),
       ),
     ),
   );

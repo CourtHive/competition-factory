@@ -1,3 +1,5 @@
+import { TEMPLATE_SEEDING_ITF as SEEDING_ITF_POLICY } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { eventConstants } from '@Constants/eventConstants';
@@ -7,7 +9,6 @@ import { expect, it } from 'vitest';
 
 // constants and fixtures
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
-import SEEDING_ITF_POLICY from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 const { SINGLES } = eventConstants;
 
@@ -29,7 +30,7 @@ it('generates correct finishingPositionRanges for SINGLE_ELIMINATION draws', () 
   const { eventId } = eventResult;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 

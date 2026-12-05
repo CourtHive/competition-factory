@@ -12,7 +12,7 @@ A further check, `verify:ecosystem`, runs downstream consumer tests against the 
 | `verify:types`             | type errors anywhere in `src`, test files included (`tsconfig.tests.json`); and `verify:implicit-any` — a directory gaining implicit `any`                                                                                                                                                                                                                                                                                                                                                                                                                                      | ~25 s  |
 | `verify:lint`              | style + cognitive-complexity violations; zero-warnings rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ~5 s   |
 | `verify:layers`            | a runtime import into a higher layer that `baseline/layers.json` does not hold (a type-only one that `baseline/layers-types.json` does not hold), or a baseline entry the source no longer has (lower it in the same PR); a production file outside every layer; an internal import that resolves to nothing                                                                                                                                                                                                                                                                    | ~1 s   |
-| `verify:exit-tenant`       | a NEW file in `src/` reaching for `matchUpStatusCodes` — the LEGACY array whose per-side exit tenant was evicted; reads `sideExitProvenance` instead. Allowlisted by FILE, with a reason each, and a stale entry fails so the list ratchets down                                                                                                                                                                                                                                                                                                                                | ~0 s   |
+| `verify:exit-tenant`       | a file in `src/` reaching for `matchUpStatusCodes`, the positional array of records written before 8.0.0 that nothing writes or reads to decide. Allowlisted by FILE, with a reason each, and a stale entry fails so the list ratchets down                                                                                                                                                                                                                                                                                                                                     | ~0 s   |
 | `verify:outcome-spec`      | outcome v2 deciding by a name its spec does not state: every `Route` id named in `outcome-pipeline.md` § 3, every refusal row `refusals.ts` raises a row of § 2 (outcome v2 executor plan G5); `--self-test` first                                                                                                                                                                                                                                                                                                                                                              | ~0 s   |
 | `verify:coverage`          | regressions below `95/97/87/97.5` statements/functions/branches/lines                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | ~100 s |
 | `verify:coverage-headroom` | a change spending more than 25 items of margin before the coverage floor; always prints headroom per metric                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ~0 s   |
@@ -25,7 +25,7 @@ A further check, `verify:ecosystem`, runs downstream consumer tests against the 
 | `verify:bundle-size`       | a file in `dist/` grew beyond +10 % vs baseline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | ~1 s   |
 | `verify:consumer-bundle`   | what a CONSUMER bundles, built from `dist/esm` with esbuild (minify, ESM, gzip): seven fixtures, from bare `syncEngine` to TMX's import union, may grow +10 % vs baseline and +15 % vs the last release (anchor); the narrow ones must also stay under a share of `tournamentEngine` (shake ceilings). A failure names the source areas that grew                                                                                                                                                                                                                               | ~1 s   |
 | `verify:constants`         | Constants-only source, built ESM browser graph, CJS sourcemaps and self-contained declarations; seven forbidden dependency/host plants plus an erased-type positive control. `verify:pack` checks both package conditions, no-DOM types, root constants parity and packed browser bundle bytes.                                                                                                                                                                                                                                                                                 | ~1 s   |
-| `verify:score-entry-state` | `tods-competition-factory/score-entry-state` reaches only score-entry and scoring code: every module of its source graph, its built ESM (whole namespace and a minimal consumer, browser bundle, no `document`/`window`/`process`/`require(`), its CJS bundle's sources and its `.d.ts` imports, against an allow-list of areas and a named forbidden list (global state, engines, governors, the root barrel, `async_hooks`, the tools that read engine state). `--self-test` plants each forbidden import and asserts it fires                                                | ~1 s   |
+| `verify:score-entry-state` | `competition-factory/score-entry-state` reaches only score-entry and scoring code: every module of its source graph, its built ESM (whole namespace and a minimal consumer, browser bundle, no `document`/`window`/`process`/`require(`), its CJS bundle's sources and its `.d.ts` imports, against an allow-list of areas and a named forbidden list (global state, engines, governors, the root barrel, `async_hooks`, the tools that read engine state). `--self-test` plants each forbidden import and asserts it fires                                                     | ~1 s   |
 | `verify:surface`           | a public export was removed (breaking) or signature drifted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ~1 s   |
 | `verify:deprecations`      | a `@deprecated` tag missing from, or unexpected in, the PACKED declarations: `postbuild.mjs` injects one per scheduled-for-removal route of the transition manifest and per positional guard-list name (governor namespace members and `MethodSignatures` entries), on `utilities` and on the five long-deprecated aliases; also checks each named replacement resolves, and runs an editor probe (TypeScript language service, ESM / CJS / node10) that the strike-through fires and does not leak to `tools`. `--self-test` first, plus a negative control on the packed text | ~10 s  |
 | `verify:pack`              | the published `.d.ts` references an internal path that didn't get packed; runtime `require()` smoke after `npm install` of the tarball                                                                                                                                                                                                                                                                                                                                                                                                                                          | ~30 s  |
@@ -53,10 +53,11 @@ The baselines live under `scripts/verify/baseline/`:
 - **`consumer-bundle.json`** — per consumer fixture: raw + gzip of the bundled output, its module count, and its minified bytes per source area (from the esbuild metafile). +10 % by default (`--budget=N`); the areas let a failure say what was pulled in. `verify:bundle-size` cannot see this: when a governor starts importing a generator, the published files grow by one export line, because the generator was already in them. Raising it takes a reason: `pnpm verify:consumer-bundle -- --update-baseline --reason="..."`, which must name every area that grew by 2 KB or more and is stored beside the numbers (`acknowledged`). `--seed-new --reason="..."` adds a new fixture without re-measuring the others. The shake ceilings in the script are not in any baseline, so no flag raises them.
 - **`consumer-bundle-anchor.json`** — each consumer fixture's raw + gzip at the last factory release (`release`, `commit`). A fixture may not grow more than +15 % past it, raw or gzip, whatever the baseline says: `--update-baseline` never writes this file, so acknowledgements between two releases cannot add up past the anchor budget. A fixture added since the release is anchored where it starts (`seeded`, written by `--seed-new` or `--update-baseline`). See [Resetting the consumer-bundle anchor](#resetting-the-consumer-bundle-anchor).
 - **`coverage-headroom.json`** — items of margin per metric before the coverage floor. A change may spend 25 by default (`--budget=N`); accept a new margin with `node scripts/verify/coverage-headroom.mjs --update-baseline`. Percentages hide how close the floor is — 95.09 % against a 95 floor was **39 statements** out of 43,284 — so this tracks the number in items.
-- **`hydrations.json`** — v1's draw hydrations and `getMatchUpsMap` builds per census arm (`calls`, `total`, `worst`); may only fall. Lower it with `PIPELINE_HYDRATIONS=1 HYDRATIONS_UPDATE=1 OUTCOME_PIPELINE=v1 TZ=UTC npx vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts`; a rise is written only with `HYDRATIONS_ACCEPT_RISE=1` as well.
+- **`hydrations.json`** — v1's draw hydrations and `getMatchUpsMap` builds per census arm (`calls`, `total`, `worst`); may only fall. Lower it with `PIPELINE_HYDRATIONS=1 HYDRATIONS_UPDATE=1 TZ=UTC pnpm exec vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts`; a rise is written only with `HYDRATIONS_ACCEPT_RISE=1` as well.
 - **`any-count.json`** — `any` per directory in non-test `src`; it may only fall (`verify:any-count`, below).
+- **`public-types.json`** — per public member (engine method, `tools` / `availability` function, exported model type), its
+  count of `any` and index signatures by category; it may only fall (`verify:public-types`, below).
 - **`tsc-implicit-any.json`** — implicit `any` (TS7xxx) per directory in non-test `src`; may only fall (`verify:implicit-any`, below).
-- **`tsc-hard-union.json`** — tsc errors per directory under the 8.0.0 hard `Structure`/`DrawLink` unions; may only fall (`verify:hard-union`, below).
 
 All of them are tracked in git so the budget travels with the code.
 
@@ -130,7 +131,7 @@ with `dev` says nothing about the release.
 
 `.github/workflows/verify.yml` runs the `verify` chain on every PR + push to master, across the Node version matrix declared in `package.json#engines.node`. The job is skipped on release-please merge commits (CHANGELOG/version-only changes that don't need re-verification). The surface and bundle-size baselines participate in the same diff so updates are reviewable.
 
-`.github/workflows/npm-publish.yml` runs `lint` + `check-types` + `build` at tag-time, then `npm publish` triggers `prepublishOnly` (= `pinst --disable && pnpm verify`) which re-runs the `verify` chain against the exact tagged commit before anything ships to npm.
+`.github/workflows/npm-publish.yml` installs the workspace with `pnpm install --frozen-lockfile` at the root, runs `lint` + `check-types` + `build` at tag-time, proves the tag's tree was verified (`verify:verified-release`), runs `verify:release`, then publishes with `pnpm publish --ignore-scripts`. pnpm rewrites the `workspace:` ranges in the packed manifest; `prepublishOnly` (= `pinst --disable && pnpm verify`) guards only a manual local publish.
 
 ## Adding a new check
 
@@ -142,7 +143,8 @@ with `dev` says nothing about the release.
 ## `check:request-shapes` — the request-shape typing guard
 
 Part of `verify:generated`. The factory types its DOMAIN data rigorously; this asserts the same of
-its REQUEST shapes — exported types named `*Args`, plus the `*Profile` sub-objects they nest.
+its REQUEST shapes — exported types named `*Args`, plus the `*Profile` sub-objects they nest — and,
+for rule 1, of the first parameter of every engine method in `MethodSignatures`.
 
 Two rules:
 
@@ -161,11 +163,20 @@ there to `string` would take its own source of protection with it. Rule 1 still 
 `any`. Closing that gap would need a hand-maintained field-to-union list — the exact artifact whose
 drift motivated `check:enum-exports`.
 
+The engine-method pass resolves each signature through the type checker, because each entry wraps
+`typeof sourceFn` and the keys a caller passes only exist once the compiler has expanded it. A key is
+flagged when it resolves to exactly `any` or `any[]`: declared so, untyped in a destructured parameter,
+or reached through a shared Args type or an alias.
+
 **The allowlist is half the point.** `requestShapes.allow.json` enumerates every field that cannot be
 typed today with a one-line reason, so the debt is countable instead of invisible. An entry matching
-nothing **fails** the run, the same stale-waiver rule `verify:audit` applies to advisories.
+nothing **fails** the run, the same stale-waiver rule `verify:audit` applies to advisories. The
+engine-method keys still typed `any` are listed under `methodParams` (`method.key`, each with a code
+from `methodParamReasons`). That list is a ratchet: it may only shrink, since a typed key that
+regresses to `any` is not on it.
 
-`pnpm check:request-shapes:self-test` asserts that both rules and the polysemy rule actually FIRE,
+`pnpm check:request-shapes:self-test` asserts that both rules, the polysemy rule and the engine-method
+pass actually FIRE,
 and runs immediately before the real check in `verify:generated`. A guard measured at zero that has
 never been shown to fail is indistinguishable from a scan that matches nothing.
 
@@ -181,6 +192,23 @@ this ratchet is the only thing holding the count.
 - It refuses to write a rise. `--accept-rise` records one deliberately, so it shows up as a reviewed line
   in the baseline diff, never silently.
 - `pnpm verify:any-count --self-test` proves it fires on a rise and stays quiet on a fall.
+
+## `verify:public-types` — the public type surface may only get tighter
+
+`scripts/verify/publicTypes.mjs`, run by `verify:types`. It reads what a consumer sees, through the type checker: every
+member of `FactoryEngineTyped`, every function of `tools` and `availability` (one namespace level deep) and every
+exported interface and type alias of `src/types`. Each loose member gets a count per category: the
+`(...args: any[]) => any` `fallback`; `param:any`, `param:keys` and `param:index` for the first parameter (depth 1);
+`ret:any`, `ret:keys` and `ret:index` for the result (depth 2, through arrays and unions); `type:any` and `type:index`
+for a model type (depth 1). The shared result envelope's `context` (`ResultType.context`) is one declaration, so it is
+counted once, on `types.ResultType`, and not again on every method that returns `ResultType & { … }`; an index or
+`any` on a method's own success shape still counts on that method. It fails when a count rises above `baseline/public-types.json`, or a member absent from it
+is loose at all. A fall passes; lower the baseline with `node scripts/verify/publicTypes.mjs --update-baseline`, which
+refuses a rise unless `--accept-rise` is also given. `--self-test` plants a program with one looseness per category.
+
+`verify:any-count` cannot see this: one shared shape (a result's `info: any`, an index signature on a hydrated
+matchUp) reaches hundreds of methods from one line of source, and a public type loosened after a major can only be
+tightened again in the next one.
 
 ## `verify:layers` — imports into a higher layer may only go down
 
@@ -237,18 +265,6 @@ It follows `verify:any-count`'s rules: a rise, or a new key with errors, fails; 
 lower counts and refuses a rise unless `--accept-rise`; a tsc run that exits non-zero with no parsable
 error fails rather than reading as clean. `node scripts/verify/tscRatchet.mjs --self-test` proves the
 parsing and the rise rule.
-
-## `verify:hard-union` — the 8.0.0 `Structure` union, ratcheted toward zero
-
-The third mode of `scripts/verify/tscRatchet.mjs`, also run by `verify:types`. It copies `src/types` to a temp
-directory, deletes the `never` fields that make `Structure` and `DrawLink` "soft" (#5214), maps `@Types/*` to the
-copy, and counts tsc errors per directory in non-test `src` against `baseline/tsc-hard-union.json` (44 at the start,
-all in the 14 unconverted writes and the areas another workstream holds). A read added the old way —
-`structure.matchUps` without narrowing — raises the count; read it through `matchUpsOf` / `positionAssignmentsOf` /
-`structuresOf` (`@Helpers/drawTopology/structureMembers`) or narrow on `structureType`. `src/tests/typeAssertions` is not counted:
-its soft-form assertions fail under the hard form by design. When the count is 0 everywhere, 8.0.0 deletes the
-`never` fields. The transform refuses to run unless each `never`
-line is found exactly once, so a reshaped `tournamentTypes.ts` fails loudly instead of silently counting the soft form.
 
 ## Resetting the consumer-bundle anchor
 

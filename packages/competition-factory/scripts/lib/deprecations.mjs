@@ -10,16 +10,13 @@
  *   governor   the export specifier of a governor namespace member (`drawsGovernor.addGoesTo`,
  *              `drawsGovernor.query.addGoesTo`, `governors.drawsGovernor.addGoesTo`, the governors subpath)
  *   engine     the `MethodSignatures` entry, which types `tournamentEngine` / `competitionEngine` methods
- *   utilities  the root export specifier of `utilities`, the deprecated alias of `tools`
- *   alias      the five long-deprecated aliases tagged in source (`ALIASES` below)
  *
  * A tag on the export specifier, not on the declaration, so a function that is also exported elsewhere
  * (`tools.formats.parse`, the root `toStatObjects`) stays untagged there.
  *
  * WHAT IS TAGGED is read, never listed here: every `engineDisposition: "scheduled-for-removal"` route of
  * `documentation/engine-api-transition.json` (in the governors that row names), and every name of the positional
- * guard list `src/tests/governors/positionalGovernorFunctions.ts` (in every governor that holds it). Only the alias
- * list is fixed, because those names have no manifest.
+ * guard list `src/tests/governors/positionalGovernorFunctions.ts` (in every governor that holds it).
  *
  * `verify:deprecations` counts the tags in the PACKED declarations against `planDeprecations` and runs an editor
  * probe; `generateMethodSignatures.mjs` writes the same engine messages into `src/` for in-repo editors.
@@ -31,8 +28,6 @@ export const GUIDE = 'https://courthive.github.io/competition-factory/docs/migra
 export const ANCHORS = {
   routes: `${GUIDE}#governor-and-engine-route-removals`,
   positional: `${GUIDE}#stateless-functions-move-to-tools`,
-  utilities: `${GUIDE}#utilities-is-removed`,
-  aliases: `${GUIDE}#removed-options-constants-and-fields`,
 };
 export const MANIFEST_PATH = 'documentation/engine-api-transition.json';
 export const GUARD_PATH = 'src/tests/governors/positionalGovernorFunctions.ts';
@@ -50,57 +45,6 @@ const GUARD_DESTINATIONS = {
   retiring: () => 'the getPublishState query',
 };
 
-/**
- * The five long-deprecated aliases (six names), as the built declarations hold them: `container` is the top-level
- * declaration (rollup may suffix it `$n`), `member` the property or namespace member inside it, or absent when the
- * container itself is the alias. `files` are the bundles that declare it. The messages repeat the source tags.
- */
-export const ALIASES = [
-  {
-    alias: 'getNotices',
-    container: 'globalState',
-    member: 'getNotices',
-    files: ['root'],
-    message: `Use \`getPayloads\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'notices',
-    container: 'CallListenerArgs',
-    member: 'notices',
-    files: ['root'],
-    message: `Alias for \`payloads\`, kept for pre-5.0.0 providers; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'SCHEDULE_METHOD',
-    container: 'matchUpActionConstants',
-    member: 'SCHEDULE_METHOD',
-    files: ['root', 'constants'],
-    message: `The method of SCORE, CLEAR_SCORE and EXIT, misnamed: use \`SCORE_METHOD\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  ...['PositionActionsArgs', 'MatchUpActionsArgs'].map((container) => ({
-    alias: 'restrictAdHocRoundParticipants',
-    container,
-    member: 'restrictAdHocRoundParticipants',
-    files: ['root'],
-    message: `No effect: a participant already in an AD_HOC round is never offered for it; removed in 8.0.0 (${ANCHORS.aliases})`,
-  })),
-  {
-    alias: 'eventInfo',
-    container: 'getTournamentInfo',
-    member: 'eventInfo',
-    files: ['root'],
-    message: `Never returned: the events are listed on \`tournamentInfo.eventInfo\`; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-  {
-    alias: 'EntryFee',
-    container: 'EntryFee',
-    files: ['root'],
-    message: `Use \`RegistrationEntryFee\`, which this aliases; removed in 8.0.0 (${ANCHORS.aliases})`,
-  },
-];
-
-export const UTILITIES_MESSAGE = `Alias of \`tools\`; removed in 8.0.0: replace \`utilities.\` with \`tools.\` (${ANCHORS.utilities})`;
-
 const code = (path) => (/^[\w$.]+$/.test(path) ? `\`${path}\`` : path);
 
 /** One route's replacement, as the manifest records it: a path, a sentence, or several named routes. */
@@ -116,7 +60,9 @@ export function readGuardList(text) {
   const groups = {};
   for (const [, group, list] of body.matchAll(/^\s+(\w+): \[([^\]]*)\]/gm))
     groups[group] = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  if (!Object.keys(groups).length) throw new Error(`no groups read from ${GUARD_PATH}`);
+  // an empty list (8.0.0: every positional function has left the governors) is read as no groups, not as a misread
+  const empty = /POSITIONAL_GOVERNOR_FUNCTIONS\s*=\s*\{\s*\}/.test(body);
+  if (!Object.keys(groups).length && !empty) throw new Error(`no groups read from ${GUARD_PATH}`);
   const unknown = Object.keys(groups).filter((g) => !GUARD_DESTINATIONS[g]);
   if (unknown.length) throw new Error(`${GUARD_PATH}: no destination for group(s) ${unknown.join(', ')}`);
   return groups;
@@ -297,32 +243,12 @@ function nonGovernorNamespaces(structure, governorNamespaces) {
   return reached;
 }
 
-/** The single member `member` of top-level declaration(s) `container`, or the declaration itself. */
-function aliasHosts(ts, structure, alias) {
-  const statements = structure.topLevel.get(alias.container) ?? [];
-  if (!alias.member) return statements;
-  const hosts = [];
-  for (const st of statements) {
-    if (ts.isModuleDeclaration(st)) {
-      for (const spec of structure.namespaces.get(st.name.text) ?? [])
-        if (spec.public === alias.member) hosts.push(spec.node);
-      continue;
-    }
-    const visit = (n) => {
-      if (ts.isPropertySignature(n) && nameOf(n) === alias.member) hosts.push(n);
-      else ts.forEachChild(n, visit);
-    };
-    visit(st);
-  }
-  return hosts;
-}
-
 const addressOf = (kind, key) => `${kind}:${key}`;
 
 /**
  * Where tags belong in one built declaration file, and the problems that make the plan untrustworthy:
  * `{ targets: [{ address, category, name, node, message, paths? }], problems: string[] }`.
- * `bundle` is `root`, `constants` or `score-entry-state` (aliases name the bundles that declare them).
+ * `bundle` is `root`, `constants` or `score-entry-state`.
  */
 export function planDeprecations(ts, text, deprecations, { bundle = 'root', fileName = 'bundle.d.ts' } = {}) {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
@@ -400,34 +326,6 @@ export function planDeprecations(ts, text, deprecations, { bundle = 'root', file
       node: m,
       message: entry.message,
     });
-  }
-
-  // utilities
-  const utilities = structure.rootExports.filter((e) => e.public === 'utilities');
-  if (bundle === 'root' && utilities.length !== 1) problems.push(`${utilities.length} root exports named utilities`);
-  for (const u of utilities)
-    targets.push({
-      address: addressOf('export', 'utilities'),
-      category: 'utilities',
-      name: 'utilities',
-      node: u.node,
-      message: UTILITIES_MESSAGE,
-    });
-
-  // aliases
-  for (const alias of ALIASES) {
-    if (!alias.files.includes(bundle)) continue;
-    const hosts = aliasHosts(ts, structure, alias);
-    if (hosts.length !== 1)
-      problems.push(`alias ${alias.alias} in ${alias.container}: ${hosts.length} declarations found, expected 1`);
-    for (const node of hosts)
-      targets.push({
-        address: addressOf('alias', `${alias.container}.${alias.member ?? alias.alias}`),
-        category: 'alias',
-        name: alias.alias,
-        node,
-        message: alias.message,
-      });
   }
   return { targets, problems, sf };
 }

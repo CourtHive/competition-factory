@@ -128,7 +128,7 @@ attribute (a `PolicyDefinitions`) on the Tournament, Event, DrawDefinition or St
 **Which category a matchUp is timed by.** The `categoryTypes` above are matched against the event's timing
 category type: a stated `category.categoryType` (or `subType`) wins; otherwise an `ageCategoryCode` of 18 or under
 (`U14`, `16U`) reads as `JUNIOR`. Every timing lookup asks it, so an under-age event with no stated type takes the
-`JUNIOR` average, recovery and overnight times (since 7.23.0).
+`JUNIOR` average, recovery and overnight times.
 
 ---
 
@@ -137,8 +137,8 @@ category type: a stated `category.categoryType` (or `subType`) wins; otherwise a
 ### Attach Default Scheduling Policy
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
-import { fixtures } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
 tournamentEngine.setState(tournamentRecord);
@@ -158,7 +158,7 @@ const result = tournamentEngine.attachPolicies({
 ### Custom Scheduling Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCHEDULING } = policyConstants;
 
 const customSchedulingPolicy = {
@@ -562,7 +562,7 @@ period longer than a matchUp gives several matchUps the same start time on one c
 whose start times are not-before times.
 
 ```js
-import { tournamentEngine, fixtures, factoryConstants } from 'tods-competition-factory';
+import { tournamentEngine, fixtures, factoryConstants } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 const { POLICY_TYPE_SCHEDULING } = factoryConstants.policyConstants;
 
@@ -767,7 +767,7 @@ tournamentEngine.setMatchUpDailyLimits({
 The factory provides `POLICY_SCHEDULING_DEFAULT` with reasonable defaults:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
 // Defaults include:

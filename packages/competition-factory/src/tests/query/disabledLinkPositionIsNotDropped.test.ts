@@ -1,8 +1,10 @@
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants and types
@@ -66,7 +68,7 @@ describe('a loser replaced with a BYE in the slot they feed', () => {
     // the falsification: the same absence, minus the marker the engine writes
     const { declined, drawPosition, consolationStructureId } = declinedConsolation();
     const record = tournamentEngine.getTournament().tournamentRecord;
-    const consolation = record.events[0].drawDefinitions[0].structures.find(
+    const consolation = defined(defined(record.events)[0].drawDefinitions)[0].structures.find(
       (s) => s.structureId === consolationStructureId,
     );
     const assignment = consolation.positionAssignments.find((a) => a.drawPosition === drawPosition);
@@ -90,10 +92,13 @@ describe('a loser replaced with a BYE in the slot they feed', () => {
       assignment.extensions = [{ name: DISABLE_LINKS, value: true }];
     }
     const { record } = buildFromSources([eventData]);
-    const rebuilt = record.events[0].drawDefinitions[0].structures.find(
+    const rebuilt = defined(defined(defined(record.events)[0].drawDefinitions)[0].structures).find(
       (s) => s.structureId === consolationStructureId,
     );
-    return { record, assignment: rebuilt.positionAssignments.find((a) => a.drawPosition === drawPosition) };
+    return {
+      record,
+      assignment: defined(positionAssignmentsOf(defined(rebuilt))?.find((a) => a.drawPosition === drawPosition)),
+    };
   };
 
   it('keeps its disabled position through buildFromSources, so the rebuilt record reads the same', () => {

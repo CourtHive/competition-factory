@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { participantGovernor } from 'tods-competition-factory';
+import { participantGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -91,7 +91,7 @@ const penaltyData = {
 let result = engine.addPenalty(penaltyData);
 ```
 
-`penaltyType` is a `PenaltyTypeEnum` code (`BALL_ABUSE` is `'BALL_ABUSE'`), and the code is what is stored; render it through `@courthive/i18n` (`penalties.<CODE>`). A legacy value from earlier releases, a display label (`'Ball Abuse'`) or a misspelling (`EQUIMENT_VIOLATION`, `FAILUIRE_TO_SIGN_IN`, `'Unsportmanlike Conduct'`, `'Puncuality'`), is still accepted and stored as its code; 8.0.0 stops accepting them. See [penaltyConstants](../constants.mdx).
+`penaltyType` is a `PenaltyTypeEnum` code (`BALL_ABUSE` is `'BALL_ABUSE'`), and the code is what is stored; render it through `@courthive/i18n` (`penalties.<CODE>`). A legacy value from earlier releases, a display label (`'Ball Abuse'`) or a misspelling (`EQUIMENT_VIOLATION`, `FAILUIRE_TO_SIGN_IN`, `'Unsportmanlike Conduct'`, `'Puncuality'`), is refused with `INVALID_VALUES` (`context.code` names the code to store) since 8.0.0; one already stored is still read as its code. See [penaltyConstants](../constants.mdx).
 
 ---
 
@@ -165,7 +165,7 @@ engine.addPersonOtherId({
 - `INVALID_VALUES` — when the participant is not INDIVIDUAL (has no `person` object). Only INDIVIDUAL participants accept `personOtherIds`.
 - `EXISTING_PERSON_OTHER_ID` — when the organisation already has a different id on this person and `replaceExisting` is not set.
 
-**Purpose:** Establish a stable, queryable link between a TODS participant and an external identity — a federation member roster, a canonical person registry, or any other identifier-issuing system. The mutation is the write-half of the TODS `personOtherIds` shape; reads use that array directly.
+**Purpose:** Establish a stable, queryable link between a tournament participant and an external identity — a federation member roster, a canonical person registry, or any other identifier-issuing system. The mutation is the write-half of the tournament record's `personOtherIds` shape; reads use that array directly.
 
 ---
 
@@ -804,7 +804,7 @@ Modify the payment status of multiple participants, referenced by participantId.
 Valid `paymentState` values: `PAID`, `UNPAID`, `PARTIAL`, `WAIVED`, `REFUNDED`. `PARTIAL` is intended for doubles or installment scenarios where one component has paid and the other has not; `WAIVED` for comps, sponsorships, or fee waivers; `REFUNDED` for participants who paid but were later refunded.
 
 ```js
-import { factoryConstants } from 'tods-competition-factory';
+import { factoryConstants } from 'competition-factory';
 const { PAID, REFUNDED } = factoryConstants.participantConstants;
 
 engine.modifyParticipantsPaymentStatus({

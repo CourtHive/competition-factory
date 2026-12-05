@@ -1,10 +1,12 @@
 import { CANNOT_MODIFY_TIEFORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
-import { COLLEGE_D3 } from '@Constants/tieFormatConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -13,13 +15,15 @@ import { readFileSync } from 'node:fs';
 import addFormats from 'ajv-formats';
 import Ajv from 'ajv';
 
+const { COLLEGE_D3 } = tieFormatConstants;
+
 function fixture() {
   const {
     tournamentRecord: record,
     drawIds: [drawId],
     eventIds: [eventId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, eventType: TEAM, tieFormatName: COLLEGE_D3 }],
+    drawProfiles: [{ drawSize: 4, eventType: TEAM, tieFormat: resolveTieFormat(COLLEGE_D3) }],
     policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
   });
   const event = record.events![0];
@@ -27,7 +31,7 @@ function fixture() {
   const collection = event.tieFormat!.collectionDefinitions.find((c) => c.matchUpType === SINGLES)!;
   collection.matchUpTypeOptions = [SINGLES, DOUBLES];
   delete collection.matchUpType;
-  const parents = draw.structures!.flatMap((s) => s.matchUps ?? []);
+  const parents = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
   for (const parent of parents)
     for (const child of parent.tieMatchUps ?? [])
       if (child.collectionId === collection.collectionId) delete child.matchUpType;
@@ -144,7 +148,7 @@ it('omitting type is not a reset, and repeated selection/reset are no-ops', () =
   expect(notices).toEqual([]);
 });
 
-it.each(['assign', 'replace', 'lineups', 'drawLineup', 'score', 'state', 'start', 'mixedSchedule'])(
+it.each(['assign', 'replace', 'lineups', 'drawLineup', 'score', 'start', 'mixedSchedule'])(
   'refuses unresolved %s without writes/notices',
   (method) => {
     const f = fixture();
@@ -170,11 +174,13 @@ it.each(['assign', 'replace', 'lineups', 'drawLineup', 'score', 'state', 'start'
     if (method === 'lineups')
       result = tournamentEngine.applyLineUps({ drawId: f.drawId, matchUpId: f.parent.matchUpId, lineUps: [lineUp] });
     if (method === 'drawLineup')
-      result = tournamentEngine.updateTeamLineUp({
-        drawId: f.drawId,
+      result = updateTeamLineUp({
+        tournamentRecord: f.record,
+        drawDefinition: f.draw,
+        event: f.event,
         participantId: f.team.participantId,
         lineUp,
-        tieFormat: f.event.tieFormat,
+        tieFormat: f.event.tieFormat!,
       });
     if (method === 'score')
       result = tournamentEngine.setMatchUpStatus({
@@ -191,12 +197,6 @@ it.each(['assign', 'replace', 'lineups', 'drawLineup', 'score', 'state', 'start'
             ],
           },
         },
-      });
-    if (method === 'state')
-      result = tournamentEngine.setMatchUpState({
-        drawId: f.drawId,
-        matchUpId: f.children[0].matchUpId,
-        matchUpStatus: IN_PROGRESS,
       });
     if (method === 'start')
       result = tournamentEngine.addMatchUpStartTime({

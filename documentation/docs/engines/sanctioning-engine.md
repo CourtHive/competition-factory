@@ -3,7 +3,7 @@ title: Sanctioning Engine
 ---
 
 ```js
-import { sanctioningEngine } from 'tods-competition-factory';
+import { sanctioningEngine } from 'competition-factory';
 ```
 
 The **sanctioningEngine** is a standalone state engine that manages the lifecycle of tournament sanctioning applications. It operates on `SanctioningRecord` documents — propositional objects that describe tournaments an organizer intends to run, subject to approval by a governing body. Once approved, a sanctioning record seeds the creation of a constrained `tournamentRecord`.
@@ -153,6 +153,10 @@ sanctioningEngine.updateEventProposal({
 sanctioningEngine.removeEventProposal({ eventProposalId });
 ```
 
+A proposal becomes an event on activation, so its `eventType` must be `SINGLES`, `DOUBLES`, `TEAM` or `HYBRID`.
+Any other value is refused with `INVALID_EVENT_TYPE`, and the record is left unchanged, by `createSanctioningRecord`,
+`addEventProposal` and `updateEventProposal`, and by `activateFromSanctioning` for a proposal changed by amendment.
+
 ---
 
 ## Endorsement
@@ -190,7 +194,7 @@ The policy is snapshot'd onto the record at submission time — all subsequent v
 
 ```js
 sanctioningEngine.submitApplication({
-  sanctioningPolicy: POLICY_SANCTIONING_USTA,
+  sanctioningPolicy: TEMPLATE_SANCTIONING_USTA,
   submittedBy: 'jane@carytennis.com',
 });
 ```
@@ -290,7 +294,7 @@ written alongside `tournamentTier` for one release (6.24.0) and was removed in 6
 
 ```js
 const { tournamentRecord } = sanctioningEngine.activateFromSanctioning({
-  sanctioningPolicy: POLICY_SANCTIONING_ITF,
+  sanctioningPolicy: TEMPLATE_SANCTIONING_ITF,
 });
 
 // tournamentRecord is ready to load into tournamentEngine
@@ -377,7 +381,7 @@ Returns which policy tiers the current proposal is eligible for, with reasons fo
 
 ```js
 const { eligibleTiers, tierEligibilities } = sanctioningEngine.getEligibleTiers({
-  sanctioningPolicy: POLICY_SANCTIONING_USTA,
+  sanctioningPolicy: TEMPLATE_SANCTIONING_USTA,
 });
 ```
 
@@ -427,16 +431,17 @@ const result = sanctioningEngine.executionQueue([
 
 ## Policy Fixtures
 
-Three sanctioning policies are included as fixtures:
+Three sanctioning policies are published: `POLICY_SANCTIONING_GENERIC` by the factory (`fixtures.policies`), the
+other two by the catalogue package (`@courthive/competition-catalogue`):
 
 | Policy                       | Governing Body | Tiers                                      |
 | ---------------------------- | -------------- | ------------------------------------------ |
 | `POLICY_SANCTIONING_GENERIC` | Generic        | Level 1, 2, 3                              |
-| `POLICY_SANCTIONING_ITF`     | ITF            | M15/W15, M25/W25, W35, W50, W75, W100      |
-| `POLICY_SANCTIONING_USTA`    | USTA           | Level 7 (local) through Level 1 (national) |
+| `TEMPLATE_SANCTIONING_ITF`   | ITF            | M15/W15, M25/W25, W35, W50, W75, W100      |
+| `TEMPLATE_SANCTIONING_USTA`  | USTA           | Level 7 (local) through Level 1 (national) |
 
 Each policy defines: tier constraints (draw types, sizes, formats, prize money, courts, officials), personnel rules, calendar rules, amendment rules, and post-event compliance requirements.
 
 ```js
-import { POLICY_SANCTIONING_ITF } from 'tods-competition-factory/fixtures/policies/POLICY_SANCTIONING_ITF';
+import { TEMPLATE_SANCTIONING_ITF } from '@courthive/competition-catalogue';
 ```

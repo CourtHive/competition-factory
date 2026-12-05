@@ -1,6 +1,6 @@
 // Constants
 import { MISSING_OFFICIAL_RECORD, MISSING_EVALUATION_POLICY } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -13,7 +13,7 @@ type GetEvaluationTemplateArgs = {
 };
 
 export function getEvaluationTemplate({ officialRecord, policyName, evaluationPolicy }: GetEvaluationTemplateArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message?: string; policyName?: string };
   success?: boolean;
   fields?: EvaluationFormField[];

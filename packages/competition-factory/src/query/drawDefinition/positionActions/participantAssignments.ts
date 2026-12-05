@@ -1,8 +1,12 @@
+import { byeTargetsHoldScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
+import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getNumericSeedValue } from '@Query/drawDefinition/getNumericSeedValue';
 import { getNextSeedBlock } from '@Query/drawDefinition/seedGetter';
 import { getParticipantId } from '@Functions/global/extractors';
 import { getDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { definedAttributes } from '@Tools/definedAttributes';
+import { findStructure } from '@Acquire/findStructure';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { unique } from '@Tools/arrays';
 
@@ -33,6 +37,8 @@ type GetValidAssignmentActionsArgs = {
   returnParticipants?: boolean;
   drawDefinition: DrawDefinition;
   isByePosition?: boolean;
+  /** a BYE here would meet a BYE across a WINNER link, or take a seat reserved for an arrival (`positionActions`) */
+  byeWithheld?: boolean;
   drawPosition: number;
   structureId: string;
   event?: Event;
@@ -50,6 +56,7 @@ export function getValidAssignmentActions({
   drawDefinition,
   seedingProfile,
   isByePosition,
+  byeWithheld,
   drawPosition,
   structureId,
   event,
@@ -83,9 +90,21 @@ export function getValidAssignmentActions({
       .map((assignment) => assignment.drawPosition);
   }
 
-  if (!isByePosition) {
+  // a lucky-based draw holds at most one BYE: a second is refused (LUCKY_DRAW_BYE_LIMIT), so it is not offered
+  const luckyByeLimitReached = luckyDrawByeLimitReached({
+    drawType: drawDefinition.drawType,
+    positionAssignments,
+    drawPosition,
+  });
+  if (!isByePosition && !luckyByeLimitReached && !byeWithheld) {
     validAssignmentActions.push({
-      payload: { drawId, structureId, drawPosition, isPositionAction: true },
+      payload: {
+        drawId,
+        structureId,
+        drawPosition,
+        isPositionAction: true,
+        ...byeSchedulingDecision({ drawDefinition, structureId, drawPosition }),
+      },
       willDisableLinks: possiblyDisablingAction,
       method: ASSIGN_BYE_METHOD,
       type: ASSIGN_BYE,
@@ -179,4 +198,32 @@ function validAssignmentsSort(a, b) {
   if (a.bye) return -1;
   if (getNumericSeedValue(a.seedValue) < getNumericSeedValue(b.seedValue) || (a.seedValue && !b.seedValue)) return -1;
   return (a.seedNumber || 0) - (b.seedNumber || 0);
+}
+
+/**
+ * The operator's decision a BYE offer needs before it can be sent.
+ *
+ * A BYE at a seat whose matchUp holds a court or a time is refused `MATCHUP_HAS_SCHEDULING` until the caller says
+ * whether the placement is kept (`preserveScheduling: true`) or released (`false`). The offer at such a seat carries
+ * `preserveScheduling: undefined`, a placeholder in the way `ADD_PENALTY` carries `penaltyCode: undefined`: the client
+ * asks the operator and fills it in. The question is the writer's own (`byeTargetsHoldScheduling`), asked of the
+ * structure the payload names, so the placeholder appears exactly where sending the payload unchanged is refused.
+ */
+function byeSchedulingDecision({
+  drawDefinition,
+  structureId,
+  drawPosition,
+}: {
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  drawPosition: number;
+}) {
+  const { structure } = findStructure({ drawDefinition, structureId });
+  if (!structure) return {};
+  const { matchUps } = getAllStructureMatchUps({
+    matchUpFilters: { isCollectionMatchUp: false },
+    drawDefinition,
+    structure,
+  });
+  return byeTargetsHoldScheduling({ structure, matchUps, drawPosition }) ? { preserveScheduling: undefined } : {};
 }

@@ -1,5 +1,7 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
+import { defined } from '@Tests/helpers/defined';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { addGoesTo, hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
@@ -11,7 +13,7 @@ import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Constants/outcomePipelineConstants';
+
 import { CANNOT_CHANGE_OUTCOME, PROPAGATED_EXITS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
@@ -41,7 +43,7 @@ const generate = () =>
 
 describe('addGoesTo inContextOnly', () => {
   it('puts the edges a stored draw would hold on the hydrated copies, and writes nothing stored', () => {
-    const intact = generate().events[0].drawDefinitions[0];
+    const intact = defined(defined(generate().events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const drawDefinition = structuredClone(intact);
     stripEdges(drawDefinition);
     // CONTROL: the copy really is a draw without its edges
@@ -113,7 +115,6 @@ describe('a correction refused by a recorded result, on a record that stores no 
     expect(hasStoredGoesTo({ drawDefinition: tournamentRecord.events[0].drawDefinitions[0] })).toEqual(false);
     tournamentEngine.setState(tournamentRecord);
 
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
     const corrected = enter(drawId, ['East|1|13', { winningSide: 1 }]);
     expect(corrected.thrown, 'v2 and v1 disagree').toBeUndefined();
     expect(corrected.error?.code).toEqual(CANNOT_CHANGE_OUTCOME.code);
@@ -157,7 +158,7 @@ describe('a clear refused by an exit downstream (row 10), on a record that store
 
   it('is refused on a record with its edges (the rule)', () => {
     prepare();
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
+
     const cleared = enter(byName('Main', 1, 1), toBePlayed);
     expect(cleared.thrown).toBeUndefined();
     expect(cleared.error?.code).toEqual(PROPAGATED_EXITS_DOWNSTREAM.code);
@@ -170,7 +171,6 @@ describe('a clear refused by an exit downstream (row 10), on a record that store
     expect(hasStoredGoesTo({ drawDefinition: tournamentRecord.events[0].drawDefinitions[0] })).toEqual(false);
     tournamentEngine.setState(tournamentRecord);
 
-    setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
     const cleared = enter(byName('Main', 1, 1), toBePlayed);
     expect(cleared.thrown, 'v2 and v1 disagree').toBeUndefined();
     expect(cleared.error?.code).toEqual(PROPAGATED_EXITS_DOWNSTREAM.code);

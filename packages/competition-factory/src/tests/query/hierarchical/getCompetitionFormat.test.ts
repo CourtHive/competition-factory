@@ -1,6 +1,9 @@
 import { getCompetitionFormat } from '@Query/hierarchical/getCompetitionFormat';
+import { competitionFormats } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants and types
@@ -13,8 +16,9 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // Fixtures
-import INTENNSE_STANDARD from '@Fixtures/scoring/competitionFormats/INTENNSE_STANDARD.json';
 import TENNIS_STANDARD from '@Fixtures/scoring/competitionFormats/TENNIS_STANDARD.json';
+
+const { INTENNSE_STANDARD } = competitionFormats;
 
 describe('getCompetitionFormat', () => {
   it('resolves competitionFormat from event level', () => {
@@ -22,7 +26,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     event.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
     const result = getCompetitionFormat({
@@ -41,7 +45,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = event.drawDefinitions![0];
     drawDefinition.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
@@ -63,7 +67,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = event.drawDefinitions![0];
     const structureId = drawDefinition.structures![0].structureId;
 
@@ -88,7 +92,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = event.drawDefinitions![0];
     const structure = drawDefinition.structures![0];
 
@@ -117,7 +121,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     event.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
     tournamentEngine.setState(tournamentRecord);
@@ -135,13 +139,13 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     const drawDefinition = event.drawDefinitions![0];
     drawDefinition.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
     tournamentEngine.setState(tournamentRecord);
 
-    const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+    const matchUpId = matchUpsOf(drawDefinition.structures![0])![0].matchUpId;
     const result = tournamentEngine.getCompetitionFormat({ matchUpId });
 
     expect(result.success).toBe(true);
@@ -172,7 +176,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const structureId = tournamentRecord.events[0].drawDefinitions![0].structures![0].structureId;
+    const structureId = defined(tournamentRecord.events, 'events')[0].drawDefinitions![0].structures![0].structureId;
 
     const result = getCompetitionFormat({
       tournamentRecord,
@@ -204,7 +208,7 @@ describe('getCompetitionFormat', () => {
 
     const result = getCompetitionFormat({
       tournamentRecord,
-      event: tournamentRecord.events[0],
+      event: defined(tournamentRecord.events, 'events')[0],
     });
 
     expect(result.success).toBe(true);
@@ -216,10 +220,10 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions![0];
+    const drawDefinition = defined(tournamentRecord.events, 'events')[0].drawDefinitions![0];
     drawDefinition.competitionFormat = INTENNSE_STANDARD as competitionFormat;
 
-    const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+    const matchUpId = matchUpsOf(drawDefinition.structures![0])![0].matchUpId;
 
     const result = getCompetitionFormat({
       tournamentRecord,
@@ -236,7 +240,7 @@ describe('getCompetitionFormat', () => {
       drawProfiles: [{ drawSize: 4 }],
     });
 
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions![0];
+    const drawDefinition = defined(tournamentRecord.events, 'events')[0].drawDefinitions![0];
 
     const result = getCompetitionFormat({
       tournamentRecord,

@@ -7,11 +7,21 @@ import { instanceCount } from '@Tools/numeric';
 
 // constants and types
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MatchUp, Score, Set as SetType } from '@Types/tournamentTypes';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
-import { Set as SetType } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
-export function analyzeMatchUp(params?): ResultType &
+export type AnalyzeMatchUpArgs = {
+  /** a stored or in-context matchUp, or as much of one as is being scored; its sets are only read */
+  matchUp?: Partial<Omit<MatchUp, 'score'>> & { score?: Omit<Score, 'sets'> & { sets?: readonly SetType[] } };
+  matchUpFormat?: string;
+  sideNumber?: number;
+  setNumber?: number;
+  isTiebreakValue?: boolean;
+  isPointValue?: boolean;
+};
+
+export type AnalyzeMatchUpResult = ResultType &
   SetAnalysisFields & {
     completedSetsHaveValidOutcomes?: boolean;
     validMatchUpWinningSide?: boolean;
@@ -24,7 +34,7 @@ export function analyzeMatchUp(params?): ResultType &
     isCompletedMatchUp?: boolean;
     completedSetsCount?: number;
     isValidSideNumber?: boolean;
-    matchUpScoringFormat?: any;
+    matchUpScoringFormat?: ParsedFormat;
     hasExistingValue?: boolean;
     sidePointScores?: number[];
     sideGameScores?: number[];
@@ -34,7 +44,12 @@ export function analyzeMatchUp(params?): ResultType &
     existingValue?: number;
     isActiveSet?: boolean;
     winningSide?: number;
-  } {
+  };
+
+// the declared request; the body reads a caller's partial matchUp, so it keeps its own untyped parameter
+export function analyzeMatchUp(params?: AnalyzeMatchUpArgs): AnalyzeMatchUpResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const { matchUp, sideNumber, setNumber, isTiebreakValue, isPointValue } = params ?? {};
   let { matchUpFormat } = params ?? {};
   if (!matchUp) return { error: MISSING_MATCHUP };
@@ -189,7 +204,7 @@ export function analyzeMatchUp(params?): ResultType &
     aggregateScores && sidePoints(sets?.filter(isDecider).filter(hasSetValues) ?? [], matchUpScoringFormat);
 
   // An overtime format is decided where the scoring engine decides it: a total ahead after the first extra-time
-  // period of an exact block (`O:2X`) is a lead, not a win (S6, measured 2026-11-04)
+  // period of an exact block (`O:2X`) is a lead, not a win (measured 2026-11-04)
   const overtime = overtimeDecision(sets, matchUpFormat);
   const setsWinner = () =>
     (reachedSetsToWin && maxSetsInstances === 1 && setsWinCounts.indexOf(maxSetsCount) + 1) || undefined;

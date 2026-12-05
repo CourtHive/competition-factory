@@ -1,3 +1,11 @@
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import {
+  currentReceiptKey,
+  directLoserSeat,
+  keyDirectLoserReceipt,
+  receiptReceiver,
+} from '@Query/matchUps/exitReceiptSides';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -101,7 +109,7 @@ export function recordSourceSideProvenance({
     // take. Where that matchUp is a BYE the winner's arrival entry is not admitted (`admissibleOn`), so the stale
     // record stood beside them and was carried past the BYE with them. Before #5444 it then converged with the exit
     // waiting there into a double exit nobody entered; since #5444 it is withdrawn as a carry stranded from its
-    // carrier, and the withdrawal took back the winner's advancement with it (census S8, FEED_IN_CHAMPIONSHIP 16/11
+    // carrier, and the withdrawal took back the winner's advancement with it (FEED_IN_CHAMPIONSHIP 16/11
     // 20532286 `Consolation|2|3` and COMPASS 32/27 20585407 `West|1|4`, each relabelled from a played win to a
     // walkover or default the other way: WINNER_NOT_ADVANCED). Only a double exit decides anything for that seat.
     if (sourceMatchUpStatus && sourceMatchUpStatus !== TO_BE_PLAYED) {
@@ -109,15 +117,54 @@ export function recordSourceSideProvenance({
         decidesForTheSide(sourceMatchUpStatus) ||
         (!seatAwaitsSourceWinner &&
           !seatHoldsSourceWinner({ inContextDrawMatchUps, drawDefinition, drawPositions, sourceMatchUp, matchUp }));
+      const provenance = {
+        [sourceSideNumber]: definedAttributes({
+          matchUpStatus: decided ? producedExitStatus(sourceMatchUpStatus) : undefined,
+          previousMatchUpStatus: sourceMatchUpStatus,
+          sourceMatchUpId,
+        }),
+      };
+      const target = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+      const placed = drawPositions?.filter((pos): pos is number => !!pos) ?? matchUp.drawPositions;
+      const placedMatchUp = { ...matchUp, drawPositions: placed };
+      const receiver = target && drawDefinition && receiptReceiver(placedMatchUp, target, drawDefinition);
+      const entry = provenance[sourceSideNumber];
+      const retained =
+        receiver && drawDefinition && currentReceiptKey(placedMatchUp, receiver, drawDefinition, sourceSideNumber);
+      if (retained?.startsWith('["') && matchUp.sideExitProvenance?.[retained]?.sourceMatchUpId === sourceMatchUpId) {
+        mergeSideExitProvenance({ matchUp, provenance: { [retained]: entry } });
+        return;
+      }
+      if (drawDefinition && sourceMatchUp.loserMatchUpId === receiver?.matchUpId && receiver) {
+        const landing = positionTargets({
+          drawDefinition,
+          inContextDrawMatchUps,
+          inContextMatchUp: sourceMatchUp,
+          matchUpId: sourceMatchUp.matchUpId,
+        });
+        const seat = directLoserSeat(
+          sourceMatchUp,
+          receiver,
+          landing.targetLinks?.loserTargetLink,
+          landing.targetMatchUps?.loserTargetDrawPosition,
+          true,
+        );
+        mergeSideExitProvenance({
+          matchUp,
+          provenance: keyDirectLoserReceipt(provenance, seat, receiver.matchUpId, sourceSideNumber),
+        });
+        return;
+      }
       mergeSideExitProvenance({
         matchUp,
-        provenance: {
-          [sourceSideNumber]: definedAttributes({
-            matchUpStatus: decided ? producedExitStatus(sourceMatchUpStatus) : undefined,
-            previousMatchUpStatus: sourceMatchUpStatus,
-            sourceMatchUpId,
-          }),
-        },
+        provenance: keyWinnerFeederReceipt({
+          drawDefinition,
+          provenance,
+          receiver,
+          feeder: sourceMatchUp,
+          sideNumber: sourceSideNumber,
+          inContextMatchUps: inContextDrawMatchUps,
+        }),
       });
     }
   }

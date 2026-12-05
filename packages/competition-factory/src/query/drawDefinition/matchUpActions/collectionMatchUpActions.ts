@@ -14,11 +14,9 @@ import {
 // constants and types
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
-import { POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
 import { ASSIGN_PARTICIPANT } from '@Constants/positionActionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
-import { PolicyDefinitions } from '@Types/factoryTypes';
 import { MatchUp } from '@Types/tournamentTypes';
 import {
   ASSIGN_TEAM_POSITION_METHOD,
@@ -32,7 +30,6 @@ import {
 } from '@Constants/matchUpActionConstants';
 
 export function collectionMatchUpActions({
-  specifiedPolicyDefinitions,
   inContextDrawMatchUps,
   matchUpParticipantIds,
   matchUpActionsPolicy,
@@ -46,7 +43,6 @@ export function collectionMatchUpActions({
   drawId,
   side,
 }: {
-  specifiedPolicyDefinitions?: PolicyDefinitions;
   inContextDrawMatchUps?: HydratedMatchUp[];
   inContextMatchUp: HydratedMatchUp;
   matchUpParticipantIds: string[];
@@ -129,7 +125,7 @@ export function collectionMatchUpActions({
   const availableIds = availableParticipantIds?.filter((id) => !allParticipantIds?.includes(id));
   const available = availableParticipants?.filter(({ participantId }) => availableIds.includes(participantId));
 
-  if (assignmentAvailable && availableIds?.length) {
+  if (isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) && assignmentAvailable && availableIds?.length) {
     validActions.push({
       availableParticipantIds: availableIds,
       method: ASSIGN_TEAM_POSITION_METHOD,
@@ -144,7 +140,15 @@ export function collectionMatchUpActions({
     });
   }
 
-  if (existingParticipantIds?.length && (!checkScoreHasValue(matchUp) || side?.substitutions?.length)) {
+  // A line with an outcome keeps its participants: a winner given without a score is an outcome as much as a score is,
+  // and `removeTieMatchUpParticipantId` refuses the removal with EXISTING_OUTCOME. A side that has substituted can
+  // still be unwound.
+  const hasOutcome = checkScoreHasValue(matchUp) || !!matchUp.winningSide;
+  if (
+    isAvailableAction({ policyActions, action: REMOVE_PARTICIPANT }) &&
+    existingParticipantIds?.length &&
+    (!hasOutcome || side?.substitutions?.length)
+  ) {
     validActions.push({
       method: REMOVE_TEAM_POSITION_METHOD,
       type: REMOVE_PARTICIPANT,
@@ -156,16 +160,21 @@ export function collectionMatchUpActions({
       },
     });
   }
-  if (available?.length && ((!sideNumber && existingParticipantIds?.length) || (sideNumber && side?.participant))) {
+  if (
+    isAvailableAction({ policyActions, action: REPLACE_PARTICIPANT }) &&
+    available?.length &&
+    ((!sideNumber && existingParticipantIds?.length) || (sideNumber && side?.participant))
+  ) {
     validActions.push({
       availableParticipantIds: availableIds,
       method: REPLACE_TEAM_POSITION_METHOD,
       availableParticipants: available,
       type: REPLACE_PARTICIPANT,
       existingParticipantIds,
+      // the writer's own parameter names: `newParticipantId` is the player coming in
       payload: {
         existingParticipantId: undefined,
-        participantId: undefined,
+        newParticipantId: undefined,
         tieMatchUpId: matchUpId,
         drawId,
       },
@@ -196,9 +205,9 @@ export function collectionMatchUpActions({
     }
   }
 
-  const matchUpActionPolicy = specifiedPolicyDefinitions?.[POLICY_TYPE_MATCHUP_ACTIONS];
-  const substituteWithoutScore = matchUpActionPolicy?.substituteWithoutScore;
-  const substituteAfterCompleted = matchUpActionPolicy?.substituteAfterCompleted;
+  // the policy as resolved for this matchUp: the one passed with the call, else the one attached, else the default
+  const substituteWithoutScore = matchUpActionsPolicy?.substituteWithoutScore;
+  const substituteAfterCompleted = matchUpActionsPolicy?.substituteAfterCompleted;
 
   // SUBSTITUTION
   // substitution is only possible when both sides are present; otherwise => nonsensical

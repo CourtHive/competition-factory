@@ -2,12 +2,13 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
 import type { OfficialRecord, CertificationRequirement, RequirementItem } from '@Types/officiatingTypes';
+import type { Extension } from '@Types/tournamentTypes';
 
 type AddCertificationRequirementArgs = {
   officialRecord: OfficialRecord;
@@ -21,7 +22,7 @@ type AddCertificationRequirementArgs = {
   minimumAssignments?: number;
   minimumEvaluationScore?: number;
   validityPeriodMonths?: number;
-  extensions?: any[];
+  extensions?: Extension[];
 };
 
 export function addCertificationRequirement({
@@ -38,7 +39,7 @@ export function addCertificationRequirement({
   validityPeriodMonths,
   extensions,
 }: AddCertificationRequirementArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   certificationRequirement?: CertificationRequirement;
   requirementId?: string;

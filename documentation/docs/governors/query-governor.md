@@ -4,12 +4,12 @@ title: Query Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness), [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness), [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies), [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes), [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness), [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness), [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
 ```js
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 ```
 
 ## MatchUp query options and ownership
@@ -171,7 +171,7 @@ Callable on the engine (injects the loaded `tournamentRecord`) or via `queryGove
 `cast()` is a full-tournament rebuild. The lower-level primitives it composes are also exported as a namespace so an incremental producer (e.g. the CFS server projecting a single draw on mutation) can emit **byte-identical** rows without re-casting the whole record. Both paths must stay identical, so they share this one toolkit — the single source of the read-model shape.
 
 ```js
-import { readModel } from 'tods-competition-factory';
+import { readModel } from 'competition-factory';
 ```
 
 | Export                                                                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -179,7 +179,7 @@ import { readModel } from 'tods-competition-factory';
 | `cast`                                                                          | Full-tournament projection (the same function documented above).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `tournamentRow` / `venueRow` / `entryRows`                                      | Row builders for the `tournaments`, `venues`/`tournament_venues`, and `entries` tables. `entryRows` carries a TEAM entry's issued `team_id` + `organisation_id` — see the warning above.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `tournamentDiscoveryRow`                                                        | Row builder for the `tournament_discovery` table — the faceted-discovery aggregate over a tournament and its events. The only builder that is not 1:1 with a source object; see [Tournament Discovery](../concepts/tournament-discovery.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `applyProgressionEdges`                                                         | Stamps `winnerMatchUpId` / `loserMatchUpId` onto already-flattened in-context matchUps, **deriving** them from the draw's links and topology (`addGoesTo`) for records that never stored them — older records and non-factory TODS files. Without it such a draw projects `NULL` and cannot distinguish "no loser feed" from "never recorded". Pure with respect to the record; costs 1.16×–1.43× a plain flatten, so call it only where projected edges are needed.                                                                                                                                                                                                                                                                                                                                                                                         |
+| `applyProgressionEdges`                                                         | Stamps `winnerMatchUpId` / `loserMatchUpId` onto already-flattened in-context matchUps, **deriving** them from the draw's links and topology (`addGoesTo`) for records that never stored them — older records and tournament records the factory did not write. Without it such a draw projects `NULL` and cannot distinguish "no loser feed" from "never recorded". Pure with respect to the record; costs 1.16×–1.43× a plain flatten, so call it only where projected edges are needed.                                                                                                                                                                                                                                                                                                                                                                   |
 | `eventRow` / `seedRow`                                                          | Row builders for the `events` table (one row/event) and the `seeds` table (one row per participant-holding seed assignment; caller supplies the structure context via `SeedRowContext`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `drawRow` / `structureRow`                                                      | Row builders for the `draws` table (one row/draw) and the `structures` table (one row per top-level structure; context via `StructureRowContext`). Nested round-robin group sub-structures are not projected.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `courtRow`                                                                      | Row builder for the `courts` table (one row per court of a placed venue; context via `CourtRowContext`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -255,15 +255,24 @@ const { tournamentInfo, eventsData, venuesData } = allEventData;
 
 ## getAllStructureMatchUps
 
+Returns the matchUps of one structure (with those of its child structures), plus `roundMatchUps` and
+`collectionPositionMatchUps`. The structure is found in the draw by `structureId`; an unknown `structureId` returns
+`STRUCTURE_NOT_FOUND`.
+
 ```js
-const { matchUps } = engine.getAllStructureMatchUps({ drawId, structureId });
+const { matchUps, roundMatchUps } = engine.getAllStructureMatchUps({
+  drawId, // required
+  structureId, // required
+  inContext, // optional boolean - hydrate the matchUps
+  matchUpFilters, // optional - see matchUp filtering
+});
 ```
 
 ---
 
 ## getAllowedDrawTypes
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getAllowedDrawTypes`](/docs/implementation/records/getAllowedDrawTypes). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`getAllowedDrawTypes` reference](/docs/implementation/records/getAllowedDrawTypes).
 
 ## getAllowedMatchUpFormats
 
@@ -379,7 +388,7 @@ const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps,
 
 ## getCompetitionPenalties
 
-Returns an array of all penalties issued for all tournaments loaded into engine. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns an array of all penalties issued for all tournaments loaded into engine. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getCompetitionPenalties();
@@ -525,7 +534,7 @@ const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipa
   matchUpsLimit, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
   winsLimit, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
   requireLoss, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
-  requirePlay, // optional boolean - defaults to true; if false then all participants who appear in MAIN draw are considered
+  requirePlay, // optional boolean - defaults to true: only participants who have played at least one considered matchUp (a WALKOVER or DOUBLE_WALKOVER is not play); if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
   allEntries, // optional boolean - consider all entries, regardless of whether placed in draw
   includeEventParticipants, // optional boolean - consider event entries rather than draw entries (if event is present)
   drawId,
@@ -628,8 +637,7 @@ A structure stub carries:
 available on the un-hydrated matchUp — so a structure list still renders a status column for free.
 
 In a TEAM structure `structureCompleted` reads the TEAM matchUps only: a decided dual completes its round
-even when a dead rubber is never played. The stub and `FULL` agree on this (7.8.0; `FULL` used to count the
-unplayed rubbers and report the structure as not completed).
+even when a dead rubber is never played. The stub and `FULL` agree on this.
 
 **Absent** from a stub: `roundMatchUps`, `roundProfile`, `participantResults`, `seedAssignments`,
 `positionAssignments` and `report`. None can be produced without the assembly this profile exists to skip.
@@ -670,7 +678,7 @@ empty result for a public reader rather than an error.
 
 ## getEventData
 
-Returns event information optimized for publishing: `matchUps` have context and separated into rounds for consumption by visualization libraries such as `tods-react-draws`. See examples: [Event Data Payload](../concepts/publishing/publishing-data-subscriptions.md#event-data-payload), [Event Data](../concepts/publishing/publishing-workflows.md#event-data), [Test Publish State](../concepts/publishing/publishing-workflows.md#test-publish-state).
+Returns event information optimized for publishing: `matchUps` have context and separated into rounds for draw visualizations. See examples: [Event Data Payload](../concepts/publishing/publishing-data-subscriptions.md#event-data-payload), [Event Data](../concepts/publishing/publishing-workflows.md#event-data), [Test Publish State](../concepts/publishing/publishing-workflows.md#test-publish-state).
 
 Every `matchUp` carries its progression links (`winnerMatchUpId`, and `loserMatchUpId` where a loser link leaves its structure), including in a draw that does not store them: they are derived onto a copy of the draw, and the record is not changed.
 
@@ -770,16 +778,16 @@ the question is specifically "is this draw sound enough to act on".
 The default severity is `error`, so a check is blocking unless it deliberately opts down.
 
 `STALLED_POSITION` — a participant facing a seat that can never be filled, reported once
-nothing in the draw is playable — is an `error` **since 7.10.0**, so a stalled draw is not
+nothing in the draw is playable — is an `error`, so a stalled draw is not
 `valid`. It shipped as a `warning` and was promoted once randomised play at scale (40,000
-scenarios per arm, three arms) and the early-exit census both read zero.
+scenarios per arm, three arms) and a randomized early-exit test both read zero.
 
-Five states are not reported, because nobody in them is waiting:
+Seven states are not reported, because nobody in them is waiting for an opponent who cannot arrive:
 
 - a matchUp that is `DEAD_RUBBER`, `CANCELLED` or `ABANDONED` — it will never be played;
 - any matchUp one of those feeds, all the way downstream;
 - a lone occupant whose own side carries an exit in `sideExitProvenance` — they withdrew;
-- a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT` holding one participant (since 7.10.0) — a double
+- a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT` holding one participant — a double
   exit produces onward, so the seat it leaves is a produced exit, not a wait. This is the
   shape left when an exit is recorded against a lone occupant and the other side later
   carries in an exit of its own;
@@ -788,6 +796,19 @@ Five states are not reported, because nobody in them is waiting:
   open is the intended state: the matchUps the double exit feeds (winner and loser side), and
   what those feed in turn while they hold no winner, are not reported. Any other open seat
   in a lucky draw is still reported, and so is the same shape in every other draw type.
+- a lone occupant waiting on a draw position that holds neither a participant nor a BYE —
+  a qualifier seat whose qualifier has not been placed, or a position vacated by a withdrawal
+  or a removal — and anyone waiting, through undecided matchUps, on such a matchUp. That seat
+  is filled by assignment, not by a result, so the draw has not stopped. The same holds for
+  anyone waiting on the winner of a walkover or default awarded to an unplaced qualifier's
+  seat. A position is filled by assignment unless a link feeds the round it first appears in:
+  a DOUBLE_ELIMINATION main structure receives the backdraw winner in its final, and its
+  first-round positions are still placed by a director. A seat owed by a matchUp that can
+  never produce anybody is still reported in the same draw.
+- an empty side of an ad hoc matchUp (`AD_HOC`, `SWISS`, `LADDER`). Nothing feeds an ad hoc
+  matchUp: a director fills each side with `assignMatchUpSideParticipant`, so a side left empty
+  by `removeMatchUpSideParticipant`, or a matchUp with only one side assigned, is waiting on a
+  person, not on a result.
 
 :::
 
@@ -811,7 +832,10 @@ matchUp they play in has no result (no `winningSide`, not a BYE). It names the p
 `linkType` (`WINNER` or `LOSER`) and the `sourceMatchUpId`. `ADVANCED_FROM_UNDECIDED` reads within
 one structure, so this is the only check that sees, say, a Backdraw finalist still in a
 double-elimination grand final after the Backdraw final lost its result. Since 7.7.0,
-`setMatchUpStatus` releases such a placement once the draw has settled.
+`setMatchUpStatus` releases such a placement once the draw has settled. Since 8.0.0 the matchUp asked
+is the furthest the participant has reached in the source structure up to the source round, not only
+one in the source round: a Backdraw finalist carried into the grand final through BYEs, whose BYEs
+were then taken back, plays in an earlier Backdraw round again, and was reported by nothing.
 
 `BYE_ADVANCEMENT_MISSING_ACROSS_LINK` is the mirror for a BYE. `BYE_ADVANCEMENT_MISSING` stops at
 the structure; this one reports a participant beside a BYE at the source round of a cross-structure
@@ -819,7 +843,8 @@ the structure; this one reports a participant beside a BYE at the source round o
 Backdraw champion left beside a propagated BYE while the grand final waits. It names the
 participant and the `winnerMatchUpId`. The check and the settle that performs the crossing share one
 predicate, so what is reported is exactly a crossing the engine owes and has not made. A decided
-target is left alone.
+target is left alone. Since 8.0.0 the positional actions make the crossing too: placing a BYE,
+replacing a removed participant with one, and placing an alternate beside one.
 
 `TWO_POSITIONS_FROM_ONE_FEEDER` (severity `error`) reports a matchUp both of whose positions were
 delivered by the same earlier matchUp. A matchUp sends ONE position on; two from one feeder is what a
@@ -832,7 +857,7 @@ You can also call it directly against a `drawDefinition` object, without loading
 tournament into the engine — useful when validating records built outside the factory:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { valid, inconsistencies } = drawsGovernor.getStructureInconsistencies({ drawDefinition });
 ```
@@ -900,9 +925,9 @@ advancement drift across the generators.
 A proposed check — a single `WALKOVER`/`DEFAULTED` with a `winningSide`, no exit status code,
 and no upstream feeder that is itself an exit (an exit that should have collapsed to
 `TO_BE_PLAYED`) — is intentionally **not** implemented. It cannot be made zero-false-positive
-from stored state: a legitimate direct walkover is stored with empty `matchUpStatusCodes`, has
+from stored state: a legitimate direct walkover is stored with no reason code, has
 a `winningSide`, and has no upstream exit — indistinguishable from the hypothesised stale exit.
-`matchUpStatusCodes` is optional metadata that legitimate walkovers routinely omit, so the
+A reason code is optional metadata that legitimate walkovers routinely omit, so the
 heuristic would flag the entire codeless-walkover population. A trustworthy version would need
 to re-derive whether the exit is still justified at the mutation boundary that produces it, not
 as a read-only post-hoc scan.
@@ -938,7 +963,7 @@ inconsistency checker it reads stored structure state, so it also runs directly 
 hand-built `drawDefinition`:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { complete, completeness } = drawsGovernor.getStructureCompleteness({ drawDefinition });
 ```
@@ -995,7 +1020,7 @@ adds the checks that require the whole draw in view — the integrity of the cro
 ```js
 const { valid, inconsistencies } = engine.getDrawInconsistencies({ drawId });
 // or, directly against a record built outside the factory:
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 const { valid, inconsistencies } = drawsGovernor.getDrawInconsistencies({ drawDefinition });
 ```
 
@@ -1023,6 +1048,20 @@ Draw-level checks (in addition to every structure-level `issueType`):
   `removeDrawPositionAssignment` with `replaceWithBye` records a loser who declined a consolation,
   and the engine feeds nobody there. The scan asks `getTargetMatchUp`, the lookup progression itself
   uses. (error)
+- `CONSOLATION_RESERVATION_MISMATCH` — a consolation seat fed over a `FIRST_MATCHUP` link whose
+  reservation disagrees with the first round. Once both first-round feeders of an undecided matchUp
+  hold a scored win, whoever loses it cannot enter the consolation, so the engine reserves the seat
+  that loser would have taken with a BYE (`byeFromPropagation`). The `expected` field reads `'BYE'`
+  when the reservation is owed and the seat holds no BYE, and `'OPEN'` when the seat holds a
+  reservation BYE that is no longer owed (a correction took a feeder's scored win back).
+  `structureId` and `matchUpId` name the feeding matchUp; `targetStructureId`, `targetDrawPosition`
+  and `targetMatchUpId` name the consolation seat. (warning)
+
+  The engine settles these seats after every result it writes, with the same rule this check reads,
+  so the finding is expected in a record the engine did not write (an imported or older record, or
+  one edited by hand). The check repairs nothing: the next result
+  written to the draw settles the seat. It is a `warning`, so `valid` is unchanged by it. A draw
+  with no `FIRST_MATCHUP` link does no work for it.
 
 The three link findings (`DANGLING_LINK`, `LINK_MISSING_SOURCE_ROUND`, `INVALID_LINK`) are repaired, or
 removed and reported, by [`repairMalformedLinks`](/docs/governors/draws-governor#repairmalformedlinks).
@@ -1235,7 +1274,7 @@ Like the integrity queries it reads stored structure state, so it also runs dire
 hand-built `drawDefinition`:
 
 ```js
-import { drawsGovernor } from 'tods-competition-factory';
+import { drawsGovernor } from 'competition-factory';
 
 const { hasVariance, variance } = drawsGovernor.getMatchUpFormatVariance({ drawDefinition });
 ```
@@ -1328,7 +1367,7 @@ Called through an engine, `getFlightProfile` returns a **copy** in which each fl
 const { flightProfile } = engine.getFlightProfile({ eventId });
 ```
 
-Since 7.10.0 the shape is typed (`FlightProfile`, exported from `tods-competition-factory`) and validated by the CODES schema:
+The shape is typed (`FlightProfile`, exported from `competition-factory`) and validated by the CODES schema:
 
 ```ts
 type FlightProfile = {
@@ -1370,7 +1409,7 @@ const {
 
 ## getMatchUpContextIds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds). Package-export status is a separate decision.
+The context ids of a matchUp in a list of in-context matchUps; also `matchUpGovernor.getMatchUpContextIds` and `tools.matchUps.getMatchUpContextIds`. See [`getMatchUpContextIds`](/docs/implementation/records/getMatchUpContextIds).
 
 ## getMatchUpDependencies
 
@@ -1388,10 +1427,12 @@ const result = engine.getMatchUpDependencies({
   matchUps, // optional — pre-fetched matchUps (must be inContext); avoids re-fetching
   matchUpIds, // optional — restrict dependency checking to specific matchUpIds
   drawIds, // optional — restrict to specific drawIds
+  linkedStructures, // optional boolean (default true) — false: follow only winner and loser edges, not the
+  // qualifying and POSITION links between structures
 });
 ```
 
-When called via a competition engine, `tournamentRecords` is supplied automatically. When calling the governor directly, pass either `tournamentRecord` or `tournamentRecords`.
+When called via a competition engine, `tournamentRecords` is supplied automatically. When calling the governor directly, pass either `tournamentRecord` or `tournamentRecords`. A `drawDefinition` passed without the record that holds it has its own links followed too.
 
 ### Return Value
 
@@ -1441,12 +1482,12 @@ positionDependencies = {
 
 `getMatchUpDependencies` follows **all** draw link types:
 
-| Link Type                                               | How It's Captured                                                                                                                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Winner progression** (elimination draws)              | `winnerMatchUpId` on each matchUp                                                                                                                                                           |
-| **Loser progression** (consolation, compass, feed-in)   | `loserMatchUpId` on each matchUp                                                                                                                                                            |
-| **POSITION links** (RR → Playoff, Swiss → Playoff)      | `positionDependencies` — all matchUps in the source structure become dependencies of every matchUp in the target structure                                                                  |
-| **WINNER links between structures** (Qualifying → Main) | every matchUp of the linked qualifying round becomes a dependency of every target-round matchUp holding a qualifier position: any qualifying winner can be placed in any qualifier position |
+| Link Type                                               | How It's Captured                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Winner progression** (elimination draws)              | `winnerMatchUpId` on each matchUp                                                                                                                                                                                                                                                                                                                                                 |
+| **Loser progression** (consolation, compass, feed-in)   | `loserMatchUpId` on each matchUp                                                                                                                                                                                                                                                                                                                                                  |
+| **POSITION links** (RR → Playoff, Swiss → Playoff)      | `positionDependencies` — all matchUps in the source structure become dependencies of every matchUp in the target structure                                                                                                                                                                                                                                                        |
+| **WINNER links between structures** (Qualifying → Main) | an unfilled qualifier position depends on every matchUp of the linked qualifying round, since any qualifying winner can be placed there; a filled one depends only on the matchUp of that round its occupant won (all of them when none is found, such as for a lucky loser). The dependency includes the matchUps before those, and every matchUp after the position inherits it |
 
 This means a consolation Round 1 matchUp will correctly list the main draw Round 1 matchUp it depends on (via `loserMatchUpId`), and a playoff matchUp after a Round Robin will list every RR group matchUp as a dependency.
 
@@ -1578,11 +1619,9 @@ const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes, overnightMin
 `category.ageCategoryCode`, else the event's `eventId`. This is the key `modifyEventMatchUpFormatTiming` writes an
 event's override under, so an event with no category reads its own override rather than the policy default.
 
-**TEAM events.** A TEAM event's override is keyed by the event's type, `TEAM`, but its collection (line) matchUps are
-`SINGLES` or `DOUBLES`. When `eventId` names a TEAM event and `eventType` is a line type, minutes keyed by the line's
-own type win, then minutes keyed by `TEAM`, then `default`. So an override set with `modifyEventMatchUpFormatTiming`
-on a TEAM event times its lines: `getMatchUpFormatTiming({ eventId, matchUpFormat, eventType: SINGLES })` returns it, as
-do hydrated `timeAfterRecovery` values and the auto-schedulers. A SINGLES or DOUBLES event is unaffected.
+**TEAM events.** Each line uses the minutes for its own match-up type (SINGLES or DOUBLES), then the default.
+`modifyEventMatchUpFormatTiming` stores a TEAM event’s format override as the event default. An older override
+stored under `TEAM` on that event still supplies its default for the format.
 
 `policyDefinitions` supplies a scheduling policy in place of whatever is attached to the tournamentRecord, following the same `policyDefinitions ?? appliedPolicies` precedence used across the query surface. It lets a caller ask "what would this look like under a different policy" without mutating the record. Omitted, resolution is exactly as before.
 
@@ -2626,7 +2665,7 @@ const { tournamentPersons } = engine.getTournamentPersons({
 
 ## getTournamentPenalties
 
-Returns an array of all penalties issued during a tournament. `penaltyType` is returned as its code: a record written before 7.x stored penalty codes may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
+Returns an array of all penalties issued during a tournament. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
 ```js
 const { penalties } = engine.getTournamentPenalties();
@@ -2773,7 +2812,6 @@ const {
   structureIsComplete, // boolean; true if structure is ready for positioning
   validActions, // array of possible actions given current matchUpStatus
 } = engine.matchUpActions({
-  restrictAdHocRoundParticipants, // deprecated, no effect - AD_HOC: a participant already in the round is never offered
   sideNumber, // optional - select side to which action should apply; applies to AD_HOC position assignments
   matchUpId, // required - reference to targeted matchUp
   drawId, // optional - not strictly required; method will find matchUp by brute force without it
@@ -2786,6 +2824,8 @@ const {
   // additional method-specific options for values to be added to payload when calling method
 } = validAction;
 ```
+
+In AD_HOC (SWISS included) and LADDER draws, the side actions `ASSIGN_PARTICIPANT`, `ALTERNATE` and `REMOVE_PARTICIPANT` are not offered on a matchUp that holds a result (a winner, a score, or a completed status such as WALKOVER or DEFAULTED), and `SWAP_PARTICIPANTS` offers no participant from such a matchUp; clear the result first.
 
 ---
 
@@ -3033,7 +3073,7 @@ if (extension) {
   name: string;                    // required - extension name
   element?: any;                   // object with extensions array
   discover?: boolean | string[];   // search params for extension
-  ...params                        // additional objects to search (if discover is true)
+  [key: string]: any;              // additional objects to search (if discover is true)
 }
 ```
 

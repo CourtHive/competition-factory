@@ -1,25 +1,35 @@
 import { addDrawNotice, addMatchUpsNotice, stampUnannounced } from '@Mutate/notifications/drawNotifications';
-import { catalogueNameWarned, warnCatalogueName } from '@Tools/catalogueNameWarnings';
-import { pinnedCompetitionFormat } from '@Helpers/ratings/pinnedRatingsPresets';
 import { addEventNotice } from '@Mutate/notifications/eventNotifications';
 import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
-import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { normalizeGender } from '@Helpers/coercedGender';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { cloneData } from '@Tools/cloneState';
 import { UUID } from '@Tools/UUID';
 
 // Constants and types
-import { EVENT_EXISTS, ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD, EVENT as EVENT_ATTR } from '@Constants/attributeConstants';
-import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import { VALID_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { INDIVIDUAL } from '@Constants/participantConstants';
 import { Event, Tournament } from '@Types/tournamentTypes';
-import { tieFormats } from '@Fixtures/scoring/tieFormats';
+import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import {
+  EVENT_EXISTS,
+  ErrorType,
+  INVALID_VALUES,
+  INVALID_PARTICIPANT_IDS,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
+
+const TIE_FORMAT_REQUIRED = 'tieFormatName names no tie format: pass a tieFormat';
 
 type AddEventArgs = {
   /**
@@ -33,16 +43,21 @@ type AddEventArgs = {
   suppressNotifications?: boolean;
   tournamentRecord: Tournament;
   internalUse?: boolean;
-  event: any; // any because eventId need not be present
+  /** eventId need not be present: one is minted. A `tieFormatName` without a `tieFormat` is refused. */
+  event: Partial<Event> & { tieFormatName?: string };
 };
-export function addEvent({ suppressNotifications, tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
-  context?: { [key: string]: any };
+function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventArgs): {
+  context?: Record<string, unknown>;
   error?: ErrorType;
   event?: Event;
-  info?: any;
+  info?: unknown;
 } {
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT_ATTR]);
   if (paramsCheck.error) return paramsCheck;
+
+  // absent takes the SINGLES default; anything supplied must be an EventTypeEnum member
+  const typeRefusal = eventTypeRefusal(event.eventType);
+  if (typeRefusal) return typeRefusal;
 
   // adding an event is new use of its matchUpFormat: a refused format stored here reached every draw that
   // inherits it, unvalidated (checkFormatScopeEquivalence skips a draw format equal to the event's)
@@ -76,6 +91,10 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     ...event,
   };
 
+  // a tieFormat describes a TEAM tie: on any other event it is refused, not stored beside the event's matchUpFormat
+  const tieFormatRefusal = nonTeamTieFormatRefusal(event, eventRecord.eventType);
+  if (tieFormatRefusal) return tieFormatRefusal;
+
   // normalize accepted TODS short codes (M/F/X/A) to the canonical extended form
   // so events are stored with a canonical gender at rest
   if (eventRecord.gender) eventRecord.gender = normalizeGender(eventRecord.gender);
@@ -84,18 +103,12 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
   // 'beach volleyball' and 'BEACH_VOLLEYBALL' are stored identically
   if (eventRecord.discipline) eventRecord.discipline = normalizeDiscipline(eventRecord.discipline);
 
-  // a ratings preset named by the competitionFormat is stored by value, so reading the record never needs the name
-  if (typeof event.competitionFormat?.ratingsPolicy === 'string') {
-    eventRecord.competitionFormat = pinnedCompetitionFormat(event.competitionFormat);
-  }
-
   // minted before the tieFormat, whose mock collection ids are built from it (they were `undefined-COL-n`)
   eventRecord.eventId ??= UUID();
 
   if (event.eventType === TEAM_EVENT) {
     if (event.tieFormat) {
-      // A supplied tieFormat may carry no collectionIds — the published `fixtures.tieFormats` cannot
-      // hold them, since a collectionId identifies a collection INSTANCE within a record and a shared
+      // A supplied tieFormat may carry no collectionIds — a published tie format cannot hold them, since a collectionId identifies a collection INSTANCE within a record and a shared
       // fixture would hand every record the same identities. Mint them here so the stored tieFormat is
       // usable: without ids the generated lines all carry `collectionId: null`, cannot be attributed to
       // their collection, and the tie never scores.
@@ -106,10 +119,9 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
       const result = checkTieFormat({ tieFormat: makeDeepCopy(event.tieFormat, false, true), uuids });
       if (result.error) return result;
       eventRecord.tieFormat = result.tieFormat;
-    } else if (event.tieFormatName) {
-      const named = namedTieFormat({ tieFormatName: event.tieFormatName, tournamentRecord, eventRecord, uuids });
-      if (named.error) return named;
-      eventRecord.tieFormat = named.tieFormat;
+    } else if (event.tieFormatName && !event.tieFormatId) {
+      // the core holds no named formats: a name alone selects nothing, and is refused rather than stored as a format
+      return { context: { tieFormatName: event.tieFormatName }, error: INVALID_VALUES, info: TIE_FORMAT_REQUIRED };
     }
   }
 
@@ -121,7 +133,14 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     return { error: EVENT_EXISTS };
   }
 
-  const newEvent = eventRecord as Event;
+  return { ...SUCCESS, event: eventRecord as Event };
+}
+
+export function addEvent(params: AddEventArgs): ReturnType<typeof prepareEvent> {
+  const result = prepareEvent(params);
+  if (!result.event) return result;
+  const { tournamentRecord, suppressNotifications } = params;
+  const newEvent = result.event;
   // created only when an event is stored: a refused call wrote an empty array
   tournamentRecord.events ??= [];
   tournamentRecord.events.push(newEvent);
@@ -152,28 +171,51 @@ export function addEvent({ suppressNotifications, tournamentRecord, internalUse,
     stampUnannounced({ tournamentId, matchUps: allEventMatchUps({ event: newEvent }).matchUps ?? [] });
   }
 
-  return { ...SUCCESS, event: eventRecord };
+  return result;
 }
 
-/** The catalogue tie format `tieFormatName` names, built for the event; an unknown name is refused. */
-function namedTieFormat({
+/** Install collection events, including their prepared entries. Each notice describes a committed event. */
+export function addGeneratedEvents({
   tournamentRecord,
-  tieFormatName,
-  eventRecord,
-  uuids,
+  events,
 }: {
   tournamentRecord: Tournament;
-  tieFormatName: string;
-  eventRecord: Event;
-  uuids?: string[];
-}) {
-  if (!tieFormats[tieFormatName]) return { context: { tieFormatName }, error: INVALID_VALUES };
-  if (!catalogueNameWarned.addEvent) warnCatalogueName('addEvent', tieFormatName);
-  const tieFormat = tieFormatDefaults({
-    isMock: tournamentRecord?.isMock,
-    namedFormat: tieFormatName,
-    event: eventRecord,
-    uuids,
-  });
-  return { tieFormat };
+  events: Event[];
+}): ResultType {
+  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
+  if (!Array.isArray(events)) return { error: INVALID_VALUES };
+  const ids = new Set<string>();
+  const individuals = new Set(
+    tournamentRecord.participants?.filter((p) => p.participantType === INDIVIDUAL).map((p) => p.participantId),
+  );
+  const prepared: Event[] = [];
+  for (const event of events) {
+    if (
+      !event?.eventId ||
+      (event.eventType !== SINGLES_EVENT && event.eventType !== DOUBLES_EVENT) ||
+      (event.drawDefinitions !== undefined &&
+        (!Array.isArray(event.drawDefinitions) || event.drawDefinitions.length)) ||
+      (event.entries !== undefined && !Array.isArray(event.entries))
+    )
+      return { error: INVALID_VALUES };
+    if (ids.has(event.eventId)) return { error: EVENT_EXISTS };
+    ids.add(event.eventId);
+    const participants = new Set<string>();
+    for (const entry of event.entries ?? []) {
+      if (!entry?.entryStatus || !VALID_ENTRY_STATUSES.includes(entry.entryStatus)) return { error: INVALID_VALUES };
+      if (!individuals.has(entry.participantId) || participants.has(entry.participantId))
+        return { error: INVALID_PARTICIPANT_IDS };
+      participants.add(entry.participantId);
+    }
+    const result = prepareEvent({ tournamentRecord, event: cloneData(event), internalUse: true });
+    if (!result.event) return result;
+    prepared.push(result.event);
+  }
+  if (prepared.length) {
+    tournamentRecord.events ??= [];
+    for (const event of prepared) tournamentRecord.events.push(event);
+    for (const { drawDefinitions: _draws, ...event } of prepared)
+      addEventNotice({ tournamentId: tournamentRecord.tournamentId, event });
+  }
+  return { ...SUCCESS };
 }

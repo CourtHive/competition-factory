@@ -1,4 +1,6 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { describe, expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -14,7 +16,15 @@ function seedTournament() {
     drawProfiles: [{ participantsCount: 8, drawSize: 8 }],
   });
   const drawId = result.drawIds[0];
-  const matchUpId = result.tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps[0].matchUpId;
+  const matchUpId = defined(
+    matchUpsOf(
+      defined(
+        defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'matchUps',
+  )[0].matchUpId;
   return { drawId, matchUpId };
 }
 

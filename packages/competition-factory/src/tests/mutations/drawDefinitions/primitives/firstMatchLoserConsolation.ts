@@ -1,16 +1,16 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { TEMPLATE_SEEDING_ITF as SEEDING_POLICY } from '@courthive/competition-catalogue';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';
 
 // constants and fixtures
 import { MAIN, FIRST_MATCH_LOSER_CONSOLATION, CONSOLATION } from '@Constants/drawDefinitionConstants';
-import SEEDING_POLICY from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 // NOTE: replace all other occurrences of this function with this one
 
@@ -19,7 +19,7 @@ export function generateFMLC(params) {
   const drawType = FIRST_MATCH_LOSER_CONSOLATION;
 
   const drawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({
+  populateDrawTopology({
     policyDefinitions,
     drawDefinition,
     drawSize,

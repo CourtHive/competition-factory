@@ -1,6 +1,6 @@
+import { hasRecordedResult, sideRemovalRefusal } from '@Query/matchUp/sideRemovalRefusal';
 import { buildIndividualIdsMap } from '@Query/participants/individualParticipantIds';
 import { getEventAlternateParticipantIds } from './getEventAlternateParticipantids';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getParticipantId } from '@Functions/global/extractors';
@@ -104,7 +104,12 @@ export function adHocMatchUpActions({
     participant.entryPosition = entry?.entryPosition;
   });
 
-  if (availableParticipantIds.length) {
+  // Assigning to a side of a matchUp holding a result would credit that result to someone who did not play it, so
+  // neither ASSIGN_PARTICIPANT nor ALTERNATE is offered until the result is cleared; the same rule REMOVE_PARTICIPANT
+  // follows below.
+  const resultRecorded = hasRecordedResult(matchUp);
+
+  if (availableParticipantIds.length && !resultRecorded) {
     validActions.push({
       payload: { drawId, matchUpId, structureId, sideNumber },
       method: ASSIGN_SIDE_METHOD,
@@ -150,7 +155,7 @@ export function adHocMatchUpActions({
   });
   availableAlternates?.sort((a, b) => (a.entryPosition || Infinity) - (b.entryPosition || Infinity));
 
-  if (availableAlternatesParticipantIds.length) {
+  if (availableAlternatesParticipantIds.length && !resultRecorded) {
     validActions.push({
       payload: { drawId, matchUpId, structureId, sideNumber },
       availableParticipantIds: availableAlternatesParticipantIds,
@@ -160,7 +165,7 @@ export function adHocMatchUpActions({
     });
   }
 
-  if (!checkScoreHasValue(matchUp) && sideNumber && sideParticipantId) {
+  if (sideNumber && !sideRemovalRefusal(matchUp, sideNumber)) {
     validActions.push({
       payload: { drawId, matchUpId, structureId, sideNumber },
       method: REMOVE_SIDE_METHOD,
@@ -169,7 +174,9 @@ export function adHocMatchUpActions({
 
     const getMatchUpPairing = (matchUp) => matchUp.sides.map(getParticipantId);
     const notThisMatchUp = ({ matchUpId }) => matchUpId !== matchUp.matchUpId;
-    const noScoreValue = (matchUp) => !checkScoreHasValue(matchUp);
+    // a swap moves a participant into the other matchUp too, so a matchUp holding a result (a walkover included,
+    // which carries no score) offers nobody to swap with
+    const noResult = (matchUp) => !hasRecordedResult(matchUp);
     const opponentParticipantId = matchUp.sides?.find((side) => side.sideNumber !== sideNumber)?.participantId;
     const otherRoundMatchUps = matchUps.filter(({ roundNumber }) => roundNumber !== matchUp.roundNumber);
     const otherRoundParticipantPairings = otherRoundMatchUps.filter(notThisMatchUp).map(getMatchUpPairing);
@@ -180,10 +187,12 @@ export function adHocMatchUpActions({
     const notPreviousOpponent = (id) => !otherOpponents.flat().includes(id);
 
     const availableSwaps = roundMatchUps
-      .filter(noScoreValue)
+      .filter(noResult)
       .filter(notThisMatchUp)
       .map(getMatchUpPairing)
       .flat()
+      // an empty side holds nobody to swap with
+      .filter(Boolean)
       .filter(notPreviousOpponent);
 
     if (availableSwaps.length) {

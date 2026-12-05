@@ -40,7 +40,7 @@ The aggregation layer combines point awards from multiple tournaments into ranki
 ## Typical Pipeline
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
+import { scaleEngine } from 'competition-factory';
 const { generateRankingList } = scaleEngine;
 
 // Step 1: Collect awards from multiple tournaments
@@ -71,12 +71,13 @@ const rankingList = generateRankingList({
 Counting buckets define how awards are grouped and counted. Each bucket filters awards by `eventTypes` and extracts point values from `pointComponents`:
 
 Valid `pointComponents` are `positionPoints`, `perWinPoints`, `bonusPoints`,
-`qualityWinPoints`, and `points`. The last is the award's own pre-summed total rather
-than a fifth granular component — it is what a bucket sums when the policy names no
-`pointComponents` at all (the default is `['points', 'qualityWinPoints']`). That pair
-does not double-count, because a quality-win bonus is emitted as its **own** award
-carrying `qualityWinPoints` and no `points`. Do not mix `'points'` with the granular
-components in one bucket, though: there it would count the same award's total twice.
+`qualityWinPoints`, `linePoints` and `points`. The last is the award's own pre-summed total rather
+than a sixth granular component. When the policy names no `pointComponents`, a bucket sums
+`['points', 'qualityWinPoints', 'linePoints']`. `points` never includes the quality-win bonus or a
+team line award: a quality-win bonus carries `qualityWinPoints` and a line award carries `linePoints`,
+each with no `points`, so the default counts each once and totals what `applyTournamentRankingPoints`
+writes. Do not mix `'points'` with the granular components in one bucket, though: there it would
+count the same award's total twice.
 
 ```js
 aggregationRules: {
@@ -224,7 +225,7 @@ Awards are filtered by their `endDate`, as calendar days, inclusive at both ends
   concerned, so it does not count. That matters for a list dated in the past: a snapshot, a historical list, a re-run.
 - **It reaches back `rollingPeriodDays`.** A list that declares none (or a value that is not a positive number) gets
   **365 days**.
-- **`asOfDate` is an input.** In 7.x it falls back to the competition clock's date when omitted. Pass it to judge a
+- **`asOfDate` is an input.** It falls back to the competition clock's date when omitted. Pass it to judge a
   list at a known date.
 - **An award without an `endDate` is outside every window**, because it cannot be placed in time.
 
@@ -240,14 +241,11 @@ The window is exported as a tool, so a service that pre-filters its own store be
 uses the same definition:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { from, to } = tools.rankings.computeAwardWindow('2025-12-31', 365); // { from: '2024-12-31', to: '2025-12-31' }
 const days = tools.rankings.rollingPeriodDaysFrom(policy.aggregationRules); // the declared period, or 365
 ```
-
-_Changed in 7.33:_ the window had no upper bound and no default, and awards without an `endDate` were always included.
-Before 7.33 a list dated in the past counted results from after its date.
 
 ## Authority filter and weights
 
@@ -408,7 +406,8 @@ aggregationRules: {
 | `'headToHead'`                | The winner of the two players' head-to-head record, from the caller's `headToHead` function |
 | `{ levelPoints, eventTypes }` | A countback by level: the points of counting results at each listed level in turn           |
 
-Tied entries that remain unresolved after all criteria share the same rank.
+Tied entries that remain unresolved after all criteria share the same rank. Any other criterion, or a `levelPoints`
+object with no levels, is refused: `generateRankingList` returns `INVALID_VALUES` naming the criterion.
 
 ### levelPoints countback
 
@@ -486,8 +485,8 @@ It is the per-participant view of exactly the computation `generateRankingList` 
 so the two agree on totals for the same awards and rules:
 
 ```js
-import { scaleEngine } from 'tods-competition-factory';
-const { getParticipantPoints } = scaleEngine;
+import { tools } from 'competition-factory';
+const { getParticipantPoints } = tools.rankings;
 
 const { buckets, totalPoints } = getParticipantPoints({
   pointAwards: allAwards,
@@ -500,7 +499,7 @@ const { buckets, totalPoints } = getParticipantPoints({
 
 The factory ships with complete ranking policies that demonstrate real-world aggregation configurations. These are located in `src/fixtures/policies/`:
 
-### ATP (`POLICY_RANKING_POINTS_ATP.ts`)
+### ATP (`TEMPLATE_RANKING_POINTS_ATP.ts`)
 
 The ATP policy demonstrates:
 
@@ -510,7 +509,7 @@ The ATP policy demonstrates:
 - **No gender/category separation** — ATP is a single-gender tour
 
 ```js
-// from POLICY_RANKING_POINTS_ATP.ts
+// from TEMPLATE_RANKING_POINTS_ATP.ts
 countingBuckets: [
   {
     bucketName: 'Singles',
@@ -531,7 +530,7 @@ countingBuckets: [
 ],
 ```
 
-### WTA (`POLICY_RANKING_POINTS_WTA.ts`)
+### WTA (`TEMPLATE_RANKING_POINTS_WTA.ts`)
 
 The WTA policy demonstrates:
 
@@ -540,7 +539,7 @@ The WTA policy demonstrates:
 - **Tiebreakers** — `highestSingleResult` then `mostCountingResults`
 
 ```js
-// from POLICY_RANKING_POINTS_WTA.ts
+// from TEMPLATE_RANKING_POINTS_WTA.ts
 countingBuckets: [
   {
     bucketName: 'Singles',

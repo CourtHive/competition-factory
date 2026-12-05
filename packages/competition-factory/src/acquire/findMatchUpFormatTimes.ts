@@ -1,4 +1,6 @@
-export function findMatchupFormatAverageTimes(params) {
+import type { SchedulingCategoryTimes, SchedulingRecoveryTimes } from '@Types/factoryTypes';
+
+export function findMatchupFormatAverageTimes(params): SchedulingCategoryTimes[] | undefined {
   const { matchUpAverageTimes, matchUpFormat } = params ?? {};
   // first find all matchUpAverageTime definitions which include matchUpFormats...
   // ... that either exactly match or start with the target matchUpFormat.
@@ -22,7 +24,7 @@ export function findMatchupFormatAverageTimes(params) {
   return targetDefinition?.averageTimes;
 }
 
-export function findMatchupFormatRecoveryTimes(params) {
+export function findMatchupFormatRecoveryTimes(params): SchedulingRecoveryTimes[] | undefined {
   const { matchUpRecoveryTimes, averageMinutes, matchUpFormat } = params ?? {};
   return matchUpRecoveryTimes?.find(({ matchUpFormatCodes, averageTimes, recoveryTimes }) => {
     if (averageTimes && averageMinutes) {

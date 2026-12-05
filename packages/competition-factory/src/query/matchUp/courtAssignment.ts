@@ -11,7 +11,7 @@ import { ScheduledMatchUpArgs } from '@Types/factoryTypes';
 export function matchUpAssignedCourtId({ timeStamp, schedule, matchUp }: ScheduledMatchUpArgs) {
   const firstClassCourtId = matchUp?.schedule?.courtId;
 
-  const { itemValue: legacyCourtId, timeStamp: itemTimeStamp } = latestVisibleTimeItemValue({
+  const { itemValue: legacyCourtId, timeStamp: itemTimeStamp } = latestVisibleTimeItemValue<string>({
     timeItems: matchUp?.timeItems ?? [],
     itemType: ASSIGN_COURT,
   });

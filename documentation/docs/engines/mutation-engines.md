@@ -21,7 +21,7 @@ Mutation engines provide state-modifying operations with built-in change trackin
 Use `syncEngine` for single-threaded, single-client applications:
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 tournamentEngine.addEvent({ event: { eventName: 'Singles', eventType: 'SINGLES' } });
@@ -43,7 +43,7 @@ provider installed each request gets its own state. The full pattern is in
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
 ```js
-import { globalState, governors, tournamentEngineAsync } from 'tods-competition-factory';
+import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
 
 // Once, at startup
@@ -91,7 +91,7 @@ Mutation engines emit notifications for state changes, enabling reactive updates
 ### Subscribing to Notifications
 
 ```js
-import { globalState, tournamentEngine } from 'tods-competition-factory';
+import { globalState, tournamentEngine } from 'competition-factory';
 
 const { setSubscriptions } = globalState;
 
@@ -131,7 +131,7 @@ event bus — `engine.on / once / off / waitFor`. See [Subscriptions](./subscrip
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
 ```js
-import { globalState, tournamentEngine } from 'tods-competition-factory';
+import { globalState, tournamentEngine } from 'competition-factory';
 import { broadcastToWebSocketClients } from './websocket';
 
 const { setSubscriptions } = globalState;
@@ -173,13 +173,16 @@ See [Subscriptions](/docs/engines/subscriptions) for complete notification docum
 
 Three different units can succeed or fail, and they behave differently. Keep them apart:
 
-| Unit                                                                                      | When part of it is refused                                                               | Without rollback                                                                                                       | With `rollbackOnError: true`                            |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **One call** (any mutation)                                                               | The call writes nothing                                                                  | Nothing to undo: a refused call leaves the record unchanged                                                            | Same; nothing to undo                                   |
-| **A bulk call's items** (`bulkMatchUpStatusUpdate`, `deleteCourts`, `resetAdHocMatchUps`) | The refused **item** writes nothing; the items before **and after** it are still applied | The applied items stay, and the call returns its first refusal with `committed: true` and one `results` entry per item | Every item is undone; nothing is kept or announced      |
-| **A queue's directives** (`executionQueue`)                                               | The queue **stops** at the refused directive; later directives never run                 | The directives before it stay and are announced; the refused one wrote nothing                                         | Every directive is undone; nothing is kept or announced |
+| Unit                                                                                      | When part of it is refused                                                                                    | Without rollback                                                                                                                                         | With `rollbackOnError: true`                            |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **One call** (any mutation)                                                               | The call writes nothing                                                                                       | Nothing to undo: a refused call leaves the record unchanged                                                                                              | Same; nothing to undo                                   |
+| **A bulk call's items** (`bulkMatchUpStatusUpdate`, `deleteCourts`, `resetAdHocMatchUps`) | The refused **item** writes nothing; the items before **and after** it are still applied                      | The applied items stay, and the call returns its first refusal with `committed: true` and one `results` entry per item                                   | Every item is undone; nothing is kept or announced      |
+| **A bulk schedule's matchUps** (`bulkScheduleTournamentMatchUps`, `bulkScheduleMatchUps`) | The batch **stops** at the refused matchUp, which writes nothing; the matchUps **after** it are not scheduled | The matchUps before it stay, and the call returns the refusal with `committed: true` and one `results` entry per matchUp scheduled, plus the refused one | Every matchUp is undone; nothing is kept or announced   |
+| **A queue's directives** (`executionQueue`)                                               | The queue **stops** at the refused directive; later directives never run                                      | The directives before it stay and are announced; the refused one wrote nothing                                                                           | Every directive is undone; nothing is kept or announced |
 
-"Skip the refused one and carry on" happens **only inside a single bulk call**, among its own items. A queue never
+"Skip the refused one and carry on" happens **only inside a single bulk call**, among its own items, and **not in the
+bulk schedulers**: `bulkScheduleTournamentMatchUps` and `bulkScheduleMatchUps` stop at the first refused matchUp (a
+schedule-locked one is skipped, not refused). A queue never
 skips a refused directive and carries on.
 
 **A bulk call.** One call with four outcomes, where the second is invalid:
@@ -207,27 +210,19 @@ there; with rollback on they are undone with everything else.
 ## Rollback on Error
 
 The factory validates a mutation before writing to the record. A factory validation error must leave the record,
-including its timestamps, unchanged on a direct call or a queue directive. This rule applies to plain records and
-to documents supplied with `setState(record, false)`. Writer migrations are in progress. Known violations are
-tracked and tested with rollback disabled.
+including its timestamps, unchanged on a direct call or a queue directive. Writer migrations are in progress. Known
+violations are tracked and tested with rollback disabled.
 
-With the default `setState(record)`, the factory works on a deep copy of the tournament record.
-The copy contains plain data and does not retain the document's setters. With `setState(doc, false)`,
-the factory holds the caller's live document. In either mode the factory decides eligibility from the
-values it holds during validation. A setter on a borrowed document can change the value stored after
-validation. Callers cannot rely on that setter to make an invalid input valid. Normalize inputs before
-calling a mutation on a live document, or use the default copy with plain inputs.
+**A record is plain data.** With the default `setState(record)` the factory works on a deep copy of the record; with
+`setState(record, false)` it borrows the caller's record and writes into it. Either way the record must be plain data
+(objects, arrays and primitive values). A hydrated document from a mapping library, with getters, setters, casts or
+change tracking, is not supported: convert it with `toObject()` (or its equivalent) before `setState`, and persist the
+plain record after the call succeeds.
 
-A borrowed document can execute its own setters and casts when the factory applies a validated change. If that
-storage code throws, earlier assignments can remain visible. For example, a strict Mongoose schema can reject a
-later time item after an earlier rating was appended. Similar cases include an immutable penalty field, a strict
-participant schema and a strict extension schema on a TEAM replacement. A setter can also canonicalize a value on success. Factory
-writers preserve the document's mutation operations and use committed values for results derived from the record.
-
-For callers who need protection from storage-layer exceptions, use plain writable records and persist them after
-success, or submit the operation with `executionQueue([{ method, params }], true)`. Queue rollback restores a
-supported record when a directive returns an error. A borrowed document that cannot be restored faithfully yields
-`ROLLBACK_UNAVAILABLE` before the queue writes. An error raised later when saving to the database is handled by
+To protect a borrowed record from a failed call, submit the operation with
+`executionQueue([{ method, params }], true)`. Queue rollback restores the record when a directive returns an error. A
+record that cannot be restored faithfully (its root a class instance, say) yields `ROLLBACK_UNAVAILABLE` before the
+queue writes. An error raised later when saving to the database is handled by
 the persistence layer. [Borrowed records and rollback support](/docs/engines/global-state#rollback-snapshots)
 
 ### Basic Rollback
@@ -266,18 +261,26 @@ selection, the buffered notices and the modification flag, and returns the same 
 A snapshot is still taken for:
 
 - a queue of two or more directives;
-- a bulk method (`bulkMatchUpStatusUpdate`, `deleteCourts`, `resetAdHocMatchUps`), which commits item by item;
+- a bulk method (`bulkMatchUpStatusUpdate`, `deleteCourts`, `resetAdHocMatchUps`, `bulkScheduleTournamentMatchUps`,
+  `bulkScheduleMatchUps`), which commits item by item;
 - a BYE placement (`assignDrawPositionBye`, and `assignDrawPosition` with `bye: true`);
 - a custom method, whether imported with `importMethods` or passed to `execute`: the factory cannot know whether it
   writes before refusing.
-- `setMatchUpStatus` under the v1 outcome pipeline or `differential` (`engine.outcomePipeline`), where v1 can refuse a
-  result after writing it. Under v2, the default, it refuses before any write and takes no snapshot.
+
+A state provider that implements `makeDeepCopy` supplies its own rollback snapshot for every call or queue with rollback enabled.
+
+The single-call BYE snapshot remains in place until all public placement paths, including the exit-walk fallback,
+are verified to refuse before their first write. That verification is the prerequisite for removing the snapshot.
+
+Every other factory method refuses before its first write. A public method takes ids, not resolved draw state: a call
+that hands one the state or the checks the factory's own callers pass it (a BYE placement's `matchUpsMap`, a schedule
+write's `playedOrderChecked`) is refused with `INVALID_VALUES` before anything is read or written.
 
 Without a snapshot, nothing undoes a method that **throws** partway through a write, which is a defect rather than a
 refusal. Its writes stay, and the result carries `rolledBack: false`, never a restore that did not happen.
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -373,7 +376,7 @@ otherwise, needs no snapshot either: the stored record is the rollback (see
 
 ## Global State Provider
 
-The 7.x read-only payload contract also applies to custom state providers. A provider may inspect the notice passed to `addNotice` and the payloads passed to `callListener`, including references to a draft draw. Writes through those references are unsupported. Keep provider bookkeeping in provider-owned state. See [Subscriptions](./subscriptions.md), which also describes the audit engine.
+The read-only payload contract also applies to custom state providers. A provider may inspect the notice passed to `addNotice` and the payloads passed to `callListener`, including references to a draft draw. Writes through those references are unsupported. Keep provider bookkeeping in provider-owned state. See [Subscriptions](./subscriptions.md), which also describes the audit engine.
 
 ### Synchronous State (Default)
 
@@ -382,7 +385,7 @@ Synchronous engines maintain state in memory without special configuration:
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 // No setup required for sync engines
 tournamentEngine.setState(tournamentRecord);
@@ -398,7 +401,7 @@ requests it is not — every request would mutate the same records.
 For a server, supply a state provider that gives each request its own engine state.
 
 A provider is **not** a `getState`/`setState` pair. It implements the full internal
-state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`,
+state surface the engines call into — `getTournamentRecords`, `setTournamentRecord`, `getPayloads`,
 `addNotice`, `callListener`, `getMethods`, and so on.
 
 The provider is **not exported from the package** — only `dist` is published, under a
@@ -407,7 +410,7 @@ it at startup, which is exactly what competition-factory-server does:
 
 ```js
 // server.js
-import { globalState, governors, tournamentEngineAsync } from 'tods-competition-factory';
+import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
 
 // Configure once at app startup
@@ -473,7 +476,7 @@ single implementation used by competition-factory-server.
 Enable detailed logging for debugging and monitoring:
 
 ```js
-import { tournamentEngine, globalState } from 'tods-competition-factory';
+import { tournamentEngine, globalState } from 'competition-factory';
 
 // Enable detailed logging
 globalState.setDevContext({

@@ -1,6 +1,7 @@
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { getOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 // constants
 import { DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
+
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import { EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT } from '@Constants/errorConditionConstants';
 
@@ -232,7 +233,7 @@ it('a placement across the link that fails is not returned as a refusal over the
   // CONTROL: the winner's placement across the link was made, and failed
   expect(watch.forced).toBeGreaterThan(0);
   // v2 met its own failure first, on the copy, and never wrote the stored draw
-  expect(fold.working).toEqual(getOutcomePipeline() === OUTCOME_PIPELINE_V1 ? 0 : 1);
+  expect(fold.working).toEqual(1);
   expect(fold.stored).toEqual(0);
   expect(result.success).toEqual(true);
   expect(names(find(drawId, 'Decider|1|1'))).toEqual(['Marie Ogden', 'Joe Jovovich']);
@@ -242,7 +243,9 @@ it('v2: an assignment across the link that cannot be folded is met on the workin
   const { drawId, record } = mainFinalToPlay();
   const drawNow = () => {
     const draw = tournamentEngine.getEvent({ drawId }).drawDefinition;
-    const timeless = (key: string, value: unknown) => (key === 'updatedAt' || key === 'scoredTime' ? undefined : value);
+    // the factory stamp's timeStamp (on the draw under the default stampScope, 'modified') is when, not what
+    const timeless = (key: string, value: unknown) =>
+      key === 'updatedAt' || key === 'scoredTime' || key === 'timeStamp' ? undefined : value;
     return JSON.stringify(draw, timeless);
   };
 
@@ -256,7 +259,7 @@ it('v2: an assignment across the link that cannot be folded is met on the workin
   result = apply(drawId, 'Main|4|1', { winningSide: 2 });
   // CONTROL: the fold was attempted and failed, once, on a copy; the stored draw never took the plan in part
   // (under v1 nothing is planned, so nothing is folded: the call is v1's, whole either way)
-  expect(fold.working).toEqual(getOutcomePipeline() === OUTCOME_PIPELINE_V1 ? 0 : 1);
+  expect(fold.working).toEqual(1);
   expect(fold.stored).toEqual(0);
   expect(result.success).toEqual(true);
   expect(names(find(drawId, 'Decider|1|1'))).toEqual(['Marie Ogden', 'Joe Jovovich']);

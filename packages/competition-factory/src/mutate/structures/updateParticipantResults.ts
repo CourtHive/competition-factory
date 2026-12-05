@@ -2,6 +2,7 @@ import { updateAssignmentParticipantResults } from '@Mutate/drawDefinitions/matc
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { isAdHocRoster } from '@Query/drawDefinition/isAdHocRoster';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -69,6 +70,7 @@ export function updateParticipantResults({
     const matchUpFormat = target.matchUpFormat ?? structure.matchUpFormat ?? drawDefinition.matchUpFormat;
 
     const result = updateAssignmentParticipantResults({
+      tallyEveryEntrant: isAdHocRoster({ drawDefinition, structure: target }),
       positionAssignments: positionAssignmentsOf(target),
       tournamentRecord,
       drawDefinition,

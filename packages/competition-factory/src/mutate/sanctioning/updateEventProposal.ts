@@ -1,7 +1,10 @@
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
+import { nowIso } from '@Tools/clock';
+
 // Constants
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { nowIso } from '@Tools/clock';
 import {
   EDITABLE_STATUSES,
   MISSING_SANCTIONING_RECORD,
@@ -33,6 +36,12 @@ export function updateEventProposal({ sanctioningRecord, eventProposalId, update
 
   // Prevent overwriting the ID
   const { eventProposalId: _ignored, ...safeUpdates } = updates;
+  const typeRefusal = eventTypeRefusal(safeUpdates.eventType);
+  if (typeRefusal) return typeRefusal;
+  // judged as the proposal would stand after the update: a tieFormat on a proposal that is not TEAM is refused
+  const updated = { ...event, ...safeUpdates };
+  const tieFormatRefusal = nonTeamTieFormatRefusal(updated, updated.eventType);
+  if (tieFormatRefusal) return tieFormatRefusal;
   Object.assign(event, safeUpdates);
 
   sanctioningRecord.updatedAt = nowIso();

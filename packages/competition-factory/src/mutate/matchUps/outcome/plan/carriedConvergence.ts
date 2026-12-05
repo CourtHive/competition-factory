@@ -1,25 +1,16 @@
 import { blankScore, SINGLE_EXITS, carriedStatus, indexed, isSettleWrite, sideOf } from './planShared';
 import { producedTarget, producedTargetOps, producedTargetReason } from './producedTarget';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { servedLandingOps } from './landingRemoval';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { releaseWalk } from '../unwindWalk';
 import { walkChain } from './byeChain';
 import {
   buildCarriedExitProvenance,
   collapseDoubleExitStatus,
-  deriveStatusCodes,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type {
-  AbstainReason,
-  ByeWalk,
-  DirectionPlan,
-  LandingView,
-  MatchUpWrite,
-  OutcomeRequest,
-  OutcomeView,
-} from '../types';
+import type { AbstainReason, ByeWalk, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
 import type { DrawDefinition, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { ProducedTarget, RetainedRelayReservation } from './producedTarget';
 import { DOUBLE_WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
@@ -27,12 +18,12 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * RULE 4 of v1's `progressExitStatus` (S5, S6 tail): a CARRIED exit meeting the exit standing where a carrier
+ * RULE 4 of v1's `progressExitStatus`: a CARRIED exit meeting the exit standing where a carrier
  * lands, written as `setMatchUpState` writes it, the double exit they make and what it produces on.
  */
 
 /**
- * S5: RULE 4 of v1's `progressExitStatus`. The loser carries an exit onto the seat a carried exit standing there was
+ * RULE 4 of v1's `progressExitStatus`. The loser carries an exit onto the seat a carried exit standing there was
  * awarded to: the two meet and the matchUp becomes the double exit (`collapseDoubleExitStatus`), its award taken away,
  * codes as they stood and a DOUBLE_WALKOVER's score blanked, the arriving side's entry merged beside the standing one; and that double exit then
  * produces its exit onward, as a double exit entered there would (`producedTarget`). Planned where the landing holds a
@@ -42,16 +33,14 @@ import type { OutcomeOp } from '../ops';
 export function convergedReason(
   view: OutcomeView,
   request: OutcomeRequest,
-  write: MatchUpWrite,
+  _write: MatchUpWrite,
   loser: NonNullable<DirectionPlan['loser']>,
   reservation?: RetainedRelayReservation,
   drawDefinition?: DrawDefinition,
-  /** 2c-1: the program plans a policy-off landing's removal and loser link (`convergedOps` with `serving`) */
-  serves = false,
 ): AbstainReason | undefined {
   const { targets } = view;
   const seat = targets.loserTargetSeat;
-  if (write.matchUpStatusCodes?.length || !loser.arrives) return 'exit';
+  if (!loser.arrives) return 'exit';
   if (!seat?.free || seat.opponentBye) return 'exit';
   const { loserMatchUpId, loserTargetDrawPosition } = targets;
   const convergence = convergenceAt(
@@ -62,31 +51,24 @@ export function convergedReason(
     targets.landingWalk,
     reservation,
     drawDefinition,
-    serves,
   );
   return convergence && loser.converged === convergence.matchUpStatus ? undefined : 'exit';
 }
 
 /** RULE 4 where a carrier lands: the matchUp, the carrier's side there, the double exit, and where it produces its exit */
 export type Convergence = {
+  /** The current carry was observed coming directly through this loser link. */
+  directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   matchUpId: string;
   sideNumber: 1 | 2;
   matchUpStatus: MatchUpStatusUnion;
-  /** the codes v1 writes there: its projection of the matchUp's provenance before the arrival (`deriveStatusCodes`) */
-  matchUpStatusCodes: string[];
   /** The pending convergence is a nested score write; an awarded convergence keeps its existing score. */
   score?: Score;
   target?: ProducedTarget;
-  /** a landing that links its loser on: the BYEs the double exit places, walked as v1's recursion places them (S6 tail) */
+  /** a landing that links its loser on: the BYEs the double exit places, walked as v1's recursion places them */
   seats?: OutcomeOp[];
   /** 2a: a pending landing's reservation in the produced target, taken back before it produces there (DEA:976) */
   withdrawn?: OutcomeOp[];
-  /**
-   * 2c-1: under the policy off, a landing that links its loser on: its directed participants removed and its loser link
-   * served as v1's `setMatchUpState` → `doubleExitAdvancement` does (`servedLandingOps`), planned by the caller that
-   * holds the program before it
-   */
-  serves?: true;
 };
 
 // Two RULE 4 rules, kept apart on purpose.
@@ -94,7 +76,7 @@ export type Convergence = {
 // carrier's seat, any carried origin standing opposite, written as `setMatchUpState` writes it (`deriveStatusCodes`,
 // `scoredTime` stamped). `producedConvergedReason` mirrors `conditionallyAdvanceDrawPosition`'s `existingExit`: a
 // PRODUCED exit arriving where a PENDING exit a double exit produced stands with no winner and no positions, written
-// as `modifyMatchUpScore` writes it (codes `[]`, no `scoredTime`). A merge parameterised by the arrival would branch at
+// as `modifyMatchUpScore` writes it (codes `[]`). A merge parameterised by the arrival would branch at
 // the award, the standing origin, the positions, the seats, the codes, the stamp and the score guard.
 // THE WRITER FOLLOWS THE CALLER, NOT THE CELL: a carried
 // exit onto a pending produced exit is written by `progressExitStatus` RULE 4 through `setMatchUpState` when the
@@ -104,11 +86,11 @@ export type Convergence = {
 // carried onto Consolation 2/2, then Consolation 1/2 a DOUBLE_WALKOVER, both abstain `exit`, differential clean; the
 // DEA carry onto a pending produced exit) are deferred v2 work, each owned by the slice the ruling names.
 /**
- * RULE 4 at the matchUp a carrier lands in (`progressExitStatus`), at the first level (S5) or a deeper one (S6 tail): the
+ * RULE 4 at the matchUp a carrier lands in (`progressExitStatus`), at the first level or a deeper one: the
  * matchUp holds a single exit (not a retirement) awarded to the carrier's seat, carried in on the other side and on that
  * side alone, with no score value and no loser link of its own. The double exit (`collapseDoubleExitStatus`) produces
  * its exit into a clean next matchUp (`producedTarget`), or, in a structure's last round, nothing
- * (`doubleExitAdvancement` finds no winner target, S6 tail). Undefined otherwise.
+ * (`doubleExitAdvancement` finds no winner target). Undefined otherwise.
  */
 export function convergenceAt(
   view: OutcomeView,
@@ -118,8 +100,6 @@ export function convergenceAt(
   walk?: { own?: ByeWalk; unfillable?: ByeWalk },
   reservation?: RetainedRelayReservation,
   drawDefinition?: DrawDefinition,
-  /** 2c-1: the caller plans a policy-off landing's removal and loser link (`servedLandingOps`) */
-  serves = false,
 ): Convergence | undefined {
   const landing = indexed(view, matchUpId);
   const sideNumber = sideOf(landing, drawPosition);
@@ -131,11 +111,9 @@ export function convergenceAt(
   const pending = !landing.winningSide && pendingExitOpposite(landing, sideNumber);
   if (landing.winningSide !== sideNumber && !pending) return undefined;
   // a landing that links its loser on: its own seat takes the double exit's BYE (the first carrier displaced), planned
-  // where the walk of v1's recursion plans it, under `doubleExitPropagateBye` (S6 tail)
-  // ...or, under the policy off, where v1 removes the landing's directed participants and serves its loser link, for a
-  // caller that plans them (2c-1); a pending landing has nothing directed to remove (after-1c ruling, M1)
-  const served = !!landing.loserMatchUpId && !view.draw.propagatesByeOnDoubleExit && serves && !pending;
-  if (landing.loserMatchUpId && !served && (!walk?.own || !view.draw.propagatesByeOnDoubleExit)) return undefined;
+  // where the walk of v1's recursion plans it, under `doubleExitPropagateBye`. Under the policy off it is v1's;
+  // a pending landing has sent nobody over that link to remove (a winner is set only where a seat is held)
+  if (landing.loserMatchUpId && (!walk?.own || !view.draw.propagatesByeOnDoubleExit)) return undefined;
   if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED) return undefined;
   if (landing.score?.scoreStringSide1 || landing.score?.scoreStringSide2 || landing.score?.sets?.length)
     return undefined;
@@ -144,7 +122,6 @@ export function convergenceAt(
   const matchUpStatus = collapseDoubleExitStatus([carried, landing.matchUpStatus]);
   const ownSeat = landing.loserMatchUpId && walk?.own ? walkChain(walk.own) : undefined;
   const convergence: Convergence = {
-    matchUpStatusCodes: deriveStatusCodes(landing),
     matchUpId: landing.matchUpId,
     matchUpStatus,
     sideNumber,
@@ -152,7 +129,6 @@ export function convergenceAt(
     // standalone pending RULE 4 writes it)
     ...(pending ? { score: blankScore() } : {}),
     ...(ownSeat ? { seats: [...ownSeat.assigns, ...ownSeat.writes] } : {}),
-    ...(served ? { serves: true as const } : {}),
   };
   if (!landing.winnerMatchUpId) return convergence;
   // A reservation is built only for this same rebuilt loser convergence; walked convergences have none.
@@ -241,16 +217,15 @@ export function convergenceOps(
   carried: MatchUpStatusUnion,
   sourceMatchUpId?: string,
   previousMatchUpStatus?: MatchUpStatusUnion,
-  /** 2c-1: the landing's removal and loser link (`servedLandingOps`), written before the winner's produced exit */
-  served?: (written: OutcomeOp[]) => OutcomeOp[] | undefined,
 ): OutcomeOp[] {
-  const { matchUpId, matchUpStatus, matchUpStatusCodes, sideNumber, target } = convergence;
-  const provenance = buildCarriedExitProvenance({
+  const { matchUpId, matchUpStatus, sideNumber, target } = convergence;
+  const arriving = buildCarriedExitProvenance({
     exitingSideNumber: sideNumber,
     matchUpStatus: carried,
     previousMatchUpStatus,
     sourceMatchUpId,
   });
+  const provenance = keyDirectLoserReceipt(arriving, convergence.directLoserSeat, matchUpId, sideNumber);
   const score = convergence.score ?? (matchUpStatus === DOUBLE_WALKOVER ? blankScore() : undefined);
   const previousLoser = indexed(view, matchUpId)?.sides?.find((side) => side.sideNumber !== sideNumber)?.participantId;
   const seats = (convergence.seats ?? []).map((op): OutcomeOp => {
@@ -266,26 +241,11 @@ export function convergenceOps(
       matchUpId,
       matchUpStatus,
       removesWinningSide: true,
-      // a side whose standing exit a double exit delivered shows its outcome code (S6 tail)
-      matchUpStatusCodes,
       // a DOUBLE_WALKOVER says nothing was played, so its score is blanked; a DOUBLE_DEFAULT keeps what stood
       ...(score ? { score, ...(score === blankScore() ? { resetsScore: true as const } : {}) } : {}),
     },
   ];
   const merged: OutcomeOp[] = provenance ? [{ op: 'mergeSideExitProvenance', matchUpId, provenance }] : [];
-  if (convergence.serves) {
-    // v1 merges the arriving side's entry after RDP and DEA (progressExitStatus.ts:414), so it comes last
-    const removal = served?.([...written, { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId }]);
-    if (!removal) return [];
-    return [
-      ...written,
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-      ...removal,
-      ...(convergence.withdrawn ?? []),
-      ...(target ? producedTargetOps(view, target, matchUpId, matchUpStatus) : []),
-      ...merged,
-    ];
-  }
   return [
     ...written,
     ...merged,
@@ -312,7 +272,6 @@ export function convergedOps(
   loser?: DirectionPlan['loser'],
   reservation?: RetainedRelayReservation,
   drawDefinition?: DrawDefinition,
-  serving?: { landing?: LandingView; prefix: OutcomeOp[] },
 ): OutcomeOp[] | undefined {
   const { loserMatchUpId, loserTargetDrawPosition } = view.targets;
   const carried = carriedStatus(request.matchUpStatus);
@@ -326,25 +285,15 @@ export function convergedOps(
           view.targets.landingWalk,
           reservation,
           drawDefinition,
-          !!serving,
         )
       : undefined;
   if (!convergence) return [];
-  const served = (written: OutcomeOp[]) =>
-    serving &&
-    servedLandingOps({
-      prefix: [...serving.prefix, ...written],
-      matchUpStatus: convergence.matchUpStatus,
-      matchUpId: convergence.matchUpId,
-      landingView: serving.landing,
-    });
   const ops = convergenceOps(
     view,
-    convergence,
+    { ...convergence, directLoserSeat: view.targets.directLoserSeat },
     carried,
     request.matchUpId,
     write.matchUpStatus as MatchUpStatusUnion,
-    served,
   );
-  return convergence.serves && !ops.length ? undefined : ops;
+  return ops;
 }

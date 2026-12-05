@@ -1,7 +1,8 @@
+import type { GameFormatStructure } from '@Types/scoring/types';
 import type { OvertimeFormat } from '@Helpers/matchUpFormatCode/overtimeFormat';
 
 /**
- * The value contracts of `tods-competition-factory/score-entry-state`.
+ * The value contracts of `competition-factory/score-entry-state`.
  *
  * Score entry holds a SCORE STATE: what an operator has typed and chosen for one matchUp, before anything is submitted.
  * It holds no tournament, no matchUp record and no engine. A host supplies the format, any saved score or ending, and
@@ -27,7 +28,7 @@ export type ScoreEntrySet = {
 };
 
 /**
- * A set format as `matchUpFormatCode.parse` emits it (`setFormat`, `finalSetFormat`, an overtime segment).
+ * A set format as `tools.formats.parse` emits it (`setFormat`, `finalSetFormat`, an overtime segment).
  *
  * `NoAD` is spelled as the parser spells it. A mirror that called it `noAd` once made every read of the flag answer
  * `undefined`, so no-advantage scoring was silently ignored.
@@ -54,6 +55,8 @@ export type MatchUpConfig = {
   /** An aggregate format's `-F:` decider is set N + 1, which the factory places only when it sees this flag. */
   aggregate?: boolean;
   setFormat?: SetFormat;
+  gameFormat?: GameFormatStructure;
+  numberedSetFormats?: Record<number, SetFormat>;
   finalSetFormat?: SetFormat;
   /** `-O:`: periods past regulation while the aggregate is level. */
   overtimeFormat?: OvertimeFormat;

@@ -1,3 +1,4 @@
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { removeOnwardLoserPlacements } from '@Mutate/matchUps/drawPositions/removeOnwardLoserPlacements';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
 import { byeSeatsOwedTo } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
@@ -62,7 +63,7 @@ type RelabelArgs = {
  * CONVERGED with another exit, and not where a director recorded a result over it (see `onlyThisCarry`).
  * Withdrawn from a convergence, only this source's entry goes: the matchUp re-derives to the kept origin's
  * single exit, and `settleRederivedDoubleExits` (at the end of `setMatchUpStatus`) directs that exit's
- * carrier onward, replacing what the double exit produced (F2).
+ * carrier onward, replacing what the double exit produced.
  *
  * "Where the loser now stands" is the earliest matchUp of the target structure holding them that is
  * not a BYE: a loser fed opposite a BYE has already passed it, and their next opponent is there.
@@ -242,17 +243,20 @@ export function onlyThisCarry(standing: HydratedMatchUp, loserParticipantId: str
   // participant standing opposite a pending produced exit, wins and advances out of (RULE 2; census w2 9100377, MFIC
   // 16/11 `Consolation|3|2`, which stood as a double exit until F2 was settled)
   if (carriedExitStatus(other)) return isDoubleExit(standing.matchUpStatus) && !standing.winningSide;
-  return standing.matchUpStatus === own.matchUpStatus && standing.winningSide === (loserSide === 1 ? 2 : 1);
+  // decided for the participant opposite, or PENDING: nobody opposite yet, the carry awaiting its arrival
+  const opposite = loserSide === 1 ? 2 : 1;
+  const awaited =
+    !standing.winningSide && !standing.sides?.some((side) => side?.sideNumber === opposite && side.participantId);
+  return standing.matchUpStatus === own.matchUpStatus && (standing.winningSide === opposite || awaited);
 }
 
 /**
- * Where a CARRIED-PAST loser's carry stands. A loser carrying an exit into a matchUp another exit had already decided for
- * the seat awaiting them, over a result recorded below, is carried past it (`carryPastDecidedMatchUp`):
- * they win that matchUp by the exit standing there and carry their own exit on from its winner matchUp, and nothing of
- * theirs is written on the matchUp they passed. That is the earliest matchUp holding them, so the relabel looked there,
- * found no carry, and withdrew nothing: re-entering the origin as played left the carry deciding the matchUp onward
- * (census 20496362, OLYMPIC 16/16: America's walkover, carried past `West|1|4`, still won `West|2|2` for Nikola once
- * `East|1|8` was played). The carry is withdrawn where it was written.
+ * Where a CARRIED-PAST loser's carry stands, on a record 7.x wrote. 7.x awarded an exit to the seat still awaiting its
+ * participant at once; when that participant then arrived carrying an exit of their own over a result recorded below,
+ * 7.x carried them past: they won the matchUp by the exit standing there and carried their own exit on from its winner
+ * matchUp, writing nothing of theirs on the matchUp they passed. 8.x never writes that shape (an exit to an empty side
+ * waits for the opponent), but it reads it: re-entering the origin as played withdraws the carry where it was written,
+ * not in the earliest matchUp holding the loser, which records nothing from this source.
  */
 function carriedPastStanding({
   loserParticipantId,
@@ -301,7 +305,7 @@ export function standingMatchUp(matchUps: HydratedMatchUp[] | undefined, structu
  * `Consolation|2|2` as a WALKOVER whose winner never advanced, and `Consolation|3|1` stalled.
  *
  * EVERY one, not the first. A carry passing late BYEs is written on each matchUp it passes, so BYEs claiming two
- * consecutive rounds leave it recorded on two BYE-held matchUps. Census S8 off arm, FEED_IN_CHAMPIONSHIP 8/6
+ * consecutive rounds leave it recorded on two BYE-held matchUps. With `allowChangePropagation` off, FEED_IN_CHAMPIONSHIP 8/6
  * (20576342): `Main|1|3`'s walkover stood on `Consolation|2|2` and `Consolation|3|1`; relabelled as played, only
  * `2|2` was cleared, and the entry left on `3|1` later converged with another loser's own carry and stalled
  * `Consolation|4|1`. In 16/11 (20544709) the settle relayed the entry left on `Consolation|3|1` back onto
@@ -335,9 +339,11 @@ function clearByeHeldCarry(args: RelabelArgs, byeHeld: HydratedMatchUp, loserPar
   const stored = args.matchUpsMap?.drawMatchUps?.find((matchUp: MatchUp) => matchUp.matchUpId === byeHeld.matchUpId);
   const side = byeHeld.sides?.find((candidate) => candidate?.participantId === loserParticipantId)?.sideNumber;
   const provenance = stored?.sideExitProvenance;
-  if (!stored || !provenance || (side !== 1 && side !== 2) || !provenance[side]) return;
+  if (!stored || !provenance || (side !== 1 && side !== 2)) return;
+  const key = currentReceiptKey(stored, byeHeld, args.drawDefinition, side);
+  if (!key) return;
   const remaining: SideExitProvenance = { ...provenance };
-  delete remaining[side];
+  delete remaining[key];
   setSideExitProvenance({ matchUp: stored, provenance: remaining });
   if (!Object.keys(remaining).length) clearSideExitProvenance(stored);
   modifyMatchUpNotice({
@@ -371,15 +377,16 @@ function relabelByeHeldCarries(args: RelabelArgs, matchUps: HydratedMatchUp[] | 
       (candidate: MatchUp) => candidate.matchUpId === matchUp.matchUpId,
     );
     const side = matchUp.sides?.find((candidate) => candidate?.participantId === loserParticipantId)?.sideNumber;
-    const entry = (side === 1 || side === 2) && stored?.sideExitProvenance?.[side];
+    const key = stored && side && currentReceiptKey(stored, matchUp, args.drawDefinition, side);
+    const entry = key && stored?.sideExitProvenance?.[key];
     // a direct carry records the source's own status twice; anything else (a produced exit) is not this relabel's
-    if (!stored || !entry || entry.matchUpStatus === entered) continue;
+    if (!stored || !key || !entry || entry.matchUpStatus === entered) continue;
     if (entry.previousMatchUpStatus !== entry.matchUpStatus) continue;
     if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) continue;
     setSideExitProvenance({
       provenance: {
         ...stored.sideExitProvenance,
-        [side]: { ...entry, matchUpStatus: entered, previousMatchUpStatus: entered },
+        [key]: { ...entry, matchUpStatus: entered, previousMatchUpStatus: entered },
       },
       matchUp: stored,
     });

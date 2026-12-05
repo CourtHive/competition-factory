@@ -1,8 +1,14 @@
+import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { seatedIn } from './awardStands';
 import {
   deriveExitStateFromProvenance,
   mergeSideExitProvenance,
@@ -26,7 +32,7 @@ export function carriedEntryAt({
   structureId: string;
   matchUp: MatchUp;
 }) {
-  const provenance = matchUp.sideExitProvenance;
+  const provenance = storedSideReceipts(matchUp, structureId, drawDefinition);
   // a carry belongs to a participant: a BYE's position carries nothing, and a produced exit (a double exit's, with no
   // participant behind it) is not a carry and stays where the double exit put it (`aRemovedByeKeepsTheOtherSidesExit`)
   const held = positionAssignments.find((assignment) => assignment.drawPosition === drawPosition);
@@ -103,7 +109,8 @@ export function bringCarryHome({
   carry: SideExitProvenanceEntry;
   from: MatchUp;
 }) {
-  const source = getMatchUpsMap({ drawDefinition }).drawMatchUps.find((m) => m.matchUpId === carry.sourceMatchUpId);
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const source = matchUpsMap.drawMatchUps.find((m) => m.matchUpId === carry.sourceMatchUpId);
   if (!source || !isAnyExit(source.matchUpStatus)) return;
   const home = matchUps
     .filter((m) => (m.roundNumber ?? 0) < (from.roundNumber ?? 0) && m.drawPositions?.includes(drawPosition))
@@ -115,14 +122,52 @@ export function bringCarryHome({
     drawDefinition,
     structureId,
   });
-  if (!homeSide || carriedExitStatus(home.sideExitProvenance?.[homeSide])) return;
-  mergeSideExitProvenance({ matchUp: home, provenance: { [homeSide]: { ...carry } } });
-  // and the state the carrier's arrival would have written had the BYE never stood here: RULE 2, the exit pending,
-  // the side without it winning even while empty. `progressExitStatus` reads the STATUS to tell RULE 4 from RULE 2
+  if (!homeSide || carriedExitStatus(storedSideReceipts(home, structureId, drawDefinition)?.[homeSide])) return;
+  const provenance = { [homeSide]: { ...carry } };
+  const matchUpsInContext = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
+  const receiver = matchUpsInContext.find((candidate) => candidate.matchUpId === home.matchUpId);
+  const origin = matchUpsInContext.find((candidate) => candidate.matchUpId === source.matchUpId);
+  // When the carrier comes back to the original linked seat, its loser placement identifies the hop.
+  // Farther into the draw, the immediate winner that advanced this very position identifies it.
+  const landing =
+    origin?.loserMatchUpId === home.matchUpId
+      ? positionTargets({
+          drawDefinition,
+          inContextDrawMatchUps: matchUpsInContext,
+          inContextMatchUp: origin,
+          matchUpId: source.matchUpId,
+        })
+      : undefined;
+  const seat =
+    landing?.targetMatchUps?.loserTargetDrawPosition === drawPosition
+      ? directLoserSeat(origin, receiver, landing.targetLinks?.loserTargetLink, drawPosition, true)
+      : undefined;
+  const feeders = matchUpsInContext.filter(
+    (candidate) =>
+      candidate.structureId === structureId &&
+      candidate.winnerMatchUpId === home.matchUpId &&
+      candidate.drawPositions?.includes(drawPosition),
+  );
+  const keyed = seat
+    ? keyDirectLoserReceipt(provenance, seat, home.matchUpId, homeSide)
+    : keyWinnerFeederReceipt({
+        provenance,
+        receiver,
+        feeder: feeders.length === 1 ? feeders[0] : undefined,
+        sideNumber: homeSide,
+        inContextMatchUps: matchUpsInContext,
+        drawDefinition,
+      });
+  mergeSideExitProvenance({ matchUp: home, provenance: keyed });
+  // and the state the carrier's arrival would have written had the BYE never stood here: the exit pending until somebody
+  // holds the side without it. `progressExitStatus` reads the STATUS to tell RULE 4 from RULE 2
   // (the provenance read re-routes convergences it has nothing to do with), so an undecided home with a carried
   // exit on record would meet the next arrival as a played match. A BYE-held or decided home is left as it stands.
   if (home.matchUpStatus === TO_BE_PLAYED) {
-    const derived = deriveExitStateFromProvenance(home.sideExitProvenance);
+    const derived = deriveExitStateFromProvenance(
+      storedSideReceipts(home, structureId, drawDefinition),
+      seatedIn({ drawDefinition, structureId, matchUp: home }),
+    );
     if (derived) {
       home.matchUpStatus = derived.matchUpStatus;
       home.winningSide = derived.winningSide;
@@ -155,7 +200,7 @@ export function carryLeavingWith({
     drawDefinition,
     structureId,
   });
-  const entry = side === 1 || side === 2 ? matchUp.sideExitProvenance[side] : undefined;
+  const entry = side === 1 || side === 2 ? storedSideReceipts(matchUp, structureId, drawDefinition)?.[side] : undefined;
   if (!entry?.sourceMatchUpId || !carriedExitStatus(entry) || isDoubleExit(entry.previousMatchUpStatus))
     return undefined;
   return entry;

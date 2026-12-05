@@ -1,21 +1,23 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { withEntrantTallies } from '@Query/matchUps/roundRobinTally/entrantTallies';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
 import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
 import { validMatchUps } from '@Validators/validMatchUp';
 
 // constants and types
 import type { MatchUpStatusUnion, Score, TallyResult } from '@Types/tournamentTypes';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { MatchUpWrite, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A round robin group's tally after the call (S3, S7): the group re-tallied with the call's result in place, as v1's
+ * A round robin group's tally after the call: the group re-tallied with the call's result in place, as v1's
  * `updateAssignmentParticipantResults` computes it, written through the reducer.
  */
 
 /**
- * A dual's projected lines with the call's line holding its score as a round robin group's tally reads it (S7): as
+ * A dual's projected lines with the call's line holding its score as a round robin group's tally reads it: as
  * written, then annotated as hydration annotates it under the line's format (`annotateScoreSets`: a tiebreak-only set
  * read as 1-0), since v1 tallies the group's hydrated duals. A call that brings no score and blanks none leaves the
  * line the score it holds (`kept`), which the projection replaced with the call's (`getProjectedDualWinningSide`).
@@ -74,16 +76,17 @@ export function groupTally(
       })
     : undefined;
   if (result && 'error' in result && result.error) return undefined;
-  const participantResults = (result as { participantResults?: Record<string, TallyResult> } | undefined)
-    ?.participantResults;
-  return [
-    {
-      op: 'setParticipantResults',
-      structureId: group.structureId,
-      participantResults: participantResults ?? {},
-      ...(group.adHoc
-        ? { participantIds: group.positionAssignments.map(({ participantId }) => participantId as string) }
-        : {}),
-    },
-  ];
+  const tallied =
+    (result as { participantResults?: Record<string, TallyResult> } | undefined)?.participantResults ?? {};
+  // an ad hoc roster tallies every entrant, as v1's `updateAssignmentParticipantResults` does (`tallyEveryEntrant`)
+  const participantResults = group.adHoc
+    ? withEntrantTallies({
+        tallyPolicy: group.policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY],
+        positionAssignments: group.positionAssignments,
+        matchUpFormat: group.matchUpFormat,
+        participantResults: tallied,
+      })
+    : tallied;
+  const roster = group.roster ? { roster: group.roster } : {};
+  return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults, ...roster }];
 }

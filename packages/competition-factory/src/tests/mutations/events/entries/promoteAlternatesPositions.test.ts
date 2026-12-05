@@ -1,4 +1,6 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
@@ -99,7 +101,7 @@ describe('promoteAlternates entryPositions', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       participantsProfile: { participantsCount: 5 },
     });
-    const ids = tournamentRecord.participants.map(({ participantId }) => participantId);
+    const ids = defined(tournamentRecord.participants, 'participants').map(({ participantId }) => participantId);
     // a record whose entries carry no entryPosition at all
     const entries = ids.map((participantId, index) => ({
       entryStatus: index < 4 ? DIRECT_ACCEPTANCE : ALTERNATE,
@@ -245,7 +247,7 @@ describe('promoteAlternates by stage and flight', () => {
       participantsProfile: { participantsCount: 10 },
       setState: true,
     });
-    let result: any = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 1, attachFlightProfile: true });
+    let result: any = generateAndAttachFlights({ eventId, flightsCount: 1 });
     expect(result.success).toEqual(true);
     const [flight] = tournamentEngine.getFlightProfile({ eventId }).flightProfile.flights;
 

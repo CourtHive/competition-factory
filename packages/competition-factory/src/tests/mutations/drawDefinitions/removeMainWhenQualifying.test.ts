@@ -8,7 +8,7 @@ import { DRAW, MAIN, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstan
 import { CANNOT_REMOVE_MAIN_STRUCTURE } from '@Constants/errorConditionConstants';
 
 it('allows deletion of non-qualifying structures', () => {
-  let result = mocksEngine.generateTournamentRecord({
+  let result: any = mocksEngine.generateTournamentRecord({
     drawProfiles: [
       {
         ignoreDefaults: true,
@@ -55,7 +55,6 @@ it('allows deletion of non-qualifying structures', () => {
   expect(links[0].target.roundNumber).toEqual(1);
 
   result = tournamentEngine.generateDrawTypeAndModifyDrawDefinition({
-    modifyOriginal: false,
     drawSize: 32,
     drawId,
   });
@@ -71,11 +70,14 @@ it('allows deletion of non-qualifying structures', () => {
   expect(mainStructure.positionAssignments.length).toEqual(0);
   expect(mainStructure.matchUps.length).toEqual(0);
 
-  result = tournamentEngine.generateDrawTypeAndModifyDrawDefinition({
-    modifyOriginal: true,
-    drawSize: 32,
-    drawId,
-  });
+  expect(
+    tournamentEngine.applyGeneratedDrawTopology({
+      drawId,
+      structures: result.structures,
+      links: result.links,
+      baseTopology: result.baseTopology,
+    }).success,
+  ).toBe(true);
   expect(result.success).toEqual(true);
   expect(result.drawDefinition.links.length).toEqual(1);
 

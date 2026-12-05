@@ -23,14 +23,12 @@ import {
   rangesOverlap,
   resolveStatus,
   validateSegments,
-} from '@Assemblies/governors/availabilityGovernor/railDerivation';
-import {
   BLOCK_TYPES,
   type Block,
   type BlockType,
   type EngineConfig,
   type TimeRange,
-} from '@Assemblies/governors/availabilityGovernor/types';
+} from '@Assemblies/engines/availability';
 
 // ============================================================================
 // Test Fixtures

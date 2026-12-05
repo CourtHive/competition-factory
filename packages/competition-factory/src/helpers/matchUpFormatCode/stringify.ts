@@ -1,8 +1,17 @@
 import { SET, NOAD, CONSECUTIVE, TRADITIONAL } from '@Constants/matchUpFormatConstants';
 import { stringifyCombinedPointFormat } from './combinedPointFormat';
+import { supportsNumberedSets, supportsNumberedSegment } from './numberedSets';
 import { stringifyOvertimeFormat } from './overtimeFormat';
 import { isObject } from '@Tools/objects';
 
+// types
+import type { ParsedFormat } from './parse';
+
+/** The matchUpFormat code of a parsed format; undefined for anything else. */
+export function stringify(matchUpFormatObject: ParsedFormat, preserveRedundant?: boolean): string | undefined;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function stringify(matchUpFormatObject: unknown, preserveRedundant?: boolean): string | undefined;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function stringify(matchUpFormatObject, preserveRedundant?: boolean) {
   if (!isObject(matchUpFormatObject)) return undefined;
   if ((matchUpFormatObject?.bestOf || matchUpFormatObject?.exactly) && matchUpFormatObject?.setFormat) {
@@ -38,7 +47,7 @@ function timedSetFormat(matchUpFormatObject) {
   return value;
 }
 
-function stringifyGameFormat(gameFormat) {
+export function stringifyGameFormat(gameFormat) {
   const deuceSuffix = gameFormat?.deuceAfter ? `${gameFormat.deuceAfter}D` : '';
 
   if (gameFormat?.type === TRADITIONAL) return `TN${deuceSuffix}`;
@@ -46,6 +55,41 @@ function stringifyGameFormat(gameFormat) {
     return `${gameFormat.count}C${deuceSuffix}`;
 
   return undefined;
+}
+
+/** Canonical intermediate sections and the effective final segment, including an ordinal alias. */
+function stringifyNumberedSets(format: ParsedFormat, setCountValue: string | undefined, preserveRedundant?: boolean) {
+  const setLimit = format.bestOf;
+  let finalSetCountValue = stringifySet(format.finalSetFormat, preserveRedundant);
+  const numbered: string[] = [];
+  if (format.numberedSetFormats === undefined) return { numbered, finalSetCountValue };
+  const overrides = format.numberedSetFormats;
+  if (
+    !setLimit ||
+    !isObject(overrides) ||
+    !supportsNumberedSets(format) ||
+    !supportsNumberedSegment(format.setFormat) ||
+    (format.finalSetFormat && !supportsNumberedSegment(format.finalSetFormat))
+  )
+    return undefined;
+  for (const key of Object.keys(overrides).sort((a, b) => Number(a) - Number(b))) {
+    const number = Number(key);
+    if (
+      !Number.isSafeInteger(number) ||
+      String(number) !== key ||
+      number < 2 ||
+      number > setLimit ||
+      !supportsNumberedSegment(overrides[number])
+    )
+      return undefined;
+    const segment = stringifySet(overrides[number], preserveRedundant);
+    if (!segment) return undefined;
+    if (number === setLimit) {
+      if (finalSetCountValue && finalSetCountValue !== segment) return undefined;
+      finalSetCountValue = segment;
+    } else if (segment !== setCountValue) numbered.push(`S${key}:${segment}`);
+  }
+  return { numbered, finalSetCountValue };
 }
 
 function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
@@ -67,7 +111,9 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
   const setLimit = bestOfValue || exactly;
 
   if (matchUpFormatObject.setFormat?.timed && matchUpFormatObject.simplified && setLimit === 1) {
-    return timedSetFormat(matchUpFormatObject.setFormat);
+    return matchUpFormatObject.numberedSetFormats === undefined
+      ? timedSetFormat(matchUpFormatObject.setFormat)
+      : undefined;
   }
 
   const root = matchUpFormatObject.matchRoot || SET;
@@ -78,8 +124,11 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
   const matchModsSuffix = Array.isArray(matchUpFormatObject.matchMods) ? matchUpFormatObject.matchMods.join('') : '';
   const setLimitCode = (setLimit && `${root}${setLimit}${exactlySuffix}${aggregateSuffix}${matchModsSuffix}`) || '';
   const setCountValue = stringifySet(matchUpFormatObject.setFormat, preserveRedundant);
-  const setCode = (setCountValue && `S:${setCountValue}`) || '';
-  const finalSetCountValue = stringifySet(matchUpFormatObject.finalSetFormat, preserveRedundant);
+  if (!setCountValue) return undefined;
+  const setCode = `S:${setCountValue}`;
+  const segments = stringifyNumberedSets(matchUpFormatObject, setCountValue, preserveRedundant);
+  if (!segments) return undefined;
+  const { numbered, finalSetCountValue } = segments;
   const overtime = matchUpFormatObject.overtimeFormat;
   const overtimeCode = overtime
     ? stringifyOvertimeFormat(overtime, (segment) => stringifySet(segment, preserveRedundant))
@@ -110,17 +159,23 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
     ? `M:T${matchUpFormatObject.matchUpConstraint.minutes}`
     : '';
 
-  const valid = setLimitCode && setCountValue;
-
-  if (valid) {
-    return [setLimitCode, setCode, gameCode, overtimeCode && `O:${overtimeCode}`, finalSetCode, matchUpConstraintCode]
+  if (setLimitCode) {
+    return [
+      setLimitCode,
+      setCode,
+      ...numbered,
+      gameCode,
+      overtimeCode && `O:${overtimeCode}`,
+      finalSetCode,
+      matchUpConstraintCode,
+    ]
       .filter(Boolean)
       .join('-');
   }
   return undefined;
 }
 
-function stringifySet(setObject, preserveRedundant) {
+export function stringifySet(setObject, preserveRedundant?: boolean) {
   if (typeof setObject === 'object' && Object.keys(setObject).length) {
     if (setObject.combinedPointTotal) return stringifyCombinedPointFormat(setObject);
     if (setObject.timed) return timedSetFormat(setObject);

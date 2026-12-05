@@ -1,9 +1,15 @@
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { PARTICIPANT_NOT_FOUND, VALUE_UNCHANGED, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import {
+  PARTICIPANT_NOT_FOUND,
+  VALUE_UNCHANGED,
+  INVALID_VALUES,
+  INVALID_DATE,
+} from '@Constants/errorConditionConstants';
 import { RANKING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -20,7 +26,7 @@ it('can set participant scaleItems', () => {
   const { participants } = tournamentRecord;
   tournamentEngine.setState(tournamentRecord);
 
-  const { participantId } = participants[0];
+  const { participantId } = defined(participants, 'participants')[0];
   const { participant } = tournamentEngine.findParticipant({ participantId });
   expect(participant.participantId).toEqual(participantId);
 
@@ -143,7 +149,7 @@ it('can set participant scaleItems in bulk', () => {
   const { participants } = tournamentRecord;
   tournamentEngine.setState(tournamentRecord);
 
-  const scaleItemsWithParticipantIds = participants.map((participant) => {
+  const scaleItemsWithParticipantIds = defined(participants, 'participants').map((participant) => {
     const { participantId } = participant;
     const scaleItems = [
       {
@@ -242,7 +248,7 @@ it('addDynamicRatings succeeds with valid scale values', () => {
   tournamentEngine.setState(tournamentRecord);
 
   const { participants } = tournamentRecord;
-  const participantId = participants[0].participantId;
+  const participantId = defined(participants, 'participants')[0].participantId;
 
   const scaleItem = {
     scaleValue: 8.3,
@@ -258,4 +264,25 @@ it('addDynamicRatings succeeds with valid scale values', () => {
     },
   });
   expect(result).toMatchObject(SUCCESS);
+});
+
+it('refuses an invalid final rating before writing the first and accepts a corrected retry', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({ participantsProfile: { participantsCount: 2 } });
+  tournamentEngine.setState(tournamentRecord);
+  const [first, last] = defined(tournamentRecord.participants, 'participants');
+  const scaleItem = { scaleName: WTN, scaleValue: 8.3, scaleDate, scaleType: RATING, eventType: SINGLES };
+  const modifiedScaleValues = {
+    [first.participantId]: Object.freeze({ ...scaleItem }),
+    [last.participantId]: { ...scaleItem, scaleDate: 'invalid' },
+  };
+  const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  expect(tournamentEngine.addDynamicRatings({ modifiedScaleValues }).error).toEqual(INVALID_DATE);
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
+  modifiedScaleValues[last.participantId] = { ...scaleItem };
+  expect(tournamentEngine.addDynamicRatings({ modifiedScaleValues })).toMatchObject(SUCCESS);
+  for (const { participantId } of [first, last]) {
+    expect(tournamentEngine.findParticipant({ participantId }).participant.timeItems).toContainEqual(
+      expect.objectContaining({ itemValue: 8.3, itemDate: scaleDate }),
+    );
+  }
 });

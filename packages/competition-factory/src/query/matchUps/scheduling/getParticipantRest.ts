@@ -60,18 +60,19 @@
  * actually behind the clock wins. `anchorUnreliable` is reserved for the case
  * where the whole ladder is in the future.
  */
-import { individualIds, isFinished, matchUpLabel, nameFor } from './getMatchUpReadiness';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
+import { isFinished, matchUpLabel, nameFor } from './getMatchUpReadiness';
 import { makeTimingResolver, SchedulingTiming } from './schedulingTiming';
 import { getDailyLimit } from '@Query/extensions/getMatchUpDailyLimits';
 import { zonedWallClockToMs, zonedParts } from '@Tools/zonedDateTime';
+import { countedIds, individualIds } from './matchUpIndividuals';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
 
 // constants and types
 import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
-import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import { ARRAY, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
+import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import { Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -456,7 +457,7 @@ function dayPriorByIndividual(context: RestContext): Map<string, PriorMatchUp[]>
     const underWay = isUnderWay(matchUp, times, asOfMs);
     if (!isFinished(matchUp) && !underWay) continue;
     const entry: PriorMatchUp = {
-      individuals: new Set(individualIds(matchUp)),
+      individuals: new Set(countedIds(matchUp)),
       normalizedTimes: times,
       underWay,
       matchUp,

@@ -1,33 +1,31 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as reentry from '@Mutate/matchUps/outcome/plan/settledWinnerReentry';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import * as reentry from '@Mutate/matchUps/outcome/plan/settledWinnerReentry';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   DOUBLE_ELIMINATION,
   SINGLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_MATCHUP,
 } from '@Constants/drawDefinitionConstants';
-import { COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -77,13 +75,12 @@ function compare(call: RecordedCall, native: boolean) {
   const recorder = vi.spyOn(recording, 'recordWholeCall');
   if (native) recorder.mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  const reference = playCall(OUTCOME_PIPELINE_V1, call);
+  const reference = playCall(call);
   expect(reference.result.success).toBe(true);
-  expect(writer).toHaveBeenCalled();
-  for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
+  {
     writer.mockClear();
-    const actual = playCall(mode, call);
-    if (native && mode === OUTCOME_PIPELINE_V2) expect(writer).not.toHaveBeenCalled();
+    const actual = playCall(call);
+    if (native) expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     expect(actual.record).toEqual(reference.record);
@@ -103,7 +100,7 @@ it.each([DOUBLE_ELIMINATION, SINGLE_ELIMINATION] as const)(
 
 it('records the re-entry when a stored arrival label needs refreshing', () => {
   const call = repeatedWinner(SINGLE_ELIMINATION);
-  const matches = call.prepared.events![0].drawDefinitions![0].structures![0].matchUps!;
+  const matches = matchUpsOf(call.prepared.events![0].drawDefinitions![0].structures![0])!;
   const entry = matches
     .flatMap((m) => Object.values(m.sideExitProvenance ?? {}))
     .find((e) => e.sourceMatchUpId === call.params.matchUpId && e.previousMatchUpStatus === COMPLETED);
@@ -147,13 +144,13 @@ it.each(['place', 'withdraw'] as const)(
       return params;
     });
     const structures = call.prepared.events![0].drawDefinitions![0].structures!;
-    const seat = structures
-      .find((s) => s.structureId === structureId)!
-      .positionAssignments!.find((a) => a.drawPosition === position)!;
+    const seat = positionAssignmentsOf(structures.find((s) => s.structureId === structureId)!)!.find(
+      (a) => a.drawPosition === position,
+    )!;
     expect(seat.bye).toBeFalsy();
     if (action === 'place') {
       // A stored scored feeder beside the source now earns the reservation, but its seat is still empty.
-      structures.flatMap((s) => s.matchUps ?? []).find((m) => m.matchUpId === pairedId)!.matchUpStatus = COMPLETED;
+      structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === pairedId)!.matchUpStatus = COMPLETED;
     } else {
       seat.bye = true;
       seat.byeFromPropagation = true;

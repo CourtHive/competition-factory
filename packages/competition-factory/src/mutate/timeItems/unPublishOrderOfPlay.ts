@@ -8,15 +8,27 @@ import { addTimeItem } from './addTimeItem';
 import { MISSING_TOURNAMENT_RECORD, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { UNPUBLISH_ORDER_OF_PLAY } from '@Constants/topicConstants';
+import type { TournamentPublishState } from '@Types/viewTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function unPublishOrderOfPlay(params) {
+type UnPublishOrderOfPlayArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+};
+
+export function unPublishOrderOfPlay(params: UnPublishOrderOfPlayArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = unPublishOOP({ tournamentRecord, ...params });
+    const result = unPublishOOP({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 
@@ -28,7 +40,7 @@ function unPublishOOP({ removePriorValues = true, tournamentRecord, status = PUB
 
   const itemType = `${PUBLISH}.${STATUS}`;
   const { timeItem } = getTimeItem({ element: tournamentRecord, itemType });
-  const itemValue = timeItem?.itemValue || { [status]: {} };
+  const itemValue = (timeItem?.itemValue as Record<string, TournamentPublishState>) || { [status]: {} };
   if (itemValue[status]) delete itemValue[status].orderOfPlay;
   const updatedTimeItem = { itemValue, itemType };
 

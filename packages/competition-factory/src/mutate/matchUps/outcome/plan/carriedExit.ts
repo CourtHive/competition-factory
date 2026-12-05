@@ -1,9 +1,9 @@
-import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { carriedContinuation } from './carriedContinuation';
 import { freshByeCarry } from '../direction';
+import { holdsReasons } from '../reasons';
 import {
   APPLY_VALUES,
   SINGLE_EXITS,
@@ -19,7 +19,7 @@ import {
 
 // constants and types
 import { BYE, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { CarriedLanding, FrameLineage } from './carriedContinuation';
+import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
@@ -38,15 +38,15 @@ import type {
 } from '../types';
 
 /**
- * An exit carried across the loser link (S5, `propagateExitStatus` RULES 1 to 3) and its corrections (S6): where it
+ * An exit carried across the loser link (`propagateExitStatus` RULES 1 to 3) and its corrections: where it
  * lands, past which BYEs, how deep, and the writes on the landing; the relabel and withdrawal of a carry for the same
  * winner.
  */
 
 /**
- * S5: an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
+ * an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
  * opposite, or a participant who goes on into a clean next matchUp (RULE 3). v1's `progressExitStatus` then takes RULE 2: the loser's matchUp is written the carried status (a retirement
- * as a WALKOVER), awarded to the empty side, its codes derived from provenance (`[]`, no reason recorded), and the
+ * as a WALKOVER), pending with no winningSide, its codes derived from provenance (`[]`, no reason recorded), and the
  * carrier's side given the carried entry. Its winner is nobody, so nothing advances (`directParticipants`'
  * `winnerSlotEmpty`). Abstained: a BYE opposite (RULE 1), a participant opposite with nowhere clean to go on to, a matchUp holding a result, an exit, codes
  * or provenance (RULE 4 and the convergences), client codes on the call (the reason would ride with the side), and a
@@ -56,10 +56,9 @@ import type {
 export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainReason | undefined {
   const { targets } = view;
   const seat = targets.loserTargetSeat;
-  if (write.matchUpStatusCodes?.length) return 'exit';
   if (!seat?.free) return 'exit';
   const record = targets.loserMatchUpRecord;
-  if (!record || record.provenance || record.matchUpStatusCodes?.length) return 'exit';
+  if (!record || record.provenance || record.reasons) return 'exit';
   // RULE 1: a BYE opposite, which the carrier passes into a clean next matchUp (`loserThroughBye`), where the exit lands,
   // or on through the BYE-held matchUps beyond it, to a clean one or the structure's last round (`loserByePassage`)
   if (seat.opponentBye) {
@@ -80,7 +79,7 @@ export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainRe
 }
 
 /**
- * S6: the same winner relabelled an exit its loser carries across their link (`propagateExitStatus`: a played result
+ * the same winner relabelled an exit its loser carries across their link (`propagateExitStatus`: a played result
  * re-entered as a WALKOVER or DEFAULTED). v1 directs nothing again (the loser already stands on the seat the link fed,
  * the winner in the next matchUp) and carries the exit to the loser where they stand, as a fresh entry does: the
  * loser's matchUp written the carried status, awarded to the side opposite, with the carry's provenance (`carriedOps`).
@@ -89,10 +88,9 @@ export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainRe
  */
 export function relabelCarryReason(view: OutcomeView, write: MatchUpWrite): AbstainReason | undefined {
   const { targets } = view;
-  if (write.matchUpStatusCodes?.length) return 'exit';
   const record = targets.loserMatchUpRecord;
-  if (!record || record.matchUpStatusCodes?.length) return 'exit';
-  // the carry this matchUp made there, standing alone: rewritten in place, or left as it is (S6 tail)
+  if (!record || record.reasons) return 'exit';
+  // the carry this matchUp made there, standing alone: rewritten in place, or left as it is
   const held = targets.loserMatchUpCarryHeld;
   if (!held && !freshByeCarry(view) && (record.provenance || targets.loserMatchUpStatus !== TO_BE_PLAYED))
     return 'exit';
@@ -104,7 +102,7 @@ export function relabelCarryReason(view: OutcomeView, write: MatchUpWrite): Abst
 }
 
 /**
- * S6 (F2): an exit its loser carried, relabelled a played result for the same winner. v1 takes the carry back off the
+ * an exit its loser carried, relabelled a played result for the same winner. v1 takes the carry back off the
  * loser's matchUp: to be played again, no winner, its carry provenance gone and its score as it was, and its
  * `scoredTime` taken by the `reconcileScoredTimes` pass, under whose name the matchUp is announced. Planned where the
  * carry is all that matchUp holds: this matchUp's provenance alone, nobody awarded it and gone on, and no loser link out
@@ -116,7 +114,7 @@ export function withdrawnReason(view: OutcomeView, withdrawn: WithdrawnCarry): A
   if (withdrawn.loserWins || withdrawn.matchUpStatus !== TO_BE_PLAYED || !entry) return 'exit';
   if (!targets.loserMatchUpCarriesSourceExit || entry.loserMatchUpId) return 'exit';
   const provenance = Object.values(entry.sideExitProvenance ?? {}).filter(Boolean);
-  if (provenance.length !== 1 || entry.matchUpStatusCodes?.some((code) => typeof code !== 'string')) return 'exit';
+  if (provenance.length !== 1) return 'exit';
   const awarded = entry.sides?.find((side) => side.sideNumber === entry.winningSide);
   if (awarded?.bye) return 'exit';
   // the awardee went on: their position comes back out of the next matchUp, planned where they stand there alone or
@@ -145,7 +143,7 @@ function releasedAward(
     next.matchUpStatus === TO_BE_PLAYED &&
     !next.winningSide &&
     scoreless(next) &&
-    !next.matchUpStatusCodes?.length &&
+    !holdsReasons(next) &&
     !Object.keys(next.sideExitProvenance ?? {}).length &&
     !next.sides?.some((side) => side.bye);
   return clean
@@ -220,7 +218,7 @@ function heldCarryAt(
     !SINGLE_EXITS.has(origin.previousMatchUpStatus) ||
     (origin.matchUpStatus !== WALKOVER && origin.matchUpStatus !== DEFAULTED) ||
     Object.keys(entry.sideExitProvenance ?? {}).length !== 1 ||
-    entry.matchUpStatusCodes?.length ||
+    holdsReasons(entry) ||
     !scoreless(entry)
   )
     return undefined;
@@ -228,7 +226,10 @@ function heldCarryAt(
   const held =
     entry.matchUpStatus === BYE
       ? opposite?.bye && !entry.winningSide
-      : entry.matchUpStatus === origin.matchUpStatus && entry.winningSide === 3 - sideNumber && !opposite?.bye;
+      : entry.matchUpStatus === origin.matchUpStatus &&
+        // decided for the participant opposite, or pending over an empty seat
+        entry.winningSide === (opposite?.participantId ? 3 - sideNumber : undefined) &&
+        !opposite?.bye;
   return held ? { entry, sideNumber } : undefined;
 }
 
@@ -293,28 +294,17 @@ export function heldByeCarryWithdrawal(
   const awarded = landing.entry.sides?.find((side) => side.sideNumber !== landing.sideNumber);
   if (awarded?.participantId || awarded?.bye) return undefined;
   return [
-    // v1 re-derives each relay's codes from the provenance it clears (`applyWithdrawnExits`): an equal `[]` quietly
+    // each relay's provenance cleared (`applyWithdrawnExits`)
     ...relays.flatMap(({ entry }): OutcomeOp[] => [
-      {
-        op: 'setMatchUpStatusCodes',
-        matchUpId: entry.matchUpId,
-        matchUpStatusCodes: [],
-        ...(entry.matchUpStatusCodes ? { quiet: true as const } : {}),
-      },
       { op: 'setSideExitProvenance', matchUpId: entry.matchUpId, announcedAs: 'withdrawProducedExits' },
       { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ]),
-    // undecided at the call's end (a clear), its `scoredTime` goes (`reconcileScoredTimes`); a result turned double exit
-    // produces the exit there again, so the landing is decided at the end and keeps the stamp it had (`reproduced`)
     {
       op: 'setMatchUpResult',
       matchUpId: landing.entry.matchUpId,
       withdrawsCarry: true,
-      matchUpStatusCodes: [],
       matchUpStatus: TO_BE_PLAYED,
-      ...(reproduced
-        ? { stampsScoredTime: false as const, announcedAs: 'withdrawProducedExits' as const }
-        : { announcedAs: 'reconcileScoredTimes' as const }),
+      announcedAs: reproduced ? 'withdrawProducedExits' : 'reconcileScoredTimes',
     },
     { op: 'setSideExitProvenance', matchUpId: landing.entry.matchUpId },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: landing.entry.matchUpId },
@@ -356,15 +346,26 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
   const release = awarded?.participantId ? releasedAward(view, landing.entry, awarded.drawPosition) : undefined;
   if (release === false) return undefined;
   const relabel = entered === WALKOVER || entered === DEFAULTED;
-  const relayOps = relays.flatMap(({ entry, sideNumber }): OutcomeOp[] => {
-    const provenance = relabel
-      ? buildCarriedExitProvenance({
-          previousMatchUpStatus: entered,
-          sourceMatchUpId: request.matchUpId,
-          matchUpStatus: entered,
-          exitingSideNumber: sideNumber,
-        })
-      : undefined;
+  const keys = new Map<string, string>();
+  if (relabel) {
+    for (const { entry, sideNumber } of [...relays, landing]) {
+      const key = view.retainedReceiptKey?.(entry, sideNumber);
+      if (!key) return undefined;
+      keys.set(entry.matchUpId, key);
+    }
+  }
+  // Each held landing has exactly one verified receipt. A relabel changes its statuses while keeping its feeder.
+  const relabelledReceipt = ({ entry, sideNumber }: HeldCarryAt) => {
+    const key = keys.get(entry.matchUpId);
+    const receipt = entry.sideExitProvenance?.[sideNumber];
+    if (key && receipt && (entered === WALKOVER || entered === DEFAULTED)) {
+      return { [key]: { ...receipt, previousMatchUpStatus: entered, matchUpStatus: entered } };
+    }
+    return undefined;
+  };
+  const relayOps = relays.flatMap((relay): OutcomeOp[] => {
+    const { entry } = relay;
+    const provenance = relabelledReceipt(relay);
     return [
       ...(provenance
         ? [
@@ -385,14 +386,7 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
       { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ];
   });
-  const provenance = relabel
-    ? buildCarriedExitProvenance({
-        previousMatchUpStatus: entered,
-        sourceMatchUpId: request.matchUpId,
-        matchUpStatus: entered,
-        exitingSideNumber: landing.sideNumber,
-      })
-    : undefined;
+  const provenance = relabelledReceipt(landing);
   const releaseOps: OutcomeOp[] =
     release && !relabel
       ? [
@@ -412,11 +406,11 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
       op: 'setMatchUpResult',
       matchUpId: landing.entry.matchUpId,
       withdrawsCarry: true,
-      matchUpStatusCodes: [],
       matchUpStatus: relabel ? entered : TO_BE_PLAYED,
       ...(relabel
         ? {
-            winningSide: (3 - landing.sideNumber) as 1 | 2,
+            // a relabel keeps a pending carry pending: a winner only where the seat opposite is held
+            ...(opposedAt(landing) ? { winningSide: (3 - landing.sideNumber) as 1 | 2 } : {}),
             ...(entered === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
           }
         : { announcedAs: 'reconcileScoredTimes' as const }),
@@ -457,7 +451,7 @@ function carriedLanding(view: OutcomeView): CarriedLanding | undefined {
 /**
  * RULE 1: the carrier on `drawPosition` opposite a BYE in `byeMatchUpId` passes it, and any BYE-held matchUps past it
  * (`ByePassage`), each recording the carry beside its BYE, into the clean matchUp beyond, where the exit lands; or, the
- * passage ending in the structure's last round, the carry stops there (S6 tail)
+ * passage ending in the structure's last round, the carry stops there
  */
 function passedLanding(
   view: OutcomeView,
@@ -501,8 +495,7 @@ function landingAt(
   const entry = indexed(view, matchUpId);
   const sideNumber = sideOf(entry, drawPosition);
   if (!entry || !sideNumber) return undefined;
-  if (beyondBye && (entry.matchUpStatusCodes?.length || Object.keys(entry.sideExitProvenance ?? {}).length))
-    return undefined;
+  if (beyondBye && (holdsReasons(entry) || Object.keys(entry.sideExitProvenance ?? {}).length)) return undefined;
   const opponent = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber);
   const landing: CarriedLanding = {
     opponentHeld: !!opponent?.participantId || !!opponent?.bye,
@@ -525,16 +518,21 @@ function continuationFor(
   status: MatchUpStatusUnion,
   origin: Partial<FrameLineage> = {},
   participantId?: string,
+  directLoserSeat?: CarryFrame['directLoserSeat'],
 ) {
   const chain = view.targets.carryLevels;
   if (first.carriesOn && (!chain || chain.bounded || chain.levels[0]?.fromMatchUpId !== first.matchUpId))
     return undefined;
-  const terminal = (landing: CarriedLanding, source: Partial<FrameLineage>) =>
+  const terminal = (
+    landing: CarriedLanding,
+    source: Partial<FrameLineage>,
+    directSeat?: CarryFrame['directLoserSeat'],
+  ) =>
     landing.converged
       ? {
           convergence: convergenceOps(
             view,
-            landing.converged,
+            { ...landing.converged, directLoserSeat: directSeat },
             status,
             source.sourceMatchUpId,
             source.previousMatchUpStatus,
@@ -543,8 +541,9 @@ function continuationFor(
       : {};
   let index = 0;
   return carriedContinuation(
+    view,
     status,
-    { kind: 'carry', landing: first, lineage: origin, ...terminal(first, origin) },
+    { kind: 'carry', landing: first, lineage: origin, directLoserSeat, ...terminal(first, origin, directLoserSeat) },
     () => {
       const level = chain?.levels[index++];
       const landing = level && levelLanding(view, level, status);
@@ -554,7 +553,8 @@ function continuationFor(
         kind: 'carry',
         landing,
         lineage,
-        ...terminal(landing, lineage),
+        directLoserSeat: level.directLoserSeat,
+        ...terminal(landing, lineage, level.directLoserSeat),
         ...(participantId
           ? { assignment: { structureId: level.structureId, drawPosition: level.drawPosition, participantId } }
           : {}),
@@ -572,17 +572,17 @@ function levelLanding(view: OutcomeView, level: CarryLevel, carried: MatchUpStat
   // on through the BYE-held matchUps past it (`passage`)
   if (level.seat.opponentBye) {
     if (level.matchUpStatus !== BYE || (!level.through && !level.passage)) return undefined;
-    if (!record || record.provenance || record.matchUpStatusCodes?.length) return undefined;
+    if (!record || record.provenance || record.reasons) return undefined;
     return passedLanding(view, matchUpId, drawPosition, level.through, level.passage);
   }
-  // RULE 4 at this level: a carried exit standing there was awarded to the carrier's seat; the two converge (S6 tail)
+  // RULE 4 at this level: a carried exit standing there was awarded to the carrier's seat; the two converge
   const converged = convergenceAt(view, matchUpId, drawPosition, carried, level.walk);
   if (converged) {
-    if (!record || record.matchUpStatusCodes?.length) return undefined;
+    if (!record || record.reasons) return undefined;
     return { ...converged, carriesOn: false, opponentHeld: false, passes: 1, converged };
   }
   if (level.matchUpStatus !== TO_BE_PLAYED || level.hasResult || level.carriesExit) return undefined;
-  if (!record || record.provenance || record.matchUpStatusCodes?.length) return undefined;
+  if (!record || record.provenance || record.reasons) return undefined;
   return landingAt(view, matchUpId, drawPosition);
 }
 
@@ -606,12 +606,13 @@ function carriedOps(
         previousMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
       },
       loser.participantId,
+      view.targets.directLoserSeat,
     ) ?? { relay: [], landing: [] }
   );
 }
 
 /**
- * The carried exit's ops (S5): the loser's own arrival carrying it, or, the same winner relabelled an exit, the loser
+ * The carried exit's ops: the loser's own arrival carrying it, or, the same winner relabelled an exit, the loser
  * where they already stand (`relabelCarryReason`), whom the direction does not place again
  */
 export function carriedFor(
@@ -631,7 +632,7 @@ export function carriedFor(
       : undefined;
   if (relabelled?.withdrawn) return { relay: [], landing: withdrawnOps(view) };
   if (!relabelled?.exit) return { relay: [], landing: [] };
-  // the same exit entered again leaves the carry as it is: v1 writes the matchUp alone (S6 tail)
+  // the same exit entered again leaves the carry as it is: v1 writes the matchUp alone
   if (view.targets.loserMatchUpCarryHeld && view.targets.loserMatchUpStatus === relabelled.exit)
     return { relay: [], landing: [] };
   const carried = carriedOps(view, args.request, write, relabelled);
@@ -650,4 +651,10 @@ export function carriedFor(
       ? [{ op: 'stampUpdatedAt', entity: 'structure', id: structureId }]
       : [];
   return { relay: carried.relay, landing: [...landing, ...stamp] };
+}
+
+/** the seat opposite the carry holds somebody */
+function opposedAt({ entry, sideNumber }: HeldCarryAt): boolean {
+  const opposite = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber);
+  return !!(opposite?.participantId || opposite?.qualifier);
 }

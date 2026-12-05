@@ -1,5 +1,5 @@
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
-import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { legacyPenaltyTypeRefusal } from '@Query/participants/normalizePenaltyType';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { getParticipantId } from '@Functions/global/extractors';
@@ -45,6 +45,8 @@ export function addPenalty(params: AddPenaltyArgs): ResultType & { penaltyId?: s
   // refuse a malformed call before any record is written, so a multi-tournament call cannot half-apply
   const paramsCheck = requireParams({ penaltyType: params.penaltyType }, [PENALTY_TYPE]);
   if (paramsCheck.error) return paramsCheck;
+  const legacyRefusal = legacyPenaltyTypeRefusal(params.penaltyType);
+  if (legacyRefusal) return legacyRefusal;
 
   let penaltyId;
   for (const tournamentRecord of Object.values(tournamentRecords)) {
@@ -105,7 +107,7 @@ function penaltyAdd({
   const penaltyItem: Penalty = Object.assign(penaltyTemplate({ penaltyId }), {
     refereeParticipantId,
     penaltyCode,
-    penaltyType: normalizePenaltyType(penaltyType),
+    penaltyType,
     matchUpId,
     createdAt,
     issuedAt,

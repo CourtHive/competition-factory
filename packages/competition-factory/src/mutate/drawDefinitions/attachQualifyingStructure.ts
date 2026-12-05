@@ -5,17 +5,25 @@ import { getLinkQualifiersCount } from '@Query/drawDefinition/getQualifiersCount
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { resequenceStructures } from './structureGovernor/resequenceStructures';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import { DRAW_DEFINITION, OBJECT, OF_TYPE, STRUCTURE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { MISSING_TARGET_LINK, QUALIFYING_CAPACITY_EXCEEDED } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, DrawLink, Structure, Tournament } from '@Types/tournamentTypes';
 
 // constants
 import { ERROR, SUCCESS } from '@Constants/resultConstants';
 
-export function attachQualifyingStructure(params) {
+type AttachQualifyingStructureArgs = {
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  structure: Structure;
+  link: DrawLink;
+};
+
+export function attachQualifyingStructure(params: AttachQualifyingStructureArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [TOURNAMENT_RECORD]: true, [DRAW_DEFINITION]: true }]);
   if (paramsCheck.error) return paramsCheck;
   const { tournamentRecord, drawDefinition, structure, link } = params;
@@ -82,6 +90,9 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   drawDefinition.links.push(link);
 
   resequenceStructures({ drawDefinition });
+
+  // an ad hoc qualifying structure lists the qualifying stage's entrants (`writeAdHocRoster`)
+  writeAdHocRoster({ drawDefinition, structure });
 
   // Draw size is now derived from the attached structure itself
 

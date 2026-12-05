@@ -1,7 +1,7 @@
+import { getMatchUpFormatTiming, type matchUpFormatTimes } from './getMatchUpFormatTiming';
 import { isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { timingCategoryType } from '@Query/event/timingCategoryType';
 import { timingCategoryName } from '@Query/event/timingCategoryName';
-import { getMatchUpFormatTiming } from './getMatchUpFormatTiming';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { findPolicy } from '@Acquire/findPolicy';
@@ -12,7 +12,13 @@ import { POLICY_TYPE_SCHEDULING, POLICY_TYPE_SCORING } from '@Constants/policyCo
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import { ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
-import { Event, Tournament } from '@Types/tournamentTypes';
+import { Event, Tournament, TournamentScheduleTiming } from '@Types/tournamentTypes';
+
+/** a matchUpFormat's timing for an event: the format, its policy description and its resolved minutes */
+export type EventMatchUpFormatTiming = ReturnType<typeof matchUpFormatTimes> & {
+  matchUpFormat: string;
+  description?: string;
+};
 
 type GetEventMatchUpFormatTimingArgs = {
   tournamentRecord: Tournament;
@@ -31,13 +37,13 @@ export function getEventMatchUpFormatTiming({
   categoryType,
   event,
 }: GetEventMatchUpFormatTimingArgs): {
-  eventMatchUpFormatTiming?: any;
+  eventMatchUpFormatTiming?: EventMatchUpFormatTiming[];
   error?: ErrorType;
   info?: string;
 } {
   if (!event) return { error: MISSING_EVENT };
 
-  let matchUpFormatDefinitions: any[];
+  let matchUpFormatDefinitions: { matchUpFormat: string; description?: string }[];
   let info;
 
   if (matchUpFormats?.length) {
@@ -50,7 +56,7 @@ export function getEventMatchUpFormatTiming({
         uniqueMatchUpFormats.push(definitionObject.matchUpFormat);
         return definitionObject;
       })
-      .filter(Boolean);
+      .filter(Boolean) as { matchUpFormat: string }[];
   } else {
     const { policy } = findPolicy({
       policyType: POLICY_TYPE_SCORING,
@@ -60,7 +66,7 @@ export function getEventMatchUpFormatTiming({
     if (policy?.matchUpFormats) {
       matchUpFormatDefinitions = policy?.matchUpFormats;
     } else {
-      const { extension } = findExtension({
+      const { extension } = findExtension<TournamentScheduleTiming>({
         name: SCHEDULE_TIMING,
         element: event,
       });

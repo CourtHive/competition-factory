@@ -1,9 +1,16 @@
 import { courtGridRows } from '@Helpers/scheduling/courtGridRows';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 
 // constants
 import { BLOCKED, MAINTENANCE } from '@Constants/bookingTypeConstants';
+import type { ScheduleGridCell } from '@Types/viewTypes';
+
+// a grid cell as these tests read it: an empty (possibly blocked) cell, or the matchUp placed there
+type Cell = Partial<ScheduleGridCell> & { matchUpId?: string };
+const cellOf = (rows: { [cellKey: string]: unknown }[] | undefined, rowIndex: number, key = 'C|0') =>
+  defined(rows?.[rowIndex], 'row')[key] as Cell;
 
 describe('courtGridRows with grid bookings', () => {
   it('marks cells as blocked when grid bookings exist', () => {
@@ -48,17 +55,16 @@ describe('courtGridRows with grid bookings', () => {
     expect(gridResult.rows?.length).toBeGreaterThanOrEqual(5);
 
     // Row 2 (index 1) should be blocked
-    const row2 = gridResult.rows?.[1];
-    const cell = row2['C|0'];
+    const cell = cellOf(gridResult.rows, 1);
 
     expect(cell.isBlocked).toEqual(true);
     expect(cell.booking).toBeDefined();
-    expect(cell.booking.bookingType).toEqual(BLOCKED);
-    expect(cell.booking.courtOrder).toEqual(2);
+    expect(cell.booking?.bookingType).toEqual(BLOCKED);
+    expect(cell.booking?.courtOrder).toEqual(2);
 
     // Other rows should not be blocked
-    const row1 = gridResult.rows?.[0]['C|0'];
-    const row3 = gridResult.rows?.[2]['C|0'];
+    const row1 = cellOf(gridResult.rows, 0, 'C|0');
+    const row3 = cellOf(gridResult.rows, 2, 'C|0');
     expect(row1.isBlocked).toBeUndefined();
     expect(row3.isBlocked).toBeUndefined();
   });
@@ -99,18 +105,18 @@ describe('courtGridRows with grid bookings', () => {
     });
 
     // Rows 3, 4, 5 should be blocked
-    expect(gridResult.rows?.[2]['C|0'].isBlocked).toEqual(true);
-    expect(gridResult.rows?.[2]['C|0'].booking.bookingType).toEqual(MAINTENANCE);
+    expect(cellOf(gridResult.rows, 2, 'C|0').isBlocked).toEqual(true);
+    expect(cellOf(gridResult.rows, 2, 'C|0').booking?.bookingType).toEqual(MAINTENANCE);
 
-    expect(gridResult.rows?.[3]['C|0'].isBlocked).toEqual(true);
-    expect(gridResult.rows?.[3]['C|0'].booking.bookingType).toEqual(MAINTENANCE);
+    expect(cellOf(gridResult.rows, 3, 'C|0').isBlocked).toEqual(true);
+    expect(cellOf(gridResult.rows, 3, 'C|0').booking?.bookingType).toEqual(MAINTENANCE);
 
-    expect(gridResult.rows?.[4]['C|0'].isBlocked).toEqual(true);
-    expect(gridResult.rows?.[4]['C|0'].booking.bookingType).toEqual(MAINTENANCE);
+    expect(cellOf(gridResult.rows, 4, 'C|0').isBlocked).toEqual(true);
+    expect(cellOf(gridResult.rows, 4, 'C|0').booking?.bookingType).toEqual(MAINTENANCE);
 
     // Rows 2 and 6 should NOT be blocked
-    expect(gridResult.rows?.[1]['C|0'].isBlocked).toBeUndefined();
-    expect(gridResult.rows?.[5]['C|0'].isBlocked).toBeUndefined();
+    expect(cellOf(gridResult.rows, 1, 'C|0').isBlocked).toBeUndefined();
+    expect(cellOf(gridResult.rows, 5, 'C|0').isBlocked).toBeUndefined();
   });
 
   it('does not mark cells as blocked without scheduledDate', () => {
@@ -150,8 +156,8 @@ describe('courtGridRows with grid bookings', () => {
     });
 
     // No cells should be blocked when scheduledDate is not provided
-    gridResult.rows?.forEach((row) => {
-      expect(row['C|0'].isBlocked).toBeUndefined();
+    gridResult.rows?.forEach((_row, rowIndex) => {
+      expect(cellOf(gridResult.rows, rowIndex).isBlocked).toBeUndefined();
     });
   });
 
@@ -190,7 +196,7 @@ describe('courtGridRows with grid bookings', () => {
       minRowsCount: 5,
       courtsData,
     });
-    expect(jan15Result.rows?.[1]['C|0'].isBlocked).toEqual(true);
+    expect(cellOf(jan15Result.rows, 1, 'C|0').isBlocked).toEqual(true);
 
     // Check Jan 16 - should NOT be blocked
     const jan16Result = courtGridRows({
@@ -198,7 +204,7 @@ describe('courtGridRows with grid bookings', () => {
       minRowsCount: 5,
       courtsData,
     });
-    expect(jan16Result.rows?.[1]['C|0'].isBlocked).toBeUndefined();
+    expect(cellOf(jan16Result.rows, 1, 'C|0').isBlocked).toBeUndefined();
   });
 
   it('only blocks cells for the specified court when multiple courts exist', () => {
@@ -248,14 +254,12 @@ describe('courtGridRows with grid bookings', () => {
       courtsData,
     });
 
-    const row2 = gridResult.rows?.[1];
-
     // Court 1 (C|0) should be blocked
-    expect(row2['C|0'].isBlocked).toEqual(true);
-    expect(row2['C|0'].booking.bookingType).toEqual(BLOCKED);
+    expect(cellOf(gridResult.rows, 1).isBlocked).toEqual(true);
+    expect(cellOf(gridResult.rows, 1).booking?.bookingType).toEqual(BLOCKED);
 
     // Court 2 (C|1) should NOT be blocked
-    expect(row2['C|1'].isBlocked).toBeUndefined();
+    expect(cellOf(gridResult.rows, 1, 'C|1').isBlocked).toBeUndefined();
   });
 
   it('preserves matchUp data when cell is not blocked', () => {
@@ -327,13 +331,26 @@ describe('courtGridRows with grid bookings', () => {
     });
 
     // Row 1 should have matchUp (not blocked)
-    const row1Cell = gridResult.rows?.[0]['C|0'];
+    const row1Cell = cellOf(gridResult.rows, 0, 'C|0');
     expect(row1Cell.matchUpId).toEqual(matchUp.matchUpId);
     expect(row1Cell.isBlocked).toBeUndefined();
 
     // Row 2 should be blocked (no matchUp)
-    const row2Cell = gridResult.rows?.[1]['C|0'];
+    const row2Cell = cellOf(gridResult.rows, 1, 'C|0');
     expect(row2Cell.isBlocked).toEqual(true);
     expect(row2Cell.matchUpId).toBeUndefined();
   });
+});
+
+it('courtGridRows places nothing for a matchUp with no schedule', () => {
+  const result = courtGridRows({
+    courtsData: [
+      { courtId: 'c1', matchUps: [{ schedule: { courtOrder: 2 } }, {}] },
+      { courtId: 'c2', matchUps: [{}] },
+    ],
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.rows?.length).toEqual(2);
+  expect(cellOf(result.rows, 1)).toEqual({ schedule: { courtOrder: 2 } });
+  expect(cellOf(result.rows, 0, 'C|1')).toEqual({ schedule: { courtOrder: 1, courtId: 'c2', venueId: undefined } });
 });

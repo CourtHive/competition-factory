@@ -1,3 +1,4 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -12,7 +13,6 @@ import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 
 // constants
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   COMPASS,
@@ -25,6 +25,8 @@ import {
   SINGLE_ELIMINATION,
   WINNER,
 } from '@Constants/drawDefinitionConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 it.each([ROUND_ROBIN, SINGLE_ELIMINATION, undefined])('will generate a drawDefinition with no matchUps', (drawType) => {
   const result = mocksEngine.generateTournamentRecord({
@@ -56,7 +58,7 @@ it('can generate QUALIFYING structures when no MAIN structure is specified', () 
 
   setSubscriptions({ subscriptions });
 
-  let result = mocksEngine.generateTournamentRecord({
+  let result: any = mocksEngine.generateTournamentRecord({
     setState: true,
     drawProfiles: [
       {
@@ -104,7 +106,6 @@ it('can generate QUALIFYING structures when no MAIN structure is specified', () 
 
   const structureIds = drawDefinition.structures.map(({ structureId }) => structureId);
   result = tournamentEngine.generateDrawTypeAndModifyDrawDefinition({
-    modifyOriginal: false,
     drawSize: 32,
     drawId,
   });
@@ -182,7 +183,7 @@ it.each([
 ])(
   'can generate QUALIFYING structures followed by various MAIN drawTypes',
   ({ drawType, linksCount, structuresCount }) => {
-    let result = mocksEngine.generateTournamentRecord({
+    let result: any = mocksEngine.generateTournamentRecord({
       drawProfiles: [
         {
           ignoreDefaults: true,
@@ -251,7 +252,7 @@ it('can generate only qualifying structure for eventType: TEAM', () => {
     drawProfiles: [
       {
         eventType: TEAM_EVENT,
-        tieFormatName: DOMINANT_DUO,
+        tieFormat: resolveTieFormat(DOMINANT_DUO),
         ignoreDefaults: true, // do not use defaults for main structure
         qualifyingProfiles: [
           {

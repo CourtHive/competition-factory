@@ -35,6 +35,7 @@ import {
   TRAINER,
   TRANSPORT,
 } from '@Constants/participantRoles';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 
 /**
  * Roles whose holders appear in `tournamentContacts`.
@@ -110,12 +111,10 @@ export function getTournamentInfo(params?: {
   tournamentRecord: Tournament;
   withMatchUpStats?: boolean;
   usePublishState?: boolean;
-  policyDefinitions?: any;
+  policyDefinitions?: PolicyDefinitions;
   withVenueData?: boolean;
 }): {
   tournamentInfo?: TournamentInfo;
-  /** @deprecated never returned: the events are listed on `tournamentInfo.eventInfo`; removed in 8.0.0 */
-  eventInfo?: undefined;
   error?: ErrorType;
   success?: boolean;
 } {

@@ -4,13 +4,11 @@ export { generateDrawMaticRound } from '@Generators/drawDefinitions/drawTypes/ad
 export { generateVoluntaryConsolation } from '@Generators/drawDefinitions/drawTypes/generateVoluntaryConsolation';
 export { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 export { generateQualifyingStructure } from '@Generators/drawDefinitions/drawTypes/generateQualifyingStructure';
-export { generateDrawStructuresAndLinks } from '@Generators/drawDefinitions/generateDrawStructuresAndLinks';
 export { generateAdHocMatchUps } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocMatchUps';
 export { generateAdHocRounds } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocRounds';
 export { generateConsolationStructure } from '@Generators/drawDefinitions/structures/addLinkedConsolationStructure';
 export { generateSwissRound } from '@Generators/drawDefinitions/drawTypes/adHoc/swiss/generateSwissRound';
 export { drawMatic } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/drawMatic';
-export { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 export { autoSeeding } from '@Generators/drawDefinitions/autoSeeding';
 export { getDrawFit } from '@Generators/drawDefinitions/getDrawFit';
 export { getDrawFitProposals } from '@Generators/drawDefinitions/getDrawFitProposals';

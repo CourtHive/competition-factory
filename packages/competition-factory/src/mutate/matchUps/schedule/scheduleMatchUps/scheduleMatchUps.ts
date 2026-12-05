@@ -25,10 +25,14 @@ import { processNextMatchUps } from './processNextMatchUps';
 import { checkRecoveryTime } from './checkRecoveryTime';
 import { checkDailyLimits } from './checkDailyLimits';
 
-// constants
+// constants and types
 import { BYE, ABANDONED, DEFAULTED, RETIRED, WALKOVER, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { EVENT_DATE_INACTIVE, INVALID_DATE, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { IndividualParticipantProfiles } from './checkParticipantProfileInitialization';
+import type { MatchUpDependencies, TournamentRecords } from '@Types/factoryTypes';
 import { DO_NOT_SCHEDULE } from '@Constants/requestConstants';
+import type { DailyLimits } from '@Types/dailyLimitTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   AVERAGE_MATCHUP_MINUTES,
@@ -60,7 +64,41 @@ import {
  *
  * @returns scheduledMatchUpIds, individualParticipantProfiles
  */
-export function scheduleMatchUps(params) {
+type ScheduleMatchUpsArgs = {
+  tournamentRecords: TournamentRecords;
+  /** the matchUps to time, in the order to time them */
+  matchUpIds: string[];
+  scheduleDate: string;
+  venueIds?: string[];
+  startTime?: string;
+  endTime?: string;
+  periodLength?: number;
+  averageMatchUpMinutes?: number;
+  recoveryMinutes?: number;
+  /** for matchUpIds batched by averageMatchUpMinutes: each matchUp's own recovery */
+  recoveryMinutesMap?: { [matchUpId: string]: number };
+  matchUpDailyLimits?: DailyLimits;
+  /** the matchUps whose dependencies are waited for; by default those being timed and those already on the date */
+  allDateMatchUpIds?: string[];
+  /** carried from an earlier call of the same run (scheduleProfileRounds) */
+  individualParticipantProfiles?: IndividualParticipantProfiles;
+  /** carried from an earlier call of the same run: the earliest time each matchUp may start */
+  matchUpNotBeforeTimes?: { [matchUpId: string]: string };
+  /** carried from an earlier call of the same run: the times its courts have left */
+  remainingScheduleTimes?: string[];
+  checkPotentialRequestConflicts?: boolean;
+  /** time a matchUp on a date its event does not play, with a warning */
+  allowInactiveEventDates?: boolean;
+  /** disregard the bookings already on the date */
+  clearScheduleDates?: boolean;
+  /** report the placements without writing them */
+  dryRun?: boolean;
+  /** the competition's hydrated matchUps, when the caller already holds them */
+  competitionMatchUps?: HydratedMatchUp[];
+  matchUpDependencies?: MatchUpDependencies;
+};
+
+export function scheduleMatchUps(params: ScheduleMatchUpsArgs) {
   const {
     tournamentRecords,
     allDateMatchUpIds: statedAllDateMatchUpIds,
@@ -137,7 +175,7 @@ export function scheduleMatchUps(params) {
   // this must be done to preserve the order of matchUpIds
   const targetMatchUps = matchUpIds
     .map((matchUpId) => competitionMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId))
-    .filter(Boolean);
+    .filter(Boolean) as HydratedMatchUp[];
   // the call's period, else the smallest default the listed matchUps' scheduling policies state, else 30
   const policyPeriodLength = drawDefaultPeriodLengthResolver(tournamentRecords);
   const policyPeriodLengths = targetMatchUps
@@ -178,9 +216,9 @@ export function scheduleMatchUps(params) {
   const allDateMatchUpIds: string[] = statedAllDateMatchUpIds ?? [...matchUpIds, ...(dateScheduledMatchUpIds ?? [])];
   const requestConflicts: { [scheduleDate: string]: RequestConflict[] } = { [scheduleDate]: [] };
   const skippedScheduleTimes: string[] = [];
-  const matchUpScheduleTimes = {};
-  const recoveryTimeDeferred = {};
-  const dependencyDeferred = {};
+  const matchUpScheduleTimes: { [matchUpId: string]: string } = {};
+  const recoveryTimeDeferred: { [matchUpId: string]: { scheduleTime: string }[] } = {};
+  const dependencyDeferred: { [matchUpId: string]: { scheduleTime: string; remainingDependencies: string[] }[] } = {};
 
   // first build up a map of matchUpNotBeforeTimes
   // based on already scheduled matchUps
@@ -224,7 +262,9 @@ export function scheduleMatchUps(params) {
     // only a matchUp already timed on the date is left where it is (§ 6 rule 1): one dated without a time is timed
     const alreadyScheduled = dateTimedMatchUpIds?.includes(matchUp.matchUpId);
 
-    const doNotSchedule = [BYE, DEFAULTED, COMPLETED, ABANDONED, RETIRED, WALKOVER].includes(matchUp?.matchUpStatus);
+    const doNotSchedule = (
+      [BYE, DEFAULTED, COMPLETED, ABANDONED, RETIRED, WALKOVER] as (string | undefined)[]
+    ).includes(matchUp?.matchUpStatus);
     // a line of a BYE dual is stored TO_BE_PLAYED but has a BYE side: it will never be played
     if (alreadyScheduled || matchUp.winningSide || doNotSchedule || hasByeSide(matchUp)) return false;
 
@@ -295,7 +335,11 @@ export function scheduleMatchUps(params) {
 
       return aggregator;
     },
-    { matchUpMap: {}, overLimitMatchUpIds: [], participantIdsAtLimit: [] },
+    { matchUpMap: {}, overLimitMatchUpIds: [], participantIdsAtLimit: [] } as {
+      matchUpMap: { [tournamentId: string]: { [drawId: string]: HydratedMatchUp[] } };
+      overLimitMatchUpIds: string[];
+      participantIdsAtLimit: string[];
+    },
   );
 
   matchUpsToSchedule = matchUpsToSchedule.filter(({ matchUpId }) => !overLimitMatchUpIds.includes(matchUpId));
@@ -311,7 +355,7 @@ export function scheduleMatchUps(params) {
   // while there are still matchUps to schedule and scheduleTimes, assign scheduleTimes to matchUps;
   while (scheduleTimes?.length && matchUpsToSchedule.length && iterations <= failSafe) {
     iterations++;
-    const { scheduleTime } = scheduleTimes.shift();
+    const { scheduleTime } = scheduleTimes.shift()!;
 
     // find a matchUp where all individual participants had enough recovery time
     const scheduledMatchUp = matchUpsToSchedule.find((matchUp) => {
@@ -461,7 +505,7 @@ export function scheduleMatchUps(params) {
   });
 
   const eventDateSkippedIds = eventDateSkips.map(({ matchUpId }) => matchUpId);
-  const noTimeMatchUpIds = [
+  const noTimeMatchUpIds: string[] = [
     ...getMatchUpIds(matchUpsToSchedule),
     ...refusedMatchUpIds,
     ...otherDayMatchUpIds,

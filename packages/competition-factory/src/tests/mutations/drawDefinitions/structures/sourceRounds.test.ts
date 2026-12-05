@@ -1,4 +1,5 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
+import { defined } from '@Tests/helpers/defined';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { getSourceRounds } from '@Query/drawDefinition/getSourceRounds';
 import { it, expect } from 'vitest';
@@ -9,7 +10,7 @@ import { DrawDefinition } from '@Types/tournamentTypes';
 
 it('can correctly derive source rounds for final positions in SINGLE_ELIMINATION', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawSize: 16 });
+  const result = populateDrawTopology({ drawDefinition, drawSize: 16 });
   expect(result.success).toEqual(true);
 
   const structureId = result.structures?.[0].structureId ?? '';
@@ -33,7 +34,7 @@ it('can correctly derive source rounds for final positions in SINGLE_ELIMINATION
   });
   ({ playoffSourceRounds, playoffPositionsReturned } = srResult);
 
-  expect(srResult.playoffRoundsRanges[0]).toEqual({
+  expect(defined(srResult.playoffRoundsRanges, 'playoffRoundsRanges')[0]).toEqual({
     roundNumber: 3,
     finishingPositionRange: '3-4',
     finishingPositions: [3, 4],
@@ -60,7 +61,7 @@ it('can correctly derive source rounds for final positions in SINGLE_ELIMINATION
 
 it('can correctly derive source rounds for final positions in FIRST_MATCH_LOSER_CONSOLATION', () => {
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawDefinition,
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     drawSize: 16,

@@ -12,6 +12,15 @@ import { INVALID_DATE, INVALID_TOURNAMENT_RECORD, INVALID_VALUES } from '@Consta
 import { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
+/** a matchUp profiled ahead of a matchUp it depends on, by the indices of their rounds in the venue's profile */
+export type SchedulingProfileIssue = {
+  matchUpId: string;
+  matchUpRoundIndex: number;
+  earlierRoundIndices: number[];
+  /** the matchUps it depends on that the profile puts after it */
+  shouldBeAfter: string[];
+};
+
 type GetSchedulingProfileIssuesArgs = {
   tournamentRecords: TournamentRecords;
   scheduleDates?: string[];
@@ -26,9 +35,9 @@ export function getSchedulingProfileIssues(params?: GetSchedulingProfileIssuesAr
   const validDates = scheduleDates.every(isValidDateString);
   if (!validDates) return { error: INVALID_DATE };
 
-  const issues: any[] = [];
+  const issues: SchedulingProfileIssue[] = [];
   let issuesCount = 0;
-  const roundIndexShouldBeAfter = {};
+  const roundIndexShouldBeAfter: { [scheduleDate: string]: { [roundIndex: number]: number[] } } = {};
 
   const { schedulingProfile } = getSchedulingProfile({ tournamentRecords });
   if (!schedulingProfile) return { issues, eventDateIssues: {}, ...SUCCESS };
@@ -60,14 +69,16 @@ export function getSchedulingProfileIssues(params?: GetSchedulingProfileIssuesAr
             tournamentRecords,
             matchUps,
           });
-          const getRoundIndex = (matchUpId) => {
-            let roundIndex;
+          const getRoundIndex = (matchUpId: string) => {
+            let roundIndex: number | undefined;
             scheduledRoundsDetails?.find((round, index) => {
-              const includes = round.matchUpIds.includes(matchUpId);
+              // a round with no timed format (or no matchUps) has an undefined detail: it holds no matchUpIds
+              const includes = !!round?.matchUpIds.includes(matchUpId);
               if (includes) roundIndex = index;
               return includes;
             });
-            return roundIndex;
+            // asked only for the details' own matchUpIds (orderedMatchUpIds), so always found
+            return roundIndex as number;
           };
 
           orderedMatchUpIds?.forEach((matchUpId, index) => {
@@ -107,7 +118,11 @@ export function getSchedulingProfileIssues(params?: GetSchedulingProfileIssuesAr
     }
   }
 
-  const profileIssues = {
+  const profileIssues: {
+    matchUpIdShouldBeAfter: {
+      [matchUpId: string]: Pick<SchedulingProfileIssue, 'earlierRoundIndices' | 'shouldBeAfter'>;
+    };
+  } = {
     matchUpIdShouldBeAfter: Object.assign(
       {},
       ...issues.map((issue) => {

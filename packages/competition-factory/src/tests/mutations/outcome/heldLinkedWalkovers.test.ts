@@ -1,10 +1,12 @@
+import { fixtureFeederKey, storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import {
   expectPlayedParity,
   playCall,
   prepareCall,
   type RecordedCall,
 } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -18,12 +20,12 @@ import { readFileSync } from 'node:fs';
 // constants and types
 import { COMPLETED, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import type { Tournament } from '@Types/tournamentTypes';
+import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline('v1');
+
   setClock();
 });
 
@@ -72,18 +74,32 @@ function claims(call: RecordedCall) {
   return { source, linked, next: find(linked.winnerMatchUpId), find };
 }
 
+function knownFeederKey(call: RecordedCall, receiver: MatchUp, kind: 'winner' | 'loser', feeder: MatchUp) {
+  const draw = call.prepared.events![0].drawDefinitions![0];
+  const owner = draw.structures!.find((structure) => matchUpsOf(structure)?.includes(feeder));
+  expect(owner).toBeDefined();
+  return fixtureFeederKey(
+    call.prepared,
+    receiver,
+    kind,
+    owner!.structureName!,
+    feeder.roundNumber!,
+    feeder.roundPosition!,
+  );
+}
+
 function compare(call: RecordedCall, native?: boolean) {
-  const reference = playCall('v1', call);
+  const reference = playCall(call);
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  for (const mode of ['v2', 'differential'] as const) {
+  {
     recorder.mockClear();
     writer.mockClear();
-    const actual = playCall(mode, call);
+    const actual = playCall(call);
     expectPlayedParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     if (native !== undefined) expect(recorder.mock.calls.length === 0).toBe(native);
-    if (native && mode === 'v2') expect(writer).not.toHaveBeenCalled();
+    if (native) expect(writer).not.toHaveBeenCalled();
   }
   return reference;
 }
@@ -119,7 +135,11 @@ it('withdraws a source-owned walkover and its mapped cross-structure winner', ()
   const { source, linked, next } = claims(call);
   expect(next.drawPositions).toEqual([1, 6]);
   linked.sideExitProvenance = {
-    1: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
+    [knownFeederKey(call, linked, 'loser', source)]: {
+      sourceMatchUpId: source.matchUpId,
+      matchUpStatus: WALKOVER,
+      previousMatchUpStatus: WALKOVER,
+    },
   };
   const answer = compare(call, false);
   expect(answer.result.success).toBe(true);
@@ -131,7 +151,7 @@ it('withdraws a source-owned walkover and its mapped cross-structure winner', ()
 it('keeps a stale donor reference on compatibility', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
   const { linked } = claims(call);
-  linked.sideExitProvenance![2].sourceMatchUpId = 'missing-feeder';
+  linked.sideExitProvenance![storedReceiptKey(call.prepared, linked, 2)].sourceMatchUpId = 'missing-feeder';
   compare(call, false);
 });
 
@@ -153,7 +173,7 @@ it('honors an independent double walkover when the source now wants to carry a r
 it('preserves the foreign donor when clearing its walkover is refused', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
   const { linked } = claims(call);
-  call.params.matchUpId = linked.sideExitProvenance![2].sourceMatchUpId;
+  call.params.matchUpId = linked.sideExitProvenance![storedReceiptKey(call.prepared, linked, 2)].sourceMatchUpId;
   call.params.outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
   const answer = compare(call);
   expect(answer.result).toMatchObject({ error: { code: 'ERR_INCOMPATIBLE_MATCHUP_STATUS' }, activeDownstream: true });
@@ -166,8 +186,8 @@ it('clearing the double walkover itself removes both linked-owner marks and rele
   const relay = find(next.winnerMatchUpId);
   const final = find(relay.winnerMatchUpId);
   expect(linked.matchUpStatus).toBe(DOUBLE_WALKOVER);
-  expect(next.sideExitProvenance?.[2].sourceMatchUpId).toBe(linked.matchUpId);
-  expect(relay.sideExitProvenance?.[1].sourceMatchUpId).toBe(linked.matchUpId);
+  expect(next.sideExitProvenance?.[storedReceiptKey(call.prepared, next, 2)].sourceMatchUpId).toBe(linked.matchUpId);
+  expect(relay.sideExitProvenance?.[storedReceiptKey(call.prepared, relay, 1)].sourceMatchUpId).toBe(linked.matchUpId);
   call.params.matchUpId = linked.matchUpId;
   call.params.outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
   const answer = compare(call);
@@ -181,17 +201,42 @@ it('clearing the double walkover itself removes both linked-owner marks and rele
 it('refreshes a further arrival from the source and preserves the other feeder’s exit', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
   const { source, linked, next } = claims(call);
+  const key = knownFeederKey(call, next, 'winner', linked);
   next.sideExitProvenance = {
     ...next.sideExitProvenance,
-    2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
+    [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
   };
   const answer = compare(call, false);
   const after = matches(JSON.parse(answer.record));
-  expect(after.find((m) => m.matchUpId === next.matchUpId)?.sideExitProvenance?.[2]?.previousMatchUpStatus).toBe(
+  expect(after.find((m) => m.matchUpId === next.matchUpId)?.sideExitProvenance?.[key]?.previousMatchUpStatus).toBe(
     RETIRED,
   );
   expect(after.find((m) => m.matchUpId === linked.matchUpId)).toEqual(linked);
 });
+
+it.each(['direct loser', 'winner relay'] as const)(
+  'refuses an imported positional claim at the %s without a write',
+  (edge) => {
+    const direct = edge === 'direct loser';
+    const call = direct ? retirement('refusal', 20477784, 'policyoff', 13) : retirement('refusal', 20464093, 'off', 28);
+    const { source, linked, next } = claims(call);
+    if (direct) {
+      linked.sideExitProvenance = {
+        1: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
+      };
+    } else {
+      next.sideExitProvenance = {
+        ...next.sideExitProvenance,
+        2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
+      };
+    }
+    const result = playCall(call);
+    expect(result.result.error.code).toBe('ERR_INVALID_VALUES');
+    expect(result.result.info).toContain('unmigrated');
+    expect(result.record).toBe(canonicalJson(call.prepared));
+    expect(result.notices).toEqual([]);
+  },
+);
 
 it('explicit retirement carry converges with the foreign exit', () => {
   const call = retirement('refusal', 20464093, 'off', 28);
@@ -207,7 +252,8 @@ it('explicit retirement carry converges with the foreign exit', () => {
 it('requires the relayed double-walkover mark to belong to the linked match', () => {
   const call = retirement('feed', 20483976, 'on', 27);
   const { next, find } = claims(call);
-  find(next.winnerMatchUpId).sideExitProvenance![1].sourceMatchUpId = 'other-feeder';
+  const relay = find(next.winnerMatchUpId);
+  relay.sideExitProvenance![storedReceiptKey(call.prepared, relay, 1)].sourceMatchUpId = 'other-feeder';
   compare(call, false);
 });
 

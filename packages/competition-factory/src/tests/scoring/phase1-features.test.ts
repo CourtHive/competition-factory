@@ -14,7 +14,8 @@
  * 10. editPoint
  */
 
-import { createMatchUp, addPoint, getScore } from '@Assemblies/governors/scoreGovernor';
+import { addPoint, getScore } from '@Assemblies/tools/scoring';
+import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { describe, test, expect } from 'vitest';
 
@@ -407,49 +408,6 @@ describe('Phase 1 - Override Decorations', () => {
     const point = engine.getState().history!.points[0];
     expect(point.wrongSide).toBe(true);
     expect(point.rallyLength).toBe(12);
-  });
-});
-
-// ============================================================================
-// 7. Hard Boundaries
-// ============================================================================
-
-describe('Phase 1 - Hard Boundaries', () => {
-  test('markHardBoundary stores on set', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-
-    // Play a game
-    for (let i = 0; i < 4; i++) engine.addPoint({ winner: 0 });
-
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-
-    const set = engine.getState().score.sets[0];
-    expect(set.hardBoundaries).toEqual([0]);
-  });
-
-  test('markHardBoundary ignores duplicates', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-
-    for (let i = 0; i < 4; i++) engine.addPoint({ winner: 0 });
-
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-
-    expect(engine.getState().score.sets[0].hardBoundaries).toEqual([0]);
-  });
-
-  test('multiple hard boundaries are sorted', () => {
-    const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
-
-    // Play 3 games
-    for (let game = 0; game < 3; game++) {
-      for (let i = 0; i < 4; i++) engine.addPoint({ winner: 0 });
-    }
-
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 2 });
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-
-    expect(engine.getState().score.sets[0].hardBoundaries).toEqual([0, 2]);
   });
 });
 

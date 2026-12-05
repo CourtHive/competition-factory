@@ -9,7 +9,7 @@ Some methods on this page are candidates for removal from production engine expo
 :::
 
 ```js
-import { generationGovernor } from 'tods-competition-factory';
+import { generationGovernor } from 'competition-factory';
 ```
 
 ## Rotating Partner Pairings
@@ -30,7 +30,7 @@ Inspired by the work of the Constantine who runs spectacular D3 College Tennis e
 :::
 
 ```js
-const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedScaleValues } = engine.drawMatic({
+const { matchUps, roundResults } = engine.drawMatic({
   restrictRoundsCount, // optional boolean defaults to true; set to false for unlimited roundsCount
   restrictEntryStatus, // optional - only allow STRUCTURE_SELECTED_STATUSES
   enableDoubleRobin, // optional - allows roundsCount <= (drawSize - 1) * 2
@@ -42,7 +42,6 @@ const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedSc
   matchUpIds, // optional array of uuids to be used when generating matchUps
   eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
 
-  updateParticipantRatings, // optional boolean; attach modifiedScaleValues to participants
   dynamicRatings, // optional boolean - generate dynamic ratings from previous round results
   refreshDynamic, // optional boolean - ignore previously generated dynamic values
   scaleAccessor, // optional - string to access value within scaleValue, e.g. 'wtnRating'
@@ -51,6 +50,9 @@ const { matchUps, participantIdPairings, iterations, candidatesCount, modifiedSc
   roundsCount, // REQUIRED - number of rounds to generate; limited to (1 - drawSize) unless { enableDoubleRobin: true }
   drawId, // REQUIRED - drawId for which matchUps will be generated
 });
+for (const { ratingChanges } of roundResults ?? []) {
+  if (ratingChanges) engine.addDynamicRatings({ modifiedScaleValues: ratingChanges, removePriorValues: true });
+}
 ```
 
 ---
@@ -168,8 +170,8 @@ This is a convenience method which handles most use cases for draw generation. S
 The `automated` parameter is "truthy" and supports placing only seeded participants and any byes which are adjacent to seeded positions.
 Support for this scenario is provided to enable some unique positioning strategies where unseeded participants have some agency in the selection process.
 
-A draw is generated from its MAIN stage. A `stage` other than `MAIN` is refused with `INVALID_STAGE` (7.32.0; before, it
-was refused as `STRUCTURE_NOT_FOUND`). Generate a qualifying-only draw with `qualifyingOnly: true` and `qualifyingProfiles`:
+A draw is generated from its MAIN stage. A `stage` other than `MAIN` is refused with
+`INVALID_STAGE`. Generate a qualifying-only draw with `qualifyingOnly: true` and `qualifyingProfiles`:
 see [Qualifying first](../concepts/draws-overview.mdx#qualifying-first).
 
 ```js
@@ -181,7 +183,7 @@ const drawDefinitionValues = {
   drawEntries, // array of entries, equal to or a subset of event.entries
   automated, // optional - whether or not to automatically place participants in structures; true/false or 'truthy' { seedsOnly: true }
   matchUpType, // optional - SINGLES, DOUBLES, or TEAM
-  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps
+  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps; absent, the event's, else the scoring policy's defaultMatchUpFormat, else SET3-S:6/TB7
   playoffMatchUpFormat, // optional - relevant for ROUND_ROBIN_WITH_PLAYOFF
   hydrateCollections, // optional - propagate { category, gender } for event to collectionDefinitions in tieFormats
   tieFormat, // optional - { collectionDefinitions, winCriteria } for 'dual' or 'tie' matchUps
@@ -230,13 +232,14 @@ const drawDefinitionValues = {
   withPlayoffs, // optional - add playoff structures from the MAIN structure; supports recursive nesting (see below)
 
   staggeredEntry, // optional - accepts non-base-2 drawSizes and generates feed arms for "extra" drawPositions
-  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants
+  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants; a scoring policy's defaultMatchUpFormat outranks attached ones
   qualifyingPositions, // optional - number of positions in draw structure to be filled by qualifiers
   playoffAttributes, // optional - map of { [finishingPositionRange || exitProfile]: { name: 'customName', abbreviation: 'A' } }
   enforcePolicyLimits, // optional boolean - defaults to true - constrains seedsCount to policyDefinition limits
   voluntaryConsolation, // optional { structureName, structureAbbreviation } - causes voluntary consolation structure to be added
   enforceMinimumDrawSize, // optional boolean - defaults to true - false will allow generation of multi-structure drawTypes with only 2 participants
-  drawTypeCoercion, // optional boolean - coerce multi-structure drawTypes to SINGLE_ELIMINATION for drawSize: 2
+  drawTypeCoercion, // optional boolean - overrides the draws policy; true generates drawSize 2, and multi-structure drawTypes below drawSize 4, as SINGLE_ELIMINATION (drawSize rounded up to a power of 2)
+  roundOffsetLimit, // optional number - ADAPTIVE only: how many levels of child structures are generated; defaults to 3
   ignoreStageSpace, // optional boolean - ignore wildcards count & etc.
 
   compassAttributes, // optional - provide translations for name mappings
@@ -480,59 +483,17 @@ const {
 
 ## generateDrawTypeAndModifyDrawDefinition
 
-Generates draw structures and directly modifies the drawDefinition. Higher-level than `generateDrawStructuresAndLinks`.
+Generates structures and links on a copy of the draw, including tie match-ups for TEAM events. Use the returned draw for follow-up queries or store its topology explicitly.
 
 ```js
-const { drawDefinition, matchUpsMap } = engine.generateDrawTypeAndModifyDrawDefinition({
-  drawDefinition, // required - drawDefinition to modify
-  drawType, // required - draw type to generate
-  drawSize, // required - number of draw positions
-  matchUpType, // optional - SINGLES, DOUBLES, TEAM
-  matchUpFormat, // optional - default matchUpFormat
-  tieFormat, // optional - for TEAM matchUps
-  structureOptions, // optional - { groupSize, playoffGroups } for ROUND_ROBIN; { feedRoundsProfile } for FEED_IN
-  qualifiersCount, // optional - number of qualifier positions
-  qualifyingOnly, // optional boolean - generate only qualifying structures with MAIN placeholder
-  stageSequence, // optional - target specific stage (1=QUALIFYING, 2=MAIN)
-  drawTypeCoercion, // optional boolean - coerce to SINGLE_ELIMINATION for small draws
-  modifyOriginal, // optional boolean - defaults to true
-  policyDefinitions, // optional - seeding/avoidance policies
-  isMock, // optional boolean - for testing
-});
-```
-
-**Returns:**
-
-```ts
-{
-  drawDefinition: DrawDefinition;      // Modified drawDefinition
-  inContextDrawMatchUps?: MatchUp[];  // All matchUps with context
-  matchUpsMap?: MatchUpsMap;          // Map of matchUpIds to matchUp objects
-  error?: ErrorType;
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize, structureOptions });
+if (!preview.error) {
+  const { structures, links, baseTopology } = preview;
+  const applied = engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
 }
 ```
 
-**Difference from generateDrawStructuresAndLinks:**
-
-- `generateDrawTypeAndModifyDrawDefinition` modifies the drawDefinition directly
-- `generateDrawStructuresAndLinks` returns structures/links for manual attachment
-- This method also generates tieMatchUps for TEAM events
-- Handles stage-specific modifications (QUALIFYING vs MAIN)
-- Returns complete matchUpsMap and inContext matchUps
-
-**When to Use:**
-
-- Modifying existing draws (changing draw type)
-- Regenerating structures after entry changes
-- Testing draw modifications
-- Building custom draw generation workflows
-
-**Notes:**
-
-- Validates tieFormat for TEAM matchUps
-- Generates links between structures automatically
-- Notifies subscribers of draw modifications
-- Use `modifyOriginal: false` to get modified copy without changing input
+The result includes `drawDefinition`, `matchUpsMap` and contextual match-ups. Apply uses `baseTopology` to detect an intervening topology change. Regenerate a stale preview before applying it. Draw metadata and entries are preserved. Subscribers receive notices for the draw and the actual match-up changes.
 
 ---
 
@@ -542,9 +503,9 @@ Splits event entries into `flightsCount` (# of draws). The `flightProfile` lives
 
 By default every entry with a direct-acceptance status is split. `entriesScope: ENTRIES_SCOPE_UNFLIGHTED` splits only participants who are in no flight and no draw; every draw counts as a flight, including a draw stored without one. `participantIds` and `excludeParticipantIds` narrow the split further. `scaleRange: { min, max }` splits only entries rated within the band (inclusive, on `scaleAttributes`); unrated entries are left out when a band is given. With `appendFlights` it builds flights by rating band: a top flight of everyone rated 4 or better, then the remaining participants. `scaledEntries` orders the split; it does not narrow it.
 
-`appendFlights` adds the new flights after the event's existing flights without touching them or their draws, so flights can be generated while other flights already have draws. New flights are numbered after the highest existing flight number, and default names follow those numbers. A draw stored without a flight is given a `manuallyAdded` flight in the same write. Appending is refused with `EXISTING_FLIGHT` (its `context.participantIds` lists them) if a split participant is already in a flight or a draw. See examples: [Generating Flight Profiles](../concepts/events/flights.mdx#generating-flight-profiles), [Update Existing Profile](../concepts/events/flights.mdx#update-existing-profile), [Complete Example](../concepts/events/flights.mdx#complete-example).
+`appendFlights` prepares new flights after the existing flights. Commit that batch with `appendGeneratedFlights({ eventId, flights: newFlights })`, including when existing flights already have draws. New flights are numbered after the highest existing flight number, and default names follow those numbers. A draw stored without a flight is given a `manuallyAdded` flight in the same write. Appending is refused with `EXISTING_FLIGHT` (its `context.participantIds` lists them) if a split participant is already in a flight or a draw. See examples: [Generating Flight Profiles](../concepts/events/flights.mdx#generating-flight-profiles), [Update Existing Profile](../concepts/events/flights.mdx#update-existing-profile), [Complete Example](../concepts/events/flights.mdx#complete-example).
 
-NOTE: The method returns `{ flightProfile, splitEntries }` for testing; `splitEntries` provides a breakdown on how `event.entries` were split across each `flight` within the `event`.
+The preview returns `flightProfile`, and `newFlights` when appending. In dev context, `splitEntries` shows the entries selected for each flight.
 
 For an explanation of `scaleAttributes` see [Scale Items](../concepts/scaleItems.md).
 
@@ -556,22 +517,20 @@ const scaleAttributes = {
   accessor, // optional - string determining how to access attribute if scaleValue is an object
 };
 
-const { flightProfile, splitEntries } = engine.generateFlightProfile({
+const { flightProfile, splitEntries, newFlights } = engine.generateFlightProfile({
   eventId, // event for which entries will be split
-  attachFlightProfile, // boolean - also attach to event after generation
   scaledEntries, // optional - overrides the use of scaleAttributes, scaleSortMethod, and sortDescending
   scaleAttributes, // defines participant sort method prior to split
   scaleSortMethod, // optional - function(a, b) {} sort method, useful when scaleValue is an object or further proessing is required
   sortDescending, // optional - default sorting is ASCENDING; only applies to default sorting method.
   flightsCount: 3, // number of draws to be created
-  deleteExisting: true, // optional - remove existing flightProfile
   splitMethod: SPLIT_WATERFALL, // optional - defaults to SPLIT_LEVEL_BASED
   drawNames: ['Green Flight', 'Blue Flight'], // optional
   drawNameRoot: 'Flight', // optional - used to generate drawNames, e.g. 'Flight 1', 'Flight 2'
   entriesScope, // optional - ENTRIES_SCOPE_ALL (default) or ENTRIES_SCOPE_UNFLIGHTED (flightConstants)
   participantIds, // optional - split only these participants' entries
   excludeParticipantIds, // optional
-  appendFlights, // optional - add after the existing flights; with attachFlightProfile, writes them to the event
+  appendFlights, // optional - also return the new flights as a batch
   scaleRange, // optional - { min, max }: split only entries rated within the band; unrated entries are left out
 });
 
@@ -610,10 +569,10 @@ const { lineUps, participantsToAdd } = engine.generateLineUps({
   useDefaultEventRanking, // optional boolen; when true scaleAccessor is not required
   scaleAccessor, // see above
   singlesOnly, // optional boolean - when true SINGLES rankings will be used for DOUBLES position assignment
-  attach, // optional boolean - when true the lineUps will be attached to the drawDefinition specified by drawId
   exclusiveSingles, // optional boolean - a player fills at most one SINGLES position: two SINGLES collections get two players
   drawId,
 });
+engine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd });
 ```
 
 Players are chosen from each team's own roster, by the collection's gender where it has one. A player who also belongs to another team of the event (on its roster, or in its lineUp in any of the event's draws) is placed in neither: one player, one team, per event. Without `exclusiveSingles` a player may fill a position in each of two SINGLES collections; across DOUBLES collections (men's and mixed, say) a player may always play in each.

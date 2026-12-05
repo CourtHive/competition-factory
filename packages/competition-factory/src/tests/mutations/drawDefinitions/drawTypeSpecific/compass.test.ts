@@ -1,12 +1,13 @@
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
+import { TEMPLATE_SEEDING_ITF as SEEDING_POLICY } from '@courthive/competition-catalogue';
 import { addDrawEntries } from '@Mutate/drawDefinitions/entryGovernor/addDrawEntries';
 import { automatedPositioning } from '@Mutate/drawDefinitions/automatedPositioning';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { drawMatchUps } from '@Query/matchUps/getDrawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
 import { generateRange } from '@Tools/arrays';
@@ -14,7 +15,6 @@ import { expect, it } from 'vitest';
 
 // constants and fixtures
 import { MAIN, PLAY_OFF, COMPASS } from '@Constants/drawDefinitionConstants';
-import SEEDING_POLICY from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import { BYE } from '@Constants/matchUpStatusConstants';
 
 it('can generate COMPASS and fill all drawPositions', () => {
@@ -196,7 +196,7 @@ function generateCompass({
   const drawType = COMPASS;
 
   const drawDefinition = newDrawDefinition();
-  generateDrawTypeAndModifyDrawDefinition({ drawDefinition, drawType, drawSize });
+  populateDrawTopology({ drawDefinition, drawType, drawSize });
   const {
     structures: [structure],
   } = getDrawStructures({ drawDefinition, stage, stageSequence: 1 });

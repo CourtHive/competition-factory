@@ -1,5 +1,7 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { addDrawDefinition } from '@Mutate/drawDefinitions/addDrawDefinition';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';
@@ -52,9 +54,8 @@ function scaledEvent() {
 
 it('a scaled flight split writes no seedNumber, and the record validates', () => {
   const { eventId } = scaledEvent();
-  const scaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: NTRP, ascending: false };
-  const result = tournamentEngine.generateFlightProfile({
-    attachFlightProfile: true,
+  const scaleAttributes: ScaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: NTRP, ascending: false };
+  const result = generateAndAttachFlights({
     scaleAttributes,
     flightsCount: 3,
     eventId,

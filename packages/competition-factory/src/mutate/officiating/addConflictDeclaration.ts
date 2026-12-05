@@ -2,12 +2,13 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
 import type { OfficialConflictDeclaration, OfficialRecord } from '@Types/officiatingTypes';
+import type { Extension } from '@Types/tournamentTypes';
 
 type AddConflictDeclarationArgs = {
   officialRecord: OfficialRecord;
@@ -19,7 +20,7 @@ type AddConflictDeclarationArgs = {
   declaredBy?: string;
   personId?: string;
   notes?: string;
-  extensions?: any[];
+  extensions?: Extension[];
 };
 
 /**
@@ -40,7 +41,7 @@ export function addConflictDeclaration({
   notes,
   extensions,
 }: AddConflictDeclarationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   declaration?: OfficialConflictDeclaration;
   declarationId?: string;

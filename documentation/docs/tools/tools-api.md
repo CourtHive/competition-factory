@@ -5,7 +5,7 @@ title: Tools API Reference
 Complete reference of all utility functions available in the `tools` module.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 ---
@@ -325,13 +325,45 @@ The names are the [TC39 Temporal](https://tc39.es/proposal-temporal/docs/) ones 
 `Temporal.PlainDate` and `Temporal.PlainTime` are available on every runtime the factory supports,
 these become one-for-one substitutions rather than a rename.
 
+### The instant is required (`asOf`)
+
+A clock is an input. Since 8.0.0 the date helpers below have no implicit "now": the caller passes the instant they
+work from. Each throws a `RangeError` naming itself when the instant is missing (`undefined`, `null`, `''`) or
+unreadable (an invalid `Date`, `NaN`, a string that is not a date). The message reads, for example, "timeToDate: asOf
+is required (the date argument) and must be a readable date". In 7.x each fell back to the clock.
+
+| Helper                                                | The instant                                             |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| `tools.dateTime.getUTCdateString(date)`               | `date`: a `Date`, epoch milliseconds or ISO date string |
+| `tools.dateTime.timeUTC(date)`                        | `date`: a `Date`, epoch milliseconds or ISO date string |
+| `tools.dateTime.offsetDate(date)`                     | `date`: a `Date`, epoch milliseconds or date string     |
+| `tools.dateTime.offsetTime(date)`                     | `date`: a `Date`, epoch milliseconds or date string     |
+| `tools.dateTime.timeToDate(time, date)`               | `date`: the day the time of day is placed on            |
+| `tools.plainDate.weekdays(date, firstDayOfWeek?)`     | `date`: a `Date` or epoch milliseconds                  |
+| `tools.plainDate.isDateInPast(dateString, asOf)`      | `asOf`: a `Date` or date string                         |
+| `tools.generateTimeCode(index, asOf)`                 | `asOf`: a `Date` or date string                         |
+| `tools.timeZone.getTimeZoneOffsetMinutes(zone, date)` | `date`: the instant whose offset is read                |
+
+The three publishing checks in [`tools.publishing`](/docs/governors/publishing-governor#isembargoed) also require
+`asOf`, but they never throw: with a missing or unreadable `asOf` an embargo counts as still in force, so whatever
+has one is withheld. A detail without an embargo is unaffected.
+
+To keep the 7.x answer, pass the competition clock, or a fixed instant to make the result reproducible:
+
+```js
+const asOf = tools.competitionNow();
+tools.plainDate.isDateInPast('2026-09-09', asOf);
+tools.generateTimeCode(0, asOf);
+tools.dateTime.timeToDate('14:00', asOf);
+```
+
 ### tools.plainDate
 
 A calendar day: no clock, no zone. Takes and returns ISO date strings (`YYYY-MM-DD`); `Date` appears
 only as internal arithmetic.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // The calendar day, whatever the instant was wearing
 tools.plainDate.extractDate('2026-09-09T14:00:00+05:30'); // '2026-09-09'
@@ -347,7 +379,8 @@ tools.plainDate.isISODateString('tomorrow'); // false
 ```
 
 Also available: `formatDate`, `isValidDateString`, `dateStringDaysChange`, `getDateByWeek`,
-`dateFromDay`, `subtractWeek`, `weekdays`, `isDateInPast`, `localizeDate`.
+`dateFromDay`, `subtractWeek`, `weekdays`, `isDateInPast`, `localizeDate`. `weekdays` and `isDateInPast` require
+their instant; see [The instant is required](#the-instant-is-required-asof).
 
 Nothing in `plainDate` resolves an offset. Anything that needs one belongs in
 [`tools.zonedDateTime`](#toolszoneddatetime).
@@ -383,7 +416,8 @@ Also available: `tidyTime`, `validTimeValue`, `splitTime`, `militaryTime`, `regu
 ### dateTime
 
 Object containing date/time utility functions. Spans the calendar-day and wall-clock intents; see the
-table above for which module to prefer in new code.
+table above for which module to prefer in new code. `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and
+`timeToDate` require their instant; see [The instant is required](#the-instant-is-required-asof).
 
 ```js
 // Get ISO date string
@@ -411,7 +445,7 @@ tools.dateTime.isValidEmbargoDate('2024-06-15'); // false — date only
 tools.dateTime.isValidEmbargoDate(42); // false — not a string
 
 // Also available as a standalone import
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 const { isValidEmbargoDate } = tools;
 ```
 
@@ -428,7 +462,7 @@ const dates = tools.generateDateRange('2024-01-01', '2024-01-05');
 
 The engine's current instant as a `Date`: the configured clock if [`setClock`](#setclock) has fixed one, otherwise the
 wall clock. Inside an engine call it is the instant that call captured as it began. Always a fresh `Date`. Outside an
-engine call, a configured clock that throws or returns an invalid instant makes `now` throw. Added in 7.5.0.
+engine call, a configured clock that throws or returns an invalid instant makes `now` throw.
 
 ```js
 const instant = tools.now();
@@ -440,16 +474,16 @@ const instant = tools.now();
 [`setCompetitionClock`](#setcompetitionclock) has installed one (captured once per engine call), otherwise
 exactly [`now`](#now). Used by the reads that decide against "now"; record stamps use `now`. Outside an engine call, a
 provider that throws or returns an unusable instant makes `competitionNow` throw. See
-[Clocks and Competition Time](/docs/concepts/competition-clock). Added in 7.13.0.
+[Clocks and Competition Time](/docs/concepts/competition-clock).
 
 ### setCompetitionClock
 
 Installs the competition clock, `{ nowMs: () => number }`; no argument removes it. Process-wide. The same as
-[`engine.setCompetitionClock`](../engines/engine-methods.md#setcompetitionclock). Added in 7.13.0.
+[`engine.setCompetitionClock`](../engines/engine-methods.md#setcompetitionclock).
 
 ### nowIso
 
-The engine's current instant as an ISO 8601 string, the form every record timestamp takes. Added in 7.5.0.
+The engine's current instant as an ISO 8601 string, the form every record timestamp takes.
 
 ```js
 const stamp = tools.nowIso(); // '2026-10-01T12:00:00.000Z'
@@ -460,7 +494,7 @@ const stamp = tools.nowIso(); // '2026-10-01T12:00:00.000Z'
 Fixes the clock that [`now`](#now) and [`nowIso`](#nowiso) read, and that every timestamp a mutation writes into a
 record reads. Process-wide. Pass an ISO string, epoch milliseconds, a `Date`, or a function returning any of those; no
 argument restores the wall clock. Returns `{ success }`, or `{ error: INVALID_DATE }` for an unparseable instant. The
-same as [`engine.setClock`](../engines/engine-methods.md#setclock). Added in 7.5.0.
+same as [`engine.setClock`](../engines/engine-methods.md#setclock).
 
 ```js
 tools.setClock('2026-10-01T12:00:00.000Z'); // frozen
@@ -474,7 +508,7 @@ tools.setClock(); // wall clock
 Zero-dependency timezone utilities built on `Intl.DateTimeFormat`. These functions handle DST transitions correctly and require no external libraries.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 // All functions are under tools.timeZone
 ```
 
@@ -494,7 +528,7 @@ Used internally to validate `localTimeZone` when creating tournament records.
 
 ### getTimeZoneOffsetMinutes
 
-Returns the UTC offset in minutes for a given IANA timezone at a specific instant. Positive values are east of UTC, negative values are west.
+Returns the UTC offset in minutes for a given IANA timezone at a specific instant. Positive values are east of UTC, negative values are west. The instant is required: a missing or unreadable `date` throws a `RangeError` (8.0.0; 7.x read the clock).
 
 ```js
 // Winter (EST = UTC-5)
@@ -505,16 +539,21 @@ tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-01-15
 tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-06-15T12:00:00Z'));
 // Result: -240
 
-tools.timeZone.getTimeZoneOffsetMinutes('UTC'); // 0
-tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata'); // 330 (UTC+5:30)
+const asOf = new Date('2024-06-15T12:00:00Z');
+tools.timeZone.getTimeZoneOffsetMinutes('UTC', asOf); // 0
+tools.timeZone.getTimeZoneOffsetMinutes('Asia/Kolkata', asOf); // 330 (UTC+5:30)
 
 // An unrecognised or absent zone is `undefined` — never a substituted 0, and
 // never the offset of whichever machine happens to be running.
-tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone'); // undefined
-tools.timeZone.getTimeZoneOffsetMinutes(); // undefined
+tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone', asOf); // undefined
+tools.timeZone.getTimeZoneOffsetMinutes(undefined, asOf); // undefined
+
+// A missing or unreadable instant throws.
+tools.timeZone.getTimeZoneOffsetMinutes('UTC'); // RangeError
 ```
 
-**Returns:** offset in minutes, or `undefined` when the zone is absent or unrecognised.
+**Returns:** offset in minutes, or `undefined` when the zone is absent or unrecognised. **Throws:** `RangeError`
+when `date` is missing or unreadable.
 
 ### wallClockToUTC
 
@@ -613,7 +652,7 @@ zoned member of the calendar-intent set (`plainDate`, `plainTime`, `zonedDateTim
 you need the raw epoch-millisecond form, or when you need to know **which frame** a conversion used.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // Which frame did this conversion actually use?
 tools.zonedDateTime.zonedWallClockToMs({ date: '2026-07-15', time: '09:00', timeZone: 'America/New_York' });
@@ -686,18 +725,20 @@ const prefixedIds = tools.UUIDS(3, 'MATCHUP');
 
 ### generateTimeCode
 
-Generate a time-based code.
+Generate a six-character code from the instant `asOf`, shifted by `index` hours. `asOf` is required: a missing or
+unreadable `asOf` throws a `RangeError` (8.0.0; 7.x read the clock).
 
 ```js
-const code = tools.generateTimeCode();
-const indexedCode = tools.generateTimeCode(5);
+const asOf = tools.competitionNow();
+const code = tools.generateTimeCode(0, asOf);
+const indexedCode = tools.generateTimeCode(5, asOf);
 ```
 
 ### createSeededRandom
 
 Create a seeded random function (mulberry32) returning numbers in `[0, 1)`. The same seed always yields the same
 stream. The function carries its `seed`, and `state()` returns its current internal state, so
-`createSeededRandom(rng.state())` continues the stream. Added in 7.5.0.
+`createSeededRandom(rng.state())` continues the stream.
 
 ```js
 const rng = tools.createSeededRandom(7);
@@ -707,7 +748,7 @@ const value = rng(); // same value for seed 7, every run
 ### randomSource
 
 The function the engine draws randomness from right now: the configured source if [`setRandomSource`](#setrandomsource)
-has set one, otherwise `Math.random`. Added in 7.5.0.
+has set one, otherwise `Math.random`.
 
 ```js
 const random = tools.randomSource();
@@ -720,7 +761,7 @@ Sets the engine's process-wide source of randomness, which `UUID` and every plac
 seed (a finite number, for a seeded mulberry32) or a `() => number`; no argument restores `Math.random`. A function is
 checked at every draw, and a value outside `[0, 1)` throws `DEGENERATE_RANDOM_SOURCE`. A call's own
 `random` parameter still takes precedence. Returns `{ success }`, or `{ error: INVALID_VALUES }` for anything else. The
-same as [`engine.setRandomSource`](../engines/engine-methods.md#setrandomsource). Added in 7.5.0.
+same as [`engine.setRandomSource`](../engines/engine-methods.md#setrandomsource).
 
 ```js
 tools.setRandomSource(7);
@@ -830,7 +871,7 @@ const completed = matchUps.filter(filter);
 The canonical JSON text of a value per RFC 8785 (JSON Canonicalization Scheme): object keys sorted, no whitespace,
 numbers and strings serialised as `JSON.stringify` does. Two values with the same content produce the same bytes. An
 `undefined` property is omitted and `toJSON` is honoured, as with `JSON.stringify`. Throws for a value with no JSON form
-at the top level (`undefined`, a function, a symbol), and for a non-finite number or a bigint anywhere. Added in 7.5.0.
+at the top level (`undefined`, a function, a symbol), and for a non-finite number or a bigint anywhere.
 
 ```js
 const text = tools.canonicalJson({ b: 1, a: [true, null] });
@@ -839,8 +880,7 @@ const text = tools.canonicalJson({ b: 1, a: [true, null] });
 
 ### canonicalizeJsonText
 
-Parse JSON text and re-serialise it with [`canonicalJson`](#canonicaljson): the canonical form of any JSON text. Added
-in 7.5.0.
+Parse JSON text and re-serialise it with [`canonicalJson`](#canonicaljson): the canonical form of any JSON text.
 
 ```js
 const text = tools.canonicalizeJsonText('{ "b": 1, "a": 2 }');
@@ -895,6 +935,25 @@ It is idempotent, and a record that is already in stored shape is returned uncha
 
 `tools.buildFromSources` applies it to every record it builds.
 
+### removeNonTeamTieFormats
+
+Return a copy of a tournament record without the tieFormats a 7.x write left on its non-TEAM events, draw definitions
+and structures. 8.0.0 refuses to generate over such a tieFormat (`INVALID_TIE_FORMAT`, with `context.location`
+naming the event, draw definition or structure that holds it), so clean a stored record once before generating on it.
+
+```js
+const { tournamentRecord: cleaned, removed } = tools.removeNonTeamTieFormats({ tournamentRecord });
+// removed: [{ eventId }, { eventId, drawId }, { eventId, drawId, structureId }, ...]
+```
+
+- It removes `tieFormat` and `tieFormatId` from every event whose `eventType` is not TEAM, from its draw definitions and
+  from their structures (nested included), and from a draw whose `matchUpType` is not TEAM. It also removes such an
+  event's `tieFormats` list.
+- TEAM events, their draws and their tie formats (`tieFormats` included) are left as they are. MatchUps are not
+  changed: a draw whose matchUps hold `tieMatchUps` stays a draw that `addDrawDefinition` refuses for a non-TEAM event.
+- It returns a copy and never changes the record passed in. `removed` lists where each was, one entry per event, draw
+  definition or structure.
+
 ### firstClassOrExtension
 
 Read an attribute that 5.0.0 promoted from an extension to a first-class field, whatever mode the record was written
@@ -926,7 +985,7 @@ tools.visualizeScheduledMatchUps({
 Use `tools.scoring.parseScoreString(scoreString, options)` to read a score in side order. The default returns the same set array as `scoreGovernor.parseScoreString({ scoreString, matchUpFormat })`. Pass `strict: true` to require a format, consume every token and check each set as a finished set under that format. A score may contain only the sets finished so far.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const options = { matchUpFormat: 'SET3-S:6/TB7-F:TB10', strict: true };
 const sets = tools.scoring.parseScoreString('6-4 6(5)-7 [10-8]', options);
@@ -945,6 +1004,64 @@ On refusal, `error.code` is the factory error code, `reason` identifies the cate
 | `INVALID_SYNTAX`       | `ERR_INVALID_SCORE`          | A token is missing, malformed, ambiguous or outside the safe integer range.              |
 | `INVALID_SET_SCORE`    | `ERR_INVALID_SCORE`          | The set failed `validateSetScore`. The validator's message is in `info`.                 |
 | `INVALID_SET_SEQUENCE` | `ERR_INVALID_SCORE`          | The format disallows this many sets, a set after the decision or this aggregate decider. |
+
+---
+
+## Reads of Data You Hold
+
+These domain tools read only the params they are passed and leave them unchanged. Each is also an engine method, where
+the engine supplies the loaded tournament record.
+
+### tools.matchUps.getMatchUpContextIds
+
+The `drawId`, `eventId`, `structureId` and `tournamentId` of the matchUp with `matchUpId`, found in in-context
+`matchUps` you hold. See [getMatchUpContextIds](/docs/implementation/records/getMatchUpContextIds).
+
+```js
+import { tools } from 'competition-factory';
+
+const { drawId, eventId, structureId, tournamentId } = tools.matchUps.getMatchUpContextIds({ matchUps, matchUpId });
+```
+
+### tools.matchUps.getMatchUpsToSchedule
+
+The matchUps of `orderedMatchUpIds`, in that order, that are still to be scheduled: complete matchUps, matchUps with a
+BYE side and matchUps already timed are left out. With `matchUpNotBeforeTimes`, `matchUpMap` groups them by tournament
+and draw. See [getMatchUpsToSchedule](/docs/implementation/scheduling/getMatchUpsToSchedule).
+
+```js
+const { matchUpsToSchedule, matchUpMap } = tools.matchUps.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
+```
+
+### tools.entries.getEffectiveRegistrationProfile
+
+The registration facts that apply to an event: the event's `registrationProfile` merged over the tournament's, field by
+field. See [getEffectiveRegistrationProfile](/docs/implementation/records/getEffectiveRegistrationProfile).
+
+```js
+const { entriesClose, entryUrl } = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });
+```
+
+### tools.entries.getEventEntryFees
+
+The entry fees that apply to an event, most specific selector first. See
+[getEventEntryFees](/docs/implementation/records/getEventEntryFees).
+
+```js
+const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
+```
+
+### tools.standings.validateTallyPolicy
+
+Checks a round robin tally policy against the rules that `attachPolicies` and `validateSeason` apply when a policy is
+saved, so you can check one before saving it. Returns `{ valid: true }`, or `INVALID_VALUES` with every failing rule
+in `context.errors`. See [Validation](/docs/policies/roundRobinTallyPolicy#validation).
+
+```js
+import { tools } from 'competition-factory';
+
+const { valid, error, context } = tools.standings.validateTallyPolicy({ tallyPolicy });
+```
 
 ---
 
@@ -1013,9 +1130,8 @@ What part of a record an executionQueue reads and may write: the union of its me
 ```js
 const footprint = tools.getMutationFootprint({
   methods: [{ method: 'setMatchUpStatus', params: { drawId, matchUpId, outcome } }],
-  outcomePipeline: 'v2', // optional, deprecated; which outcome pipeline will run
 });
-// { tournament: false, shards: ['shell', 'draw'], drawIds: [drawId], eventIds: [], wholeRecordMethods: [] }
+// { tournament: false, shards: ['shell', 'draw', 'drawParticipants'], drawIds: [drawId], eventIds: [], wholeRecordMethods: [] }
 ```
 
 The shards are:
@@ -1035,11 +1151,10 @@ names the methods responsible. A footprint depends on params as well as the meth
 `removeDrawPositionAssignment` widens it to the event's draws and every participant, and `proConflictDetection` on a
 schedule change widens it to the whole record.
 
-Score entry includes `participants` unless `outcomePipeline: 'v2'` is passed: the v1 pipeline resolves a TEAM
-collection line's sides against the tournament's participants. With `'v2'` it includes `drawParticipants` instead:
-v2 asks whether a line's own sides hold a participant before it gives the line a winner. Without the option the
-answer is the wider v1 footprint, a superset of what the default (v2) needs; pass `engine.getOutcomePipeline()` to
-load only what the running pipeline reads. The option is deprecated in 7.x and removed in 8.0.0.
+Score entry includes `drawParticipants`: before it gives a TEAM collection line a winner, the outcome pipeline asks
+whether the line's own sides hold a participant. The `outcomePipeline` option of 7.x is removed in 8.0.0: given a
+value, the call returns `METHOD_REMOVED` naming it. In 7.x a call without it answered with the wider v1 footprint
+(`participants`).
 
 `bulkMatchUpStatusUpdate` is score entry in every draw its outcomes name, however many draws and events that spans.
 An outcome without a `drawId` needs the whole record, and so do outcomes from more than one tournament, unless the
@@ -1051,7 +1166,7 @@ With several tournaments loaded, pass `tournamentId` to get that tournament's pa
 const footprints = Object.fromEntries(
   tournamentIds.map((tournamentId) => [
     tournamentId,
-    tools.getMutationFootprint({ methods, tournamentId, activeTournamentId, outcomePipeline }),
+    tools.getMutationFootprint({ methods, tournamentId, activeTournamentId }),
   ]),
 );
 ```
@@ -1130,7 +1245,7 @@ The following functions are available through **governors**, not the tools modul
 ### From queryGovernor
 
 ```js
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 
 // Find extension by name
 const { extension } = queryGovernor.findExtension({ element, name });
@@ -1142,7 +1257,7 @@ const { timeItem } = queryGovernor.getTimeItem({ element, itemType });
 ### From matchUpGovernor
 
 ```js
-import { matchUpGovernor } from 'tods-competition-factory';
+import { matchUpGovernor } from 'competition-factory';
 
 // Calculate win criteria for tieFormats
 const { valueGoal } = matchUpGovernor.calculateWinCriteria({
@@ -1153,7 +1268,7 @@ const { valueGoal } = matchUpGovernor.calculateWinCriteria({
 ### From scoreGovernor
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 
 // Check if score has value
 const hasValue = scoreGovernor.checkScoreHasValue({ matchUp });

@@ -2,7 +2,6 @@ import { getRotatingPartnerRoundPreview } from '@Generators/drawDefinitions/draw
 import { generateRotatingPartnerRound } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/generateRotatingPartnerRound';
 import { setSubscriptions, deleteNotices, getPayloads, setDeepCopy } from '@Global/state/globalState';
 import { removeCompetitionProfile } from '@Mutate/drawDefinitions/competitionProfile';
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import schema from '@Global/schema/tournament.schema.json';
 import tournamentEngine from '@Engines/syncEngine';
@@ -76,33 +75,31 @@ afterEach(() => {
   setDeepCopy(true, {});
 });
 
-writeModeMatrix(() => {
-  it('previews without mutation and atomically applies a replayable full Americano rotation', () => {
-    const context = setup();
-    const before = structuredClone(context.tournamentRecord);
-    const first = request(context);
-    expect(context.tournamentRecord).toEqual(before);
-    const applied = generateRotatingPartnerRound(first);
-    expect(applied.error).toBeUndefined();
-    expect(applied.matchUps).toHaveLength(2);
-    const snapshot = structuredClone(context.tournamentRecord);
-    expect(generateRotatingPartnerRound(first)).toMatchObject({ success: true, existingRound: true });
-    expect(context.tournamentRecord).toEqual(snapshot);
-    applied.roundRecord!.pairings[0][0].push('external');
-    expect(context.drawDefinition.competitionRounds![0].pairings[0][0]).not.toContain('external');
-    for (let roundNumber = 2; roundNumber <= 7; roundNumber++) {
-      context.roundNumber = roundNumber;
-      expect(generateRotatingPartnerRound(request(context)).error).toBeUndefined();
-    }
-    expect(context.drawDefinition.competitionRounds).toHaveLength(7);
-    expect(matchUpsOf(context.drawDefinition.structures![0])).toHaveLength(14);
-    const pairs = context.tournamentRecord.participants!.filter((participant) => participant.participantType === PAIR);
-    expect(pairs).toHaveLength(28);
-    expect(new Set(pairs.map((pair) => pair.individualParticipantIds!.toSorted().join('|'))).size).toBe(28);
-    context.roundNumber = 8;
-    expect(getRotatingPartnerRoundPreview(context).error).toBe(INVALID_VALUES);
-    expect(context.event.entries!.every((entry) => entry.entryStatus === UNGROUPED)).toBe(true);
-  });
+it('previews without mutation and atomically applies a replayable full Americano rotation', () => {
+  const context = setup();
+  const before = structuredClone(context.tournamentRecord);
+  const first = request(context);
+  expect(context.tournamentRecord).toEqual(before);
+  const applied = generateRotatingPartnerRound(first);
+  expect(applied.error).toBeUndefined();
+  expect(applied.matchUps).toHaveLength(2);
+  const snapshot = structuredClone(context.tournamentRecord);
+  expect(generateRotatingPartnerRound(first)).toMatchObject({ success: true, existingRound: true });
+  expect(context.tournamentRecord).toEqual(snapshot);
+  applied.roundRecord!.pairings[0][0].push('external');
+  expect(context.drawDefinition.competitionRounds![0].pairings[0][0]).not.toContain('external');
+  for (let roundNumber = 2; roundNumber <= 7; roundNumber++) {
+    context.roundNumber = roundNumber;
+    expect(generateRotatingPartnerRound(request(context)).error).toBeUndefined();
+  }
+  expect(context.drawDefinition.competitionRounds).toHaveLength(7);
+  expect(matchUpsOf(context.drawDefinition.structures![0])).toHaveLength(14);
+  const pairs = context.tournamentRecord.participants!.filter((participant) => participant.participantType === PAIR);
+  expect(pairs).toHaveLength(28);
+  expect(new Set(pairs.map((pair) => pair.individualParticipantIds!.toSorted().join('|'))).size).toBe(28);
+  context.roundNumber = 8;
+  expect(getRotatingPartnerRoundPreview(context).error).toBe(INVALID_VALUES);
+  expect(context.event.entries!.every((entry) => entry.entryStatus === UNGROUPED)).toBe(true);
 });
 
 it('reuses existing PAIR membership and publishes notices only after success', () => {
@@ -326,7 +323,7 @@ it.each(['matchUp', 'structure', 'draw', 'event'] as const)('locks applied round
   const after = tournamentEngine.getTournament().tournamentRecord;
   expect(after.events).toEqual(before.events);
   expect(after.participants).toEqual(before.participants);
-  context.drawDefinition.structures![0].matchUps![0].matchUpFormat = 'SET3-S:6/TB7';
+  matchUpsOf(context.drawDefinition.structures![0])![0].matchUpFormat = 'SET3-S:6/TB7';
   expect(getRotatingPartnerRoundPreview({ ...context, roundNumber: 2 }).error).toBeTruthy();
 });
 
@@ -336,7 +333,7 @@ it('irrelevant scheduling and unrelated pairs do not invalidate approved pairing
   context.roundNumber = 2;
   const approved = request(context);
   first.matchUps![0].timeItems = [{ itemType: 'SCHEDULE.DATE', itemValue: '2026-10-12' }];
-  context.drawDefinition.structures![0].matchUps![0].timeItems = first.matchUps![0].timeItems;
+  matchUpsOf(context.drawDefinition.structures![0])![0].timeItems = first.matchUps![0].timeItems;
   context.tournamentRecord.participants!.push({
     participantId: 'other-pair',
     participantType: PAIR,

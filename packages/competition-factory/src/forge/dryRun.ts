@@ -1,5 +1,6 @@
 import { validateDirectives } from '@Assemblies/engines/parts/directives';
 import { getQueueMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { readPreviewClocks } from '@Tools/clock';
 import type { JsonPatch } from '@Tools/jsonPatch';
 import { withPreviewState } from './previewState';
@@ -8,7 +9,8 @@ import { runPreview } from './previewRunner';
 
 // types
 import type { AsyncFactoryEngine } from '@Assemblies/engines/types/asyncEngineTypes';
-import { Directives, FactoryEngine } from '@Types/factoryTypes';
+import { FactoryEngine } from '@Types/factoryTypes';
+import type { Directives, QueueDirectives } from '@Assemblies/engines/types/engineTypes';
 
 export type EmittedNotice = {
   topic: string;
@@ -18,13 +20,13 @@ export type EmittedNotice = {
 export type DryRunResult = {
   wouldSucceed: boolean;
   /** Per-method results (same shape `executionQueue` returns). */
-  results: any[];
+  results: unknown[];
   /** RFC 6902 patch from pre-state to would-be post-state. */
   patch: JsonPatch;
   /** Topics + payloads the real call would have emitted to subscribers. */
   willEmitNotices: EmittedNotice[];
   /** Set when the queue was refused, or a directive's method dispatch returned `{ error }`. */
-  error?: any;
+  error?: ErrorType;
   /** Compatibility flag. Preview writes belong to its private context. */
   rolledBack: true;
 };
@@ -39,11 +41,17 @@ export function registerAsyncPreviewEngine(engine: FactoryEngine): void {
   asyncPreviewEngines.add(engine);
 }
 
-export function dryRun(engine: AsyncFactoryEngine, directives: Directives): DryRunResult | Promise<DryRunResult>;
+export function dryRun<Custom extends string = never>(
+  engine: AsyncFactoryEngine,
+  directives: QueueDirectives<Custom>,
+): DryRunResult | Promise<DryRunResult>;
 // eslint-disable-next-line no-redeclare -- a synchronous engine always returns the result immediately
-export function dryRun(engine: FactoryEngine, directives: Directives): DryRunResult;
+export function dryRun<Custom extends string = never>(
+  engine: FactoryEngine,
+  directives: QueueDirectives<Custom>,
+): DryRunResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function dryRun(engine: FactoryEngine | AsyncFactoryEngine, directives: Directives) {
+export function dryRun(engine: FactoryEngine | AsyncFactoryEngine, directives: Directives<string>) {
   const awaitMethods = asyncPreviewEngines.has(engine);
   const clocks = readPreviewClocks();
   if ('error' in clocks) return refused({ ...clocks.error, message: clocks.message });
@@ -53,7 +61,8 @@ export function dryRun(engine: FactoryEngine | AsyncFactoryEngine, directives: D
   const invalid = validateDirectives(directives, methods);
   if (invalid) {
     const message = invalid.message ?? `method '${invalid.methodName}' not found`;
-    return refused({ ...invalid.error, message });
+    // every refusal validateDirectives returns carries an error
+    return refused({ ...(invalid.error as ErrorType), message });
   }
 
   const plan = resolvePreviewDirectives(engine, directives, methods);

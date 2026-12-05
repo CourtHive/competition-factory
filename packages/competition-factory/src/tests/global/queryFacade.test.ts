@@ -4,6 +4,9 @@ import { buildQueryFacade, queryRegistry } from '@Forge/index';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
+// constants
+import { METHOD_REMOVED } from '@Constants/errorConditionConstants';
+
 function seedTournament() {
   const result = mocksEngine.generateTournamentRecord({
     setState: true,
@@ -96,6 +99,46 @@ describe('engine.q — unwrap query facade', () => {
     const stubFacade = buildQueryFacade(stubEngine);
     expect(stubFacade.events()).toEqual([]);
     expect(stubFacade.event({ eventId: 'x' })).toBeUndefined();
+  });
+
+  it('q.tournamentTimeItem({ itemType }) returns the latest tournament time item, undefined when none', () => {
+    const { eventId } = seedTournament();
+    expect(tournamentEngine.q.tournamentTimeItem({ itemType: 'TMX' })).toBeUndefined();
+
+    let result: any = tournamentEngine.addTournamentTimeItem({
+      timeItem: { itemType: 'TMX', itemValue: { offline: { email: 'td@example.com' } } },
+    });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.addEventTimeItem({ eventId, timeItem: { itemType: 'TMX', itemValue: { event: true } } });
+    expect(result.success).toEqual(true);
+
+    let timeItem: any = tournamentEngine.q.tournamentTimeItem({ itemType: 'TMX' });
+    expect(timeItem?.itemValue).toEqual({ offline: { email: 'td@example.com' } });
+    // the tournament's own item, even where the call names an event
+    timeItem = tournamentEngine.q.tournamentTimeItem({ itemType: 'TMX', eventId });
+    expect(timeItem?.itemValue).toEqual({ offline: { email: 'td@example.com' } });
+
+    result = tournamentEngine.addTournamentTimeItem({
+      removePriorValues: true,
+      timeItem: { itemType: 'TMX', itemValue: {} },
+    });
+    expect(result.success).toEqual(true);
+    expect(tournamentEngine.q.tournamentTimeItem({ itemType: 'TMX' })?.itemValue).toEqual({});
+    expect(tournamentEngine.q.tournamentTimeItem({ itemType: 'NONE' })).toBeUndefined();
+  });
+
+  it('every queryRegistry entry calls a method the engine still has (invariant)', () => {
+    // A facade whose method was removed from the engine returns its fallback for every call, silently.
+    seedTournament();
+    const engine: any = tournamentEngine;
+    const removed = Object.entries(queryRegistry)
+      .filter(([, { method }]) => {
+        if (typeof engine[method] !== 'function') return true;
+        const result = engine[method]({});
+        return result?.error?.code === METHOD_REMOVED.code;
+      })
+      .map(([name, { method }]) => `${name} -> ${method}`);
+    expect(removed).toEqual([]);
   });
 
   it('every QueryFacade method has a queryRegistry entry (invariant)', () => {

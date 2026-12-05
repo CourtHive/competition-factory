@@ -6,6 +6,9 @@ import { addTimeItem } from './addTimeItem';
 // constants
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { PUBLISH_PARTICIPANTS } from '@Constants/topicConstants';
+import type { TournamentPublishState } from '@Types/viewTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isValidEmbargoDate } from '@Tools/dateTime';
 import {
@@ -14,25 +17,46 @@ import {
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
 
-export function publishParticipants(params) {
+type PublishParticipantsArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+  /** an ISO instant before which the participants are withheld */
+  embargo?: string;
+  /** the caller's own display settings, stored as given */
+  columns?: unknown;
+  language?: string;
+};
+
+export function publishParticipants(params: PublishParticipantsArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = publish({ tournamentRecord, ...params });
+    const result = publish({ ...params, tournamentRecord });
     if (result.error) return result;
   }
 
   return { ...SUCCESS };
 }
 
-function publish({ removePriorValues, tournamentRecord, status = PUBLIC, embargo, columns, language }) {
+function publish({
+  removePriorValues,
+  tournamentRecord,
+  status = PUBLIC,
+  embargo,
+  columns,
+  language,
+}: Omit<PublishParticipantsArgs, 'tournamentRecords'>) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const itemType = `${PUBLISH}.${STATUS}`;
   const { timeItem } = getTimeItem({ element: tournamentRecord, itemType });
-  const itemValue = timeItem?.itemValue || { [status]: {} };
+  const itemValue = (timeItem?.itemValue as Record<string, TournamentPublishState>) || { [status]: {} };
   const participants: any = { published: true };
   if (embargo && !isValidEmbargoDate(embargo)) return { error: INVALID_EMBARGO };
   if (embargo) participants.embargo = embargo;

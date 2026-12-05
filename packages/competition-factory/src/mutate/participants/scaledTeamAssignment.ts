@@ -24,6 +24,7 @@ import {
   PARTICIPANT_NOT_FOUND,
   TEAM_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+import type { ScaleAttributes } from '@Types/factoryTypes';
 
 /*
 scaledParticipants are equivalent to scaledEntries
@@ -44,9 +45,10 @@ type ScaledTeamAssignmentArgs = {
   reverseAssignmentOrder?: boolean;
   teamParticipantIds?: string[];
   tournamentRecord: Tournament;
-  scaledParticipants?: any[];
+  scaledParticipants?: { participantId: string; scaleValue?: number }[];
   initialTeamIndex?: number;
-  scaleAttributes?: any;
+  /** `sortOrder` set: highest scale value first */
+  scaleAttributes?: ScaleAttributes & { sortOrder?: string };
   teamNameBase?: string;
   teamsCount?: number;
   eventId?: string;
@@ -90,8 +92,14 @@ function resolveTeamParticipantIds({ eventId, event, teamParticipantIds }) {
   return { teamParticipantIds };
 }
 
-function collectRelevantTeams({ tournamentRecord, orderedTeamParticipantIds }) {
-  const relevantTeams: any[] = [];
+function collectRelevantTeams({
+  tournamentRecord,
+  orderedTeamParticipantIds,
+}: {
+  tournamentRecord: Tournament;
+  orderedTeamParticipantIds: string[];
+}) {
+  const relevantTeams: Participant[] = [];
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!orderedTeamParticipantIds.includes(participantId)) continue;
@@ -123,14 +131,24 @@ function ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentR
   }
 }
 
-function buildScaledParticipants({ tournamentRecord, participantIdsToAssign, scaleAttributes, scaledParticipants }) {
+function buildScaledParticipants({
+  tournamentRecord,
+  participantIdsToAssign,
+  scaleAttributes,
+  scaledParticipants,
+}: {
+  tournamentRecord: Tournament;
+  participantIdsToAssign: string[];
+  scaleAttributes?: ScaledTeamAssignmentArgs['scaleAttributes'];
+  scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']>;
+}) {
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!participantIdsToAssign.includes(participantId)) continue;
     if (participantType !== INDIVIDUAL) return { error: INVALID_PARTICIPANT_TYPE, participant };
 
     const scaleItem = participantScaleItem({
-      scaleAttributes,
+      scaleAttributes: scaleAttributes as ScaleAttributes, // required when no scaledParticipants are given
       participant,
     })?.scaleItem;
 
@@ -264,7 +282,9 @@ export function scaledTeamAssignment({
       relevantTeam.individualParticipantIds = [];
     }
   } else {
-    const preAssignedParticipantIds = new Set(relevantTeams.flat());
+    const preAssignedParticipantIds = new Set<string>(
+      relevantTeams.flatMap((relevantTeam) => relevantTeam.individualParticipantIds ?? []),
+    );
 
     if (individualParticipantIds?.length) {
       participantIdsToAssign = participantIdsToAssign.filter(

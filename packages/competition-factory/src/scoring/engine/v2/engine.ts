@@ -78,7 +78,7 @@ const SPELLINGS: [string, string][] = [
   ['server', 'serverSideNumber'],
 ];
 
-/** a JSON round trip: what crosses the boundary is never the engine's own object (S9) */
+/** a JSON round trip: what crosses the boundary is never the engine's own object */
 // eslint-disable-next-line no-restricted-syntax
 const copy = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
@@ -579,19 +579,6 @@ export class ScoringEngine {
     this.patchPoint(pointIndex, metadata);
   }
 
-  /** @deprecated an annotation on the set only, discarded by the next rebuild (§ 2.9); removed in 8.0.0 */
-  markHardBoundary(options: { setIndex: number; gameIndex: number }): void {
-    const sets = this.record.score.sets.map((set, index) =>
-      index === options.setIndex
-        ? {
-            ...set,
-            hardBoundaries: [...new Set([...(set.hardBoundaries ?? []), options.gameIndex])].sort((a, b) => a - b),
-          }
-        : set,
-    );
-    this.record = { ...this.record, score: { ...this.record.score, sets } };
-  }
-
   reset(): void {
     const { matchUpId, matchUpType } = this.record;
     this.record = createMatchUpWithClock({ matchUpFormat: this.matchUpFormat, matchUpId, matchUpType }, this.#clock);
@@ -710,7 +697,11 @@ export class ScoringEngine {
 
   getStatistics(options?: StatisticsOptions): MatchStatistics {
     const points = this.record.history?.points ?? [];
-    return calculateMatchStatistics(this.record, points as Parameters<typeof calculateMatchStatistics>[1], options);
+    return calculateMatchStatistics(
+      this.record,
+      points as unknown as Parameters<typeof calculateMatchStatistics>[1],
+      options,
+    );
   }
 
   getStatObjects(options?: StatisticsOptions): StatObject[] {
@@ -760,7 +751,8 @@ export class ScoringEngine {
   }
 
   isNoAd(): boolean {
-    const setFormat = this.structure()?.setFormat;
+    const format = this.structure();
+    const setFormat = format?.numberedSetFormats ? this.getSetInPlayFormat() : format?.setFormat;
     return !!(setFormat?.NoAD || setFormat?.gameFormat?.NoAD);
   }
 
@@ -770,7 +762,8 @@ export class ScoringEngine {
   }
 
   getTiebreakAt(): number | null {
-    const setFormat = this.structure()?.setFormat;
+    const format = this.structure();
+    const setFormat = format?.numberedSetFormats ? this.getSetInPlayFormat() : format?.setFormat;
     if (!setFormat || setFormat.tiebreakSet) return null;
     if (!setFormat.tiebreakFormat) return null;
     const at = setFormat.tiebreakAt;

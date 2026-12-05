@@ -2,14 +2,13 @@
 title: State Inspection (engine.inspect)
 ---
 
-`engine.inspect()` returns a single, typed snapshot of "what's loaded right now": factory version, write-mode flags, tournament IDs in state, lightweight counts of the major collections, active subscription topics, and the current `devContext`. It's intended for `console.log(engine.inspect())` during debugging, paste-into-bug-report scenarios, and devtools panels.
+`engine.inspect()` returns a single, typed snapshot of "what's loaded right now": factory version, audit flags, tournament IDs in state, lightweight counts of the major collections, active subscription topics, and the current `devContext`. It's intended for `console.log(engine.inspect())` during debugging, paste-into-bug-report scenarios, and devtools panels.
 
 ```ts
 const snap = tournamentEngine.inspect();
 console.log(snap);
 // {
 //   version: '5.0.0-alpha.0',
-//   schemaWriteMode: 'NATIVE',
 //   saveDrawDeletions: false,
 //   auditAuthorityServer: false,
 //   loaded: {
@@ -30,7 +29,6 @@ console.log(snap);
 ```ts
 interface EngineInspection {
   version: string;
-  schemaWriteMode: string;
   saveDrawDeletions: boolean;
   auditAuthorityServer: boolean;
   loaded: {
@@ -80,8 +78,8 @@ It's also side-effect-free — no notices fired, no global state mutated, no cac
 `inspect` is exposed on `FactoryEngineTyped` and via the standard engine surface. Consumers opting into the typed engine get full IDE support on the return type:
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
-import type { EngineInspection } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import type { EngineInspection } from 'competition-factory';
 
 function snapshotForBugReport(): EngineInspection {
   return tournamentEngine.inspect();

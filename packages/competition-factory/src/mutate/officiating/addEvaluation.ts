@@ -3,11 +3,13 @@ import { UUID } from '@Tools/UUID';
 
 // constants
 import { MISSING_OFFICIAL_RECORD, EVAL_DRAFT } from '@Constants/officiatingConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
 import type { OfficialRecord, OfficialEvaluation, EvaluationScore } from '@Types/officiatingTypes';
+import type { DocumentReference } from '@Types/sanctioningTypes';
+import type { Extension } from '@Types/tournamentTypes';
 
 type AddEvaluationArgs = {
   officialRecord: OfficialRecord;
@@ -22,8 +24,8 @@ type AddEvaluationArgs = {
   policyName?: string;
   scores?: EvaluationScore[];
   comments?: string;
-  documentReference?: any;
-  extensions?: any[];
+  documentReference?: DocumentReference;
+  extensions?: Extension[];
 };
 
 export function addEvaluation({
@@ -42,7 +44,7 @@ export function addEvaluation({
   documentReference,
   extensions,
 }: AddEvaluationArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   evaluation?: OfficialEvaluation;
   evaluationId?: string;

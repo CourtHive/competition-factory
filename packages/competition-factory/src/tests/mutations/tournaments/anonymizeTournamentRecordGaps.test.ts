@@ -1,4 +1,6 @@
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
+import { defined } from '@Tests/helpers/defined';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import * as mocksGovernor from '@Assemblies/governors/mocksGovernor';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -14,8 +16,9 @@ import { INDIVIDUAL, PAIR, TEAM as TEAM_PARTICIPANT } from '@Constants/participa
 import { LINKED_TOURNAMENTS, MUTATION_LOCKS } from '@Constants/extensionConstants';
 import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
-import { COLLEGE_DEFAULT } from '@Constants/tieFormatConstants';
 import { ASSIGN_COURT } from '@Constants/timeItemConstants';
+
+const { COLLEGE_DEFAULT } = tieFormatConstants;
 
 /**
  * anonymizeTournamentRecord, end to end through mocksEngine, on a record that has everything a real one has:
@@ -142,7 +145,7 @@ function buildRichRecord() {
       {
         eventType: TEAM,
         eventName: 'Real Teams',
-        tieFormatName: COLLEGE_DEFAULT,
+        tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
         completeAllMatchUps: true,
         drawProfiles: [{ drawSize: 4 }],
       },
@@ -169,15 +172,15 @@ function buildRichRecord() {
 
   // auto-scheduling times matchUps at a venue; put the unplayed doubles on courts too, through the engine (a
   // completed matchUp's schedule is not edited)
-  const venue = tournamentRecord.venues[0];
+  const venue = defined(tournamentRecord.venues, 'venues')[0];
   const scheduled = tournamentEngine
     .allTournamentMatchUps({ inContext: true })
     .matchUps.filter((m) => m.schedule?.scheduledTime && !m.winningSide);
-  scheduled.slice(0, venue.courts.length).forEach((matchUp, i) => {
+  scheduled.slice(0, defined(venue.courts, 'courts').length).forEach((matchUp, i) => {
     let result: any = tournamentEngine.addMatchUpScheduleItems({
       schedule: {
         scheduledDate: matchUp.schedule.scheduledDate,
-        courtId: venue.courts[i].courtId,
+        courtId: defined(venue.courts, 'courts')[i].courtId,
         venueId: venue.venueId,
       },
       matchUpId: matchUp.matchUpId,

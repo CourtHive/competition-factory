@@ -1,4 +1,3 @@
-import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { scheduledMatchUpTime } from '@Query/matchUp/scheduledMatchUpTime';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -8,6 +7,7 @@ import { extractDate, extractTime } from '@Tools/dateTime';
 // constants and types
 import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import { BYE, COMPLETED, DEFAULTED, RETIRED } from '@Constants/matchUpStatusConstants';
+import type { MatchUpDependencies as DependencyGraph } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 /**
@@ -64,7 +64,8 @@ export function placementAfterWrite(stored: Placement, schedule: Placement): Pla
   };
 }
 
-export type MatchUpDependencies = ReturnType<typeof getMatchUpDependencies>['matchUpDependencies'];
+/** the dependency graph the played-order checks read: a caller's, or getMatchUpDependencies' (every list present) */
+export type MatchUpDependencies = DependencyGraph;
 
 /** what the played order reads of a STORED matchUp: where it is placed, whether it was played, and how it is named */
 export type StoredPlayedOrderFacts = Placement & {

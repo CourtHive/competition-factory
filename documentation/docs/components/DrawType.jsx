@@ -1,4 +1,4 @@
-import { tournamentEngine, mocksEngine, tools, factoryConstants } from 'tods-competition-factory';
+import { tournamentEngine, mocksEngine, tools, factoryConstants } from 'competition-factory';
 import React, { useEffect, useState } from 'react';
 
 const { AD_HOC } = factoryConstants.drawDefinitionConstants;

@@ -1,12 +1,12 @@
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { describe, expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
 import { INVALID_VALUES, MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { NATIVE } from '@Constants/schemaWriteModeConstants';
 
 const ISO_A = '2026-05-27T13:58:42.000Z';
 const ISO_B = '2026-05-27T14:05:00.000Z';
@@ -27,7 +27,15 @@ function seedTournament() {
   });
   const drawId = result.drawIds[0];
   const eventId = result.eventIds[0];
-  const matchUpId = result.tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps[0].matchUpId;
+  const matchUpId = defined(
+    matchUpsOf(
+      defined(
+        defined(defined(result.tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'matchUps',
+  )[0].matchUpId;
   return { drawId, eventId, matchUpId };
 }
 
@@ -74,11 +82,6 @@ describe('setMatchUpCalledAt — matchUp.schedule.calledAt mutation', () => {
   });
 
   it('preserves coexisting schedule attributes (scheduledTime) when set', () => {
-    // Pin NATIVE so addMatchUpScheduledTime writes the first-class attribute
-    // (the vitest setupFile defaults to LEGACY, which would route it to a
-    // timeItem instead). The point of this test is to verify schedule-object
-    // isolation, which only makes sense when both writes are first-class.
-    setSchemaWriteMode(NATIVE);
     const { drawId, matchUpId } = seedTournament();
 
     tournamentEngine.addMatchUpScheduledTime({ drawId, matchUpId, scheduledTime: '14:00' });

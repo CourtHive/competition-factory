@@ -4,17 +4,17 @@ title: Officiating Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`queryOfficialRecord`](/docs/implementation/records/queryOfficialRecord). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) for each route’s status and replacement. The individual references cover [`queryOfficialRecord`](/docs/implementation/records/queryOfficialRecord).
 
 :::
 
 ```js
-import { officiatingGovernor } from 'tods-competition-factory';
+import { officiatingGovernor } from 'competition-factory';
 ```
 
-:::info Also on tools
+:::info Standalone tools
 
-These officiatingGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.officiating.queryOfficialRecord`, `tools.officiating.validateOfficiatingStatusTransition`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+Use `tools.officiating.queryOfficialRecord` and `tools.officiating.validateOfficiatingStatusTransition` with their original parameters. Factory 8.0 retires the governor aliases. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -219,7 +219,7 @@ Attaches an evaluation template (sections, criteria, scoring method) to the offi
 
 ### queryOfficialRecord
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`queryOfficialRecord`](/docs/implementation/records/queryOfficialRecord). Package-export status is a separate decision.
+**Removed in 8.0.0.** Call `tools.officiating.queryOfficialRecord` with the same arguments. See the [`queryOfficialRecord` reference](/docs/implementation/records/queryOfficialRecord).
 
 ### getOfficialCertifications
 
@@ -361,7 +361,8 @@ warns on `ORGANISATION`, and leaves `NATIONALITY` **disabled**. Shared nationali
 international events at World Tennis (formerly the ITF) level and meaningless at national ones, where every official necessarily shares
 the players' nationality — enabling it by default would make the check noise at most events.
 
-`POLICY_OFFICIATING_CONFLICT_OF_INTEREST_ITF` enables all four rules at `BLOCK`.
+`TEMPLATE_OFFICIATING_CONFLICT_OF_INTEREST_ITF`, published by the catalogue package (`@courthive/competition-catalogue`), enables all
+four rules at `BLOCK`.
 
 ---
 

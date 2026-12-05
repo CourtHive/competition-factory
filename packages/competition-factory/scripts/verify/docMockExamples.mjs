@@ -13,11 +13,21 @@
 
 import { REPO_ROOT } from '../lib/repoRoot.mjs';
 import { createRequire } from 'node:module';
-import { expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { expect } from 'vitest';
 import path from 'node:path';
 import fs from 'node:fs';
+import {
+  CATALOGUE,
+  PACKAGE,
+  fencesOf,
+  implicitScope,
+  rewriteImports,
+  runFence,
+  testHarness,
+  transpile,
+  walkDocs,
+} from '../lib/docFences.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DOCS = path.join(REPO_ROOT, 'documentation', 'docs');
@@ -27,115 +37,18 @@ const VERBOSE = process.argv.includes('--verbose');
 
 const require = createRequire(import.meta.url);
 const factory = require(path.join(ROOT, 'dist/tods-competition-factory.development.cjs.js'));
+// the catalogue package's build (verify:catalogue builds it): its named formats and organisation policies
+const catalogue = require(path.join(ROOT, '../competition-catalogue/dist/index.cjs'));
 
-const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor;
-const FENCE = /^```(?:js|javascript|ts|typescript|jsx|tsx)\b/;
-const IGNORE = /doc-mock-examples:ignore/;
+const IGNORE = 'doc-mock-examples:ignore';
 const SELECT = /(?:mocksEngine|mocksGovernor)\s*\.\s*generateTournamentRecord\s*\(/;
 
-function* walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(full);
-    else if (/\.mdx?$/.test(entry.name)) yield full;
-  }
-}
+const mockFencesOf = (file) =>
+  fencesOf(file, { language: /^(js|javascript|ts|typescript|jsx|tsx)$/, markers: [IGNORE] })
+    .map((fence) => ({ ...fence, ignored: fence.marked[IGNORE] !== undefined }))
+    .filter((fence) => SELECT.test(fence.code));
 
-function fencesOf(file) {
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  const fences = [];
-  let open = null;
-  lines.forEach((line, index) => {
-    if (open) {
-      if (/^```\s*$/.test(line)) {
-        fences.push(open);
-        open = null;
-      } else open.lines.push(line);
-      return;
-    }
-    if (FENCE.test(line)) {
-      const ignored = IGNORE.test(lines.slice(Math.max(0, index - 2), index).join('\n'));
-      open = { line: index + 1, ignored, lines: [] };
-    }
-  });
-  return fences.map((fence) => ({ ...fence, code: fence.lines.join('\n') })).filter((fence) => SELECT.test(fence.code));
-}
-
-const PACKAGE = 'tods-competition-factory';
-
-// Names a page uses without importing them, as the docs do for brevity: every constant (ROUND_ROBIN, MALE,
-// COLLEGE_DEFAULT) and every policy fixture. The package's own exports win a collision.
-const constants = Object.fromEntries(
-  Object.keys(factory)
-    .filter((name) => /Constants$/.test(name) && factory[name] && typeof factory[name] === 'object')
-    .flatMap((name) => Object.entries(factory[name])),
-);
-const implicit = { ...constants, ...factory.fixtures?.policies, ...factory };
-
-// A fence may be written as a test: test/it/describe run their callback at once, beforeEach runs before each test, and
-// expect is vitest's own, so a documented assertion that no longer holds fails here too.
-function testHarness(pending) {
-  const before = [];
-  const call = (fn) =>
-    fn &&
-    pending.push(
-      Promise.resolve().then(async () => {
-        for (const hook of before) await hook();
-        await fn();
-      }),
-    );
-  const test = (_name, fn) => call(fn);
-  test.each = (rows) => (_name, fn) => rows.forEach((row) => call(() => fn(...(Array.isArray(row) ? row : [row]))));
-  test.skip = () => undefined;
-  test.todo = () => undefined;
-  const describe = (_name, fn) => fn();
-  describe.each = (rows) => (_name, fn) => rows.forEach((row) => fn(...(Array.isArray(row) ? row : [row])));
-  return {
-    test,
-    it: test,
-    describe,
-    expect,
-    beforeEach: (fn) => before.push(fn),
-    afterEach: () => undefined,
-    beforeAll: (fn) => fn(),
-    afterAll: () => undefined,
-  };
-}
-
-// An import from the package becomes a destructure of it; an import from anywhere else is a reader's dead end
-// (an internal alias such as @Fixtures, a relative path) and fails the fence.
-function rewriteImports(code) {
-  const outside = [];
-  const rewritten = code.replace(
-    /^\s*import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm,
-    (_statement, typeOnly, clause, source) => {
-      if (source === 'vitest') return '';
-      if (source !== PACKAGE) {
-        outside.push(source);
-        return '';
-      }
-      if (typeOnly) return '';
-      const named = clause.match(/\{([\s\S]*)\}/)?.[1];
-      const bindings = (named ?? '')
-        .split(',')
-        .map((part) => part.trim())
-        .filter((part) => part && !part.startsWith('type '))
-        .map((part) => part.replace(/\s+as\s+/, ': '));
-      const whole = clause
-        .replace(/\{[\s\S]*\}/, '')
-        .replace(/,/g, '')
-        .replace(/\*\s+as\s+/, '')
-        .trim();
-      return [
-        whole && `const ${whole} = __package;`,
-        bindings.length && `const { ${bindings.join(', ')} } = __package;`,
-      ]
-        .filter(Boolean)
-        .join(' ');
-    },
-  );
-  return { code: rewritten, outside };
-}
+const implicit = implicitScope(factory, catalogue);
 
 // The fence runs with a mocksEngine whose generateTournamentRecord keeps each result, so an `error` the fence ignores
 // is still seen.
@@ -158,19 +71,20 @@ async function run(code) {
   };
   const pending = [];
   const recording = { mocksEngine, mocksGovernor };
-  const scope = { ...implicit, ...testHarness(pending), ...recording, __package: { ...factory, ...recording } };
-  const js = ts.transpileModule(body.replace(/^\s*export\s+(?=const|let|function|async|class)/gm, ''), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText;
-  const quiet = { log() {}, info() {}, warn() {}, table() {}, dir() {}, error() {} };
-  try {
-    factory.tournamentEngine.reset?.();
-    await new AsyncFunction('scope', 'console', `with (scope) {\n${js}\n}`)(scope, quiet);
-    for (const test of pending) await test;
-  } catch (error) {
-    const kind = error instanceof ReferenceError || error instanceof SyntaxError ? 'needs outside code' : 'throws';
-    return `${kind}: ${String(error?.message ?? error).split('\n')[0]}`;
-  }
+  const pkg = { ...factory, ...recording };
+  const scope = {
+    ...implicit,
+    ...testHarness(pending, expect),
+    ...recording,
+    __import: (specifier) => {
+      if (specifier === PACKAGE) return pkg;
+      if (specifier === CATALOGUE) return catalogue;
+      return require(specifier);
+    },
+  };
+  factory.tournamentEngine.reset?.();
+  const reason = await runFence(transpile(body), scope, pending);
+  if (reason) return reason;
   // A fence that shows a refusal says so (`// result.error -> INVALID_VALUES`): that error must come back, and only it.
   const documented = [...code.matchAll(/\.error\s*->\s*(\w+)/g)].map(([, name]) => name.replace(/^ERR_/, ''));
   const codeOf = (result) => String(result.error.code ?? result.error.message ?? JSON.stringify(result.error));
@@ -186,8 +100,8 @@ async function run(code) {
 const failures = [];
 let checked = 0;
 let ignored = 0;
-for (const file of walk(DOCS)) {
-  for (const fence of fencesOf(file)) {
+for (const file of walkDocs(DOCS)) {
+  for (const fence of mockFencesOf(file)) {
     if (fence.ignored) {
       ignored += 1;
       continue;

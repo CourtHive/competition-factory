@@ -16,8 +16,22 @@ import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
 import { DrawDefinition, PayloadProfileEnum, PayloadProfileUnion, Event, Tournament } from '@Types/tournamentTypes';
-import type { DrawData, DrawStub, EventData, EventDataResult, EventInfo, VenueData } from '@Types/viewTypes';
-import { ParticipantsProfile, PolicyDefinitions, StructureSortConfig } from '@Types/factoryTypes';
+import type {
+  DrawData,
+  DrawStub,
+  EventData,
+  EventDataResult,
+  EventInfo,
+  EventPublishState,
+  VenueData,
+} from '@Types/viewTypes';
+import {
+  ContextProfile,
+  ParticipantFilters,
+  ParticipantsProfile,
+  PolicyDefinitions,
+  StructureSortConfig,
+} from '@Types/factoryTypes';
 import { EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { completedMatchUpStatuses, BYE } from '@Constants/matchUpStatusConstants';
 import { DISPLAY } from '@Constants/extensionConstants';
@@ -25,7 +39,7 @@ import { ANY_OF } from '@Constants/attributeConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-type GetEventDataArgs = {
+export type GetEventDataArgs = {
   participantsProfile?: ParticipantsProfile;
   includePositionAssignments?: boolean;
   policyDefinitions?: PolicyDefinitions;
@@ -37,10 +51,10 @@ type GetEventDataArgs = {
   refreshResults?: boolean;
   pressureRating?: boolean;
   drawsProfile?: PayloadProfileUnion;
-  participantFilters?: any;
+  participantFilters?: ParticipantFilters;
   participantsVersion?: string;
   withParticipantsVersion?: boolean;
-  contextProfile?: any;
+  contextProfile?: ContextProfile;
   eventId?: string;
   status?: string;
   event?: Event;
@@ -76,9 +90,11 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
 
   const tournamentRecord = makeDeepCopy(params.tournamentRecord, false, true);
   const foundEvent = params.event == null ? findEvent({ tournamentRecord, eventId: params.eventId }).event : undefined;
+  /* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- unchanged: a falsy copy reads as undefined */
   const event = params.event
     ? makeDeepCopy(params.event, false, true)
     : (foundEvent && makeDeepCopy(foundEvent, false, true)) || undefined;
+  /* eslint-enable @typescript-eslint/prefer-nullish-coalescing */
 
   if (!event) return { error: EVENT_NOT_FOUND };
 
@@ -86,7 +102,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
   const { tournamentId, endDate } = tournamentRecord;
 
   const publishStatus = getEventPublishStatus({ event, status });
-  const eventPublishState = getPublishState({ event, status }).publishState ?? {};
+  const eventPublishState = (getPublishState({ event, status }).publishState ?? {}) as EventPublishState;
   const eventPublished = !!eventPublishState?.status?.published;
 
   const { participants: tournamentParticipants } = getParticipants({
@@ -232,7 +248,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
     endDate,
     ballType,
     discipline,
-  }) => {
+  }: Event & Pick<EventInfo, 'ballType'>) => {
     return {
       eventId,
       eventName,

@@ -6,7 +6,7 @@ title: resolvePointValue
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from the score governor in 8.0.0**. Its former engine route returns `ERR_METHOD_REMOVED`. Use `tools.scoring.resolvePointValue`.
 
 :::
 
@@ -20,7 +20,7 @@ export function resolvePointValue(point: Partial<Point>, multipliers: PointMulti
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error before writing tournament state or emitting notices.
 
 ## Consumer evidence
 
@@ -28,8 +28,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `scoreGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declaration:** `scoreGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.scoring.resolvePointValue`.
 - **Implementation:** `src/scoring/v1/resolvePointValue.ts` — `resolvePointValue` ([as of `8c2aaca`, at its earlier path](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/scoring/resolvePointValue.ts)). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.scoring.resolvePointValue` (available since 7.33).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.

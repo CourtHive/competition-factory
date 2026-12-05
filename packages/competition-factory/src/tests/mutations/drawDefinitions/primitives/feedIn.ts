@@ -1,8 +1,8 @@
+import { populateDrawTopology } from '@Tests/helpers/populateDrawTopology';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawStructures } from '@Acquire/findStructure';
 
 // constants and types
-import { generateDrawTypeAndModifyDrawDefinition } from '@Assemblies/generators/drawDefinitions/generateDrawTypeAndModifyDrawDefinition';
 import { newDrawDefinition } from '@Assemblies/generators/drawDefinitions/newDrawDefinition';
 import { MAIN, CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DrawDefinition } from '@Types/tournamentTypes';
@@ -17,7 +17,7 @@ export function feedInChampionship(params): ResultType & {
 } {
   const { drawSize, drawType, feedPolicy, drawTypeCoercion } = params;
   const drawDefinition: DrawDefinition = newDrawDefinition();
-  const result = generateDrawTypeAndModifyDrawDefinition({
+  const result = populateDrawTopology({
     drawTypeCoercion,
     drawDefinition,
     feedPolicy,

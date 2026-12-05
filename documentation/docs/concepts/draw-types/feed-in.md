@@ -44,7 +44,7 @@ Feed-in behavior can also be controlled via the [Feed-In Policy](/docs/policies/
 
 ## As a qualifying structure
 
-Since 7.9.0 a `FEED_IN` structure can be a **qualifying** structure of any `drawSize` — a staggered-entry
+A `FEED_IN` structure can be a **qualifying** structure of any `drawSize` — a staggered-entry
 qualifying draw, where later-arriving entrants are fed into later rounds. It produces `qualifyingPositions`
 qualifiers only when that count divides `drawSize` at least twice over, so its final round is never before its
 last fed round: 12 positions give 1, 2, 3, 4 or 6 qualifiers; 13 give only 1; 10 give 1, 2 or 5. Any other

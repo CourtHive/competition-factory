@@ -3,12 +3,15 @@ import type { RotatingPartnerRoundRecord } from './rotatingPartnerRound';
 import type { CompetitionProfile } from './competitionProfile';
 import type { competitionFormat } from './competitionFormat';
 import type { PresenceAttestation } from './presenceTypes';
+import type { CompetitionState } from './competitionPolicyTypes';
 import type {
   SchedulingFormatRecoveryTimes,
   SchedulingFormatAverageTimes,
   SchedulingCategoryTimes,
   PolicyDefinitions,
+  ScaleAttributes,
   FlightProfile,
+  LineUp,
 } from './factoryTypes';
 
 export interface Tournament {
@@ -26,7 +29,6 @@ export interface Tournament {
     timeStamp?: number;
     /** the engine defaults the record relies on for the policy types it does not pin (`defaultsHash`) */
     defaultsHash?: string;
-    [key: string]: any;
   };
   formalName?: string;
   hostCountryCode?: CountryCodeUnion;
@@ -343,7 +345,7 @@ export interface Extension {
   createdAt?: Date | string;
   description?: string;
   name: string;
-  value: any;
+  value: unknown;
 }
 
 export interface TimeItem {
@@ -351,7 +353,7 @@ export interface TimeItem {
   itemDate?: Date | string;
   itemSubTypes?: string[];
   itemType?: string;
-  itemValue?: any;
+  itemValue?: unknown;
 }
 
 // OPEN, sport-agnostic vocabulary (see planning/DISCIPLINE_EXTENSIBILITY.md). The `disciplines`
@@ -386,6 +388,41 @@ export enum CategoryEnum {
 }
 export type CategoryUnion = `${CategoryEnum}`;
 
+/** `DraftState.status`: tiers made, preferences being collected, every tier resolved */
+export type DraftStatusUnion = 'SEEDS_PLACED' | 'COLLECTING_PREFERENCES' | 'COMPLETED';
+
+/** One tier of a draft: its participants, in priority order with the other tiers, and how each was placed */
+export interface DraftTier {
+  participantIds: string[];
+  resolved: boolean;
+  /** written when the tier is applied: each participant's draw position and which preference it matched */
+  resolutions?: { [participantId: string]: { assignedPosition: number; preferenceMatch: number | null } };
+}
+
+/** `drawDefinition.draftState`: a draft draw's tiers, the preferences submitted and, once complete, the report */
+export interface DraftState {
+  status: DraftStatusUnion;
+  structureId: string;
+  /** the most preferences a participant may submit */
+  preferencesCount: number;
+  tierMethod: 'ENTRY_ORDER' | 'RANKING' | 'RATING';
+  scaleAttributes?: ScaleAttributes;
+  ascending: boolean;
+  tiers: DraftTier[];
+  /** each participant's preferred draw positions, in order */
+  preferences: { [participantId: string]: number[] };
+  unassignedDrawPositions: number[];
+  /** ISO timestamp, written when the last tier is resolved */
+  resolvedAt?: string;
+  /** written when the last tier is resolved; `preferenceMatch` is 1 for a first preference, null for none */
+  transparencyReport?: {
+    participantId: string;
+    preferences: number[];
+    assignedPosition: number;
+    preferenceMatch: number | null;
+  }[];
+}
+
 export interface DrawDefinition {
   /** the policies this element attaches (CODES first-class; the `appliedPolicies` extension on older records) */
   appliedPolicies?: PolicyDefinitions;
@@ -413,9 +450,9 @@ export interface DrawDefinition {
   // the factory version and engine clock of the last write to this draw; written only under `stampScope('modified')`
   factory?: { version?: string; timeStamp?: number };
   // CODES first-class: previously stored as `competitionState` extension
-  competitionState?: any;
+  competitionState?: CompetitionState;
   // CODES first-class: previously stored as `draftState` extension
-  draftState?: any;
+  draftState?: DraftState;
   // Per-flight ordering number, sourced from the parent event's flightProfile
   // (`flightProfile.flights[].flightNumber`) when a draw was generated as part
   // of a multi-flight event. Optional because legacy + single-flight draws
@@ -423,8 +460,8 @@ export interface DrawDefinition {
   // ordering.
   flightNumber?: number;
   isMock?: boolean;
-  // CODES first-class: previously stored as `lineUps` extension
-  lineUps?: any;
+  // CODES first-class: previously stored as `lineUps` extension; each TEAM participant's lineUp, by its participantId
+  lineUps?: { [teamParticipantId: string]: LineUp };
   links?: DrawLink[];
   matchUpFormat?: string;
   matchUps?: MatchUp[];
@@ -508,7 +545,7 @@ export interface DrawLinkBase {
 /** A link that moves the winners or losers of one round of an ELIMINATION source structure, match by match. */
 export interface RoundDrawLink extends DrawLinkBase {
   linkType: `${LinkTypeEnum.LOSER}` | `${LinkTypeEnum.WINNER}`;
-  source: DrawLinkSource & { roundNumber: number; finishingPositions?: never };
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: number };
 }
 
 /**
@@ -522,11 +559,18 @@ export interface PositionDrawLink extends DrawLinkBase {
   source: DrawLinkSource & { finishingPositions: number[]; roundNumber?: number };
 }
 
+/** Reserved qualifying places before the source has been generated. */
+export interface PendingQualifyingDrawLink extends DrawLinkBase {
+  linkType: `${LinkTypeEnum.POSITION}`;
+  source: Omit<DrawLinkSource, 'finishingPositions'> & { roundNumber: 0; qualifyingPositions: number };
+  target: DrawLinkTarget & { feedProfile: 'DRAW' };
+}
+
 /**
  * A round link names a source `roundNumber`; a position link names `finishingPositions`. `WINNER` labels both, so the
  * label alone does not discriminate: the source structure does (linkTraversal.ts).
  */
-export type DrawLink = RoundDrawLink | PositionDrawLink;
+export type DrawLink = RoundDrawLink | PositionDrawLink | PendingQualifyingDrawLink;
 
 export enum LinkTypeEnum {
   LOSER = 'LOSER',
@@ -669,10 +713,11 @@ export interface ScheduleLock {
  * ordered history. Derived fields like `startTime`, `endTime`,
  * `milliseconds`, `time`, `venueName`, `courtName`, `isoDateString`, and
  * the recovery-time calculations remain hydration-time outputs and are
- * NOT first-class writable.
+ * NOT first-class writable: they are declared on {@link HydratedMatchUpSchedule}.
  */
 export interface MatchUpSchedule {
-  allocatedCourts?: any[];
+  // a TEAM matchUp's courts (`allocateTeamMatchUpCourts`)
+  allocatedCourts?: AllocatedCourt[];
   // CODES 5.0.0 first-class: ISO timestamp captured when the matchUp is
   // deliberately placed on the TMX active strip ("calling the match to court").
   // Distinct from scheduledTime (plan) and START_TIME timeItem (actual start).
@@ -685,13 +730,14 @@ export interface MatchUpSchedule {
   // CODES 5.0.0 first-class: pins this placement against bulk clears and
   // automated scheduling. See {@link ScheduleLock}. No legacy timeItem mirror.
   lock?: ScheduleLock;
-  official?: any;
-  // participantId of a nominated scorekeeper for this matchUp (crowd-scoring Phase D).
+  // participantId of the assigned official
+  official?: string;
+  // participantId of a nominated scorekeeper for this matchUp (crowd scoring).
   // SCHEDULE.ASSIGNMENT.SCOREKEEPER first-class value; not cleared by rescheduling.
-  scorekeeper?: any;
+  scorekeeper?: string;
   // participantId of an assigned timekeeper (timed matchUpFormats).
   // SCHEDULE.ASSIGNMENT.TIMEKEEPER first-class value; not cleared by rescheduling.
-  timekeeper?: any;
+  timekeeper?: string;
   scheduledDate?: string;
   // sparse: the calendar day (scheduledDate + 1) on which a matchUp's END_TIME
   // falls when the match crossed midnight. Absent ⇒ the end is on scheduledDate.
@@ -706,8 +752,60 @@ export interface MatchUpSchedule {
   scoredTime?: string;
   timeModifiers?: string[];
   venueId?: string;
-  // derived/hydrated read-only fields (populated by getMatchUpScheduleDetails)
-  [key: string]: any;
+}
+
+/** One of a TEAM matchUp's allocated courts. */
+export interface AllocatedCourt {
+  courtId: string;
+  venueId?: string;
+}
+
+/**
+ * The `schedule` of a matchUp as the queries return it with `inContext: true`: the stored {@link MatchUpSchedule}
+ * with its timeItem fallbacks read in, plus what hydration derives (`getMatchUpScheduleDetails`). The derived
+ * fields are read-only: they are never written into a record.
+ */
+export interface HydratedMatchUpSchedule extends MatchUpSchedule {
+  /** the allocated courts, each with its venue's and its own name */
+  allocatedCourts?: (AllocatedCourt & { venueName?: string; courtName?: string })[];
+  venueName?: string;
+  venueAbbreviation?: string;
+  courtName?: string;
+  /** the scheduled date and time as an ISO date-time string */
+  isoDateString?: string;
+  /** the START_TIME timeItem */
+  startTime?: string;
+  /** the END_TIME timeItem */
+  endTime?: string;
+  /** the time played, from the START / STOP / RESUME / END timeItems (`matchUpDuration`) */
+  milliseconds?: number;
+  /** the time played, as `HH:MM:SS` */
+  time?: string;
+  // with `afterRecoveryTimes`: the format's average and recovery minutes and when recovery ends
+  averageMinutes?: number;
+  recoveryMinutes?: number;
+  timeAfterRecovery?: string;
+  dateAfterRecovery?: string;
+  typeChangeRecoveryMinutes?: number;
+  typeChangeTimeAfterRecovery?: string;
+  typeChangeDateAfterRecovery?: string;
+  /** with `nextMatchUps`: the matchUpId of a matchUp whose recovery runs past this one's scheduled time */
+  scheduleConflict?: string;
+}
+
+/**
+ * A schedule as the scheduling mutations take it (`addMatchUpScheduleItems`, `bulkScheduleMatchUps`). A schedule
+ * read from a hydrated matchUp can be written back as it is: its derived fields are ignored.
+ */
+export interface MatchUpScheduleItems extends Omit<HydratedMatchUpSchedule, 'allocatedCourts'> {
+  /** court ids, or courts as read back from a matchUp; `courtIds` wins when both are given */
+  allocatedCourts?: (string | AllocatedCourt)[];
+  /** the courts to allocate to a TEAM matchUp */
+  courtIds?: string[];
+  /** written as a STOP_TIME timeItem */
+  stopTime?: string;
+  /** written as a RESUME_TIME timeItem */
+  resumeTime?: string;
 }
 
 /**
@@ -720,7 +818,7 @@ export interface MatchUpSchedule {
 export interface ScenarioPlacement {
   tournamentId: string;
   matchUpId: string;
-  schedule: MatchUpSchedule;
+  schedule: MatchUpScheduleItems;
 }
 
 /**
@@ -812,19 +910,9 @@ export interface ScheduleScenario {
 }
 
 /**
- * Why an exit sits on one side of a matchUp, recorded per side.
- *
- * `sideNumber` is a KEY rather than an array index, the element shape is fixed, and
- * `sourceMatchUpId` makes an entry attributable to the exit that produced it.
- */
-/**
- * One element of `MatchUp.matchUpStatusCodes`.
- *
- * The engine persists STRINGS: the scoring policy's code for a side, at that side's position
- * (`['', 'DM']`). That is the display contract.
- *
- * The record shape is accepted so that a tournament record stored by an earlier version still
- * types. Nothing writes it and nothing reads it to decide behaviour.
+ * One element of `MatchUp.matchUpStatusCodes`, as records written before 8.0.0 hold it: a scoring policy code at a
+ * side's position (`['', 'DM']`), or the record shape some earlier versions stored. Nothing writes it and nothing
+ * reads it to decide behaviour.
  */
 export type MatchUpStatusCodeRecord = {
   code?: string | number;
@@ -836,6 +924,7 @@ export type MatchUpStatusCodeRecord = {
 /** A scoring policy code, or the record shape an earlier version stored. */
 export type MatchUpStatusCodeElement = string | number | MatchUpStatusCodeRecord;
 
+/** The recorded origin of an exit or arrival. Its immediate feeder can be a later matchUp in the draw. */
 export type SideExitProvenanceEntry = {
   /** the status this side was given as a result of the upstream exit, e.g. WALKOVER / DEFAULTED */
   matchUpStatus?: MatchUpStatusUnion;
@@ -845,8 +934,23 @@ export type SideExitProvenanceEntry = {
   sourceMatchUpId?: string;
 };
 
-/** Keyed by sideNumber (1 | 2). Serialises as `{ "1": {...}, "2": {...} }`. */
-export type SideExitProvenance = Record<number, SideExitProvenanceEntry>;
+/** A stored feeder key (a fed seat's draw position, where no feeder exists), or a positional side on an older record or an in-context query. */
+export type SideExitProvenance = { [feederOrSide: string]: SideExitProvenanceEntry };
+
+/**
+ * `matchUp.delegatedOutcome`: an unofficial outcome from another application, for display before the official
+ * result is entered. `setDelegatedOutcome` stores the outcome it is given as it is (deriving the score strings when
+ * only `sets` are given), so keys of the caller's own, such as `source`, are kept; read them as `unknown`.
+ */
+export interface DelegatedOutcome {
+  score: Score;
+  winningSide?: number;
+  matchUpStatus?: MatchUpStatusUnion;
+  matchUpFormat?: string;
+  /** where the outcome came from */
+  source?: string;
+  [key: string]: unknown;
+}
 
 export interface MatchUp {
   /**
@@ -863,7 +967,7 @@ export interface MatchUp {
   collectionPosition?: number;
   createdAt?: Date | string;
   // CODES first-class: previously stored as `delegatedOutcome` extension
-  delegatedOutcome?: any;
+  delegatedOutcome?: DelegatedOutcome;
   // CODES first-class: previously stored as `disableAutoCalc` extension (tie matchUp)
   disableAutoCalc?: boolean;
   drawPositions?: number[];
@@ -879,11 +983,10 @@ export interface MatchUp {
   matchUpId: string;
   matchUpStatus?: MatchUpStatusUnion;
   /**
-   * The scoring policy's codes, one per side, positionally — the display contract.
-   *
-   * Do not index it to decide which side did something. For "which side exited, and what produced
-   * it" read {@link MatchUp.sideExitProvenance}; for "which reason belongs to which side" read
-   * {@link MatchUp.sideStatusCodes}.
+   * @deprecated Written by factory versions before 8.0.0 only. 8.x never writes it, and removes it from any matchUp a
+   * write touches. A record that still holds it is read as it is. Reasons live in {@link MatchUp.sideStatusCodes}
+   * (keyed by side) and {@link MatchUp.matchUpStatusCode} (the match); an exit's origin in
+   * {@link MatchUp.sideExitProvenance}.
    */
   matchUpStatusCodes?: MatchUpStatusCodeElement[];
   /**
@@ -894,8 +997,7 @@ export interface MatchUp {
    * nobody… asking who won an abandoned match"* is the wrong question. So a match-level reason gets a
    * match-level home, rather than an index in an array whose index means a side.
    *
-   * Side-attributed reasons live in {@link MatchUp.sideStatusCodes}. The two are disjoint by status, and
-   * {@link MatchUp.matchUpStatusCodes} is the positional projection of both, kept for display.
+   * Side-attributed reasons live in {@link MatchUp.sideStatusCodes}. The two are disjoint by status.
    */
   matchUpStatusCode?: string;
   /**
@@ -905,10 +1007,8 @@ export interface MatchUp {
    * `DEFAULTED`, `WALKOVER`, `RETIRED`, and the `WITHDRAWN` label group, which is not a matchUpStatus at
    * all but arrives as a walkover reason. A double exit attributes BOTH sides.
    *
-   * **Why this exists.** The reason used to be readable only by indexing `matchUpStatusCodes`, where the
-   * index is the side — the assumption the exit tenant's eviction removed from everything else on this
-   * surface. It was also read at index 0 when carried into a connected structure, so a reason recorded
-   * against side 2 was silently dropped on the way.
+   * Submitted the same way, keyed: `outcome.sideStatusCodes`. A write that submits no reason keeps the reasons that
+   * still describe its result; `outcome.clearStatusCodes` removes them.
    *
    * **Why not on `sideExitProvenance`.** Provenance says where a side CAME FROM, and only the cascade
    * stamps it — `isPropagatedExit` is that presence, so widening it to played results would report every
@@ -931,8 +1031,7 @@ export interface MatchUp {
   // CODES first-class: previously stored as schedule-related timeItems
   schedule?: MatchUpSchedule;
   score?: Score;
-  // CODES first-class: per-side provenance for an exit PRODUCED by propagation.
-  // Keyed by sideNumber, so there is no positional padding and no polymorphism.
+  // Exit and arrival receipts keyed on the receiving matchUp. In-context queries resolve each verified feeder to its current side.
   sideExitProvenance?: SideExitProvenance;
   sides?: Side[];
   startDate?: string;
@@ -1349,29 +1448,23 @@ export interface StructureBase {
 /**
  * A structure that holds matchUps: an elimination bracket, a round robin group, an AD_HOC or Swiss round set.
  *
- * `structureType` is optional because stored records mostly omit it: only the groups nested in a round robin
- * container say `ITEM`. The CONTAINER fields are typed `never`, so reading them on an un-narrowed `Structure`
- * still compiles (as `undefined`) while writing them onto an ITEM does not.
+ * `structureType` is optional because stored records mostly omit it: a missing tag denotes an item.
  */
 export interface ItemStructure extends StructureBase {
   structureType?: `${StructureTypeEnum.ITEM}`;
   matchUps?: MatchUp[];
   positionAssignments?: PositionAssignment[];
-  structures?: never;
 }
 
 /** A structure that holds other structures: a round robin's groups. It carries no matchUps or assignments itself. */
 export interface ContainerStructure extends StructureBase {
   structureType: `${StructureTypeEnum.CONTAINER}`;
   structures: Structure[];
-  matchUps?: never;
-  positionAssignments?: never;
 }
 
 /**
  * Discriminated by `structureType`: test `structureType === CONTAINER` to reach `structures`, anything else to
- * reach `matchUps` and `positionAssignments`. This is the soft form; the 8.0.0 form drops the `never` fields so
- * that a read must narrow first.
+ * reach `matchUps` and `positionAssignments`. A missing tag denotes an item.
  */
 export type Structure = ItemStructure | ContainerStructure;
 
@@ -1385,7 +1478,8 @@ export interface TallyResult {
   GEMscore?: number;
   allDefaults?: number;
   defaults?: number;
-  defeats?: any[];
+  /** the participantIds this participant lost to, once per matchUp */
+  defeats?: string[];
   gamesLost?: number;
   gamesPct?: number;
   gamesWon?: number;
@@ -1415,9 +1509,21 @@ export interface TallyResult {
   tieSinglesLost?: number;
   tieSinglesWon?: number;
   ties?: number;
-  victories?: any[];
+  /** the participantIds this participant beat, once per matchUp */
+  victories?: string[];
   walkovers?: number;
-  [key: string]: any;
+  /** the participantIds this participant drew with, once per matchUp */
+  drawnWith?: string[];
+  /** a cross-group ordering's values, when the tally policy compares groups */
+  crossGroupValues?: number[];
+  gamesDiff?: number;
+  pointsDiff?: number;
+  setsDiff?: number;
+  tieMatchUpsPct?: number;
+  /** each matchUp's rating variation, for the pressure order */
+  ratingVariation?: number[];
+  /** matchUps won and lost, as `won/lost` */
+  result?: string;
 }
 
 export interface PositionAssignment {
@@ -1452,6 +1558,14 @@ export interface PositionAssignment {
    * loss would be silent, reverting removal to the inference this replaces.
    */
   byeFromPropagation?: boolean;
+  /**
+   * A declined consolation: on a BYE placed by hand where a participant a result sent to this seat was removed
+   * (`removeDrawPositionAssignment` with `replaceWithBye`), the participant who declined and the matchUp whose result
+   * sent them. The decline lapses with that result: clearing it (a reset) removes the BYE and re-enables the seat's
+   * links. Absent on a BYE closed before play. Cleared with `bye`.
+   */
+  declinedParticipantId?: string;
+  declinedMatchUpId?: string;
   timeItems?: TimeItem[];
   updatedAt?: Date | string;
 }
@@ -2053,11 +2167,7 @@ export enum PenaltyTypeEnum {
   BALL_ABUSE = 'BALL_ABUSE',
   COACHING = 'COACHING',
   DRESS_CODE_VIOLATION = 'DRESS_CODE_VIOLATION',
-  /** @deprecated misspelled; use `EQUIPMENT_VIOLATION`. Accepted on input, rewritten on write; removed in 8.0.0. */
-  EQUIMENT_VIOLATION = 'EQUIMENT_VIOLATION',
   EQUIPMENT_VIOLATION = 'EQUIPMENT_VIOLATION',
-  /** @deprecated misspelled; use `FAILURE_TO_SIGN_IN`. Accepted on input, rewritten on write; removed in 8.0.0. */
-  FAILUIRE_TO_SIGN_IN = 'FAILUIRE_TO_SIGN_IN',
   FAILURE_TO_SIGN_IN = 'FAILURE_TO_SIGN_IN',
   FAILURE_TO_SIGN_OUT = 'FAILURE_TO_SIGN_OUT',
   FAILURE_TO_COMPLETE = 'FAILURE_TO_COMPLETE',
@@ -2575,7 +2685,7 @@ export interface PrizeMoney extends MonetaryAmount {
  * of the range the award covers. In a 128 draw the first-round losers finish 65th-128th, so their
  * rung is `128`; semi-finalists finish 3rd-4th, so theirs is `4`. A Grand Slam singles ladder
  * therefore lands on 1, 2, 4, 8, 16, 32, 64, 128 — the exact keys `grandSlamSingles` already uses
- * in `POLICY_RANKING_POINTS_ATP`, because they describe the same eight outcomes. That is the point
+ * in `TEMPLATE_RANKING_POINTS_ATP`, because they describe the same eight outcomes. That is the point
  * of reusing the key: "R16 was worth 200 points and 480,000" becomes one join rather than two
  * vocabularies.
  *
@@ -2879,12 +2989,16 @@ export interface Booking {
   // anything unrecognised to BLOCK_TYPES.BLOCKED — see BOOKING_TYPE_MAP.
   bookingType?: BookingTypeUnion | (string & {});
   capacity?: number | null;
+  /** a grid booking: the first court-grid row it blocks (1-based); a time booking has none */
+  courtOrder?: number;
   createdAt?: Date | string;
   endTime?: string;
   extensions?: Extension[];
   isMock?: boolean;
   notes?: string;
   registrations?: PracticeRegistration[];
+  /** a grid booking: how many consecutive rows from `courtOrder` it blocks */
+  rowCount?: number;
   startTime?: string;
   timeItems?: TimeItem[];
   updatedAt?: Date | string;
@@ -3044,7 +3158,8 @@ export enum AuthorityRoleEnum {
   /** the organisation running the competition, when it is itself part of the chain */
   PROVIDER = 'PROVIDER',
 }
-export type AuthorityRoleUnion = `${AuthorityRoleEnum}`;
+/** An authority's role: one the enum names, or the role a provider's own hierarchy uses. */
+export type AuthorityRoleUnion = `${AuthorityRoleEnum}` | (string & {});
 
 /** How hard a ruleset bites. Three independent policy systems converged on these three values. */
 export enum SanctionEnforcementEnum {

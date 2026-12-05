@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getSetComplement, getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { generateOvertimeOutcome } from '@Assemblies/generators/simulation/generateOvertimeOutcome';
@@ -13,8 +14,10 @@ import { isExit } from '@Validators/isExit';
 
 // constants, fixtures and types
 import { INVALID_MATCHUP_FORMAT, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { MatchUpStatusUnion, Set as SetType } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Score, Set as SetType } from '@Types/tournamentTypes';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
+import type { GenerateOutcomeArgs } from '@Types/mocksTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import {
   COMPLETED,
   DEFAULTED,
@@ -67,7 +70,7 @@ function validateOutcomeParams({
 
 /**
  * An overtime format the scoring engine scores. A mock outcome is not a new use of the format: it is generated
- * for one a matchUp already carries, so the new-use refusal does not apply (overtime activation S3).
+ * for one a matchUp already carries, so the new-use refusal does not apply.
  */
 function overtimeRule(matchUpFormat: string) {
   return parse(matchUpFormat)?.overtimeFormat ? resolveFormat(matchUpFormat, { allowOvertime: true }) : undefined;
@@ -161,6 +164,16 @@ function adjustAggregateForWinningSide({ maxSetScore, side1Total, side2Total, wi
  *
  * @returns {object} outcome - { score, winningSide, matchUpStatus }
  */
+/** a generated outcome, as `setMatchUpStatus` takes it; a double exit carries no winningSide */
+export type GeneratedOutcome = {
+  matchUpStatus: MatchUpStatusUnion;
+  winningSide?: number;
+  score: Score;
+};
+
+// the declared request and result; the body's helpers are untyped, so it keeps its own untyped parameter
+export function generateOutcome(params: GenerateOutcomeArgs): ResultType & { outcome?: GeneratedOutcome };
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function generateOutcome(params) {
   const { winningSide: paramWinningSide, defaultWithScorePercent: rawDefaultPercent = 2 } = params;
   const {
@@ -217,7 +230,7 @@ export function generateOutcome(params) {
 }
 
 function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePercent, random }) {
-  const noScore = { sets: [], scoreStringSide1: '', side2ScoreString: '' };
+  const noScore = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
 
   if (isExit(matchUpStatus)) {
     const resolvedWinningSide = winningSide || randomInt(1, 2, random);
@@ -238,7 +251,7 @@ function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePerce
 
 function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, winningSide, sideWeight, random }) {
   const parsedFormat = parse(matchUpFormat);
-  const { bestOf = 1, exactly, setFormat, finalSetFormat } = parsedFormat ?? {};
+  const { bestOf = 1, exactly, finalSetFormat } = parsedFormat ?? {};
 
   const sets: SetType[] = [];
   const weightedSide = randomInt(0, 1, random);
@@ -273,7 +286,7 @@ function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, 
   for (const setNumber of setsToGenerate) {
     const isFinalSet = finalSetGoverns(parsedFormat, setNumber, setNumber === (exactly ?? bestOf));
     const { set, incomplete, winningSideNumber } = generateSet({
-      setFormat: (isFinalSet && finalSetFormat) || setFormat,
+      setFormat: governingSetFormat(parsedFormat, setNumber, isFinalSet),
       incomplete: incompleteAt === setNumber,
       pointsPerMinute,
       matchUpStatus,
@@ -455,7 +468,7 @@ function generateTimedSet({
 }) {
   const calcPoints = Math.round(minutes * pointsPerMinute); // T45 at 2.5 a minute scored 112.5
   const pointsVariation = Math.round(calcPoints * 0.2);
-  const totalPoints = calcPoints + randomPop([1, -1], random) * pointsVariation;
+  const totalPoints = calcPoints + randomPop([1, -1], random)! * pointsVariation;
   // the use of weightedRandom applies a bell curve distribution to the difference in side scores
   // the larger the second value, the more pronounced the bell curve will be
   const sidePoints = weightedRandom(totalPoints, 2, undefined, random);

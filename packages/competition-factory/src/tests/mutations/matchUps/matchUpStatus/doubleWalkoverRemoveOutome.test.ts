@@ -1,4 +1,3 @@
-import { isProjectedExitCode } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -196,7 +195,6 @@ test('Removing a scored outcome will remove a WALKOVER advanced participant from
   targetMatchUp = getTarget({ matchUps, roundNumber: 1, roundPosition: 2 });
   ({ outcome } = mocksEngine.generateOutcomeFromScoreString({
     winningSide: undefined,
-    score: undefined,
     matchUpStatus: TO_BE_PLAYED,
   }));
   tournamentEngine.setMatchUpStatus({
@@ -222,7 +220,8 @@ test('Removing a scored outcome will remove a WALKOVER advanced participant from
   // The claim is that no POLICY code sits on this propagated matchUp, stated against the tenant
   // that survives the exit tenant's eviction. It used to be spelled as "the elements that are not the
   // projection", i.e. in terms of the projection's own shape.
-  expect((targetMatchUp.matchUpStatusCodes ?? []).filter((code: any) => !isProjectedExitCode(code))).toEqual([]);
+  expect(targetMatchUp.matchUpStatusCodes).toBeUndefined();
+  expect(targetMatchUp.sideStatusCodes).toBeUndefined();
 
   expect(targetMatchUp.matchUpStatus).toEqual(WALKOVER);
   expect(targetMatchUp.winningSide).toEqual(undefined);

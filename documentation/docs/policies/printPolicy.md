@@ -38,7 +38,7 @@ artifact identifiers (e.g., `'draw'`, `'schedule'`, `'playerList'`).
 
     // One entry per print artifact type. The contents are opaque to
     // the factory — the consuming application defines the shape.
-    [printArtifactType: string]?: {
+    [printArtifactType: string]: {
       [key: string]: unknown;
     };
   };
@@ -51,18 +51,18 @@ sub-blocks per print type.
 
 ---
 
-## Default Fixture (deprecated)
+## No Default Fixture
 
-`POLICY_PRINT_DEFAULT` is deprecated and will be removed in 8.0.0. It holds only a `policyName`, and
-`attachPolicies` refuses a policy with no values (`INVALID_VALUES`), so it could never be attached. Attach a print
-policy with at least one print-type entry, as below.
+There is no default print policy. `POLICY_PRINT_DEFAULT`, which held only a `policyName` and so could never be
+attached (`attachPolicies` refuses a policy with no values), was removed in 8.0.0. Attach a print policy with at least
+one print-type entry, as below.
 
 ---
 
 ## Attaching to a Tournament
 
 ```ts
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -89,7 +89,7 @@ A print policy can also be attached to an event or a draw (`attachPolicies({ pol
 ## Reading the Policy
 
 ```ts
-import { policyConstants, tournamentEngine } from 'tods-competition-factory';
+import { policyConstants, tournamentEngine } from 'competition-factory';
 const { POLICY_TYPE_PRINT } = policyConstants;
 
 const { appliedPolicies } = tournamentEngine.getAppliedPolicies();

@@ -4,9 +4,11 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getMatchUpId } from '@Functions/global/extractors';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
+import { writeAdHocRoster } from './adHocRoster';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
+import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -21,13 +23,18 @@ import {
 
 type AddAdHocMatchUpsParams = {
   suppressNotifications?: boolean; // internal - avoid duplicate notifications from mocksEngine
-  tournamentRecord: any;
+  tournamentRecord: Tournament;
   structureId?: string;
   drawDefinition: any;
-  matchUps: any[];
-  event: any;
+  matchUps: MatchUp[];
+  event: Event;
 };
 
+// the declared request; the body reads the draw's structures unguarded, so its own parameter keeps the loose draw
+export function addAdHocMatchUps(
+  params: Omit<AddAdHocMatchUpsParams, 'drawDefinition'> & { drawDefinition: DrawDefinition },
+): ResultType;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   const { suppressNotifications, tournamentRecord, drawDefinition, matchUps, event } = params;
   if (typeof drawDefinition !== 'object') return { error: MISSING_DRAW_DEFINITION };
@@ -71,6 +78,8 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   }
 
   structure.matchUps.push(...matchUps);
+  // a participant the new matchUps put on a side joins the roster (`writeAdHocRoster`)
+  writeAdHocRoster({ tournamentRecord, drawDefinition, structure, event });
 
   const tieMatchUps = matchUps
     .map(({ tieMatchUps }) => tieMatchUps)
@@ -80,7 +89,7 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   if (!suppressNotifications) {
     addMatchUpsNotice({
       tournamentId: tournamentRecord?.tournamentId,
-      matchUps: [...tieMatchUps, ...matchUps],
+      matchUps: [...tieMatchUps, ...matchUps] as MatchUp[],
       eventId: event?.eventId,
       drawDefinition,
     });

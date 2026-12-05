@@ -1,7 +1,9 @@
-import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
+import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
 // constants and types
@@ -33,22 +35,24 @@ describe('buildFromSources: AD_HOC draw entries', () => {
   it('enters every participant its matchUps carry', () => {
     const { original, eventData } = generate();
     const { record } = buildFromSources([eventData]);
-    const [draw] = record.events[0].drawDefinitions;
+    const [draw] = defined(defined(record.events)[0].drawDefinitions);
 
     const played = new Set(
       original.structures.flatMap((s) => s.matchUps.flatMap((m) => m.sides.map((side) => side.participantId))),
     );
     expect(played.size).toEqual(8);
-    expect(new Set(draw.entries.map((entry) => entry.participantId))).toEqual(played);
-    expect(new Set(record.events[0].entries.map((entry) => entry.participantId))).toEqual(played);
+    expect(new Set(defined(draw.entries).map((entry) => entry.participantId))).toEqual(played);
+    expect(new Set(defined(defined(record.events)[0].entries).map((entry) => entry.participantId))).toEqual(played);
   });
 
   it('keeps the participants on the sides, and reads back with no error-severity finding', () => {
     const { eventData } = generate();
     const { record } = buildFromSources([eventData]);
-    const [structure] = record.events[0].drawDefinitions[0].structures;
+    const [structure] = defined(defined(defined(record.events)[0].drawDefinitions)[0].structures);
 
-    expect(structure.matchUps.every((m) => m.sides.every((side) => side.participantId))).toEqual(true);
+    expect(defined(matchUpsOf(structure)).every((m) => defined(m.sides).every((side) => side.participantId))).toEqual(
+      true,
+    );
     const { inconsistencies = [] } = getTournamentInconsistencies({ tournamentRecord: record as Tournament }) as any;
     expect(inconsistencies.filter((i) => i.severity === 'error')).toEqual([]);
   });

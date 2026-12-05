@@ -13,7 +13,7 @@ type ScheduleSortable = {
 };
 
 type ScheduledSortedMatchUpsArgs<T extends ScheduleSortable> = {
-  schedulingProfile: any[];
+  schedulingProfile?: any[];
   matchUps: T[];
 };
 export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMatchUp>({

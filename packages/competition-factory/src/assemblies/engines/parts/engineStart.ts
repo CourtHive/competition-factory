@@ -4,6 +4,7 @@ import { setClock, setCompetitionClock, type CompetitionTimeProvider } from '@To
 import { getLoadedFootprint, markLoadedFootprint } from '@Global/state/loadedFootprint';
 import { methodImporter } from '@Assemblies/engines/parts/methodImporter';
 import { processResult } from '@Assemblies/engines/parts/processResult';
+import { BASE_REMOVED_METHODS, removedMethodResult } from '@Global/state/methodRemoved';
 import { factoryVersion } from '@Functions/global/factoryVersion';
 import { setRandomSource } from '@Tools/prng';
 import {
@@ -17,10 +18,6 @@ import {
   setDeepCopy,
   setDevContext,
   getDevContext,
-  setSchemaWriteMode,
-  getSchemaWriteMode,
-  setOutcomePipeline,
-  getOutcomePipeline,
   setStampScope,
   getStampScope,
   setSaveDrawDeletions,
@@ -60,16 +57,13 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine);
   };
   engine.getDevContext = (contextCriteria) => getDevContext(contextCriteria);
-  engine.schemaWriteMode = (mode) => {
-    const result = setSchemaWriteMode(mode);
-    return processResult(engine, result);
-  };
-  engine.getSchemaWriteMode = () => getSchemaWriteMode();
-  engine.outcomePipeline = (mode) => {
-    const result = setOutcomePipeline(mode);
-    return processResult(engine, result);
-  };
-  engine.getOutcomePipeline = () => getOutcomePipeline();
+  for (const method of BASE_REMOVED_METHODS) {
+    engine[method] = () => {
+      const result = removedMethodResult(method);
+      processResult(engine, result);
+      return result;
+    };
+  }
   engine.stampScope = (scope?: StampScope) => {
     const result = setStampScope(scope);
     return processResult(engine, result);
@@ -96,8 +90,8 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     return processResult(engine, result);
   };
   engine.getAuditAuthorityServer = () => getAuditAuthorityServer();
-  // Determinism hooks (golden corpus C1b). Process-wide, like schemaWriteMode: a run
-  // configuration, not request state. No argument restores the default.
+  // Determinism hooks (golden corpus C1b). Process-wide: a run configuration, not
+  // request state. No argument restores the default.
   engine.setRandomSource = (source) => {
     const result = setRandomSource(source);
     return processResult(engine, result);

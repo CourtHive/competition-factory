@@ -18,6 +18,7 @@ import {
 
 // types
 import type { Tournament } from '@Types/tournamentTypes';
+import type { TournamentPublishState } from '@Types/viewTypes';
 
 /**
  * Publish a tournament's INFORMATION — the tournament itself, before anything inside it is public.
@@ -36,7 +37,21 @@ import type { Tournament } from '@Types/tournamentTypes';
  * called — and the clock is applied at READ time by `getTournamentVisibleFrom`, so nothing has to run at
  * midnight to make the tournament appear. An embargo already in the past is simply not an embargo.
  */
-export function publishTournamentInfo(params) {
+import type { TournamentRecords } from '@Types/factoryTypes';
+
+type PublishTournamentInfoArgs = {
+  tournamentRecords?: TournamentRecords;
+  tournamentRecord?: Tournament;
+  tournamentId?: string;
+  removePriorValues?: boolean;
+  /** the publish status written under (default PUBLIC) */
+  status?: string;
+  eventIds?: string[];
+  /** an ISO instant before which the information is withheld */
+  embargo?: string;
+};
+
+export function publishTournamentInfo(params: PublishTournamentInfoArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
 
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
@@ -92,7 +107,7 @@ export function setTournamentInfoPublishState({
 
   const itemType = `${PUBLISH}.${STATUS}`;
   const { timeItem } = getTimeItem({ element: tournamentRecord, itemType });
-  const itemValue = timeItem?.itemValue || { [status]: {} };
+  const itemValue = (timeItem?.itemValue as Record<string, TournamentPublishState>) || { [status]: {} };
   itemValue[status] ??= {};
 
   const info: any = { published: true };

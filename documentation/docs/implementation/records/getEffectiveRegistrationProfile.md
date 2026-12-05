@@ -4,9 +4,9 @@ title: getEffectiveRegistrationProfile
 
 # getEffectiveRegistrationProfile
 
-:::warning 8.0.0 engine API transition
+:::info 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its governors and engine routes in 8.0.0**, and is also a supported tool, `tools.entries.getEffectiveRegistrationProfile`. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -50,31 +50,35 @@ export function getEffectiveRegistrationProfile(params: {
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+**State writes:** none. **Notices:** none. It reads only the params it is given; called as a tool it leaves them unchanged (`callerHeldReadRoutes.test.ts` compares them with a clone taken before the call).
 
 ## Consumer evidence
 
-The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions. External-integrator review (2026-10-28) found no use, and the removal list was closed on 2026-11-22.
+The refreshed source-name scan found no name mentions in the scanned product source files. This does not establish external-integrator non-use. The manifest records repository revisions and scan exclusions.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `entriesGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Governor declarations:** `entriesGovernor` (query), `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported as `tools.entries.getEffectiveRegistrationProfile`, the same function.
 - **Implementation:** [`src/query/entries/getEffectiveRegistrationProfile.ts` — `getEffectiveRegistrationProfile`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/entries/getEffectiveRegistrationProfile.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** not yet established; no supported replacement is promised.
-- **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
-## Preserved 7.x reference
+## Reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The registration facts that apply to an event, merging the event's `registrationProfile` over the tournament's **field by field**.
 
-### From governors/entries-governor.md
-
-The registration facts that actually apply to an event, merging the event's `registrationProfile` over the tournament's **field by field**.
+Through an engine, the loaded tournament is supplied and the event is resolved from `eventId`:
 
 ```js
 const { entriesOpen, entriesClose, withdrawalDeadline, entryFees, entryUrl, eligibilityNotes } =
-  engine.getEffectiveRegistrationProfile({ event, tournamentRecord });
+  engine.getEffectiveRegistrationProfile({ eventId });
+```
+
+On an event and tournament record the caller holds:
+
+```js
+import { tools } from 'competition-factory';
+
+const profile = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });
 ```
 
 **The field-by-field cascade is the whole reason this function exists.** The obvious implementation — `event.registrationProfile ?? tournamentRecord.registrationProfile` — is wrong in a way that looks right: an event overriding only `entriesClose` would silently lose the tournament's `entryUrl`, `entryFees` and every other field, because the whole object was replaced rather than merged. The failure is invisible at the call site and shows up as a missing registration link on one division.
@@ -85,11 +89,10 @@ Only the six overridable fields are returned; the tournament's logistics, sponso
 
 See [Registration Profile](/docs/concepts/registration-profile#event-grain-overrides).
 
----
-
 ## Related documentation
 
 - [concepts/registration-profile.md](/docs/concepts/registration-profile)
 - [concepts/tournament-discovery.md](/docs/concepts/tournament-discovery)
 - [governors/entries-governor.md](/docs/governors/entries-governor)
+- [tools/tools-api.md](/docs/tools/tools-api)
 - [types/typedefs.mdx](/docs/types/typedefs)

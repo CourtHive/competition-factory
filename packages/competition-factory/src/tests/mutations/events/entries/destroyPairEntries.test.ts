@@ -1,4 +1,6 @@
 import { destroyPairEntries as destroyPairEntriesFn } from '@Mutate/entries/destroyPairEntry';
+import type { Event } from '@Types/tournamentTypes';
+import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -21,7 +23,7 @@ it('can destroy multiple pair entries at once', () => {
 
   tournamentEngine.setState(tournamentRecord);
 
-  const pairParticipantIds = tournamentRecord.participants
+  const pairParticipantIds = defined(tournamentRecord.participants, 'participants')
     .filter((p) => p.participantType === PAIR)
     .map((p) => p.participantId);
 
@@ -51,7 +53,7 @@ it('can destroy multiple pair entries at once', () => {
 it('returns error when tournamentRecord is missing for destroyPairEntries', () => {
   const result = destroyPairEntriesFn({
     participantIds: ['id1'],
-    event: {},
+    event: {} as Event,
   });
   expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
 });
@@ -65,7 +67,7 @@ it('returns errors when participantIds are invalid', () => {
 
   tournamentEngine.setState(tournamentRecord);
 
-  const pairParticipantIds = tournamentRecord.participants
+  const pairParticipantIds = defined(tournamentRecord.participants, 'participants')
     .filter((p) => p.participantType === PAIR)
     .map((p) => p.participantId);
 
@@ -94,7 +96,7 @@ it('handles mixed valid and invalid participantIds', () => {
 
   tournamentEngine.setState(tournamentRecord);
 
-  const pairParticipantIds = tournamentRecord.participants
+  const pairParticipantIds = defined(tournamentRecord.participants, 'participants')
     .filter((p) => p.participantType === PAIR)
     .map((p) => p.participantId);
 
@@ -127,7 +129,7 @@ it('refuses with one error that carries a code, and every failure in context', (
     eventProfiles: [{ eventType: DOUBLES, eventId: doublesId }],
   });
   tournamentEngine.setState(tournamentRecord);
-  const pairParticipantIds = tournamentRecord.participants
+  const pairParticipantIds = defined(tournamentRecord.participants, 'participants')
     .filter((p) => p.participantType === PAIR)
     .map((p) => p.participantId);
   expect(tournamentEngine.addEventEntries({ participantIds: pairParticipantIds, eventId: doublesId }).success).toEqual(

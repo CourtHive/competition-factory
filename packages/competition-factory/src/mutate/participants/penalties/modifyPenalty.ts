@@ -1,12 +1,12 @@
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
-import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { legacyPenaltyTypeRefusal } from '@Query/participants/normalizePenaltyType';
 import { planFieldWrite } from '@Mutate/planCommit';
 import { requireParams } from '@Helpers/parameters/requireParams';
 
 import { TOURNAMENT_RECORD, PENALTY_ID } from '@Constants/attributeConstants';
 import { Participant, Penalty, Tournament } from '@Types/tournamentTypes';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import penaltyTemplate from '@Helpers/participants/penaltyTemplate';
-import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   PENALTY_NOT_FOUND,
@@ -15,7 +15,11 @@ import {
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
 
-export function modifyPenalty(params): ResultType & { penalty?: Penalty; modifications?: Partial<Penalty> } {
+export function modifyPenalty(params: {
+  tournamentRecords?: TournamentRecords;
+  modifications?: Partial<Penalty>;
+  penaltyId?: string;
+}): ResultType & { penalty?: Penalty; modifications?: Partial<Penalty> } {
   const { tournamentRecords } = params;
   if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
     return { error: MISSING_TOURNAMENT_RECORDS };
@@ -24,13 +28,13 @@ export function modifyPenalty(params): ResultType & { penalty?: Penalty; modific
   // every visited record. Retain those assignments only if the search succeeds.
   const writes: (() => void)[] = [];
   for (const tournamentRecord of Object.values<Tournament>(tournamentRecords)) {
-    const plan = planPenalty({ ...params, tournamentRecord }, writes);
+    const plan = planPenalty({ ...params, tournamentRecord } as ModifyPenaltyArgs, writes); // planPenalty refuses missing keys
     if ('error' in plan) {
       if (plan.error === PENALTY_NOT_FOUND) continue;
       return plan;
     }
     for (const write of writes) write();
-    // Reassigning a document array can cast its entries into new subdocuments.
+    // the penalty as the record holds it once written
     const penalty = plan.committedPenalty();
     modifyParticipantsNotice(plan.payload);
     return { ...SUCCESS, penalty };
@@ -48,6 +52,8 @@ function planPenalty({ tournamentRecord, modifications, penaltyId }: ModifyPenal
   const paramsCheck = requireParams({ tournamentRecord, penaltyId }, [TOURNAMENT_RECORD, PENALTY_ID]);
   if (paramsCheck.error) return { ...paramsCheck, error: paramsCheck.error };
   if (!modifications) return { error: INVALID_VALUES, modifications };
+  const legacyRefusal = legacyPenaltyTypeRefusal(modifications.penaltyType);
+  if (legacyRefusal) return legacyRefusal;
 
   const template = penaltyTemplate();
   const attributes = Object.keys(modifications).filter(
@@ -65,7 +71,7 @@ function planPenalty({ tournamentRecord, modifications, penaltyId }: ModifyPenal
         matched = true;
         for (const key of attributes) {
           const value = modifications[key];
-          writes.push(planFieldWrite(penalty, key, key === 'penaltyType' ? normalizePenaltyType(value) : value));
+          writes.push(planFieldWrite(penalty, key, value));
         }
       }
       return penalty;

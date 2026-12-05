@@ -29,7 +29,7 @@ describe('generateRoundRobinPairings', () => {
     let result: any = generateRoundRobinPairings({ participantIds });
 
     expect(result.error).toBeUndefined();
-    expect(result.rounds.length).toEqual(4 * 1 + 1); // (n - 1) rounds
+    expect(result.rounds.length).toEqual(5); // n rounds when n is odd
     expect(result.rounds.every((round) => round.length === 2)).toEqual(true);
 
     const hashes = pairingHashes(result.rounds);

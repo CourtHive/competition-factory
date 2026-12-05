@@ -1,16 +1,19 @@
 import { removeQualifier } from '@Mutate/drawDefinitions/matchUpGovernor/removeQualifier';
 import { placeQualifier } from '@Mutate/drawDefinitions/matchUpGovernor/placeQualifier';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { setSubscriptions } from '@Global/state/globalState';
+import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 
 // constants
+import { INCOMPATIBLE_MATCHUP_STATUS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { COMPLETED, TO_BE_PLAYED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { MAIN, QUALIFYING, LOSER, DRAW } from '@Constants/drawDefinitionConstants';
-import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { topicConstants } from '@Constants/topicConstants';
 
 // ---------------------------------------------------------------------------
 // Helper: create a tournament with qualifying → main draw, complete qualifying
@@ -1003,28 +1006,39 @@ describe('removeQualifier blocked by downstream activity', () => {
     expect(mainMatchWithQualifier).toBeDefined();
 
     // Complete this main draw matchUp to create downstream activity
-    if (mainMatchWithQualifier.readyToScore) {
-      const { outcome: mainOutcome } = mocksEngine.generateOutcomeFromScoreString({
-        scoreString: '6-1 6-1',
-        winningSide: 1,
-      });
-      result = tournamentEngine.setMatchUpStatus({
-        matchUpId: mainMatchWithQualifier.matchUpId,
-        outcome: mainOutcome,
-        drawId,
-      });
-      expect(result.success).toEqual(true);
-    }
+    expect(mainMatchWithQualifier.readyToScore).toEqual(true);
+    const { outcome: mainOutcome } = mocksEngine.generateOutcomeFromScoreString({
+      scoreString: '6-1 6-1',
+      winningSide: 1,
+    });
+    result = tournamentEngine.setMatchUpStatus({
+      matchUpId: mainMatchWithQualifier.matchUpId,
+      outcome: mainOutcome,
+      drawId,
+    });
+    expect(result.success).toEqual(true);
+    expect(tournamentEngine.getStructureInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
 
-    // Now attempt to remove qualifier — should be blocked by downstream activity
+    // Now attempt to remove qualifier: the qualifier's MAIN result holds the qualifying result, so the clear is
+    // refused, as `removeQualifier` itself would hold the qualifier back; nothing is written and nothing announced
+    const before = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+    const notices: string[] = [];
+    setSubscriptions({
+      subscriptions: Object.fromEntries(
+        (Object.values(topicConstants) as string[]).map((topic) => [topic, () => notices.push(topic)]),
+      ),
+    });
     result = tournamentEngine.setMatchUpStatus({
       policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { autoRemoveQualifiers: true } },
       matchUpId: qualifyingFinal.matchUpId,
       outcome: toBePlayed,
       drawId,
     });
-    // The removal should still succeed at the engine level but qualifier won't be removed
-    // because the main draw matchUp has downstream activity
-    expect(result.success).toEqual(true);
+    setSubscriptions({ subscriptions: {} });
+    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.qualifierRemoved).toBeUndefined();
+    expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
+    expect(notices).toEqual([]);
+    expect(tournamentEngine.getStructureInconsistencies({ drawId }).inconsistencies ?? []).toEqual([]);
   });
 });

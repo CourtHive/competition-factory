@@ -26,8 +26,10 @@ import {
  * A participant has advanced and the other has not yet arrived; in between, the present participant falls
  * ill, is injured, or is defaulted for conduct. USTA's own codes contemplate it (*Friend at Court* Table
  * 10D: "Misconduct before or between matches — Def [cond]"; "the Referee need not wait until the scheduled
- * time of the match to record the result"). The EMPTY side is awarded the matchUp; whoever arrives there
- * takes the walkover and advances; the present participant is directed onward as any loser is.
+ * time of the match to record the result"). The director names the EMPTY side as the winner, but a winner is
+ * set only where a seat is held: the exit is PENDING — its matchUpStatus with no winningSide, nobody advanced and
+ * the present participant not yet directed anywhere. Whoever arrives on the empty side takes the walkover and
+ * advances, and only then is the present participant directed onward as any loser is.
  *
  * And *"propagateExitStatus shouldn't have anything to do with this ability"*: the entry was accepted only
  * with the flag on. The flag still decides whether the exit is CARRIED into the loser's next matchUp —
@@ -95,6 +97,17 @@ describe('recorded, then the opponent arrives', () => {
       });
       expect(result.success).toEqual(true);
       expect(inconsistencies()).toEqual([]);
+      // pending: the exit is recorded with no winner, and nobody moves on from it
+      const pending = all().find((m: any) => m.matchUpId === lone.matchUpId);
+      expect(pending.matchUpStatus).toEqual(matchUpStatus);
+      expect(pending.winningSide).toBeUndefined();
+      expect(at(3, 1).sides.filter((side: any) => side.participantId)).toEqual([]);
+      expect(
+        all().filter(
+          (m: any) =>
+            m.structureName !== main && m.sides.some((side: any) => side.participantId === present.participantId),
+        ),
+      ).toEqual([]);
 
       // the opponent arrives, takes the walkover, and advances
       result = tournamentEngine.setMatchUpStatus({
@@ -188,24 +201,35 @@ describe('changed before the opponent arrives', () => {
       all().find(
         (m: any) =>
           m.structureName !== main && m.sides.some((side: any) => side.participantId === present.participantId),
-      ).matchUpStatus;
+      )?.matchUpStatus;
+    const current = () => all().find((m: any) => m.matchUpId === lone.matchUpId);
 
+    // pending: no winner, and the present participant is not sent on before their opponent arrives
     expect(record({ matchUpStatus: WALKOVER, winningSide: emptySide }).success).toEqual(true);
-    expect(carried()).toEqual(propagateExitStatus ? WALKOVER : TO_BE_PLAYED);
+    expect(current().matchUpStatus).toEqual(WALKOVER);
+    expect(current().winningSide).toBeUndefined();
+    expect(carried()).toBeUndefined();
 
     // the offered change, with a reason
     const exit = actionsOf(lone.matchUpId).find((action) => action.type === EXIT);
     expect(exit.payload.recorded).toEqual({ matchUpStatus: WALKOVER });
-    const outcome = { ...exit.payload.outcome, matchUpStatus: DEFAULTED, matchUpStatusCodes: ['DM'] };
+    const outcome = {
+      ...exit.payload.outcome,
+      matchUpStatus: DEFAULTED,
+      sideStatusCodes: { [3 - exit.payload.outcome.winningSide]: 'DM' },
+    };
     expect(record(outcome).success).toEqual(true);
-    expect(carried()).toEqual(propagateExitStatus ? DEFAULTED : TO_BE_PLAYED);
+    expect(current().matchUpStatus).toEqual(DEFAULTED);
+    expect(current().winningSide).toBeUndefined();
+    expect(carried()).toBeUndefined();
     expect(actionsOf(lone.matchUpId).find((action) => action.type === EXIT).payload.recorded).toEqual({
       matchUpStatus: DEFAULTED,
       matchUpStatusCode: 'DM',
     });
     expect(inconsistencies()).toEqual([]);
 
-    // the opponent arrives: a decided walkover like any other, no longer an EXIT
+    // the opponent arrives: the changed exit is decided for them, they advance, and the present participant goes on
+    // as its loser, carrying the DEFAULTED only under propagation — a decided exit like any other, no longer an EXIT
     const result: any = tournamentEngine.setMatchUpStatus({
       matchUpId: at(1, 2).matchUpId,
       outcome: { winningSide: 1 },
@@ -213,6 +237,10 @@ describe('changed before the opponent arrives', () => {
       drawId,
     });
     expect(result.success).toEqual(true);
+    expect(current()).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: emptySide });
+    const winnerId = current().sides.find((side: any) => side.sideNumber === emptySide).participantId;
+    expect(at(3, 1).sides.some((side: any) => side.participantId === winnerId)).toEqual(true);
+    expect(carried()).toEqual(propagateExitStatus ? DEFAULTED : TO_BE_PLAYED);
     expect(actionsOf(lone.matchUpId).some((action) => action.type === EXIT)).toEqual(false);
     expect(inconsistencies()).toEqual([]);
   });

@@ -1,38 +1,35 @@
-import { setSchemaWriteMode } from '@Global/state/globalState';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { storePlacement } from '@Tests/helpers/storedPlacement';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { OFFICIAL_CONFLICT_OF_INTEREST } from '@Constants/officiatingConstants';
 import { SCHEDULE_LOCKED } from '@Constants/errorConditionConstants';
-import { LEGACY, NATIVE } from '@Constants/schemaWriteModeConstants';
+import { LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { OFFICIAL } from '@Constants/participantRoles';
 import { TEAM } from '@Constants/eventConstants';
 
 // Fixtures
 import { POLICY_OFFICIATING_CONFLICT_OF_INTEREST } from '@Fixtures/policies/POLICY_OFFICIATING_CONFLICT_OF_INTEREST';
 
+const { DOMINANT_DUO } = tieFormatConstants;
+
 /**
  * Schedule locks — a director pins a marquee matchUp's placement so bulk and
  * automated scheduling cannot move it.
  *
- * The suite-wide setup hook pins LEGACY (placement in `timeItems[]`); production
- * runs NATIVE (first-class `matchUp.schedule.*`). The lock predicate reads both
- * surfaces, so the mode-parity test below is the one that would catch a
- * first-class-only regression.
+ * A stored placement can use legacy time items or first-class schedule fields.
  */
-
-afterEach(() => setSchemaWriteMode(LEGACY));
 
 const DRAW_ID = 'drawId';
 const SCHEDULED_DATE = '2026-06-22';
 const VENUE_ID = 'venueId';
 
-function seed() {
+function seed(shape: SchemaWriteMode = NATIVE) {
   mocksEngine.generateTournamentRecord({
     venueProfiles: [{ courtsCount: 4, startTime: '08:00', endTime: '21:00', venueId: VENUE_ID }],
     drawProfiles: [{ drawId: DRAW_ID, drawSize: 8 }],
@@ -60,6 +57,13 @@ function seed() {
 
   place(matchUps[0].matchUpId, 0, '19:00');
   place(matchUps[1].matchUpId, 1, '10:00');
+  if (shape === LEGACY) {
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    for (const matchUp of matchUps.slice(0, 2)) {
+      storePlacement(tournamentRecord, DRAW_ID, matchUp.matchUpId, shape);
+    }
+    tournamentEngine.setState(tournamentRecord);
+  }
 
   return {
     sides: matchUps[0].sides,
@@ -287,9 +291,8 @@ it('unlocks with a null lock', () => {
   expect(scheduleOf(lockedId)?.scheduledTime).toBeUndefined();
 });
 
-it('behaves identically in NATIVE, where placement is first-class', () => {
-  setSchemaWriteMode(NATIVE);
-  const { lockedId, otherId } = seed();
+it('preserves a locked placement stored in legacy time items', () => {
+  const { lockedId, otherId } = seed(LEGACY);
   lock(lockedId);
 
   let result: any = clearAll({ matchUpIds: [lockedId, otherId] });
@@ -357,7 +360,7 @@ it('pins allocated courts, comparing the allocation rather than the reference', 
   const {
     drawIds: [teamDrawId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 2, eventType: TEAM, tieFormatName: DOMINANT_DUO }],
+    drawProfiles: [{ drawSize: 2, eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO) }],
     venueProfiles: [{ courtsCount: 4, startTime: '08:00', endTime: '21:00', venueId: VENUE_ID }],
     startDate: SCHEDULED_DATE,
     endDate: '2026-06-28',

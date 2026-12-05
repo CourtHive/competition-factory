@@ -1,4 +1,6 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -16,11 +18,6 @@ import {
 
 // constants and types
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -40,23 +37,21 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.heldB
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 describe('C21 removing or relabelling a loser held beside a structural BYE', () => {
   it.each(HELD_BYE_REMOVALS)('%s', (_label, scenario, owned) => {
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes === 0).toEqual(owned);
-    for (const actual of [compared, v2]) {
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-    }
+    const compared = play(scenario);
+
+    expect(compared.v1Writes === 0).toEqual(owned);
+
+    expect(compared.results).toEqual(v1.results);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
   });
 });
 
@@ -64,7 +59,6 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
   it.each(HELD_BYE_TEAMS.map((testCase) => [testCase.label, testCase] as const))(
     '%s',
     (_label, { drawProfile, target, side, action }) => {
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
       setClock('2026-10-25T00:00:00.000Z');
       setSubscriptions({ subscriptions: {} });
       mocksEngine.generateTournamentRecord({
@@ -72,9 +66,9 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
         nonRandom: 1,
         setState: true,
       });
-      expect(
-        tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
-      ).toEqual(true);
+      expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
+        true,
+      );
       expect(
         tournamentEngine.setMatchUpStatus({
           drawId: 'd',
@@ -95,19 +89,18 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
           },
         ],
       };
-      const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
+      const v1 = play(scenario, { prepared });
       const v1LineUpFields = storedLineUpFields();
-      const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, { prepared });
-      const v2 = play(OUTCOME_PIPELINE_V2, scenario, { prepared });
+      const compared = play(scenario, { prepared });
+
       expect(storedLineUpFields()).toEqual(v1LineUpFields);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
       // what the planners do not write (the clear control, DOUBLE_ELIMINATION 2) is read off v1's whole write (batch 4b)
-      expect(v2.v1Writes).toEqual(0);
-      for (const actual of [compared, v2]) {
-        expect(actual.results).toEqual(v1.results);
-        expect(actual.record).toEqual(v1.record);
-        expect(actual.notices).toEqual(v1.notices);
-      }
+      expect(compared.v1Writes).toEqual(0);
+
+      expect(compared.results).toEqual(v1.results);
+      expect(compared.record).toEqual(v1.record);
+      expect(compared.notices).toEqual(v1.notices);
     },
   );
 });

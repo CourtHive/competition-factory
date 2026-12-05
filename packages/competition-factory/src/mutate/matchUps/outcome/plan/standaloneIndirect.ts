@@ -1,12 +1,14 @@
+import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { indirectRelayReset, producedRelayAfterOps, unwoundOps } from './unwindPath';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { plannedWinnerReceipt, producedTarget } from './producedTarget';
 import { producedAwardWriteOps } from './producedExit';
 import { convergenceOps } from './carriedConvergence';
 import { directionReason } from './directionReasons';
 import { isDoubleExit } from '@Validators/isExit';
-import { producedTarget } from './producedTarget';
+import { holdsReasons } from '../reasons';
 import { resultOps } from './resultOps';
 import {
   blankScore,
@@ -20,11 +22,6 @@ import {
   structureStamps,
   unwoundClean,
 } from './planShared';
-import {
-  buildSideExitProvenance,
-  collapseDoubleExitStatus,
-  deriveStatusCodes,
-} from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -166,7 +163,7 @@ export function standaloneCarriedWinnerOps(args: PlanArgs): OutcomeOp[] | undefi
     !drawDefinition
   )
     return undefined;
-  if (write.matchUpStatusCodes?.length || request.matchUpStatusCodes?.length) return undefined;
+  if (request.statusReasons?.input.submitted) return undefined;
   const removal = standaloneIndirectRemoval(args);
   if (!removal) return undefined;
   const { clear, reset, after } = removal;
@@ -229,10 +226,10 @@ function standalonePendingConvergence(
   )
     return undefined;
   const plan: Convergence = {
+    directLoserSeat: view.targets.directLoserSeat,
     matchUpId: relay.matchUpId,
     matchUpStatus: status,
     sideNumber: side,
-    matchUpStatusCodes: deriveStatusCodes(relay),
   };
   return { relay, status, plan };
 }
@@ -267,16 +264,18 @@ function standaloneFreshProducedAward(
     return undefined;
   const winner = paired.sides?.find((side) => side.sideNumber === paired.winningSide);
   if (winner?.participantId !== awarded.participantId || winner.drawPosition !== awarded.drawPosition) return undefined;
-  if (!scoreless(paired) || paired.matchUpStatusCodes?.length) return undefined;
+  if (!scoreless(paired) || holdsReasons(paired)) return undefined;
   const onward = onwardFrom(view, entry, awarded.drawPosition);
   if (!onward) return undefined;
-  const provenance = buildSideExitProvenance({
+  const built = buildSideExitProvenance({
     sourceMatchUpId: source.matchUpId,
     sourceMatchUpStatus: status,
     sourceSideNumber: target.fedSide,
     pairedMatchUpId: paired.matchUpId,
     pairedMatchUpStatus: paired.matchUpStatus,
   });
+  const own = plannedWinnerReceipt(view, built, entry, source, target.fedSide);
+  const provenance = plannedWinnerReceipt(view, own, entry, paired, target.awardedSide);
   return producedAwardWriteOps(entry.matchUpId, target.matchUpStatus, target.awardedSide, provenance, onward);
 }
 
@@ -304,7 +303,6 @@ function standaloneBareArrival(
       matchUpId: relay.matchUpId,
       matchUpStatus: status,
       winningSide: side,
-      stampsScoredTime: false,
       retainedExitPlanned: true,
       announcedAs: 'assignMatchUpDrawPosition',
     },

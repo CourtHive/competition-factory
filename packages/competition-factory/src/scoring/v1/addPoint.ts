@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * addPoint - Add a point to a matchUp
  *
@@ -24,6 +25,7 @@ import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { resolvePointValue } from './resolvePointValue';
 import { inferServeSide } from './serveSideCalculator';
 import { addCombinedPoint } from './addCombinedPoint';
+import { cloneData } from '@Tools/cloneState';
 import { isObject } from '@Tools/objects';
 import { nowIso } from '@Tools/clock';
 import {
@@ -54,15 +56,23 @@ export interface AddPointConfig {
 }
 
 /**
- * Add a point to the matchUp
+ * Add a point to the matchUp. The matchUp given is not changed: the result is a new matchUp (8.0.0; in 7.x the
+ * point was written onto the matchUp given, and that same object returned).
  *
  * @param matchUp - Current matchUp state
  * @param options - Point options (winner, server, etc)
  * @param config - Optional config (point multipliers, etc)
- * @returns matchUp with point added
+ * @returns a new matchUp with the point added
  */
 export function addPoint(matchUp: MatchUp, options: AddPointOptions, config?: AddPointConfig): MatchUp {
-  // IMPORTANT: Do NOT clone matchUp! The v3 adapter needs mutation to work.
+  return applyPoint(cloneData(matchUp), options, config);
+}
+
+/**
+ * `addPoint` on a matchUp the caller owns: the point is written onto `matchUp`, which is returned. For a replay that
+ * builds its own state point by point; never call it on a matchUp someone else holds.
+ */
+export function applyPoint(matchUp: MatchUp, options: AddPointOptions, config?: AddPointConfig): MatchUp {
   if (!isObject(options)) return matchUp;
   validatePointInput(options);
 
@@ -132,8 +142,7 @@ export function addPoint(matchUp: MatchUp, options: AddPointOptions, config?: Ad
 
   // Determine the active set format
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, setNumber);
-  const activeSetFormat: SetFormatStructure | undefined =
-    isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  const activeSetFormat: SetFormatStructure | undefined = governingSetFormat(formatStructure, setNumber, isDecidingSet);
   if (!inputLevels(activeSetFormat).point) throw inputLevelError('point');
 
   // Derive the server if not provided, where the set in play derives one (§ 10): none is derived in a
@@ -773,7 +782,7 @@ export function liveSetFormat(matchUp: MatchUp, formatStructure: FormatStructure
     if (set.winningSide === 2) setsWon[1]++;
   }
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, openSetNumber(matchUp.score.sets));
-  return isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  return governingSetFormat(formatStructure, openSetNumber(matchUp.score.sets), isDecidingSet);
 }
 
 /** The service rule of the set the next point lands in. */

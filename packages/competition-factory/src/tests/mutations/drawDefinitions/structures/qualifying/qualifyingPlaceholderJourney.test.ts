@@ -34,7 +34,8 @@ describe('two-step qualifying journey: MAIN first, qualifying later', () => {
       drawIds: [drawId],
     } = result;
 
-    tournamentEngine.setState(tournamentRecord);
+    const serialized = JSON.stringify(tournamentRecord);
+    tournamentEngine.setState(JSON.parse(serialized));
 
     let { drawDefinition } = tournamentEngine.getEvent({ drawId });
     expect(drawDefinition.structures.length).toEqual(2);
@@ -56,7 +57,8 @@ describe('two-step qualifying journey: MAIN first, qualifying later', () => {
     const placeholderLink = drawDefinition.links.find(
       (link: any) => link.source.structureId === placeholderStructure.structureId,
     );
-    expect(placeholderLink).toBeDefined();
+    expect(placeholderLink).toMatchObject({ linkType: 'POSITION', target: { feedProfile: 'DRAW' } });
+    expect(placeholderLink.source).not.toHaveProperty('finishingPositions');
     expect(placeholderLink.source.roundNumber).toEqual(0);
     expect(placeholderLink.source.qualifyingPositions).toEqual(qualifiersCount);
 
@@ -147,11 +149,11 @@ describe('two-step qualifying journey: MAIN first, qualifying later', () => {
     const qualifierPositions = mainStructure.positionAssignments.filter((pa: any) => pa.qualifier);
     expect(qualifierPositions.length).toEqual(0);
 
-    // Placeholder link should exist but without qualifyingPositions
+    // An unconstrained placeholder reserves zero positions.
     const placeholderStructure = drawDefinition.structures.find((s: any) => s.stage === QUALIFYING);
     const placeholderLink = drawDefinition.links.find(
       (link: any) => link.source.structureId === placeholderStructure.structureId,
     );
-    expect(placeholderLink.source.qualifyingPositions).toBeUndefined();
+    expect(placeholderLink.source.qualifyingPositions).toBe(0);
   });
 });

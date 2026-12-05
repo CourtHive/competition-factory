@@ -5,9 +5,9 @@ import { factoryVersion as version } from '@Functions/global/factoryVersion';
 import { deleteDrawDefinitions } from '@Mutate/events/deleteDrawDefinitions';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getParticipants } from '@Query/participants/getParticipants';
-import { tournamentGovernor } from '@Assemblies/governors';
 import * as eventGovernor from '@Assemblies/governors/eventGovernor';
 import * as query from '@Assemblies/governors/queryGovernor';
+import { tournamentGovernor } from '@Assemblies/governors';
 import { getMethods } from '@Global/state/syncGlobalState';
 import asyncEngine from '@Assemblies/engines/async';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -20,9 +20,42 @@ import { MUTATE } from '@Constants/methodConstants';
 import {
   INVALID_VALUES,
   METHOD_NOT_FOUND,
+  METHOD_NOT_LOADED,
+  METHOD_REMOVED,
   MISSING_ASYNC_STATE_PROVIDER,
   SCORES_PRESENT,
 } from '@Constants/errorConditionConstants';
+
+test.each(['addFinishingRounds', 'remapDrawDefinitionMatchUpIds', 'validateCollectionDefinition'] as const)(
+  'bare engines refuse the retired governor method %s',
+  (method) => {
+    const refusal = {
+      error: METHOD_REMOVED,
+      context: { method, migration: expect.stringContaining('#engine-and-governor-routes') },
+    };
+    for (const engine of [syncEngine, askEngine]) {
+      expect(engine[method]({})).toMatchObject(refusal);
+      expect(engine.execute({ method })).toMatchObject(refusal);
+    }
+    expect(syncEngine.executionQueue([{ method }])).toMatchObject(refusal);
+  },
+);
+
+test.each(['todsAvailabilityToBlocks', 'dateAvailabilityToBlocks'] as const)('bare engines refuse %s', (method) => {
+  const refusal = {
+    error: {
+      code: METHOD_REMOVED.code,
+      message: expect.stringMatching(/todsAvailabilityToBlocks.*dateAvailabilityToBlocks.*no replacement/),
+    },
+    context: { method, replacement: null },
+  };
+  for (const engine of [syncEngine, askEngine]) {
+    expect(engine[method]({})).toMatchObject(refusal);
+    expect(engine.execute({ method })).toMatchObject(refusal);
+    expect(engine.execute({ method: 'unrelatedUnknownName' })).toMatchObject({ error: METHOD_NOT_FOUND });
+  }
+  expect(syncEngine.executionQueue([{ method }])).toMatchObject(refusal);
+});
 
 test('bare sync previews and a committed queue use the same imported governor immediately', () => {
   expect(syncEngine.setTournamentName).toBeUndefined();
@@ -82,7 +115,7 @@ test('sync syncEngine can set state and execute methods', () => {
   const allCompleted = matchUps?.every(checkScoreHasValue);
   expect(allCompleted).toEqual(true);
 
-  // syncEngine will throw error if method is not found
+  // a governor method the engine does not carry is refused, naming the governor that provides it
   executionResult = syncEngine.executionQueue([
     {
       method: 'deleteDrawDefinitions',
@@ -90,7 +123,8 @@ test('sync syncEngine can set state and execute methods', () => {
     },
   ]);
 
-  expect(executionResult.error).toEqual(METHOD_NOT_FOUND);
+  expect(executionResult.error).toEqual(METHOD_NOT_LOADED);
+  expect(executionResult.governors).toEqual(['eventGovernor']);
 
   // methods can be set in global state
   setMethods({ deleteDrawDefinitions });

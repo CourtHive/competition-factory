@@ -43,10 +43,9 @@ export function repairScore({ score, matchUpFormat }: RepairScoreArgs): { score:
     if (!isTiebreakGamesScore(Math.max(a, b), Math.min(a, b), { setTo, tiebreakAt })) return set;
 
     const isDecidingSet = finalSetGoverns(parsed, setNumber, !!maxSetNumber && setNumber === maxSetNumber);
-    if (validateSetScore(set, matchUpFormat, isDecidingSet, false).isValid) return set;
-
+    if (validateSetScore(set, matchUpFormat, isDecidingSet, false, setNumber).isValid) return set;
     const { side1TiebreakScore: _side1, side2TiebreakScore: _side2, ...withoutPoints } = set;
-    if (!validateSetScore(withoutPoints, matchUpFormat, isDecidingSet, false).isValid) return set;
+    if (!validateSetScore(withoutPoints, matchUpFormat, isDecidingSet, false, setNumber).isValid) return set;
 
     setNumbers.push(setNumber);
     return withoutPoints;

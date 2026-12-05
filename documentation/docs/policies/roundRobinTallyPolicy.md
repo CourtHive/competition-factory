@@ -7,7 +7,7 @@ The ordering itself is the standings engine's, shared with season tables and the
 ---
 
 :::info CODES schema
-This policy's shape is the `RoundRobinTallyPolicy` definition in `tournament.schema.json` (under `PolicyDefinitions`), open by decision, like its TypeScript type: it lists the members the tally reads, and `validateTallyPolicy` checks their values where a policy is saved. Policies are stored in each element's first-class `appliedPolicies` attribute (the `appliedPolicies` extension on older records).
+This policy's shape is the `RoundRobinTallyPolicy` definition in `tournament.schema.json` (under `PolicyDefinitions`), open by decision, like its TypeScript type: it lists the members the tally reads, and `tools.standings.validateTallyPolicy` checks their values where a policy is saved. Policies are stored in each element's first-class `appliedPolicies` attribute (the `appliedPolicies` extension on older records).
 :::
 
 ## Overview
@@ -121,6 +121,10 @@ For each participant, the following attributes are calculated from match results
 - `tieSinglesLost` - Singles matches lost
 - `tieDoublesWon` - Doubles matches won
 - `tieDoublesLost` - Doubles matches lost
+
+A TEAM matchUp decided by `WALKOVER` counts as a walkover, without its lines: none of the line counts above, nor its
+lines' sets or games, are credited, even for lines scored before the walkover. `excludeMatchUpStatuses` excludes it as
+it excludes any other walkover.
 
 **Final result:**
 
@@ -279,7 +283,7 @@ type RoundRobinTallyPolicy = {
 **Standard tiebreaking procedure:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
 
 const policy = POLICY_ROUND_ROBIN_TALLY_DEFAULT[POLICY_TYPE_ROUND_ROBIN_TALLY];
@@ -325,8 +329,8 @@ const policy = POLICY_ROUND_ROBIN_TALLY_DEFAULT[POLICY_TYPE_ROUND_ROBIN_TALLY];
 **Junior Team Tennis format:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_ROUND_ROBIN_TALLY_JTT } = fixtures.policies;
+import { TEMPLATE_ROUND_ROBIN_TALLY_JTT } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // {
 //   policyName: 'JTT Round Robin Tally',
@@ -354,8 +358,8 @@ const { POLICY_ROUND_ROBIN_TALLY_JTT } = fixtures.policies;
 **Tournament of Champions format:**
 
 ```javascript
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_ROUND_ROBIN_TALLY_TOC } = fixtures.policies;
+import { TEMPLATE_ROUND_ROBIN_TALLY_TOC } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 // {
 //   policyName: 'TOC Round Robin Tally',
@@ -379,7 +383,10 @@ const { POLICY_ROUND_ROBIN_TALLY_TOC } = fixtures.policies;
 
 ### USTA League Championship Policy
 
-`POLICY_ROUND_ROBIN_TALLY_USTA_LEAGUE`: the USTA League championship tie procedure as copied into section regulations
+The standings presets in this section and the ones below are published by the catalogue package, `@courthive/competition-catalogue`.
+The factory holds `POLICY_ROUND_ROBIN_TALLY_DEFAULT`.
+
+`TEMPLATE_ROUND_ROBIN_TALLY_USTA_LEAGUE`: the USTA League championship tie procedure as copied into section regulations
 (USTA/Midwest Section 2026, Combo section M):
 
 - the most individual matches (lines) won (`tieMatchUpsWon`);
@@ -393,7 +400,7 @@ that varies the order needs its own policy.
 
 ### FIBA Policy
 
-`POLICY_ROUND_ROBIN_TALLY_FIBA`: FIBA Official Basketball Rules 2026, Appendix D:
+`TEMPLATE_ROUND_ROBIN_TALLY_FIBA`: FIBA Official Basketball Rules 2026, Appendix D:
 
 - `resultPoints`: 2 for a win, 1 for a loss including by default, 0 for a loss by forfeit (a forfeit mapped to `WALKOVER`,
   a default to `DEFAULTED`);
@@ -405,7 +412,7 @@ The FIBA ranking step (national-team competitions) is an external value and is n
 
 ### Premier League Policy
 
-`POLICY_ROUND_ROBIN_TALLY_PREMIER_LEAGUE`: Premier League Handbook 2025/26, rules C.4 to C.7 and C.17:
+`TEMPLATE_ROUND_ROBIN_TALLY_PREMIER_LEAGUE`: Premier League Handbook 2025/26, rules C.4 to C.7 and C.17:
 
 - `resultPoints`: 3 for a win, 1 for a draw; goals are each half's score (`HAL2A-S:T45`), so goal difference is
   `gamesDiff` and goals scored `gamesWon`;
@@ -421,7 +428,7 @@ which is a match the organiser arranges.
 
 ### MLS Policy
 
-`POLICY_ROUND_ROBIN_TALLY_MLS`: MLS 2026 Competition Guidelines, regular-season tiebreaking procedures:
+`TEMPLATE_ROUND_ROBIN_TALLY_MLS`: MLS 2026 Competition Guidelines, regular-season tiebreaking procedures:
 
 - `resultPoints`: 3 for a win, 1 for a tie;
 - level clubs are separated by total wins, goal differential, goals for, then head-to-head points and goal
@@ -435,7 +442,7 @@ no home or away side.
 
 ### FIVB Policy
 
-`POLICY_ROUND_ROBIN_TALLY_FIVB`: FIVB Volleyball Nations League 2026 Competition Regulations, § 2.5:
+`TEMPLATE_ROUND_ROBIN_TALLY_FIVB`: FIVB Volleyball Nations League 2026 Competition Regulations, § 2.5:
 
 - teams are ranked on victories (`matchUpsWon`), then match points: 3 for a 3-0 or 3-1 win, 2 for a 3-2 win, 1 for a
   2-3 loss, 0 for a 0-3 or 1-3 loss, and 0 for a forfeit (a forfeit mapped to `WALKOVER`, 3 to the winner);
@@ -1138,6 +1145,8 @@ Order: A, B, C/D tied (use tiebreakers)
 - Excluded matches don't count toward wins/losses
 - Not included in percentage calculations
 - Treated as if they never happened
+- A TEAM matchUp is counted by its lines whatever its own status, and each line's status is checked here. A TEAM
+  matchUp decided by `WALKOVER` is a walkover, so `WALKOVER` in this list excludes it too
 
 ---
 
@@ -1203,7 +1212,7 @@ are computed only when ordering and are never stored.
 ### Example 1: Standard Tournament
 
 ```javascript
-import { fixtures, policyConstants } from 'tods-competition-factory';
+import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_ROUND_ROBIN_TALLY } = policyConstants;
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
 
@@ -1498,7 +1507,7 @@ const tournamentPolicy = {
 Calculate participant results and group order based on the round robin tally policy.
 
 ```javascript
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 const { tallyParticipantResults } = competitionEngine;
 
 const { participantResults, order, report, readableReport } = tallyParticipantResults({
@@ -1586,8 +1595,8 @@ See [maxParticipants documentation](./maxParticipants.md) for details.
 ## Validation
 
 A tally policy is checked where it is saved: `attachPolicies` (before anything is written) and `validateSeason` (for
-a season's or a tier's `tallyPolicy`) refuse it with `INVALID_VALUES`. `validateTallyPolicy({ tallyPolicy })` runs the
-same checks on its own. A season standings calculation does not refuse for its policy; the season was checked when
+a season's or a tier's `tallyPolicy`) refuse it with `INVALID_VALUES`. `tools.standings.validateTallyPolicy({ tallyPolicy })`
+runs the same checks on its own. A season standings calculation does not refuse for its policy; the season was checked when
 saved. Previously an unknown `groupOrderKey` was accepted and silently ranked by `matchUpsWon`.
 
 An absent policy (`undefined`) is valid. Every other value is checked against the rules below, in the order they are

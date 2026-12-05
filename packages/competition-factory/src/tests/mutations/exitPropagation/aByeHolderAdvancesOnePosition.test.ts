@@ -1,13 +1,14 @@
 import { TWO_POSITIONS_FROM_ONE_FEEDER } from '@Query/drawDefinition/getStructureInconsistencies';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { BYE, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Constants/outcomePipelineConstants';
+
 import { FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -29,8 +30,6 @@ const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`
 const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === k);
 const clear = { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: TO_BE_PLAYED };
 
-afterEach(() => setOutcomePipeline());
-
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: find(k).matchUpId,
@@ -42,7 +41,6 @@ function score(k: string, outcome: any) {
 }
 
 it('a participant passing a BYE holder replaces the lone position it had already advanced', () => {
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   setSubscriptions({});
   const config = {
     drawType: FEED_IN_CHAMPIONSHIP_TO_SF,

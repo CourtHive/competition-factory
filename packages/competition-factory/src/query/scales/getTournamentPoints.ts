@@ -958,9 +958,10 @@ export function getTournamentPoints({
   const pairPoints = {};
 
   for (const participant of participantsWithOutcomes ?? []) {
-    for (const draw of participant.draws) {
-      const eventInfo = derivedEventInfo[draw.eventId];
-      const drawInfo = derivedDrawInfo[draw.drawId];
+    for (const draw of participant.draws!) {
+      // both are returned with the participants on success
+      const eventInfo = derivedEventInfo![draw.eventId];
+      const drawInfo = derivedDrawInfo![draw.drawId];
 
       calculateDrawPoints({
         participant,

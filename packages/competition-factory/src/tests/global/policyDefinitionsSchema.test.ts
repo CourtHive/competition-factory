@@ -1,8 +1,8 @@
+import { TEMPLATE_SEEDING_ITF, policies as cataloguePolicies, ratingsPresets } from '@courthive/competition-catalogue';
 import POLICY_SCHEDULING_NO_DAILY_LIMITS from '@Tests/fixtures/policies/POLICY_SCHEDULING_NO_DAILY_LIMITS';
 import { POLICY_COMPETITION_STANDARD } from '@Fixtures/policies/POLICY_COMPETITION_STANDARD';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
-import { ratingsPolicies } from '@Fixtures/policies/ratingsPolicies';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -86,14 +86,26 @@ const policyTypes = [...new Set<string>([...Object.values(policyConstants), POLI
 );
 
 describe('PolicyDefinitions', () => {
-  it('has one key per policy type the factory defines, and no other', () => {
-    const keys = Object.keys(schema.definitions.PolicyDefinitions.properties);
+  it('describes the current policy types and accepts the display policy on stored records', () => {
+    const { display, ...current } = schema.definitions.PolicyDefinitions.properties;
+    expect(display).toEqual({ type: 'object' });
+    expect(policyTypes).not.toContain('display');
+    const keys = Object.keys(current);
     expect(keys.toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(policyTypes);
     expect(schema.definitions.PolicyDefinitions.additionalProperties).toEqual(false);
   });
 
-  it('accepts every bundled policy fixture keyed by policy type', () => {
-    const keyed = Object.entries<any>(policies).filter(([, fixture]) =>
+  it('loads and reads a stored display policy', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord();
+    const display = { public: { showCourts: true } };
+    const stored = { ...tournamentRecord, appliedPolicies: { display } };
+    expect(record(stored), ajv.errorsText(record.errors)).toBe(true);
+    expect(tournamentEngine.setState(stored).success).toBe(true);
+    expect(tournamentEngine.getPolicyDefinitions({ policyTypes: ['display'] }).policyDefinitions).toEqual({ display });
+  });
+
+  it('accepts every bundled and catalogue policy keyed by policy type', () => {
+    const keyed = Object.entries<any>({ ...policies, ...cataloguePolicies }).filter(([, fixture]) =>
       Object.keys(fixture).every((key) => policyTypes.includes(key)),
     );
     // CONTROL: the modelled policy types are among those checked
@@ -112,9 +124,9 @@ describe('PolicyDefinitions', () => {
   });
 
   it('rejects a modelled policy carrying a member its type does not declare', () => {
-    const seeding = { ...POLICY_SEEDING_ITF.seeding, seedingPolicyTypo: true };
+    const seeding = { ...TEMPLATE_SEEDING_ITF.seeding, seedingPolicyTypo: true };
     expect(validatePolicies({ seeding })).toEqual(false);
-    expect(validatePolicies({ seeding: POLICY_SEEDING_ITF.seeding })).toEqual(true);
+    expect(validatePolicies({ seeding: TEMPLATE_SEEDING_ITF.seeding })).toEqual(true);
   });
 });
 
@@ -189,6 +201,12 @@ describe('SchedulingPolicy', () => {
 describe('RatingsPolicy', () => {
   const validateRatings = definition('RatingsPolicy');
   const validateCompetition = definition('CompetitionPolicy');
+  // the factory's two ratings policies and the catalogue's presets
+  const ratingsPolicies: Record<string, any> = {
+    POLICY_RATINGS_DEFAULT: policies.POLICY_RATINGS_DEFAULT[POLICY_TYPE_RATINGS],
+    POLICY_RATINGS_COMPETITION_FORM: policies.POLICY_RATINGS_COMPETITION_FORM[POLICY_TYPE_RATINGS],
+    ...ratingsPresets,
+  };
   const DEFAULT = ratingsPolicies.POLICY_RATINGS_DEFAULT;
 
   it('accepts every ratings preset', () => {
@@ -309,7 +327,7 @@ describe('the policy definitions match their TypeScript types', () => {
  */
 describe('stored policies', () => {
   const harness = './src/tests/testHarness';
-  const recordFiles = fs.readdirSync(harness).filter((file: string) => file.endsWith('.json'));
+  const recordFiles: string[] = fs.readdirSync(harness).filter((file: string) => file.endsWith('.codes.json'));
 
   /**
    * Members real records carry that no reader uses. `seedBlocks` predates `seedsCountThresholds` and
@@ -347,22 +365,16 @@ describe('stored policies', () => {
     expect(legacyFound).toEqual(LEGACY);
   });
 
-  it('the harness records still validate as records', () => {
-    const failures = recordFiles
-      .map((file: string) => {
-        const tournamentRecord = JSON.parse(fs.readFileSync(`${harness}/${file}`, { encoding: 'utf8' }));
-        return record(tournamentRecord) ? undefined : `${file}: ${ajv.errorsText(record.errors)}`;
-      })
-      .filter(Boolean);
-    // the harness's own schema suite decides which records are expected to validate; this test
-    // only proves the policy definitions changed nothing: no failure may mention a policy
-    expect(failures.filter((failure) => /olic/.test(failure ?? ''))).toEqual([]);
+  it.each(recordFiles)('validates stored policies in the normalized record %s', (file) => {
+    const tournamentRecord = JSON.parse(fs.readFileSync(`${harness}/${file}`, { encoding: 'utf8' }));
+    expect(migrateTournamentRecord({ tournamentRecord, scope: 'drawShape' }).success).toBe(true);
+    expect(record(tournamentRecord), ajv.errorsText(record.errors)).toBe(true);
   });
 
   it('policies attached through the engine validate, and so does the record holding them', () => {
     const scheduling = { ...POLICY_SCHEDULING_DEFAULT[POLICY_TYPE_SCHEDULING], defaultPeriodLength: 20 };
     mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawId: 'd1', drawSize: 16, seedsCount: 4, policyDefinitions: POLICY_SEEDING_ITF }],
+      drawProfiles: [{ drawId: 'd1', drawSize: 16, seedsCount: 4, policyDefinitions: TEMPLATE_SEEDING_ITF }],
       policyDefinitions: { [POLICY_TYPE_SCHEDULING]: scheduling },
       setState: true,
     });

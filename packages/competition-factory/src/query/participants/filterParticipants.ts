@@ -10,13 +10,13 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import { ParticipantFilters } from '@Types/factoryTypes';
-import type { Tournament } from '@Types/tournamentTypes';
+import type { Participant, Tournament } from '@Types/tournamentTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SINGLES } from '@Constants/eventConstants';
 
 type FilterParticipantsArgs = {
   participantFilters: ParticipantFilters;
-  participants: HydratedParticipant[];
+  participants: (Participant | HydratedParticipant)[];
   tournamentRecord: Tournament;
 };
 
@@ -26,7 +26,7 @@ export function filterParticipants({
   participants = [],
 }: FilterParticipantsArgs): HydratedParticipant[] {
   if (!Object.keys(participantFilters).length) {
-    return participants;
+    return participants as HydratedParticipant[];
   }
 
   const {
@@ -64,11 +64,30 @@ export function filterParticipants({
       );
     }, []);
 
+  // A grouping participant stores only its individualParticipantIds; an accessor that reads through
+  // `individualParticipants` is given the individuals, resolved among the participants filtered (which may be
+  // hydrated) and then the record's own.
+  let participantsById: Map<string, Participant | HydratedParticipant> | undefined;
+  const individualParticipantsOf = (participant: Participant | HydratedParticipant) => {
+    participantsById ??= new Map(
+      [...(tournamentRecord?.participants ?? []), ...participants].map((p) => [p.participantId, p]),
+    );
+    return (participant.individualParticipantIds ?? [])
+      .map((individualParticipantId) => participantsById?.get(individualParticipantId))
+      .filter(Boolean);
+  };
+  const readsIndividuals = (accessor: unknown) =>
+    typeof accessor === 'string' && accessor.split('.')[0] === 'individualParticipants';
+
   const participantHasAccessorValues = (participant) => {
     return accessorValues?.reduce((hasValues, keyValue) => {
       const { accessor, value } = keyValue;
+      const element =
+        readsIndividuals(accessor) && !participant.individualParticipants && participant.individualParticipantIds
+          ? { ...participant, individualParticipants: individualParticipantsOf(participant) }
+          : participant;
       const { values } = getAccessorValue({
-        element: participant,
+        element,
         accessor,
       });
       return hasValues && values?.includes(value);
@@ -158,7 +177,7 @@ export function filterParticipants({
     participants = participants?.filter((participant) => participantIds.has(participant.participantId));
   }
 
-  return participants;
+  return participants as HydratedParticipant[];
 }
 
 function isValidFilterArray(filter) {

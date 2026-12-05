@@ -1,13 +1,14 @@
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { POLICY_COMPETITION_PRESSURE } from '@Fixtures/policies/POLICY_COMPETITION_PRESSURE';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
+
 import { AD_HOC } from '@Constants/drawDefinitionConstants';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
 
@@ -35,7 +36,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -104,6 +105,6 @@ describe('a result under a per-matchUp competition policy is recorded whole', ()
     // CONTROL: v1's write changed the stored competition state
     expect(states(v1.record)).not.toEqual(states(JSON.stringify(prepared.prepared)));
     // ...and v2 leaves the state v1 leaves
-    expect(states(playCall(OUTCOME_PIPELINE_V2, prepared).record)).toEqual(states(v1.record));
+    expect(states(playCall(prepared).record)).toEqual(states(v1.record));
   });
 });

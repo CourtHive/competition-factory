@@ -4,27 +4,21 @@ title: Sanctioning Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`querySanctioningRecord`](/docs/implementation/records/querySanctioningRecord), [`validateStatusTransition`](/docs/implementation/validation/validateStatusTransition). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) for each route’s status and replacement. The individual references cover [`querySanctioningRecord`](/docs/implementation/records/querySanctioningRecord), [`validateStatusTransition`](/docs/implementation/validation/validateStatusTransition).
 
 :::
 
 ```js
-import { sanctioningGovernor } from 'tods-competition-factory';
+import { sanctioningGovernor } from 'competition-factory';
 ```
 
-:::info Also on tools
+:::info Standalone tools
 
-These sanctioningGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.sanctioning.querySanctioningRecord`, `tools.sanctioning.validateStatusTransition`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+Use `tools.sanctioning.querySanctioningRecord` and `tools.sanctioning.validateStatusTransition` with their original parameters. Factory 8.0 retires the governor aliases. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
 The **sanctioningGovernor** re-exports all sanctioning mutation and query functions for use outside the sanctioning engine. While the `sanctioningEngine` provides a complete stateful API, the governor exports individual functions that can be called directly with a `sanctioningRecord` parameter.
-
-:::note Reachable since 7.x
-The governor was implemented but never registered in the governors index, so none of its methods
-reached any engine and nothing here could be imported. Registering it added 35 methods to the engine
-surface. If you tried to use this page before 7.x and could not, that is why.
-:::
 
 For full engine documentation including state management, executionQueue, and workflow examples, see [Sanctioning Engine](../engines/sanctioning-engine.md).
 
@@ -177,13 +171,13 @@ Endorsement sub-workflow.
 
 ```ts
 // Request
-{ sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference }
+requestEndorsement(params: { sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference })
 
 // Endorse
-{ sanctioningRecord; endorserNotes?: string; conditions?: string[] }
+endorseApplication(params: { sanctioningRecord; endorserNotes?: string; conditions?: string[] })
 
 // Decline
-{ sanctioningRecord; declineReason?: string }
+declineEndorsement(params: { sanctioningRecord; declineReason?: string })
 ```
 
 ---
@@ -282,14 +276,13 @@ Compliance item lifecycle management.
 
 ```ts
 // Submit
-{ sanctioningRecord; itemId: string; value?: any }
+submitComplianceItem(params: { sanctioningRecord; itemId: string; value?: any })
 
 // Verify
-{ sanctioningRecord; itemId: string }
-// Returns: { success, allCompliant: boolean }
+verifyComplianceItem(params: { sanctioningRecord; itemId: string }): { success: boolean; allCompliant: boolean }
 
 // Waive
-{ sanctioningRecord; itemId: string; reason?: string }
+waiveComplianceItem(params: { sanctioningRecord; itemId: string; reason?: string })
 ```
 
 ---
@@ -318,7 +311,7 @@ Transitions to `CLOSED` (terminal).
 
 ### querySanctioningRecord
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`querySanctioningRecord`](/docs/implementation/records/querySanctioningRecord). Package-export status is a separate decision.
+**Removed in 8.0.0.** Call `tools.sanctioning.querySanctioningRecord` with the same arguments. See the [`querySanctioningRecord` reference](/docs/implementation/records/querySanctioningRecord).
 
 ### getAvailableTransitions
 
@@ -408,4 +401,4 @@ Checks: insurance, safety plan, medical plan, anti-corruption, safeguarding, lea
 
 ### validateStatusTransition
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateStatusTransition`](/docs/implementation/validation/validateStatusTransition). Package-export status is a separate decision.
+**Removed in 8.0.0.** Call `tools.sanctioning.validateStatusTransition` with the same arguments. See the [`validateStatusTransition` reference](/docs/implementation/validation/validateStatusTransition).

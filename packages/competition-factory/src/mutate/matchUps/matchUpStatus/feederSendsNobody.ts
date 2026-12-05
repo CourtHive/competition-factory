@@ -25,8 +25,8 @@ export type FeederSendsNobody = 'FEEDER_HOLDS_BYE' | 'DOUBLE_EXIT' | 'NOBODY_LOS
  *  - holds a BYE: a BYE matchUp has no winner or loser, so nothing comes down its loser link (`FEEDER_HOLDS_BYE`);
  *  - is a double exit (`DOUBLE_EXIT`);
  *  - is decided and its losing side holds nobody: it was won against a produced or carried exit (`NOBODY_LOST`);
- *  - is undecided and one side holds, alone, the exit a double exit produced along its winner path, which is the side that
- *    will lose (`EXIT_PENDING`; an exit that came over a loser link waits for the award);
+ *  - is undecided and one side holds, alone, the exit a double exit produced along its winner path or straight over its
+ *    loser link, which is the side that will lose (`EXIT_PENDING`; an exit relayed further waits for the award);
  *  - feeds a FIRST_MATCHUP link and every participant who could lose it already has a scored win, so none crosses
  *    (`getDrawPositionWinCount`, the engine's own eligibility rule; `LINK_EXCLUDES`).
  *
@@ -59,17 +59,18 @@ export function feederSendsNobody({
   const beingUnwound = !!withdrawn?.has(feeder.matchUpId);
   const originWithdrawn = (sideNumber: number) =>
     !!withdrawn?.has(feeder.sideExitProvenance?.[sideNumber]?.sourceMatchUpId ?? '');
-  // an exit a double exit produced and sent along its WINNER path, standing alone on its side: nobody will ever stand
-  // there, so the side loses, and forward play owes the loser seat its BYE at once (`advanceByeToLoserMatchUp`). An exit
-  // that arrived over a LOSER link waits for the award, and the seat is owed a BYE only then
-  // (`anUndoneAwardTakesBackItsLoserSeatBye`)
+  // an exit a double exit produced, standing alone on its side, in the matchUp its winner path or its loser link feeds:
+  // nobody will ever stand there, so the side loses whoever arrives opposite, and the loser seat is owed its BYE at once,
+  // while the exit still waits for that arrival (census F2 policy off, `censusF2RefusalRegression20261011`). An exit
+  // relayed a round on in the other structure, by the reservation of the matchUp the loser link feeds, waits for the
+  // award, and its seat is owed a BYE only then (`anUndoneAwardTakesBackItsLoserSeatBye`)
   const pendingProducedExit = (sideNumber: number) => {
     const entry = feeder.sideExitProvenance?.[sideNumber];
     if (!carriedExitStatus(entry) || !isDoubleExit(entry?.previousMatchUpStatus) || originWithdrawn(sideNumber))
       return false;
     if (feeder.sides?.some((side) => side?.sideNumber === sideNumber && side.participantId)) return false;
     const source = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === entry?.sourceMatchUpId);
-    return !!source && source.structureId === feeder.structureId;
+    return !!source && (source.structureId === feeder.structureId || source.loserMatchUpId === feeder.matchUpId);
   };
 
   if (!beingUnwound && isDoubleExit(feeder.matchUpStatus)) return 'DOUBLE_EXIT';
@@ -169,7 +170,7 @@ export function byeSeatPositionsOwedTo({
  * exit's loser seat shows the exit it produced when `doubleExitPropagateBye` is false, whether the double exit was
  * entered or two exits converged into it, unless the seat is a fed-in position (`hasFedDrawPosition`), which takes a BYE
  * whatever the policy. Before this rule a converged double exit's seat held a BYE or the produced exit depending on the
- * order the results were entered (`reclaimSingleExitBye` against the settled-seat rule of census S6 20694910).
+ * order the results were entered (`reclaimSingleExitBye` against the settled-seat rule, seed 20694910).
  */
 export function seatShowsBye({
   appliedPolicies,

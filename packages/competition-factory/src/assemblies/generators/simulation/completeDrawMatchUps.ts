@@ -1,4 +1,5 @@
 import { automatedPlayoffPositioning } from '@Mutate/drawDefinitions/automatedPlayoffPositioning';
+import { attachGeneratedLineUps } from '@Mutate/matchUps/lineUps/attachGeneratedLineUps';
 import { getLuckyDrawRoundStatus } from '@Query/drawDefinition/getLuckyDrawRoundStatus';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { recordSetMatchUpStatus, recorded } from '@Mutate/simulation/scenarioRecorder';
@@ -8,6 +9,7 @@ import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers
 import { generateLineUps } from '@Generators/participants/generateLineUps';
 import { generateOutcome } from '@Generators/simulation/generateOutcome';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
+import type { CompleteDrawMatchUpsArgs } from '@Types/mocksTypes';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
 import { getMatchUpId } from '@Functions/global/extractors';
@@ -15,7 +17,7 @@ import { intersection } from '@Tools/arrays';
 
 // writes logged when a scenario is recorded (see scenarioRecorder)
 const automatedPlayoffPositioningRecorded = recorded('automatedPlayoffPositioning', automatedPlayoffPositioning);
-const generateLineUpsRecorded = recorded('generateLineUps', generateLineUps);
+const attachLineUpsRecorded = recorded('attachGeneratedLineUps', attachGeneratedLineUps);
 
 // constants and types
 import { ErrorType, INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
@@ -37,7 +39,7 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 /**
- * A TEAM draw's lineUps, through the public `generateLineUps` with `attach`: each team's players from its own
+ * A TEAM draw's lineUps, through generation and explicit whole-draw attachment: each team's players from its own
  * roster (by the event category's ranking when it has one, else in roster order), by collection gender, at most
  * one singles position each, and never a player who belongs to another team of the event. The lineUps are written
  * to the draw (with its change notice) and the pairs they need are added.
@@ -48,14 +50,21 @@ import {
 function assignDrawLineUps({ event, tournamentRecord, drawDefinition }) {
   const categoryName = event?.category?.ageCategoryCode || event?.category?.categoryName;
   const scaleAccessor = categoryName ? { scaleName: categoryName, sortOrder: ASCENDING, scaleType: RANKING } : {};
-  const result = generateLineUpsRecorded({
+  const generated = generateLineUps({
     exclusiveSingles: true,
     singlesOnly: true,
     tournamentRecord,
     drawDefinition,
     scaleAccessor,
-    attach: true,
     event,
+  });
+  if (generated.error || !generated.lineUps || !generated.participantsToAdd) return generated;
+  const result = attachLineUpsRecorded({
+    tournamentRecord,
+    event,
+    drawDefinition,
+    lineUps: generated.lineUps,
+    participantsToAdd: generated.participantsToAdd,
   });
   return result.error ? result : undefined;
 }
@@ -172,14 +181,19 @@ function completeStructureMatchUps({
   return undefined;
 }
 
-export function completeDrawMatchUps(params): {
+type CompleteDrawMatchUpsResult = {
   awaitingLuckySelection?: LuckySelection[];
   completeRoundRobinPlayoffs?: boolean;
   completedCount?: number;
   remainingCount?: number;
   success?: boolean;
   error?: ErrorType;
-} {
+};
+
+// the declared request; the body reads the draw's structures unguarded, so it keeps its own untyped parameter
+export function completeDrawMatchUps(params: CompleteDrawMatchUpsArgs): CompleteDrawMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
   const {
     matchUpStatusProfile,
     completeAllMatchUps,
@@ -415,7 +429,8 @@ function luckySelections(
 
 export function completeDrawMatchUp(params) {
   const {
-    matchUpStatusCodes,
+    matchUpStatusCode,
+    sideStatusCodes,
     policyDefinitions,
     tournamentRecord,
     drawDefinition,
@@ -438,7 +453,8 @@ export function completeDrawMatchUp(params) {
     winningSide,
   });
 
-  if (matchUpStatusCodes) outcome.matchUpStatusCodes = matchUpStatusCodes;
+  if (sideStatusCodes) outcome.sideStatusCodes = sideStatusCodes;
+  if (matchUpStatusCode) outcome.matchUpStatusCode = matchUpStatusCode;
 
   recordSetMatchUpStatus({ policyDefinitions, drawDefinition, matchUpFormat, matchUpId, outcome });
   return setMatchUpStatus({

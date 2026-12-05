@@ -17,6 +17,10 @@ import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
  * matchUp"*, and the reverse case (an exit re-entered as COMPLETED) withdraws it, on the same terms.
  * Before this, v1 changed the status alone in both directions: the loser's consolation matchUp stayed
  * TO_BE_PLAYED after a walkover, and kept a walkover after the exit was corrected to a played result.
+ *
+ * Where the carried exit lands opposite an EMPTY seat it is PENDING: the matchUp records the exit with no
+ * winningSide and nobody advances from it. When the awaited participant arrives, it is decided for them, they
+ * advance, and the carrier goes on over the loser link.
  */
 const DRAW_ID = 'relabel';
 
@@ -61,9 +65,21 @@ it('COMPLETED re-entered as a WALKOVER carries the exit to the loser already dir
 
   enter(at(MAIN, 1, 1), { matchUpStatus: WALKOVER, winningSide: 1 }, true);
 
-  const consolation = at(CONSOLATION, 1, 1);
+  // PENDING: the seat opposite the loser awaits the loser of MAIN 1/2, so nobody is awarded the walkover
+  let consolation = at(CONSOLATION, 1, 1);
   expect(consolation.matchUpStatus).toEqual(WALKOVER);
+  expect(consolation.winningSide).toBeUndefined();
+  expect(consolation.sides.map((side: any) => side.participantId).filter(Boolean)).toEqual([loserId]);
+  expect(at(CONSOLATION, 2, 1).sides.some((side: any) => side.participantId)).toEqual(false);
+
+  // the awaited participant arrives, and the walkover is decided for them; they advance
+  enter(at(MAIN, 1, 2), played(1), true);
+  const arrivalId = at(MAIN, 1, 2).sides.find((side: any) => side.sideNumber === 2).participantId;
+  consolation = at(CONSOLATION, 1, 1);
+  expect(consolation.matchUpStatus).toEqual(WALKOVER);
+  expect(consolation.winningSide).toEqual(loserSideIn(consolation, arrivalId));
   expect(consolation.winningSide).toEqual(3 - loserSideIn(consolation, loserId));
+  expect(loserSideIn(at(CONSOLATION, 2, 1), arrivalId)).toBeDefined();
 });
 
 it('a WALKOVER re-entered as COMPLETED withdraws the exit it carried', () => {
@@ -137,6 +153,7 @@ it('carries the exit when the WINNER has already played on (the active-downstrea
 
   enter(at(MAIN, 1, 1), { matchUpStatus: WALKOVER, winningSide: 1 }, true);
 
+  // both seats are held (MAIN 1/2 was played first), so the walkover is decided at once for the opponent
   const consolation = at(CONSOLATION, 1, 1);
   expect(consolation.matchUpStatus).toEqual(WALKOVER);
   expect(consolation.winningSide).toEqual(3 - loserSideIn(consolation, loserId));
@@ -177,15 +194,28 @@ it('COMPASS: withdrawing the carried exit also takes back where losing it sent t
 
   enter(byName('East', 1, 1), { matchUpStatus: WALKOVER, winningSide: 1 }, true);
   const loserId = byName('East', 1, 1).sides.find((side: any) => side.sideNumber === 2).participantId;
-  // CONTROL: the carried walkover lost them West 1/1, and losing it sent them on to South
+  // PENDING: the carried walkover waits in West 1/1 for the loser of East 1/2; the carrier goes no further yet
   expect(byName('West', 1, 1).matchUpStatus).toEqual(WALKOVER);
+  expect(byName('West', 1, 1).winningSide).toBeUndefined();
+  expect(holding(loserId, 'South')).toEqual([]);
+
+  // the awaited participant arrives: the walkover is decided for them, and losing it sends the carrier on to South
+  enter(byName('East', 1, 2), played(1), true);
+  const arrivalId = byName('East', 1, 2).sides.find((side: any) => side.sideNumber === 2).participantId;
+  const west = byName('West', 1, 1);
+  expect(west.matchUpStatus).toEqual(WALKOVER);
+  expect(west.sides.find((side: any) => side.sideNumber === west.winningSide)?.participantId).toEqual(arrivalId);
+  expect(holding(arrivalId, 'West').length).toEqual(2);
   expect(holding(loserId, 'South').length).toBeGreaterThan(0);
 
   enter(byName('East', 1, 1), played(1), true);
 
   expect(byName('West', 1, 1).matchUpStatus).toEqual(TO_BE_PLAYED);
+  expect(byName('West', 1, 1).winningSide).toBeUndefined();
   expect(holding(loserId, 'West').length).toBeGreaterThan(0);
   expect(holding(loserId, 'South')).toEqual([]);
+  // the walkover the arrival was given is withdrawn with it: they hold West 1/1 only
+  expect(holding(arrivalId, 'West').length).toEqual(1);
 });
 
 it('withdraws one origin of a CONVERGED carried exit, and the draw stays consistent (census 9000008, F2)', () => {

@@ -1,4 +1,4 @@
-import { modifyCollectionDefinition } from '@Mutate/tieFormat/modifyCollectionDefinition';
+import { modifyCollectionDefinition, type TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
 import { removeCollectionDefinition } from '@Mutate/tieFormat/removeCollectionDefinition';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import { addCollectionDefinition } from '@Mutate/tieFormat/addCollectionDefinition';
@@ -6,6 +6,7 @@ import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { nonTeamTieFormatTargetRefusal } from '@Validators/nonTeamTieFormat';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { numericSortValue } from '@Tools/arrays';
 import { xa } from '@Tools/extractAttributes';
@@ -44,6 +45,10 @@ export function modifyTieFormat({
 }: ModifyTieFormatArgs) {
   const stack = 'modifyTieFormat';
 
+  // a tieFormat edit on an event or draw that is not TEAM is refused, before anything is written
+  const targetRefusal = nonTeamTieFormatTargetRefusal({ drawDefinition, event });
+  if (targetRefusal) return decorateResult({ result: targetRefusal, stack });
+
   if (
     !validateTieFormat({
       tieFormat: modifiedTieFormat,
@@ -68,7 +73,7 @@ export function modifyTieFormat({
   if (result.error) return decorateResult({ result, stack });
 
   const { matchUp, tieFormat: existingTieFormat } = result;
-  const tieFormat = copyTieFormat(existingTieFormat);
+  const tieFormat = copyTieFormat(existingTieFormat)!;
   const choiceEdit = choiceEditRefusal(existingTieFormat, modifiedTieFormat);
   if (choiceEdit) return choiceEdit;
 
@@ -104,7 +109,7 @@ export function modifyTieFormat({
 
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
 
-  const modifications: any[] = [];
+  const modifications: TieFormatModification[] = [];
   let processedTieFormat;
 
   const tieFormatName = modifiedTieFormat.tieFormatName;

@@ -2,16 +2,16 @@ import { getParticipantResults } from '@Query/matchUps/roundRobinTally/getPartic
 import { overtimeResultString } from '@Helpers/matchUpFormatCode/overtimeContext';
 import { validateTallyPolicy } from '@Validators/validateTallyPolicy';
 import { validateScore } from '@Scoring/analysis/validateScore';
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants and types
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
+
 import { INVALID_SCORE, UNDECIDED_LEVEL_RESULT } from '@Constants/errorConditionConstants';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 
 /*
@@ -21,8 +21,6 @@ import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
  * - a result decided outside its score in an overtime format is refused where the score already decides the match;
  * - a result decided outside its score in a format without overtime gets the same legible `score.overtime.scoreString`.
  */
-
-afterEach(() => setOutcomePipeline());
 
 // IIHF: three 20-minute periods, five minutes of sudden-death overtime, then a shootout
 const HOCKEY = 'PER3XA-S:T20P-O:1SD/T5P-F:SO5';
@@ -53,80 +51,73 @@ function score(drawId: string, matchUpId: string, outcome: Record<string, unknow
 
 const stored = (matchUp: any) => matchUp.score?.sets?.map(({ side1Score, side2Score }) => [side1Score, side2Score]);
 
-describe.each<OutcomePipelineMode>([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL])(
-  'a goalless period is recorded, pipeline %s',
-  (pipeline) => {
-    it('a 0-0 half or period of a complete result is kept, in a format with or without overtime', () => {
-      setOutcomePipeline(pipeline);
-      for (const [matchUpFormat, sets] of [
-        [SOCCER, periods([1, 0], [0, 0])],
-        ['PER3A-S:T20', periods([1, 0], [0, 0], [1, 0])],
-        [HOCKEY, periods([1, 0], [0, 0], [1, 0])],
-      ] as const) {
-        const { drawId, matchUpIds } = firstMatchUp(matchUpFormat);
-        const { result, matchUp } = score(drawId, matchUpIds[0], {
-          matchUpStatus: COMPLETED,
-          score: { sets },
-          winningSide: 1,
-        });
-        expect({ matchUpFormat, success: result.success }).toEqual({ matchUpFormat, success: true });
-        expect(stored(matchUp)).toEqual(sets.map(({ side1Score, side2Score }) => [side1Score, side2Score]));
-      }
-    });
-
-    it('in a match in progress, a 0-0 period is kept once play follows it; a trailing one is a placeholder', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpIds } = firstMatchUp('SET3XA-S:T10');
-      const followed = score(drawId, matchUpIds[0], {
-        matchUpStatus: IN_PROGRESS,
-        score: { sets: periods([0, 0], [1, 0]) },
-      });
-      expect(followed.result.success).toEqual(true);
-      expect(stored(followed.matchUp)).toEqual([
-        [0, 0],
-        [1, 0],
-      ]);
-      const trailing = score(drawId, matchUpIds[1], {
-        matchUpStatus: IN_PROGRESS,
-        score: { sets: periods([1, 0], [0, 0]) },
-      });
-      expect(trailing.result.success).toEqual(true);
-      expect(stored(trailing.matchUp)).toEqual([[1, 0]]);
-    });
-
-    it('a closed 0-0 period of a match in progress is kept', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpIds } = firstMatchUp('SET3XA-S:T10');
-      const sets = [{ ...periods([1, 0])[0] }, { setNumber: 2, side1Score: 0, side2Score: 0, segmentComplete: true }];
-      const { result, matchUp } = score(drawId, matchUpIds[0], { matchUpStatus: IN_PROGRESS, score: { sets } });
-      expect(result.success).toEqual(true);
-      expect(stored(matchUp)).toEqual([
-        [1, 0],
-        [0, 0],
-      ]);
-    });
-
-    it('a 0-0 set of a format counted in sets is still a placeholder', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpIds } = firstMatchUp('SET3-S:6/TB7');
-      const sets = [
-        { setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 },
-        { setNumber: 2, side1Score: 6, side2Score: 3, winningSide: 1 },
-        { setNumber: 3, side1Score: 0, side2Score: 0 },
-      ];
+describe('a goalless period is recorded', () => {
+  it('a 0-0 half or period of a complete result is kept, in a format with or without overtime', () => {
+    for (const [matchUpFormat, sets] of [
+      [SOCCER, periods([1, 0], [0, 0])],
+      ['PER3A-S:T20', periods([1, 0], [0, 0], [1, 0])],
+      [HOCKEY, periods([1, 0], [0, 0], [1, 0])],
+    ] as const) {
+      const { drawId, matchUpIds } = firstMatchUp(matchUpFormat);
       const { result, matchUp } = score(drawId, matchUpIds[0], {
         matchUpStatus: COMPLETED,
         score: { sets },
         winningSide: 1,
       });
-      expect(result.success).toEqual(true);
-      expect(stored(matchUp)).toEqual([
-        [6, 4],
-        [6, 3],
-      ]);
+      expect({ matchUpFormat, success: result.success }).toEqual({ matchUpFormat, success: true });
+      expect(stored(matchUp)).toEqual(sets.map(({ side1Score, side2Score }) => [side1Score, side2Score]));
+    }
+  });
+
+  it('in a match in progress, a 0-0 period is kept once play follows it; a trailing one is a placeholder', () => {
+    const { drawId, matchUpIds } = firstMatchUp('SET3XA-S:T10');
+    const followed = score(drawId, matchUpIds[0], {
+      matchUpStatus: IN_PROGRESS,
+      score: { sets: periods([0, 0], [1, 0]) },
     });
-  },
-);
+    expect(followed.result.success).toEqual(true);
+    expect(stored(followed.matchUp)).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+    const trailing = score(drawId, matchUpIds[1], {
+      matchUpStatus: IN_PROGRESS,
+      score: { sets: periods([1, 0], [0, 0]) },
+    });
+    expect(trailing.result.success).toEqual(true);
+    expect(stored(trailing.matchUp)).toEqual([[1, 0]]);
+  });
+
+  it('a closed 0-0 period of a match in progress is kept', () => {
+    const { drawId, matchUpIds } = firstMatchUp('SET3XA-S:T10');
+    const sets = [{ ...periods([1, 0])[0] }, { setNumber: 2, side1Score: 0, side2Score: 0, segmentComplete: true }];
+    const { result, matchUp } = score(drawId, matchUpIds[0], { matchUpStatus: IN_PROGRESS, score: { sets } });
+    expect(result.success).toEqual(true);
+    expect(stored(matchUp)).toEqual([
+      [1, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('a 0-0 set of a format counted in sets is still a placeholder', () => {
+    const { drawId, matchUpIds } = firstMatchUp('SET3-S:6/TB7');
+    const sets = [
+      { setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 },
+      { setNumber: 2, side1Score: 6, side2Score: 3, winningSide: 1 },
+      { setNumber: 3, side1Score: 0, side2Score: 0 },
+    ];
+    const { result, matchUp } = score(drawId, matchUpIds[0], {
+      matchUpStatus: COMPLETED,
+      score: { sets },
+      winningSide: 1,
+    });
+    expect(result.success).toEqual(true);
+    expect(stored(matchUp)).toEqual([
+      [6, 4],
+      [6, 3],
+    ]);
+  });
+});
 
 describe('hockey: 3-2-1-0 from how each result was decided', () => {
   // IIHF: 3 for a win in regulation; 2 for a win in overtime or the shootout, 1 for that loss; 0 for a regulation loss
@@ -140,86 +131,77 @@ describe('hockey: 3-2-1-0 from how each result was decided', () => {
     },
   };
 
-  it.each<OutcomePipelineMode>([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL])(
-    'regulation, overtime and shootout results earn their points, pipeline %s',
-    (pipeline) => {
-      setOutcomePipeline(pipeline);
-      expect(validateTallyPolicy({ tallyPolicy: IIHF as any }).error).toBeUndefined();
-      const { drawId } = firstMatchUp(HOCKEY, ROUND_ROBIN, 3);
-      const all = tournamentEngine.allDrawMatchUps({ drawId }).matchUps.map(({ matchUpId }) => matchUpId);
-      expect(all).toHaveLength(3);
-      const outcomes = [
-        // a regulation win with a scoreless period
-        { winningSide: 1, sets: periods([1, 0], [0, 0], [1, 0]), decidedIn: 'REGULATION', points: [3, 0] },
-        // sudden death in overtime
-        { winningSide: 2, sets: periods([1, 0], [0, 1], [0, 0], [0, 1]), decidedIn: 'OVERTIME', points: [1, 2] },
-        // a scoreless overtime, then the shootout 3-2
-        {
-          winningSide: 1,
-          sets: periods([1, 0], [0, 1], [0, 0], [0, 0], [3, 2]),
-          decidedIn: 'DECIDER',
-          points: [2, 1],
-        },
-      ];
-      const scored = all.map((matchUpId, index) => {
-        const { winningSide, sets } = outcomes[index];
-        return score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets }, winningSide });
-      });
-      scored.forEach(({ result, matchUp }, index) => {
-        expect(result.success).toEqual(true);
-        expect(matchUp.score.overtime.decidedIn).toEqual(outcomes[index].decidedIn);
-      });
+  it('regulation, overtime and shootout results earn their points', () => {
+    expect(validateTallyPolicy({ tallyPolicy: IIHF as any }).error).toBeUndefined();
+    const { drawId } = firstMatchUp(HOCKEY, ROUND_ROBIN, 3);
+    const all = tournamentEngine.allDrawMatchUps({ drawId }).matchUps.map(({ matchUpId }) => matchUpId);
+    expect(all).toHaveLength(3);
+    const outcomes = [
+      // a regulation win with a scoreless period
+      { winningSide: 1, sets: periods([1, 0], [0, 0], [1, 0]), decidedIn: 'REGULATION', points: [3, 0] },
+      // sudden death in overtime
+      { winningSide: 2, sets: periods([1, 0], [0, 1], [0, 0], [0, 1]), decidedIn: 'OVERTIME', points: [1, 2] },
+      // a scoreless overtime, then the shootout 3-2
+      {
+        winningSide: 1,
+        sets: periods([1, 0], [0, 1], [0, 0], [0, 0], [3, 2]),
+        decidedIn: 'DECIDER',
+        points: [2, 1],
+      },
+    ];
+    const scored = all.map((matchUpId, index) => {
+      const { winningSide, sets } = outcomes[index];
+      return score(drawId, matchUpId, { matchUpStatus: COMPLETED, score: { sets }, winningSide });
+    });
+    scored.forEach(({ result, matchUp }, index) => {
+      expect(result.success).toEqual(true);
+      expect(matchUp.score.overtime.decidedIn).toEqual(outcomes[index].decidedIn);
+    });
 
-      const matchUps = scored.map(({ matchUp }) => matchUp);
-      const tally: any = getParticipantResults({ matchUps, tallyPolicy: IIHF as any });
-      matchUps.forEach((matchUp, index) => {
-        const points = [1, 2].map((sideNumber) => {
-          const { participantId } = matchUp.sides.find((side) => side.sideNumber === sideNumber);
-          return tally.participantResults[participantId].classificationContributions.find(
-            (contribution) => contribution.matchUpId === matchUp.matchUpId,
-          ).points;
-        });
-        expect(points).toEqual(outcomes[index].points);
+    const matchUps = scored.map(({ matchUp }) => matchUp);
+    const tally: any = getParticipantResults({ matchUps, tallyPolicy: IIHF as any });
+    matchUps.forEach((matchUp, index) => {
+      const points = [1, 2].map((sideNumber) => {
+        const { participantId } = matchUp.sides.find((side) => side.sideNumber === sideNumber);
+        return tally.participantResults[participantId].classificationContributions.find(
+          (contribution) => contribution.matchUpId === matchUp.matchUpId,
+        ).points;
       });
-    },
-  );
+      expect(points).toEqual(outcomes[index].points);
+    });
+  });
 });
 
-describe.each<OutcomePipelineMode>([OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_DIFFERENTIAL])(
-  'a level finish after a finite overtime with no decider, pipeline %s',
-  (pipeline) => {
-    // 90 minutes, then two periods of extra time, then the match stands level
-    const EXTRA_TIME = 'HAL2XA-S:T45P-O:2/T15P';
-    const LEVEL_AFTER_EXTRA_TIME = periods([1, 0], [0, 1], [0, 0], [0, 0]);
+describe('a level finish after a finite overtime with no decider', () => {
+  // 90 minutes, then two periods of extra time, then the match stands level
+  const EXTRA_TIME = 'HAL2XA-S:T45P-O:2/T15P';
+  const LEVEL_AFTER_EXTRA_TIME = periods([1, 0], [0, 1], [0, 0], [0, 0]);
 
-    it('is a draw in a round robin', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpIds } = firstMatchUp(EXTRA_TIME);
-      const { result, matchUp } = score(drawId, matchUpIds[0], {
-        matchUpStatus: COMPLETED,
-        score: { sets: LEVEL_AFTER_EXTRA_TIME },
-      });
-      expect(result.success).toEqual(true);
-      expect(matchUp.score.overtime).toMatchObject({ decidedIn: 'OVERTIME', scoreString: '1-1 (OT 2, drawn)' });
-      const tally: any = getParticipantResults({ matchUps: [matchUp] });
-      for (const { participantId } of matchUp.sides)
-        expect(tally.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, matchUpsWon: 0 });
+  it('is a draw in a round robin', () => {
+    const { drawId, matchUpIds } = firstMatchUp(EXTRA_TIME);
+    const { result, matchUp } = score(drawId, matchUpIds[0], {
+      matchUpStatus: COMPLETED,
+      score: { sets: LEVEL_AFTER_EXTRA_TIME },
     });
+    expect(result.success).toEqual(true);
+    expect(matchUp.score.overtime).toMatchObject({ decidedIn: 'OVERTIME', scoreString: '1-1 (OT 2, drawn)' });
+    const tally: any = getParticipantResults({ matchUps: [matchUp] });
+    for (const { participantId } of matchUp.sides)
+      expect(tally.participantResults[participantId]).toMatchObject({ matchUpsDrawn: 1, matchUpsWon: 0 });
+  });
 
-    it('needs a decision where a winner must advance', () => {
-      setOutcomePipeline(pipeline);
-      const { drawId, matchUpIds } = firstMatchUp(EXTRA_TIME, SINGLE_ELIMINATION);
-      const level = score(drawId, matchUpIds[0], { matchUpStatus: COMPLETED, score: { sets: LEVEL_AFTER_EXTRA_TIME } });
-      expect(level.result.error).toEqual(UNDECIDED_LEVEL_RESULT);
-      const { result } = score(drawId, matchUpIds[0], {
-        matchUpStatus: COMPLETED,
-        score: decided({ method: 'SHOOTOUT', tally: [5, 4] }, LEVEL_AFTER_EXTRA_TIME),
-        winningSide: 1,
-      });
-      expect(result.success).toEqual(true);
+  it('needs a decision where a winner must advance', () => {
+    const { drawId, matchUpIds } = firstMatchUp(EXTRA_TIME, SINGLE_ELIMINATION);
+    const level = score(drawId, matchUpIds[0], { matchUpStatus: COMPLETED, score: { sets: LEVEL_AFTER_EXTRA_TIME } });
+    expect(level.result.error).toEqual(UNDECIDED_LEVEL_RESULT);
+    const { result } = score(drawId, matchUpIds[0], {
+      matchUpStatus: COMPLETED,
+      score: decided({ method: 'SHOOTOUT', tally: [5, 4] }, LEVEL_AFTER_EXTRA_TIME),
+      winningSide: 1,
     });
-  },
-);
+    expect(result.success).toEqual(true);
+  });
+});
 
 describe('a result decided outside its score, in an overtime format', () => {
   const validate = (sets: ReturnType<typeof periods>, winningSide = 1) =>

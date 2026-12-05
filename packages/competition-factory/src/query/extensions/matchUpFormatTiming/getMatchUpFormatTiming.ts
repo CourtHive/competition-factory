@@ -170,6 +170,21 @@ function timedDefaultMinutesOf(matchUpFormat?: string): number | undefined {
   return minutes;
 }
 
+// Only an entirely timed match has a duration derivable from the set clocks.
+function numberedMinutes(
+  parsed: NonNullable<ReturnType<typeof parseMatchUpFormat>>,
+  setMinutes: number,
+): number | undefined {
+  const overrides = Object.values(parsed.numberedSetFormats ?? {});
+  if (parsed.finalSetFormat) overrides.push(parsed.finalSetFormat);
+  let total = (parsed.bestOf! - overrides.length) * setMinutes;
+  for (const set of overrides) {
+    if (!set.timed || set.minutes === undefined) return undefined;
+    total += set.minutes;
+  }
+  return total;
+}
+
 function deriveTimedDefaultMinutes(parsed: ReturnType<typeof parseMatchUpFormat>): number | undefined {
   if (!parsed) return undefined;
 
@@ -180,6 +195,7 @@ function deriveTimedDefaultMinutes(parsed: ReturnType<typeof parseMatchUpFormat>
   const setMinutes =
     parsed.setFormat?.timed && typeof parsed.setFormat.minutes === 'number' ? parsed.setFormat.minutes : undefined;
   if (typeof setMinutes !== 'number') return undefined;
+  if (parsed.numberedSetFormats) return numberedMinutes(parsed, setMinutes);
 
   // An exactly-N format plays all N segments and leaves `bestOf` undefined: reading only `bestOf` priced
   // SET2XA-S:T45P as one 45-minute half
@@ -229,12 +245,6 @@ type MatchUpFormatTimesArgs = {
   timingDetails: any;
 };
 
-/**
- * The minutes a timing entry states for `eventType`, else for TEAM when the matchUp is a line of a TEAM event, else its
- * `default`. `modifyEventMatchUpFormatTiming` keys a TEAM event's override by the event's type, TEAM, while the
- * collection matchUps it times are SINGLES or DOUBLES: a reader asking for the line's type found no minutes and fell
- * back to defaults, so the override was shown and saved but never used. A key for the line's own type still wins.
- */
 /** the minutes for the matchUp's own type, else the default; a line never reads a TEAM figure */
 function minutesFor(minutes: Record<string, any> | undefined, eventType: string) {
   if (!minutes) return minutes;

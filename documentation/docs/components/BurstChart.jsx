@@ -1,4 +1,4 @@
-import { tournamentEngine, mocksEngine } from 'tods-competition-factory';
+import { tournamentEngine, mocksEngine } from 'competition-factory';
 import React, { useEffect, useState, useRef } from 'react';
 
 const BurstChart = ({ drawSize = 32, seedsCount = 8 }) => {

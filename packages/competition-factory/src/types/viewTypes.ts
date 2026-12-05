@@ -6,9 +6,9 @@
  * one the building code actually returns: optional where it is conditionally present, never invented.
  */
 import type { DrawPublishingDetails, PublishingDetail } from '@Types/publishingTypes';
+import type { EventPublishedSeeding, GroupInfo, RoundProfile } from './factoryTypes';
 import { HydratedMatchUp, HydratedParticipant } from './hydrated';
 import { ErrorType } from '@Constants/errorConditionConstants';
-import type { GroupInfo, RoundProfile } from './factoryTypes';
 import type {
   Address,
   Booking,
@@ -84,8 +84,10 @@ export type TournamentPublishState = {
     eventIds?: string[];
   };
   info?: PublishingDetail & { eventIds?: string[] };
-  participants?: PublishingDetail;
-  [key: string]: unknown;
+  /** `columns`: the caller's own participant-list display settings, stored as given */
+  participants?: PublishingDetail & { columns?: unknown };
+  /** the language the published views are in (`publishOrderOfPlay`, `publishParticipants`) */
+  language?: string;
 };
 
 /** One structure as listed by `getTournamentInfo({ withStructureDetails: true })`; undefined values are removed. */
@@ -158,10 +160,63 @@ export type EventPublishState = {
   status?: {
     published?: boolean;
     publishedDrawIds?: string[];
-    publishedSeeding?: { published?: boolean; seedingScaleNames?: string[]; drawIds?: string[] };
+    publishedSeeding?: {
+      published?: boolean;
+      seedingScaleNames?: EventPublishedSeeding['seedingScaleNames'];
+      drawIds?: string[];
+    };
     drawDetails?: { [drawId: string]: Partial<DrawPublishingDetails> };
   };
 };
+
+/** An event's publish state as `getPublishState` reports it: its `status` is always present. */
+export type EventPublishStateEntry = EventPublishState & {
+  status: NonNullable<EventPublishState['status']> & { published: boolean };
+};
+
+/** A draw's publish state as `getPublishState` reports it, by drawId or for one `drawId`. */
+export type DrawPublishState = {
+  status: { published: boolean; drawDetail?: Partial<DrawPublishingDetails> };
+};
+
+/** One embargo `getPublishState` lists (`publishState.embargoes`): what it withholds and whether it still does. */
+export type PublishStateEmbargo = {
+  type:
+    | 'information'
+    | 'orderOfPlay'
+    | 'orderOfPlayDate'
+    | 'participants'
+    | 'draw'
+    | 'stage'
+    | 'structure'
+    | 'scheduledRound';
+  /** the date, drawId, `drawId:stage`, structureId or `structureId:roundN` it applies to */
+  id?: string;
+  embargo: string;
+  embargoActive: boolean;
+};
+
+/**
+ * `getPublishState()` with neither `event` nor `eventIds`: the tournament's state (`tournament`, whose `status` says
+ * whether anything is published) and the embargoes, beside each event's state by eventId and each published draw's by
+ * drawId.
+ */
+export type CompetitionPublishState = {
+  tournament?: TournamentPublishState;
+  embargoes?: PublishStateEmbargo[];
+} & { [eventIdOrDrawId: string]: EventPublishStateEntry | DrawPublishState };
+
+/**
+ * `getPublishState(...).publishState`, by what was asked: an event alone, its `EventPublishStateEntry`; an event and
+ * a `drawId`, that draw's `DrawPublishState`; an event and `drawIds`, each draw's by drawId; `eventIds`, each event's by
+ * eventId; otherwise the `CompetitionPublishState`. Narrow it to the form the call asks for.
+ */
+export type PublishState =
+  | EventPublishStateEntry
+  | DrawPublishState
+  | { [drawId: string]: DrawPublishState }
+  | { [eventId: string]: EventPublishStateEntry }
+  | CompetitionPublishState;
 
 /**
  * `getEventData(...).eventData.eventInfo`. `competitionFormat` is withheld while `usePublishState` is set and

@@ -1,13 +1,13 @@
-import engine from '@Engines/syncEngine';
-import { mocksEngine } from '@Assemblies/engines/mock';
-import { setOutcomePipeline } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { afterEach, describe, expect, it } from 'vitest';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 
-afterEach(() => setOutcomePipeline('v1'));
+import { describe, expect, it } from 'vitest';
+import { mocksEngine } from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
 
 describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStatus) => {
-  it.each(['v1', 'v2', 'differential'] as const)('a double-exit TEAM line has no stored winner (%s)', (mode) => {
+  it('a double-exit TEAM line has no stored winner', () => {
     for (const route of ['direct', 'queue-off', 'queue-on']) {
       for (const lineIndex of [0, 1]) {
         engine.reset();
@@ -16,14 +16,18 @@ describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStat
           eventIds: [eventId],
         } = mocksEngine.generateTournamentRecord({
           drawProfiles: [
-            { drawId, drawSize: 4, drawType: 'SINGLE_ELIMINATION', eventType: 'TEAM', tieFormatName: 'DOMINANT_DUO' },
+            {
+              drawId,
+              drawSize: 4,
+              drawType: 'SINGLE_ELIMINATION',
+              eventType: 'TEAM',
+              tieFormat: resolveTieFormat('DOMINANT_DUO'),
+            },
           ],
           nonRandom: 1,
           setState: true,
         });
-        expect(engine.generateLineUps({ drawId, eventId, attach: true, useDefaultEventRanking: true }).success).toBe(
-          true,
-        );
+        expect(generateAndAttachLineUps(engine, { drawId, eventId, useDefaultEventRanking: true }).success).toBe(true);
 
         const firstDual = () =>
           engine
@@ -49,7 +53,7 @@ describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStat
         expect(firstDual()).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
 
         const originalScore = structuredClone(line().score);
-        setOutcomePipeline(mode);
+
         const params = { drawId, matchUpId: lineId, outcome: { matchUpStatus } };
         const result =
           route === 'direct'

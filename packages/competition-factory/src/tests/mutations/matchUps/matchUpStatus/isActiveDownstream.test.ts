@@ -152,24 +152,51 @@ it('Does mark a downstream as active if we are trying to reset the score for one
   //let's set the second match in EAST as a normal score
   matchUpId = 'matchUp-East-RP-1-2';
   result = tournamentEngine.setMatchUpStatus({
-    outcome: { winningSide: 2, scoreStringSide1: '11-3', scoreStringSide2: '3-11' },
+    outcome: { winningSide: 2 },
     propagateExitStatus: false,
     matchUpId,
     drawId,
   });
   expect(result.success).toEqual(true);
 
-  //the first Match in WEST should be a WALKOVER with a winner
-
-  let matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId }).matchUps, 'matchUps');
+  // East-RP-1-2's loser arrives in West opposite the carried exit, so the West walkover is decided for
+  // them; the carrier goes on to South, where nobody holds the other seat yet, so that exit is pending
+  let matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'matchUps');
   let matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   expect(matchUp?.matchUpStatus).toEqual(COMPLETED);
   let westLoserMatchUp = matchUps.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
   expect(westLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(westLoserMatchUp?.winningSide).toEqual(2);
   let southLoserMatchUp = matchUps.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
   expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southLoserMatchUp?.winningSide).toBeUndefined();
   let southEastLoserMatchUp = matchUps.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
+  expect(southEastLoserMatchUp?.matchUpStatus).toEqual(TO_BE_PLAYED);
+  expect((southEastLoserMatchUp?.sides ?? []).filter((side: any) => side.participantId)).toEqual([]);
+
+  // the awaited South participant arrives: East-RP-1-3 and East-RP-1-4 send their losers to West-RP-1-2,
+  // whose loser lands opposite the pending exit. South is decided for the arrival, and the carrier goes on
+  // to SouthEast, where it waits again
+  for (const id of ['matchUp-East-RP-1-3', 'matchUp-East-RP-1-4', 'matchUp-West-RP-1-2']) {
+    result = tournamentEngine.setMatchUpStatus({ outcome: { winningSide: 1 }, matchUpId: id, drawId });
+    expect(result.success).toEqual(true);
+  }
+  matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'matchUps');
+  const carrierId = southLoserMatchUp?.sides?.find((side: any) => side.participantId)?.participantId;
+  const southArrivalId = matchUps
+    .find((mU) => mU.matchUpId === 'matchUp-West-RP-1-2')
+    ?.sides?.find((side: any) => side.sideNumber === 2)?.participantId;
+  southLoserMatchUp = matchUps.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
+  expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  const southWinningSide = southLoserMatchUp?.winningSide;
+  expect(southWinningSide).toBeDefined();
+  expect(southLoserMatchUp?.sides?.find((side: any) => side.sideNumber === southWinningSide)?.participantId).toEqual(
+    southArrivalId,
+  );
+  southEastLoserMatchUp = matchUps.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
   expect(southEastLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southEastLoserMatchUp?.winningSide).toBeUndefined();
+  expect(southEastLoserMatchUp?.sides?.map((side: any) => side.participantId).filter(Boolean)).toEqual([carrierId]);
 
   // Trying to clear the score on either of the first two matches in EAST must still fail — the West
   // consolation matchUp now holds TWO participants, one of whom arrived from East-RP-1-2 and has
@@ -208,10 +235,13 @@ it('Does mark a downstream as active if we are trying to reset the score for one
   expect(matchUp?.matchUpStatus).toEqual(COMPLETED);
   westLoserMatchUp = matchUps.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
   expect(westLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(westLoserMatchUp?.winningSide).toEqual(2);
   southLoserMatchUp = matchUps.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
   expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southLoserMatchUp?.winningSide).toEqual(southWinningSide);
   southEastLoserMatchUp = matchUps.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
   expect(southEastLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southEastLoserMatchUp?.winningSide).toBeUndefined();
 });
 
 /**
@@ -284,16 +314,17 @@ it('clearing the source of a PENDING propagated exit succeeds and withdraws the 
 });
 
 /**
- * The same, three hops deep — and it carried the same title as the FIRST_MATCH_LOSER_CONSOLATION
- * case above until 2026-09-13, so a run reported two identically-named tests and neither name said
- * which draw type had failed.
+ * The same in COMPASS, where a carried exit could chain East → West → South → Southeast. It carried the same title as
+ * the FIRST_MATCH_LOSER_CONSOLATION case above until 2026-09-13, so a run reported two identically-named tests and
+ * neither name said which draw type had failed.
  *
- * COMPASS chains the propagation: East → West → South → Southeast, three carried exits from one
- * walkover. The withdrawal iterates to a fixpoint over `sourceMatchUpId`, so clearing the East
- * matchUp takes back all three. Measured: `carried=3`, `walkoversLeft=0`, draw byte-identical to
- * before the walkover was entered.
+ * A carried exit goes no further than the first matchUp whose other seat is empty: there it is pending, with its
+ * status and provenance but no winningSide, and nobody advances from it. So one walkover in East-RP-1-1 stops at
+ * West-RP-1-1, and South and Southeast are untouched. The chain only grows as opponents arrive, and an arrival makes
+ * the downstream active (the test above). Clearing East-RP-1-1 while the exit is still pending takes it back, and the
+ * draw has no walkover and no provenance left anywhere.
  */
-it('clearing the source of a PENDING propagated exit withdraws the whole chain — COMPASS', () => {
+it('clearing the source of a PENDING propagated exit withdraws it before the chain grows — COMPASS', () => {
   const idPrefix = 'matchUp';
   const drawId = 'drawId';
   mocksEngine.generateTournamentRecord({
@@ -317,20 +348,23 @@ it('clearing the source of a PENDING propagated exit withdraws the whole chain �
   });
   expect(result.success).toEqual(true);
 
-  //the first Match in WEST should be a WALKOVER with a winner
-
+  // the first Match in WEST holds the carried walkover, pending: nobody holds the other seat, so it has no winner
+  // and the carrier goes no further
   let matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId }).matchUps, 'matchUps');
   let matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   expect(matchUp?.matchUpStatus).toEqual(WALKOVER);
   let westLoserMatchUp = matchUps.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
   expect(westLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(westLoserMatchUp?.winningSide).toBeUndefined();
+  expect(westLoserMatchUp?.sideExitProvenance).toBeDefined();
   let southLoserMatchUp = matchUps.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
-  expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southLoserMatchUp?.matchUpStatus).toEqual(TO_BE_PLAYED);
   let southEastLoserMatchUp = matchUps.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
-  expect(southEastLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
+  expect(southEastLoserMatchUp?.matchUpStatus).toEqual(TO_BE_PLAYED);
 
-  // the control: the chain must actually be three deep, or the fixpoint below is about nothing
+  // the control: the loser links are really three deep, so the chain stopping at West is the rule, not the shape
   expect([westLoserMatchUp, southLoserMatchUp, southEastLoserMatchUp].filter(Boolean).length).toEqual(3);
+  expect(matchUps.filter((mU: any) => mU.matchUpStatus === WALKOVER).length).toEqual(2);
 
   matchUpId = 'matchUp-East-RP-1-1';
   expect(
@@ -345,7 +379,7 @@ it('clearing the source of a PENDING propagated exit withdraws the whole chain �
   });
   expect(result.error).toBeUndefined();
 
-  // every hop of the chain came back, not just the first
+  // the pending exit came back, and nothing beyond it was ever touched
   matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId }).matchUps, 'matchUps');
   matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   expect(matchUp?.matchUpStatus).toEqual(TO_BE_PLAYED);
@@ -399,7 +433,7 @@ it('Does NOT mark downstream as active if the consolation match has the result o
   //because they will have no active downstream
   matchUpId = 'matchUp-East-RP-1-1';
   result = tournamentEngine.setMatchUpStatus({
-    outcome: { scoreStringSide1: '', scoreStringSide2: '', matchUpStatus: TO_BE_PLAYED },
+    outcome: { matchUpStatus: TO_BE_PLAYED },
     propagateExitStatus: false,
     matchUpId,
     drawId,

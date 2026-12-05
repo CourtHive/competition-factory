@@ -1,3 +1,5 @@
+import { TEMPLATE_SEEDING_ITF as SEEDING_ITF_POLICY } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { visualizeScheduledMatchUps } from '@Assemblies/tools/visualizeScheduledMatchUps';
 import { getStructureRoundProfile } from '@Query/structure/getStructureRoundProfile';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
@@ -8,7 +10,6 @@ import { expect, it, test } from 'vitest';
 
 // constants and fixtures
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
-import SEEDING_ITF_POLICY from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
 import {
   INVALID_DATE,
@@ -44,7 +45,7 @@ it('can bulk schedule matchUps', () => {
   const { eventId } = eventResult;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 

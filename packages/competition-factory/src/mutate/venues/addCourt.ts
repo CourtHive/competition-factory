@@ -27,7 +27,8 @@ type AddCourtArgs = {
   disableNotice?: boolean;
   courtId?: string;
   venueId: string;
-  court?: any; // courtId may not yet be present
+  /** the court's attributes; its `courtId` may not yet be present */
+  court?: Partial<Court>;
 };
 export function addCourt({ tournamentRecord, disableNotice, venueId, courtId, court }: AddCourtArgs) {
   const { venue } = findVenue({ tournamentRecord, venueId });
@@ -35,8 +36,9 @@ export function addCourt({ tournamentRecord, disableNotice, venueId, courtId, co
 
   venue.courts ??= [];
 
-  const { court: courtRecord, error } = buildCourt({ venue, venueId, courtId, court });
-  if (error || !courtRecord) return { error };
+  const built = buildCourt({ venue, venueId, courtId, court });
+  const courtRecord = built.court;
+  if (built.error || !courtRecord) return built;
 
   venue.courts.push(courtRecord);
 
@@ -151,7 +153,8 @@ export type AddCourtsArgs = {
   tournamentRecord: Tournament;
   courtNameRoot?: string;
   courtNames?: string[];
-  courtTimings?: any[];
+  /** per court, by index: the availability attributes (`startTime`, `endTime`, `bookings`, ...) each of `dates` takes */
+  courtTimings?: Partial<Availability>[];
   courtsCount?: number;
   courtIds?: string[];
   startTime?: string;
@@ -224,6 +227,8 @@ export function courtsAdd({
     const courtId = courtIds?.shift() || (idPrefix && `${idPrefix}-${i + 1}`);
     const built = buildCourt({ venue, venueId, courtId, court, pending: courtRecords });
     if (built.court) courtRecords.push(built.court);
+    // an availability refusal names what is wrong with it; it is the same for every court, so it is returned as is
+    else if (built.error && built.error !== COURT_EXISTS) return built;
   }
 
   if (courtRecords.length !== courtsCount) {

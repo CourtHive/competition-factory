@@ -1,11 +1,11 @@
 import { removeEventMatchUpFormatTiming } from '@Mutate/extensions/events/removeEventMatchUpFormatTiming';
+import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
-import POLICY_SCORING_USTA from '@Fixtures/policies/POLICY_SCORING_USTA';
 import { EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
@@ -137,7 +137,7 @@ it('can modify event timing for matchUpFormat codes', () => {
   });
   expect(result.error).toBeUndefined();
 
-  const policyDefinitions = POLICY_SCORING_USTA;
+  const policyDefinitions = TEMPLATE_SCORING_USTA;
   tournamentEngine.attachPolicies({
     allowReplacement: true,
     policyDefinitions,

@@ -4,11 +4,11 @@ import { validateMatchUpScore } from '@Scoring/analysis/validateMatchUpScore';
 import { ScoringEngine } from '@Assemblies/governors/scoreGovernor';
 import { stringify } from '@Helpers/matchUpFormatCode/stringify';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
-import { setOutcomePipeline } from '@Global/state/globalState';
+
 import { analyzeScore } from '@Scoring/analysis/analyzeScore';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants and types
 import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -20,8 +20,6 @@ import { AD_HOC } from '@Constants/drawDefinitionConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
-
-afterEach(() => setOutcomePipeline());
 
 it.each([
   { code: 'SET1-S:P32', variant: { tieResolution: 'ALLOW' } },
@@ -134,22 +132,18 @@ function setup(variant: RotatingPartnerScoringVariant = { tieResolution: 'ALLOW'
   return { drawId: 'd', matchUpId: applied.matchUps![0].matchUpId };
 }
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'materialized match accepts a completed 16–16 without a winner (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const context = setup();
-    const outcome = { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } };
-    expect(tournamentEngine.setMatchUpStatus({ ...context, outcome }).error).toBeUndefined();
-    const { matchUps } = tournamentEngine.allTournamentMatchUps();
-    expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId)).toMatchObject({
-      matchUpStatus: COMPLETED,
-      matchUpFormat: 'SET1-S:P32',
-      score: { sets: [{ side1Score: 16, side2Score: 16 }] },
-    });
-    expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId).winningSide).toBeUndefined();
-  },
-);
+it('materialized match accepts a completed 16–16 without a winner', () => {
+  const context = setup();
+  const outcome = { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } };
+  expect(tournamentEngine.setMatchUpStatus({ ...context, outcome }).error).toBeUndefined();
+  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId)).toMatchObject({
+    matchUpStatus: COMPLETED,
+    matchUpFormat: 'SET1-S:P32',
+    score: { sets: [{ side1Score: 16, side2Score: 16 }] },
+  });
+  expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId).winningSide).toBeUndefined();
+});
 
 it('winner-to-tie correction removes the former winner', () => {
   const context = setup();
@@ -180,7 +174,6 @@ it('saved rules refuse tied completion and format overrides even with validation
   const before = structuredClone(tournamentEngine.getTournament().tournamentRecord.events);
   const outcome = { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } };
   expect(tournamentEngine.setMatchUpStatus({ ...context, outcome, disableScoreValidation: true }).error).toBeTruthy();
-  expect(tournamentEngine.setMatchUpState({ ...context, ...outcome, disableScoreValidation: true }).error).toBeTruthy();
   expect(tournamentEngine.setMatchUpStatus({ ...context, outcome, matchUpFormat: 'SET1-S:P32' }).error).toBeTruthy();
   expect(tournamentEngine.getTournament().tournamentRecord.events).toEqual(before);
   expect(
@@ -289,45 +282,37 @@ it('whole-segment entry infers a winner or a completed tie and takes no second s
   expect(engine.getState()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
 });
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'a partial manual score stays in progress when status is omitted (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const context = setup();
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        ...context,
-        outcome: { score: { sets: [{ setNumber: 1, side1Score: 10, side2Score: 12 }] } },
-      }).error,
-    ).toBeUndefined();
-    const { matchUps } = tournamentEngine.allTournamentMatchUps();
-    expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId)).toMatchObject({
-      matchUpStatus: IN_PROGRESS,
-      score: { sets: [{ side1Score: 10, side2Score: 12 }] },
-    });
-  },
-);
+it('a partial manual score stays in progress when status is omitted', () => {
+  const context = setup();
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      ...context,
+      outcome: { score: { sets: [{ setNumber: 1, side1Score: 10, side2Score: 12 }] } },
+    }).error,
+  ).toBeUndefined();
+  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  expect(matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId)).toMatchObject({
+    matchUpStatus: IN_PROGRESS,
+    score: { sets: [{ side1Score: 10, side2Score: 12 }] },
+  });
+});
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'a rotating score-only clear returns to TO_BE_PLAYED (%s)',
-  (pipeline) => {
-    setOutcomePipeline(pipeline);
-    const context = setup();
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        ...context,
-        outcome: { score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
-      }).error,
-    ).toBeUndefined();
-    expect(tournamentEngine.setMatchUpStatus({ ...context, outcome: { score: { sets: [] } } }).error).toBeUndefined();
-    const current = tournamentEngine
-      .allTournamentMatchUps()
-      .matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId);
-    expect(current.matchUpStatus).toBe(TO_BE_PLAYED);
-    expect(current.winningSide).toBeUndefined();
-    expect(current.score?.sets?.length ?? 0).toBe(0);
-  },
-);
+it('a rotating score-only clear returns to TO_BE_PLAYED', () => {
+  const context = setup();
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      ...context,
+      outcome: { score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
+    }).error,
+  ).toBeUndefined();
+  expect(tournamentEngine.setMatchUpStatus({ ...context, outcome: { score: { sets: [] } } }).error).toBeUndefined();
+  const current = tournamentEngine
+    .allTournamentMatchUps()
+    .matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId);
+  expect(current.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(current.winningSide).toBeUndefined();
+  expect(current.score?.sets?.length ?? 0).toBe(0);
+});
 
 it.each([DEFAULTED, RETIRED, WALKOVER] as const)(
   'combined-point readers honor the awarded winner for %s rather than the point leader',

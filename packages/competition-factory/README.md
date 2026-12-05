@@ -1,23 +1,22 @@
 <p align="center">
-  <a href="https://courthive.com/" target="_blank"><img src="https://raw.githubusercontent.com/CourtHive/competition-factory/6a44786657adfc47825fa4634f94bc2affd805cc/packages/competition-factory/src/fixtures/images/red-ch-logo.png" width="220" alt="CourtHive Logo" /></a>
+  <a href="https://courthive.com/" target="_blank"><img src="https://raw.githubusercontent.com/CourtHive/competition-factory/9b62f0cb14a962c12a05d43a0126cd22e915ba5c/packages/competition-factory/src/fixtures/images/red-ch-logo.png" width="220" alt="CourtHive Logo" /></a>
 </p>
 
-# tods-competition-factory continues as competition-factory
+# competition-factory
 
-**This package is now [`competition-factory`](https://www.npmjs.com/package/competition-factory).** This is the final
-release of `tods-competition-factory`; the same factory continues under the new name from 8.0.0.
+**An engine for creating and running competitions, in any sport that plays matches.**
 
-- **Package:** [`competition-factory`](https://www.npmjs.com/package/competition-factory)
 - **Documentation:** <https://courthive.github.io/competition-factory/>
-- **Migration guide:** [Migration to 8.0.0](https://courthive.github.io/competition-factory/docs/migration-8.0.0)
+- **Upgrading from `tods-competition-factory`:** [Migration to 8.0.0](https://courthive.github.io/competition-factory/docs/migration-8.0.0)
 - **Source and issues:** <https://github.com/CourtHive/competition-factory>
+- **For AI agents:** [llms.txt](https://courthive.github.io/competition-factory/llms.txt) and the agent skills below
 
 ## What the factory is
 
-The Competition Factory is an engine for running competitions. It creates and changes tournament records: draws,
-entries and seeding, scheduling, scoring and results, publishing, rankings and ratings. Every operation is a method
-on an engine, and every rule it applies comes from a JSON policy rather than from code, so the same records and the
-same results come out wherever it runs: in a browser, on a server, or offline.
+The Competition Factory creates and changes tournament records: draws, entries and seeding, scheduling, scoring and
+results, publishing, rankings and ratings. Every operation is a method on an engine, and every rule it applies comes
+from a JSON policy rather than from code, so the same records and the same results come out wherever it runs: in a
+browser, on a server, or offline.
 
 - **Configurable.** Sensible defaults for every operation, each replaceable with your own JSON policy.
 - **Runs anywhere.** Client, server or both; a complete tournament manager
@@ -25,14 +24,16 @@ same results come out wherever it runs: in a browser, on a server, or offline.
   asynchronous Node.js deployments.
 - **Consistent.** The same configuration produces the same structures and results wherever it executes.
 - **No runtime dependencies.** Built on platform APIs only.
-- **Across sports.** Tennis, padel, pickleball, squash, badminton, beach tennis, wheelchair tennis and more. Scoring
-  formats are a compact, parseable grammar (`SET3-S:6/TB7`), so each sport's format is validated data.
+- **Across sports.** Tennis, padel, pickleball, squash, badminton, table tennis, beach tennis, wheelchair tennis,
+  volleyball and more; the sport and discipline vocabularies are open. Scoring formats are a compact, parseable
+  grammar (`SET3-S:6/TB7`), so each sport's format is validated data.
 
 ## What it covers
 
 - **Draws.** Single and double elimination, round robin (with playoffs), Swiss, feed-in championships, consolation
-  formats, compass and Olympic draws, ladders, lucky draws, ad hoc and flexible rounds. Structures link to each other
-  by winner, loser or finishing position, so qualifying stages, consolations and new formats compose freely.
+  formats, compass and Olympic draws, page playoffs, ladders, lucky draws, ad hoc and adaptive rounds. Structures link
+  to each other by winner, loser or finishing position, so qualifying stages, consolations and new formats compose
+  freely.
 - **Participants, entries and seeding.** Individuals, pairs and teams; entry status, alternates and lucky losers;
   policy-driven seeding and avoidance. Position and matchUp action queries return exactly the operations a draw's
   state allows.
@@ -48,42 +49,48 @@ same results come out wherever it runs: in a browser, on a server, or offline.
 - **Mock data.** `mocksEngine` builds complete, valid tournament records from a compact profile with seeded
   randomness.
 
-## Support for 7.x
+## New in 8.0
 
-`tods-competition-factory` 7.x is no longer maintained: there are no further 7.x releases, fixes or security
-patches. Every published 7.x version stays installable, and nothing is republished under this name. The old name is
-not repointed to 8.x.
+8.0.0 is the first release under this name. It continues `tods-competition-factory`, whose 7.x releases stay
+installable and are no longer maintained.
 
-## Migrating
+- **The factory resolves no names.** It ships its own defaults and provider-neutral presets. A named tie format or a
+  policy modelled on a governing body's rules is passed in as an object, from the companion catalogue (below) or from
+  your own configuration. A name passed where the object belongs is refused rather than quietly replaced by a default.
+- **Status reasons are keyed by side.** A reason a side gave goes in `sideStatusCodes`, a reason that belongs to the
+  match in `matchUpStatusCode`. An outcome that carries the old positional `matchUpStatusCodes` array is refused
+  before anything is written.
+- **Stateless tools by subpath.** Pure functions live under `tools` and are importable by domain, for example
+  `competition-factory/tools/formats` or `competition-factory/tools/scoring`, without loading an engine.
+- **Records from earlier releases still read.** Tournament records written by 7.x and earlier load and query
+  unchanged; the migration guide describes the
+  [stricter write rules](https://courthive.github.io/competition-factory/docs/migration-8.0.0#records-written-before-800).
 
-Migrate in two steps. The first runs on this final 7.x release, where every route that 8.0.0 removes still works.
+## The competition catalogue
 
-1. **Clear the deprecations on this release.** Upgrade to this version of `tods-competition-factory` and resolve:
-   - every `@deprecated` tag your editor or type checker shows on a factory symbol; each message names the
-     replacement or links the guide;
-   - every runtime deprecation warning the factory emits: a named catalogue input (a `tieFormatName`, a ratings
-     preset name) warns once per process, under Node as a `DeprecationWarning` with the code
-     `FACTORY_CATALOGUE_NAME`, elsewhere with `console.warn`;
-   - the other changes the [migration guide](https://courthive.github.io/competition-factory/docs/migration-8.0.0)
-     lists, including the [table by governor](https://courthive.github.io/competition-factory/docs/migration-8.0.0#by-governor)
-     of every method that moves to `tools` or `availability`, is renamed or is removed.
-2. **Change the package.** Replace the dependency and the package name in your imports:
+[`@courthive/competition-catalogue`](https://www.npmjs.com/package/@courthive/competition-catalogue) is a separate
+package of plain data: named tie formats, policy templates and competition formats. The templates are modelled on
+published sources as starting points to copy and own. CourtHive does not maintain them against those sources, and
+the bodies they name have not endorsed them. The package imports nothing from the engine and versions independently;
+a stored tournament record never needs it to be read.
 
-   ```sh
-   npm uninstall tods-competition-factory
-   npm install competition-factory
-   ```
+```sh
+npm install @courthive/competition-catalogue
+```
 
-   ```js
-   // before
-   import { tournamentEngine, tools } from 'tods-competition-factory';
-   // after
-   import { tournamentEngine, tools } from 'competition-factory';
-   ```
+```js
+import { mocksEngine } from 'competition-factory';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 
-   Then work through the guide's 8.0.0 changes that have no 7.x equivalent.
+const tieFormat = resolveTieFormat(tieFormatConstants.DOMINANT_DUO);
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4, eventType: 'TEAM', tieFormat }],
+});
+```
 
 ## Getting started
+
+Node.js 24 or later. TypeScript declarations ship with the package.
 
 ```sh
 npm install competition-factory
@@ -96,7 +103,49 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32, drawType: 'FEED_IN_CHAMPIONSHIP' }],
 });
 tournamentEngine.setState(tournamentRecord);
+
+const { matchUps } = tournamentEngine.allTournamentMatchUps();
+console.log(matchUps.length); // 61: 31 in the main draw, 30 in the consolation
 ```
+
+The package ships an ES module build and a CommonJS build:
+
+```js
+const { mocksEngine, tournamentEngine } = require('competition-factory');
+```
+
+A tool by subpath:
+
+```js
+import { parse } from 'competition-factory/tools/formats';
+
+parse('SET3-S:6/TB7'); // { bestOf: 3, setFormat: { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } } }
+```
+
+The [documentation](https://courthive.github.io/competition-factory/) covers the engines, every governor and its
+methods, policies, and the mocks engine.
+
+## For AI agents
+
+The package ships agent skills: task-shaped instructions with runnable TypeScript examples, each a `SKILL.md` with
+a name and a description an agent can choose by. After install they are at
+`node_modules/competition-factory/skills/<name>/SKILL.md`; the source is the repository's
+[`skills/`](https://github.com/CourtHive/competition-factory/tree/master/skills) folder, and every example in them runs
+in CI against the package.
+
+| Skill                      | For                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `mock-tournaments`         | Generating test tournaments with `mocksEngine`                                       |
+| `matchup-format-codes`     | Parsing, stringifying and validating matchUpFormat codes                             |
+| `draws-and-positioning`    | Creating draws and placing participants through `positionActions`                    |
+| `scoring-and-exits`        | Entering and correcting scores, walkovers and defaults, TEAM lines, `matchUpActions` |
+| `scheduling-and-conflicts` | Scheduling matchUps and checking conflicts and rest                                  |
+| `execution-queue`          | Atomic method batches with `executionQueue`, from a client to a server               |
+| `migrating-to-8`           | Upgrading from 7.x                                                                   |
+
+The documentation site serves the same skills at `https://courthive.github.io/competition-factory/skills/<name>/SKILL.md`,
+an index at [llms.txt](https://courthive.github.io/competition-factory/llms.txt), and the skills with the core API
+reference in one file at [llms-full.txt](https://courthive.github.io/competition-factory/llms-full.txt).
 
 ## License
 

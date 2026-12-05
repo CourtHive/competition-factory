@@ -2,17 +2,9 @@
 title: drawEngine API
 ---
 
-// NOTEXPORTED: should it be?
-
 ## addFinishingRounds
 
-```js
-addFinishingRounds({
-  finishingPositionOffset = 0, // required for sub-structures; e.g. consolation fed from R32 would have { finishingPositionOffset: 16 } — see Finishing Positions concept
-  roundLimit, // for qualifying, offset the final round so that qualifyinground is finishingRound
-  matchUps, // required - matchUps belonging to a single structure
-});
-```
+See [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) for the supported 8.0 draw tool.
 
 ---
 
@@ -84,19 +76,9 @@ drawEngine.generateQualifyingLink({
 
 ---
 
-// NOTEXPORTED: should it be?
-
 ## getDrawStructures
 
-```js
-const { structures, stageStructures } = drawEngine.getDrawStructures({
-  withStageGrouping, // optinal, return structures collated by stage
-  stageSequences, // optional - specify stageSequences to include
-  stageSequence, // optional - filter by stageSequence
-  stages, // optional - specify stageSequences to include
-  stage, // optional - filter by stage
-});
-```
+The engine route retired in 8.0.0. See the [migration guide](/docs/migration-8.0.0#by-governor).
 
 ---
 

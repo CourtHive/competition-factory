@@ -52,6 +52,9 @@ export {
   extractParticipants,
 } from '@Generators/ingestion/buildFromSources/buildFromSources';
 export { dehydrateMatchUps } from '@Mutate/tournaments/dehydrate';
+// Remove the tieFormats a record written before 8.0.0 stored on its non-TEAM events, draws and structures, which 8.0.0
+// refuses to generate over. A tool on a record the caller holds: it returns a copy and never changes its input.
+export { removeNonTeamTieFormats } from '@Mutate/tieFormat/removeNonTeamTieFormats';
 // What part of a record an executionQueue reads and may write, for a storage layer that keeps a tournament in parts
 // (a shell, its draws, its participants). Pure reads of the methods and their params, called BEFORE anything is
 // loaded, so tools rather than engine methods, which resolve from state. `reduceRecordToFootprint` builds the partial
@@ -103,10 +106,12 @@ export {
 
 // Stateless positional functions by domain: their home, rather than a governor that mounts them on
 // engines which call every method with one params object. Each module says what its domain holds. The confirmed
-// stateless governor queries (params objects, no state) join them by domain; their engine routes are unchanged in 7.x.
+// stateless governor queries (params objects, no state) join them by domain. Where a governor still exports one in
+// 8.0.0 its engine route is unchanged; where 8.0.0 removed the governor placement, an engine returns METHOD_REMOVED.
 export * as officiating from './officiating';
 export * as sanctioning from './sanctioning';
 export * as publishing from './publishing';
+export * as standings from './standings';
 export * as rankings from './rankings';
 export * as matchUps from './matchUps';
 export * as formats from './formats';

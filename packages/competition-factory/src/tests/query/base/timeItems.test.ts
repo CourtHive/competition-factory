@@ -117,7 +117,7 @@ describe('getTimeItem', () => {
 
     expect(result.timeItem?.itemValue).toEqual('v3');
     expect(result.previousItems).toHaveLength(2);
-    expect(result.previousItems[0].itemValue).toEqual('v1');
+    expect(defined(result.previousItems)[0].itemValue).toEqual('v1');
   });
 
   it('does not return previousItems when returnPreviousValues is false', () => {
@@ -197,11 +197,9 @@ describe('getTimeItem', () => {
       itemType: 'TEST',
     });
 
-    // Modify returned timeItem
-    defined(result.timeItem).itemValue.nested = 'modified';
-
-    // Original should be unchanged
-    expect(timeItem.itemValue.nested).toEqual('data');
+    // the returned itemValue is equal to the stored one, and is not the stored object
+    expect(defined(result.timeItem).itemValue).toEqual({ nested: 'data' });
+    expect(defined(result.timeItem).itemValue).not.toBe(timeItem.itemValue);
   });
 });
 
@@ -417,7 +415,7 @@ describe('getParticipantTimeItem', () => {
       participantsProfile: { participantsCount: 2 },
     });
 
-    const participantId = tournamentRecord.participants[0].participantId;
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
 
     const result = getParticipantTimeItem({
       tournamentRecord,
@@ -433,8 +431,8 @@ describe('getParticipantTimeItem', () => {
       participantsProfile: { participantsCount: 2 },
     });
 
-    const participantId = tournamentRecord.participants[0].participantId;
-    tournamentRecord.participants[0].timeItems = [
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+    defined(tournamentRecord.participants, 'participants')[0].timeItems = [
       { itemType: 'TEST', itemValue: 'test', createdAt: new Date().toISOString() },
     ];
 
@@ -452,8 +450,8 @@ describe('getParticipantTimeItem', () => {
       participantsProfile: { participantsCount: 1 },
     });
 
-    const participantId = tournamentRecord.participants[0].participantId;
-    tournamentRecord.participants[0].timeItems = [
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+    defined(tournamentRecord.participants, 'participants')[0].timeItems = [
       { itemType: 'TEST', itemSubTypes: ['A'], itemValue: 'typeA', createdAt: new Date().toISOString() },
       { itemType: 'TEST', itemSubTypes: ['B'], itemValue: 'typeB', createdAt: new Date().toISOString() },
     ];
@@ -473,8 +471,8 @@ describe('getParticipantTimeItem', () => {
       participantsProfile: { participantsCount: 1 },
     });
 
-    const participantId = tournamentRecord.participants[0].participantId;
-    tournamentRecord.participants[0].timeItems = [
+    const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
+    defined(tournamentRecord.participants, 'participants')[0].timeItems = [
       { itemType: 'TEST', itemValue: 'v1', createdAt: '2024-01-01' },
       { itemType: 'TEST', itemValue: 'v2', createdAt: '2024-01-02' },
     ];

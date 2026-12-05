@@ -19,6 +19,8 @@ type AddFlightArgs = {
   tournamentRecord?: Tournament;
   disableNotice?: boolean;
   drawEntries?: Entry[];
+  // add the flight even when a participant is already in another flight (or draw); the overlap is then warned
+  force?: boolean;
   drawName?: string;
   drawId: string;
   stage?: string;
@@ -32,6 +34,7 @@ export function addFlight({
   drawName,
   drawId,
   event,
+  force,
   stage,
 }: AddFlightArgs) {
   const stack = 'addFlight';
@@ -49,13 +52,16 @@ export function addFlight({
 
   const flightProfile = getFlightProfile({ event })?.flightProfile;
 
-  // every draw is a flight: a participant already in one is reported, not refused, until 8.0.0
+  // every draw is a flight: a participant already in one is refused, before anything is written, unless `force`
   const placedParticipantIds = new Set(
     getEveryDrawFlight({ event })
       .filter((flight) => flight.drawId !== drawId)
       .flatMap((flight) => (flight.drawEntries ?? []).map(getParticipantId)),
   );
   const overlapping = unique(drawEntries.map(getParticipantId).filter((id) => placedParticipantIds.has(id)));
+  if (overlapping.length && !force) {
+    return decorateResult({ result: { error: EXISTING_FLIGHT }, context: { participantIds: overlapping }, stack });
+  }
 
   const flightNumbers =
     flightProfile?.flights

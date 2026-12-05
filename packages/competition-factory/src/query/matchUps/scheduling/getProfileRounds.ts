@@ -5,12 +5,23 @@ import { definedAttributes } from '@Tools/definedAttributes';
 
 // constants and types
 import { ErrorType, INVALID_TOURNAMENT_RECORD, NOT_FOUND } from '@Constants/errorConditionConstants';
-import { Tournament } from '@Types/tournamentTypes';
+import { ScheduleProfileDate, ScheduleProfileRound, Tournament } from '@Types/tournamentTypes';
+
+/** a profiled round as `getProfileRounds` lists it: the round it names and the date it is profiled on */
+export type ProfileRoundReference = Pick<
+  ScheduleProfileRound,
+  'tournamentId' | 'eventId' | 'drawId' | 'structureId' | 'roundNumber' | 'roundSegment'
+> & {
+  scheduleDate: string;
+  /** tournamentId|eventId|drawId|structureId|roundNumber (a round robin's container structure) */
+  id: string;
+};
 
 type GetProfileRoundsArgs = {
   tournamentRecords?: { [key: string]: Tournament };
   tournamentRecord?: Tournament;
-  schedulingProfile?: any;
+  /** validated when given; otherwise the stored profile */
+  schedulingProfile?: ScheduleProfileDate[];
   withRoundId?: boolean;
 };
 export function getProfileRounds({
@@ -19,8 +30,9 @@ export function getProfileRounds({
   tournamentRecord,
   withRoundId,
 }: GetProfileRoundsArgs): {
-  segmentedRounds?: { [key: string]: any };
-  profileRounds?: any[];
+  /** by round id, the segment count of a segmented round */
+  segmentedRounds?: { [roundId: string]: number };
+  profileRounds?: ProfileRoundReference[];
   error?: ErrorType;
 } {
   if (tournamentRecord && !tournamentRecords) {
@@ -51,9 +63,10 @@ export function getProfileRounds({
   const segmentedRounds: { [key: string]: number } = {};
 
   const profileRounds = schedulingProfile
+    // a validated profile (and a stored one, validated when set) has venues, and rounds on each
     .map(({ venues, scheduleDate }) =>
-      venues.map(({ rounds }) =>
-        rounds.map((round) => {
+      venues!.map(({ rounds }) =>
+        rounds!.map((round) => {
           const roundRef = getRoundId(round);
           if (roundRef.roundSegment?.segmentsCount) {
             segmentedRounds[roundRef.id] = roundRef.roundSegment.segmentsCount;
@@ -66,7 +79,7 @@ export function getProfileRounds({
         }),
       ),
     )
-    .flat(Infinity);
+    .flat(Infinity) as ProfileRoundReference[];
 
   return { profileRounds, segmentedRounds };
 }

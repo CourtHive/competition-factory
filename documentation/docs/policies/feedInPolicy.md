@@ -51,7 +51,7 @@ When `false` (default):
 **Examples:**
 
 ```javascript
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
 // Standard feed-in (default) - works for all draw sizes
@@ -236,7 +236,7 @@ In a MAIN structure with 64 participants in the first round, 32 participants wil
 This example is sufficient to cover MAIN draw sizes up to 128. This is because the fifth element of the roundGroupedOrder array corresponds to the eighth round of a CONSOLATION structure. With a 128 MAIN structure, fed rounds contain 64, 32, 16, 8, 4 and 2 participants.
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -259,7 +259,7 @@ const feedPolicy = {
 **256-Draw Example (Professional Tournament):**
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -329,7 +329,7 @@ Round 4: BOTTOM_UP   (even)
 **Examples:**
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -495,8 +495,8 @@ Use defaults when:
 ### Basic Usage - Standard Feed-In Championship
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -521,7 +521,7 @@ tournamentEngine.generateDrawDefinition({
 ### FMLC (First Match Loser Consolation)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -549,7 +549,7 @@ tournamentEngine.generateDrawDefinition({
 ### 64-Draw with Custom Grouping
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -584,7 +584,7 @@ tournamentEngine.generateDrawDefinition({
 ### 128-Draw Professional Tournament
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -614,7 +614,7 @@ tournamentEngine.generateDrawDefinition({
 ### 256-Draw with Complex Grouping
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -644,7 +644,7 @@ tournamentEngine.generateDrawDefinition({
 ### Feed-In to Specific Round
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP_TO_SF, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -676,14 +676,14 @@ tournamentEngine.generateDrawDefinition({
 ### Using with Other Policies
 
 ```javascript
-import { drawDefinitionConstants, fixtures, policyConstants } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { drawDefinitionConstants, fixtures, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
-const { POLICY_SEEDING_ITF } = fixtures.policies;
 
 // Combine feed-in with seeding policy
 const combinedPolicies = {
-  ...POLICY_SEEDING_ITF, // ITF seeding
+  ...TEMPLATE_SEEDING_ITF, // ITF seeding
   [POLICY_TYPE_FEED_IN]: {
     roundGroupedOrder: [[1], [1], [1, 2], [1, 2, 3, 4]],
     roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP, BOTTOM_UP],
@@ -706,8 +706,8 @@ tournamentEngine.generateDrawDefinition({
 ### Scenario 1: Professional 64-Draw Feed-In Championship
 
 ```javascript
-import { tournamentEngine } from 'tods-competition-factory';
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, SEPARATE, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -780,7 +780,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 2: Club Tournament FMLC (First MATCH Losers Get Second Chance)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { CLUSTER, FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -850,7 +850,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 3: College Conference Championship (128 Draw)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, SEPARATE, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -920,7 +920,7 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 ### Scenario 4: Club Tournament Feed-In (32 Draw)
 
 ```javascript
-import { drawDefinitionConstants, policyConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, CLUSTER, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1176,13 +1176,14 @@ Feed-in policy works with:
 **Example Integration:**
 
 ```javascript
-import { drawDefinitionConstants, fixtures, policyConstants } from 'tods-competition-factory';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { drawDefinitionConstants, fixtures, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
-const { POLICY_SEEDING_ITF } = fixtures.policies;
+
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
 const fullPolicies = {
-  ...POLICY_SEEDING_ITF,
+  ...TEMPLATE_SEEDING_ITF,
   [POLICY_TYPE_FEED_IN]: {
     feedFromMainFinal: false,
     roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP],

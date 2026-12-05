@@ -4,23 +4,22 @@ import courtTemplate from '@Helpers/scheduling/courtTemplate';
 import { planCourtAvailability } from './courtAvailability';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { INVALID_OBJECT, MISSING_TOURNAMENT_RECORDS, NO_VALID_ATTRIBUTES } from '@Constants/errorConditionConstants';
 import { TOURNAMENT_RECORD, COURT_ID } from '@Constants/attributeConstants';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { Court, Tournament, Venue } from '@Types/tournamentTypes';
-import { HydratedMatchUp, HydratedCourt } from '@Types/hydrated';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import { HydratedMatchUp } from '@Types/hydrated';
 
 type ModifyCourtArgs = {
   tournamentRecords?: TournamentRecords;
   venueMatchUps?: HydratedMatchUp[];
   tournamentRecord?: Tournament;
   disableNotice?: boolean;
-  modifications: any;
+  modifications: Partial<Court>;
   courtId: string;
   force?: boolean;
 };
@@ -30,10 +29,10 @@ export function modifyCourt(params: ModifyCourtArgs) {
   const tournamentRecords = resolveTournamentRecords(params);
   if (!Object.keys(tournamentRecords).length) return { error: MISSING_TOURNAMENT_RECORDS };
 
-  let courtModified;
-
+  // every record's modification planned before any is written: a court one record refuses leaves every record as it was
+  const commits: (() => void)[] = [];
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const result = courtModification({
+    const plan = planCourtModification({
       tournamentRecord,
       disableNotice,
       venueMatchUps,
@@ -41,18 +40,12 @@ export function modifyCourt(params: ModifyCourtArgs) {
       courtId,
       force,
     });
-    if (result?.error) return result;
-    courtModified = true;
+    if (!('commit' in plan)) return plan;
+    commits.push(plan.commit);
   }
+  for (const commit of commits) commit();
 
-  return courtModified ? { ...SUCCESS } : undefined;
-}
-
-export function courtModification(params: ModifyCourtArgs): ResultType & { court?: HydratedCourt } {
-  const plan = planCourtModification(params);
-  if (!('commit' in plan)) return plan;
-  plan.commit();
-  return { ...SUCCESS, court: makeDeepCopy(plan.court) };
+  return { ...SUCCESS };
 }
 
 /**

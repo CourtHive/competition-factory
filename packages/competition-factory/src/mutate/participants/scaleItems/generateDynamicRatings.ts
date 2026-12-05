@@ -1,8 +1,5 @@
-import { kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
-import { plainRecord } from '@Tools/plainRecord';
+import { isRatingsPolicy, kOf, resolveRatingsPolicy, tierK } from '@Helpers/ratings/ratingsPolicyRules';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
-import { planEligibleScaleItem } from '@Mutate/participants/scaleItems/addScaleItems';
-import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
 import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleItem';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
@@ -10,33 +7,29 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getRatingConvertedToELO } from '@Helpers/ratings/eloConversions';
 import { ratedResultOf, RatedResult } from '@Query/scales/ratedResult';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
-import { recordMethod } from '@Mutate/simulation/scenarioRecorder';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
+import { writeRatingBatch } from './addDynamicRatings';
 import { findStructure } from '@Acquire/findStructure';
+import { plainRecord } from '@Tools/plainRecord';
 import { findPolicy } from '@Acquire/findPolicy';
 
 // constants, fixtures and types
-import {
-  INVALID_VALUES,
-  MISSING_MATCHUP_IDS,
-  MISSING_VALUE,
-  PARTICIPANT_NOT_FOUND,
-} from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ARRAY, ERROR, OF_TYPE, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
 import { completedMatchUpStatuses, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_RATINGS_DEFAULT } from '@Fixtures/policies/POLICY_RATINGS_DEFAULT';
+import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import type { ExpectationRule } from '@Helpers/ratings/ratingUpdate';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import type { competitionFormat } from '@Types/competitionFormat';
 import { POLICY_TYPE_RATINGS } from '@Constants/policyConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type { RatingsPolicy } from '@Types/ratingsPolicyTypes';
-import { Event, EventTypeUnion, Participant, Tournament } from '@Types/tournamentTypes';
 import { DYNAMIC, RATING } from '@Constants/scaleConstants';
+import { ResultType, ScaleItem } from '@Types/factoryTypes';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ELO } from '@Constants/ratingConstants';
-import { ResultType, ScaleItem } from '@Types/factoryTypes';
 
 /**
  * Rates `matchUps` (or those named by `matchUpIds`) in draw order — stage, structure sequence, round, position (see
@@ -50,8 +43,12 @@ import { ResultType, ScaleItem } from '@Types/factoryTypes';
  *   `ratedMatchUpIds` are those whose result actually moved ratings (not, e.g., a DOUBLE_WALKOVER). Only a rated
  *   matchUp adds to a player's career count for a MATCHES_PLAYED K
  */
-export function generateDynamicRatings(params): ResultType & {
-  modifiedScaleValues?: { [key: string]: number };
+export function generateDynamicRatings(
+  params,
+  priorRatings?: Readonly<Record<string, ScaleItem>>,
+): ResultType & {
+  /** each rated participant's new scale item, by participantId */
+  modifiedScaleValues?: Record<string, ScaleItem>;
   processedMatchUpIds?: string[];
   ratedMatchUpIds?: string[];
   ratingsPolicyNames?: string[];
@@ -81,6 +78,17 @@ export function generateDynamicRatings(params): ResultType & {
     asDynamic, // when true, return dynamic scaleName; otherwise return ratingType
   } = params;
 
+  // a passed policy is checked before anything is computed or written: `{}` or a name is refused, not read
+  if (ratingsPolicy !== undefined && !isRatingsPolicy(ratingsPolicy)) {
+    return {
+      error: INVALID_VALUES,
+      info:
+        typeof ratingsPolicy === 'string'
+          ? `ratingsPolicy: '${ratingsPolicy}' is a preset name, which selects nothing; pass the ratings policy object`
+          : 'ratingsPolicy: a ratings policy needs expectation, k and actual',
+    };
+  }
+
   const sourceRatingParameter = ratingsParameters[ratingType];
   const isEloNative = convertToELO && ratingType !== ELO;
   const computeRatingType = isEloNative ? ELO : ratingType;
@@ -89,7 +97,7 @@ export function generateDynamicRatings(params): ResultType & {
   const accessor = computeParameter.accessor; // undefined for ELO (plain numbers)
 
   // keyed by participantId from records: "__proto__" must be an ordinary key (CodeQL #249, #251)
-  const modifiedScaleValues: Record<string, any> = Object.create(null);
+  const modifiedScaleValues: Record<string, ScaleItem> = Object.create(null);
 
   // a copy: the run sorts into draw order, and the caller's array is theirs
   const matchUps: HydratedMatchUp[] = [
@@ -119,7 +127,8 @@ export function generateDynamicRatings(params): ResultType & {
     if (ratingsPolicy) return ratingsPolicy;
     const event = tournamentRecord.events?.find(({ eventId }) => eventId === matchUp.eventId);
     const { policy } = findPolicy({ tournamentRecord, event, policyType: POLICY_TYPE_RATINGS });
-    if (policy) return policy;
+    // an attached policy that is not a complete ratings policy resolves nothing and is refused below
+    if (policy) return isRatingsPolicy(policy) ? policy : undefined;
     const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
     if (selected === undefined) return POLICY_RATINGS_DEFAULT[POLICY_TYPE_RATINGS];
     return resolveRatingsPolicy(selected);
@@ -182,6 +191,9 @@ export function generateDynamicRatings(params): ResultType & {
           (participantId) =>
             // a run carries each rating forward: a later matchUp starts from the value an earlier one produced
             (modifiedScaleValues[participantId] && { [participantId]: modifiedScaleValues[participantId] }) ||
+            (!refreshDynamic &&
+              priorRatings &&
+              Object.hasOwn(priorRatings, participantId) && { [participantId]: priorRatings[participantId] }) ||
             resolveParticipantScaleItem({
               participantId,
               modifiedScaleValues,
@@ -246,7 +258,7 @@ export function generateDynamicRatings(params): ResultType & {
 
   // one write, after every matchUp is rated, all or nothing
   if (updateParticipantRatings) {
-    const written = writeRatings({ tournamentRecord, modifiedScaleValues, removePriorValues });
+    const written = writeRatingBatch({ tournamentRecord, modifiedScaleValues, removePriorValues }, true);
     if (written.error) return written;
   }
 
@@ -265,57 +277,6 @@ function invalidCareerCounts(matchesPlayed: unknown): string | undefined {
     .filter(([, count]) => !Number.isInteger(count) || (count as number) < 0)
     .map(([participantId]) => participantId);
   return invalid.length ? invalid.join(', ') : undefined;
-}
-
-type WriteRatingsArgs = {
-  modifiedScaleValues: Record<string, ScaleItem>;
-  removePriorValues?: boolean;
-  tournamentRecord: Tournament;
-};
-function writeRatings({ tournamentRecord, modifiedScaleValues, removePriorValues }: WriteRatingsArgs): ResultType {
-  const participantIds = Object.keys(modifiedScaleValues);
-  const participants = participantIds.map((participantId) =>
-    tournamentRecord.participants?.find((participant) => participant.participantId === participantId),
-  );
-  const missing = participantIds.filter((_, index) => !participants[index]);
-  if (missing.length) return { error: PARTICIPANT_NOT_FOUND, info: `ratings not written: ${missing.join(', ')}` };
-
-  recordMethod('addDynamicRatings', { modifiedScaleValues, removePriorValues });
-  const writes: (() => void)[] = [];
-  const notices: Parameters<typeof modifyParticipantsNotice>[0][] = [];
-  const appends = removePriorValues
-    ? undefined
-    : new Map<NonNullable<Participant['timeItems']>, NonNullable<Participant['timeItems']>>();
-  for (const participant of participants as Participant[]) {
-    const scaleItem = modifiedScaleValues[participant.participantId];
-    const plan = planEligibleScaleItem(
-      {
-        scaleItem,
-        removePriorValues,
-        participant,
-      },
-      appends,
-    );
-    if ('error' in plan) return plan;
-    const { commit, valueChanged } = plan;
-    if (commit) {
-      const payload = { tournamentId: tournamentRecord.tournamentId, participants: [participant] };
-      writes.push(() => {
-        const changed = commit() ?? valueChanged;
-        if (changed) {
-          // Capture this append before another participant appends to the same
-          // borrowed array. The installed subdocument may have cast the value.
-          const entry = participant.timeItems?.at(-1);
-          scaleItem.scaleValue = entry?.itemValue;
-          if (scaleItem.scaleDate !== entry?.itemDate) scaleItem.scaleDate = entry?.itemDate;
-          notices.push(payload);
-        }
-      });
-    }
-  }
-  for (const write of writes) write();
-  for (const notice of notices) modifyParticipantsNotice(notice);
-  return { ...SUCCESS };
 }
 
 function resolveParticipantScaleItem({
@@ -509,17 +470,25 @@ function updateRatingsForMatchUp({
 }
 
 /**
- * The refusal for a matchUp whose competitionFormat selects no usable ratings policy. A preset name the factory does not
- * hold is named in `info` and in `context.ratingsPolicy`, with `context.matchUpId`; an incomplete inline policy says so.
+ * The refusal for a matchUp whose competitionFormat selects no usable ratings policy. A preset name (which selects
+ * nothing: the core holds no presets) is named in `info` and in `context.ratingsPolicy`, with `context.matchUpId`; an
+ * incomplete inline policy says so.
  */
 function unresolvedPolicyRefusal(tournamentRecord: Tournament, matchUp: HydratedMatchUp): ResultType {
   const event = tournamentRecord.events?.find(({ eventId }) => eventId === matchUp.eventId);
-  const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
   const { matchUpId } = matchUp;
+  if (findPolicy({ tournamentRecord, event, policyType: POLICY_TYPE_RATINGS }).policy) {
+    return {
+      error: INVALID_VALUES,
+      info: `ratingsPolicy: the attached ratings policy needs expectation, k and actual (matchUp ${matchUpId})`,
+      context: { matchUpId },
+    };
+  }
+  const selected = competitionFormatOf(event, matchUp)?.ratingsPolicy;
   if (typeof selected === 'string') {
     return {
       error: INVALID_VALUES,
-      info: `ratingsPolicy: no ratings preset named '${selected}' (matchUp ${matchUpId}); pass the ratings policy object`,
+      info: `ratingsPolicy: '${selected}' is a preset name, which selects nothing (matchUp ${matchUpId}); pass the ratings policy object`,
       context: { ratingsPolicy: selected, matchUpId },
     };
   }

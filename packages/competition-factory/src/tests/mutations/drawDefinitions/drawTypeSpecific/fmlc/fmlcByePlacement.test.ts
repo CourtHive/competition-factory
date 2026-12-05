@@ -1,5 +1,7 @@
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { completeMatchUp } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
+import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-catalogue';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawStructures } from '@Acquire/findStructure';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -9,7 +11,6 @@ import { expect, it } from 'vitest';
 // constants and fixtures
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
-import SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 
 it('can support ITF Consolation BYE placement', () => {
   const participantsCount = 24;
@@ -49,10 +50,10 @@ it('can support ITF Consolation BYE placement', () => {
     stage: CONSOLATION,
     stageSequence: 1,
   });
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(10);
@@ -98,10 +99,10 @@ it('can support USTA Consolation BYE placement', () => {
     stageSequence: 1,
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(10);
@@ -292,10 +293,10 @@ function checkAssignments({ completionValues, participantsCount, drawDefinition,
     stage: CONSOLATION,
     stageSequence: 1,
   });
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(byesCount);

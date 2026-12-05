@@ -1,7 +1,8 @@
+import { holdsReasons } from '../reasons';
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { ownByeChain, sourceSeatFrame, unfillableByeChain, walkChain } from './byeChain';
 import { landingLoserLink, type LandingService } from './landingLoserLink';
-import { producedTarget, producedTargetReason } from './producedTarget';
+import { plannedWinnerReceipt, producedTarget, producedTargetReason } from './producedTarget';
 import { pendingConvergence } from './pendingConvergence';
 import { SINGLE_EXITS, indexed } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
@@ -45,7 +46,7 @@ export type ProducedConvergence = {
 
 // The produced twin of `convergenceAt`: a separate RULE 4 by the same ruling (see the comment there).
 /**
- * S5: a double exit whose produced exit meets an exit standing in the next matchUp (`conditionallyAdvanceDrawPosition`'s
+ * a double exit whose produced exit meets an exit standing in the next matchUp (`conditionallyAdvanceDrawPosition`'s
  * `existingExit`): the two converge there (`collapseDoubleExitStatus`: two defaults a `DOUBLE_DEFAULT`, anything else a
  * `DOUBLE_WALKOVER`), with no winner, the arriving side's origin merged beside the standing one, and that double exit
  * produces on as one entered there would (`advanceConvergedWinner`). Planned where the standing exit is a pending one a
@@ -70,7 +71,7 @@ export function producedConvergedReason(
       ? pendingConvergence(view, sourceSeatFrame(view, request), request, source, context)
       : undefined;
   if (linked && !view.draw.propagatesByeOnDoubleExit && !pending) return undefined;
-  // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it (S6 tail)
+  // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it
   const walkedOwn = view.targets.byeWalk?.own;
   const own = linked && !pending ? (ownByeChain(view) ?? (walkedOwn ? walkChain(walkedOwn) : undefined)) : undefined;
   if (linked && !own && !pending) return undefined;
@@ -79,7 +80,7 @@ export function producedConvergedReason(
   if (!target || !landing || target.feed || landing.matchUpId !== converged.matchUpId) return undefined;
   if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED || landing.winningSide)
     return undefined;
-  if (landing.matchUpStatusCodes?.length || landing.score?.scoreStringSide1) return undefined;
+  if (holdsReasons(landing) || landing.score?.scoreStringSide1) return undefined;
   // the landing's own loser seat took its BYE when the first exit was produced there: the BYE `conditionallyAdvanceDrawPosition`
   // places again (DEA:1050) is nothing. Under `doubleExitPropagateBye: false` the landing re-enters as its double exit's
   // source (DEA:1594), where that BYE gives way to the exit it produces (`reclaimSingleExitBye`, L2 below)
@@ -94,11 +95,12 @@ export function producedConvergedReason(
     return undefined;
   const matchUpStatus = collapseDoubleExitStatus([write.matchUpStatus, landing.matchUpStatus]);
   if (matchUpStatus !== converged.matchUpStatus) return undefined;
-  const provenance = buildSideExitProvenance({
+  const arriving = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
     sourceMatchUpId: request.matchUpId,
     sourceSideNumber: target.fedSide,
   });
+  const provenance = plannedWinnerReceipt(view, arriving, landing, source, target.fedSide);
   const reentry = landingReentry(view, context, { landing, matchUpStatus, provenance, pending });
   if (!reentry) return undefined;
   const planned = { own, pending, landing, fedSide: target.fedSide, matchUpStatus, provenance, reentry };

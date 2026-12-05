@@ -1,7 +1,9 @@
 import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
@@ -29,8 +31,11 @@ function generate(drawType: string, drawId: string, strip: boolean) {
   });
   let stripped = 0;
   if (strip) {
-    for (const structure of tournamentRecord.events[0].drawDefinitions[0].structures) {
-      for (const matchUp of structure.matchUps ?? []) {
+    for (const structure of defined(
+      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+      'structures',
+    )) {
+      for (const matchUp of matchUpsOf(structure) ?? []) {
         if (matchUp.winnerMatchUpId || matchUp.loserMatchUpId) stripped += 1;
         delete matchUp.winnerMatchUpId;
         delete matchUp.loserMatchUpId;

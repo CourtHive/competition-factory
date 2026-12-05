@@ -11,7 +11,7 @@ Both require at least four distinct, nonempty IDs and a player count divisible b
 ## Americano
 
 ```typescript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const participantIds = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const result = tournamentEngine.generateAmericanoPairings({ participantIds, seed: 42 });
@@ -27,7 +27,7 @@ The same roster and returned `seedUsed` reproduce the same schedule regardless o
 ## Mexicano
 
 ```typescript
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 const standings = [
   { participantId: 'a', pointsScored: 57 },

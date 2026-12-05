@@ -1,4 +1,5 @@
 import { clearOutcome, getDrawDefinition, projectRoundTrip, stableHash } from '../exitPropagation/transitions';
+import { migrateTournamentRecord } from '@Mutate/tournaments/migrateTournamentRecord';
 import { CorpusWriteError, writeScenario, type Directive } from './writeScenario';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -15,7 +16,7 @@ import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
  * the schema's open definitions were left open FOR. A reader that parses all sixteen has parsed
  * the wild.
  *
- * Each fixture becomes one scenario whose initial state is the record itself. The authored steps
+ * Each fixture becomes one scenario whose initial state is the record after lossless draw-shape normalization. The authored steps
  * are the same probe on every fixture, because the probe is what the corpus is for: score the
  * first playable matchUp, then clear it. When the clear restores the initial hash, the scenario
  * records DO_UNDO_IDENTITY as a property it was checked against. A fixture with nothing playable
@@ -84,6 +85,11 @@ export function recordFixtures({
   const failed: { file: string; reason: string }[] = [];
   for (const file of files) {
     const record = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, file), 'utf8'));
+    const migration = migrateTournamentRecord({ tournamentRecord: record, scope: 'drawShape' });
+    if (migration.error || migration.warnings?.length) {
+      failed.push({ file, reason: JSON.stringify(migration.error ?? migration.warnings) });
+      continue;
+    }
     const name = file.replace(/\.codes\.json$/, '');
     try {
       const scenario: any = writeScenario({

@@ -4,7 +4,7 @@ import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   MISSING_OFFICIAL_RECORD,
@@ -13,7 +13,7 @@ import {
 } from '@Constants/officiatingConstants';
 
 // types
-import type { Participant } from '@Types/tournamentTypes';
+import type { Extension, Participant } from '@Types/tournamentTypes';
 import type {
   ConflictEvaluationInputs,
   OfficialConflict,
@@ -31,7 +31,7 @@ type AssignOfficialArgs = ConflictEvaluationInputs & {
   endDate?: string;
   assignedBy?: string;
   notes?: string;
-  extensions?: any[];
+  extensions?: Extension[];
   /** Conflict-of-interest gate — opt-in. Supply a policy (via ConflictEvaluationInputs) AND the
    *  tournament's participants to have the assignment checked; a BLOCK-severity conflict refuses it.
    *  Omitting policyDefinitions skips the check entirely. The rest of the conflict inputs come from
@@ -40,7 +40,7 @@ type AssignOfficialArgs = ConflictEvaluationInputs & {
 };
 
 export function assignOfficial(params: AssignOfficialArgs): {
-  error?: any;
+  error?: ErrorType;
   context?: { message: string };
   assignment?: OfficialAssignment;
   assignmentId?: string;

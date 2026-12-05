@@ -1,16 +1,20 @@
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
-import { refuseNonForwardAdvance, byeTargetMatchUps, withdrawArrivalsByResult } from './assignDrawPositionBye';
 import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { arrivalMovesOccupant, swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
+import { refuseNonForwardAdvance, withdrawArrivalsByResult, loserByeSeat } from './assignDrawPositionBye';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { matchUpHoldsScheduling, releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
+import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { byeTargetsHoldScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -19,6 +23,7 @@ import { normalizeDrawPositions } from './normalizeDrawPositions';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { isDrawPosition } from '@Validators/isDrawPosition';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { drawPositionFilled } from './drawPositionFilled';
 import { findStructure } from '@Acquire/findStructure';
@@ -42,6 +47,7 @@ import {
 import {
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
+  INVALID_DRAW_POSITION,
   LUCKY_DRAW_BYE_LIMIT,
   MATCHUP_HAS_SCHEDULING,
   MISSING_DRAW_DEFINITION,
@@ -210,7 +216,36 @@ export function planDrawPositionBye(
   | { unplanned: string; seatHydration?: HydratedMatchUp[] } {
   const { drawDefinition, tournamentRecord } = params;
   if (!drawDefinition) return { result: { error: MISSING_DRAW_DEFINITION } };
+  // an assignment is never written without a drawPosition, nor at one that is not a positive integer
+  if (params.drawPosition === undefined || params.drawPosition === null)
+    return { result: decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: STACK }) };
+  if (!isDrawPosition(params.drawPosition)) {
+    const result = { error: INVALID_DRAW_POSITION };
+    return { result: decorateResult({ result, context: { drawPosition: params.drawPosition }, stack: STACK }) };
+  }
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  // a BYE placed by hand on a seat a matchUp not yet decided still owes, where its arrival would then be refused
+  const reserved =
+    params.structureId && params.drawPosition
+      ? reservedSeatRefusal({
+          inContextDrawMatchUps: () =>
+            getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [],
+          drawPosition: params.drawPosition,
+          structureId: params.structureId,
+          placing: 'BYE',
+          stack: STACK,
+          drawDefinition,
+        })
+      : undefined;
+  if (reserved) return { result: reserved };
+  // a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`)
+  const seatStructure = params.structureId
+    ? findStructure({ drawDefinition, structureId: params.structureId }).structure
+    : undefined;
+  const besideBye =
+    seatStructure &&
+    byeBesideByeRefusal({ drawDefinition, structure: seatStructure, drawPosition: params.drawPosition, stack: STACK });
+  if (besideBye) return { result: besideBye };
   const plan: Plan = {
     draft: createDraft(drawDefinition, matchUpsMap),
     real: { drawDefinition, tournamentRecord },
@@ -268,11 +303,10 @@ function planBye(plan: Plan, params: PlanByeArgs & { drawDefinition: DrawDefinit
     matchUpsMap,
   });
 
-  const byeTargets = byeTargetMatchUps({ structure: workingStructure, matchUps, drawPosition });
   if (
     isPositionAction &&
     preserveScheduling === undefined &&
-    byeTargets.some((m) => matchUpHoldsScheduling({ matchUp: m }))
+    byeTargetsHoldScheduling({ structure: workingStructure, matchUps, drawPosition })
   ) {
     return decorateResult({
       info: 'assigning a BYE to a scheduled matchUp requires preserveScheduling: true | false',
@@ -337,14 +371,17 @@ function seatRefusal(
   const { drawDefinition, drawPosition, structureId } = params;
   const { positionAssignments } = getPositionAssignments({ structure: workingStructure });
 
+  // a seat the structure does not have is refused, not appended (`isStructureDrawPosition`)
+  if (!isStructureDrawPosition({ structure: workingStructure, drawPosition })) {
+    const result = { error: INVALID_DRAW_POSITION };
+    return { done: decorateResult({ result, context: { drawPosition }, stack: STACK }), positionAssignments };
+  }
+
   const currentAssignment = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
   if (currentAssignment?.bye) return { done: { ...SUCCESS }, positionAssignments };
 
-  if (isLuckyBasedDraw(drawDefinition.drawType)) {
-    const existingByes = positionAssignments?.filter((a) => a.bye && a.drawPosition !== drawPosition);
-    if (existingByes?.length)
-      return { done: decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack: STACK }), positionAssignments };
-  }
+  if (luckyDrawByeLimitReached({ drawType: drawDefinition.drawType, positionAssignments, drawPosition }))
+    return { done: decorateResult({ result: { error: LUCKY_DRAW_BYE_LIMIT }, stack: STACK }), positionAssignments };
 
   // a propagation placement never reaches the planner (the public wrapper keeps the writer for it), and no loserMatchUp
   // reaches a public placement or its nested ones, so the topology inference is false: this is no propagation placement
@@ -615,7 +652,12 @@ function planAdvance(plan: Plan, args: PlanAdvanceArgs): ResultType {
       const result = planBye(plan, {
         byeFromPropagation,
         structureId: loserTargetLink.target.structureId,
-        drawPosition: loserTargetDrawPosition,
+        drawPosition: loserByeSeat({
+          structureId: loserTargetLink.target.structureId,
+          drawPosition: loserTargetDrawPosition,
+          matchUp: loserMatchUp,
+          drawDefinition,
+        }),
         preserveScheduling,
         tournamentRecord,
         drawDefinition,
@@ -729,7 +771,6 @@ function planAdvanceWinner(plan: Plan, args: PlanAdvanceWinnerArgs): ResultType 
   });
   const values = {
     matchUpStatus,
-    score: undefined,
     winningSide: undefined,
     drawPositions: normalizeDrawPositions(drawPositions),
   };
@@ -832,7 +873,12 @@ function planByeToLoserTarget(
   return planBye(plan, {
     byeFromPropagation,
     structureId: loserTargetLink.target.structureId,
-    drawPosition: targetDrawPosition,
+    drawPosition: loserByeSeat({
+      structureId: loserTargetLink.target.structureId,
+      drawPosition: targetDrawPosition,
+      matchUp: loserMatchUp,
+      drawDefinition,
+    }),
     preserveScheduling,
     tournamentRecord,
     drawDefinition,

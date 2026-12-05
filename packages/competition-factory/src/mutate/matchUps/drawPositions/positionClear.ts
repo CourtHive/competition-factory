@@ -6,11 +6,14 @@ import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureD
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { bringCarryHome, carriedEntryAt } from '@Mutate/matchUps/drawPositions/carryHome';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { receiptView, storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { awardStands } from '@Mutate/matchUps/drawPositions/awardStands';
+import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
+import { fedBySeveralLinks } from '@Query/drawDefinition/linkGetter';
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -35,6 +38,7 @@ import {
 } from '@Mutate/matchUps/drawPositions/releaseLinkedWinnerAdvancement';
 
 // constants and types
+import type { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
@@ -60,7 +64,32 @@ import {
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
-type ClearDrawPositionArgs = {
+/**
+ * THE EXITS A REMOVAL RE-DERIVED, for the caller to settle once the removal is complete.
+ *
+ * A double exit that loses one side's position is re-derived to the exit that remains (below, in
+ * `updateMatchUpStatusAfterRemoval`), and the withdrawn side's reason must go with it. Not here: a removal can be one
+ * step of a route that brings the exit straight back (a BYE placed in the emptied seat, the unwind of a double exit
+ * re-propagating its correction), and the convergence that restores it writes the matchUp from the reasons it holds.
+ * Dropped at this write, the restored double exit lost a reason that described it (9 seeds in 8,000 of the
+ * reason-bearing sweep). So the reductions are collected, and `removeDrawPositionAssignment`, whose removal they are,
+ * settles them after its BYE placement and carries (`dropWithdrawnExitReasons`). Outside a collection nothing is kept.
+ */
+let reducedExits: MatchUp[] | undefined;
+
+/** Run a removal, collecting the exits it re-derives. */
+export function collectReducedExits<T>(removal: () => T): { result: T; reduced: MatchUp[] } {
+  const outer = reducedExits;
+  const reduced: MatchUp[] = [];
+  reducedExits = reduced;
+  try {
+    return { result: removal(), reduced };
+  } finally {
+    reducedExits = outer;
+  }
+}
+
+export type ClearDrawPositionArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -70,9 +99,18 @@ type ClearDrawPositionArgs = {
   structureId: string;
   event?: Event;
 };
-export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & { participantId?: string } {
+
+/**
+ * THE ADVANCEMENT A REMOVAL MAY NEED IS PASSED IN. A loser seat the removal empties beside a BYE goes on as generation
+ * places it (`carryEmptiedSeatPastBye`), and that is `advanceDrawPosition`'s work; `assignDrawPositionBye` imports this
+ * module, so importing it here would be a cycle. The placements that replace a BYE pass it.
+ */
+type AdvanceDrawPosition = typeof advanceDrawPosition;
+type Advancing = { advanceDrawPosition?: AdvanceDrawPosition };
+
+export function clearDrawPosition(params: ClearDrawPositionArgs & Advancing): ResultType & { participantId?: string } {
   let { inContextDrawMatchUps, participantId, drawPosition } = params;
-  const { tournamentRecord, drawDefinition, structureId, matchUpsMap, event } = params;
+  const { tournamentRecord, drawDefinition, structureId, matchUpsMap, event, advanceDrawPosition } = params;
   const { structure } = findStructure({ drawDefinition, structureId });
   const positionAssignments =
     structureAssignedDrawPositions({
@@ -92,7 +130,7 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
   if (!drawPosition) return { error: MISSING_DRAW_POSITION };
   if (!participantId) participantId = existingAssignment?.participantId;
 
-  const { activeDrawPositions } = getStructureDrawPositionProfiles({
+  const { activeDrawPositions, heldDrawPositions } = getStructureDrawPositionProfiles({
     drawDefinition,
     structureId,
   });
@@ -118,8 +156,18 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
    *
    * Scoped to the assignment being a BYE. A drawPosition holding a PARTICIPANT who has advanced is
    * still active and still refuses, which is the case the guard was written for.
+   *
+   * Not a BYE whose opponent crossed a DRAW-fed link into MAIN and has played there (`heldDrawPositions`): no removal
+   * task here unwinds a MAIN result, so clearing it, or placing anybody at it, left the qualifier in MAIN past a result
+   * they had played with their qualifying matchUp undecided (ADVANCED_ACROSS_LINK_FROM_UNDECIDED; found by randomized
+   * testing).
+   *
+   * The exemption serves the cascades a result change sets off, which clear a BYE seat to repair what the change
+   * undid. It is not an exemption for a direct write: once the BYE's opponent has a result since the BYE, a placement,
+   * removal, swap or batch that would clear or replace the BYE is refused with DRAW_POSITION_ACTIVE before it reaches
+   * here (`heldByeSeatRefusal`), since clearing it would un-decide that result (found by randomized testing).
    */
-  if (drawPositionIsActive && !existingAssignment?.bye) {
+  if (drawPositionIsActive && (!existingAssignment?.bye || heldDrawPositions?.includes(drawPosition))) {
     return { error: DRAW_POSITION_ACTIVE };
   }
 
@@ -133,6 +181,7 @@ export function clearDrawPosition(params: ClearDrawPositionArgs): ResultType & {
 
   const result = drawPositionRemovals({
     inContextDrawMatchUps,
+    advanceDrawPosition,
     tournamentRecord,
     drawDefinition,
     structureId,
@@ -162,9 +211,10 @@ type DrawPositionRemovalsArgs = {
   drawPosition: number;
   structureId: string;
   event?: Event;
-};
+} & Advancing;
 export function drawPositionRemovals({
   inContextDrawMatchUps,
+  advanceDrawPosition,
   tournamentRecord,
   drawDefinition,
   drawPosition,
@@ -184,7 +234,7 @@ export function drawPositionRemovals({
       structure,
     }).positionAssignments ?? [];
 
-  // read BEFORE the assignment is emptied: the link releases below must know who left (mode D)
+  // read BEFORE the assignment is emptied: the link releases below must know who left
   const clearedAssignment = positionAssignments.find((assignment) => assignment.drawPosition === drawPosition);
   const clearedParticipantId = clearedAssignment?.participantId;
   const clearedBye = !!clearedAssignment?.bye;
@@ -194,6 +244,8 @@ export function drawPositionRemovals({
       // a cleared position is no longer a qualifier's: the flag goes with the participant (see positionSwap)
       delete assignment.qualifier;
       delete assignment.bye;
+      delete assignment.declinedParticipantId; // a decline goes with its BYE
+      delete assignment.declinedMatchUpId;
       // A BYE removed by ANY route — cascade unwind, a position action, or a hand edit — takes
       // its provenance marker with it. A marker outliving the BYE it describes would make the
       // next propagated BYE at this drawPosition look already-accounted-for.
@@ -261,6 +313,7 @@ export function drawPositionRemovals({
 
     const removed = removeDrawPosition({
       inContextDrawMatchUps,
+      advanceDrawPosition,
       clearedParticipantId,
       sidesBefore,
       positionAssignments,
@@ -298,7 +351,7 @@ export function drawPositionRemovals({
   }
 
   // The participant left this structure. Whatever a WINNER link carried for them out of it comes back, including
-  // where their seat keeps its BYE advancement and the round walk above released nothing (mode D).
+  // where their seat keeps its BYE advancement and the round walk above released nothing.
   if (clearedParticipantId) {
     releaseAcrossWinnerLinks({
       clearDrawPosition,
@@ -390,9 +443,10 @@ type RemoveDrawPositionArgs = {
   /** each matchUp's positions and the sides they held before the removal began (`readSidesBefore`) */
   sidesBefore?: SidesBefore;
   event?: Event;
-};
+} & Advancing;
 function removeDrawPosition({
   inContextDrawMatchUps,
+  advanceDrawPosition,
   clearedParticipantId,
   positionAssignments,
   tournamentRecord,
@@ -573,6 +627,7 @@ function removeDrawPosition({
     const result = handleLoserMatchUpRemoval({
       loserMatchUpDrawPositionIndex,
       inContextDrawMatchUps,
+      advanceDrawPosition,
       tournamentRecord,
       drawDefinition,
       loserMatchUp,
@@ -617,7 +672,7 @@ const isPosition = (drawPosition: unknown): boolean => typeof drawPosition === '
  * on, into the matchUp the lone matchUp feeds and nowhere else. That matchUp is read structurally, the way
  * `getRoundMatchUps` chunks a round: a round that does not halve (a feed round) is fed one to one, any other by its
  * chunk. It is walked into only while it holds a hole too, for a seat a carry can stand on; one holding two positions
- * holds nothing that came through the hole. Census S8 FEED_IN_CHAMPIONSHIP_TO_SF 8/7 20650915 and COMPASS 32/27
+ * holds nothing that came through the hole. Census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 20650915 and COMPASS 32/27
  * 20611808: with no walk at all the carry stayed one round on beside the position that replaced it, the convergence
  * re-derived from it, and the matchUp's exit code sat on its winner. Asking the next round for ANY pair holding a hole
  * is what reset an unrelated matchUp (20806518, `aRemovalWalksOnlyThroughARealPartner`).
@@ -786,7 +841,7 @@ function releaseUndecidedAdvancements({
   const roundNumber = targetMatchUp.roundNumber;
   if (!roundNumber || targetMatchUp.winningSide || targetMatchUp.matchUpStatus !== TO_BE_PLAYED) return;
   // ...and a PENDING exit's reservation: "a pending exit's reservation goes with it" (exit-propagation.md). Read off the
-  // award alone, a pending exit left undecided here kept the empty seat it had advanced (census A1 group R3: once a
+  // award alone, a pending exit left undecided here kept the empty seat it had advanced (census: once a
   // cleared loser seat no longer leaves its award behind, FIRST_MATCH_LOSER_CONSOLATION 16/11 20704784 re-scored
   // `Main|1|5` and dp 4 stayed in `Consolation|4|1`, `aRemovalClearsItsSideInTheRecordsFrame`).
   if (!initialWinningSide && initialMatchUpStatus !== BYE && !isAnyExit(initialMatchUpStatus)) return;
@@ -853,7 +908,6 @@ function updateMatchUpStatusAfterRemoval({
   // decided.
   targetMatchUp.matchUpStatus = (matchUpContainsBye && BYE) || TO_BE_PLAYED;
   targetMatchUp.winningSide = undefined;
-  if (targetMatchUp.matchUpStatusCodes?.length) targetMatchUp.matchUpStatusCodes = [];
   // THE CLAIM LEDGER IS NOT PART OF WHAT IS BEING REMOVED. Clearing the origins is right — the exit
   // they described is gone — but this took the BYE claim ledger with them, and a ledger can hold
   // ANOTHER claimant's entry. Two double exits can each claim a BYE on one matchUp, on different
@@ -896,7 +950,7 @@ function updateMatchUpStatusAfterRemoval({
     // long-standing reading, which clears the origins and takes the award back
     (initialDrawPositions?.includes(sidePosition)
       ? (sideFedFromPosition({ targetMatchUp, drawPosition: sidePosition, drawDefinition, structureId }) ??
-        sideOfRemovedBye({ targetMatchUp, initialDrawPositions, initialMatchUpStatus }))
+        sideOfRemovedBye({ targetMatchUp, initialDrawPositions, initialMatchUpStatus, structureId, drawDefinition }))
       : undefined) ??
     sideBesideHeldPosition({ targetMatchUp, initialDrawPositions, removedDrawPosition, drawDefinition, structureId });
   // a matchUp holding NO position, from which none was removed, has nothing a clear can take, so it loses no origin
@@ -911,8 +965,9 @@ function updateMatchUpStatusAfterRemoval({
   // relayed in at dp 9; re-scoring `Main|1|5` took dp 9 out, dp 4 crossed to its bracket side 2, and the walkover was
   // kept on side 1 — a pending exit, so the award's advance of dp 4 into `4|1` was never released).
   const clearedSideNow = rekeyed && clearedSideNumber ? 3 - clearedSideNumber : clearedSideNumber;
+  const view = receiptView(targetMatchUp, structureId, drawDefinition);
   const retained = touchedHere
-    ? retainProvenanceBesideRemoval(targetMatchUp.sideExitProvenance, clearedSideNow)
+    ? retainProvenanceBesideRemoval(targetMatchUp, clearedSideNow, view, drawDefinition)
     : targetMatchUp.sideExitProvenance && { ...targetMatchUp.sideExitProvenance };
   clearSideExitProvenance(targetMatchUp);
   if (retained) targetMatchUp.sideExitProvenance = retained;
@@ -929,19 +984,16 @@ function updateMatchUpStatusAfterRemoval({
    */
   const exitsRetained =
     retained && withoutWinnersOrigins({ provenance: retained, matchUp: targetMatchUp, structureId, drawDefinition });
-  const rederived = !matchUpContainsBye && exitsRetained ? deriveExitStateFromProvenance(exitsRetained) : undefined;
+  const rederived =
+    !matchUpContainsBye && exitsRetained
+      ? deriveExitStateFromProvenance(
+          exitsRetained,
+          seatedIn({ positionAssignments, drawDefinition, structureId, matchUp: targetMatchUp }),
+        )
+      : undefined;
   if (rederived) {
     targetMatchUp.matchUpStatus = rederived.matchUpStatus;
-    targetMatchUp.winningSide = awardStands({
-      rederived,
-      retained,
-      positionAssignments,
-      targetMatchUp,
-      drawDefinition,
-      structureId,
-    })
-      ? rederived.winningSide
-      : undefined;
+    targetMatchUp.winningSide = rederived.winningSide;
   } else if (!matchUpContainsBye && retained) {
     // Undecided, so no origin stands on it either; a winner's origin rides only on a matchUp that is an exit or a
     // BYE (ORIGIN_ON_UNDECIDED_MATCHUP). `removeDoubleExit`'s withdrawal clears it the same way.
@@ -970,6 +1022,8 @@ function updateMatchUpStatusAfterRemoval({
       drawDefinition,
       event,
     });
+    // the removed side's exit takes its reason with it, once the removal is complete (`collectReducedExits`)
+    if (rederived) reducedExits?.push(targetMatchUp);
   }
 
   return matchUpContainsBye;
@@ -1035,18 +1089,25 @@ function sideOfRemovedBye({
   initialMatchUpStatus,
   initialDrawPositions,
   targetMatchUp,
+  structureId,
+  drawDefinition,
 }: {
   initialMatchUpStatus?: MatchUpStatusUnion;
   initialDrawPositions?: number[];
   targetMatchUp: MatchUp;
+  structureId: string;
+  drawDefinition: DrawDefinition;
 }): number | undefined {
   if (initialMatchUpStatus !== BYE || initialDrawPositions?.filter(Boolean).length !== 1) return undefined;
-  const byeSides = ([1, 2] as const).filter(
-    (sideNumber) => targetMatchUp.sideExitProvenance?.[sideNumber]?.matchUpStatus === BYE,
+  const provenance = storedSideReceipts(
+    { ...targetMatchUp, drawPositions: initialDrawPositions },
+    structureId,
+    drawDefinition,
   );
+  const byeSides = ([1, 2] as const).filter((sideNumber) => provenance?.[sideNumber]?.matchUpStatus === BYE);
   if (byeSides.length === 1) return byeSides[0];
   const exitSides = ([1, 2] as const).filter((sideNumber) => {
-    const entry = targetMatchUp.sideExitProvenance?.[sideNumber];
+    const entry = provenance?.[sideNumber];
     return !!entry && (isAnyExit(entry.matchUpStatus) || !!carriedExitStatus(entry));
   });
   if (exitSides.length !== 1) return undefined;
@@ -1104,16 +1165,19 @@ function readSidesBefore({ matchUps, drawDefinition, structureId }): SidesBefore
   return sides;
 }
 
-function retainProvenanceBesideRemoval(provenance: any, clearedSideNumber?: number) {
-  if (!provenance) return undefined;
-  if (!clearedSideNumber) return undefined;
-  const retained: any = {};
-  for (const sideNumber of [1, 2]) {
-    const entry = provenance[sideNumber];
-    if (!entry) continue;
-    if (sideNumber !== clearedSideNumber) retained[sideNumber] = { ...entry };
-  }
-  return Object.keys(retained).length ? retained : undefined;
+function retainProvenanceBesideRemoval(
+  matchUp: MatchUp,
+  side: number | undefined,
+  view: HydratedMatchUp | undefined,
+  drawDefinition: DrawDefinition,
+) {
+  const provenance = matchUp.sideExitProvenance;
+  if (!provenance || !side) return undefined;
+  const key = view ? currentReceiptKey(matchUp, view, drawDefinition, side) : String(side);
+  const kept = Object.fromEntries(
+    Object.entries(provenance).filter(([storedKey, entry]) => storedKey !== key && entry),
+  );
+  return Object.keys(kept).length ? kept : undefined;
 }
 
 /**
@@ -1125,11 +1189,11 @@ function retainProvenanceBesideRemoval(provenance: any, clearedSideNumber?: numb
  *
  *  - an exit side: decided, and its losing side holds nobody. Its loser seat is the BYE nobody can fill, as forward play
  *    leaves it ("a loser who is nobody holds no seat"); taking the BYE back left the loser structure owing a seat to an
- *    opponent who can never arrive (census A1 cases 10 and 13, COMPASS 32 under `doubleExitPropagateBye: false`: a
+ *    opponent who can never arrive (census COMPASS 32 under `doubleExitPropagateBye: false`: a
  *    probe's double walkover made `North|1|1` / `South|1|3` a BYE, and clearing it re-derived the produced exit and
  *    took `Northwest|dp1` / `Southeast|dp3` with it). The BYE stands on the account of the double exit whose produced exit the losing side holds, as forward play
  *    records it ("a BYE claimed further on goes the same way"), so its claim is recorded again where it is missing:
- *    kept without it, the next unwind could not tell the BYE had a reason to exist and took it (census F2 regression
+ *    kept without it, the next unwind could not tell the BYE had a reason to exist and took it (census regression
  *    RUN16-ASSIGNMENT policyoff 20586104, COMPASS 32: `Northwest|dp2`, held for `East|2|4`'s produced exit in
  *    `North|1|2`);
  *  - an unchanged loser: decided, and its losing participant already stands in the loser matchUp, where `directLoser`
@@ -1210,15 +1274,64 @@ function aLiveClaimHoldsTheBye({
   return byeSeatStands({ appliedPolicies, drawDefinition, drawPosition, matchUpsMap, structureId });
 }
 
+/**
+ * The seat in a first-round loser target that the removal takes back: the one its matchUp's BYE was sent to.
+ *
+ * The link names a seat, but where a second link feeds the same matchUp whoever arrives second takes the seat left open
+ * (`loserByeSeat`). A PAGE_PLAYOFF's Qualifier 2 takes the Qualifier 1 loser and the Eliminator winner, and both links
+ * name side 1: with the Eliminator played first, its winner holds the named seat and the BYE stands on the other. The
+ * removal used to empty the named seat whatever it held, and took the Eliminator winner out of the draw (found by
+ * randomized testing). A matchUp that has no result sends no participant on, so a participant on the named seat came
+ * from the other link: the BYE's seat is taken back, or nothing when the removed matchUp sent nothing.
+ *
+ * An EMPTY named seat does not mean the BYE stands there. With the Eliminator scored first, the BYE took the other
+ * seat; clearing the Eliminator then emptied the named one, and a removal aimed at it left the BYE behind, so a swap
+ * inside Qualifier 1 put a second BYE beside it (found by randomized testing). The other seat's BYE is taken back
+ * when there is one.
+ */
+function sentByeSeat({
+  drawDefinition,
+  drawPosition,
+  loserMatchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  drawPosition: number;
+}): number | undefined {
+  const structureId = loserMatchUp.structureId;
+  if (!fedBySeveralLinks({ drawDefinition, structureId, roundNumber: loserMatchUp.roundNumber })) return drawPosition;
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
+  const assignmentAt = (position?: number) =>
+    positionAssignments?.find((assignment) => assignment.drawPosition === position);
+  const named = assignmentAt(drawPosition);
+  if (named?.bye) return drawPosition;
+  const other = (loserMatchUp.drawPositions ?? []).find(
+    (position) => !!position && position !== drawPosition && !!assignmentAt(position)?.bye,
+  );
+  if (!named?.participantId && !named?.qualifier) return other ?? drawPosition;
+  return other;
+}
+
 function handleLoserMatchUpRemoval({
   loserMatchUpDrawPositionIndex,
   inContextDrawMatchUps,
+  advanceDrawPosition,
   tournamentRecord,
   drawDefinition,
   loserMatchUp,
   matchUpsMap,
   event,
   stack,
+}: {
+  loserMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  advanceDrawPosition?: AdvanceDrawPosition;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  matchUpsMap?: MatchUpsMap;
+  event?: Event;
+  stack: string;
 }): ResultType | void {
   const { drawPositions, roundNumber } = loserMatchUp;
   const claimed = (drawPosition: number) =>
@@ -1227,31 +1340,38 @@ function handleLoserMatchUpRemoval({
   if (roundNumber === 1) {
     // the side's position, read structurally: index 0 is side 1
     const loserMatchUpDrawPosition = getSideDrawPosition({
-      sideNumber: loserMatchUpDrawPositionIndex + 1,
+      sideNumber: loserMatchUpDrawPositionIndex === undefined ? undefined : loserMatchUpDrawPositionIndex + 1,
       structureId: loserMatchUp.structureId,
       matchUp: loserMatchUp,
       drawDefinition,
     });
     // a first-round loser target holds both positions from generation
     if (!loserMatchUpDrawPosition) return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack });
-    if (claimed(loserMatchUpDrawPosition)) return;
+    const seat = sentByeSeat({ drawDefinition, loserMatchUp, drawPosition: loserMatchUpDrawPosition });
+    if (!seat || claimed(seat)) return;
 
     const removals = drawPositionRemovals({
       structureId: loserMatchUp.structureId,
-      drawPosition: loserMatchUpDrawPosition,
+      drawPosition: seat,
       inContextDrawMatchUps,
+      advanceDrawPosition,
       tournamentRecord,
       drawDefinition,
       matchUpsMap,
     });
     if (removals.error) return decorateResult({ result: removals, stack });
 
+    const carried =
+      advanceDrawPosition &&
+      carryEmptiedSeatPastBye({ advanceDrawPosition, tournamentRecord, drawDefinition, loserMatchUp, seat, event });
+    if (carried?.error) return decorateResult({ result: carried, stack });
+
     return;
   }
 
   // for fed rounds the loserMatchUpDrawPosiiton is always the fed drawPosition
   // which is always the lowest numerical drawPosition
-  const loserMatchUpDrawPosition = Math.min(...drawPositions.filter(Boolean));
+  const loserMatchUpDrawPosition = Math.min(...(drawPositions ?? []).filter(Boolean));
   if (claimed(loserMatchUpDrawPosition)) return;
 
   const result = consolationCleanup({
@@ -1290,6 +1410,73 @@ function handleLoserMatchUpRemoval({
       matchUpsMap,
     });
     if (removals.error) return decorateResult({ result: removals, stack });
+  }
+}
+
+/**
+ * A LOSER SEAT EMPTIED BESIDE A BYE GOES ON AS GENERATION WOULD SEND IT.
+ *
+ * A first-round loser target fed by two BYEs is a double BYE, and one of its BYEs stands in the next round. When a
+ * main-draw BYE is replaced (an alternate, or a participant assigned over it), its loser seat's BYE is taken back, and
+ * the removal takes the advanced BYE out of the next round with it. What is left is an empty seat beside the other
+ * BYE, and generation of that occupancy puts the empty seat in the next round, and on past every BYE it meets there.
+ * Left where it was, it waited for the next result's settle to carry it, so a do/undo of an unrelated matchUp changed
+ * the draw (found by randomized testing: `Consolation|2|1` [2, -] became [2, 4] across a do/undo, in every draw type
+ * whose first-round losers feed another structure; and one round on, `Consolation|3|1` [-] became [4, -], where the
+ * seat already stood in round 2 beside a BYE). `removeDrawPositionAssignment` carries such seats at the end of its
+ * action (`carryEmptiedSeatsPastByes`); the placements that replace a BYE do not, so the seat is carried here, within
+ * the loser target's structure and only into an open slot.
+ */
+function carryEmptiedSeatPastBye({
+  advanceDrawPosition,
+  tournamentRecord,
+  drawDefinition,
+  loserMatchUp,
+  seat,
+  event,
+}: {
+  advanceDrawPosition: AdvanceDrawPosition;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  event?: Event;
+  seat: number;
+}): ResultType | void {
+  const structureId = loserMatchUp.structureId;
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
+  const assignmentAt = (position?: number) =>
+    positionAssignments?.find((assignment) => assignment.drawPosition === position);
+  const emptied = assignmentAt(seat);
+  if (!emptied || emptied.bye || emptied.participantId || emptied.qualifier) return;
+
+  // one round at a time, as far as the seat meets a BYE; a structure has fewer rounds than this bound
+  let matchUpId = loserMatchUp.matchUpId;
+  for (let round = 0; round < 16; round++) {
+    const matchUpsMap = getMatchUpsMap({ drawDefinition });
+    const stored = (id: string) => matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === id);
+    const positions = (stored(matchUpId)?.drawPositions ?? []).filter(Boolean);
+    const partner = positions.find((position) => position !== seat);
+    if (!positions.includes(seat) || !assignmentAt(partner)?.bye) return;
+
+    const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
+    const winnerMatchUp = positionTargets({ matchUpId, inContextDrawMatchUps, drawDefinition }).targetMatchUps
+      ?.winnerMatchUp;
+    if (!winnerMatchUp || winnerMatchUp.structureId !== structureId) return;
+    const held = (stored(winnerMatchUp.matchUpId)?.drawPositions ?? []).filter(Boolean);
+    if (!held.includes(seat)) {
+      if (held.length > 1) return;
+      const result = advanceDrawPosition({
+        drawPositionToAdvance: seat,
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        matchUpsMap,
+        matchUpId,
+        event,
+      });
+      if (result?.error) return result;
+    }
+    matchUpId = winnerMatchUp.matchUpId;
   }
 }
 

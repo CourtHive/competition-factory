@@ -776,8 +776,13 @@ function authoredCases({ caseId, note, options = {}, amendView, build, claims }:
   const { tournamentRecord } = tournamentEngine.getTournament();
   const tournamentRecords = { [tournamentRecord.tournamentId]: tournamentRecord };
   // the engine's version stamp is when the records were built, not what the view reads: a case carrying it would change
-  // with every release (7.23.0's version bump broke the committed cases on master)
-  const recordsIn = overTheWire(Object.values(tournamentRecords)).map(({ factory: _stamp, ...record }) => record);
+  // with every release (7.23.0's version bump broke the committed cases on master). Under the default stampScope
+  // ('modified') a mutation stamps the draws it changed, so the draws' stamps are removed as well as the tournament's.
+  const recordsIn = overTheWire(Object.values(tournamentRecords)).map(({ factory: _stamp, ...record }) => {
+    for (const event of record.events ?? [])
+      for (const drawDefinition of event.drawDefinitions ?? []) delete drawDefinition.factory;
+    return record;
+  });
   const view = buildSchedulingView({ ...options, tournamentRecords });
   if ('error' in view) throw new Error(`${caseId}: ${JSON.stringify(view.error)}`);
   const viewCase: KernelCase = {

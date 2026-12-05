@@ -1,39 +1,33 @@
 import { prepareCall, playCall, expectPlayedParity } from '@Tests/testHarness/outcome/recordedCallHarness';
-import {
-  getOutcomePipeline,
-  getProvider,
-  setOutcomePipeline,
-  setStateProvider,
-  setSubscriptions,
-} from '@Global/state/globalState';
+import { getProvider, setStateProvider, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directionFixtures';
-import * as nested from '@Mutate/matchUps/outcome/plan/recordedCascade';
-import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import * as lineUps from '@Mutate/matchUps/lineUps/ensureSideLineUps';
-import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
-import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { inDraftWrites } from '@Global/state/withDraftWrites';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { setClock } from '@Tools/clock';
+import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as nested from '@Mutate/matchUps/outcome/plan/recordedCascade';
+import * as lineUps from '@Mutate/matchUps/lineUps/ensureSideLineUps';
+import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { inDraftWrites } from '@Global/state/withDraftWrites';
+import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
 
 import { CONSOLATION, DOUBLE_ELIMINATION, LOSER, MAIN } from '@Constants/drawDefinitionConstants';
-import { TEAM } from '@Constants/matchUpTypes';
 import type { Tournament } from '@Types/tournamentTypes';
+import { TEAM } from '@Constants/matchUpTypes';
 
 const drawId = 'd';
 const target = { structureName: 'Main', roundNumber: 3, roundPosition: 1 };
-let previous: ReturnType<typeof getOutcomePipeline>;
-beforeEach(() => {
-  previous = getOutcomePipeline();
-});
+
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline(previous);
+
   setClock();
 });
 
@@ -47,14 +41,14 @@ function prepare(side: 1 | 2, policyOff = false, held = false) {
           drawSize: 8,
           participantsCount: 2,
           eventType: TEAM,
-          tieFormatName: 'USTA_COLLEGE',
+          tieFormat: resolveTieFormat('USTA_COLLEGE'),
         },
       ],
       nonRandom: 1,
       setState: true,
     });
     if (policyOff) expect(engine.attachPolicies({ policyDefinitions: POLICY_OFF }).success).toBe(true);
-    expect(engine.generateLineUps({ drawId, useDefaultEventRanking: true, attach: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const win = { winningSide: side };
     if (held) {
       expect(engine.setMatchUpStatus({ drawId, matchUpId: findTarget(target), outcome: win }).success).toBe(true);
@@ -72,7 +66,7 @@ function scoreAlias(result: ReturnType<typeof playCall>, lineId: unknown) {
   const score = result.result.tieMatchUpResult?.score;
   if (score === undefined) return 'absent';
   const main = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
-  const dual = main.matchUps!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === lineId))!;
+  const dual = matchUpsOf(main)!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === lineId))!;
   return score === dual.score ? 'stored dual' : 'detached';
 }
 
@@ -88,7 +82,7 @@ it.each([
     const call = prepare(side, off, held);
     const program = vi.spyOn(family, 'teamFinalLine');
     program.mockReturnValueOnce(undefined);
-    const reference = playCall('v2', call);
+    const reference = playCall(call);
     expect(reference.result.success).toBe(true);
     const referenceAlias = scoreAlias(reference, call.params.matchUpId);
     expect(program).toHaveBeenCalledTimes(1);
@@ -96,14 +90,14 @@ it.each([
     const nestedWriter = vi.spyOn(nested, 'recordDoubleExitCascade').mockReturnValue(undefined);
     const oldWriter = vi.spyOn(legacy, 'setMatchUpState');
     program.mockClear();
-    const native = playCall('v2', call);
+    const native = playCall(call);
     expect(program.mock.results.map(({ value }) => !!value?.ops)).toEqual([true]);
     expect(wholeWriter).not.toHaveBeenCalled();
     expect(nestedWriter).not.toHaveBeenCalled();
     expect(oldWriter).not.toHaveBeenCalled();
     expect(scoreAlias(native, call.params.matchUpId)).toBe(referenceAlias);
     expectPlayedParity(native, reference);
-    expectPlayedParity(playCall('differential', call), reference);
+    expectPlayedParity(playCall(call), reference);
   },
 );
 
@@ -121,28 +115,29 @@ it.each([
   const draw = call.prepared.events![0].drawDefinitions![0];
   const main = draw.structures!.find((s) => s.stage === MAIN)!;
   const back = draw.structures!.find((s) => s.stage === CONSOLATION)!;
-  const dual = main.matchUps!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === call.params.matchUpId))!;
-  const feeder = back.matchUps!.find((m) => m.matchUpId === dual.loserMatchUpId)!;
+  const dual = matchUpsOf(main)!.find((m) => m.tieMatchUps?.some((line) => line.matchUpId === call.params.matchUpId))!;
+  const feeder = matchUpsOf(back)!.find((m) => m.matchUpId === dual.loserMatchUpId)!;
   if (condition === 'wrong feed') {
-    const final = main.matchUps!.find((m) => m.matchUpId === dual.winnerMatchUpId)!;
+    const final = matchUpsOf(main)!.find((m) => m.matchUpId === dual.winnerMatchUpId)!;
     const link = draw.links!.find(
       (l) =>
         l.linkType === LOSER && l.source.structureId === main.structureId && l.source.roundNumber === final.roundNumber,
     )!;
     link.source.roundNumber = dual.roundNumber;
   } else if (condition === 'occupied receiver') {
-    const held = back.positionAssignments!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && !a.bye)!;
-    held.participantId = main.positionAssignments!.find(
+    const held = positionAssignmentsOf(back)!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && !a.bye)!;
+    held.participantId = positionAssignmentsOf(main)!.find(
       (a) => a.drawPosition === getSideDrawPosition({ matchUp: dual, sideNumber: 2 }),
     )!.participantId;
   } else if (condition === 'scored line') {
     const line = dual.tieMatchUps!.find((m) => m.matchUpId === call.params.matchUpId)!;
     line.schedule = { ...line.schedule, scoredTime: '2026-10-24T11:00:00.000Z' };
   } else if (condition === 'qualifier seat') {
-    main.positionAssignments!.find((a) => a.participantId)!.qualifier = true;
+    positionAssignmentsOf(main)!.find((a) => a.participantId)!.qualifier = true;
   } else if (condition === 'propagated bye') {
-    back.positionAssignments!.find((a) => feeder.drawPositions!.includes(a.drawPosition) && a.bye)!.byeFromPropagation =
-      true;
+    positionAssignmentsOf(back)!.find(
+      (a) => feeder.drawPositions!.includes(a.drawPosition) && a.bye,
+    )!.byeFromPropagation = true;
   } else if (condition === 'auto-calc flag') {
     Object.assign(call.params, { enableAutoCalc: true });
   } else if (condition === 'finishing order gap') {
@@ -152,9 +147,9 @@ it.each([
   }
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native.mock.results.some(({ value }) => value?.ops)).toBe(false);
   expectPlayedParity(actual, baseline);
 });
@@ -176,7 +171,7 @@ it('reads the stamp ledger once, before planning, when its getter changes the se
       return native ? planned(...args) : undefined;
     });
     measuring = true;
-    const actual = playCall('v2', call);
+    const actual = playCall(call);
     measuring = false;
     expect([edited, editedBeforePlanning]).toEqual([true, true]);
     // the edit was read by the view, so the circuit no longer qualifies: the recorder writes the call, handed
@@ -194,7 +189,7 @@ it('reads the stamp ledger once, before planning, when its getter changes the se
           edited = true;
           const stored = Object.values(original.getTournamentRecords())[0] as Tournament;
           const draw = stored.events![0].drawDefinitions![0];
-          const dormant = draw.structures!.find((s) => s.stage === CONSOLATION)!.matchUps![0];
+          const dormant = matchUpsOf(draw.structures!.find((s) => s.stage === CONSOLATION)!)![0];
           dormant.schedule = { ...dormant.schedule, scoredTime: '2026-10-24T11:00:00.000Z' };
         }
         return original.getCapturedStamps?.();
@@ -227,7 +222,7 @@ it('preserves an independent live edit on pre-stamped parents during detached de
     recorder.mockClear();
     planner.mockImplementationOnce((...args) => (native ? planned(...args) : undefined));
     measuring = true;
-    const actual = playCall('v2', call);
+    const actual = playCall(call);
     measuring = false;
     expect([seeded, edited]).toEqual([true, true]);
     expect(recorder).toHaveBeenCalledTimes(native ? 0 : 1);
@@ -275,7 +270,7 @@ it('restores the caller-owned score extension before falling back on a changed r
       measuring = true;
       return native ? planned(...args) : undefined;
     });
-    const actual = playCall('v2', call, true);
+    const actual = playCall(call, true);
     expect(edited).toBe(true);
     expect(borrowed.revision).toBe(1);
     return actual;
@@ -305,9 +300,9 @@ it('matches the recorder when the request carries a non-plain value', () => {
   call.params.outcome = { winningSide: 1, score: { extensions: [{ name: 'client clock', value: new Date(0) }] } };
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native).toHaveBeenCalledTimes(1);
   expectPlayedParity(actual, baseline);
 });
@@ -316,13 +311,13 @@ it('abstains to the existing writer when a detached phase throws', () => {
   const call = prepare(2);
   const native = vi.spyOn(family, 'teamFinalLine');
   native.mockImplementationOnce(() => undefined);
-  const baseline = playCall('v2', call);
+  const baseline = playCall(call);
   native.mockClear();
   const recorder = vi.spyOn(whole, 'recordWholeCall');
   vi.spyOn(lineUps, 'ensureSideLineUps').mockImplementationOnce(() => {
     throw new Error('detached phase');
   });
-  const actual = playCall('v2', call);
+  const actual = playCall(call);
   expect(native.mock.results.map(({ value }) => value)).toEqual([{ abstain: 'cascade' }]);
   expect(recorder).not.toHaveBeenCalled();
   expectPlayedParity(actual, baseline);

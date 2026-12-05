@@ -2,7 +2,6 @@ import { setSubscriptions, deleteNotices, getPayloads } from '@Global/state/glob
 import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { settlementOutcome } from '@Validators/rotatingPartnerSettlement';
 import { isCompetitionProfile } from '@Validators/competitionProfile';
-import { writeModeMatrix } from '@Tests/testHarness/writeModeMatrix';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import schema from '@Global/schema/tournament.schema.json';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -140,55 +139,50 @@ function write(
 }
 afterEach(() => setSubscriptions({ subscriptions: {} }));
 
-writeModeMatrix(() => {
-  describe.each(['AMERICANO', 'MEXICANO'] as const)('%s timed factory activation', (format) => {
-    it.each(['ALLOW', 'DECIDING_POINT'] as const)(
-      'generates, persists and retries the %s historical contract',
-      (variant) => {
-        setup(format, variant);
-        const request = generate();
-        expect(match().matchUpFormat).toBe(`SET1-S:T15P${variant === 'DECIDING_POINT' ? '/TB1' : ''}`);
-        expect(draw().competitionRounds![0].scoringContract).toEqual({
-          kind: 'TIMED',
-          minutes: 15,
-          tieResolution: variant,
-        });
-        const before = structuredClone(record());
-        expect(tournamentEngine.generateRotatingPartnerRound(request)).toMatchObject({
-          success: true,
-          existingRound: true,
-        });
-        expect(record()).toEqual(before);
-        expect(tournamentEngine.setState(persisted(before)).success).toBe(true);
-        expect(tournamentEngine.generateRotatingPartnerRound(request).existingRound).toBe(true);
-      },
-    );
+describe.each(['AMERICANO', 'MEXICANO'] as const)('%s timed factory activation', (format) => {
+  it.each(['ALLOW', 'DECIDING_POINT'] as const)(
+    'generates, persists and retries the %s historical contract',
+    (variant) => {
+      setup(format, variant);
+      const request = generate();
+      expect(match().matchUpFormat).toBe(`SET1-S:T15P${variant === 'DECIDING_POINT' ? '/TB1' : ''}`);
+      expect(draw().competitionRounds![0].scoringContract).toEqual({
+        kind: 'TIMED',
+        minutes: 15,
+        tieResolution: variant,
+      });
+      const before = structuredClone(record());
+      expect(tournamentEngine.generateRotatingPartnerRound(request)).toMatchObject({
+        success: true,
+        existingRound: true,
+      });
+      expect(record()).toEqual(before);
+      expect(tournamentEngine.setState(persisted(before)).success).toBe(true);
+      expect(tournamentEngine.generateRotatingPartnerRound(request).existingRound).toBe(true);
+    },
+  );
 
-    it.each(['setMatchUpStatus', 'setMatchUpState'] as const)(
-      'keeps live scores live and credits actual points through %s',
-      (entry) => {
-        setup(format);
-        generate();
-        const live = score(11, 8);
-        delete live.sets![0].winningSide;
-        expect(write(entry, { score: live, matchUpStatus: IN_PROGRESS }).success).toBe(true);
-        expect(match().matchUpStatus).toBe(IN_PROGRESS);
-        expect(tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' }).unresolved).toHaveLength(1);
-        expect(write(entry, { score: score(11, 8), matchUpStatus: COMPLETED, winningSide: 1 }).success).toBe(true);
-        const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
-        expect(standings.error).toBeUndefined();
-        expect(standings.standings!.map((row) => row.pointsScored).toSorted((a, b) => b - a)).toEqual([11, 11, 8, 8]);
-        expect(standings.contributions!.every((row) => row.extraPoints === 0)).toBe(true);
-        expect(write(entry, { score: score(8, 11), matchUpStatus: COMPLETED, winningSide: 2 }).success).toBe(true);
-        expect(
-          tournamentEngine
-            .getRotatingPartnerStandings({ drawId: 'd' })
-            .standings!.map((row) => row.pointsScored)
-            .toSorted((a, b) => b - a),
-        ).toEqual([11, 11, 8, 8]);
-        expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 2 }).success).toBe(true);
-      },
-    );
+  it.each(['setMatchUpStatus'] as const)('keeps live scores live and credits actual points through %s', (entry) => {
+    setup(format);
+    generate();
+    const live = score(11, 8);
+    delete live.sets![0].winningSide;
+    expect(write(entry, { score: live, matchUpStatus: IN_PROGRESS }).success).toBe(true);
+    expect(match().matchUpStatus).toBe(IN_PROGRESS);
+    expect(tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' }).unresolved).toHaveLength(1);
+    expect(write(entry, { score: score(11, 8), matchUpStatus: COMPLETED, winningSide: 1 }).success).toBe(true);
+    const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
+    expect(standings.error).toBeUndefined();
+    expect(standings.standings!.map((row) => row.pointsScored).toSorted((a, b) => b - a)).toEqual([11, 11, 8, 8]);
+    expect(standings.contributions!.every((row) => row.extraPoints === 0)).toBe(true);
+    expect(write(entry, { score: score(8, 11), matchUpStatus: COMPLETED, winningSide: 2 }).success).toBe(true);
+    expect(
+      tournamentEngine
+        .getRotatingPartnerStandings({ drawId: 'd' })
+        .standings!.map((row) => row.pointsScored)
+        .toSorted((a, b) => b - a),
+    ).toEqual([11, 11, 8, 8]);
+    expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 2 }).success).toBe(true);
   });
 });
 
@@ -216,127 +210,115 @@ function changeRules(scoringPolicy: unknown, tallyPolicy: unknown = tally) {
   expect(tournamentEngine.setState(saved).success).toBe(true);
 }
 
-writeModeMatrix(() => {
-  describe.each(['AMERICANO', 'MEXICANO'] as const)('%s timed contract boundaries', (format) => {
-    it.each(['setMatchUpStatus', 'setMatchUpState'] as const)(
-      'retains ALLOW ties, corrections and clear through %s',
-      (entry) => {
-        setup(format);
-        generate();
-        expect(write(entry, { score: score(9, 9), matchUpStatus: COMPLETED }).success).toBe(true);
-        expect(match().winningSide).toBeUndefined();
-        const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
-        expect(standings.standings!.every((row) => row.pointsScored === 9 && row.matchesTied === 1)).toBe(true);
-        generate(2);
-        const snapshot = structuredClone(draw().competitionRounds![1].standingsSnapshot);
-        expect(write(entry, { score: { sets: [] }, matchUpStatus: TO_BE_PLAYED }).success).toBe(true);
-        expect(
-          tournamentEngine
-            .getRotatingPartnerStandings({ drawId: 'd' })
-            .unresolved!.some((row) => row.matchUpId === match().matchUpId),
-        ).toBe(true);
-        expect(draw().competitionRounds![1].standingsSnapshot).toEqual(snapshot);
-        if (format === 'MEXICANO')
-          expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 3 }).error).toBe(
-            INVALID_VALUES,
-          );
-      },
-    );
-
-    it.each(['setMatchUpStatus', 'setMatchUpState'] as const)(
-      'refuses invalid completions atomically without notices through %s',
-      (entry) => {
-        setup(format, 'DECIDING_POINT');
-        generate();
-        const notices: unknown[] = [];
-        setSubscriptions({
-          subscriptions: { [MODIFY_MATCHUP]: (notice: unknown) => notices.push(structuredClone(notice)) },
-        });
-        deleteNotices();
-        const before = structuredClone(record());
-        for (const values of [
-          { score: score(0, 0) },
-          { score: score(9, 9) },
-          { score: score(11, 8), winningSide: 2 },
-          ...[-1, 1.5, Number.MAX_SAFE_INTEGER + 1].map((value) => ({
-            score: score(value, 8),
-            winningSide: value > 8 ? 1 : 2,
-          })),
-        ]) {
-          expect(write(entry, { ...values, matchUpStatus: COMPLETED }).error).toBeDefined();
-          expect(record()).toEqual(before);
-          expect(getPayloads({ topic: MODIFY_MATCHUP })).toEqual([]);
-          expect(notices).toEqual([]);
-        }
-        expect(write(entry, { score: score(11, 8), winningSide: 1, matchUpStatus: COMPLETED }).success).toBe(true);
-        expect(notices.length).toBeGreaterThan(0);
-      },
-    );
-
-    it.each(['setMatchUpStatus', 'setMatchUpState'] as const)(
-      'credits both manual and scored deciding rallies through %s',
-      (entry) => {
-        for (const winner of [1, 2] as const) {
-          const scorer = new ScoringEngine({ matchUpFormat: 'SET1-S:T15P/TB1' });
-          for (let point = 0; point < 10; point++) {
-            scorer.addPoint({ winner: 0 });
-            scorer.addPoint({ winner: 1 });
-          }
-          scorer.endSegment();
-          expect(scorer.getState().matchUpStatus).toBe(IN_PROGRESS);
-          scorer.addPoint({ winner: winner === 1 ? 0 : 1 });
-          expect(scorer.getState().matchUpStatus).toBe(COMPLETED);
-          for (const result of [score(winner === 1 ? 11 : 10, winner === 1 ? 10 : 11), scorer.getState().score]) {
-            setup(format, 'DECIDING_POINT');
-            changeRules(enabled, { ...tally, overtimePoints: 'EXCLUDE' });
-            generate();
-            expect(write(entry, { score: result, winningSide: winner, matchUpStatus: COMPLETED }).success).toBe(true);
-            const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
-            expect(standings.error).toBeUndefined();
-            expect(standings.standings!.map((row) => row.pointsScored).toSorted((a, b) => b - a)).toEqual([
-              11, 11, 10, 10,
-            ]);
-            expect(standings.contributions!.every((row) => row.extraPoints === 0)).toBe(true);
-            const wire = JSON.stringify(record());
-            expect(tournamentEngine.setState(JSON.parse(wire)).success).toBe(true);
-            expect(tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' }).standings).toEqual(
-              standings.standings,
-            );
-          }
-        }
-      },
-    );
-
-    it('keeps saved rules and exact retries when current policy disables timed selection', () => {
-      setup(format);
-      const request = generate();
-      changeRules(
-        { defaultVariant: { tieResolution: 'ALLOW' }, permittedVariants: [{ tieResolution: 'ALLOW' }] },
-        { ...tally, decidingPoints: 'EXCLUDE' },
+describe.each(['AMERICANO', 'MEXICANO'] as const)('%s timed contract boundaries', (format) => {
+  it.each(['setMatchUpStatus'] as const)('retains ALLOW ties, corrections and clear through %s', (entry) => {
+    setup(format);
+    generate();
+    expect(write(entry, { score: score(9, 9), matchUpStatus: COMPLETED }).success).toBe(true);
+    expect(match().winningSide).toBeUndefined();
+    const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
+    expect(standings.standings!.every((row) => row.pointsScored === 9 && row.matchesTied === 1)).toBe(true);
+    generate(2);
+    const snapshot = structuredClone(draw().competitionRounds![1].standingsSnapshot);
+    expect(write(entry, { score: { sets: [] }, matchUpStatus: TO_BE_PLAYED }).success).toBe(true);
+    expect(
+      tournamentEngine
+        .getRotatingPartnerStandings({ drawId: 'd' })
+        .unresolved!.some((row) => row.matchUpId === match().matchUpId),
+    ).toBe(true);
+    expect(draw().competitionRounds![1].standingsSnapshot).toEqual(snapshot);
+    if (format === 'MEXICANO')
+      expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 3 }).error).toBe(
+        INVALID_VALUES,
       );
-      expect(
-        write('setMatchUpStatus', { score: score(11, 10), winningSide: 1, matchUpStatus: COMPLETED }).success,
-      ).toBe(true);
+  });
+
+  it.each(['setMatchUpStatus'] as const)(
+    'refuses invalid completions atomically without notices through %s',
+    (entry) => {
+      setup(format, 'DECIDING_POINT');
+      generate();
+      const notices: unknown[] = [];
+      setSubscriptions({
+        subscriptions: { [MODIFY_MATCHUP]: (notice: unknown) => notices.push(structuredClone(notice)) },
+      });
+      deleteNotices();
       const before = structuredClone(record());
-      expect(tournamentEngine.generateRotatingPartnerRound(request).existingRound).toBe(true);
-      expect(record()).toEqual(before);
-      expect(
-        tournamentEngine
-          .getRotatingPartnerStandings({ drawId: 'd' })
-          .standings!.map((row) => row.pointsScored)
-          .toSorted((a, b) => b - a),
-      ).toEqual([11, 11, 10, 10]);
-      expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 2 }).info).toBe(
-        'timed rotating-partner scoring is not enabled',
-      );
-      expect(
-        tournamentEngine.setRotatingPartnerScoring({
-          drawId: 'd',
-          selectedVariant: { tieResolution: 'DECIDING_POINT' },
-        }).error,
-      ).toBe(INVALID_VALUES);
-      expect(record()).toEqual(before);
-    });
+      for (const values of [
+        { score: score(0, 0) },
+        { score: score(9, 9) },
+        { score: score(11, 8), winningSide: 2 },
+        ...[-1, 1.5, Number.MAX_SAFE_INTEGER + 1].map((value) => ({
+          score: score(value, 8),
+          winningSide: value > 8 ? 1 : 2,
+        })),
+      ]) {
+        expect(write(entry, { ...values, matchUpStatus: COMPLETED }).error).toBeDefined();
+        expect(record()).toEqual(before);
+        expect(getPayloads({ topic: MODIFY_MATCHUP })).toEqual([]);
+        expect(notices).toEqual([]);
+      }
+      expect(write(entry, { score: score(11, 8), winningSide: 1, matchUpStatus: COMPLETED }).success).toBe(true);
+      expect(notices.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(['setMatchUpStatus'] as const)('credits both manual and scored deciding rallies through %s', (entry) => {
+    for (const winner of [1, 2] as const) {
+      const scorer = new ScoringEngine({ matchUpFormat: 'SET1-S:T15P/TB1' });
+      for (let point = 0; point < 10; point++) {
+        scorer.addPoint({ winner: 0 });
+        scorer.addPoint({ winner: 1 });
+      }
+      scorer.endSegment();
+      expect(scorer.getState().matchUpStatus).toBe(IN_PROGRESS);
+      scorer.addPoint({ winner: winner === 1 ? 0 : 1 });
+      expect(scorer.getState().matchUpStatus).toBe(COMPLETED);
+      for (const result of [score(winner === 1 ? 11 : 10, winner === 1 ? 10 : 11), scorer.getState().score]) {
+        setup(format, 'DECIDING_POINT');
+        changeRules(enabled, { ...tally, overtimePoints: 'EXCLUDE' });
+        generate();
+        expect(write(entry, { score: result, winningSide: winner, matchUpStatus: COMPLETED }).success).toBe(true);
+        const standings = tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' });
+        expect(standings.error).toBeUndefined();
+        expect(standings.standings!.map((row) => row.pointsScored).toSorted((a, b) => b - a)).toEqual([11, 11, 10, 10]);
+        expect(standings.contributions!.every((row) => row.extraPoints === 0)).toBe(true);
+        const wire = JSON.stringify(record());
+        expect(tournamentEngine.setState(JSON.parse(wire)).success).toBe(true);
+        expect(tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' }).standings).toEqual(standings.standings);
+      }
+    }
+  });
+
+  it('keeps saved rules and exact retries when current policy disables timed selection', () => {
+    setup(format);
+    const request = generate();
+    changeRules(
+      { defaultVariant: { tieResolution: 'ALLOW' }, permittedVariants: [{ tieResolution: 'ALLOW' }] },
+      { ...tally, decidingPoints: 'EXCLUDE' },
+    );
+    expect(write('setMatchUpStatus', { score: score(11, 10), winningSide: 1, matchUpStatus: COMPLETED }).success).toBe(
+      true,
+    );
+    const before = structuredClone(record());
+    expect(tournamentEngine.generateRotatingPartnerRound(request).existingRound).toBe(true);
+    expect(record()).toEqual(before);
+    expect(
+      tournamentEngine
+        .getRotatingPartnerStandings({ drawId: 'd' })
+        .standings!.map((row) => row.pointsScored)
+        .toSorted((a, b) => b - a),
+    ).toEqual([11, 11, 10, 10]);
+    expect(tournamentEngine.getRotatingPartnerRoundPreview({ drawId: 'd', roundNumber: 2 }).info).toBe(
+      'timed rotating-partner scoring is not enabled',
+    );
+    expect(
+      tournamentEngine.setRotatingPartnerScoring({
+        drawId: 'd',
+        selectedVariant: { tieResolution: 'DECIDING_POINT' },
+      }).error,
+    ).toBe(INVALID_VALUES);
+    expect(record()).toEqual(before);
   });
 });
 
@@ -430,7 +412,7 @@ it.each(['minutes', 'format', 'both'] as const)(
     const before = structuredClone(record());
     expect(tournamentEngine.getRotatingPartnerStandings({ drawId: 'd' }).error).toBe(INVALID_VALUES);
     expect(tournamentEngine.generateRotatingPartnerRound(request).error).toBe(INVALID_VALUES);
-    for (const entry of ['setMatchUpStatus', 'setMatchUpState'] as const) {
+    for (const entry of ['setMatchUpStatus'] as const) {
       expect(write(entry, { score: score(11, 8), winningSide: 1, matchUpStatus: COMPLETED }).error).toBe(
         INVALID_VALUES,
       );

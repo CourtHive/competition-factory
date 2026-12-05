@@ -9,28 +9,103 @@ import { getAvgWTN } from '@Query/scales/getAvgWTN';
 // constants and types
 import { POSITION_ACTIONS, DRAW_DELETIONS, FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { CONSOLATION, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { MISSING_TOURNAMENT_ID } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
-import { Participant, Side, Tournament } from '@Types/tournamentTypes';
+import { FlightProfile, ResultType } from '@Types/factoryTypes';
 import { ADD_SCALE_ITEMS } from '@Constants/topicConstants';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SEEDING } from '@Constants/scaleConstants';
+import {
+  DrawTypeUnion,
+  EventTypeUnion,
+  Participant,
+  Side,
+  StageTypeUnion,
+  Tournament,
+  UnifiedPersonID,
+} from '@Types/tournamentTypes';
 
 type GetStructureReportsArgs = {
   firstStageSequenceOnly?: boolean;
   tournamentRecord: Tournament;
-  extensionProfiles?: any[];
+  extensionProfiles?: { name: string; label?: string; accessor?: string }[];
   firstFlightOnly?: boolean;
 };
 
-export function getStructureReports(params: GetStructureReportsArgs) {
+/** a WTN value as the record stores it: a number, or the string an ingested record holds */
+type StoredWTN = number | string;
+
+/** One row per reported structure. Columns named by `extensionProfiles` (their `label`, else `name`) come first. */
+export type StructureReport = {
+  [extensionColumn: string]: unknown;
+  tournamentId: string;
+  eventId: string;
+  structureId: string;
+  drawId: string;
+  eventType?: EventTypeUnion;
+  /** the event category's subType */
+  category?: string;
+  categoryName?: string;
+  ageCategoryCode?: string;
+  flightNumber?: number;
+  drawType?: DrawTypeUnion;
+  stage?: StageTypeUnion;
+  /** the seeding scaleBasis, as JSON */
+  seedingBasis?: string;
+  winningPersonId?: string;
+  winningPersonOtherId?: UnifiedPersonID;
+  winningPersonTennisId?: string;
+  winningPersonWTNrating?: StoredWTN;
+  winningPersonWTNconfidence?: StoredWTN;
+  winningPerson2Id?: string;
+  winningPerson2OtherId?: UnifiedPersonID;
+  winningPerson2TennisId?: string;
+  winningPerson2WTNrating?: StoredWTN;
+  winningPerson2WTNconfidence?: StoredWTN;
+  winningTeamId?: string;
+  /** how many position actions the structure saw */
+  positionManipulations: number;
+  pctNoRating: number;
+  matchUpFormat?: string;
+  pctInitialMatchUpFormat: number;
+  matchUpsCount: number;
+  drawTieFormatName?: string;
+  drawTieFormatDesc?: string;
+  /** the structure's own tieFormat, when it differs from the draw's; otherwise false */
+  tieFormatName?: string | false;
+  tieFormatDesc?: string | false;
+  avgConfidence: number;
+  avgWTN: number;
+};
+
+/** One row per event */
+export type EventStructureReport = {
+  seedingBasis?: string;
+  totalPositionManipulations: number;
+  maxPositionManipulations: number;
+  generatedDrawsCount: number;
+  /** the deletions the event's extension or time item records */
+  drawDeletionsCount: unknown;
+  tournamentId: string;
+  eventId: string;
+};
+
+/** the position actions taken in a MAIN structure */
+export type FlightReport = { eventName?: string; drawName?: string; actions: string[] };
+
+export function getStructureReports(params: GetStructureReportsArgs): ResultType & {
+  eventStructureReports?: EventStructureReport[];
+  /** a draw with no structures has nothing to report and contributes no entry */
+  structureReports?: StructureReport[];
+  flightReports?: FlightReport[];
+} {
   const { tournamentRecord, extensionProfiles, firstFlightOnly, firstStageSequenceOnly = true } = params;
-  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_ID };
+  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const mainStructures: any[] = [];
   const structureManipulations = {};
-  const eventStructureReports = {};
-  const flightReports: any[] = [];
+  const eventStructureReports: { [eventId: string]: EventStructureReport } = {};
+  const flightReports: FlightReport[] = [];
 
   const filteStructreManipulations = (structureId) => (action) => action.structureId === structureId;
 
@@ -62,7 +137,7 @@ export function getStructureReports(params: GetStructureReportsArgs) {
       itemSubTypes: [SEEDING],
       element: { timeItems },
     })?.timeItem;
-    return timeItem?.itemValue?.scaleBasis;
+    return (timeItem?.itemValue as { scaleBasis?: unknown } | undefined)?.scaleBasis;
   };
 
   const updateStructureManipulations = ({ positionManipulations }) => {
@@ -85,14 +160,16 @@ export function getStructureReports(params: GetStructureReportsArgs) {
       category,
       flightProfile: firstClassFlightProfile,
     }) => {
-      const flightProfileValue = firstClassFlightProfile ?? extensions?.find((x) => x.name === FLIGHT_PROFILE)?.value;
+      const flightProfileValue =
+        firstClassFlightProfile ?? (extensions?.find((x) => x.name === FLIGHT_PROFILE)?.value as FlightProfile);
       const flightNumbers = flightProfileValue?.flights?.map((flight) => ({
         [flight.drawId]: flight.flightNumber,
       }));
       const flightMap: any = flightNumbers && Object.assign({}, ...flightNumbers);
       const drawDeletionsExtension = extensions?.find((x) => x.name === DRAW_DELETIONS);
       const drawDeletionsTimeItem = eventTimeItems?.find((x) => x.itemType === DRAW_DELETIONS);
-      const drawDeletionsCount = drawDeletionsExtension?.value?.length ?? drawDeletionsTimeItem?.itemValue ?? 0;
+      const drawDeletionsCount =
+        (drawDeletionsExtension?.value as unknown[] | undefined)?.length ?? drawDeletionsTimeItem?.itemValue ?? 0;
 
       const mapValues: number[] = Object.values(flightMap ?? {});
       const minFlightNumber = flightMap && Math.min(...mapValues);
@@ -142,13 +219,13 @@ export function getStructureReports(params: GetStructureReportsArgs) {
             if (manipulationsCount > eventStructureReports[eventId].maxPositionManipulations)
               eventStructureReports[eventId].maxPositionManipulations = manipulationsCount;
 
-            return structures
-              ?.filter(
+            return (structures ?? [])
+              .filter(
                 (s: any) =>
                   (s.stageSequence === 1 || !firstStageSequenceOnly) &&
                   [QUALIFYING, MAIN, CONSOLATION, PLAY_OFF].includes(s.stage),
               )
-              .map((s: any) => {
+              .map((s: any): StructureReport => {
                 const finalMatchUp = [MAIN, PLAY_OFF].includes(s.stage)
                   ? findFinalMatchUp(matchUps, s.structureId)
                   : undefined;

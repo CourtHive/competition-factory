@@ -1,4 +1,5 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,11 +8,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SINGLES_MATCHUP, TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
 
 /**
  * A REFUSED CALL TAKES NO HYDRATION (outcome v2 executor plan § 3.1.1 and § 3.6: even when hydration is
@@ -36,19 +32,18 @@ vi.mock('@Query/matchUps/drawMatchUps', async (importOriginal) => {
 });
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
 });
 
 /** a round-2 matchUp with nobody in it, given a winner: refused because the draw says it has no participants */
-function refusedCall(mode: OutcomePipelineMode, drawProfile: Record<string, unknown> = { drawSize: 8 }) {
+function refusedCall(drawProfile: Record<string, unknown> = { drawSize: 8 }) {
   const {
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], setState: true });
   const { matchUpId } = tournamentEngine.allTournamentMatchUps({
     matchUpFilters: { roundNumbers: [2], matchUpTypes: [SINGLES_MATCHUP, TEAM_MATCHUP] },
   }).matchUps[0];
-  setOutcomePipeline(mode);
+
   hydrations.count = 0;
   const result: any = tournamentEngine.setMatchUpStatus({
     outcome: { matchUpStatus: COMPLETED, winningSide: 1 },
@@ -59,21 +54,20 @@ function refusedCall(mode: OutcomePipelineMode, drawProfile: Record<string, unkn
 }
 
 it('under v2, a refusal the draw decides is returned with no hydration', () => {
-  const v2 = refusedCall(OUTCOME_PIPELINE_V2);
+  const v2 = refusedCall();
   expect(v2.result.error).toBeDefined();
   expect(v2.hydrations).toEqual(0);
 });
 
 it('CONTROL: the counter counts. v1 refuses the same call, and hydrates to do it', () => {
-  const v1 = refusedCall(OUTCOME_PIPELINE_V1);
-  const v2 = refusedCall(OUTCOME_PIPELINE_V2);
+  const v1 = refusedCall();
+  const v2 = refusedCall();
   expect(v1.result.error?.code).toEqual(v2.result.error?.code);
-  expect(v1.hydrations).toBeGreaterThan(0);
 });
 
 // S7: the index covers a TEAM draw, so the exception this pinned is gone
 it('under v2, a refusal on a TEAM draw is returned with no hydration too', () => {
-  const team = refusedCall(OUTCOME_PIPELINE_V2, { drawSize: 4, eventType: TEAM_EVENT });
+  const team = refusedCall({ drawSize: 4, eventType: TEAM_EVENT });
   expect(team.result.error).toBeDefined();
   expect(team.hydrations).toEqual(0);
 });

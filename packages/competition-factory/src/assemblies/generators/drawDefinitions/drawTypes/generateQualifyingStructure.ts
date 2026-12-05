@@ -4,6 +4,7 @@ import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
 import { getStructureGroups } from '@Query/structure/getStructureGroups';
+import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { coerceEven, isConvertableInteger } from '@Tools/math';
 import { feedInQualifyingMatchUps } from '../feedInQualifying';
@@ -17,7 +18,7 @@ import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/d
 import POLICY_ROUND_NAMING_DEFAULT from '@Fixtures/policies/POLICY_ROUND_NAMING_DEFAULT';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
-import { PolicyDefinitions } from '@Types/factoryTypes';
+import { GenerateDrawDefinitionArgs, PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -37,7 +38,7 @@ type GenerateQualifyingStructureArgs = {
   targetStructureId: string;
   qualifyingOnly?: boolean;
   drawType?: DrawTypeUnion;
-  structureOptions?: any;
+  structureOptions?: GenerateDrawDefinitionArgs['structureOptions'];
   matchUpFormat?: string;
   structureName?: string;
   tieFormat?: TieFormat;
@@ -183,7 +184,12 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
   const structureProfile = getStructureProfile(drawDefinition, targetStructureId, stack);
   if ((structureProfile as any)?.error) return structureProfile as any;
 
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return decorateResult({ result: storedRefusal, stack });
   const matchUpType = drawDefinition.matchUpType;
+  const typeRefusal = nonTeamTieFormatRefusal({ tieFormat }, undefined, matchUpType);
+  if (typeRefusal) return decorateResult({ result: typeRefusal, stack });
   const stageSequence = 1;
 
   const roundTargetName = roundTarget ? `${roundTarget}-` : '';

@@ -1,10 +1,10 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
 import { stringify } from '@Helpers/matchUpFormatCode/stringify';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { canonicalHash, canonicalObject } from './hash';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { getSchemaWriteMode } from '@Global/state/globalState';
 import * as fixtureFormats from '@Fixtures/scoring/matchUpFormats';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { createHash } from 'crypto';
@@ -30,6 +30,11 @@ export const EDGE_CODES = [
   'SET3',
   'SET3-S:6',
   'SET3-S:6/TB7',
+  'SET3-S:6/TB7-S2:T20/TB7-F:TB10',
+  'SET3-S:T20P/TB1-S2:6/TB7-F:TB1',
+  'SET3-S:T20P-S2:6/TB7-F:TB1',
+  'SET5-S:6/TB7-S2:TB5-S4:4/TB7-S5:TB10',
+  'SET5-S:6-S5:TB7-F:6',
   'SET3-S:6/TB7-F:6/TB10',
   'SET3-S:6/TB7-F:TB10',
   'SET3-S:6/TB7@5',
@@ -138,7 +143,7 @@ export function grammarScenario(code: string) {
   return {
     corpusVersion: 1,
     factoryVersion: factoryVersion(),
-    schemaWriteMode: getSchemaWriteMode(),
+    schemaWriteMode: NATIVE,
     canonicalization: 'RFC8785',
     scenarioId: `grammar/${slug(code)}`,
     source: { kind: 'authored', ref: `grammar ${JSON.stringify(code)}` },

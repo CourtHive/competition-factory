@@ -1,3 +1,4 @@
+import { cascadeExitedSeats, getSeedCascadeChain } from '@Query/drawDefinition/seedCascadeChain';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 
@@ -9,7 +10,8 @@ import { PositionAction } from './actionPolicyUtils';
 
 type GetValidSeedCascadeActionArgs = {
   positionAssignments: PositionAssignment[];
-  activeDrawPositions: number[];
+  playedDrawPositions: number[];
+  exitedDrawPositions?: number[];
   drawDefinition: DrawDefinition;
   structure: Structure;
   drawPosition: number;
@@ -21,11 +23,13 @@ type GetValidSeedCascadeActionArgs = {
 /**
  * Returns a SEED_CASCADE action if the draw position contains a seeded
  * participant and a seed withdrawal cascade is valid (MAIN stage,
- * no active matchUps, lower seed blocks with assigned seeds exist).
+ * no matchUps played, lower seed blocks with assigned seeds exist,
+ * and no seat the cascade changes holds a recorded exit).
  */
 export function getValidSeedCascadeAction({
   positionAssignments,
-  activeDrawPositions,
+  playedDrawPositions,
+  exitedDrawPositions,
   drawDefinition,
   isByePosition,
   structure,
@@ -38,8 +42,8 @@ export function getValidSeedCascadeAction({
   if (structure.structureType === CONTAINER) return {};
   if (isByePosition) return {};
 
-  // No active matchUps allowed
-  if (activeDrawPositions.length) return {};
+  // Not once play has begun; an exit recorded against one participant is checked against the cascade's seats below
+  if (playedDrawPositions.length) return {};
 
   // Position must have a participant
   const positionAssignment = positionAssignments.find((a) => a.drawPosition === drawPosition);
@@ -64,6 +68,16 @@ export function getValidSeedCascadeAction({
     .slice(seedBlockIndex + 1)
     .some((block) => seedAssignments.some((s) => block.seedNumbers.includes(s.seedNumber) && s.participantId));
   if (!hasLowerSeeds) return {};
+
+  // not offered where `seedWithdrawalCascade` refuses: a seat it would change holds a recorded exit
+  const cascadeChain = getSeedCascadeChain({
+    withdrawnSeedNumber: seed.seedNumber,
+    positionAssignments,
+    seedAssignments,
+    validSeedBlocks,
+    drawPosition,
+  });
+  if (cascadeExitedSeats({ exitedDrawPositions, cascadeChain, drawPosition }).length) return {};
 
   return {
     validSeedCascadeAction: {

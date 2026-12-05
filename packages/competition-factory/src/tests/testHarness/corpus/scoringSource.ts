@@ -1,7 +1,7 @@
+import { NATIVE } from '@Constants/schemaWriteModeConstants';
 import { harvestScoringReduce } from '../kernel/harvestScoringReduce';
 import { createSeededRandom, setRandomSource } from '@Tools/prng';
 import { factoryVersion } from '@Functions/global/factoryVersion';
-import { getSchemaWriteMode } from '@Global/state/globalState';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
 import { canonicalHash, canonicalObject } from './hash';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -128,7 +128,7 @@ export function scoringScenario({
     scenario: {
       corpusVersion: 1,
       factoryVersion: factoryVersion(),
-      schemaWriteMode: getSchemaWriteMode(),
+      schemaWriteMode: NATIVE,
       canonicalization: 'RFC8785',
       scenarioId: `scoring/${slug(matchUpFormat)}/${stream.name}-seed-${seed}`,
       source: {

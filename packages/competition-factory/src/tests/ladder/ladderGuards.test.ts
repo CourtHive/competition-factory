@@ -14,7 +14,7 @@ import { issueChallenge } from '@Mutate/ladder/issueChallenge';
 // constants
 import { INVALID_VALUES, MATCHUP_NOT_FOUND, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FORFEIT, FORFEIT_POSITION, RANK, RATING, RESULT, SWAP, PENDING } from '@Constants/ladderConstants';
-import { LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, LADDER, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CHALLENGED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_LADDER } from '@Constants/policyConstants';
 import { UTR } from '@Constants/ratingConstants';
@@ -85,11 +85,23 @@ describe('every ladder mutation refuses a non-LADDER drawType', () => {
     ],
     [
       'applyLadderMovement',
-      () => applyLadderMovement({ drawDefinition: notALadder(), structure: {}, appliedAt: AT, trigger: FORFEIT }),
+      () =>
+        applyLadderMovement({
+          drawDefinition: notALadder(),
+          structure: { structureId: 's1' },
+          appliedAt: AT,
+          trigger: FORFEIT,
+        }),
     ],
     [
       'refreshLadderRatings',
-      () => refreshLadderRatings({ drawDefinition: notALadder(), tournamentRecord: {}, ratings: {}, refreshedAt: AT }),
+      () =>
+        refreshLadderRatings({
+          drawDefinition: notALadder(),
+          tournamentRecord: { tournamentId: 't1' },
+          ratings: {},
+          refreshedAt: AT,
+        }),
     ],
   ];
   test.each(cases)('%s', (_name, call) => {
@@ -276,13 +288,14 @@ describe('degenerate but legal inputs', () => {
 
   test('getChallengeState with no issue record is PENDING, not EXPIRED', () => {
     // Something that never started cannot have run out.
-    expect(getChallengeState({ matchUp: { timeItems: [] }, policy: { acceptanceDays: 5 }, asOf: AT }).state).toEqual(
-      PENDING,
-    );
+    expect(
+      getChallengeState({ matchUp: { matchUpId: 'm1', timeItems: [] }, policy: { acceptanceDays: 5 }, asOf: AT }).state,
+    ).toEqual(PENDING);
   });
 
   test('getChallengeState with no acceptanceDays never expires', () => {
     const matchUp = {
+      matchUpId: 'm1',
       timeItems: [{ itemType: 'ladder.challenge.issued', itemValue: 'x', itemDate: '2020-01-01T00:00:00.000Z' }],
     };
     expect(getChallengeState({ matchUp, policy: {}, asOf: AT }).state).toEqual(PENDING);
@@ -294,4 +307,13 @@ describe('degenerate but legal inputs', () => {
     expect((acceptChallenge({ drawDefinition, matchUpId: 'm1', respondedAt: AT }) as any).error).toBeDefined();
     expect((declineChallenge({ drawDefinition, matchUpId: 'm1', respondedAt: AT }) as any).error).toBeDefined();
   });
+});
+
+test('adding or removing a ladder participant requires an item structure', () => {
+  const drawDefinition = ladder();
+  drawDefinition.structures = [{ structureId: 's1', structureType: CONTAINER, structures: [] }];
+  const before = structuredClone(drawDefinition);
+  expect(addLadderParticipant({ drawDefinition, participantId: 'p3', addedAt: AT }).error).toEqual(INVALID_VALUES);
+  expect(removeLadderParticipant({ drawDefinition, participantId: 'p1', removedAt: AT }).error).toEqual(INVALID_VALUES);
+  expect(drawDefinition).toEqual(before);
 });

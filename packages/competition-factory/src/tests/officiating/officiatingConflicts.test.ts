@@ -1,12 +1,10 @@
+import { POLICY_OFFICIATING_CONFLICT_OF_INTEREST } from '@Fixtures/policies/POLICY_OFFICIATING_CONFLICT_OF_INTEREST';
+import { TEMPLATE_OFFICIATING_CONFLICT_OF_INTEREST_ITF } from '@courthive/competition-catalogue';
 import { removeConflictDeclaration } from '@Mutate/officiating/removeConflictDeclaration';
 import { addConflictDeclaration } from '@Mutate/officiating/addConflictDeclaration';
 import { getOfficialConflicts } from '@Query/officiating/getOfficialConflicts';
 import { assignOfficial } from '@Mutate/officiating/assignOfficial';
 import { describe, expect, it } from 'vitest';
-import {
-  POLICY_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
-  POLICY_OFFICIATING_CONFLICT_OF_INTEREST,
-} from '@Fixtures/policies/POLICY_OFFICIATING_CONFLICT_OF_INTEREST';
 
 // constants
 import { POLICY_TYPE_OFFICIATING_CONFLICT } from '@Constants/policyConstants';
@@ -30,6 +28,7 @@ import {
 
 // types
 import type { OfficialRecord } from '@Types/officiatingTypes';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import type { Participant } from '@Types/tournamentTypes';
 
 const OFFICIAL_PERSON_ID = 'person-official';
@@ -61,7 +60,7 @@ function makeParticipant(overrides?: Partial<Participant>): Participant {
 
 /** A policy with every rule enabled, so a test can isolate one rule by the
  *  participants it supplies rather than by the policy. */
-const ALL_RULES_BLOCK = {
+const ALL_RULES_BLOCK: PolicyDefinitions = {
   [POLICY_TYPE_OFFICIATING_CONFLICT]: {
     policyName: 'TEST',
     conflictRules: {
@@ -197,7 +196,7 @@ describe('getOfficialConflicts', () => {
       officialRecord: makeRecord(),
       participants: [makeParticipant()],
       nationalityCode: 'FRA',
-      policyDefinitions: POLICY_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
+      policyDefinitions: TEMPLATE_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
     });
     expect(result.conflicts).toHaveLength(1);
     expect(result.conflicts[0].conflictType).toEqual(CONFLICT_NATIONALITY);
@@ -210,7 +209,7 @@ describe('getOfficialConflicts', () => {
       officialRecord: makeRecord(),
       participants: [makeParticipant({ person: { personId: 'person-001' } as any, representing: 'FRA' as any })],
       nationalityCode: 'FRA',
-      policyDefinitions: POLICY_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
+      policyDefinitions: TEMPLATE_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
     });
     expect(result.conflicts).toHaveLength(1);
     expect(result.conflicts[0].conflictType).toEqual(CONFLICT_NATIONALITY);
@@ -220,7 +219,7 @@ describe('getOfficialConflicts', () => {
     let result: any = getOfficialConflicts({
       officialRecord: makeRecord(),
       participants: [makeParticipant()],
-      policyDefinitions: POLICY_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
+      policyDefinitions: TEMPLATE_OFFICIATING_CONFLICT_OF_INTEREST_ITF,
     });
     expect(result.conflicts).toEqual([]);
   });
@@ -253,7 +252,7 @@ describe('getOfficialConflicts', () => {
   });
 
   it('does not evaluate a rule the policy disables', () => {
-    const policyDefinitions = {
+    const policyDefinitions: PolicyDefinitions = {
       [POLICY_TYPE_OFFICIATING_CONFLICT]: {
         conflictRules: { [CONFLICT_SAME_PERSON]: { enabled: false, severity: CONFLICT_BLOCK } },
       },

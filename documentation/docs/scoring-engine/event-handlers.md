@@ -86,7 +86,7 @@ to refresh the UI. A single accepted point can dispatch multiple callbacks in th
 ### Accepted points and no-ops
 
 ```ts
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 
 const notifications: string[] = [];
 const scorer = new scoreGovernor.ScoringEngine({
@@ -324,7 +324,10 @@ const active = engine.getActivePlayers();
 When lineups are set, each `addPoint()` call automatically snapshots the active players at that moment and stores it on the `Point` record:
 
 ```ts
-// After addPoint, the stored point contains:
+engine.addPoint({ winner: 0 });
+
+// the stored point contains:
+const point = engine.getState().history.points.at(-1);
 point.activePlayers;
 // Singles: ['player-A', 'player-C']
 // Doubles: [['player-A', 'player-B'], ['player-C', 'player-D']]
@@ -332,7 +335,7 @@ point.activePlayers;
 
 This enables per-player statistics and analysis of who was on court for each point.
 
-Since 7.7.0 the snapshot survives every rebuild of the score (`undo`, `redo`, a recalculating
+The snapshot survives every rebuild of the score (`undo`, `redo`, a recalculating
 `editPoint`, `removePoint`). A rebuild starts the lineups from their initial state and replays the
 substitutions in order, so each point keeps the players who played it. A matchUp loaded with
 `setState` and no `loadSupplementaryState` takes its initial lineups from its current ones, with its

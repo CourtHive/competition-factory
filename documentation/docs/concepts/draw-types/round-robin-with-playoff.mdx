@@ -172,7 +172,9 @@ The system tracks participant consumption across groups: if `bestOf` consumes so
 Use `validatePlayoffGroups()` to check a configuration before generating:
 
 ```js
-const { valid, info } = engine.validatePlayoffGroups({
+import { tools } from 'competition-factory';
+
+const { valid, info } = tools.draws.validatePlayoffGroups({
   playoffGroups,
   groupCount,
   groupSize,

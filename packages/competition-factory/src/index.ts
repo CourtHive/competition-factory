@@ -4,9 +4,7 @@ export { factoryVersion as version } from './functions/global/factoryVersion';
 export * as governors from './assemblies/governors';
 export * from './assemblies/governors';
 
-// UTILITIES ------------------------------------------------------------
-export { matchUpFormatGovernor as matchUpFormatCode } from './assemblies/governors';
-export * as utilities from './assemblies/tools'; // deprecate
+// TOOLS ----------------------------------------------------------------
 export * as tools from './assemblies/tools';
 
 // GLOBAL STATE ---------------------------------------------------------
@@ -99,12 +97,8 @@ export { sanctioningEngine } from './assemblies/engines/sanctioning';
 export { officiatingEngine } from './assemblies/engines/officiating';
 
 // ENGINES - For backwards compatibility ---------------------------------
-// Typed defaults — see `assemblies/engines/sync/assembled.ts` for the rationale
-// and for the `Untyped` opt-out variants for consumers still on the pre-5.x
-// open shape (e.g. third-party packages without TypeScript or with implicit-any
-// reliance — same runtime singleton, looser type).
+// Typed defaults — see `assemblies/engines/sync/assembled.ts` for the rationale.
 export { competitionEngine, tournamentEngine } from './assemblies/engines/sync/assembled';
-export { competitionEngineUntyped, tournamentEngineUntyped } from './assemblies/engines/sync/assembled';
 // Async variants — same governor surface as competitionEngine /
 // tournamentEngine, but built atop `asyncEngine()` so each consumer
 // gets per-request state isolation via Node's async_hooks. Use these
@@ -122,6 +116,7 @@ export { defaultsHash, defaultsHashes } from './fixtures/policies/defaultsHash';
 export type { DisciplineProfile } from './fixtures/disciplines/disciplineProfiles';
 
 // PURE STATS — usable without an engine instance.
+export { rebuildDrawDefinition, type DrawRebuildResult } from './forge/rebuildDrawDefinition';
 export { detectLegacyShape, type LegacyShapeCounts } from './query/tournaments/detectLegacyShape';
 export { computeRatingDistributionStats } from './query/formatWizard/distributionStats';
 
@@ -168,7 +163,7 @@ export type { StatObject, MatchStatistics, StatCounters, StatisticsOptions } fro
 // Episode + points-to types (top-level convenience re-exports).
 //
 // These were reachable only through the `scoreGovernor` namespace, which a consumer cannot use in a
-// named type import — so `import type { EpisodeNeeded } from 'tods-competition-factory'` failed while
+// named type import — so `import type { EpisodeNeeded } from 'competition-factory'` failed while
 // `StatObject` (re-exported above) succeeded. scoringVisualizations redeclared the Episode shape
 // locally for exactly that reason, and the copy drifted: it has no `pointsToMatch`.
 //
@@ -194,6 +189,13 @@ export type {
   RestSourceKind,
   RestStatus,
 } from './query/matchUps/scheduling/getParticipantRest';
+// The results of `tools.getMutationFootprint` and `tools.getQueryFootprint`, named so a storage layer can type the
+// load plan it receives; and the refusal a removed method or option answers with.
+export type { FootprintCall, RecordFootprint } from './query/footprint/collectFootprints';
+export type { MutationFootprint } from './query/footprint/getMutationFootprint';
+export type { QueryFootprint } from './query/footprint/getQueryFootprint';
+export type { MethodRemovedResult } from './global/state/methodRemoved';
+export type { FootprintShard } from './types/footprintTypes';
 export { toStatObjects } from './scoring/statistics/toStatObjects';
 export { calculateMatchStatistics } from './scoring/statistics/standalone';
 

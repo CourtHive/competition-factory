@@ -31,6 +31,13 @@ const matchUpFilters = {
 `matchUpFilters.readyToScore: true` selects the matchUps whose hydrated `readyToScore` value is true.
 This includes ready TEAM collection lines. For direct `filterMatchUps` calls, supply hydrated matchUps.
 
+`hasWinningSide: true` keeps only matchUps with a `winningSide`; `hasWinningSide: false` keeps only matchUps without one.
+Leave it out to keep both.
+
+`hasParticipantsCount: N` keeps matchUps with at least N participants on their sides. Participants are read from the
+hydrated `sides`, so the matchUps are hydrated to apply it even when `inContext: false` is passed, as for
+`readyToScore`. A direct `filterMatchUps` call applies it to matchUps that carry `sides`.
+
 ## contextFilters
 
 Only function on `matchUps` which are `inContext`.
@@ -59,7 +66,7 @@ const contextFilters = {
 The `matchUpFilters` options listed above are direct attributes of `filterMatchUps`.
 
 ```js
-import { matchUpGovernor } from 'tods-competition-factory';
+import { matchUpGovernor } from 'competition-factory';
 matchUpGovernor.filterMatchUps({ matchUps, ...matchUpFilters });
 matchUpGovernor.filterMatchUps({ matchUps, ...contextFilters, processContext: true });
 ```

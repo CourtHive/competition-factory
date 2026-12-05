@@ -1,11 +1,11 @@
+import { buildParticipantResults, countsLines } from './getParticipantResults';
 import { matchUpCompletion } from '@Query/matchUp/checkMatchUpIsComplete';
-import { plainRecord } from '@Tools/plainRecord';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { buildParticipantResults } from './getParticipantResults';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { getDevContext } from '@Global/state/globalState';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { getTallyReport } from './getTallyReport';
+import { plainRecord } from '@Tools/plainRecord';
 import { getGroupOrder } from './getGroupOrder';
 import { unique } from '@Tools/arrays';
 
@@ -14,9 +14,10 @@ import { INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConst
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import type { GroupingInputs } from '@Query/standings/orderParticipants';
+import type { FinishingPosition } from '@Query/standings/standingsTypes';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { MatchUp, TallyResult } from '@Types/tournamentTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
-import type { MatchUp } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/matchUpTypes';
 
 type TallyParticipantResultsArgs = {
@@ -30,19 +31,42 @@ type TallyParticipantResultsArgs = {
   pressureRating?: boolean;
   matchUpFormat?: string;
   perPlayer?: number;
-  subOrderMap?: any;
+  subOrderMap?: { [participantId: string]: number };
   matchUps: (MatchUp & { structureId?: string })[];
   /** values from outside the results, by key and then participantId, read by `external` tally directives */
   externalValues?: Record<string, Record<string, number>>;
 } & GroupingInputs;
 
+/**
+ * One step of the ordering a tally reports (`orderParticipants`): the attribute that split, resolved or skipped a set
+ * of participants, and what it found.
+ */
+export type TallyReportEntry = {
+  attribute?: string;
+  participantIds?: string[];
+  groups?: unknown;
+  groupTotals?: unknown;
+  idsFilter?: unknown;
+  reversed?: unknown;
+  skipped?: unknown;
+  headToHeadWinner?: unknown;
+  resolved?: unknown;
+  excludedDirectives?: unknown;
+  seed?: unknown;
+  groupBy?: unknown;
+  candidates?: unknown;
+  placed?: unknown;
+};
+
 type TallyResultType = {
   completedTieMatchUps?: boolean;
   bracketComplete?: boolean;
-  participantResults?: any;
+  /** each participant's tally, keyed by participantId */
+  participantResults?: { [participantId: string]: TallyResult };
   readableReport?: string;
-  report?: string[];
-  order?: any[];
+  report?: TallyReportEntry[];
+  /** the group's finishing order, once the bracket (or its tie matchUps) is complete */
+  order?: FinishingPosition[];
 };
 
 export function tallyParticipantResults({
@@ -204,8 +228,9 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
   const excluded = (tallyPolicy?.excludeMatchUpStatuses as string[] | undefined) ?? [];
   const expected: Record<string, number> = {};
   for (const matchUp of matchUps) {
-    // getParticipantResults counts a TEAM matchUp's lines whatever its status, and skips any other excluded status
-    if (!matchUp.tieMatchUps && excluded.includes(matchUp.matchUpStatus as string)) continue;
+    // getParticipantResults counts a TEAM matchUp's lines whatever its status, and skips any other excluded status; a
+    // dual decided by walkover is a walkover (`countsLines`)
+    if (!countsLines(matchUp) && excluded.includes(matchUp.matchUpStatus as string)) continue;
     for (const side of matchUp.sides ?? []) {
       if (side?.participantId) expected[side.participantId] = (expected[side.participantId] ?? 0) + 1;
     }

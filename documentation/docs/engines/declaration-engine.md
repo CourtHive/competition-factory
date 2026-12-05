@@ -34,6 +34,8 @@ The toolkit avoids this by **injection**: the generic primitive never names a do
 
 ### `transitionRecordStatus`
 
+<!-- docs-fences:partial — an internal primitive, shown by its parameters -->
+
 ```ts
 transitionRecordStatus({
   record,                 // the aggregate holding the sub-collection
@@ -83,6 +85,8 @@ A domain-specific pre-condition (officiating's "required scores must be present 
 
 The queue is population-agnostic given the engine's method surface and its store accessors:
 
+<!-- docs-fences:partial — one member of an engine's method map -->
+
 ```ts
 executionQueue: (directives, rollbackOnError) =>
   executeDeclarationQueue({
@@ -97,6 +101,8 @@ executionQueue: (directives, rollbackOnError) =>
 ## Building a new declaration engine
 
 A new engine (for example, a player declarations engine) composes the toolkit and supplies only its domain vocabulary:
+
+<!-- docs-fences:partial — an outline of an engine's parts, from internal primitives -->
 
 ```ts
 // 1. a store, keyed by the domain id, with the domain not-found error
@@ -145,12 +151,18 @@ Per-day, no times, in v1 — matching the reference collection UX. Time-of-day w
 A pure function (no engine, no persistence) mapping a person's availability to the scheduler's existing negative vocabulary, windowed to a tournament's scheduled dates:
 
 ```ts
-import { translateAvailabilityToPersonRequests } from 'tods-competition-factory';
+import { translateAvailabilityToPersonRequests } from 'competition-factory';
 
+const availability = {
+  span: { from: '2026-06-01', to: '2026-06-30' },
+  days: { '2026-06-01': 'UNAVAILABLE', '2026-06-02': 'IF_NEEDED' },
+};
 const { requests, ifNeededDates } = translateAvailabilityToPersonRequests({
   availability, // AvailabilityPayload
-  dates, // the tournament's scheduled dates, 'YYYY-MM-DD'[]
+  dates: ['2026-06-01', '2026-06-02', '2026-06-03'], // the tournament's scheduled dates
 });
+// requests: [{ date: '2026-06-01', startTime: '00:00', endTime: '23:59', requestType: 'DO_NOT_SCHEDULE' }]
+// ifNeededDates: ['2026-06-02']
 // requests → apply via executionQueue([{ method: 'addPersonRequests', params: { personId, requests } }])
 ```
 

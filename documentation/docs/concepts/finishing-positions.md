@@ -88,7 +88,7 @@ In Round Robin structures, `finishingPositionRange` is less meaningful because a
 4-player group: winner=[1,4], loser=[1,4]
 ```
 
-Final standings in Round Robin are determined by [tally results](/docs/policies/roundRobinTallyPolicy) rather than `finishingPositionRange`. When Round Robin groups feed into playoff structures via [POSITION links](./draw-links.mdx), the playoff structure computes its own `finishingPositionRange` independently.
+Final standings in Round Robin are determined by [tally results](/docs/policies/roundRobinTallyPolicy) rather than `finishingPositionRange`. `getParticipants({ withRankingProfile: true })` orders each group with the round robin tally policy in force (one passed in `policyDefinitions`, else the one attached to the draw, event or tournament), so a participant's place in a group matches the group order the draw stores. When Round Robin groups feed into playoff structures via [POSITION links](./draw-links.mdx), the playoff structure computes its own `finishingPositionRange` independently.
 
 ### Compass Draw
 

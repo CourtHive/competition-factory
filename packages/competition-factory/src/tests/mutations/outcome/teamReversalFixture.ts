@@ -1,12 +1,15 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { expect } from 'vitest';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { getTournamentRecords } from '@Global/state/globalState';
+
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { createSeededRandom } from '@Tools/prng';
+import mocks from '@Assemblies/engines/mock';
 import { createHash } from 'node:crypto';
 import engine from '@Engines/syncEngine';
-import mocks from '@Assemblies/engines/mock';
-import { getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
-import { createSeededRandom } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
-import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { expect } from 'vitest';
 
 import type { Tournament } from '@Types/tournamentTypes';
 
@@ -40,18 +43,24 @@ function summary() {
 }
 function fixture(played: boolean) {
   const previous = Math.random;
-  setOutcomePipeline('v1');
+
   setClock('2026-01-01T00:00:00.000Z');
   try {
     Math.random = createSeededRandom(145);
     mocks.generateTournamentRecord({
       drawProfiles: [
-        { drawId, drawType: 'DOUBLE_ELIMINATION', drawSize: 8, eventType: 'TEAM', tieFormatName: 'DOMINANT_DUO' },
+        {
+          drawId,
+          drawType: 'DOUBLE_ELIMINATION',
+          drawSize: 8,
+          eventType: 'TEAM',
+          tieFormat: resolveTieFormat('DOMINANT_DUO'),
+        },
       ],
       nonRandom: 145,
       setState: true,
     });
-    expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     expect(
       engine.setMatchUpStatus({
         drawId,

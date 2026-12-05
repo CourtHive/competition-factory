@@ -1,6 +1,22 @@
-import type { AvoidancePolicy, MatchUpActionsPolicy } from './policyShapes';
+import type {
+  VoluntaryConsolationPolicy,
+  CompetitiveBandsPolicy,
+  PositionActionsPolicy,
+  MatchUpActionsPolicy,
+  ParticipantPolicy,
+  ProgressionPolicy,
+  AvoidancePolicy,
+  ScoringPolicy,
+  FeedInPolicy,
+  AuditPolicy,
+  DrawsPolicy,
+  PrintPolicy,
+} from './policyShapes';
+import type { ConflictOfInterestPolicy } from './officiatingTypes';
+import type { CompetitionPolicy } from './competitionPolicyTypes';
+import type { SanctioningPolicy } from './sanctioningTypes';
+import type { RankingPolicy } from './rankingTypes';
 import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
-import type { RotatingPartnerScoringPolicies } from './rotatingPartnerScoring';
 import type { RotatingPartnerTallyPolicy } from './rotatingPartnerTally';
 import { SignedInStatusUnion } from '@Constants/participantConstants';
 import type { RoundRobinTallyPolicy } from './roundRobinTallyPolicy';
@@ -31,23 +47,40 @@ import {
   SeedingProfileUnion,
   SeedingBasisUnion,
   MatchUpSchedule,
+  MatchUpScheduleItems,
   TieFormat,
   Structure,
   MatchUp,
+  Participant,
+  Score,
 } from './tournamentTypes';
 import {
-  ValidPolicyTypes,
   POLICY_TYPE_SEEDING,
   POLICY_TYPE_SCORING,
   POLICY_TYPE_ROTATING_PARTNER_TALLY,
+  POLICY_TYPE_VOLUNTARY_CONSOLATION,
+  POLICY_TYPE_OFFICIATING_CONFLICT,
+  POLICY_TYPE_COMPETITIVE_BANDS,
   POLICY_TYPE_ROUND_ROBIN_TALLY,
+  POLICY_TYPE_POSITION_ACTIONS,
+  POLICY_TYPE_RANKING_POINTS,
   POLICY_TYPE_SCHEDULING,
   POLICY_TYPE_ROUND_NAMING,
   POLICY_TYPE_MATCHUP_ACTIONS,
+  POLICY_TYPE_PARTICIPANT,
+  POLICY_TYPE_PROGRESSION,
+  POLICY_TYPE_COMPETITION,
+  POLICY_TYPE_SANCTIONING,
   POLICY_TYPE_AVOIDANCE,
+  POLICY_TYPE_FEED_IN,
   POLICY_TYPE_LADDER,
   POLICY_TYPE_RATINGS,
+  POLICY_TYPE_AUDIT,
+  POLICY_TYPE_DRAWS,
+  POLICY_TYPE_PRINT,
 } from '@Constants/policyConstants';
+import type { DrawPublishingDetails } from './publishingTypes';
+import type { MockQualifyingProfile } from './mocksTypes';
 
 export type FactoryEngine = {
   [key: string]: any;
@@ -59,16 +92,10 @@ export type TournamentRecords = {
   [key: string]: Tournament;
 };
 
-export type Directives = {
-  pipe?: { [key: string]: boolean };
-  params?: { [key: string]: any };
-  method: string;
-}[];
-
 export type CheckInOutParticipantArgs = {
   tournamentRecord: Tournament;
   drawDefinition: DrawDefinition;
-  matchUp?: HydratedMatchUp;
+  matchUp?: MatchUp | HydratedMatchUp;
   /** the SUBJECT — an INDIVIDUAL participant. A PAIR or TEAM is refused (CODES 7.0.0) */
   participantId: string;
   matchUpId: string;
@@ -128,7 +155,7 @@ export type SeedsCountThreshold = {
  */
 export type PolicySeedingProfile = SeedingProfile & {
   /** Per-drawType overrides, keyed by drawType. Consulted BEFORE the outer profile. */
-  drawTypes?: { [drawType: string]: SeedingProfile | SeedingProfileUnion };
+  drawTypes?: Partial<Record<DrawTypeUnion, SeedingProfile | SeedingProfileUnion>>;
 };
 
 /**
@@ -198,7 +225,7 @@ export type ScaleItem = {
   eventType?: EventTypeUnion;
   scaleName: string;
   scaleType: string;
-  scaleValue: any;
+  scaleValue: unknown;
 };
 
 export type Flight = {
@@ -333,28 +360,43 @@ export type RoundNamingPolicy = {
   qualifyingFinishMap?: { [matchUpsCount: string]: string };
   affixes?: { roundNumber?: string; preFeedRound?: string; preQualifying?: string };
   /** Prefix for each stage (MAIN, QUALIFYING, CONSOLATION, PLAY_OFF). */
-  stageConstants?: { [stage: string]: string };
+  stageConstants?: Partial<Record<StageTypeUnion, string>>;
 };
 
+/**
+ * Policies keyed by policy type: what `attachPolicies` takes and `getAppliedPolicies` / `getPolicyDefinitions` return.
+ * Each policy type carries its own body. The printing application defines the contents of `print`.
+ */
 export type PolicyDefinitions = {
-  [key in ValidPolicyTypes]?: { [key: string]: any };
-} & {
   [POLICY_TYPE_ROTATING_PARTNER_TALLY]?: RotatingPartnerTallyPolicy;
-  [POLICY_TYPE_SEEDING]?: SeedingPolicy;
-  [POLICY_TYPE_SCHEDULING]?: SchedulingPolicy;
-  [POLICY_TYPE_ROUND_NAMING]?: RoundNamingPolicy;
-  [POLICY_TYPE_MATCHUP_ACTIONS]?: MatchUpActionsPolicy;
-  [POLICY_TYPE_AVOIDANCE]?: AvoidancePolicy;
-  [POLICY_TYPE_LADDER]?: LadderPolicy;
+  [POLICY_TYPE_VOLUNTARY_CONSOLATION]?: VoluntaryConsolationPolicy;
+  [POLICY_TYPE_OFFICIATING_CONFLICT]?: ConflictOfInterestPolicy;
+  [POLICY_TYPE_COMPETITIVE_BANDS]?: CompetitiveBandsPolicy;
   [POLICY_TYPE_ROUND_ROBIN_TALLY]?: RoundRobinTallyPolicy;
+  [POLICY_TYPE_POSITION_ACTIONS]?: PositionActionsPolicy;
+  [POLICY_TYPE_MATCHUP_ACTIONS]?: MatchUpActionsPolicy;
+  [POLICY_TYPE_RANKING_POINTS]?: RankingPolicy;
+  [POLICY_TYPE_ROUND_NAMING]?: RoundNamingPolicy;
+  [POLICY_TYPE_PARTICIPANT]?: ParticipantPolicy;
+  [POLICY_TYPE_PROGRESSION]?: ProgressionPolicy;
+  [POLICY_TYPE_COMPETITION]?: CompetitionPolicy;
+  [POLICY_TYPE_SANCTIONING]?: SanctioningPolicy;
+  [POLICY_TYPE_SCHEDULING]?: SchedulingPolicy;
+  [POLICY_TYPE_AVOIDANCE]?: AvoidancePolicy;
+  [POLICY_TYPE_FEED_IN]?: FeedInPolicy;
+  [POLICY_TYPE_SCORING]?: ScoringPolicy;
   [POLICY_TYPE_RATINGS]?: RatingsPolicy;
-  [POLICY_TYPE_SCORING]?: { rotatingPartners?: RotatingPartnerScoringPolicies; [key: string]: unknown };
+  [POLICY_TYPE_SEEDING]?: SeedingPolicy;
+  [POLICY_TYPE_LADDER]?: LadderPolicy;
+  [POLICY_TYPE_AUDIT]?: AuditPolicy;
+  [POLICY_TYPE_DRAWS]?: DrawsPolicy;
+  [POLICY_TYPE_PRINT]?: PrintPolicy;
 };
 
-export type QueueMethod = {
-  params: { [key: string]: any };
-  method: string;
-};
+/** A directive `getExtensionUpdate` returns, to replay an extension on another engine through `executionQueue`. */
+export type QueueMethod =
+  | { method: 'addExtension'; params: { extension: Extension; discover: boolean } }
+  | { method: 'addEventExtension'; params: { eventId: string; extension: Extension } };
 
 export type RoundProfile = {
   [key: number]: {
@@ -395,20 +437,41 @@ export type ParticipantFilters = {
 
 export type StructureSortConfig = {
   deprioritizeCompleted?: boolean;
-  mode?: { [key: string]: number };
+  /** `FINISHING_POSITIONS` or `AGGREGATE_EVENT_STRUCTURES` orders structures by that protocol; otherwise by stage */
+  mode?: 'finishingPositions' | 'aggregateEventStructures';
 };
 
+/**
+ * One person the mocks generators use in place of a generated one (`participantsProfile.personData`). A person
+ * without a firstName or lastName, or with a sex other than MALE or FEMALE, or an unknown nationalityCode, is refused.
+ * The names become the person's `standardGivenName` and `standardFamilyName`; `participantExtensions` and
+ * `participantTimeItems` go on the person's INDIVIDUAL participant.
+ */
 export type PersonData = {
+  firstName?: string;
+  lastName?: string;
+  /** a string as a profile held in a variable carries it; only MALE and FEMALE are accepted */
+  sex?: SexUnion | (string & Record<never, never>);
+  nationalityCode?: string;
+  birthDate?: string;
+  personId?: string;
+  extensions?: Extension[];
   participantExtensions?: Extension[];
   participantTimeItems?: TimeItem[];
-  [key: string]: any;
 };
 
+/** How the mocks generators fill participants' addresses: the values given, values weighted by participants, or a count of generated values. */
 export type AddressProps = {
   postalCodesCount?: number;
   citiesCount?: number;
   statesCount?: number;
-  [key: string]: any;
+  /** each value with the number of participants that take it */
+  postalCodesProfile?: { [postalCode: string]: number };
+  citiesProfile?: { [city: string]: number };
+  statesProfile?: { [state: string]: number };
+  postalCodes?: string[];
+  cities?: string[];
+  states?: string[];
 };
 
 export type TeamKey = {
@@ -442,7 +505,7 @@ export type ParticipantsProfile = {
   personAttribute?: string;
   consideredDate?: string;
   withGroupings?: boolean;
-  personData?: PersonData;
+  personData?: PersonData[];
   personIds?: string[];
   inContext?: boolean;
   category?: Category;
@@ -519,6 +582,12 @@ export type StructureParticipation = {
   groupSize?: number;
 };
 
+type ParticipantStatistic = NonNullable<HydratedParticipant['statistics']>[number];
+type ParticipantOpponent = NonNullable<HydratedParticipant['opponents']>[number];
+type ParticipantMatchUp = NonNullable<HydratedParticipant['matchUps']>[number];
+type ParticipantEvent = NonNullable<HydratedParticipant['events']>[number];
+type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
+
 export type MappedParticipant = {
   structureParticipation: { [key: string]: StructureParticipation } | StructureParticipation[];
   potentialMatchUps: {
@@ -528,32 +597,23 @@ export type MappedParticipant = {
     drawId: string;
   }[];
   scheduleConflicts: { [key: string]: ScheduleConflict };
-  scheduleItems: any[];
-  participant: HydratedParticipant & {
-    groupParticipantIds: string[];
-    pairParticipantIds: string[];
-    teamParticipantIds: string[];
-    groups: {
-      participantRoleResponsibilities?: string[];
-      participantOtherName?: string;
-      participantName: string;
-      participantId: string;
-    }[];
-    teams: {
-      participantRoleResponsibilities?: string[];
-      participantOtherName?: string;
-      participantName: string;
-      participantId: string;
-      teamId: string;
-    }[];
-  };
+  scheduleItems: NonNullable<HydratedParticipant['scheduleItems']>;
+  /** the participant, with its groupings always present */
+  participant: HydratedParticipant &
+    Required<
+      Pick<
+        HydratedParticipant,
+        'groupParticipantIds' | 'pairParticipantIds' | 'teamParticipantIds' | 'groups' | 'teams'
+      >
+    >;
   // NOTE: for the following an Object is used for the aggregation step and the reuslt is returned as an array
-  statistics: { [key: string]: any } | any[];
-  opponents: { [key: string]: any } | any[];
-  pairIdMap: { [key: string]: any } | any[];
-  matchUps: { [key: string]: any } | any[];
-  events: { [key: string]: any } | any[];
-  draws: { [key: string]: any } | any[];
+  statistics: { [statCode: string]: ParticipantStatistic } | ParticipantStatistic[];
+  opponents: { [participantId: string]: ParticipantOpponent } | ParticipantOpponent[];
+  /** an individual's partner in each PAIR it belongs to: partner participantId by pair participantId, and back */
+  pairIdMap: { [participantId: string]: string };
+  matchUps: { [matchUpId: string]: ParticipantMatchUp } | ParticipantMatchUp[];
+  events: { [eventId: string]: ParticipantEvent } | ParticipantEvent[];
+  draws: { [drawId: string]: ParticipantDraw } | ParticipantDraw[];
   counters: Counters & {
     [DOUBLES_EVENT]: Counters;
     [SINGLES_EVENT]: Counters;
@@ -563,15 +623,112 @@ export type MappedParticipant = {
 
 export type ParticipantMap = { [key: string]: MappedParticipant };
 
+/**
+ * One status channel of an event's publish state (the `PUBLISH.STATUS` time item holds one per status, `PUBLIC` by
+ * default), as `publishEvent` and `setEventDisplay` write it and the publishing queries read it. Open: a provider may
+ * write keys of its own through the same time item.
+ */
+export type EventPublishStatus = {
+  drawDetails?: { [drawId: string]: DrawPublishingDetails };
+  /** the earlier form, read when `drawDetails` is absent: the drawIds published */
+  drawIds?: string[];
+  displaySettings?: {
+    /** keyed by drawId, with `default` for a draw that has none of its own */
+    draws?: { [drawId: string]: { scheduleDetails?: PublishedScheduleDetail[]; [key: string]: unknown } };
+    [key: string]: unknown;
+  };
+  /** the published seeding (`publishEventSeeding`) */
+  seeding?: EventPublishedSeeding;
+  [key: string]: unknown;
+};
+
+/** The scale names `publishEventSeeding` publishes: a list, or a map keyed as the caller chooses. */
+type SeedingScaleNames = string[] | { [key: string]: string };
+
+/**
+ * `EventPublishStatus.seeding`. publishEventSeeding stores `seedingScaleNames` as a map (a list is keyed by the names
+ * themselves); a record written by an earlier version may hold a list, and every reader accepts both.
+ */
+export type EventPublishedSeeding = {
+  published?: boolean;
+  drawIds?: string[];
+  seedingScaleNames?: SeedingScaleNames;
+  stageSeedingScaleNames?: { [stage: string]: string };
+};
+
+/** Which schedule attributes a published view shows (`true`) or excises (`false`), on the dates given (all dates when none). */
+export type PublishedScheduleDetail = { attributes?: { [attribute: string]: boolean }; dates?: string[] };
+
+/**
+ * The result a call writes on a matchUp (`setMatchUpStatus`): a status, a winner, a score, the format the score is
+ * read in, and the matchUp's status reasons. `generateOutcome` and `generateOutcomeFromScoreString` return one.
+ */
+export type MatchUpOutcome = {
+  matchUpStatus?: MatchUpStatusUnion;
+  winningSide?: number;
+  score?: Score;
+  matchUpFormat?: string;
+  /** the match-level status reason */
+  matchUpStatusCode?: string;
+  /** the side-level status reasons, keyed by side */
+  sideStatusCodes?: { 1?: string; 2?: string };
+  /** clears the matchUp's status reasons; reasons given in the same outcome are written after the clear */
+  clearStatusCodes?: boolean;
+};
+
+/** The scheduling dependencies of each matchUp, keyed by matchUpId, as `getMatchUpDependencies` returns them. */
+export type MatchUpDependencies = {
+  [matchUpId: string]: {
+    /** the matchUps that must be played before this one */
+    matchUpIds?: string[];
+    /** the matchUps that follow from this one */
+    dependentMatchUpIds?: string[];
+    participantIds?: string[];
+    sources?: string[][];
+  };
+};
+
+/** A schedule as the scheduling calls take it: `courtOrder` may be a string holding an integer, which they convert. */
+export type MatchUpScheduleRequest = Omit<MatchUpScheduleItems, 'courtOrder'> & { courtOrder?: number | string };
+
+/** One matchUp's schedule in a bulk scheduling call; a detail without a `tournamentId` is found by its matchUpId. */
+export type MatchUpScheduleDetail = {
+  matchUpId: string;
+  tournamentId?: string;
+  schedule?: MatchUpScheduleRequest;
+};
+
+/**
+ * One round target's qualifying structures, as the draw generators read it: `roundTarget` names the main-draw round the
+ * qualifiers enter, and each structure profile one qualifying stage (the mocks' `drawProfiles[].qualifyingProfiles`).
+ */
+export type QualifyingProfile = MockQualifyingProfile;
+
+/** A matchUp named by the ids that locate it, as `getMatchUpContextIds` returns them. */
+export type MatchUpContextIds = {
+  matchUpId: string;
+  tournamentId: string;
+  structureId?: string;
+  eventId?: string;
+  drawId?: string;
+};
+
+/** An entry with its participant's scale item spread onto it, as `getScaledEntries` returns it. */
+export type ScaledEntry = Omit<Partial<Entry>, 'scaleValue'> & Partial<ScaleItem> & { participantId: string };
+
+/** Orders scaled entries, as an `Array.prototype.sort` comparator does. */
+export type ScaleSortMethod = (a: ScaledEntry, b: ScaledEntry) => number;
+
 export type GetMatchUpsArgs = {
   scheduleVisibilityFilters?: ScheduleVisibilityFilters;
   /** Internal: lookups shared within one read (see hydrationCache.ts). Never hold one across calls. */
   hydrationCache?: HydrationCache;
   tournamentAppliedPolicies?: PolicyDefinitions;
   participantsProfile?: ParticipantsProfile;
-  participants?: HydratedParticipant[];
+  participants?: (Participant | HydratedParticipant)[];
   policyDefinitions?: PolicyDefinitions;
-  context?: { [key: string]: any };
+  /** keys of the caller's own, added to every matchUp returned */
+  context?: Record<string, unknown>;
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;
   contextContent?: ContextContent;
@@ -585,14 +742,15 @@ export type GetMatchUpsArgs = {
   usePublishState?: boolean;
   nextMatchUps?: boolean;
   tournamentId?: string;
-  publishStatus?: any;
+  publishStatus?: EventPublishStatus;
   inContext?: boolean;
   event?: Event;
 };
 
+/** keyed by a GROUP or TEAM participantId; each entry keeps the attributes the participant privacy policy allows */
 export type GroupInfo = {
-  [key: string]: {
-    participantName: string;
+  [participantId: string]: {
+    participantName?: string;
     participantId: string;
   };
 };
@@ -615,7 +773,7 @@ export type ExitProfiles = { [key: string]: string[] };
 
 type MinutesMapping = {
   categoryNames: string[];
-  minutes: any;
+  minutes: SchedulingMinutes;
 };
 
 export type ScheduleTiming = {
@@ -834,8 +992,10 @@ export type GenerateDrawDefinitionArgs = {
   /** AD_HOC: apply a pairing shape to round generation (see {@link PairingProfile}) */
   pairingProfile?: PairingProfile;
   drawTypeCoercion?: boolean;
+  /** ADAPTIVE: how many levels of child structures are generated (default 3); other draw types ignore it */
+  roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;
-  qualifyingProfiles?: any[];
+  qualifyingProfiles?: QualifyingProfile[];
   drawMatic?: DrawMaticArgs;
   qualifyingOnly?: boolean;
   drawType?: DrawTypeUnion;
@@ -882,8 +1042,6 @@ export type DrawMaticArgs = {
   eventType?: EventTypeUnion;
   salted?: number | boolean;
   participantIds?: string[];
-  /** @deprecated in 8.0.0 drawMatic never writes ratings; store them with `setParticipantScaleItems` (see the 8.0.0 migration guide) */
-  updateParticipantRatings?: boolean;
   dynamicRatings?: boolean;
   convertToELO?: boolean;
   refreshDynamic?: boolean;
@@ -933,14 +1091,16 @@ export type EntriesNotPlacedWarning = ResultWarning & {
 };
 
 export type ResultType = {
-  context?: { [key: string]: any };
+  /** what the method knew when it refused or warned; read a key only after checking it holds what you expect */
+  context?: Record<string, unknown>;
   warnings?: ResultWarning[];
   stack?: string | string[];
   errors?: string[];
   error?: ErrorType;
   success?: boolean;
   valid?: boolean;
-  info?: any;
+  /** a human-readable or structured note on the result; its shape is the method's own */
+  info?: unknown;
 };
 
 export type MappedMatchUps = {
@@ -962,5 +1122,13 @@ export type ScheduledMatchUpArgs = {
   visibilityThreshold?: string;
   timeStamp?: string;
   schedule?: MatchUpSchedule;
-  matchUp: any;
+  matchUp?: MatchUp;
+};
+
+/** A prepared doubles pair, including the id used when its generation is replayed. */
+export type GeneratedPair = {
+  participantId: string;
+  individualParticipantIds: string[];
+  participantRole: 'COMPETITOR';
+  participantType: 'PAIR';
 };

@@ -1,25 +1,51 @@
 import { conditionallyDisableLinkPositioning } from './positionGovernor/conditionallyDisableLinkPositioning';
+import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
+import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPositions/positionClear';
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
+import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
-import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
+import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
+import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
+import { dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { sendAwardedLosers, waitingExitIds } from './positionGovernor/sendAwardedLosers';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
+import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
+import { luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
+import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
 import { groupEntryDestructionError } from '@Mutate/entries/destroyGroupEntry';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { modifyEntriesStatus } from '@Mutate/entries/modifyEntriesStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getMalformedRoundLink } from '@Query/drawDefinition/linkGetter';
 import { destroyPairEntry } from '@Mutate/entries/destroyPairEntry';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { findStructure } from '@Acquire/findStructure';
+import {
+  arrivedParticipantRefusal,
+  reservedSeatRefusal,
+  declineSource,
+} from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
-import { ErrorType, LUCKY_DRAW_BYE_LIMIT } from '@Constants/errorConditionConstants';
+import { DrawDefinition, EntryStatusUnion, MatchUp, Structure } from '@Types/tournamentTypes';
+import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
+import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
+import {
+  CONTRADICTORY_POSITION_ACTION,
+  INVALID_DRAW_POSITION,
+  LUCKY_DRAW_BYE_LIMIT,
+  ErrorType,
+} from '@Constants/errorConditionConstants';
 
 /**
  * Removes the participant (or BYE) at a drawPosition, optionally withdrawing the entry and replacing it with a BYE.
@@ -28,12 +54,205 @@ import { ResultType } from '@Types/factoryTypes';
  * BYEs in turn, and the later steps can refuse. So it is composed on a working copy first and written only if it
  * composed (`composeDrawMutation`): every refusal leaves the stored record as it was.
  */
-export function removeDrawPositionAssignment(params): ResultType & { participantId?: string } {
-  return composeDrawMutation(params, removeAssignment);
+export type RemoveDrawPositionAssignmentArgs = ClearDrawPositionArgs & {
+  /** the entry status given the removed participant: ALTERNATE or WITHDRAWN also changes the entry */
+  entryStatus?: EntryStatusUnion;
+  preserveScheduling?: boolean;
+  replaceWithBye?: boolean;
+  destroyPair?: boolean;
+  drawId?: string;
+};
+
+/** a round robin group's seat is removed through the group's container, as it is placed (`placementStructureId`) */
+function throughContainer(requested: RemoveDrawPositionAssignmentArgs): RemoveDrawPositionAssignmentArgs {
+  const { drawDefinition, drawPosition, structureId } = requested;
+  if (!drawDefinition || !structureId) return requested;
+  return { ...requested, structureId: placementStructureId({ drawDefinition, drawPosition, structureId }) };
+}
+
+export function removeDrawPositionAssignment(
+  args: RemoveDrawPositionAssignmentArgs,
+): ResultType & { participantId?: string } {
+  const params = throughContainer(args);
+  // a seat a matchUp not yet decided still owes is not given a BYE where its arrival would then be refused
+  const { drawDefinition, structureId, drawPosition, replaceWithBye } = params;
+  // a consolation or playoff participant who arrived from a result that stands is not removed until it is cleared;
+  // replaced with a BYE, the removal records that they declined the consolation, and is accepted
+  const structure =
+    drawDefinition && structureId ? findStructure({ drawDefinition, structureId }).structure : undefined;
+  // a seat the structure does not have is refused before anything reads it as an elimination seat (`isStructureDrawPosition`)
+  if (structure && drawPosition !== undefined && !isStructureDrawPosition({ structure, drawPosition })) {
+    return decorateResult({
+      result: { error: INVALID_DRAW_POSITION },
+      stack: 'removeDrawPositionAssignment',
+      context: { drawPosition },
+    });
+  }
+  // a BYE has no entry to withdraw, and a seat holding nothing has nothing to remove (`seatRemovalRefusal`)
+  const seat = structure
+    ? getPositionAssignments({ structure }).positionAssignments?.find(
+        (assignment) =>
+          (params.participantId && assignment.participantId === params.participantId) ||
+          (drawPosition && assignment.drawPosition === drawPosition),
+      )
+    : undefined;
+  if (structure && (seat || drawPosition !== undefined)) {
+    const refusal = seatRemovalRefusal({ seat, entryStatus: params.entryStatus });
+    if (refusal) {
+      return decorateResult({
+        result: { error: refusal },
+        info: 'drawPosition holds no entry to withdraw',
+        context: { drawPosition: seat?.drawPosition ?? drawPosition },
+        stack: 'removeDrawPositionAssignment',
+      });
+    }
+    // removing nothing succeeds and writes nothing; replaced with a BYE, an empty seat is given one
+    if (isEmptySeat(seat) && !replaceWithBye) return { ...SUCCESS };
+  }
+  // a BYE whose opponent has played on from it is not removed, nor replaced (`heldByeSeatRefusal`)
+  const held = heldByeRemovalRefusal({ drawDefinition, structureId, seat });
+  if (held) return held;
+  if (
+    structure &&
+    drawPosition &&
+    !replaceWithBye &&
+    !(['MAIN', 'QUALIFYING'].includes(structure.stage as string) && structure.stageSequence === 1)
+  ) {
+    const arrived = arrivedParticipantRefusal({
+      inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
+      stack: 'removeDrawPositionAssignment',
+      drawPositions: [drawPosition],
+      drawDefinition,
+      structure,
+    });
+    if (arrived) return arrived;
+  }
+  if (replaceWithBye && drawDefinition && structureId && drawPosition) {
+    const reserved = reservedSeatRefusal({
+      inContextDrawMatchUps: () => getAllDrawMatchUps({ inContext: true, drawDefinition }).matchUps ?? [],
+      stack: 'removeDrawPositionAssignment',
+      placing: 'BYE',
+      vacating: true,
+      drawDefinition,
+      drawPosition,
+      structureId,
+    });
+    if (reserved) return reserved;
+  }
+  const refusedBye = replaceWithBye
+    ? replacementBesideBye({ drawDefinition, structure, drawPosition, seat })
+    : standingLoserByeRefusal({ params, seat });
+  if (refusedBye) return refusedBye;
+  // a removal to a BYE of a participant a result sent here is a declined consolation: the BYE records it, so the
+  // decline lapses with that result (`resetDrawDefinition`)
+  const decline =
+    replaceWithBye && structure && drawPosition
+      ? declineSource({ drawDefinition, drawPosition, structure })
+      : undefined;
+  const result = composeDrawMutation(params, removeAssignment);
+  if (decline && !result.error) {
+    const seat = positionAssignmentsOf(findStructure({ drawDefinition, structureId }).structure)?.find(
+      (assignment) => assignment.drawPosition === drawPosition,
+    );
+    if (seat?.bye)
+      Object.assign(seat, { declinedParticipantId: decline.participantId, declinedMatchUpId: decline.matchUpId });
+  }
+  return withRoundRobinTallies(params, result);
+}
+
+/**
+ * A LOSER SEAT'S BYE STANDS WHILE ITS FEEDER SENDS NOBODY. The matchUp feeding the seat across a link holds a BYE, is a
+ * double exit, or was won against nobody (`byeSeatStands`), so nobody will ever arrive there: removed, the BYE left an
+ * empty seat that its opponent waited on for good (STALLED_POSITION), and whatever it had advanced was taken back from
+ * results already entered. Found by randomized testing: COMPASS 16/13 with every matchUp completed, a BYE removed from
+ * South or West. `positionActions` does not offer REMOVE there; a direct call is refused with
+ * CONTRADICTORY_POSITION_ACTION, and `context.standingBye` names the seat.
+ */
+function standingLoserByeRefusal({
+  params,
+  seat,
+}: {
+  params: RemoveDrawPositionAssignmentArgs;
+  seat?: { drawPosition: number; bye?: boolean };
+}): ResultType | undefined {
+  const { tournamentRecord, drawDefinition, structureId, event } = params;
+  if (!seat?.bye || !drawDefinition || !structureId) return undefined;
+  const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, event, drawDefinition });
+  const stands = byeSeatStands({ appliedPolicies, drawDefinition, drawPosition: seat.drawPosition, structureId });
+  if (!stands) return undefined;
+  return decorateResult({
+    result: { error: CONTRADICTORY_POSITION_ACTION },
+    info: 'the matchUp feeding this seat sends nobody: its BYE stands',
+    context: { standingBye: { structureId, drawPosition: seat.drawPosition } },
+    stack: 'removeDrawPositionAssignment',
+  });
+}
+
+/** a BYE whose opponent has a result since it is held (`heldByeSeatRefusal`); a seat holding anything else is not asked */
+function heldByeRemovalRefusal({
+  drawDefinition,
+  structureId,
+  seat,
+}: {
+  seat?: { drawPosition: number; bye?: boolean };
+  drawDefinition?: DrawDefinition;
+  structureId?: string;
+}): ResultType | undefined {
+  if (!seat?.bye) return undefined;
+  return heldByeSeatRefusal({
+    stack: 'removeDrawPositionAssignment',
+    drawPositions: [seat.drawPosition],
+    drawDefinition,
+    structureId,
+  });
+}
+
+/** a BYE beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it (`byeBesideByeRefusal`) */
+function replacementBesideBye({
+  drawDefinition,
+  drawPosition,
+  structure,
+  seat,
+}: {
+  drawDefinition?: DrawDefinition;
+  seat?: { drawPosition: number };
+  drawPosition?: number;
+  structure?: Structure;
+}): ResultType | undefined {
+  const byeSeat = seat?.drawPosition ?? drawPosition;
+  if (!drawDefinition || !structure || !byeSeat) return undefined;
+  return byeBesideByeRefusal({
+    stack: 'removeDrawPositionAssignment',
+    drawPosition: byeSeat,
+    drawDefinition,
+    structure,
+  });
 }
 
 /** The removal itself, against the draw it is given. Not atomic on its own: callers compose first. */
 export function removeAssignment(params): ResultType & { participantId?: string } {
+  const stack = 'removeDrawPositionAssignment';
+
+  // Everything the removal can refuse AFTER emptying the seat is asked BEFORE it: a refusal must
+  // leave the record as it found it, and nothing here snapshots or restores.
+  const refusal = removalRefusal(params);
+  if (refusal) return decorateResult({ result: refusal, stack });
+
+  // the exits the removal re-derives keep only the reasons that still describe them, settled once it is complete
+  const { result, reduced } = collectReducedExits(() => clearAndReplace(params, stack));
+  if (!result.error) settleReducedExitReasons(reduced, params.drawDefinition);
+  return result;
+}
+
+/**
+ * The withdrawn side's reason goes with its exit. Each matchUp here was announced by the removal that re-derived it,
+ * in this call and by reference, so its notice carries what is settled here and its stamp is already taken.
+ */
+function settleReducedExitReasons(reduced: MatchUp[], drawDefinition?: DrawDefinition) {
+  for (const matchUp of new Set<MatchUp>(reduced)) dropWithdrawnExitReasons(matchUp, drawDefinition);
+}
+
+function clearAndReplace(params, stack: string): ResultType & { participantId?: string } {
   const {
     tournamentRecord,
     preserveScheduling,
@@ -44,14 +263,7 @@ export function removeAssignment(params): ResultType & { participantId?: string 
     matchUpsMap,
     drawId,
   } = params;
-
-  const stack = 'removeDrawPositionAssignment';
-
-  // Everything the removal can refuse AFTER emptying the seat is asked BEFORE it: a refusal must
-  // leave the record as it found it, and nothing here snapshots or restores.
-  const refusal = removalRefusal(params);
-  if (refusal) return decorateResult({ result: refusal, stack });
-
+  const waiting = waitingExitIds(drawDefinition);
   const result = clearDrawPosition(params);
   if (result.error) return decorateResult({ result, stack });
 
@@ -122,6 +334,15 @@ export function removeAssignment(params): ResultType & { participantId?: string 
   // an emptied seat now facing a BYE is carried on as generation would carry it
   const carried = carryEmptiedSeatsPastByes({ tournamentRecord, drawDefinition, event });
   if (carried.error) return decorateResult({ result: carried, stack });
+  // and a participant now beside a BYE at the source of a WINNER link crosses it
+  const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
+  if (crossed.error) return decorateResult({ result: crossed, stack });
+  // and an exit waiting for an opponent that the BYE's advancement awarded sends its loser on (`sendAwardedLosers`)
+  const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
+  if (sent) return decorateResult({ result: sent, stack });
+  // and an exit the BYE now stands beside goes on with the participant who exited (`reconcileCarriesPastByes`)
+  const carriedOn = reconcileCarriesPastByes({ tournamentRecord, drawDefinition, event });
+  if (carriedOn?.error) return decorateResult({ result: carriedOn, stack });
 
   const { structure } = findStructure({ drawDefinition, structureId });
   conditionallyDisableLinkPositioning({
@@ -168,10 +389,13 @@ function removalRefusal(params): { error?: ErrorType } | undefined {
   );
   if (!seat) return undefined;
 
-  if (replaceWithBye && !seat.bye && isLuckyBasedDraw(drawDefinition.drawType)) {
-    const otherByes = positionAssignments.filter((assignment) => assignment.bye && assignment !== seat);
-    if (otherByes.length) return { error: LUCKY_DRAW_BYE_LIMIT };
-  }
+  const { drawType } = drawDefinition;
+  if (
+    replaceWithBye &&
+    !seat.bye &&
+    luckyDrawByeLimitReached({ drawType, positionAssignments, drawPosition: seat.drawPosition })
+  )
+    return { error: LUCKY_DRAW_BYE_LIMIT };
 
   const participantId = params.participantId ?? seat.participantId;
   if (!destroyPair || !participantId || ![ALTERNATE, WITHDRAWN].includes(entryStatus)) return undefined;

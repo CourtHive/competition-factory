@@ -1,3 +1,5 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
@@ -50,12 +52,18 @@ function decideByLines(matchUpId: string, winningSide: number) {
 function deciderHoldsEachTeamsOwnLineUp(finalWinningSide: number, deciderStatus: string) {
   mocksEngine.generateTournamentRecord({
     drawProfiles: [
-      { drawId: DRAW_ID, drawType: DOUBLE_ELIMINATION, drawSize: 8, eventType: TEAM, tieFormatName: 'USTA_COLLEGE' },
+      {
+        drawId: DRAW_ID,
+        drawType: DOUBLE_ELIMINATION,
+        drawSize: 8,
+        eventType: TEAM,
+        tieFormat: resolveTieFormat('USTA_COLLEGE'),
+      },
     ],
     nonRandom: 7001,
     setState: true,
   });
-  let result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+  let result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
   expect(result.success).toEqual(true);
 
   for (const [structureName, roundNumber] of ROUNDS)

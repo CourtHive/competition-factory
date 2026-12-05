@@ -10,7 +10,7 @@ Their argument and result types reuse the generated method signatures. An unreso
 returns `Promise<unknown>` rather than `any`, so a missing `await` remains visible to type-aware linting.
 
 ```ts
-import { tournamentEngineAsync } from 'tods-competition-factory';
+import { tournamentEngineAsync } from 'competition-factory';
 
 // Setup and state snapshots are synchronous.
 tournamentEngineAsync.setState(tournamentRecord);
@@ -35,8 +35,10 @@ For a custom governor assembly, configure the async state provider and create th
 request context, as in [Custom Engines](./custom-engines.md). Handle initialization refusal before
 importing methods:
 
+<!-- docs-fences:partial — runs only under the application's async state provider -->
+
 ```ts
-import { asyncEngine, governors } from 'tods-competition-factory';
+import { asyncEngine, governors } from 'competition-factory';
 
 const engine = asyncEngine();
 if (!('importMethods' in engine)) {
@@ -373,8 +375,8 @@ development behaviour.
 
 **Cost.** A call's params are deep-copied before the method runs, so the log shows them as the caller passed them,
 only when something will read the copy: a context that prints this method's params (`params`) or its errors
-(`errors`), or an attached invoke observer. With logging off, or with `{ perf }` / `{ result }` only, no copy is taken
-(since 7.10.0; the copy had been most of the cost of queries handed large hydrated arrays).
+(`errors`), or an attached invoke observer. With logging off, or with `{ perf }` / `{ result }` only, no copy is taken.
+The copy is most of the cost of a query handed a large hydrated array.
 
 **Examples:**
 
@@ -607,7 +609,7 @@ const activeId = engine.getTournamentId();
 
 **Notes:**
 
-- Does not validate that the tournamentId exists in loaded state
+- Returns `MISSING_TOURNAMENT_RECORD` when no loaded record has that tournamentId
 - Passing `undefined` clears the active tournament
 - All governor methods operate on the active tournament
 - When loading a single tournament with `setState(record)`, it's automatically set as active
@@ -791,7 +793,9 @@ Object.keys(tournamentRecords).forEach((id) => {
 
 **Notes:**
 
-- If the removed tournament was active, no tournament will be active afterward
+- If the removed tournament was active and one tournament remains, that one becomes active; with two or more remaining, no
+  tournament is active until `setTournamentId` names one
+- When one tournament remains it becomes active, whichever tournament was removed
 - Does not affect other loaded tournaments
 - Use `reset()` to remove all tournaments at once
 - Returns success even if tournament didn't exist
@@ -867,7 +871,7 @@ const version = engine.version();
 
 Makes a run reproducible. Every place the engine draws randomness (ids from `UUID`, BYE and qualifier placement, draw positions, lucky-draw advancement, draft resolution, drawMatic pairings, the mocks' scores) reads from one process-wide source. A call's own `random` parameter (what `nonRandom: <seed>` on a directive supplies) still wins; the configured source is the fallback; `Math.random` is the default.
 
-Pass a seed (a finite number) or a `() => number` in `[0, 1)`. A function must vary: ids are drawn from it too, so a source that repeats an id within its stream, or returns a value outside `[0, 1)`, is refused with an error starting `DEGENERATE_RANDOM_SOURCE` (an engine call returns it as `{ error }`). Setting the source again starts a new stream. See [a source that repeats is refused](/docs/concepts/randomness#a-source-that-repeats-is-refused). No argument restores `Math.random`. Process-wide, like `schemaWriteMode`: a run configuration, not request state.
+Pass a seed (a finite number) or a `() => number` in `[0, 1)`. A function must vary: ids are drawn from it too, so a source that repeats an id within its stream, or returns a value outside `[0, 1)`, is refused with an error starting `DEGENERATE_RANDOM_SOURCE` (an engine call returns it as `{ error }`). Setting the source again starts a new stream. See [a source that repeats is refused](/docs/concepts/randomness#a-source-that-repeats-is-refused). No argument restores `Math.random`. Process-wide: a run configuration, not request state.
 
 ```js
 engine.setRandomSource(7); // seeded mulberry32
@@ -901,7 +905,7 @@ engine.setClock(); // default
 
 ## setCompetitionClock
 
-Installs a **competition clock**: the source of "now" for the reads that decide something against it, such as whether an embargo has lifted, the live duration of a matchUp, and "today" for age-category and certification eligibility. Record stamps are not affected; they stay on [`setClock`](#setclock). [Clocks and Competition Time](/docs/concepts/competition-clock) lists every read that uses it and explains the roles. Added in 7.13.0.
+Installs a **competition clock**: the source of "now" for the reads that decide something against it, such as whether an embargo has lifted, the live duration of a matchUp, and "today" for age-category and certification eligibility. Record stamps are not affected; they stay on [`setClock`](#setclock). [Clocks and Competition Time](/docs/concepts/competition-clock) lists every read that uses it and explains the roles.
 
 Pass `{ nowMs: () => number }`; no argument removes it. Anything without a `nowMs` function is refused with `INVALID_VALUES`. With none installed, competition time **is** record time, so nothing changes until a host installs one. A demo binds both to one source. Process-wide: one provider covers every tournament the process holds, so a simulated day needs its own process.
 
@@ -924,33 +928,32 @@ engine.setCompetitionClock(); // competition time follows setClock again
 
 ## outcomePipeline
 
-Chooses which implementation of the outcome pipeline (`setMatchUpStatus`) decides. `'v2'`, the clean-room re-implementation written from the [outcome pipeline spec](/docs/concepts/outcome-pipeline#71-two-implementations-s2), is the default. `'v1'` is the original pipeline, kept as a fallback through 7.x. `'differential'` runs both: v2 decides first, v1 runs, and a disagreement throws before anything is written.
-
-No argument restores `'v2'`. Any other value is refused with `INVALID_VALUES`. Process-wide, like `schemaWriteMode`: a run configuration, not request state. Added in 7.5.0; v2 the default since the flip.
-
-**Deprecated.** The selector is deprecated in 7.x and removed in 8.0.0. Once the `v1` and `differential` modes are removed (still in 7.x), it accepts only `'v2'`.
+**Removed in 8.0.0.** 8.0.0 has one outcome pipeline, so there is nothing to choose: the method stays on the engine
+only to say so. A call returns an error result, `METHOD_REMOVED` (code `ERR_METHOD_REMOVED`), whose context names the
+method and links the [migration guide](/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed); it selects
+nothing and never throws. Remove the call. Through 7.51.0, the final 7.x release, it chose between `'v2'` (the default), `'v1'` and `'differential'`.
 
 ```js
-engine.outcomePipeline('v1'); // the fallback
-engine.outcomePipeline(); // back to 'v2'
+const { error, context } = engine.outcomePipeline('v2'); // METHOD_REMOVED, context.method 'outcomePipeline'
 ```
 
 ---
 
 ## getOutcomePipeline
 
-Returns the current outcome pipeline mode: `'v1'`, `'v2'` or `'differential'`. Added in 7.5.0. Deprecated in 7.x and removed in 8.0.0, with [`outcomePipeline`](#outcomepipeline).
+**Removed in 8.0.0**, with [`outcomePipeline`](#outcomepipeline): a call returns `METHOD_REMOVED`. In 7.x it returned the
+current mode.
 
 ```js
-const mode = engine.getOutcomePipeline(); // 'v2'
+const { error } = engine.getOutcomePipeline(); // METHOD_REMOVED
 ```
 
 ---
 
 ## stampScope
 
-Where the engine stamps the factory `{ version, timeStamp }` after a mutation. `'tournament'` (the default) stamps the
-tournament record whatever changed, as every version before it did. `'modified'` stamps what changed:
+Where the engine stamps the factory `{ version, timeStamp }` after a mutation. `'modified'` (the default from 8.0.0)
+stamps what changed:
 
 - each drawDefinition the call modified, on its own `factory` attribute;
 - the tournament, only when something outside its draws changed as well (an event, a participant, a venue, the
@@ -960,12 +963,15 @@ A score entry then changes one draw and leaves the tournament shell as it was: w
 tournament in parts needs in order to write one draw row for it. A state provider that does not record its notices'
 topics (the optional `cycleModifiedTopics`) stamps the tournament too, as under `'tournament'`.
 
-No argument restores `'tournament'`; any other value is refused with `INVALID_VALUES`. Process-wide, like
-`outcomePipeline`.
+`'tournament'` stamps the tournament record whatever changed, and no draw: the default before 8.0.0. Choose it to keep
+reading `tournament.factory` as the last write anywhere in the record.
+
+No argument restores the default, `'modified'`; any other value is refused with `INVALID_VALUES`. Process-wide: a run
+configuration, not request state.
 
 ```js
-engine.stampScope('modified');
-engine.stampScope(); // back to 'tournament'
+engine.stampScope('tournament'); // the 7.x behaviour
+engine.stampScope(); // back to 'modified'
 ```
 
 ---
@@ -974,8 +980,10 @@ engine.stampScope(); // back to 'tournament'
 
 Returns the current stamp scope: `'tournament'` or `'modified'`.
 
-````js
-const scope = engine.getStampScope(); // 'tournament'
+```js
+const scope = engine.getStampScope(); // 'modified'
+```
+
 ## loadedFootprint
 
 Partial-record mode, for a storage layer that loaded only part of a tournament record: it tells the engine which part
@@ -994,11 +1002,11 @@ against (bulk outcomes across linked tournaments) is refused if any of them lack
 array with `INVALID_VALUES`.
 
 ```js
-const footprint = tools.getMutationFootprint({ methods, outcomePipeline: engine.getOutcomePipeline() });
+const footprint = tools.getMutationFootprint({ methods });
 engine.setState(partialRecord); // the shell, the footprint's draws and participants
 engine.loadedFootprint(footprint);
 engine.executionQueue(methods); // refused with FOOTPRINT_NOT_LOADED if any method needs more
-````
+```
 
 The draws a method needs are checked against the record itself. The event's draws and the participants are checked
 against the mark, because the record cannot show that they are missing. Query declarations for `matchUpActions` and
@@ -1017,3 +1025,19 @@ const footprint = engine.getLoadedFootprint(); // undefined unless marked
 ```
 
 ---
+
+### Experimental operator match detail
+
+The optional `venueTimeZone` identifies the assigned venue’s unambiguous IANA zone on the committed record. An unknown or conflicting venue zone is omitted.
+
+The unpublished CMX candidate accepts an explicit `operatorAudience` of `recorder` or `director` on
+`matchUpActions`. A server verifies the caller's live grant and supplies tournament, event, draw and match IDs.
+The engine checks its loaded footprint before invoking the action computation. It resolves the four IDs within
+the named tournament, refusing an inconsistent target and caller-supplied context or policy. The canonical
+action computation runs once; its formatter consumes those same hydrated sides, score and offers.
+The guarded query returns one `operatorMatch` for singles or doubles. The result includes display names, the
+scoring format, the reviewed score, first-entry or correction intent when scoring is offered, clear permission,
+disabled statuses and the observed round of advancement when the winner occupies the target match.
+Both audiences use the same field list in this slice. TEAM and collection lines are outside its supported scope.
+Omitting the option preserves the usual factory action response. The factory adapter supplies no authorization or
+storage revision. CFS owns both.

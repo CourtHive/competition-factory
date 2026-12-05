@@ -29,7 +29,7 @@ engine.addCourt({ venueId, court });
 
 ## addCourts
 
-Convenience function to bulk add courts to a Venue. Only adds **dataAvailability** and **courtName**. See [Scheduling](/docs/concepts/venues-courts). See examples in [Creating Courts](../concepts/venues-courts.md#creating-courts).
+Convenience function to bulk add courts to a Venue. Only adds **dateAvailability** and **courtName**. See [Scheduling](/docs/concepts/venues-courts). A `dateAvailability` holds at most one window per date and one undated window; a second is refused with `INVALID_VALUES` (see [One Window Per Date](../concepts/venues-courts.md#one-window-per-date)). See examples in [Creating Courts](../concepts/venues-courts.md#creating-courts).
 
 ```js
 const dateAvailability = [
@@ -123,7 +123,7 @@ engine.deleteCourt({
 });
 ```
 
-A scheduling policy can allow the change without `force`: when `force` is not given, `allowModificationWhenMatchUpsScheduled.courts` in the applied [scheduling policy](../policies/scheduling.md) decides. An explicit `force` (`true` or `false`) always wins; with neither, the call is refused. In 7.21.0 and earlier the flag was read under the wrong key and had no effect.
+A scheduling policy can allow the change without `force`: when `force` is not given, `allowModificationWhenMatchUpsScheduled.courts` in the applied [scheduling policy](../policies/scheduling.md) decides. An explicit `force` (`true` or `false`) always wins; with neither, the call is refused.
 
 ---
 
@@ -148,7 +148,7 @@ const { success, error, committed, results } = engine.deleteCourts({
 
 If a venue has scheduled matchUps then it will not be deleted unless `{ force: true }` in which case all relevant matchUps will be unscheduled.
 
-A scheduling policy can allow the change without `force`: when `force` is not given, `allowModificationWhenMatchUpsScheduled.venues` in the applied [scheduling policy](../policies/scheduling.md) decides. An explicit `force` (`true` or `false`) always wins; with neither, the call is refused. In 7.21.0 and earlier the flag was read under the wrong key and had no effect.
+A scheduling policy can allow the change without `force`: when `force` is not given, `allowModificationWhenMatchUpsScheduled.venues` in the applied [scheduling policy](../policies/scheduling.md) decides. An explicit `force` (`true` or `false`) always wins; with neither, the call is refused.
 
 Deleting a primary venue does **not** auto-promote another venue — the caller must explicitly designate a new primary via `modifyVenue`.
 
@@ -456,13 +456,15 @@ engine.modifyCourt({
 
 ## modifyCourtAvailability
 
-Modifies the `dateAvailability` attribute of a specified court. Warns if existing scheduled matchUps would be affected. See [Scheduling](/docs/concepts/venues-courts).
+Modifies the `dateAvailability` attribute of a specified court. See [Scheduling](/docs/concepts/venues-courts).
+
+The new availability is refused with `SCHEDULE_CONFLICT_COURT_UNAVAILABLE` (and the conflicting `matchUpIds`) when it leaves a matchUp scheduled on the court, and not yet completed, outside its windows. A matchUp is inside a window when its `scheduledTime` is at or after the window's `startTime` and at or before its `endTime`. The windows for a matchUp's `scheduledDate` are checked; when the new availability has none for that date, its undated (default) windows are checked. A refused call leaves the court unchanged. When `force` is not given, `allowModificationWhenMatchUpsScheduled.courts` in the applied [scheduling policy](../policies/scheduling.md) decides whether such a change is allowed.
 
 ```js
 const result = engine.modifyCourtAvailability({
   dateAvailability,
   courtId,
-  force, // override warning that existing scheduled matchUps exist
+  force, // optional - store the availability even when scheduled matchUps fall outside it
 });
 ```
 
@@ -500,7 +502,7 @@ const modifications = {
 engine.modifyVenue({ venueId, modifications });
 ```
 
-A modification that removes a court with scheduled matchUps is refused unless `force: true` is passed or, when `force` is not given, the applied [scheduling policy](../policies/scheduling.md) sets `allowModificationWhenMatchUpsScheduled.venues`. In 7.21.0 and earlier the flag was read under the wrong key and had no effect.
+A modification that removes a court with scheduled matchUps is refused unless `force: true` is passed or, when `force` is not given, the applied [scheduling policy](../policies/scheduling.md) sets `allowModificationWhenMatchUpsScheduled.venues`.
 
 **Notes:**
 

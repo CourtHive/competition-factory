@@ -13,7 +13,7 @@ This guide covers common testing patterns, best practices, and advanced techniqu
 Create reusable tournament setups:
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 import { describe, beforeEach, it, expect } from 'vitest';
 
 describe('Tournament Scheduling', () => {
@@ -842,8 +842,10 @@ test('complete tournament lifecycle', () => {
   const { matchUps: scheduled } = tournamentEngine.allTournamentMatchUps();
   const firstRound = scheduled.filter((m) => m.roundNumber === 1);
 
+  // an empty matchUpStatusProfile completes every matchUp: the default profile includes double walkovers and
+  // double defaults, which send nobody on, so a random first round can leave no second-round matchUp ready
   firstRound.forEach((matchUp) => {
-    const { outcome } = mocksEngine.generateOutcome();
+    const { outcome } = mocksEngine.generateOutcome({ matchUpStatusProfile: {} });
     tournamentEngine.setMatchUpStatus({
       matchUpId: matchUp.matchUpId,
       drawId: matchUp.drawId,
@@ -855,7 +857,7 @@ test('complete tournament lifecycle', () => {
   const { upcomingMatchUps } = tournamentEngine.tournamentMatchUps();
   const secondRoundReady = upcomingMatchUps.filter((m) => m.roundNumber === 2 && m.sides.every((s) => s.participantId));
 
-  expect(secondRoundReady.length).toBeGreaterThan(0);
+  expect(secondRoundReady.length).toEqual(2);
 
   // 6. Export and verify
   const { tournamentRecord: final } = tournamentEngine.getTournament();
@@ -918,8 +920,9 @@ test('reproduce specific draw configuration', () => {
 Use the same seed to compare output before and after a code change:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SEEDING_DEFAULT, POLICY_SEEDING_ITF } = fixtures.policies;
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
+const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 test('new seeding algorithm preserves draw fairness', () => {
   const seed = 42;
@@ -934,7 +937,7 @@ test('new seeding algorithm preserves draw fairness', () => {
   const { tournamentRecord: newResult } = mocksEngine.generateTournamentRecord({
     nonRandom: seed,
     drawProfiles: [{ drawSize: 32, seedsCount: 8 }],
-    policyDefinitions: POLICY_SEEDING_ITF,
+    policyDefinitions: TEMPLATE_SEEDING_ITF,
   });
 
   // Same participants, different seeding placement

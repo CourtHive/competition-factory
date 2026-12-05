@@ -1,9 +1,11 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { checkHeldByeClaims } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -16,7 +18,7 @@ import type { Tournament } from '@Types/tournamentTypes';
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline('v1');
+
   setClock();
 });
 
@@ -63,11 +65,12 @@ it('keeps the occupied terminal position opposite a BYE supported by the paired 
 it('relabels the held carry if the terminal seat itself records this source', () => {
   const call = terminalRelabel();
   const { source, terminal } = seats(call.prepared);
+  const key = fixtureFeederKey(call.prepared, terminal, 'loser', 'East', 2, 2);
   terminal.sideExitProvenance = {
-    2: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
+    [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
   };
   const after = seats(compareHeldClaims(call, false));
-  expect(after.terminal.sideExitProvenance?.[2]).toEqual({
+  expect(after.terminal.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     matchUpStatus: WALKOVER,
     previousMatchUpStatus: WALKOVER,
@@ -89,12 +92,12 @@ it('awards the terminal match when the paired seat holds an opponent', () => {
   const call = terminalRelabel();
   const { terminal } = seats(call.prepared);
   const structures = call.prepared.events![0].drawDefinitions![0].structures!;
-  const opponent = structures
-    .find((s) => s.structureName === 'East')!
-    .positionAssignments!.find((s) => s.drawPosition === 6)!;
-  const target = structures
-    .find((s) => s.structureName === 'North')!
-    .positionAssignments!.find((s) => s.drawPosition === 1)!;
+  const opponent = positionAssignmentsOf(structures.find((s) => s.structureName === 'East')!)!.find(
+    (s) => s.drawPosition === 6,
+  )!;
+  const target = positionAssignmentsOf(structures.find((s) => s.structureName === 'North')!)!.find(
+    (s) => s.drawPosition === 1,
+  )!;
   expect(opponent.participantId).toBeTruthy();
   target.participantId = opponent.participantId;
   delete target.bye;
@@ -128,7 +131,7 @@ it('requires a terminal reservation, its paired feeder and the original double e
       delete at('North', 1).sides!.find((s) => s.bye)!.bye;
     },
     'the opposite position is a structural BYE instead of the paired reservation': ({ structure }) => {
-      delete structure('North').positionAssignments!.find((seat) => seat.drawPosition === 1)!.byeFromPropagation;
+      delete positionAssignmentsOf(structure('North'))!.find((seat) => seat.drawPosition === 1)!.byeFromPropagation;
     },
     'another match still records a carry from this source': ({ at }) => {
       at('West', 1).sideExitProvenance = {

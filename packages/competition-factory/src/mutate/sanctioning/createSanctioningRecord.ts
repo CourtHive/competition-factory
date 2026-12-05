@@ -1,14 +1,16 @@
+import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { DRAFT } from '@Constants/sanctioningConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
 import type { SanctioningRecord, TournamentProposal, Applicant } from '@Types/sanctioningTypes';
-import type { TierClassification } from '@Types/tournamentTypes';
+import type { Extension, TierClassification } from '@Types/tournamentTypes';
 
 type CreateSanctioningRecordArgs = {
   sanctioningId?: string;
@@ -18,7 +20,7 @@ type CreateSanctioningRecordArgs = {
   proposal: TournamentProposal;
   sanctioningTier?: TierClassification;
   sanctioningPolicy?: string;
-  extensions?: any[];
+  extensions?: Extension[];
 };
 
 export function createSanctioningRecord({
@@ -30,7 +32,7 @@ export function createSanctioningRecord({
   sanctioningTier,
   sanctioningPolicy,
   extensions,
-}: CreateSanctioningRecordArgs): { error?: any; sanctioningRecord?: SanctioningRecord; success?: boolean } {
+}: CreateSanctioningRecordArgs): { error?: ErrorType; sanctioningRecord?: SanctioningRecord; success?: boolean } {
   if (!governingBodyId) return { error: INVALID_VALUES, context: { message: 'Missing governingBodyId' } } as any;
   if (!applicant) return { error: INVALID_VALUES, context: { message: 'Missing applicant' } } as any;
   if (!proposal) return { error: INVALID_VALUES, context: { message: 'Missing proposal' } } as any;
@@ -42,6 +44,15 @@ export function createSanctioningRecord({
     return { error: INVALID_VALUES, context: { message: 'Missing proposal.proposedEndDate' } } as any;
   if (!Array.isArray(proposal.events) || proposal.events.length === 0)
     return { error: INVALID_VALUES, context: { message: 'Proposal must include at least one event' } } as any;
+
+  // each proposal becomes an event on activation, so its eventType must be an EventTypeEnum member; and a tieFormat
+  // describes a TEAM tie, so an event proposal of another type that carries one is refused
+  for (const eventProposal of proposal.events) {
+    const typeRefusal = eventTypeRefusal(eventProposal.eventType);
+    if (typeRefusal) return typeRefusal;
+    const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
+    if (tieFormatRefusal) return tieFormatRefusal as any;
+  }
 
   const now = nowIso();
 

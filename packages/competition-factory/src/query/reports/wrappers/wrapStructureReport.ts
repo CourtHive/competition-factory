@@ -14,7 +14,7 @@ export function wrapStructureReport({
   tournamentRecord: Tournament;
 }): ReportResult | { error: ErrorType | string } {
   const result = getStructureReports({ tournamentRecord });
-  if (result.error) return result;
+  if (result.error) return result as { error: ErrorType };
 
   // Build lookup maps for names
   const eventNameMap: Record<string, string> = {};
@@ -61,9 +61,10 @@ export function wrapStructureReport({
 
   const rows = (result.structureReports ?? []).map((report) => {
     // Resolve winner name from personId or teamId
-    const winnerName = participantNameMap[report.winningPersonId] || participantNameMap[report.winningTeamId] || '';
+    const winnerName =
+      participantNameMap[report.winningPersonId as string] || participantNameMap[report.winningTeamId as string] || '';
     const winningParticipantId =
-      participantIdMap[report.winningPersonId] || participantIdMap[report.winningTeamId] || '';
+      participantIdMap[report.winningPersonId as string] || participantIdMap[report.winningTeamId as string] || '';
 
     return {
       // Not a displayed column — consumers hide it — but it is what lets a table

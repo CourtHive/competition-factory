@@ -1,7 +1,7 @@
 // Read-model builder toolkit — the single source for TODS → read-model rows,
 // shared by `cast()` (full rebuild) and the CFS incremental producer (per-draw),
 // so both paths emit byte-identical rows. Exposed on the package as
-// `readModel` (`import { readModel } from 'tods-competition-factory'`).
+// `readModel` (`import { readModel } from 'competition-factory'`).
 
 export { READ_MODEL_COLUMNS, READ_MODEL_TABLES } from './readModelColumns';
 export { cast } from './cast';

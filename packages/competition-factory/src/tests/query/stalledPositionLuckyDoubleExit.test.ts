@@ -1,18 +1,13 @@
 import { playStalledChain, STALLED_CHAIN } from '@Tests/testHarness/exitPropagation/stalledChain';
 import { STALLED_POSITION } from '@Query/drawDefinition/getStructureInconsistencies';
-import { getOutcomePipeline, setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 import { ADAPTIVE, LUCKY_DRAW, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 /**
  * A SEAT LEFT OPEN BEHIND A LUCKY DRAW'S DOUBLE EXIT IS NOT A STALL.
@@ -26,18 +21,13 @@ import {
  * any other draw type reports every one of those seats, and a lucky draw's open seat that no double exit left is
  * reported.
  *
- * Every case runs under each outcome pipeline: the draw is played by `setMatchUpStatus`, and what the detector reads
- * is what that pipeline left.
+ * Each case plays the draw with `setMatchUpStatus`; the detector reads
+ * the resulting positions.
  */
 
 const DRAW_ID = 'lucky-double-exit';
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
-const DOUBLE_EXITS = [DOUBLE_WALKOVER, DOUBLE_DEFAULT];
 
-const ambient = getOutcomePipeline();
-afterEach(() => {
-  setOutcomePipeline(ambient);
-});
+const DOUBLE_EXITS = [DOUBLE_WALKOVER, DOUBLE_DEFAULT];
 
 const key = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNumber}|${matchUp.roundPosition}`;
 const byKey = (a: string, b: string) => a.localeCompare(b);
@@ -141,10 +131,9 @@ const ADAPTIVE_16_WAITING = [
   'West|3|1',
 ].sort(byKey);
 
-describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
+describe('stalled positions', () => {
   describe.each(DOUBLE_EXITS)('a first-round %s', (matchUpStatus) => {
     it('LUCKY_DRAW 16: whoever waits behind it, up to the final, is not reported', () => {
-      setOutcomePipeline(mode);
       play({ drawType: LUCKY_DRAW, drawSize: 16, origin: 'Main|1|1', matchUpStatus });
 
       expect(waitingAt()).toEqual(LUCKY_16_WAITING);
@@ -153,7 +142,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     });
 
     it('LUCKY_DRAW 12: the double exit feeds a round of odd size, and whoever waits there is not reported', () => {
-      setOutcomePipeline(mode);
       play({ drawType: LUCKY_DRAW, drawSize: 12, origin: 'Main|1|1', matchUpStatus });
 
       // the round of three is never complete, so nobody is chosen to go on from it and round 3 holds nobody
@@ -163,7 +151,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     });
 
     it('ADAPTIVE 16: the winner seat and the loser seat it leaves open, in every structure, are not reported', () => {
-      setOutcomePipeline(mode);
       play({ drawType: ADAPTIVE, drawSize: 16, origin: 'East|1|1', matchUpStatus });
 
       expect(waitingAt()).toEqual(ADAPTIVE_16_WAITING);
@@ -176,7 +163,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     // CONTROL: the exemption is the draw type's. The record the lucky draw left, read as any other draw type, reports
     // every seat the lucky draw is excused
     it('CONTROL: the same record read as a SINGLE_ELIMINATION draw reports every one of those seats', () => {
-      setOutcomePipeline(mode);
       play({ drawType: LUCKY_DRAW, drawSize: 16, origin: 'Main|1|1', matchUpStatus });
       expect(stalledAt()).toEqual([]);
 
@@ -186,7 +172,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     });
 
     it('CONTROL: the same record read as a draw that is not ADAPTIVE reports every one of those seats', () => {
-      setOutcomePipeline(mode);
       play({ drawType: ADAPTIVE, drawSize: 16, origin: 'East|1|1', matchUpStatus });
       expect(stalledAt()).toEqual([]);
 
@@ -197,7 +182,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     // CONTROL: the open seats are excused by the double exit, not by the draw being lucky. With the double exit
     // rewritten as a result whose winner was never sent on, the same seats are open and no double exit left them so
     it('CONTROL: a lucky draw whose open seats no double exit left reports them', () => {
-      setOutcomePipeline(mode);
       play({ drawType: LUCKY_DRAW, drawSize: 16, origin: 'Main|1|1', matchUpStatus });
       const { matchUpId } = at('Main|1|1');
 
@@ -213,7 +197,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
     // CONTROL: a matchUp holding a winner ends the walk. `Main|2|1` given a winner who was never sent on: the seat open
     // in `Main|3|1` is owed by that result, not by the double exit, and it and what it feeds are reported
     it('CONTROL: past a matchUp that holds a winner, an open seat in a lucky draw is reported', () => {
-      setOutcomePipeline(mode);
       play({ drawType: LUCKY_DRAW, drawSize: 16, origin: 'Main|1|1', matchUpStatus });
       const waiting = at('Main|2|1');
 
@@ -228,7 +211,6 @@ describe.each(MODES)('OUTCOME_PIPELINE=%s', (mode) => {
 
   // CONTROL: a draw that is not lucky, with a seat left open behind a double exit, is reported as ever
   it('CONTROL: a SINGLE_ELIMINATION draw reports the seats left open behind a double exit', () => {
-    setOutcomePipeline(mode);
     playStalledChain(DRAW_ID);
     expect(stalledAt()).toEqual(STALLED_CHAIN);
 

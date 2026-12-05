@@ -1,6 +1,7 @@
 import { carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { assignDrawPositionBye, assignFedDrawPositionBye } from './assignDrawPositionBye';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -96,7 +97,7 @@ import { BYE } from '@Constants/matchUpStatusConstants';
  * `removeDoubleExit`, `positionClear` and `withdrawByeSeats`); nothing records who placed it (the `byeClaims` ledger
  * is retired). The measurement above holds for correcting the ORIGINATING exit; a BYE a dissolved convergence
  * no longer owes is withdrawn by `withdrawByeSeats`, not here, and only while nothing else beside it still sends nobody
- * (census S7, 20964176: `aByeClaimSurvivesTheExitWithdrawnBesideIt.test.ts`).
+ * (seed 20964176: `aByeClaimSurvivesTheExitWithdrawnBesideIt.test.ts`).
  */
 export function propagateUnfillableLoserBye({
   tournamentRecord,
@@ -147,22 +148,25 @@ export function propagateUnfillableLoserBye({
     const pending = !!pendingExit && !matchUp?.winningSide;
     if (!pending && (!matchUp?.winningSide || !isExit(matchUp.matchUpStatus))) return undefined;
 
-    const provenance = getSideExitProvenance({ matchUp }) ?? {};
-    const exitingSides = ([1, 2] as const).filter((sideNumber) => carriedExitStatus(provenance[sideNumber]));
-
-    /**
-     * EXACTLY ONE side may carry an exit. Two is a convergence — nobody wins it and
-     * `progressExitStatus` RULE 4 owns that state — and zero means a referee recorded this exit
-     * directly, where the loser is a real person who did not appear and the loser link should carry
-     * them.
-     */
-    if (exitingSides.length !== 1) return undefined;
-    // and the exited side must be the side that LOST, or this matchUp's loser is a real participant
-    if (!pending && matchUp?.winningSide === exitingSides[0]) return undefined;
+    const stored = getSideExitProvenance({ matchUp });
+    // A played exit has no receipt. A convergence has more than one. Neither can owe this BYE.
+    if (!stored || Object.values(stored).filter((entry) => !!carriedExitStatus(entry)).length !== 1) return undefined;
   }
 
   const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
   const inContextMatchUp = inContextDrawMatchUps.find((candidate) => candidate.matchUpId === matchUpId);
+  if (matchUp?.matchUpStatus !== BYE) {
+    const side = ([1, 2] as const).find((side) => carriedExitStatus(inContextMatchUp?.sideExitProvenance?.[side]));
+    if (!side || matchUp?.winningSide === side) return undefined;
+    // AN EXIT RECORDED HERE BEFORE THE OPPONENT ARRIVED is stamped like a carried one, but its side holds the
+    // participant who exited. Elsewhere the forward settle replaces this BYE with them when the link accepts them, and
+    // the BYE stands when it does not (a first-match-loser link). A lucky-based draw's BYE limit refuses the BYE
+    // outright, and the seat is never the BYE's: outside a pre-feed round the settle sends the exiter there, and in a
+    // pre-feed round (odd matchUp count) nobody moves until the director's `luckyDrawAdvancement` sends the round's
+    // losers, the exiter among them (found by randomized testing).
+    const exiter = inContextMatchUp?.sides?.find((candidate) => candidate.sideNumber === side)?.participantId;
+    if (exiter && isLuckyBasedDraw(drawDefinition.drawType)) return undefined;
+  }
   const targetData = positionTargets({ inContextDrawMatchUps, drawDefinition, matchUpId });
   if (targetData.error) return decorateResult({ result: targetData, stack: 'propagateUnfillableLoserBye' });
   const {

@@ -2,7 +2,7 @@ import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 
 // constants and types
 import { CONTAINER, LOSER, POSITION, WINNER } from '@Constants/drawDefinitionConstants';
-import type { Structure } from '@Types/tournamentTypes';
+import type { DrawLink, Structure } from '@Types/tournamentTypes';
 
 /**
  * HOW A LINK TRAVERSES: BY FINISHING POSITION OR BY ROUND. Every reader of `drawDefinition.links` that needs to know
@@ -73,4 +73,9 @@ export function traversesByRound(link: unknown, drawDefinition?: LinkStructures)
 /** a WINNER link that carries the winners of a round: what readers of match-by-match advancement follow */
 export function isRoundWinnerLink(link: unknown, drawDefinition?: LinkStructures): boolean {
   return isLinkEntry(link) && link.linkType === WINNER && traversesByRound(link, drawDefinition);
+}
+
+/** The places named by a completed position feed, including historical WINNER links. */
+export function finishingPositionsOf(source?: DrawLink['source']): number[] | undefined {
+  return source && 'finishingPositions' in source ? source.finishingPositions : undefined;
 }

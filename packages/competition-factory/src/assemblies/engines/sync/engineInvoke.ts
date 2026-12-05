@@ -1,15 +1,16 @@
 import { cannotPartlyCommit, captureRollback } from '@Assemblies/engines/parts/rollbackSnapshot';
 import { executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
-import { restoreOperation } from '@Assemblies/engines/parts/operationState';
-import { rolledBackResult } from '@Assemblies/engines/parts/rolledBack';
+import { deleteNotices, getInvokeObserver, getMethods } from '@Global/state/globalState';
 import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
-import { ownMethod } from '@Tools/ownMethod';
-import { deleteNotices, getFactoryBackend, getInvokeObserver, getMethods } from '@Global/state/globalState';
 import { getMutationStatus } from '@Assemblies/engines/parts/getMutationStatus';
 import { logMethodNotFound } from '@Assemblies/engines/parts/logMethodNotFound';
+import { restoreOperation } from '@Assemblies/engines/parts/operationState';
 import { isPartialCommit } from '@Assemblies/engines/parts/partialCommit';
+import { rolledBackResult } from '@Assemblies/engines/parts/rolledBack';
 import { seedCall } from '@Assemblies/engines/parts/seedRandomParam';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
+import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
+import { getFactoryBackend } from '@Global/state/factoryBackend';
 import { isFunction, isObject, isString } from '@Tools/objects';
 import { withCallRandomSource } from '@Tools/prng';
 import { withCapturedClock } from '@Tools/clock';
@@ -52,7 +53,8 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
   const unthreadedSource = seedCall(params);
 
   // a destructured passedMethod also reads inherited names (args.constructor is Object), so only an own one counts
-  const method = ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownMethod(getMethods(), methodName);
+  const method =
+    ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownRegisteredMethod(getMethods(), methodName);
   if (!method) return logMethodNotFound({ methodName, params });
 
   // one instant for the whole call, captured before anything is written; see tools/clock.ts
@@ -66,8 +68,8 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
 
     let result: ReturnType<typeof executeFunction>;
     try {
-      // the method itself, or a second implementation of it when a test harness set one (globalState
-      // setFactoryBackend); either way this shell stamps, notifies and rolls back around it
+      // the method itself, or a second implementation of it when a test harness set one (the internal
+      // factoryBackend.ts hook); either way this shell stamps, notifies and rolls back around it
       const runLocal = () => executeFunction(engine, method, params, methodName, 'sync');
       const backend = getFactoryBackend();
       result = withCallRandomSource(unthreadedSource, () =>

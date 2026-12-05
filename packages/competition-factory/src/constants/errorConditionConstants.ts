@@ -162,6 +162,10 @@ export const DRAW_POSITION_ACTIVE = {
   message: 'drawPosition is active',
   code: 'ERR_ACTIVE_DRAW_POSITION' as const,
 } satisfies ErrorType;
+export const CONTRADICTORY_POSITION_ACTION = {
+  message: 'The position action would leave the draw contradicting its results',
+  code: 'ERR_CONTRADICTORY_POSITION_ACTION' as const,
+} satisfies ErrorType;
 export const DRAW_POSITION_OCCUPIED = {
   message: 'drawPosition is occupied',
   code: 'ERR_OCCUPIED_DRAW_POSITION' as const,
@@ -707,16 +711,6 @@ export const INVALID_ATTRIBUTION = {
   code: 'ERR_INVALID_ATTRIBUTION' as const,
 } satisfies ErrorType;
 
-/**
- * The write would lose information that the LEGACY representation cannot carry. Raised when an
- * attestation carrying `attributedTo` is written under `schemaWriteMode: 'legacy'` — a timeItem has one
- * `itemValue` and no room for an attester, so the alternative is to discard it silently.
- */
-export const UNSUPPORTED_IN_LEGACY_MODE = {
-  message: 'Not supported in LEGACY schemaWriteMode',
-  code: 'ERR_UNSUPPORTED_IN_LEGACY_MODE' as const,
-} satisfies ErrorType;
-
 export const MISSING_PERSON_DETAILS = {
   message: 'Missing person details',
   code: 'ERR_MISSING_PERSON_DETAILS' as const,
@@ -1017,6 +1011,19 @@ export const METHOD_NOT_FOUND = {
   code: 'ERR_NOT_FOUND_METHOD' as const,
 } satisfies ErrorType;
 
+// A governor method the engine does not carry: its governor was not imported into this bundle. The result names the
+// method (methodName) and the governors that provide it (governors); importing any one of them loads it.
+export const METHOD_NOT_LOADED = {
+  message: 'Method not loaded on this engine; import a governor that provides it',
+  code: 'ERR_METHOD_NOT_LOADED' as const,
+} satisfies ErrorType;
+
+// a method or option removed in 8.0.0: the context names it, and the guide says what replaces it
+export const METHOD_REMOVED = {
+  message: 'Method removed in 8.0.0; see https://courthive.github.io/competition-factory/docs/migration-8.0.0',
+  code: 'ERR_METHOD_REMOVED' as const,
+} satisfies ErrorType;
+
 // An operation asked for rollback and its snapshot of the state is not one it could restore. Refused
 // BEFORE anything runs: a rollback found impossible after the writes would leave them in place.
 export const ROLLBACK_UNAVAILABLE = {
@@ -1116,6 +1123,7 @@ export const errorConditionConstants = {
   EXISTING_MATCHUPS,
   DRAW_DEFINITION_NOT_FOUND,
   DRAW_ID_EXISTS,
+  CONTRADICTORY_POSITION_ACTION,
   DRAW_POSITION_ACTIVE,
   DRAW_POSITION_ASSIGNED,
   DRAW_POSITION_NOT_CLEARED,
@@ -1196,6 +1204,8 @@ export const errorConditionConstants = {
   MATCHUP_HAS_SCHEDULING,
   MATCHUP_NOT_FOUND,
   METHOD_NOT_FOUND,
+  METHOD_NOT_LOADED,
+  METHOD_REMOVED,
   ROLLBACK_UNAVAILABLE,
   UNREGISTERED_PREVIEW_METHOD,
   MUTATION_LOCKED,
@@ -1276,7 +1286,6 @@ export const errorConditionConstants = {
   PARTICIPANT_NOT_CHECKED_IN,
   INVALID_ATTESTATION_SUBJECT,
   INVALID_ATTRIBUTION,
-  UNSUPPORTED_IN_LEGACY_MODE,
   PARTICIPANT_NOT_FOUND,
   PARTICIPANT_PAIR_EXISTS,
   PENALTY_NOT_FOUND,

@@ -1,4 +1,5 @@
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
+import { defined } from '@Tests/helpers/defined';
 import { modifySeedAssignment } from '@Mutate/drawDefinitions/entryGovernor/modifySeedAssignment';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getNextSeedBlock, getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
@@ -8,6 +9,7 @@ import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear'
 import { attachPolicies } from '@Mutate/extensions/policies/attachPolicies';
 import { findStructure, getDrawStructures } from '@Acquire/findStructure';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { numericSort } from '@Tools/sorting';
 import { mocksEngine } from '../../../..';
@@ -15,20 +17,20 @@ import { expect, it } from 'vitest';
 
 import { INVALID_VALUES, MISSING_STRUCTURE_ID, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { DIRECT_ACCEPTANCE, WILDCARD } from '@Constants/entryStatusConstants';
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
-import SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { EntryStatusUnion } from '@Types/tournamentTypes';
 import { policyComposer } from '@Global/policyComposer';
 import { ERROR } from '@Constants/resultConstants';
 
+const SEEDING_ITF = TEMPLATE_SEEDING_ITF;
+
 // `POLICY_SEEDING_NATIONAL` used to supply this. It was ITF seeding with one key omitted, and the
 // composer says so in a way a fixture never could: leaving `validSeedPositions` unset is what keeps
 // manual seed placement inside a valid seed block.
 const SEEDING_POSITIONS_ENFORCED = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .unset('validSeedPositions')
   .set('policyName', 'ITF SEEDING, POSITIONS ENFORCED')
   .build();
@@ -56,7 +58,7 @@ it('can define seedAssignments', () => {
 
   // generates error if seedsCount is greater than drawSize
   let result = initializeStructureSeedAssignments({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
     seedsCount,
   });
@@ -64,7 +66,7 @@ it('can define seedAssignments', () => {
 
   seedsCount = 4;
   result = initializeStructureSeedAssignments({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
     seedsCount,
   });
@@ -227,7 +229,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   });
   const { structureId } = stageStructures[0];
   let result = initializeStructureSeedAssignments({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
     seedsCount,
   });
@@ -235,7 +237,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
 
   const entryStatuses: EntryStatusUnion[] = [DIRECT_ACCEPTANCE, WILDCARD];
   const participants = getStageEntries({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     entryStatuses,
     stage,
   });
@@ -254,7 +256,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
 
   // attempt to assign a valid seedNumber to a participantId
   result = assignSeed({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
     seedNumber,
     participantId,
@@ -264,7 +266,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   // attempt to assign an invalid position to a seeded participant
   result = assignDrawPosition({
     drawPosition: 2,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     participantId,
     structureId,
   });
@@ -272,7 +274,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
 
   // attempt to assign a valid position to a seeded participant
   result = assignDrawPosition({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     participantId,
     drawPosition,
     structureId,
@@ -283,7 +285,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignDrawPosition({
     participantId: participantId2,
     drawPosition: 2,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -292,7 +294,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignSeed({
     participantId: participantId2,
     seedNumber: 2,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result).toHaveProperty(ERROR);
@@ -301,7 +303,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignDrawPosition({
     participantId: participantId2,
     drawPosition: 64,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   // expect ERROR as this participantId is already assigned to another position
@@ -310,7 +312,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   // clear draw position by specifying the participantId to derive the drawPosition
   result = clearDrawPosition({
     participantId: participantId2,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -318,7 +320,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   // nominate participant as 2nd seed
   result = assignSeed({
     participantId: participantId2,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     seedNumber: 2,
     structureId,
   });
@@ -327,7 +329,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignDrawPosition({
     participantId: participantId2,
     drawPosition: 64,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -343,7 +345,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignSeed({
     participantId: participantId3,
     seedNumber: 4,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -352,21 +354,21 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   // @ts-expect-error missing structureId
   result = modifySeedAssignment({
     participantId: participantId3,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
   });
   expect(result.error).toEqual(MISSING_STRUCTURE_ID);
 
   result = modifySeedAssignment({
     participantId: participantId3,
     structureId: 'bogusId',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
   });
   expect(result.error).toEqual(STRUCTURE_NOT_FOUND);
 
   result = modifySeedAssignment({
     participantId: participantId3,
     seedValue: 'xxx',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.error).toEqual(INVALID_VALUES);
@@ -374,7 +376,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = modifySeedAssignment({
     participantId: participantId3,
     seedValue: '5-8',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -388,7 +390,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = modifySeedAssignment({
     participantId: participantId3,
     seedValue: '0',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -396,14 +398,14 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = modifySeedAssignment({
     participantId: participantId3,
     seedValue: undefined,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
 
   result = modifySeedAssignment({
     participantId: participantId3,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     seedValue: '',
     structureId,
   });
@@ -413,7 +415,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   expect(drawPosition).toEqual(48);
   result = assignDrawPosition({
     participantId: participantId3,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     drawPosition,
     structureId,
   });
@@ -439,7 +441,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
     participantId: 'additional participant',
     validation: false,
     seedValue: 'yyy',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -448,7 +450,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = modifySeedAssignment({
     participantId: 'additional participant',
     seedValue: '99',
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   });
   expect(result.error).toEqual(INVALID_VALUES);
@@ -466,7 +468,7 @@ function checkSeedBlocks({ drawSize, policy, expectedBlocks }) {
   const { drawDefinition } = mocksEngine.generateEventWithDraw({
     drawProfile: { automated: false, drawSize },
   });
-  const structureId = drawDefinition.structures[0].structureId;
+  const structureId = defined(defined(drawDefinition, 'drawDefinition').structures, 'structures')[0].structureId;
 
   const seedsCount = Math.max(...[].concat(...expectedBlocks.map((b) => b.seedNumbers)));
 
@@ -477,7 +479,7 @@ function checkSeedBlocks({ drawSize, policy, expectedBlocks }) {
   });
   expect(result.success).toEqual(true);
   initializeStructureSeedAssignments({
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
     seedsCount,
   });

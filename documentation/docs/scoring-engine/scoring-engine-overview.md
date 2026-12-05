@@ -29,7 +29,7 @@ The **ScoringEngine** is a stateful engine for point-by-point match scoring: a p
 ## Basic Usage
 
 ```js
-import { scoreGovernor } from 'tods-competition-factory';
+import { scoreGovernor } from 'competition-factory';
 const { ScoringEngine } = scoreGovernor;
 
 // Create engine with standard tennis format
@@ -106,4 +106,4 @@ If you provide a `competitionFormat`, the engine extracts `matchUpFormat`, `poin
 - **[matchUpFormat Codes](/docs/codes/matchup-format)** — Format string reference
 - **[Score Governor](/docs/governors/score-governor)** — Direct scoring functions
 
-Direct governor calls have their own ownership contracts: `scoreGovernor.addPoint` mutates the supplied matchUp. Use the engine facade when you need managed state and undo/redo.
+Direct calls have their own ownership contracts: `tools.scoring.addPoint` returns a new matchUp and leaves the supplied one unchanged (8.0.0; in 7.x it mutated the supplied matchUp). Use the engine facade when you need managed state and undo/redo.

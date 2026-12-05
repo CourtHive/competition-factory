@@ -68,7 +68,7 @@ export const TOURNAMENT_FLAT_PROMOTIONS: ExtensionPromotion[] = [
     name: LINKED_TOURNAMENTS,
     attribute: 'linkedTournamentIds',
     // historical shape `{tournamentIds: string[]}` flattens to a plain `string[]`
-    translate: (legacy) => legacy?.tournamentIds ?? legacy,
+    translate: (legacy) => (legacy as { tournamentIds?: string[] } | undefined)?.tournamentIds ?? legacy,
   },
 ];
 
@@ -123,6 +123,7 @@ export type LegacyShapeCounts = {
   matchUpScheduleTimeItems: number;
   matchUpCheckIns: number;
   drawPositions: number;
+  drawShapeFields: number;
   goesTo: number;
   participantPresence: number;
   penaltyLabels: number;
@@ -142,6 +143,7 @@ export function emptyLegacyShapeCounts(): LegacyShapeCounts {
     matchUpScheduleTimeItems: 0,
     matchUpCheckIns: 0,
     drawPositions: 0,
+    drawShapeFields: 0,
     goesTo: 0,
     participantPresence: 0,
     penaltyLabels: 0,

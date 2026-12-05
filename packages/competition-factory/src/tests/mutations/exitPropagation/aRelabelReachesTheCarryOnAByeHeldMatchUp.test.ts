@@ -19,6 +19,9 @@ import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
  * on `Play Off|1|1` kept WALKOVER. Correcting `Main|1|3` to a played result took the BYE away, and `Play Off|1|1` was
  * decided by the stale label, where entering the default directly, or replaying the standing results in any order,
  * reaches DEFAULTED. The relabel now rewrites the carry's label on every BYE-held matchUp of the loser's structure.
+ *
+ * Once the BYE goes, the seat it held awaits `Main|2|2`'s loser, so the carried exit is PENDING there (no winningSide)
+ * until that loser arrives and the exit is decided for them.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -44,6 +47,8 @@ const BEFORE_RELABEL = [
 const RELABEL = at('Main|2|1', { matchUpStatus: DEFAULTED, winningSide: 1 });
 const BYE_GOES = at('Main|1|3', { winningSide: 1 });
 const SCHEDULE = [...BEFORE_RELABEL, RELABEL, BYE_GOES];
+// the participant `Play Off|1|1` awaits once the BYE goes: `Main|2|2`'s loser
+const ARRIVAL = at('Main|2|2', { winningSide: 1 });
 const CENSUS_SCHEDULE = [
   at('Main|1|3', { matchUpStatus: DOUBLE_DEFAULT }),
   at('Main|1|2', { winningSide: 1 }),
@@ -113,11 +118,21 @@ it('the relabel rewrites the carry recorded beside the BYE', () => {
   });
 });
 
-it('once the BYE goes, the relabelled exit decides the matchUp as the exit entered directly does', () => {
+it('once the BYE goes, the relabelled exit is pending as the exit entered directly is, and the arrival decides both', () => {
+  // PENDING: the seat the BYE held now awaits `Main|2|2`'s loser, so the carried DEFAULTED has no winningSide
   const relabelled = playOff(SCHEDULE, 'relabel-bye-held-relabelled');
   const direct = playOff([BEFORE_RELABEL[0], BEFORE_RELABEL[1], RELABEL, BYE_GOES], 'relabel-bye-held-direct');
-  expect(relabelled).toEqual({ matchUpStatus: DEFAULTED, winningSide: 2, carry: [DEFAULTED, DEFAULTED] });
+  expect(relabelled).toEqual({ matchUpStatus: DEFAULTED, winningSide: null, carry: [DEFAULTED, DEFAULTED] });
   expect(relabelled).toEqual(direct);
+
+  // the awaited participant arrives, and the relabelled exit decides the matchUp for them, as the direct one does
+  const relabelledArrived = playOff([...SCHEDULE, ARRIVAL], 'relabel-bye-held-relabelled-arrived');
+  const directArrived = playOff(
+    [BEFORE_RELABEL[0], BEFORE_RELABEL[1], RELABEL, BYE_GOES, ARRIVAL],
+    'relabel-bye-held-direct-arrived',
+  );
+  expect(relabelledArrived).toEqual({ matchUpStatus: DEFAULTED, winningSide: 2, carry: [DEFAULTED, DEFAULTED] });
+  expect(relabelledArrived).toEqual(directArrived);
 });
 
 it('the shrunk schedule and its probes leave the draw they found', () => {

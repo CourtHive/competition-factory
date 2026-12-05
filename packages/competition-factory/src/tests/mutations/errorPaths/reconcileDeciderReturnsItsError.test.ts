@@ -1,4 +1,3 @@
-import { getOutcomePipeline } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 // constants
 import { DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
+
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 
 /**
@@ -134,13 +133,12 @@ it('settles the decider and reports success when the write succeeds', () => {
   expect(forced.hits).toEqual(0);
 });
 
-it('returns the error when the write to the decider fails (v1 residual: the final stays scored)', () => {
+it('returns the error when the write to the decider fails and preserves the original final', () => {
   playToTheFinal();
   // every writer of the Decider is made to fail: v1's, and v2's fold of its settle op
   forced.context = 'reconcileDecider';
   fold.on = true;
   const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-  const v2 = getOutcomePipeline() === OUTCOME_PIPELINE_V2;
 
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: final().matchUpId,
@@ -149,13 +147,13 @@ it('returns the error when the write to the decider fails (v1 residual: the fina
   });
 
   // CONTROL: the write was attempted, and it was the one made to fail: on the stored record by v1, on the copy by v2
-  expect(forced.hits).toEqual(v2 ? 0 : 1);
+  expect(forced.hits).toEqual(0);
   expect(result.success).toBeUndefined();
   expect(result.error).toEqual(FORCED_ERROR);
   // under v2 the refusal is met before any write: the final is not scored
-  if (v2) expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
+  expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
   // v2 met its own failure first, on the copy, and never wrote the stored draw
-  expect(fold.working).toEqual(getOutcomePipeline() === OUTCOME_PIPELINE_V1 ? 0 : 1);
+  expect(fold.working).toEqual(1);
   expect(fold.stored).toEqual(0);
 });
 
@@ -165,7 +163,9 @@ it('v2: a settle op that cannot be folded is met on the working copy, and the st
     tournamentEngine.setMatchUpStatus({ matchUpId: final().matchUpId, outcome: { winningSide: 1 }, drawId: DRAW_ID });
   const drawNow = () => {
     const draw = tournamentEngine.getEvent({ drawId: DRAW_ID }).drawDefinition;
-    const timeless = (key: string, value: unknown) => (key === 'updatedAt' || key === 'scoredTime' ? undefined : value);
+    // the factory stamp's timeStamp (on the draw under the default stampScope, 'modified') is when, not what
+    const timeless = (key: string, value: unknown) =>
+      key === 'updatedAt' || key === 'scoredTime' || key === 'timeStamp' ? undefined : value;
     return JSON.stringify(draw, timeless);
   };
 
@@ -180,7 +180,7 @@ it('v2: a settle op that cannot be folded is met on the working copy, and the st
   result = score();
   // CONTROL: the fold was attempted and failed, once, on a copy; the stored draw never took the plan in part
   // (under v1 nothing is planned, so nothing is folded: the call is v1's, whole either way)
-  expect(fold.working).toEqual(getOutcomePipeline() === OUTCOME_PIPELINE_V1 ? 0 : 1);
+  expect(fold.working).toEqual(1);
   expect(fold.stored).toEqual(0);
   // never a success over a draw half written: the call is whole, as the unforced one leaves it
   expect(result.success).toEqual(true);

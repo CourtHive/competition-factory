@@ -6,7 +6,7 @@ import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
 
 /**
- * The call's own result on its matchUp (S1, S7): the score as v1 stores it, the auto-calc stamp a dual's call writes,
+ * The call's own result on its matchUp: the score as v1 stores it, the auto-calc stamp a dual's call writes,
  * and the result op with the notes v1 adds inside `modifyMatchUpScore`.
  */
 
@@ -20,7 +20,7 @@ export function writtenScore(request: OutcomeRequest, write: MatchUpWrite): Scor
 
 /** the call's own result on its matchUp, and the matchUp's stamp */
 /**
- * S7: a dual's own call that disables auto-calc writes `disableAutoCalc` on the dual, one that enables it removes it
+ * a dual's own call that disables auto-calc writes `disableAutoCalc` on the dual, one that enables it removes it
  * (`handleTeamAutoCalc`, through `setFirstClassOrExtension`); enabling also projects the dual's winner and score from its
  * lines, which the route and the write read (`dualProjection`)
  */
@@ -46,14 +46,14 @@ export function resultOps(
       matchUpId,
       ...(write.resetsScore ? { resetsScore: true as const } : {}),
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),
-      ...(write.clearsStatusReasons ? { clearsStatusReasons: true as const } : {}),
       ...(ensuredSides ? { ensuredSides } : {}),
       ...(disableAutoCalc === undefined ? {} : { disableAutoCalc }),
       matchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
       ...(score ? { score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),
       ...(write.winningSide ? { winningSide: write.winningSide as 1 | 2 } : {}),
-      ...(write.matchUpStatusCodes ? { matchUpStatusCodes: write.matchUpStatusCodes } : {}),
+      // the call's own reasons land on its own matchUp, from the status and winner the op writes
+      ...(request.statusReasons && matchUpId === request.matchUpId ? { statusReasons: request.statusReasons } : {}),
       // the call's notes land on its own matchUp (a deciding line's dual, planned through here too, takes none)
       ...(typeof request.carries?.notes === 'string' && matchUpId === request.matchUpId
         ? { notes: request.carries.notes }

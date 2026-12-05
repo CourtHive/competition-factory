@@ -1,4 +1,5 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -12,9 +13,10 @@ import { MISSING_DRAW_POSITION, MISSING_STRUCTURE_ID } from '@Constants/errorCon
 import { FORMAT_SHORT_SETS, FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
 import { TALLY } from '@Constants/extensionConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 it('can recalculate participantResults when outcomes are removed', () => {
   const drawProfiles = [
@@ -50,9 +52,9 @@ it('can recalculate participantResults when outcomes are removed', () => {
   const matchUpsMap = adm.matchUpsMap;
   expect([matchUps.length, matchUpsMap.drawMatchUps.length]).toEqual([6, 6]);
   let { participantResults } = tallyParticipantResults({ matchUps });
-  expect(Object.keys(participantResults).length).toEqual(2);
+  expect(Object.keys(participantResults ?? {}).length).toEqual(2);
 
-  Object.values(participantResults).forEach((pr: any) => {
+  Object.values(participantResults ?? {}).forEach((pr: any) => {
     expect(pr.groupOrder).toBeUndefined();
     expect(pr.provisionalOrder).not.toBeUndefined();
   });
@@ -80,7 +82,7 @@ it('can recalculate participantResults when outcomes are removed', () => {
     matchUps,
   }));
 
-  expect(Object.keys(participantResults).length).toEqual(0);
+  expect(Object.keys(participantResults ?? {}).length).toEqual(0);
   ({ drawDefinition } = tournamentEngine.getEvent({ drawId }));
   mainStructure = drawDefinition.structures[0];
   ({ positionAssignments } = tournamentEngine.getPositionAssignments({
@@ -151,7 +153,7 @@ it('calculate participantResult values are present for all drawPositions', () =>
       matchUpFormat,
     });
 
-    Object.values(participantResults).forEach((result: any) => {
+    Object.values(participantResults ?? {}).forEach((result: any) => {
       expect(isNaN(result.gamesWon)).toEqual(false);
       expect(isNaN(result.matchUpsWon)).toEqual(false);
       expect(isNaN(result.matchUpsLost)).toEqual(false);
@@ -849,7 +851,7 @@ it('recognize when TEAM participants are tied with position order', () => {
       eventType: TEAM,
       participantsCount: 5,
       drawType: ROUND_ROBIN,
-      tieFormatName: DOMINANT_DUO,
+      tieFormat: resolveTieFormat(DOMINANT_DUO),
       structureOptions: { groupSize: 5 },
       outcomes: [
         {

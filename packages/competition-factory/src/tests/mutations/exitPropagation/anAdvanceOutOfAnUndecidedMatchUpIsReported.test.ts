@@ -1,10 +1,11 @@
 import { ADVANCED_FROM_UNDECIDED } from '@Query/drawDefinition/getStructureInconsistencies';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -26,8 +27,6 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const occupant = (m: any, sideNumber: number) =>
   m.sides.find((side: any) => side.sideNumber === sideNumber)?.participantId;
 const inconsistencies = () => (tournamentEngine.getDrawInconsistencies({ drawId }) as any).inconsistencies ?? [];
-
-afterEach(() => setOutcomePipeline());
 
 function score(k: string, outcome: any) {
   const result: any = tournamentEngine.setMatchUpStatus({

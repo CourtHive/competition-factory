@@ -1,15 +1,12 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 // constants
 import { SINGLE_ELIMINATION, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { UNDECIDED_LEVEL_RESULT } from '@Constants/errorConditionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
-
-afterEach(() => setOutcomePipeline());
 
 function setup() {
   const {
@@ -67,26 +64,23 @@ it.each(['SET1-S:P31', 'SET1-S:P32DP', 'SET1-S:P32WB2'])(
   },
 );
 
-it.each(['v1', 'v2', 'differential'] as const)(
-  'backstops winnerless completion of a stored elimination format (%s)',
-  (pipeline) => {
-    const context = setup();
-    const record = tournamentEngine.getTournament().tournamentRecord;
-    record.events[0].drawDefinitions[0].structures[0].matchUps[0].matchUpFormat = 'SET1-S:P32';
-    tournamentEngine.setState(record);
-    setOutcomePipeline(pipeline);
-    const before = tournamentEngine.getTournament().tournamentRecord;
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId: context.drawId,
-        matchUpId: context.matchUpId,
-        disableScoreValidation: true,
-        outcome: { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
-      }).error,
-    ).toEqual(UNDECIDED_LEVEL_RESULT);
-    expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
-  },
-);
+it('backstops winnerless completion of a stored elimination format', () => {
+  const context = setup();
+  const record = tournamentEngine.getTournament().tournamentRecord;
+  record.events[0].drawDefinitions[0].structures[0].matchUps[0].matchUpFormat = 'SET1-S:P32';
+  tournamentEngine.setState(record);
+
+  const before = tournamentEngine.getTournament().tournamentRecord;
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      drawId: context.drawId,
+      matchUpId: context.matchUpId,
+      disableScoreValidation: true,
+      outcome: { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
+    }).error,
+  ).toEqual(UNDECIDED_LEVEL_RESULT);
+  expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
+});
 
 it('a social structure may have its own tied format without changing the elimination draw default', () => {
   const { drawId } = setup();
@@ -101,12 +95,4 @@ it('a social structure may have its own tied format without changing the elimina
   const result = tournamentEngine.getEvent({ drawId }).drawDefinition;
   expect(result.matchUpFormat).toBe(original);
   expect(result.structures.find((structure) => structure.structureId === 'social-s').matchUpFormat).toBe('SET1-S:P32');
-});
-
-it('direct state writes cannot complete an elimination match without a winner', () => {
-  const { drawId, matchUpId } = setup();
-  expect(
-    tournamentEngine.setMatchUpState({ drawId, matchUpId, matchUpStatus: COMPLETED, disableScoreValidation: true })
-      .error,
-  ).toBeTruthy();
 });

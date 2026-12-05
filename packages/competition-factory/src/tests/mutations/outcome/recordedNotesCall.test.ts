@@ -1,20 +1,17 @@
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -40,7 +37,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -109,7 +106,7 @@ describe('notes that are not data', () => {
     testing: true,
   });
   const noted = (record = storedRecord()) =>
-    (record.events?.[0].drawDefinitions?.[0].structures?.[0].matchUps ?? []).find((matchUp) => matchUp.notes);
+    (matchUpsOf(record.events?.[0].drawDefinitions?.[0].structures?.[0]) ?? []).find((matchUp) => matchUp.notes);
 
   it('a notes object holding functions is recorded whole, and the stored matchUp holds the very object v1 stores', () => {
     const notes = handed();
@@ -121,10 +118,10 @@ describe('notes that are not data', () => {
     // and the record as text
     expectRecordedWhole(prepared, 'notes', recorder, true);
 
-    for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const played = playCall(mode, prepared, true);
+    {
+      const played = playCall(prepared, true);
       expect(played.result.success).toEqual(true);
-      expect(played.v1Writes > 0).toEqual(mode !== OUTCOME_PIPELINE_V2);
+      expect(played.v1Writes > 0).toEqual(false);
       // CONTROL (v1) and the claim (v2, differential): the caller's object itself, every object under it and each
       // function the very one handed over
       const stored = noted()?.notes as unknown as ReturnType<typeof handed>;
@@ -150,21 +147,21 @@ describe('notes that are not data', () => {
       { drawId: 'd', matchUpId, outcome: won(1) },
       { drawId: 'd', matchUpId: findTarget(R1(2)), outcome: { matchUpStatus: DOUBLE_WALKOVER } },
     ];
-    const play = (mode: OutcomePipelineMode) => {
-      const first = playCall(mode, { prepared: bare.prepared, params: noting }, true);
-      setOutcomePipeline(mode);
+    const play = () => {
+      const first = playCall({ prepared: bare.prepared, params: noting }, true);
+
       const results = later(noting.matchUpId as string).map((params) => {
         const { stack: _stack, ...result }: any = tournamentEngine.setMatchUpStatus(params);
         return result;
       });
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
       expect(noted()?.notes).toBe(notes);
       return { first: first.result, results, graph: storedGraph(results) };
     };
-    const v1 = play(OUTCOME_PIPELINE_V1);
+    const v1 = play();
     // CONTROL: v1 accepts each
     expect(v1.results.map((result) => result.success)).toEqual([true, true]);
-    expect(play(OUTCOME_PIPELINE_V2)).toEqual(v1);
-    expect(play(OUTCOME_PIPELINE_DIFFERENTIAL)).toEqual(v1);
+    expect(play()).toEqual(v1);
+    expect(play()).toEqual(v1);
   });
 });

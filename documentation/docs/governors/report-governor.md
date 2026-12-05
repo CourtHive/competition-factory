@@ -3,7 +3,7 @@ title: Report Governor
 ---
 
 ```js
-import { reportGovernor } from 'tods-competition-factory';
+import { reportGovernor } from 'competition-factory';
 ```
 
 The **reportGovernor** provides analytics and reporting functions that generate statistical summaries of tournaments, participants, structures, and venues. These methods are useful for dashboards, analytics pages, and tournament management reports.
@@ -15,7 +15,7 @@ The reporting engine provides a unified interface for generating reports in a co
 Three infrastructure methods power the unified API:
 
 - [`getAvailableReports`](#getavailablereports) — discover which reports are computable for a tournament
-- [`buildReportContext`](#buildreportcontext) — pre-hydrate shared data for multiple reports
+- [`buildReportContext`](#buildreportcontext) — build the data several reports share, once, for `generateReport`
 - [`generateReport`](#generatereport) — generate any registered report by ID
 
 The individual report methods ([`getParticipantStats`](#getparticipantstats), [`getEntryStatusReports`](#getentrystatusreports), [`getStructureReports`](#getstructurereports), [`getVenuesReport`](#getvenuesreport)) continue to work as before and return their original shapes. The unified API wraps them.
@@ -95,7 +95,9 @@ Reports with `source: 'server'` require data from the server audit trail and can
 
 ## buildReportContext
 
-Pre-hydrates participants, matchUps, and venues into a reusable context object. Use this when generating multiple reports to avoid redundant data fetching.
+Builds, once, the data several reports share: the record's participantMap, its hydrated matchUps and its venues. Pass the context to [`generateReport`](#generatereport) when generating several reports in a row (a reports tab, a batch export) so that each report reads it instead of building its own. A report is the same with or without a context.
+
+A context reflects the record **as it was when it was built**. Build a new one after any mutation: a context built before a score was entered still carries the old score. `generateReport` refuses a context built from a different tournament.
 
 **Parameters:**
 
@@ -121,10 +123,32 @@ Pre-hydrates participants, matchUps, and venues into a reusable context object. 
 ```js
 const context = tournamentEngine.buildReportContext();
 
-// Use context for multiple reports (avoids re-hydrating participants each time)
-const report1 = tournamentEngine.generateReport({ reportId: 'entries.entryStatus' });
-const report2 = tournamentEngine.generateReport({ reportId: 'matchUp.results' });
+// every report the tab shows, generated from one context
+const { availableReports } = tournamentEngine.getAvailableReports();
+const reports = availableReports
+  .filter(({ computableNow, source }) => computableNow && source !== 'server')
+  .map(({ reportId }) => tournamentEngine.generateReport({ reportId, context }));
+
+// after a mutation the context is stale: build a new one before the next batch
+tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome });
+const freshContext = tournamentEngine.buildReportContext();
 ```
+
+Which reports read the context, and what from it:
+
+| Report                           | Reads from the context                             |
+| -------------------------------- | -------------------------------------------------- |
+| `entries.entryStatus`            | `participantMap`, `matchUps` (singles and doubles) |
+| `matchUp.results`                | `matchUps`                                         |
+| `matchUp.statusSummary`          | `matchUps`                                         |
+| `participant.results`            | `participantMap`, `matchUps` (singles and doubles) |
+| `participant.seedingPerformance` | `participantMap`                                   |
+| `participant.teamStats`          | `matchUps`                                         |
+| `scheduling.callTimingVariance`  | `matchUps`                                         |
+| `participant.recoveryTime`       | `participantMap`, `matchUps`                       |
+| `participant.experience`         | `participantMap`, `matchUps`                       |
+
+`structure.drawReport`, `matchUp.competitiveness` and `venue.utilization` build their own data either way (`venue.utilization` reads matchUps with recovery times, which the context's matchUps do not carry).
 
 ---
 
@@ -139,6 +163,7 @@ Generates a report by ID, returning a unified shape with columns and rows suitab
   tournamentRecord: Tournament;
   reportId: string;               // One of the registered report IDs
   parameters?: Record<string, any>; // Optional report-specific parameters
+  context?: ReportContext;        // Optional: from buildReportContext, built since the last mutation
 }
 ```
 
@@ -188,7 +213,14 @@ const json = JSON.stringify(result, null, 2);
 
 // Rows may include extra fields (e.g., participantId) not in columns — useful for lookups
 // Only column keys should be rendered in UI; extra fields are for CSV/JSON export
+
+// Several reports in a row: build the shared data once (see buildReportContext)
+const context = tournamentEngine.buildReportContext();
+const results = tournamentEngine.generateReport({ reportId: 'matchUp.results', context });
+const entries = tournamentEngine.generateReport({ reportId: 'entries.entryStatus', context });
 ```
+
+A `context` changes how long a batch of reports takes, never what a report says. It reflects the record when it was built, so build a new one after any mutation; a context whose `tournamentRecord.tournamentId` is not the tournament being reported on is refused with `INVALID_VALUES`.
 
 **Report-specific parameters:**
 
@@ -234,12 +266,16 @@ Where no value can be determined — an undecided structure winner, a side with 
 ```js
 // Unknown report ID
 const result = tournamentEngine.generateReport({ reportId: 'nonexistent' });
-// { error: 'Invalid reportId' }
+// { error: INVALID_VALUES, context: { reportId: 'nonexistent' } }
 
 // Server-sourced report (audit.*)
 const result = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
-// { error: 'Invalid reportId' }
+// { error: INVALID_VALUES, context: { reportId: 'audit.mutationLog' } }
 // Server-sourced reports must be fetched from the audit worker, not from generateReport
+
+// A context built from another tournament
+const result = tournamentEngine.generateReport({ reportId: 'matchUp.results', context: otherContext });
+// { error: INVALID_VALUES, context: { tournamentId: 'current-id', contextTournamentId: 'other-id' } }
 ```
 
 ---
@@ -544,7 +580,7 @@ type StatCounters = {
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -695,7 +731,7 @@ Generates detailed reports about participant entry statuses across all events an
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -874,7 +910,7 @@ Generates comprehensive reports about draw structures including size, format, pa
         seedValue: string;
       };
       wtn?: number;                       // WTN rating
-      draw Position?: number;              // Assigned position
+      drawPosition?: number;               // Assigned position
     }>;
 
     // Custom extensions (if extensionProfiles provided)
@@ -896,7 +932,7 @@ Generates comprehensive reports about draw structures including size, format, pa
 **Examples:**
 
 ```js
-import { tournamentEngine } from 'tods-competition-factory';
+import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
@@ -1057,7 +1093,7 @@ Generates utilization reports for venues showing court availability, scheduled m
 **Examples:**
 
 ```js
-import { competitionEngine } from 'tods-competition-factory';
+import { competitionEngine } from 'competition-factory';
 
 competitionEngine.setState(tournamentRecords);
 

@@ -1,11 +1,15 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
-import { DOMINANT_DUO } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
+
+const { DOMINANT_DUO } = tieFormatConstants;
 
 const expectedRanges = [
   { finishingPositions: [5, 6, 7, 8], finishingPositionRange: '5-8', roundNumber: 2 },
@@ -18,12 +22,20 @@ function generate({ completeAllMatchUps }) {
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
-      { drawType: FIRST_MATCH_LOSER_CONSOLATION, eventType: TEAM_EVENT, tieFormatName: DOMINANT_DUO, drawSize: 16 },
+      {
+        drawType: FIRST_MATCH_LOSER_CONSOLATION,
+        eventType: TEAM_EVENT,
+        tieFormat: resolveTieFormat(DOMINANT_DUO),
+        drawSize: 16,
+      },
     ],
     completeAllMatchUps,
   });
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
-  const structureId = drawDefinition.structures.find(({ stage }) => stage === MAIN).structureId;
+  const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+  const structureId = defined(
+    defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === MAIN),
+    'value',
+  ).structureId;
   return { tournamentRecord, drawDefinition, structureId, drawId };
 }
 
@@ -45,8 +57,10 @@ it('offers 5-8 from round 2 of a completed TEAM FIRST_MATCH_LOSER_CONSOLATION dr
   const { tournamentRecord, drawDefinition, structureId, drawId } = generate({ completeAllMatchUps: true });
 
   // a completed draw with no byes feeds nobody into consolation round 2: 4 TEAM matchUps, 12 tieMatchUps
-  const consolation = drawDefinition.structures.find(({ stage }) => stage === CONSOLATION);
-  const consolationR2 = consolation.matchUps.filter(({ roundNumber }) => roundNumber === 2);
+  const consolation = defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === CONSOLATION);
+  const consolationR2 = defined(matchUpsOf(defined(consolation, 'consolation')), 'matchUps').filter(
+    ({ roundNumber }) => roundNumber === 2,
+  );
   expect(consolationR2.length).toEqual(4);
 
   tournamentEngine.setState(structuredClone(tournamentRecord));
@@ -56,12 +70,27 @@ it('offers 5-8 from round 2 of a completed TEAM FIRST_MATCH_LOSER_CONSOLATION dr
 
   // a lineUp left on the fed side populates the tieMatchUps' fed side but not the TEAM matchUp's;
   // this was the shape of the reported record, where round 2 was not offered at all
-  const { lineUp } = drawDefinition.structures
-    .find(({ stage }) => stage === MAIN)
-    .matchUps.find(({ roundNumber }) => roundNumber === 1).sides[0];
-  expect(lineUp.length).toBeGreaterThan(0);
+  const { lineUp } = defined(
+    defined(
+      defined(
+        matchUpsOf(
+          defined(
+            defined(drawDefinition.structures, 'structures').find(({ stage }) => stage === MAIN),
+            'value',
+          ),
+        ),
+        'matchUps',
+      ).find(({ roundNumber }) => roundNumber === 1),
+      'value',
+    ).sides,
+    'sides',
+  )[0];
+  expect(defined(lineUp, 'lineUp').length).toBeGreaterThan(0);
   for (const matchUp of consolationR2) {
-    matchUp.sides = [{ sideNumber: 1, lineUp }, ...matchUp.sides.filter(({ sideNumber }) => sideNumber !== 1)];
+    matchUp.sides = [
+      { sideNumber: 1, lineUp },
+      ...defined(matchUp.sides, 'sides').filter(({ sideNumber }) => sideNumber !== 1),
+    ];
   }
   tournamentEngine.setState(tournamentRecord);
   result = tournamentEngine.getAvailablePlayoffProfiles({ structureId, drawId });

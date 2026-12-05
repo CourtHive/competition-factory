@@ -1,4 +1,4 @@
-// Shared by the CJS and ESM runtime smokes of `tods-competition-factory/score-entry-state`: given the module, hold two
+// Shared by the CJS and ESM runtime smokes of `competition-factory/score-entry-state`: given the module, hold two
 // score states at once, with no DOM and no engine, and prove neither sees the other.
 // Exported as a function of the module so each format loads it its own way.
 function exerciseScoreStates(entry) {
@@ -30,7 +30,7 @@ function exerciseScoreStates(entry) {
   if (outcome.matchUpStatus !== 'COMPLETED' || outcome.winningSide !== 2 || outcome.score.sets.length !== 2)
     fail(`outcome ${JSON.stringify(outcome)}`);
   const clear = entry.toEngineOutcome({ cleared: true });
-  if (JSON.stringify(clear) !== '{"score":{"sets":[]},"matchUpStatusCodes":[]}') fail('clear outcome');
+  if (JSON.stringify(clear) !== '{"score":{"sets":[]},"clearStatusCodes":true}') fail('clear outcome');
   // The format editor and free-score adapter consume these narrow operations in both module formats.
   const code = 'SET3-S:6NOAD/TB7-F:TB10';
   const format = entry.parseMatchUpFormat(code);

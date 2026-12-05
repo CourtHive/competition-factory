@@ -583,7 +583,7 @@ The built-in `POLICY_PRIVACY_DEFAULT` keeps names, nationality, rankings and rat
 birth dates, sex and person identifiers:
 
 ```js
-import { fixtures, tournamentEngine } from 'tods-competition-factory';
+import { fixtures, tournamentEngine } from 'competition-factory';
 
 const { participants } = tournamentEngine.getParticipants({
   policyDefinitions: fixtures.policies.POLICY_PRIVACY_DEFAULT,

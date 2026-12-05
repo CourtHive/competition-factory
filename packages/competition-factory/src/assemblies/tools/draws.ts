@@ -1,11 +1,13 @@
 /**
  * Draw-type predicates over a drawType (or `{ drawType }`) the caller holds: stateless and positional.
- * Their home is `tools.draws`; `drawsGovernor` also exports them in 7.x, and that placement goes at 8.0.0.
+ * Their home is `tools.draws`: the draws governor placements were removed in 8.0.0.
  *
  * Below them, draw queries that take one params object and read no state (confirmed stateless by the
  * statelessGovernorTools test): draw-type coercion, feed-in qualifying positions, seeding thresholds,
- * round robin group sizes and tallies, and playoff group validation. `drawsGovernor` keeps them in 7.x; their engine
- * routes are unchanged.
+ * round robin group sizes and tallies, and playoff group validation. In 8.0.0 `drawsGovernor` still exports
+ * `getValidGroupSizes`, `getFeedInQualifyingPositions`, `getSeedingThresholds` and `getTally`, and their engine routes
+ * are unchanged; `getDrawTypeCoercion` and `validatePlayoffGroups` are here only, and an engine returns
+ * `METHOD_REMOVED` for them.
  */
 export { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 export { isLadder } from '@Query/drawDefinition/isLadder';

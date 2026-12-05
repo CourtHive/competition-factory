@@ -51,8 +51,7 @@ export function withdrawUndeliveredByeOrigins({
 
   for (const matchUp of resolvedMap?.drawMatchUps ?? []) {
     const provenance = matchUp.sideExitProvenance;
-    const origins = ([1, 2] as const)
-      .map((sideNumber) => provenance?.[sideNumber])
+    const origins = Object.values(provenance ?? {})
       .filter(
         (entry) =>
           entry?.matchUpStatus === BYE &&

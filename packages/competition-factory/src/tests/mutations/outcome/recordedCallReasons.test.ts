@@ -8,21 +8,13 @@ import {
   walkover,
   won,
 } from '@Tests/testHarness/outcome/directionFixtures';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // constants and types
 import { DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { BRIDGE, LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 import { ABANDONED, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -49,7 +41,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 /**
  * RECORDED, THE WHOLE CALL, FOR MORE OF THE PLANNERS' ABSTENTIONS (`outcome/plan.ts` `recordedWhole`). A call the
  * planners abstain from as a route or a link they do not plan (`route`, `link`), for the client's positional codes
- * (`status-codes`), for provenance on its matchUp (`provenance`) or for LEGACY or BRIDGE write mode (`write-mode`) is
+ * (`status-codes`), or for provenance on its matchUp (`provenance`) is
  * read off v1's whole write on a copy of the record, as an `exit`, a `cascade` or a `loser` is.
  *
  * Each row is first played with no recording, to show which abstention the planners return for it; then recorded: the
@@ -59,14 +51,13 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
-  setSchemaWriteMode(NATIVE);
 });
 
 const SINGLE_8 = { drawSize: 8 };
 const FMLC_8 = { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8 };
 const BACKDRAW = (roundNumber: number) => ({ structureName: 'Backdraw', roundNumber });
 
-const ROWS: [string, AbstainReason, Scenario, SchemaWriteMode?][] = [
+const ROWS: [string, AbstainReason, Scenario][] = [
   [
     'a status that directs nothing, on a route the planners do not plan',
     'route',
@@ -88,16 +79,18 @@ const ROWS: [string, AbstainReason, Scenario, SchemaWriteMode?][] = [
     },
   ],
   [
-    "a single exit with the client's positional codes",
+    "a single exit with the client's reason",
     'status-codes',
-    { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: { ...walkover(1), matchUpStatusCodes: ['W1'] } }] },
+    { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: { ...walkover(1), sideStatusCodes: { 2: 'W1' } } }] },
   ],
   [
-    "a double exit with the client's positional codes",
+    "a double exit with the client's reasons",
     'status-codes',
     {
       drawProfile: SINGLE_8,
-      steps: [{ target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER, matchUpStatusCodes: ['WOWO', 'WOWO'] } }],
+      steps: [
+        { target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' } } },
+      ],
     },
   ],
   [
@@ -112,91 +105,41 @@ const ROWS: [string, AbstainReason, Scenario, SchemaWriteMode?][] = [
       steps: [{ target: CONSOLATION(1, 1), outcome: walkover(2) }],
     },
   ],
-  [
-    'LEGACY: a first winner',
-    'write-mode',
-    { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: won(1) }] },
-    LEGACY,
-  ],
-  [
-    'BRIDGE: a directed result cleared',
-    'write-mode',
-    {
-      drawProfile: SINGLE_8,
-      setup: [{ target: R1(1), outcome: won(1) }],
-      steps: [{ target: R1(1), outcome: cleared }],
-    },
-    BRIDGE,
-  ],
-  // the planners name the first reason that holds: LEGACY is asked ahead of a schedule or notes the call carries
-  [
-    'LEGACY: a first winner carrying a schedule',
-    'write-mode',
-    {
-      drawProfile: SINGLE_8,
-      steps: [{ target: R1(1), outcome: won(1), params: { schedule: { scheduledTime: '10:00' } } }],
-    },
-    LEGACY,
-  ],
-  [
-    'LEGACY: a first winner carrying notes',
-    'write-mode',
-    { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: won(1), params: { notes: 'noted' } }] },
-    LEGACY,
-  ],
 ];
 
-const tally = (key: string) => {
-  const entry = getDifferentialTally()[key];
-  return (entry?.compared ?? 0) + (entry?.deferred ?? 0);
-};
-
 describe('a call the planners abstain from is recorded whole', () => {
-  it.each(ROWS)('%s (%s)', (_label, reason, scenario, writeMode = NATIVE) => {
-    setSchemaWriteMode(writeMode);
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario);
+  it.each(ROWS)('%s (%s)', (_label, _reason, scenario) => {
+    const v1 = play(scenario);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThan(0);
 
-    // CONTROL: the planners' own answer for the call
-    const read = () => ({ abstained: tally(`shadow:abstain:${reason}`), applied: tally('shadow:applied') });
-    const before = read();
     recorder.refuse = true;
-    play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
+    play(scenario);
     recorder.refuse = false;
-    expect(read()).toEqual({ abstained: before.abstained + 1, applied: before.applied });
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario);
-    expect(read()).toEqual({ abstained: before.abstained + 1, applied: before.applied + 1 });
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-    }
+    const compared = play(scenario);
+
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.results).toEqual(v1.results);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
   });
 });
 
 /**
  * The recorder discards a run that leaves a scored time on a matchUp with no result (`hasStaleScoredTime`), the plan's
- * own cleanup. That reads `schedule.scoredTime`, which is where v1 keeps the stamp in every write mode: LEGACY and
- * BRIDGE write no timeItem for it, so there is no second form for the guard to miss.
+ * own cleanup. A cleared matchUp must lose the stamp from its schedule.
  */
-describe('the scored time v1 stamps is `schedule.scoredTime` in every write mode', () => {
-  it.each([NATIVE, BRIDGE, LEGACY] as const)('%s', (writeMode) => {
-    setSchemaWriteMode(writeMode);
-    const first = (record: string) => JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps[0];
-    const scored: Scenario = { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: won(1) }] };
-    for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const) {
-      const stamped = first(play(mode, scored).record);
-      expect(stamped.schedule.scoredTime).toBeDefined();
-      expect(JSON.stringify(stamped.timeItems ?? [])).not.toContain('2026-10-25T00:01');
-      const unstamped = first(
-        play(mode, { ...scored, steps: [...scored.steps, { target: R1(1), outcome: cleared }] }).record,
-      );
-      expect(unstamped.schedule).toEqual({});
-      expect(JSON.stringify(unstamped)).not.toContain('2026-10-25T00:01');
-    }
-  });
+it('clears the scored time from the stored schedule', () => {
+  const first = (record: string) => JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps[0];
+  const scored: Scenario = { drawProfile: SINGLE_8, steps: [{ target: R1(1), outcome: won(1) }] };
+  {
+    const stamped = first(play(scored).record);
+    expect(stamped.schedule.scoredTime).toBeDefined();
+    expect(JSON.stringify(stamped.timeItems ?? [])).not.toContain('2026-10-25T00:01');
+    const unstamped = first(play({ ...scored, steps: [...scored.steps, { target: R1(1), outcome: cleared }] }).record);
+    // the scored time was its schedule's only attribute, so the schedule goes with it
+    expect(unstamped).not.toHaveProperty('schedule');
+    expect(JSON.stringify(unstamped)).not.toContain('2026-10-25T00:01');
+  }
 });

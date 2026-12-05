@@ -32,6 +32,7 @@ import {
   Event,
   PositionAssignment,
   SeedAssignment,
+  StageTypeUnion,
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -64,7 +65,7 @@ type AutomatedPositioningArgs = {
 };
 type ByeAndSeedPositioningArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
-  positioningReport: { [key: string]: unknown }[];
+  positioningReport: PositioningReportEntry[];
   structureSeedingProfile?: Structure['seedingProfile'];
   participants?: HydratedParticipant[];
   appliedPolicies?: PolicyDefinitions;
@@ -433,12 +434,40 @@ function seedUnpositionedStructure(params: AutomatedPositioningArgs & { structur
   }
 }
 
+/** One step of automated positioning, in order: what it placed */
+export type PositioningReportEntry = {
+  action?: 'positionByes' | 'positionSeedBlocks' | 'positionQualifiers' | 'positionUnseededParticipants';
+  unseededByePositions?: number[];
+  qualifierDrawPositions?: number[];
+  byeDrawPositions?: number[];
+  validSeedBlocks?: SeedBlock[];
+  seedPositions?: number[];
+};
+
+/** a draw generation's positioning report for one stage, keyed by that stage */
+export type StagePositioningReport = { MAIN?: PositioningReportEntry[]; QUALIFYING?: PositioningReportEntry[] };
+
+/** The residual avoidance conflicts positioning could not repair, counted by the step that placed them. */
+export type AutomatedPositioningConflicts = { qualifierConflicts?: number; unseededConflicts?: number };
+
+/**
+ * One kind of residual conflict positioning counted in one structure: an entry of generateDrawDefinition's `conflicts`
+ * (the MAIN structure) or `qualifyingConflicts` (each qualifying structure). Only a non-zero count is an entry.
+ */
+export type PositioningConflict = {
+  conflictType: keyof AutomatedPositioningConflicts;
+  conflictsCount: number;
+  structureId: string;
+  stage?: StageTypeUnion;
+  stageSequence?: number;
+};
+
 type AutomatedPositioningResult = ResultType & {
   positionAssignments?: PositionAssignment[];
   seedAssignments?: SeedAssignment[];
-  positioningReport?: { [key: string]: any }[];
+  positioningReport?: PositioningReportEntry[];
   success?: boolean;
-  conflicts?: any[];
+  conflicts?: AutomatedPositioningConflicts;
 };
 
 /**
@@ -492,7 +521,7 @@ export function positionStructure(params: AutomatedPositioningArgs): AutomatedPo
     event,
   } = params;
 
-  const positioningReport: { [key: string]: unknown }[] = [];
+  const positioningReport: PositioningReportEntry[] = [];
 
   if (!applyPositioning) {
     disableNotifications();
@@ -596,7 +625,7 @@ export function positionStructure(params: AutomatedPositioningArgs): AutomatedPo
     unseededByePositions = nonWaterfallResult.unseededByePositions;
   }
 
-  const conflicts: any = {};
+  const conflicts: AutomatedPositioningConflicts = {};
 
   const qualifiersResult = handleQualifiersAndUnseeded({
     seedsOnly,

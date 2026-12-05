@@ -3,7 +3,7 @@ title: Simulation Governor
 ---
 
 ```js
-import { simulationGovernor } from 'tods-competition-factory';
+import { simulationGovernor } from 'competition-factory';
 ```
 
 The **Simulation Governor** holds the methods that play a draw out or set one up: completing a draw's matchUps,
@@ -13,8 +13,7 @@ scenarios, as to tests. Every method is also on `tournamentEngine` and `competit
 
 Synthesising tournaments, participants and persons stays in the [Mocks Governor](./mocks-governor.md).
 
-`completeDrawMatchUps`, `generateOutcome` and `generateOutcomeFromScoreString` were mocks-governor methods; the
-mocks governor keeps those names, deprecated, until 8.0.0.
+`completeDrawMatchUps`, `generateOutcome` and `generateOutcomeFromScoreString` moved from the mocks governor in 8.0.0. Seeded calls stay on `mocksEngine`.
 
 ---
 
@@ -193,7 +192,7 @@ first by default), in the order `allDrawMatchUps` returns them.
 | `matchUpIndex`   | which of several matches, default `0`                                                         |
 
 The result of each is given by `scoreString`, `winningSide`, `matchUpStatus` (default `COMPLETED`),
-`matchUpStatusCodes` and `matchUpFormat`, as for [generateOutcomeFromScoreString](#generateoutcomefromscorestring).
+the reasons (`sideStatusCodes` keyed by side, or `matchUpStatusCode`) and `matchUpFormat`, as for [generateOutcomeFromScoreString](#generateoutcomefromscorestring).
 
 An outcome that matches nothing, or matches a BYE, is not an error: it is reported in `skipped` and the rest are
 applied. An outcome `setMatchUpStatus` refuses stops the call with that error; the outcomes before it stay applied.

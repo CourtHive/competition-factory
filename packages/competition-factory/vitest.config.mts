@@ -24,14 +24,7 @@ const isShard = process.argv.some((arg) => arg.startsWith('--shard'));
 // grows with the square of its points: a volleyball deciding set took 34.5 s, and its file 115-297 s, under load. Those
 // runs get 180 s per test, over five times the slowest test measured, and still finite so a hang fails; the default
 // suite keeps 30 s.
-//
-// OUTCOME_PIPELINE=differential (every PR into master, and the differential arm on dev) runs every outcome through v1
-// AND the v2 pipeline and compares them, so the 30 s set for one pipeline no longer fits: on the 7.40.0 checkpoint
-// (#6405) one test on the default took 40 s and another 34 s, about twenty more used over half of it, and the same
-// shard ran 1.5x slower on its second run. A test fixed one at a time leaves the next one to fail a checkpoint, so
-// the differential gets the second implementation's 180 s: over five times the slowest test measured (34 s).
-const slowSuite = process.env.FACTORY_BACKEND || process.env.OUTCOME_PIPELINE === 'differential';
-const testTimeout = slowSuite ? 180_000 : 30_000;
+const testTimeout = process.env.FACTORY_BACKEND ? 180_000 : 30_000;
 
 // TEST ISOLATION (2026-11-05). By default vitest gives every test file a fresh module graph, so each of ~2,100 files
 // re-imports and re-instruments the engine: import was a third of a CI coverage shard. On PRs into dev
@@ -47,6 +40,12 @@ const ISOLATED_FILES = [
   // asserts a bare syncEngine reports METHOD_NOT_FOUND; the test harness's tournamentEngine imports every governor's
   // methods into the shared sync provider, whose setMethods only merges
   'src/tests/engines/workshop/enginesWarmup.test.ts',
+  // asserts a bare engine reports METHOD_NOT_FOUND for a governor method: any file in a shared worker that registers a
+  // governor installs the method-name table for the whole worker
+  'src/tests/engines/methodNotLoadedBare.test.ts',
+  // asserts what engines answer for a method they do not carry: in a shared worker another file's tournamentEngine has
+  // already imported every governor into the shared sync provider, and the ask and async engines' state is not fresh
+  'src/tests/engines/methodNotLoaded.test.ts',
   // asserts the async provider's process-wide count of implicit-context warnings ("1 so far")
   'src/tests/engines/asyncGlobalStateIsolation.test.ts',
   // installs every GLOBAL notice subscription; those registrations survive the public per-file reset and
@@ -76,7 +75,7 @@ const testExclude = [...configDefaults.exclude, '**/scratch/**'];
 export default defineConfig({
   define: { __NOTICE_PAYLOAD_DIAGNOSTICS__: JSON.stringify(auditNoticeWrites) },
   test: {
-    testTimeout, // 30 seconds for slow tests; 180 under a second implementation or the differential (above)
+    testTimeout, // 30 seconds for slow tests; 180 under a second implementation (above)
     environment: 'node',
     // `--shard` splits by recorded duration, not file count (vitest.sequencer.mts); unsharded runs are unaffected
     sequence: { sequencer: DurationSequencer },
@@ -103,21 +102,15 @@ export default defineConfig({
         },
       },
     ],
-    // Default pinned to NATIVE (production parity) as of the 2026-07-03 writeMode flip. The whole
-    // suite passes under NATIVE; the former `*.native.test.*` first-class-storage siblings are now
-    // ordinary specs that run under this default. Legacy-shape storage specs opt back into LEGACY via
-    // the `legacyMode()` helper; behavioral specs cover all modes via `writeModeMatrix`.
-    // setSchemaWriteModeLegacy.ts is retained for the legacyMode() helper.
     setupFiles: [
       ...(auditNoticeWrites ? ['./src/tests/testHarness/noticePayloadWriteCheck.ts'] : []),
       './src/tests/testHarness/resetGlobalState.ts',
-      './src/tests/testHarness/setSchemaWriteModeNative.ts',
+      './src/tests/testHarness/catalogueIntegrity.ts',
+      './src/tests/testHarness/setDrawAuditDefaults.ts',
       './src/tests/testHarness/seedMathRandom.ts',
       './src/tests/testHarness/corpusRecord.ts',
       './src/tests/testHarness/noticeCoverage.ts',
-      './src/tests/testHarness/setOutcomePipeline.ts',
       './src/tests/testHarness/setFactoryBackend.ts',
-      './src/tests/testHarness/differentialTally.ts',
       './src/tests/testHarness/schedulingProperties.ts',
       './src/tests/testHarness/schedulingViewRoundTrip.ts',
       './src/tests/testHarness/rethrowCaughtErrors.ts',
@@ -157,18 +150,11 @@ export default defineConfig({
         // typed async engine fixtures: checked by tsc and by a lint regression, never executed
         'src/tests/engines/typedAsyncEngine.contract.ts',
         'src/tests/engines/typedAsyncEngine.lint.fixture.ts',
-        // compile-time type assertions: checked by tsc (and the hard-union ratchet), never executed
+        // compile-time type assertions: checked by tsc, never executed
         'src/tests/typeAssertions/**',
         'src/assemblies/governors/**',
         'src/assemblies/tools/**',
         'src/fixtures/data/**',
-        // The v2 outcome pipeline is measured wherever it runs. Since
-        // the flip (Path A step 3) it is the default, so an unset OUTCOME_PIPELINE, `v2` and `differential` all
-        // measure it, and `verify.yml` runs coverage under v2 into dev and under the differential on the path to a
-        // release. Only a run on the v1 fallback (OUTCOME_PIPELINE=v1) leaves it out, where it is barely executed.
-        // v1's code stays in the measured set on every run: v2 hands every call it does not own to v1 whole, so
-        // that code still executes under v2; nothing v1-only is excluded (a project decision, not this file's).
-        ...(process.env.OUTCOME_PIPELINE === 'v1' ? ['src/mutate/matchUps/outcome/**'] : []),
       ],
       provider: 'v8',
       // Two-tier coverage gates:

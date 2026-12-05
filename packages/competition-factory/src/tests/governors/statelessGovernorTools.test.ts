@@ -1,36 +1,37 @@
-import { POLICY_RANKING_POINTS_WTA } from '@Fixtures/policies/POLICY_RANKING_POINTS_WTA';
+import { TEMPLATE_RANKING_POINTS_WTA, resolveTieFormat } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { AvailabilityEngine } from '@Assemblies/engines/availability/AvailabilityEngine';
+import * as availabilityExport from '@Assemblies/engines/availability';
 import { officiatingEngine } from '@Assemblies/engines/officiating';
 import { sanctioningEngine } from '@Assemblies/engines/sanctioning';
+import { getPresenceExpectation, getPresenceRules } from '@Query/participant/presencePolicy';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
-import * as availabilityExport from '@Assemblies/engines/availability';
+import ratchet from './statelessGovernorTools.json';
 import * as governors from '@Assemblies/governors';
-import * as tools from '@Assemblies/tools';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import ratchet from './statelessGovernorTools.json';
 import { describe, expect, it } from 'vitest';
+import * as tools from '@Assemblies/tools';
 
 // constants
 import { POLICY_TYPE_LADDER, POLICY_TYPE_RANKING_POINTS, POLICY_TYPE_SANCTIONING } from '@Constants/policyConstants';
+import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { CHALLENGE_ISSUED, INSERTION, RATING } from '@Constants/ladderConstants';
 import { MAIN, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { SINGLES, TEAM_EVENT } from '@Constants/eventConstants';
-import { ADVANCE_TOP_N } from '@Constants/seasonConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { ADVANCE_TOP_N } from '@Constants/seasonConstants';
 
 /**
  * THE STATELESS GOVERNOR TOOLS, CONFIRMED (slice A of the engine API migration).
  *
- * The candidates are the 99 governor exports a role inventory of the governors
+ * The candidates are the remaining governor exports a role inventory of the governors
  * lists as a query taking one params object and naming no state key in its signature. A candidate is CONFIRMED when, for
  * every input below, three calls give deep-equal results: through the engine with no record loaded, through the engine
  * with a realistic record loaded (the input taken from that record where it has one, so a function that started reading
  * the record would see something), and directly as the governor function. Each confirmed tool has at least one input
  * that is answered, not refused. The inputs name no state (no ids, no record objects): what the engine resolves from an
- * id is state by definition. One normalisation: mcpValidator's `createdAt` and `timestamp`, which its replay takes from
- * the wall clock; every other tool answers identically, field for field.
+ * id is state by definition.
  *
  * NEEDS-STATE is shown, not asserted: its input is answered differently, or refused, without the record. That includes
  * a tool which answers from its input when an optional input is passed and otherwise reads the record the engine
@@ -47,8 +48,7 @@ import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstant
  */
 
 type Params = Record<string, any>;
-/** `normalise` names fields whose values are replaced before comparing: only fields a call cannot reproduce */
-type Case = { label: string; params: () => Params; normalise?: string[] };
+type Case = { label: string; params: () => Params };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // the loaded record: elimination with seeds, round robin, a TEAM event, venues, all completed; ladder and presence policy
@@ -68,7 +68,7 @@ const generated = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 8, seedsCount: 2 },
     { drawSize: 4, drawType: ROUND_ROBIN },
-    { drawSize: 4, eventType: TEAM_EVENT, tieFormatName: 'DOMINANT_DUO' },
+    { drawSize: 4, eventType: TEAM_EVENT, tieFormat: resolveTieFormat('DOMINANT_DUO') },
   ],
   venueProfiles: [{ courtsCount: 2 }],
   policyDefinitions: {
@@ -98,8 +98,10 @@ const final = singles.find((m) => m.roundNumber === 3);
 const firstRound = singles.filter((m) => m.roundNumber === 1);
 const dual = hydrated.find((m) => m.drawId === teamDrawId && m.matchUpType === TEAM_EVENT);
 const tieFormat = teamEvent.tieFormat;
-const participant = tournamentRecord.participants.find((p: any) => p.participantType === 'INDIVIDUAL');
-const venue = tournamentRecord.venues[0];
+const participant = defined(tournamentRecord.participants, 'participants').find(
+  (p: any) => p.participantType === 'INDIVIDUAL',
+);
+const venue = defined(tournamentRecord.venues, 'venues')[0];
 const roundRobinAssignment = roundRobinDraw.structures[0].structures[0].positionAssignments.find((a: any) => a.tally);
 
 const FORMAT = 'SET3-S:6/TB7';
@@ -139,7 +141,7 @@ const seasonGenerated: any = mocksEngine.generateSeason({
       { tierId: 'A1', tierValue: 'A-1', teamsCount: 3 },
       { tierId: 'B1', tierValue: 'B-1', teamsCount: 3 },
     ],
-    tieFormatName: 'DOMINANT_DUO',
+    tieFormat: resolveTieFormat('DOMINANT_DUO'),
     periods: [{}, {}],
     seasonName: 'Spring',
   },
@@ -199,14 +201,6 @@ const availability = () => {
   return engine;
 };
 
-// MCP charting data: one point, enough for the replay to run
-const MCP_HEADERS = 'match_id,Pt,Set1,Set2,Gm1,Gm2,Pts,Svr,Ret,1st,2nd,PtWinner,isAce,isDouble,isUnforced,isForced';
-const MCP_CSV = [
-  `${MCP_HEADERS},isRallyWinner,rallyCount`,
-  '20200101-M-Test-F-One-Two,1,,,0,0,0-0,1,2,4f1*,,1,FALSE,FALSE,FALSE,FALSE,TRUE,2',
-].join('\n');
-
-const WALL_CLOCK = ['createdAt', 'timestamp'];
 const one = (params: () => Params, label = 'representative input'): Case[] => [{ label, params }];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -217,13 +211,6 @@ const CONFIRMED: Record<string, Case[]> = {
   analyzeMatchUp: one(() => ({ matchUp: clone(final) }), 'a completed final from the loaded record'),
   analyzeScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   analyzeSet: one(() => ({ setObject: clone(SETS[1]), matchUpScoringFormat: parse(FORMAT) })),
-  applyDerivedRankings: one(() => ({
-    entries: RANKING_LIST(),
-    filter: { ageRange: { max: 16 } },
-    asOfDate: '2026-12-31',
-    participantContext: { ageAtDate: (personId: string) => (personId === 'bob' ? 18 : 15) },
-  })),
-  calculateMatchUpMargin: one(() => ({ matchUp: clone(final) })),
   calculateWinCriteria: one(() => clone(tieFormat)),
   categoryCanContain: one(() => ({
     category: { ageCategoryCode: 'U18' },
@@ -246,18 +233,13 @@ const CONFIRMED: Record<string, Case[]> = {
   })),
   filterMatchUps: one(() => ({ matchUps: clone(singles), roundNumbers: [1], matchUpStatuses: [COMPLETED] })),
   generateRankingList: one(() => ({ pointAwards: clone(POINT_AWARDS), asOfDate: '2026-12-31' })),
-  getAwardPoints: one(() => ({ valueObj: [{ drawSize: 32, value: 100 }, { value: 10 }], drawSize: 32 })),
   getAwardProfile: one(() => ({
-    awardProfiles: clone(POLICY_RANKING_POINTS_WTA[POLICY_TYPE_RANKING_POINTS].awardProfiles),
+    awardProfiles: clone(TEMPLATE_RANKING_POINTS_WTA[POLICY_TYPE_RANKING_POINTS].awardProfiles),
     participation: { participationOrder: 1, rankingStage: MAIN },
     eventType: SINGLES,
     level: 1,
   })),
   getCheckedInParticipantIds: one(() => ({ matchUp: clone(final) })),
-  getDrawTypeCoercion: one(() => ({
-    policyDefinitions: { draws: { drawTypeCoercion: { [ROUND_ROBIN]: false } } },
-    drawType: ROUND_ROBIN,
-  })),
   getDualIssues: one(() => ({ matchUp: clone(dual) }), 'a hydrated dual from the loaded record'),
   getEntryStatusOrdinals: one(() => ({ entries: clone(eliminationEvent.entries) })),
   getFeedInQualifyingPositions: one(() => ({ drawSize: 32 })),
@@ -267,15 +249,12 @@ const CONFIRMED: Record<string, Case[]> = {
     return { matchUp };
   }),
   getMatchUpCheckInState: one(() => ({ matchUp: clone(final) })),
-  getMatchUpType: one(() => ({ matchUp: clone(final) })),
   getMatchUpUpset: one(() => ({ matchUp: clone(final) })),
   getMaxEntryPosition: one(() => ({
     entries: clone(eliminationEvent.entries).map((entry: any, i: number) => ({ ...entry, entryPosition: i + 1 })),
   })),
   getMaxSetScore: one(() => ({ setTo: 6, tiebreakAt: 6, opponentScore: 5 })),
-  getParticipantPoints: one(() => ({ pointAwards: clone(POINT_AWARDS), personId: 'alice' })),
   getRoundMatchUps: one(() => ({ matchUps: clone(singles) })),
-  getScaleValues: one(() => ({ participant: rated() })),
   getSeasonAdvancement: one(() => ({ season: championship(), matchUps: seasonMatchUps })),
   getSeasonMovement: one(() => ({ season: SEASON(), periodId: firstPeriodId, matchUps: seasonMatchUps })),
   getSeasonStandings: one(() => ({ season: SEASON(), matchUps: seasonMatchUps })),
@@ -289,26 +268,17 @@ const CONFIRMED: Record<string, Case[]> = {
     policyDefinitions: { [POLICY_TYPE_RANKING_POINTS]: { tierToLevel: { ALTA: { AA: 2, A1: 3 } } } },
   })),
   getValidGroupSizes: one(() => ({ drawSize: 20 })),
-  isValid: one(() => ({ matchUpFormat: FORMAT })),
   isValidMatchUpFormat: one(() => ({ matchUpFormat: FORMAT })),
   keyValueScore: one(() => ({ scoreString: '', sets: [], matchUpFormat: FORMAT, value: '6' })),
   matchUpScheduleLocked: one(() => ({
     matchUp: { matchUpId: 'locked', schedule: { scheduledDate: '2026-06-15', lock: { lockedBy: 'referee' } } },
   })),
   // the replay stamps each point and the matchUp with the wall clock
-  mcpValidator: [{ label: 'one charted point', params: () => ({ csvData: MCP_CSV }), normalise: WALL_CLOCK }],
   parseScoreString: one(() => ({ scoreString: '6-3 7-6(4)' })),
   participantScaleItem: one(() => ({
     participant: rated(),
     scaleAttributes: { scaleType: 'RATING', eventType: SINGLES, scaleName: 'WTN' },
   })),
-  participantScheduledMatchUps: one(() => ({
-    matchUps: clone(firstRound).map((matchUp: any, i: number) => ({
-      ...matchUp,
-      schedule: { scheduledDate: '2026-06-15', scheduledTime: `${10 + i}:00` },
-    })),
-  })),
-  pbpValidator: one(() => ({ points: '0'.repeat(24) })),
   planNextPeriod: one(() => ({
     season: SEASON(),
     periodId: firstPeriodId,
@@ -316,31 +286,15 @@ const CONFIRMED: Record<string, Case[]> = {
     tiedAtCut: clone(seasonMovement.tiedAtCut),
     overrides: clone(settled),
   })),
-  queryOfficialRecord: one(() => ({ officialRecord: { officialRecordId: 'o1', certifications: [] } })),
-  querySanctioningRecord: one(() => ({ sanctioningRecord: { sanctioningId: 's1', status: 'DRAFT' } })),
   repairScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT })),
   retainScoreForFormat: one(() => ({
     sets: clone(SETS),
     previousMatchUpFormat: FORMAT,
     matchUpFormat: 'SET3-S:6/TB7-F:TB10',
   })),
-  runValidationPipeline: one(() => ({ engine: availability() })),
   tieFormatGenderValidityCheck: one(() => ({ referenceGender: 'MIXED', gender: 'MALE', matchUpType: SINGLES })),
-  validateMatchUpFormat: one(() => ({ matchUpFormat: FORMAT })),
-  validateOfficiatingStatusTransition: one(() => ({
-    entityType: 'certification',
-    fromStatus: 'ACTIVE',
-    toStatus: 'SUSPENDED',
-  })),
-  validatePlayoffGroups: one(() => ({
-    playoffGroups: [{ finishingPositions: [1] }, { finishingPositions: [2] }],
-    groupCount: 2,
-    groupSize: 4,
-  })),
   validateScore: one(() => ({ score: clone(SCORE), matchUpFormat: FORMAT, matchUpStatus: COMPLETED, winningSide: 1 })),
   validateSeason: one(() => ({ season: SEASON() })),
-  validateStatusTransition: one(() => ({ fromStatus: 'DRAFT', toStatus: 'SUBMITTED' })),
-  validateTieFormat: one(() => ({ tieFormat: clone(tieFormat) })),
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -366,11 +320,8 @@ const NEEDS_STATE: Record<string, () => Params> = {
   getCompetitionMatchUps: () => ({}),
   getDrawData: () => ({ drawId: eliminationDrawId }),
   getEventData: () => ({ eventId: eliminationEventId }),
-  getLadderMovement: () => ({}),
   getLadderOrdering: () => ({}),
   getLadderPolicy: () => ({}),
-  getPresenceExpectation: () => ({ participant: clone(participant), fact: 'signIn' }),
-  getPresenceRules: () => ({}),
   getScenarioScheduleProjection: () => ({ scenarioId: 'draft' }),
   getScheduleScenario: () => ({ scenarioId: 'draft' }),
   getScheduleScenarios: () => ({}),
@@ -383,7 +334,7 @@ const NEEDS_STATE: Record<string, () => Params> = {
     structureId: eliminationDraw.structures[0].structureId,
     drawPosition: 1,
   }),
-  publicFindCourt: () => ({ courtId: venue.courts[0].courtId }),
+  publicFindCourt: () => ({ courtId: defined(venue.courts, 'courts')[0].courtId }),
   tournamentMatchUps: () => ({}),
 };
 
@@ -411,26 +362,14 @@ const engine = tournamentEngine as any;
 const governorFunction = (name: string) =>
   Object.values(governors as Record<string, any>).find((governor) => typeof governor?.[name] === 'function')[name];
 
-function threeWays(name: string, params: () => Params, normalise: string[] = []) {
+function threeWays(name: string, params: () => Params) {
   engine.reset();
   const unloaded = settle(() => engine[name](params()));
   engine.setState(tournamentRecord);
   const loaded = settle(() => engine[name](params()));
   engine.reset();
   const direct = settle(() => governorFunction(name)(params()));
-  const normalised = (outcome: Outcome) => (normalise.length ? replaceFields(outcome, normalise) : outcome);
-  return { unloaded: normalised(unloaded), loaded: normalised(loaded), direct: normalised(direct) };
-}
-
-function replaceFields(value: any, fields: string[]): any {
-  if (Array.isArray(value)) return value.map((item) => replaceFields(item, fields));
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      fields.includes(key) ? '<normalised>' : replaceFields(item, fields),
-    ]),
-  );
+  return { unloaded, loaded, direct };
 }
 
 const confirmed: string[] = ratchet.confirmed;
@@ -439,6 +378,61 @@ const excludedFor = (reason: string) =>
   Object.keys(excluded)
     .filter((name) => excluded[name].reason === reason)
     .sort();
+
+describe('standalone tools after governor retirement', () => {
+  it('reads the completed final and the scheduled first round through match-up tools', () => {
+    expect(tools.matchUps.calculateMatchUpMargin({ matchUp: clone(final) })).toMatchObject({
+      success: true,
+      margin: expect.any(Number),
+    });
+    expect(tools.matchUps.getMatchUpType({ matchUp: clone(final) })).toEqual({ matchUpType: SINGLES });
+    const matchUps = clone(firstRound).map((matchUp: any, i: number) => ({
+      ...matchUp,
+      schedule: { scheduledDate: '2026-06-15', scheduledTime: `${10 + i}:00` },
+    }));
+    expect(tools.matchUps.participantScheduledMatchUps({ matchUps })).toMatchObject({
+      success: true,
+      scheduledMatchUps: { '2026-06-15': matchUps },
+    });
+  });
+
+  it('reads participant scale values through rankings tools', () => {
+    const result = tools.rankings.getScaleValues({ participant: rated() });
+    expect(result).toMatchObject({
+      success: true,
+      ratings: { SINGLES: [{ scaleName: 'WTN', scaleValue: { wtnRating: 12.5 } }] },
+      rankings: {},
+      seedings: {},
+    });
+  });
+
+  it('resolves the attached presence policy for internal callers', () => {
+    expect(getPresenceRules({})).toBeUndefined();
+    expect(getPresenceRules({ tournamentRecord })).toEqual(PRESENCE);
+    expect(getPresenceExpectation({ participant, fact: 'signIn' })).toEqual({ role: 'COMPETITOR', declared: false });
+    expect(getPresenceExpectation({ tournamentRecord, participant, fact: 'signIn' })).toEqual({
+      role: 'COMPETITOR',
+      expectation: 'required',
+      declared: true,
+    });
+  });
+
+  it('refuses the former presence queries with or without an attached tournament', () => {
+    for (const record of [undefined, tournamentRecord]) {
+      engine.reset();
+      if (record) engine.setState(record);
+      expect(engine.getPresenceExpectation({ participant: clone(participant), fact: 'signIn' })).toMatchObject({
+        error: { code: 'ERR_METHOD_REMOVED' },
+        context: { method: 'getPresenceExpectation' },
+      });
+      expect(engine.getPresenceRules({})).toMatchObject({
+        error: { code: 'ERR_METHOD_REMOVED' },
+        context: { method: 'getPresenceRules' },
+      });
+    }
+    engine.reset();
+  });
+});
 
 describe('the ratchet list', () => {
   it('accounts for every candidate once, by name', () => {
@@ -469,8 +463,8 @@ describe('the ratchet list', () => {
 describe('a confirmed tool answers from its input alone', () => {
   it.each(confirmed)('%s', (name) => {
     let answered = 0;
-    for (const { label, params, normalise } of CONFIRMED[name]) {
-      const { unloaded, loaded, direct } = threeWays(name, params, normalise);
+    for (const { label, params } of CONFIRMED[name]) {
+      const { unloaded, loaded, direct } = threeWays(name, params);
       expect(unloaded, `${label}: engine without a record vs direct`).toEqual(direct);
       expect(loaded, `${label}: engine with a record vs direct`).toEqual(direct);
       if (!isRefusal(direct)) answered += 1;
@@ -522,11 +516,8 @@ describe('an empty input', () => {
 
 // the five former throwers: the standard refusal for the required input, alike through the engine and called directly
 const REFUSALS: Record<string, { param: string; invalid: Params }> = {
-  applyDerivedRankings: { param: 'entries', invalid: { entries: 'not a list', filter: {} } },
   generateRankingList: { param: 'pointAwards', invalid: { pointAwards: {} } },
   getAwardProfile: { param: 'awardProfiles', invalid: { awardProfiles: 'not a list' } },
-  getParticipantPoints: { param: 'pointAwards', invalid: { pointAwards: 7, personId: 'alice' } },
-  runValidationPipeline: { param: 'engine', invalid: { engine: {} } },
 };
 
 describe('a former thrower refuses a missing or invalid required input', () => {
@@ -545,8 +536,26 @@ describe('a former thrower refuses a missing or invalid required input', () => {
     expect(governorFunction(name)()).toMatchObject({ error: MISSING_VALUE, info: { param } });
   });
 
+  it('keeps the standalone availability pipeline on valid and invalid inputs', () => {
+    const { runValidationPipeline } = availabilityExport;
+    const params = { engine: availability() };
+    engine.reset();
+    const unloaded = runValidationPipeline(params);
+    expect(unloaded.results.length).toBeGreaterThan(0);
+    engine.setState(tournamentRecord);
+    expect(runValidationPipeline(params)).toEqual(unloaded);
+    engine.reset();
+    for (const missing of [undefined, {}]) {
+      expect(runValidationPipeline(missing as any)).toMatchObject({ error: MISSING_VALUE, info: { param: 'engine' } });
+    }
+    expect(runValidationPipeline({ engine: {} } as any)).toMatchObject({
+      error: INVALID_VALUES,
+      info: { param: 'engine' },
+    });
+  });
+
   it('refuses a missing filter, not only missing entries', () => {
-    expect(governors.rankingGovernor.applyDerivedRankings({ entries: RANKING_LIST() } as any)).toMatchObject({
+    expect(tools.rankings.deriveRankingList({ entries: RANKING_LIST() } as any)).toMatchObject({
       error: MISSING_VALUE,
       info: { param: 'filter' },
     });

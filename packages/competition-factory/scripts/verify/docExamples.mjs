@@ -11,6 +11,17 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
 const factory = require(join(root, 'dist/tods-competition-factory.development.cjs.js'));
 const packageTypes = join(root, 'dist/tods-competition-factory');
+// the catalogue package's build (verify:catalogue builds it): examples import named formats and organisation policies
+const CATALOGUE = '@courthive/competition-catalogue';
+const catalogueRoot = join(root, '../competition-catalogue/dist');
+const catalogue = require(join(catalogueRoot, 'index.cjs'));
+const catalogueNames = (code) =>
+  [...code.matchAll(/^import \{([^}]*)\} from '@courthive\/competition-catalogue';/gm)].flatMap((match) =>
+    match[1]
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
 const docs = join(REPO_ROOT, 'documentation/docs');
 const factorySetup = `
 tournamentEngine.setState({ tournamentId: 'docs', participants: [
@@ -41,37 +52,37 @@ if (JSON.stringify(creditedPoints) !== '[11,11,8,8]') throw new Error('timed ind
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: 'POLICY_RATINGS_ELO_538_NBA.ratings',
+    contains: 'TEMPLATE_RATINGS_ELO_538_NBA.ratings',
     setup: recordResult,
     check: ratedAs('nbaValues', [1532, 1468]),
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: 'POLICY_RATINGS_ELO_538_NFL.ratings',
+    contains: 'TEMPLATE_RATINGS_ELO_538_NFL.ratings',
     setup: recordResult,
     check: ratedAs('nflValues', [1537, 1463]),
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: 'POLICY_RATINGS_WORLD_RUGBY.ratings',
+    contains: 'TEMPLATE_RATINGS_WORLD_RUGBY.ratings',
     setup: recordResult,
     check: ratedAs('rugbyValues', [80.56, 75.72]),
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: 'POLICY_RATINGS_FIVB.ratings',
+    contains: 'TEMPLATE_RATINGS_FIVB.ratings',
     setup: recordResult,
     check: ratedAs('volleyballValues', [416.51, 190.49]),
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: 'POLICY_RATINGS_FIFA_WOMEN.ratings',
+    contains: 'TEMPLATE_RATINGS_FIFA_WOMEN.ratings',
     setup: recordResult,
     check: ratedAs('womenValues', [1520, 1480]),
   },
   {
     page: RATINGS_OTHER_SPORTS,
-    contains: "ratingsPolicy: 'POLICY_RATINGS_ELO_538_NHL'",
+    contains: 'ratingsPolicy: ratingsPresets.TEMPLATE_RATINGS_ELO_538_NHL',
     setup: recordResult,
     check: ratedAs('hockeyNames', ['Elo, FiveThirtyEight NHL']),
   },
@@ -110,8 +121,8 @@ engine.addPoint({ winner: 0, rallyLength: 9 });`,
     contains: 'tournamentEngine.addLinkedConsolationStructure',
     setup: factorySetup,
     check: `if (!result.success) throw new Error('linked consolation');
-const { structures } = tournamentEngine.getDrawStructures({ drawId });
-if (!structures || structures.length !== 2) throw new Error('attached structures');`,
+const { drawDefinition: linkedDraw } = tournamentEngine.getEvent({ drawId });
+if (linkedDraw?.structures?.length !== 2) throw new Error('attached structures');`,
   },
   {
     page: 'tmx/draws.md',
@@ -133,20 +144,14 @@ if (found?.person?.contacts?.[0]?.mobileTelephone !== '+1-555-0123') throw new E
 
   {
     page: 'implementation/draws/getDrawTypeCoercion.md',
-    contains: 'const drawTypeCoercion = engine.getDrawTypeCoercion',
-    setup:
-      factorySetup +
-      `
-const engine = tournamentEngine; const policyDefinitions = { draws: { drawTypeCoercion: false } }; const appliedPolicies = {}; const drawType = 'SINGLE_ELIMINATION';`,
+    contains: 'const drawTypeCoercion = tools.draws.getDrawTypeCoercion',
+    setup: `const policyDefinitions = { draws: { drawTypeCoercion: false } }; const appliedPolicies = {}; const drawType = 'SINGLE_ELIMINATION';`,
     check: `if (drawTypeCoercion !== false) throw new Error('coercion policy must return boolean false');`,
   },
   {
     page: 'implementation/records/participantScheduledMatchUps.md',
-    contains: 'const scheduledResult = engine.participantScheduledMatchUps',
-    setup:
-      factorySetup +
-      `
-const engine = tournamentEngine; const matchUps: any[] = [{ matchUpId: 'late', schedule: { scheduledDate: '2026-10-18', scheduledTime: '12:00' } }, { matchUpId: 'early', schedule: { scheduledDate: '2026-10-18', scheduledTime: '09:00' } }];`,
+    contains: 'const scheduledResult = tools.matchUps.participantScheduledMatchUps',
+    setup: `const matchUps = [{ matchUpId: 'late', schedule: { scheduledDate: '2026-10-18', scheduledTime: '12:00' } }, { matchUpId: 'early', schedule: { scheduledDate: '2026-10-18', scheduledTime: '09:00' } }];`,
     check: `const grouped = 'scheduledMatchUps' in scheduledResult ? scheduledResult.scheduledMatchUps : undefined;
 const rows = grouped && Object.values(grouped)[0];
 if (!Array.isArray(rows) || rows.map((m) => m.matchUpId).join(',') !== 'early,late') throw new Error('grouping/sort result');`,
@@ -163,20 +168,20 @@ const engine = tournamentEngine; const matchUpId = 'context'; const matchUps = [
 
   {
     page: 'implementation/records/addNotes.md',
-    contains: 'tournamentGovernor.addNotes({ element, notes })',
-    setup: `const element: { notes?: string } = {}; const notes = 'documented notes';`,
-    check: `if (element.notes !== notes) throw new Error('notes must mutate the supplied element');`,
+    contains: "const result = tournamentEngine.execute({ method: 'addNotes'",
+    check: `const refusal = result as { error?: { code?: string }; context?: { method?: string } } | undefined;
+if (refusal?.error?.code !== 'ERR_METHOD_REMOVED' || refusal?.context?.method !== 'addNotes' || element.notes !== 'Original note') throw new Error('retired addNotes must identify itself and preserve the notes');`,
   },
 
   {
     page: 'implementation/validation/validMatchUp.md',
-    contains: 'const valid = matchUpGovernor.validMatchUp(matchUp)',
+    contains: 'const valid = tools.matchUps.validMatchUp(matchUp)',
     setup: `const matchUp = { matchUpId: 'shape' };`,
     check: `if (valid !== true) throw new Error('raw matchUp boolean validation');`,
   },
   {
     page: 'implementation/validation/validMatchUps.md',
-    contains: 'const valid = matchUpGovernor.validMatchUps(matchUps)',
+    contains: 'const valid = tools.matchUps.validMatchUps(matchUps)',
     setup: `const matchUps = [{ matchUpId: 'shape' }];`,
     check: `if (valid !== true) throw new Error('raw array boolean validation');`,
   },
@@ -222,9 +227,11 @@ try {
     if (fences.length !== 1)
       throw new Error(`${example.page}: expected exactly one selected fence, got ${fences.length}`);
     example.code = `${example.setup ?? ''}\n${fences[0]}\n${example.check}`;
-    const body = example.code.replaceAll("from 'tods-competition-factory'", `from ${JSON.stringify(packageTypes)}`);
+    const body = example.code
+      .replaceAll("from 'competition-factory'", `from ${JSON.stringify(packageTypes)}`)
+      .replaceAll(`from '${CATALOGUE}'`, `from ${JSON.stringify(join(catalogueRoot, 'index.mjs'))}`);
     const file = join(workdir, `example-${index}.ts`);
-    const imports = `import { scoreGovernor, tournamentEngine, mocksEngine, tournamentGovernor, matchUpGovernor, scaleEngine, fixtures } from ${JSON.stringify(packageTypes)};\n`;
+    const imports = `import { scoreGovernor, tournamentEngine, mocksEngine, tournamentGovernor, matchUpGovernor, scaleEngine, fixtures, tools } from ${JSON.stringify(packageTypes)};\n`;
     // The overview already imports scoreGovernor; avoid a duplicate import.
     writeFileSync(file, (body.includes('import { scoreGovernor }') ? '' : imports) + body + '\nexport {};\n');
     return file;
@@ -250,6 +257,7 @@ try {
     throw new Error('Documentation example typecheck failed');
   }
   for (const example of cases) {
+    const fromCatalogue = catalogueNames(example.code);
     const sourceCode = example.code.replace(/^import .* from .*;\s*$/gm, '');
     const code = ts.transpileModule(sourceCode, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
@@ -262,6 +270,8 @@ try {
       'matchUpGovernor',
       'scaleEngine',
       'fixtures',
+      'tools',
+      ...fromCatalogue,
       code,
     )(
       factory.scoreGovernor,
@@ -271,6 +281,8 @@ try {
       factory.matchUpGovernor,
       factory.scaleEngine,
       factory.fixtures,
+      factory.tools,
+      ...fromCatalogue.map((name) => catalogue[name]),
     );
     console.log(`[docs-examples] PASS ${example.page}: ${example.contains}`);
   }

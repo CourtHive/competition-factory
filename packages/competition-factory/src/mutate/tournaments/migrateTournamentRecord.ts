@@ -3,11 +3,14 @@ import { fromLegacyEventConstraints } from '@Query/drawDefinition/getDrawComposi
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { getMatchUpPresence, getParticipantPresence } from '@Acquire/presenceAttestations';
 import { normalizePenaltyType } from '@Query/participants/normalizePenaltyType';
+import { inspectLegacyDrawShape } from '@Helpers/drawTopology/legacyDrawShape';
 import { storeGoesToResult } from '@Query/matchUps/addGoesTo';
 
 // constants and types
 import { DrawDefinition, Event, MatchUp, Participant, Structure, TimeItem, Tournament } from '@Types/tournamentTypes';
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
+import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
 import { SIGN_IN_STATUS } from '@Constants/participantConstants';
 import { ResultType, ResultWarning } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -28,8 +31,6 @@ import {
   VENUE_PROMOTIONS,
   COURT_PROMOTIONS,
 } from '@Constants/legacyShapePromotions';
-import { SANCTIONING_CONSTRAINTS } from '@Constants/extensionConstants';
-import { CHECK_IN, CHECK_OUT } from '@Constants/timeItemConstants';
 
 function promoteFlatExtension(element: any, p: ExtensionPromotion, clearLegacy: boolean): boolean {
   const extensions = element?.extensions;
@@ -97,6 +98,8 @@ type MigrationResult = ResultType & {
 };
 
 type MigrateTournamentRecordArgs = {
+  /** Apply only the lossless structure/link normalization for the strict draw schema. */
+  scope?: 'drawShape';
   tournamentRecord: Tournament;
   // when true (default) the legacy `extensions[]` entry / schedule timeItem is
   // removed after the first-class attribute is set. set to false for a
@@ -167,7 +170,7 @@ function promoteSanctionConstraints(record: Tournament, clearLegacy: boolean, wa
       warnings.push({ code: SANCTION_CONSTRAINTS_NOT_PROMOTED, info });
       return 0;
     }
-    const legacyEvents = extensions[index]?.value?.events;
+    const legacyEvents = (extensions[index]?.value as { events?: unknown } | undefined)?.events;
     const organisationName = sanction.authority?.organisationName;
     sanction.constraints = {
       definedBy: { providerId, ...(organisationName ? { organisationName } : {}) },
@@ -215,7 +218,19 @@ function migrateGoesTo(drawDefinition: DrawDefinition, eventId: string | undefin
   }
 }
 
+function normalizeDrawShape(drawDefinition: DrawDefinition, eventId: string | undefined, context: MigrationContext) {
+  const { counts, clearLegacy } = context;
+  const { redundant, conflicts } = inspectLegacyDrawShape(drawDefinition);
+  for (const info of conflicts)
+    context.warnings.push({ code: 'DRAW_SHAPE_CONFLICT', drawId: drawDefinition.drawId, eventId, info });
+  if (clearLegacy) {
+    for (const { object, key } of redundant) Reflect.deleteProperty(object, key);
+    counts.drawShapeFields += redundant.length;
+  }
+}
+
 function migrateDrawDefinition(drawDefinition: DrawDefinition, eventId: string | undefined, context: MigrationContext) {
+  normalizeDrawShape(drawDefinition, eventId, context);
   const { counts, clearLegacy } = context;
   counts.drawDefinitions += applyFlatPromotions(drawDefinition, DRAW_DEFINITION_PROMOTIONS, clearLegacy);
   for (const entry of drawDefinition.entries ?? []) {
@@ -245,15 +260,21 @@ function sumCounts(counts: MigrationCounts): number {
 export function migrateTournamentRecord({
   tournamentRecord,
   clearLegacy = true,
+  scope,
 }: MigrateTournamentRecordArgs): MigrationResult {
   if (!tournamentRecord || typeof tournamentRecord !== 'object') return { error: MISSING_TOURNAMENT_RECORD };
 
+  if (scope !== undefined && scope !== 'drawShape') return { error: INVALID_VALUES };
   const counts = emptyLegacyShapeCounts();
   const warnings: ResultWarning[] = [];
-  migrateTournamentLevel(tournamentRecord, counts, clearLegacy, warnings);
-  migrateVenuesAndCourts(tournamentRecord, counts, clearLegacy);
-  for (const event of tournamentRecord.events ?? []) {
-    migrateEvent(event, { counts, clearLegacy, warnings });
+  const context = { counts, clearLegacy, warnings };
+  if (scope === 'drawShape') {
+    for (const event of tournamentRecord.events ?? [])
+      for (const draw of event.drawDefinitions ?? []) normalizeDrawShape(draw, event.eventId, context);
+  } else {
+    migrateTournamentLevel(tournamentRecord, counts, clearLegacy, warnings);
+    migrateVenuesAndCourts(tournamentRecord, counts, clearLegacy);
+    for (const event of tournamentRecord.events ?? []) migrateEvent(event, context);
   }
 
   return {

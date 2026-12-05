@@ -12,11 +12,11 @@ import { planAppend, planFieldWrite } from '@Mutate/planCommit';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
+import { ScaleItem, ResultType, ScaleAttributes } from '@Types/factoryTypes';
 import { ADD_SCALE_ITEMS, AUDIT } from '@Constants/topicConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
-import { ScaleItem, ResultType } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SCALE } from '@Constants/scaleConstants';
@@ -37,7 +37,10 @@ type SetParticipantScaleItemArgs = {
   scaleItem?: ScaleItem;
 };
 
-export function setParticipantScaleItem(params: SetParticipantScaleItemArgs) {
+export function setParticipantScaleItem(params: SetParticipantScaleItemArgs): ResultType & {
+  existingValue?: ScaleItem['scaleValue'];
+  newValue?: ScaleItem['scaleValue'];
+} {
   const { removePriorValues, tournamentRecord, participantId, scaleItem } = params;
   let equivalentValue, participant;
   let committedValue: ScaleItem['scaleValue'];
@@ -90,13 +93,19 @@ type SetParticipantScaleItemsArgs = {
     scaleItems: ScaleItem[];
     participantId: string;
   }[];
-  context?: { [key: string]: any };
+  /**
+   * recorded as an ADD_SCALE_ITEMS time item on the event or draw named by its eventId / drawId (else the
+   * tournament), holding the other keys; `scaleAttributes.scaleType` becomes the item's subType
+   */
+  context?: { eventId?: string; drawId?: string; scaleAttributes?: Partial<ScaleAttributes>; [key: string]: unknown };
   tournamentRecord: Tournament;
   removePriorValues?: boolean;
-  auditData?: any;
+  auditData?: object;
 };
 
-export function setParticipantScaleItems(params: SetParticipantScaleItemsArgs) {
+export function setParticipantScaleItems(
+  params: SetParticipantScaleItemsArgs,
+): ResultType & { modificationsApplied?: number } {
   const { scaleItemsWithParticipantIds = [], removePriorValues, tournamentRecord, auditData, context } = params;
 
   const paramsCheck = requireParams({ tournamentRecord }, [TOURNAMENT_RECORD]);
@@ -154,7 +163,7 @@ function ineligibleTeamScale(participant: Participant, scaleItem: ScaleItem) {
 
 // Public single-item eligibility also applies to each destination of a ratings run.
 export function planEligibleScaleItem(params: ScaleItemWriteArgs, appends?: PlannedAppends) {
-  if (ineligibleTeamScale(params.participant, params.scaleItem)) {
+  if (!params.scaleItem || ineligibleTeamScale(params.participant, params.scaleItem)) {
     return { error: INVALID_SCALE_ITEM };
   }
   return planParticipantScaleItem(params, appends);

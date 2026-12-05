@@ -1,10 +1,11 @@
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { completeMatchUp } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
+import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-catalogue';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, it } from 'vitest';
 
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
 import { CONSOLATION } from '@Constants/drawDefinitionConstants';
-import SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import { getDrawStructures } from '@Acquire/findStructure';
 
 it('can support ITF Consolation participant placement', () => {
@@ -46,10 +47,10 @@ it('can support ITF Consolation participant placement', () => {
     stageSequence: 1,
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(8);
@@ -95,10 +96,10 @@ it('can support USTA Consolation participant placement', () => {
     stageSequence: 1,
   });
 
-  const positionAssignmentByesCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentByesCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.bye,
   ).length;
-  const positionAssignmentParticipantidsCount = consolationStructure.positionAssignments?.filter(
+  const positionAssignmentParticipantidsCount = positionAssignmentsOf(consolationStructure)?.filter(
     (assignment) => !!assignment.participantId,
   ).length;
   expect(positionAssignmentByesCount).toEqual(8);

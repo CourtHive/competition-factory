@@ -10,7 +10,7 @@
 
 import { deduceMatchUpFormat } from '@Helpers/matchUpFormatCode/deduceMatchUpFormat';
 import { createMatchUp } from '@Scoring/v1/createMatchUp';
-import { addPoint } from '@Scoring/v1/addPoint';
+import { applyPoint } from '@Scoring/v1/addPoint';
 import { getScore } from '@Scoring/v1/getScore';
 
 // constants
@@ -134,7 +134,7 @@ export function pbpValidator(options: PBPValidationOptions): PBPValidationResult
     }
 
     try {
-      matchUp = addPoint(matchUp, { winner: winner as 0 | 1 });
+      matchUp = applyPoint(matchUp, { winner: winner as 0 | 1 });
       pointsProcessed++;
 
       if (debug) {

@@ -1,3 +1,5 @@
+import type { TieFormat } from '@Types/tournamentTypes';
+import { updateTeamLineUp } from '@Mutate/drawDefinitions/updateTeamLineUp';
 import { describe, expect, test } from 'vitest';
 
 import mocksEngine from '@Assemblies/engines/mock';
@@ -16,7 +18,7 @@ import { TEAM_EVENT } from '@Constants/eventConstants';
  * belongs to no team may join a lineUp, and the result says so with a NOT_ON_TEAM_ROSTER warning. Event entries
  * may still overlap (they are a pool); every method that writes a lineUp enforces the rule.
  */
-const tieFormat = {
+const tieFormat: TieFormat = {
   winCriteria: { valueGoal: 2 },
   collectionDefinitions: [
     { collectionId: 'sA', collectionName: 'Singles A', matchUpType: SINGLES, matchUpCount: 1, matchUpValue: 1 },
@@ -179,6 +181,7 @@ describe('one player, one team, per event', () => {
     const {
       drawIds: [drawId],
       teams,
+      eventId,
     } = setup();
     const { dual, sideTeamIds } = firstDual(drawId);
     const side1Team = teams.find(({ participantId }) => participantId === sideTeamIds[0]);
@@ -198,10 +201,15 @@ describe('one player, one team, per event', () => {
     let result: any = tournamentEngine.applyLineUps({ matchUpId: dual.matchUpId, lineUps: [lineUp], drawId });
     expect(result.error).toEqual(SHARED_INDIVIDUAL_PARTICIPANT);
 
-    result = tournamentEngine.updateTeamLineUp({ participantId: side1Team.participantId, tieFormat, lineUp, drawId });
+    const tournamentRecord = tournamentEngine.getTournament().tournamentRecord;
+    const event = tournamentRecord.events.find((item) => item.eventId === eventId);
+    const drawDefinition = event.drawDefinitions.find((item) => item.drawId === drawId);
+    const drawContext = { tournamentRecord, event, drawDefinition };
+    result = updateTeamLineUp({ ...drawContext, participantId: side1Team.participantId, tieFormat, lineUp, drawId });
     expect(result.error).toEqual(SHARED_INDIVIDUAL_PARTICIPANT);
 
-    result = tournamentEngine.updateTeamLineUp({
+    result = updateTeamLineUp({
+      ...drawContext,
       participantId: side1Team.participantId,
       tieFormat,
       lineUp: [lineUp[0]],

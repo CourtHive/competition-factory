@@ -14,9 +14,9 @@ const { tests } = JSON.parse(
 
 test('only the exact known source and changed fields receive its exception', async () => {
   const [source, rules] = Object.entries(tests).find(([, rules]) =>
-    rules.some((rule) => rule.reason === 'cascadeWriteErrorsReachTheCaller'),
+    rules.some((rule) => rule.reason === 'rollbackWithoutSnapshot'),
   );
-  const rule = rules.find((rule) => rule.reason === 'cascadeWriteErrorsReachTheCaller');
+  const rule = rules.find((rule) => rule.reason === 'rollbackWithoutSnapshot');
   const dir = await mkdtemp(join(tmpdir(), 'refusal-controls-'));
   try {
     for (const [ref, paths, expected] of [

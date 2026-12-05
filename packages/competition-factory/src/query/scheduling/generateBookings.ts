@@ -1,6 +1,7 @@
 import { matchUpFormatTimes, resolveTimingDetails } from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
 import { getScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { calculatePeriodLength } from '@Helpers/scheduling/calculatePeriodLength';
+import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { recordsDefaultPeriodLength } from './defaultPeriodLength';
 import { addDaysToDate, endOnTheDay } from '@Tools/civilDateTime';
 import { extractDate, extractTime } from '@Tools/dateTime';
@@ -9,6 +10,7 @@ import { hasSchedule } from '@Query/matchUp/hasSchedule';
 // constants and types
 import { MISSING_MATCHUPS, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
+import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 
@@ -42,9 +44,9 @@ export function eventBookingTiming(tournamentRecord: Tournament, event: Event): 
   const { scheduleTiming } = getScheduleTiming({ tournamentRecord, event });
   const drawScheduleTimings: { [drawId: string]: ScheduleTiming } = {};
   for (const drawDefinition of event.drawDefinitions ?? []) {
-    const drawTiming = getScheduleTiming({ tournamentRecord, drawDefinition, event }).scheduleTiming;
-    // only a draw that carries a policy of its own differs; recording only those keeps every other view unchanged
-    if (drawTiming.policy !== scheduleTiming.policy) drawScheduleTimings[drawDefinition.drawId] = drawTiming;
+    const { appliedPolicies } = getAppliedPolicies({ drawDefinition, policyTypes: [POLICY_TYPE_SCHEDULING] });
+    const policy = appliedPolicies?.[POLICY_TYPE_SCHEDULING];
+    if (policy) drawScheduleTimings[drawDefinition.drawId] = { ...scheduleTiming, policy };
   }
   return {
     eventType: event.eventType,

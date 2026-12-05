@@ -1,12 +1,14 @@
 import { allPlayoffPositionsFilled, isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateMatchUpOutcome } from '@Tests/helpers/generateMatchUpOutcome';
 import { chunkArray, intersection } from '@Tools/arrays';
 import { findStructure } from '@Acquire/findStructure';
 import { setsValues } from './roundRobinSetsValues';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
@@ -59,7 +61,7 @@ it('can advance players in Round Robin with Playoffs => 2 x 4 x 4', () => {
   const { eventId } = createdEvent;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
@@ -160,11 +162,11 @@ it('can advance players in Round Robin with Playoffs => 2 x 4 x 4', () => {
       matchUpFormat,
     });
 
-    const structureParticipantIds = Object.keys(participantResults);
+    const structureParticipantIds = Object.keys(participantResults ?? {});
     structureParticipantGroupings.push(structureParticipantIds);
 
     structureParticipantIds.forEach((key) => {
-      const { groupOrder } = participantResults[key];
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect([1, 2, 3, 4].includes(groupOrder)).toEqual(true);
@@ -194,13 +196,13 @@ it('can advance players in Round Robin with Playoffs => 2 x 4 x 4', () => {
     const finishingPositionGroup = structureFinishingPositions.flatMap(
       (finishingPosition) => finishingPositionGroups[finishingPosition],
     );
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
     expect(expectedParticipantIds.length).toEqual(groupsCount * structureFinishingPositions.length);
 
-    const positionAssignments = updatedStructure?.positionAssignments ?? [];
+    const positionAssignments = positionAssignmentsOf(updatedStructure) ?? [];
     const pairedPositions = chunkArray(positionAssignments, 2);
     const pairedParticipantIds = pairedPositions
       .map((positions) => positions.map((position) => position.participantId))
@@ -262,7 +264,7 @@ it('can advance players in Round Robin with Playoffs', () => {
   const { eventId } = createdEvent;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
@@ -363,11 +365,11 @@ it('can advance players in Round Robin with Playoffs', () => {
       matchUpFormat,
     });
 
-    const structureParticipantIds = Object.keys(participantResults);
+    const structureParticipantIds = Object.keys(participantResults ?? {});
     structureParticipantGroupings.push(structureParticipantIds);
 
     structureParticipantIds.forEach((key) => {
-      const { groupOrder } = participantResults[key];
+      const groupOrder = defined(participantResults?.[key]?.groupOrder);
       if (!finishingPositionGroups[groupOrder]) finishingPositionGroups[groupOrder] = [];
       finishingPositionGroups[groupOrder].push(key);
       expect([1, 2, 3, 4].includes(groupOrder)).toEqual(true);
@@ -397,13 +399,13 @@ it('can advance players in Round Robin with Playoffs', () => {
     const finishingPositionGroup = structureFinishingPositions.flatMap(
       (finishingPosition) => finishingPositionGroups[finishingPosition],
     );
-    const structureParticipantIds = updatedStructure?.positionAssignments
+    const structureParticipantIds = positionAssignmentsOf(updatedStructure)
       ?.map((assignment) => assignment.participantId)
       .filter(Boolean);
     const expectedParticipantIds = intersection(structureParticipantIds, finishingPositionGroup);
     expect(expectedParticipantIds.length).toEqual(groupsCount * structureFinishingPositions.length);
 
-    const positionAssignments = updatedStructure?.positionAssignments ?? [];
+    const positionAssignments = positionAssignmentsOf(updatedStructure) ?? [];
     const pairedPositions = chunkArray(positionAssignments, 2);
     const pairedParticipantIds = pairedPositions
       .map((positions) => positions.map((position) => position.participantId))

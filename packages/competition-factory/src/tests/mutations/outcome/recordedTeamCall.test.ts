@@ -1,4 +1,8 @@
-import { deleteNotices, setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
@@ -11,8 +15,7 @@ import { createSeededRandom } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } from '@Constants/tieFormatConstants';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -34,11 +37,8 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
+const { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -73,7 +73,6 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
  */
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -88,7 +87,6 @@ function generate(
   drawProfile: Record<string, unknown>,
   { bare, nonRandom = 1 }: { bare?: true; nonRandom?: number } = {},
 ) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -97,7 +95,7 @@ function generate(
     nonRandom,
   });
   if (bare) return;
-  expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success).toEqual(
+  expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
     true,
   );
 }
@@ -110,8 +108,7 @@ const duals = () =>
 const singles = (dual: any) => dual.tieMatchUps.filter((line: any) => line.matchUpType === 'SINGLES');
 
 /** the calls from a copy of `prepared`, each its own engine call, or all in one (`queued`) */
-function play(mode: OutcomePipelineMode, prepared: Tournament, calls: Call[], queued = false) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+function play(prepared: Tournament, calls: Call[], queued = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -124,7 +121,7 @@ function play(mode: OutcomePipelineMode, prepared: Tournament, calls: Call[], qu
       ]),
     ),
   });
-  setOutcomePipeline(mode);
+
   setClock('2026-10-25T00:01:00.000Z');
   v1Writes.count = 0;
   recorder.asked = 0;
@@ -160,7 +157,7 @@ describe('a recorded line tells the ledger of its own stamp', () => {
   // first call gave it. A dual's op that carried its lines with it stamped the line unseen, and the line was stamped
   // twice
   it('one engine call writing a line twice stamps it once', () => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: USTA_COLLEGE });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const line = singles(duals()[0])[0];
     expect(
       tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: line.matchUpId, outcome: won(1) }).success,
@@ -170,13 +167,13 @@ describe('a recorded line tells the ledger of its own stamp', () => {
       { matchUpId: line.matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } },
       { matchUpId: line.matchUpId, outcome: won(2) },
     ];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls, true);
+    const v1 = play(prepared, calls, true);
     expect(JSON.parse(v1.results)[0].results.map((result: any) => result.success)).toEqual([true, true]);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls, true);
+    {
+      const actual = play(prepared, calls, true);
       // the clear is recorded; the line's first result is one the planners write
       expect([actual.asked, actual.made]).toEqual([1, 1]);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -193,12 +190,12 @@ describe('a recorded line tells the ledger of its own stamp', () => {
 describe("a recorded line's result holds its dual's stored score, the very object", () => {
   // the stored dual itself, not the copy a query returns
   const storedDual = (matchUpId: string) =>
-    storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0].matchUps?.find(
+    matchUpsOf(storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0])?.find(
       (matchUp) => matchUp.matchUpId === matchUpId,
     ) as MatchUp;
 
   it('a line of a dual whose tieFormat declares its score REPORTED', () => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: USTA_COLLEGE });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const dual = duals()[0];
     const [first, second] = singles(dual);
     const { matchUpId } = dual;
@@ -206,7 +203,7 @@ describe("a recorded line's result holds its dual's stored score, the very objec
       tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: first.matchUpId, outcome: won(1) }).success,
     ).toEqual(true);
     const prepared = stored();
-    const reported = prepared.events?.[0].drawDefinitions?.[0].structures?.[0].matchUps?.find(
+    const reported = matchUpsOf(prepared.events?.[0].drawDefinitions?.[0].structures?.[0])?.find(
       (matchUp) => matchUp.matchUpId === matchUpId,
     );
     // CONTROL: the dual stores its own tieFormat (copied on at its first line), which now declares a reported score
@@ -214,12 +211,11 @@ describe("a recorded line's result holds its dual's stored score, the very objec
     Object.assign(reported?.tieFormat ?? {}, { scoreSource: 'REPORTED' });
 
     const calls: Call[] = [{ matchUpId: second.matchUpId, outcome: won(2) }];
-    for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2] as const) {
-      setOutcomePipeline(OUTCOME_PIPELINE_V1);
+    {
       tournamentEngine.setState(structuredClone(prepared), false);
       const held = storedDual(matchUpId).score;
       expect(held).toBeDefined();
-      setOutcomePipeline(mode);
+
       setClock('2026-10-25T00:01:00.000Z');
       recorder.made = 0;
       v1Writes.count = 0;
@@ -228,11 +224,11 @@ describe("a recorded line's result holds its dual's stored score, the very objec
       // the dual's score is the object it was, and the result holds it
       expect(storedDual(matchUpId).score).toBe(held);
       expect(result.tieMatchUpResult.score).toBe(held);
-      if (mode === OUTCOME_PIPELINE_V2) expect([recorder.made, v1Writes.count]).toEqual([1, 0]);
+      expect([recorder.made, v1Writes.count]).toEqual([1, 0]);
     }
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    const v1 = play(prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -245,7 +241,7 @@ describe("a recorded line's result holds its dual's stored score, the very objec
 describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () => {
   // a line with no line-up assigned can be made a double exit, and v1 refuses the result entered over it
   it('a result entered over a double exit on a line with no line-up assigned (ERR_MISSING_ASSIGNMENTS)', () => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: USTA_COLLEGE }, { bare: true });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) }, { bare: true });
     const line = singles(duals()[0])[0];
     const doubleExit = { matchUpStatus: DOUBLE_WALKOVER };
     expect(
@@ -253,10 +249,10 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     ).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome: won(1) }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].error.code).toEqual(MISSING_ASSIGNMENTS.code);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       // asked for (the planners abstain), and not made: v1's error on the copy is v1's answer, made on the stored record
       expect([actual.asked, actual.made]).toEqual([1, 0]);
       expect(actual.v1Writes).toEqual(v1.v1Writes);
@@ -272,13 +268,13 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     ['a winner alone', { winningSide: 1 }],
     ['a WALKOVER', { matchUpStatus: WALKOVER, winningSide: 1 }],
   ])('%s on a line to be played with no line-up assigned (ERR_MISSING_ASSIGNMENTS)', (_label, outcome) => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: DOMINANT_DUO }, { bare: true });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
     const line = singles(duals()[0])[0];
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    const v1 = play(prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 0]);
       expect(JSON.parse(actual.results)[0].error.code).toEqual(MISSING_ASSIGNMENTS.code);
       expect(actual.results).toEqual(v1.results);
@@ -293,7 +289,7 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     ['one side assigned, a single exit', { matchUpStatus: DEFAULTED, winningSide: 1 }, undefined, true],
     ['no side assigned, the scoring policy not requiring participants', { winningSide: 1 }, false, false],
   ])('%s is accepted', (_label, outcome, requireParticipantsForScoring, oneSide) => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: DOMINANT_DUO }, { bare: true });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
     if (requireParticipantsForScoring === false)
       tournamentEngine.attachPolicies({
         policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
@@ -312,10 +308,10 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     }
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: line.matchUpId, outcome }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -342,19 +338,19 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     [DOUBLE_WALKOVER, { matchUpStatus: WALKOVER, winningSide: 1 }],
     [DOUBLE_DEFAULT, { winningSide: 2 }],
   ])('a line %s on a dual decided by %j', (matchUpStatus, decided) => {
-    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormatName: DOMINANT_DUO });
+    generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) });
     const dual = duals().find((each: any) => each.roundNumber === 1);
     expect(
       tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: dual.matchUpId, outcome: decided }).success,
     ).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: dual.tieMatchUps[0].matchUpId, outcome: { matchUpStatus } }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
-      if (mode === OUTCOME_PIPELINE_V2) expect(actual.v1Writes).toEqual(0);
+      expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -368,7 +364,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
   // the next dual holds the exit a neighbouring dual's own double exit produced there, awarded to this dual's winner:
   // the dual keeps its winner (class 4), so the award stands
   it("a line's double exit on a dual decided by its own call, its winner awarded a produced exit in the next dual", () => {
-    generate({ drawSize: 8, drawType: SINGLE_ELIMINATION, tieFormatName: USTA_COLLEGE });
+    generate({ drawSize: 8, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const [, , third, fourth] = duals().filter((each: any) => each.roundNumber === 1);
     for (const [matchUpId, outcome] of [
       [third.matchUpId, { matchUpStatus: DOUBLE_DEFAULT }],
@@ -377,12 +373,12 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: fourth.tieMatchUps[5].matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } }];
-    const v1 = play(OUTCOME_PIPELINE_V1, prepared, calls);
+    const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     expect(nextDual(v1.record, fourth.matchUpId).winningSide).toEqual(2);
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
-    for (const mode of [OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-      const actual = play(mode, prepared, calls);
+    {
+      const actual = play(prepared, calls);
       expect([actual.asked, actual.made]).toEqual([1, 1]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -401,18 +397,35 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
  * it holds, and the notices. A call the planners write whole is not this file's.
  */
 const WALKS: [string, Record<string, unknown>, number][] = [
-  ['SINGLE_ELIMINATION 8, USTA_COLLEGE', { drawSize: 8, tieFormatName: USTA_COLLEGE }, 1],
-  ['SINGLE_ELIMINATION 8 of 7, LAVER_CUP', { drawSize: 8, participantsCount: 7, tieFormatName: LAVER_CUP }, 2],
-  ['ROUND_ROBIN 4, USTA_COLLEGE', { drawSize: 4, drawType: ROUND_ROBIN, tieFormatName: USTA_COLLEGE }, 3],
-  ['ROUND_ROBIN_WITH_PLAYOFF 8', { drawSize: 8, drawType: ROUND_ROBIN_WITH_PLAYOFF, tieFormatName: DOMINANT_DUO }, 4],
-  ['FEED_IN_CHAMPIONSHIP 8', { drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP, tieFormatName: DOMINANT_DUO }, 5],
+  ['SINGLE_ELIMINATION 8, USTA_COLLEGE', { drawSize: 8, tieFormat: resolveTieFormat(USTA_COLLEGE) }, 1],
+  [
+    'SINGLE_ELIMINATION 8 of 7, LAVER_CUP',
+    { drawSize: 8, participantsCount: 7, tieFormat: resolveTieFormat(LAVER_CUP) },
+    2,
+  ],
+  ['ROUND_ROBIN 4, USTA_COLLEGE', { drawSize: 4, drawType: ROUND_ROBIN, tieFormat: resolveTieFormat(USTA_COLLEGE) }, 3],
+  [
+    'ROUND_ROBIN_WITH_PLAYOFF 8',
+    { drawSize: 8, drawType: ROUND_ROBIN_WITH_PLAYOFF, tieFormat: resolveTieFormat(DOMINANT_DUO) },
+    4,
+  ],
+  [
+    'FEED_IN_CHAMPIONSHIP 8',
+    { drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP, tieFormat: resolveTieFormat(DOMINANT_DUO) },
+    5,
+  ],
   [
     'FIRST_MATCH_LOSER_CONSOLATION 8 of 6',
-    { drawSize: 8, participantsCount: 6, drawType: FIRST_MATCH_LOSER_CONSOLATION, tieFormatName: DOMINANT_DUO },
+    {
+      drawSize: 8,
+      participantsCount: 6,
+      drawType: FIRST_MATCH_LOSER_CONSOLATION,
+      tieFormat: resolveTieFormat(DOMINANT_DUO),
+    },
     6,
   ],
-  ['COMPASS 8', { drawSize: 8, drawType: COMPASS, tieFormatName: DOMINANT_DUO }, 7],
-  ['DOUBLE_ELIMINATION 8', { drawSize: 8, drawType: DOUBLE_ELIMINATION, tieFormatName: DOMINANT_DUO }, 8],
+  ['COMPASS 8', { drawSize: 8, drawType: COMPASS, tieFormat: resolveTieFormat(DOMINANT_DUO) }, 7],
+  ['DOUBLE_ELIMINATION 8', { drawSize: 8, drawType: DOUBLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, 8],
 ];
 
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
@@ -466,9 +479,9 @@ describe("along a seeded walk of a TEAM draw, a call a recording is asked for le
     for (let step = 0; step < 160; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
-      const v1 = play(OUTCOME_PIPELINE_V1, record, [call]);
+      const v1 = play(record, [call]);
       const next = stored();
-      const v2 = play(OUTCOME_PIPELINE_V2, record, [call]);
+      const v2 = play(record, [call]);
       record = next;
       if (!v2.asked) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
@@ -490,9 +503,9 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
   for (const matchUpType of ['SINGLES', 'DOUBLES']) {
     for (const winningSide of [1, 2]) {
       it.each([true, false])(`on a ${matchUpType} line with side ${winningSide} winning, decisive=%s`, (decisive) => {
-        generate({ drawSize: 2, tieFormatName: DOMINANT_DUO }, { bare: true });
+        generate({ drawSize: 2, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
         const prepared = stored();
-        const dual = prepared.events![0].drawDefinitions![0].structures![0].matchUps![0];
+        const dual = matchUpsOf(prepared.events![0].drawDefinitions![0].structures![0])![0];
         const line = dual.tieMatchUps!.find((m) => m.matchUpType === matchUpType)!;
         const oldWinner = 3 - winningSide;
         Object.assign(line, { matchUpStatus, winningSide: oldWinner });
@@ -520,8 +533,7 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
             outcome: won(winningSide, matchUpType === 'DOUBLES' ? '8-1' : '6-1 6-1'),
           },
         };
-        for (const mode of [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const) {
-          setOutcomePipeline(mode);
+        {
           expect(tournamentEngine.setState(structuredClone(prepared)).success).toBe(true);
           const before = canonicalJson(stored());
           const refused = tournamentEngine.executionQueue([structuredClone(directive)], false);
@@ -530,7 +542,7 @@ describe.each([DEFAULTED, WALKOVER, RETIRED])('replacing a stored %s', (matchUpS
 
           // The same stored outcome and score correction, this time with both line-ups attached.
           expect(
-            tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: 'd' }).success,
+            generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success,
           ).toBe(true);
           const accepted = tournamentEngine.executionQueue([structuredClone(directive)], false);
           expect(accepted.success).toBe(true);

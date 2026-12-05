@@ -7,6 +7,7 @@ import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { nonTeamTieFormatTargetRefusal } from '@Validators/nonTeamTieFormat';
 import { withEventChangeNotice } from '@Mutate/events/eventChangeNotice';
 import { coercedGender, normalizeGender } from '@Helpers/coercedGender';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
@@ -14,7 +15,7 @@ import { updateTieFormat } from '@Mutate/tieFormat/updateTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { TieScoreSourceEnum } from '@Types/tournamentTypes';
+import { CollectionDefinition, TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { tieFormatTelemetry } from './tieFormatTelemetry';
 import { isConvertableInteger } from '@Tools/math';
 import { intersection } from '@Tools/arrays';
@@ -72,7 +73,19 @@ type ModifyCollectionDefinitionArgs = {
 
 // A tieFormat written to the event, or to event.tieFormats (where a draw's, structure's or matchUp's
 // shared tieFormat lives), modifies the event: announced with MODIFY_EVENT when it changed.
+/**
+ * One change a tieFormat edit made: a collection's new attributes (`{ collectionId, matchUpFormat }`), its removal from a
+ * collection group, its recalculated winCriteria or a reset choice of matchUpType; the new tieFormatName; or a note.
+ */
+export type TieFormatModification =
+  | string
+  | (Partial<CollectionDefinition> & { tieFormatName?: string; change?: string; resetMatchUpTypeChoice?: boolean });
+
 export function modifyCollectionDefinition(params: ModifyCollectionDefinitionArgs) {
+  // a tieFormat edit on an event or draw that is not TEAM is refused, before anything is written
+  const targetRefusal = nonTeamTieFormatTargetRefusal(params);
+  if (targetRefusal)
+    return { ...targetRefusal, stack: ['modifyCollectionDefinition'] } as ReturnType<typeof modifyDefinition>;
   return withEventChangeNotice(params, () => modifyDefinition(params));
 }
 
@@ -107,7 +120,7 @@ function modifyDefinition({
   setValue,
 }: ModifyCollectionDefinitionArgs): ResultType & {
   tieFormat?: TieFormat;
-  modifications?: any[];
+  modifications?: TieFormatModification[];
 } {
   const stack = 'modifyCollectionDefinition';
 
@@ -145,14 +158,14 @@ function modifyDefinition({
   }
 
   const { matchUp, structure, tieFormat: existingTieFormat } = result;
-  const tieFormat = copyTieFormat(existingTieFormat);
+  const tieFormat = copyTieFormat(existingTieFormat)!;
 
   const sourceCollectionDefinition = existingTieFormat?.collectionDefinitions.find(
     (collectionDefinition) => collectionDefinition.collectionId === collectionId,
   );
   const targetCollectionDefinition = tieFormat?.collectionDefinitions.find(
     (collectionDefinition) => collectionDefinition.collectionId === collectionId,
-  );
+  ) as CollectionDefinition;
 
   if (!sourceCollectionDefinition)
     return decorateResult({
@@ -202,7 +215,7 @@ function modifyDefinition({
   });
   if (valueValidation?.error) return valueValidation;
 
-  const modifications: any[] = [];
+  const modifications: TieFormatModification[] = [];
   const valueModified = isValueModified({
     collectionValueProfiles,
     sourceCollectionDefinition,
@@ -240,7 +253,7 @@ function modifyDefinition({
         return collectionDefinition;
       }
     });
-    tieFormat.collectionGroups = tieFormat.collectionGroups.filter(
+    tieFormat.collectionGroups = tieFormat.collectionGroups!.filter(
       ({ groupNumber }) => groupNumber !== targetCollectionGroupNumber,
     );
     modifications.push({

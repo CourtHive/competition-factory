@@ -5,6 +5,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findDrawDefinition } from '@Acquire/findDrawDefinition';
 
 // constants
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
@@ -14,7 +15,22 @@ import {
   NO_MODIFICATIONS_APPLIED,
 } from '@Constants/errorConditionConstants';
 
-export function matchUpScheduleChange(params) {
+/** where a matchUp sits on the grid: its ids */
+type GridMatchUpIds = { matchUpId?: string; drawId?: string; tournamentId?: string };
+
+type MatchUpScheduleChangeArgs = {
+  tournamentRecords: TournamentRecords;
+  /** the matchUp moved */
+  sourceMatchUpContextIds?: GridMatchUpIds;
+  /** the matchUp it trades places with, if any */
+  targetMatchUpContextIds?: GridMatchUpIds;
+  sourceCourtId?: string;
+  targetCourtId?: string;
+  /** the date of the court day */
+  courtDayDate?: string;
+};
+
+export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
   const stack = 'matchUpScheduleChange';
   const { tournamentRecords } = params;
   if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
@@ -38,8 +54,8 @@ export function matchUpScheduleChange(params) {
 
   const { matchUps } = allCompetitionMatchUps({
     matchUpFilters: {
-      matchUpIds: [sourceMatchUpId, targetMatchUpId].filter(Boolean),
-      drawIds: [sourceDrawId, targetDrawId].filter(Boolean),
+      matchUpIds: [sourceMatchUpId, targetMatchUpId].filter(Boolean) as string[],
+      drawIds: [sourceDrawId, targetDrawId].filter(Boolean) as string[],
     },
     tournamentRecords: params.tournamentRecords,
   });

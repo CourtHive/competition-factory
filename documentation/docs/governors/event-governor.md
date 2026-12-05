@@ -4,12 +4,12 @@ title: Event Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`categoryCanContain`](/docs/implementation/records/categoryCanContain), [`removeScaleValues`](/docs/implementation/records/removeScaleValues), [`validateCategory`](/docs/implementation/validation/validateCategory). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
 ```js
-import { eventGovernor } from 'tods-competition-factory';
+import { eventGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -60,9 +60,12 @@ The `event` object may include:
 
 - `eventId` — optional, auto-generated UUID if not provided
 - `eventName` — display name
-- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions
-- `tieFormat` — required for TEAM events (validated), or use `tieFormatName` to select a preset
-- `tieFormatName` — optional — selects a built-in tieFormat by name (e.g. `'COLLEGE_DEFAULT'`)
+- `eventType` — defaults to `SINGLES_EVENT`; use `TEAM_EVENT` for team competitions. Any value other than `SINGLES`,
+  `DOUBLES`, `TEAM` or `HYBRID` is refused with `INVALID_EVENT_TYPE`, and nothing is written
+- `tieFormat` — the TEAM event's tie format (validated); without one, a TEAM draw takes the default format when it is
+  generated. A `tieFormatName` alone selects nothing and is refused with `INVALID_VALUES`: pass the `tieFormat` object
+  (named ones are published by `@courthive/competition-catalogue`). For any other
+  `eventType`, a `tieFormat`, `tieFormatName`, `tieFormatId` or `tieFormats` is refused with `INVALID_TIE_FORMAT`
 - `startDate`, `endDate` — optional, default to tournament dates
 - `category`, `gender`, `matchUpFormat` — optional event metadata
 
@@ -77,9 +80,9 @@ When called via the public engine API (not `internalUse`), `event.entries` and `
 Adds one flight to the event's flight profile, numbered after the highest existing flight, without changing the other
 flights or their draws.
 
-A participant who is already in another flight, or in a draw (every draw counts as a flight), is still added, but the
-result carries a warning: `{ code: PARTICIPANT_IN_OTHER_FLIGHT, info: { participantIds } }` (`flightConstants`). From
-8.0.0 such a call is refused unless `force: true` is given.
+A participant who is already in another flight, or in a draw (every draw counts as a flight), is refused: the call
+returns `EXISTING_FLIGHT` with `context.participantIds` and writes nothing. With `force: true` the flight is added and
+the result carries a warning: `{ code: PARTICIPANT_IN_OTHER_FLIGHT, info: { participantIds } }` (`flightConstants`).
 
 ```js
 engine.addFlight({
@@ -87,6 +90,7 @@ engine.addFlight({
   drawName,
   eventId,
   drawId, // optional -- if scenario involves client and server side tournamentEngines, provide { drawId: UUID() }
+  force, // optional -- add even when a participant is already in another flight or draw
   stage,
 });
 ```
@@ -219,8 +223,7 @@ Generates multiple events from a tieFormat definition, typically for team compet
 
 ```js
 const { events } = engine.generateEventsFromTieFormat({
-  tieFormat, // required, or tieFormatName
-  tieFormatName, // a named tie format from tieFormatConstants, instead of tieFormat
+  tieFormat, // required
   category, // optional
   gender, // optional
 });
@@ -228,14 +231,20 @@ const { events } = engine.generateEventsFromTieFormat({
 
 **Purpose:** Automatically create event structure for team competitions from tieFormat.
 
-A `tieFormatName` the catalogue does not hold is refused with `INVALID_VALUES`. Earlier releases accepted any non-empty
-name and built the `STANDARD` tie format for one they did not know.
+A call without a `tieFormat` is refused (`INVALID_VALUES`): the factory holds no named formats, so `tieFormatName` is
+not an input. Earlier releases built a named format from it.
 
 ---
 
 ## getEligibleEvents
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents). Package-export status is a separate decision.
+Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
+
+```js
+const { events } = engine.getEvents();
+const { eventEligibility } = engine.getEligibleEvents({ participant, events });
+// eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
+```
 
 ## getEvent
 

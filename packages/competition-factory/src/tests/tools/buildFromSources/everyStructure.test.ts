@@ -1,4 +1,5 @@
 import { buildFromSources } from '@Generators/ingestion/buildFromSources/buildFromSources';
+import { defined } from '@Tests/helpers/defined';
 import { randomSource, setRandomSource } from '@Tools/prng';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -51,12 +52,15 @@ function generated(drawProfile: Record<string, any>, playoffPositions?: number[]
     nonRandom: 1,
   });
   if (playoffPositions) {
-    const structureId = tournamentRecord.events[0].drawDefinitions[0].structures[0].structureId;
+    const structureId = defined(
+      defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+      'structures',
+    )[0].structureId;
     expect(tournamentEngine.addPlayoffStructures({ drawId, structureId, playoffPositions }).success).toEqual(true);
   }
   // complete every matchUp, playoffs included, on the record itself
   const record = tournamentEngine.getTournament().tournamentRecord;
-  const event = record.events[0];
+  const event = defined(record.events)[0];
   const drawDefinition = event.drawDefinitions[0];
   mocksEngine.completeDrawMatchUps({
     completeRoundRobinPlayoffs: true,
@@ -114,13 +118,15 @@ describe('buildFromSources builds every structure of a draw', () => {
       expect(result.inferredLinks).toEqual([]);
       expect(result.derivedLinks.flatMap(({ issues }) => issues)).toEqual([]);
 
-      const rebuilt = result.record.events[0].drawDefinitions[0];
+      const rebuilt = defined(defined(result.record.events)[0].drawDefinitions)[0];
       // every structure, by id, in the source's order
-      expect(rebuilt.structures.map((s) => s.structureId)).toEqual(sourceDraw.structures.map((s) => s.structureId));
+      expect(defined(rebuilt.structures).map((s) => s.structureId)).toEqual(
+        sourceDraw.structures.map((s) => s.structureId),
+      );
 
       // every matchUp, and every decided one keeps its result
       const before = new Map(matchUpsOf(original.structures).map((m) => [m.matchUpId, m]));
-      const after = matchUpsOf(rebuilt.structures);
+      const after = matchUpsOf(defined(rebuilt.structures));
       expect(after.length).toEqual(before.size);
       for (const m of after) {
         expect(m.winningSide).toEqual(before.get(m.matchUpId).winningSide);
@@ -156,7 +162,9 @@ describe('buildFromSources builds every structure of a draw', () => {
     draw.structures[1].structureName = 'Playoff 9';
     draw.structures[2].structureName = 'Gold';
     const { record, derivedLinks } = buildFromSources([eventData]);
-    expect(sortedLinks(record.events[0].drawDefinitions[0].links)).toEqual(sortedLinks(original.links));
+    expect(sortedLinks(defined(defined(record.events)[0].drawDefinitions)[0].links)).toEqual(
+      sortedLinks(original.links),
+    );
     expect(derivedLinks[0].derived.map(({ basis }) => basis)).toEqual(['roundRobinPlayoff', 'roundRobinPlayoff']);
   });
 
@@ -167,7 +175,9 @@ describe('buildFromSources builds every structure of a draw', () => {
       for (const m of Object.values<any>(playoff.roundMatchUps).flat()) m.sides = [];
     }
     const { record, derivedLinks } = buildFromSources([eventData]);
-    expect(sortedLinks(record.events[0].drawDefinitions[0].links)).toEqual(sortedLinks(original.links));
+    expect(sortedLinks(defined(defined(record.events)[0].drawDefinitions)[0].links)).toEqual(
+      sortedLinks(original.links),
+    );
     expect(derivedLinks[0].derived.map(({ basis }) => basis)).toEqual([
       'roundRobinPlayoffByName',
       'roundRobinPlayoffByName',
@@ -188,8 +198,8 @@ describe('buildFromSources builds every structure of a draw', () => {
   it('a one-structure draw is built as before: no links, one structure', () => {
     const { eventData } = generated({ drawType: SINGLE_ELIMINATION, drawSize: 16 });
     const result = buildFromSources([eventData]);
-    const rebuilt = result.record.events[0].drawDefinitions[0];
-    expect(rebuilt.structures.length).toEqual(1);
+    const rebuilt = defined(defined(result.record.events)[0].drawDefinitions)[0];
+    expect(defined(rebuilt.structures).length).toEqual(1);
     expect(rebuilt.links).toBeUndefined();
     expect(result.derivedLinks).toEqual([]);
   });

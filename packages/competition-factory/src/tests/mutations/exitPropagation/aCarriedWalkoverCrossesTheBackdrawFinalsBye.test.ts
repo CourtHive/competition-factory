@@ -1,10 +1,11 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { expect, it } from 'vitest';
 
 // constants
-import { OUTCOME_PIPELINE_DIFFERENTIAL } from '@Constants/outcomePipelineConstants';
+
 import { BYE, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
@@ -62,7 +63,6 @@ it('the grand final is a walkover won by the Main final winner, with v2 agreeing
   const winner = mainFinal.sides.find((side: any) => side.sideNumber === 1).participantId;
   const carrier = mainFinal.sides.find((side: any) => side.sideNumber === 2).participantId;
 
-  setOutcomePipeline(OUTCOME_PIPELINE_DIFFERENTIAL);
   const result = enter(drawId, FINAL_WALKOVER);
   expect(result.thrown, 'v2 and v1 disagree').toBeUndefined();
   expect(result.error).toBeUndefined();

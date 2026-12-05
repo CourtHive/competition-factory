@@ -6,7 +6,7 @@ title: isValid
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from `matchUpFormatGovernor` at 8.0.0**. Its 7.x route still works. It leaves the engines with it. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This route is **removed from `matchUpFormatGovernor` in 8.0.0**. Use `tools.formats.isValidMatchUpFormat`. The former engine call returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -20,12 +20,12 @@ export function isValidMatchUpFormat({ matchUpFormat }: { matchUpFormat: string 
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns a removal error before writing state or emitting notices.
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor placements:** `matchUpFormatGovernor`.
+- **Standalone package API after 8.0.0:** supported through `tools.formats.isValidMatchUpFormat`.
 - **Implementation:** [`src/validators/isValidMatchUpFormat.ts` — `isValidMatchUpFormat`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/validators/isValidMatchUpFormat.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.formats.isValidMatchUpFormat`, the function this aliases (available from 7.49). The alias is not carried over.
 

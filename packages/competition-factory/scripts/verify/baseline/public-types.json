@@ -1,0 +1,1254 @@
+{
+  "availability": {
+    "defaultEvaluators.concat": {
+      "param:index": 1
+    }
+  },
+  "engine": {
+    "addCollectionDefinition": {
+      "ret:index": 3
+    },
+    "addCourts": {
+      "param:index": 1
+    },
+    "addDynamicRatings": {
+      "param:index": 1
+    },
+    "addEvent": {
+      "ret:index": 1
+    },
+    "addExtension": {
+      "param:index": 1
+    },
+    "addMatchUpScheduleItems": {
+      "param:index": 4
+    },
+    "addParticipant": {
+      "param:index": 1
+    },
+    "addPenalty": {
+      "param:index": 1
+    },
+    "addPersonRequests": {
+      "param:index": 2
+    },
+    "addPersons": {
+      "param:index": 1
+    },
+    "addPlayoffStructures": {
+      "param:index": 3
+    },
+    "addScheduleScenario": {
+      "param:index": 1
+    },
+    "addSchedulingProfileRound": {
+      "param:index": 1
+    },
+    "addVenue": {
+      "param:index": 2
+    },
+    "addVenueOtherId": {
+      "param:index": 1
+    },
+    "allCompetitionMatchUps": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "allDrawMatchUps": {
+      "param:index": 4,
+      "ret:index": 8
+    },
+    "allEventMatchUps": {
+      "param:index": 4,
+      "ret:index": 7
+    },
+    "allocateTeamMatchUpCourts": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "allTournamentMatchUps": {
+      "param:index": 4,
+      "ret:index": 6
+    },
+    "analyzeDraws": {
+      "ret:index": 1
+    },
+    "analyzeMatchUp": {
+      "ret:index": 1
+    },
+    "applyScheduleScenario": {
+      "param:index": 1
+    },
+    "applyTournamentRankingPoints": {
+      "ret:index": 1
+    },
+    "assignMatchUpCourt": {
+      "param:index": 1
+    },
+    "assignMatchUpScorekeeper": {
+      "param:index": 1
+    },
+    "assignMatchUpTimekeeper": {
+      "param:index": 1
+    },
+    "assignMatchUpVenue": {
+      "param:index": 1
+    },
+    "attachGeneratedLineUps": {
+      "param:index": 1
+    },
+    "attachPolicies": {
+      "param:index": 1
+    },
+    "automatedPositioning": {
+      "param:index": 2
+    },
+    "buildReportContext": {
+      "ret:index": 7
+    },
+    "bulkMatchUpStatusUpdate": {
+      "param:index": 1
+    },
+    "bulkRescheduleMatchUps": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "bulkScheduleMatchUps": {
+      "param:index": 1
+    },
+    "bulkScheduleTournamentMatchUps": {
+      "param:index": 3
+    },
+    "bulkUpdateCourtAssignments": {
+      "param:index": 1
+    },
+    "calculateScheduleTimes": {
+      "param:index": 1
+    },
+    "checkInParticipant": {
+      "param:index": 1
+    },
+    "checkOutParticipant": {
+      "param:index": 1
+    },
+    "checkSetIsComplete": {
+      "param:keys": 2
+    },
+    "checkValidEntries": {
+      "param:index": 1
+    },
+    "clearScheduledMatchUps": {
+      "param:index": 1
+    },
+    "competitionScheduleMatchUps": {
+      "param:index": 1,
+      "ret:index": 10
+    },
+    "courtGridRows": {
+      "ret:index": 1
+    },
+    "createTournamentRecord": {
+      "param:index": 1,
+      "ret:index": 5
+    },
+    "deleteCourt": {
+      "param:index": 1
+    },
+    "deleteVenue": {
+      "param:index": 1
+    },
+    "devContext": {
+      "param:index": 1
+    },
+    "disableCourts": {
+      "param:index": 1
+    },
+    "disableVenues": {
+      "param:index": 1
+    },
+    "drawMatchUps": {
+      "param:index": 4,
+      "ret:index": 10
+    },
+    "drawMatic": {
+      "param:index": 1,
+      "ret:index": 5
+    },
+    "dryRun": {
+      "param:index": 3
+    },
+    "enableCourts": {
+      "param:index": 1
+    },
+    "enableVenues": {
+      "param:index": 1
+    },
+    "eventMatchUps": {
+      "param:index": 4,
+      "ret:index": 10
+    },
+    "execute": {
+      "param:index": 1
+    },
+    "executionQueue": {
+      "param:index": 3
+    },
+    "filterMatchUps": {
+      "param:index": 1,
+      "ret:index": 9
+    },
+    "filterParticipants": {
+      "param:index": 1,
+      "ret:index": 3
+    },
+    "findDrawDefinition": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "findExtension": {
+      "param:index": 1
+    },
+    "findMatchUp": {
+      "ret:index": 7
+    },
+    "findMatchUpFormatTiming": {
+      "param:index": 1
+    },
+    "findParticipant": {
+      "param:index": 1,
+      "ret:index": 2
+    },
+    "findVenue": {
+      "param:index": 1
+    },
+    "generateAdHocMatchUps": {
+      "ret:index": 3
+    },
+    "generateAdHocRounds": {
+      "ret:index": 3
+    },
+    "generateAndPopulatePlayoffStructures": {
+      "param:index": 3,
+      "ret:index": 1
+    },
+    "generateBookings": {
+      "param:index": 3,
+      "ret:index": 6
+    },
+    "generateDrawDefinition": {
+      "param:index": 3,
+      "ret:index": 1
+    },
+    "generateDrawMaticRound": {
+      "param:index": 1,
+      "ret:index": 5
+    },
+    "generateDrawTypeAndModifyDrawDefinition": {
+      "param:index": 1,
+      "ret:index": 8
+    },
+    "generateEventWithDraw": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "generateLineUps": {
+      "ret:index": 1
+    },
+    "generateOutcomeFromScoreString": {
+      "ret:index": 1
+    },
+    "generateParticipants": {
+      "param:index": 2,
+      "ret:index": 2
+    },
+    "generateQualifyingStructure": {
+      "param:index": 1
+    },
+    "generateRankingList": {
+      "param:index": 2,
+      "ret:index": 2
+    },
+    "generateReport": {
+      "ret:index": 2
+    },
+    "generateRotatingPartnerRound": {
+      "ret:index": 3
+    },
+    "generateScoreString": {
+      "param:keys": 1
+    },
+    "generateSeason": {
+      "ret:index": 2
+    },
+    "generateStatCrew": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "generateSwissRound": {
+      "ret:index": 3
+    },
+    "generateTieMatchUpScore": {
+      "param:index": 1
+    },
+    "generateTournamentRecord": {
+      "param:index": 2,
+      "ret:index": 17
+    },
+    "generateVoluntaryConsolation": {
+      "param:index": 2
+    },
+    "getAggregateTeamResults": {
+      "param:index": 1
+    },
+    "getAllDrawMatchUps": {
+      "param:index": 4,
+      "ret:index": 7
+    },
+    "getAllEventData": {
+      "ret:index": 1
+    },
+    "getAllStructureMatchUps": {
+      "param:index": 4,
+      "ret:index": 6
+    },
+    "getAppliedPolicies": {
+      "ret:index": 2
+    },
+    "getAwardProfile": {
+      "ret:index": 2
+    },
+    "getCheckedInParticipantIds": {
+      "param:index": 1
+    },
+    "getCompetitionDateRange": {
+      "param:index": 1
+    },
+    "getCompetitionMatchUps": {
+      "param:index": 1,
+      "ret:index": 8
+    },
+    "getCompetitionParticipants": {
+      "param:index": 2,
+      "ret:index": 9
+    },
+    "getCompetitionPenalties": {
+      "param:index": 1
+    },
+    "getCompetitionState": {
+      "ret:index": 2
+    },
+    "getCompetitionVenues": {
+      "param:index": 1
+    },
+    "getCompetitiveProfile": {
+      "param:index": 2,
+      "ret:index": 1
+    },
+    "getDevContext": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getDraftState": {
+      "ret:index": 1
+    },
+    "getDrawData": {
+      "param:index": 2,
+      "ret:index": 2
+    },
+    "getDrawFit": {
+      "param:index": 3,
+      "ret:index": 1
+    },
+    "getDrawFitProposals": {
+      "param:index": 3
+    },
+    "getDrawInconsistencies": {
+      "ret:index": 1
+    },
+    "getDualIssues": {
+      "param:index": 1
+    },
+    "getEvent": {
+      "param:index": 1
+    },
+    "getEventData": {
+      "ret:index": 3
+    },
+    "getEventDateIssues": {
+      "param:index": 1
+    },
+    "getEventInconsistencies": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getEventPublishStatus": {
+      "ret:index": 6
+    },
+    "getEvents": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getIndividualParticipantMergePreview": {
+      "param:index": 1
+    },
+    "getLinkedTournamentIds": {
+      "param:index": 1
+    },
+    "getMatchUpCheckInState": {
+      "param:index": 1
+    },
+    "getMatchUpCompetitiveProfile": {
+      "param:index": 1
+    },
+    "getMatchUpContextIds": {
+      "param:index": 1
+    },
+    "getMatchUpDailyLimits": {
+      "param:index": 1,
+      "ret:index": 3
+    },
+    "getMatchUpDailyLimitsUpdate": {
+      "param:index": 1
+    },
+    "getMatchUpDependencies": {
+      "param:index": 2,
+      "ret:index": 9
+    },
+    "getMatchUpFormatTimingUpdate": {
+      "param:index": 1
+    },
+    "getMatchUpParticipantIds": {
+      "param:index": 1
+    },
+    "getMatchUpReadiness": {
+      "param:index": 1
+    },
+    "getMatchUpScheduleDetails": {
+      "param:index": 2
+    },
+    "getMatchUpsMap": {
+      "ret:index": 4
+    },
+    "getMatchUpsStats": {
+      "param:index": 2
+    },
+    "getMatchUpsToSchedule": {
+      "param:index": 3,
+      "ret:index": 7
+    },
+    "getMatchUpUpset": {
+      "param:index": 1
+    },
+    "getParticipantIdFinishingPositions": {
+      "ret:index": 1
+    },
+    "getParticipantMembership": {
+      "ret:index": 1
+    },
+    "getParticipantRest": {
+      "param:index": 1
+    },
+    "getParticipantResults": {
+      "param:keys": 1,
+      "ret:index": 1
+    },
+    "getParticipants": {
+      "param:index": 1,
+      "ret:index": 13
+    },
+    "getParticipantScaleItem": {
+      "param:index": 1
+    },
+    "getParticipantSchedules": {
+      "ret:index": 2
+    },
+    "getParticipantsRest": {
+      "param:index": 1
+    },
+    "getParticipantStats": {
+      "param:index": 2,
+      "ret:index": 8
+    },
+    "getPersonRequests": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getPolicyDefinitions": {
+      "ret:index": 2
+    },
+    "getPredictiveAccuracy": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getProfileRounds": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getPublishState": {
+      "ret:index": 3
+    },
+    "getRoundMatchUps": {
+      "ret:index": 2
+    },
+    "getRounds": {
+      "param:index": 3,
+      "ret:index": 1
+    },
+    "getScenarioScheduleProjection": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "getScenarioScheduleView": {
+      "param:index": 1,
+      "ret:index": 10
+    },
+    "getScheduledRoundsDetails": {
+      "param:index": 2,
+      "ret:index": 4
+    },
+    "getScheduleScenario": {
+      "param:index": 1
+    },
+    "getScheduleScenarios": {
+      "param:index": 1
+    },
+    "getScheduleScenarioStatus": {
+      "param:index": 1
+    },
+    "getSchedulingProfile": {
+      "param:index": 1
+    },
+    "getSchedulingProfileIssues": {
+      "param:index": 1,
+      "ret:index": 3
+    },
+    "getSeasonAdvancement": {
+      "param:index": 2
+    },
+    "getSeasonMovement": {
+      "param:index": 2
+    },
+    "getSeasonStandings": {
+      "param:index": 5,
+      "ret:index": 2
+    },
+    "getState": {
+      "ret:index": 1
+    },
+    "getStructureData": {
+      "param:index": 2,
+      "ret:index": 2
+    },
+    "getStructureInconsistencies": {
+      "ret:index": 1
+    },
+    "getStructureReports": {
+      "ret:index": 1
+    },
+    "getTournamentCalendarEntry": {
+      "ret:index": 2
+    },
+    "getTournamentIds": {
+      "param:index": 1
+    },
+    "getTournamentInconsistencies": {
+      "ret:index": 1
+    },
+    "getTournamentInfo": {
+      "ret:index": 2
+    },
+    "getTournamentPoints": {
+      "ret:index": 2
+    },
+    "getTournamentPublishStatus": {
+      "ret:index": 2
+    },
+    "getVenuesAndCourts": {
+      "param:index": 1,
+      "ret:index": 2
+    },
+    "getVenuesReport": {
+      "param:index": 1,
+      "ret:index": 3
+    },
+    "getVenueTransits": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "importMethods": {
+      "param:index": 1
+    },
+    "initializeCompetitionState": {
+      "ret:index": 2
+    },
+    "initializeDraft": {
+      "ret:index": 1
+    },
+    "inspect": {
+      "ret:index": 1
+    },
+    "linkTournaments": {
+      "param:index": 1
+    },
+    "matchUpActions": {
+      "param:index": 2,
+      "ret:index": 3
+    },
+    "matchUpScheduleChange": {
+      "param:index": 1
+    },
+    "mergeFacilitySchedule": {
+      "ret:index": 1
+    },
+    "mergeIndividualParticipants": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "modifyCourt": {
+      "param:index": 2
+    },
+    "modifyCourtAvailability": {
+      "param:index": 1
+    },
+    "modifyMatchUpFormatTiming": {
+      "param:index": 1
+    },
+    "modifyPenalty": {
+      "param:index": 1
+    },
+    "modifyPersonRequests": {
+      "param:index": 2
+    },
+    "modifyTournamentRecord": {
+      "param:index": 1,
+      "ret:index": 17
+    },
+    "modifyVenue": {
+      "param:index": 1
+    },
+    "orderCollectionDefinitions": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "positionActions": {
+      "param:index": 1,
+      "ret:index": 3
+    },
+    "proAutoSchedule": {
+      "param:index": 3,
+      "ret:index": 8
+    },
+    "proColumnResolve": {
+      "param:index": 2
+    },
+    "proConflicts": {
+      "param:index": 2,
+      "ret:index": 1
+    },
+    "promoteAlternate": {
+      "ret:index": 1
+    },
+    "promoteAlternates": {
+      "ret:index": 1
+    },
+    "pruneDrawDefinition": {
+      "ret:index": 3
+    },
+    "publicFindCourt": {
+      "param:index": 1
+    },
+    "publishEvent": {
+      "param:index": 1
+    },
+    "publishEventSeeding": {
+      "param:index": 2
+    },
+    "publishOrderOfPlay": {
+      "param:index": 2
+    },
+    "publishParticipants": {
+      "param:index": 1
+    },
+    "publishTournamentInfo": {
+      "param:index": 1
+    },
+    "rebaseScheduleScenario": {
+      "param:index": 1
+    },
+    "regenerateParticipantNames": {
+      "param:index": 1
+    },
+    "removeCollectionDefinition": {
+      "ret:index": 3
+    },
+    "removeDrawPositionAssignment": {
+      "param:index": 1
+    },
+    "removeEventEntries": {
+      "param:index": 1
+    },
+    "removeEventMatchUpFormatTiming": {
+      "param:index": 1
+    },
+    "removeExtension": {
+      "param:index": 1
+    },
+    "removeMatchUpCourtAssignment": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "removeMatchUpScorekeeper": {
+      "param:index": 1
+    },
+    "removeMatchUpTimekeeper": {
+      "param:index": 1
+    },
+    "removePenalty": {
+      "param:index": 1
+    },
+    "removePersonRequests": {
+      "param:index": 1
+    },
+    "removePolicy": {
+      "param:index": 1
+    },
+    "removeScheduleScenario": {
+      "param:index": 1
+    },
+    "removeVenueTransit": {
+      "param:index": 1
+    },
+    "reorderUpcomingMatchUps": {
+      "param:index": 1
+    },
+    "resetDrawDefinition": {
+      "param:keys": 5
+    },
+    "resetTieFormat": {
+      "ret:index": 3
+    },
+    "resetVoluntaryConsolationStructure": {
+      "param:keys": 4
+    },
+    "resolveDraftPositions": {
+      "ret:index": 1
+    },
+    "resolveHomeParticipantId": {
+      "param:index": 1
+    },
+    "scheduleMatchUps": {
+      "param:index": 7,
+      "ret:index": 6
+    },
+    "scheduleProfileGrid": {
+      "param:index": 2,
+      "ret:index": 3
+    },
+    "scheduleProfileRounds": {
+      "param:index": 2,
+      "ret:index": 17
+    },
+    "setDelegatedOutcome": {
+      "param:index": 1,
+      "ret:index": 6
+    },
+    "setEventDisplay": {
+      "param:index": 1
+    },
+    "setMatchUpDailyLimits": {
+      "param:index": 2
+    },
+    "setMatchUpStatus": {
+      "param:index": 1
+    },
+    "setParticipantCheckInState": {
+      "param:index": 1
+    },
+    "setParticipantScaleItems": {
+      "param:index": 1
+    },
+    "setSchedulingProfile": {
+      "param:index": 1
+    },
+    "setState": {
+      "param:index": 1
+    },
+    "setStructureOrder": {
+      "param:index": 1
+    },
+    "setVenueTransit": {
+      "param:index": 1
+    },
+    "setVenueTransits": {
+      "param:index": 1
+    },
+    "tallyParticipantResults": {
+      "param:index": 4,
+      "ret:index": 1
+    },
+    "toggleParticipantCheckInState": {
+      "param:index": 1
+    },
+    "tournamentMatchUps": {
+      "param:index": 4,
+      "ret:index": 10
+    },
+    "unlinkTournament": {
+      "param:index": 1
+    },
+    "unlinkTournaments": {
+      "param:index": 1
+    },
+    "unPublishOrderOfPlay": {
+      "param:index": 1
+    },
+    "unPublishParticipants": {
+      "param:index": 1
+    },
+    "unPublishTournamentInfo": {
+      "param:index": 1
+    },
+    "updateDrawIdsOrder": {
+      "param:index": 1
+    },
+    "updateScheduleScenario": {
+      "param:index": 1
+    },
+    "updateTieMatchUpScore": {
+      "param:index": 1
+    },
+    "validateSchedulingProfile": {
+      "param:index": 1
+    },
+    "withdrawParticipantAtDrawPosition": {
+      "param:index": 1
+    }
+  },
+  "tools": {
+    "attributeFilter": {
+      "ret:index": 1
+    },
+    "buildTournamentRecord": {
+      "ret:index": 5
+    },
+    "countValues": {
+      "ret:index": 1
+    },
+    "createMap": {
+      "ret:index": 1
+    },
+    "definedAttributes": {
+      "ret:any": 1
+    },
+    "draws.validatePlayoffGroups": {
+      "ret:index": 1
+    },
+    "extractAttributes": {
+      "param:index": 1
+    },
+    "firstClassOrExtension": {
+      "param:keys": 1,
+      "ret:any": 1
+    },
+    "flattenJSON": {
+      "ret:index": 1
+    },
+    "formats.parse": {
+      "ret:index": 1
+    },
+    "formats.stringify": {
+      "param:index": 1
+    },
+    "formats.validateTieFormat": {
+      "param:keys": 1
+    },
+    "groupValues": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "hasAttributeValues": {
+      "param:index": 1
+    },
+    "instanceCount": {
+      "ret:index": 2
+    },
+    "matchUps.analyzeMatchUp": {
+      "ret:index": 1
+    },
+    "matchUps.courtGridRows": {
+      "ret:index": 1
+    },
+    "matchUps.filterMatchUps": {
+      "param:index": 1,
+      "ret:index": 9
+    },
+    "matchUps.getCheckedInParticipantIds": {
+      "param:index": 1
+    },
+    "matchUps.getDualIssues": {
+      "param:index": 1
+    },
+    "matchUps.getMatchUpCheckInState": {
+      "param:index": 1
+    },
+    "matchUps.getMatchUpContextIds": {
+      "param:index": 1
+    },
+    "matchUps.getMatchUpsToSchedule": {
+      "param:index": 3,
+      "ret:index": 7
+    },
+    "matchUps.getMatchUpUpset": {
+      "param:index": 1
+    },
+    "matchUps.getRoundMatchUps": {
+      "ret:index": 2
+    },
+    "matchUps.participantScheduledMatchUps": {
+      "param:index": 1
+    },
+    "positionTargets": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "publishing.getRoundVisibilityState": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "publishing.isEmbargoed": {
+      "param:index": 1
+    },
+    "publishing.isVisiblyPublished": {
+      "param:index": 1
+    },
+    "rankings.deriveRankingList": {
+      "ret:index": 2
+    },
+    "rankings.generateRankingList": {
+      "param:index": 2,
+      "ret:index": 2
+    },
+    "rankings.getAwardPoints": {
+      "param:keys": 1
+    },
+    "rankings.getAwardProfile": {
+      "ret:index": 2
+    },
+    "rankings.getParticipantPoints": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "rankings.getQualityWinPoints": {
+      "param:index": 2,
+      "param:keys": 1
+    },
+    "reduceRecordToFootprint": {
+      "ret:index": 5
+    },
+    "scoring.calculateMatchStatistics": {
+      "ret:index": 1
+    },
+    "scoring.checkSetIsComplete": {
+      "param:keys": 2
+    },
+    "scoring.enrichPointHistory": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "scoring.getQuickStats": {
+      "param:index": 1
+    },
+    "scoring.groupByMatch": {
+      "param:index": 1,
+      "ret:index": 1
+    },
+    "scoring.parseCSV": {
+      "ret:index": 1
+    },
+    "scoring.parseMCPPoint": {
+      "param:index": 1
+    },
+    "scoring.validateMatchUpScore": {
+      "param:keys": 1
+    },
+    "scoring.validateMCPMatch": {
+      "param:index": 1
+    },
+    "seasons.getSeasonAdvancement": {
+      "param:index": 2
+    },
+    "seasons.getSeasonMovement": {
+      "param:index": 2
+    },
+    "seasons.getSeasonStandings": {
+      "param:index": 5,
+      "ret:index": 2
+    },
+    "standings.validateTallyPolicy": {
+      "param:index": 1
+    },
+    "visualizeScheduledMatchUps": {
+      "param:index": 1
+    }
+  },
+  "types": {
+    "AddressProps": {
+      "type:index": 3
+    },
+    "AggregationRules": {
+      "type:index": 1
+    },
+    "AttributeFilterTemplate": {
+      "type:index": 1
+    },
+    "AvailabilityPayload": {
+      "type:index": 1
+    },
+    "AwardProfile": {
+      "type:index": 2
+    },
+    "CheckInOutParticipantArgs": {
+      "type:index": 1
+    },
+    "CompetitionPublishState": {
+      "type:index": 1
+    },
+    "CompetitionScheduleMatchUpsResult": {
+      "type:index": 5
+    },
+    "ConflictRule": {
+      "type:index": 1
+    },
+    "CountingBucket": {
+      "type:index": 1
+    },
+    "CourtData": {
+      "type:index": 2
+    },
+    "DelegatedOutcome": {
+      "type:index": 1
+    },
+    "DraftState": {
+      "type:index": 1
+    },
+    "DraftTier": {
+      "type:index": 1
+    },
+    "DrawDefinition": {
+      "type:index": 1
+    },
+    "DrawMaticArgs": {
+      "type:index": 1
+    },
+    "EventDataResult": {
+      "type:index": 2
+    },
+    "EventPublishedSeeding": {
+      "type:index": 2
+    },
+    "EventPublishStatus": {
+      "type:index": 3
+    },
+    "ExitProfiles": {
+      "type:index": 1
+    },
+    "FactoryEngine": {
+      "type:index": 1
+    },
+    "FlightConfig": {
+      "type:index": 1
+    },
+    "GenerateDrawDefinitionArgs": {
+      "type:index": 3
+    },
+    "GetMatchUpsArgs": {
+      "type:index": 4
+    },
+    "GroupInfo": {
+      "type:index": 1
+    },
+    "GroupsMatchUpsResult": {
+      "type:index": 3
+    },
+    "HydratedCourt": {
+      "type:index": 1
+    },
+    "HydratedMatchUp": {
+      "type:index": 6
+    },
+    "HydratedParticipant": {
+      "type:index": 2
+    },
+    "HydratedSide": {
+      "type:index": 2
+    },
+    "HydratedVenue": {
+      "type:index": 1
+    },
+    "IndividualMergeArgs": {
+      "type:index": 1
+    },
+    "IndividualMergeLedger": {
+      "type:index": 1
+    },
+    "IndividualMergeResolutions": {
+      "type:index": 1
+    },
+    "IndividualMergeSnapshot": {
+      "type:index": 1
+    },
+    "LevelKeyed": {
+      "type:index": 1
+    },
+    "MappedMatchUps": {
+      "type:index": 1
+    },
+    "MappedParticipant": {
+      "type:index": 10
+    },
+    "MatchUp": {
+      "type:index": 3
+    },
+    "MatchUpDependencies": {
+      "type:index": 1
+    },
+    "MatchUpsMap": {
+      "type:index": 1
+    },
+    "NamingEntry": {
+      "type:index": 1
+    },
+    "OfficialRecords": {
+      "type:index": 1
+    },
+    "OfficiatingDirective": {
+      "type:index": 2
+    },
+    "OfficiatingDirectives": {
+      "type:index": 2
+    },
+    "ParticipantMap": {
+      "type:index": 1
+    },
+    "ParticipantPolicy": {
+      "type:index": 1
+    },
+    "PersonRequests": {
+      "type:index": 1
+    },
+    "PerWinPointsDef": {
+      "type:index": 1
+    },
+    "PlayoffAttributes": {
+      "type:index": 2
+    },
+    "PolicyAttribute": {
+      "type:index": 1
+    },
+    "PolicyDefinitions": {
+      "type:index": 2
+    },
+    "PositionValue": {
+      "type:index": 1
+    },
+    "PositionValueObject": {
+      "type:index": 1
+    },
+    "PrintPolicy": {
+      "type:index": 1
+    },
+    "PublicParticipant": {
+      "type:index": 2
+    },
+    "PublishedScheduleDetail": {
+      "type:index": 1
+    },
+    "PublishState": {
+      "type:index": 3
+    },
+    "RankingListAward": {
+      "type:index": 1
+    },
+    "RankingListBucketBreakdown": {
+      "type:index": 1
+    },
+    "RankingListEntry": {
+      "type:index": 2
+    },
+    "RankingPolicy": {
+      "type:index": 1
+    },
+    "ReadModelOrderOfPlayRow": {
+      "type:index": 1
+    },
+    "ReadModelPublicParticipantRow": {
+      "type:index": 1
+    },
+    "ReportContext": {
+      "type:index": 2
+    },
+    "ReportResult": {
+      "type:index": 2
+    },
+    "ResultType": {
+      "type:index": 1
+    },
+    "RoundNamingPolicy": {
+      "type:index": 3
+    },
+    "RoundProfile": {
+      "type:index": 1
+    },
+    "RoundRobinTallyPolicy": {
+      "type:index": 2
+    },
+    "SanctioningDirective": {
+      "type:index": 2
+    },
+    "SanctioningDirectives": {
+      "type:index": 2
+    },
+    "SanctioningRecords": {
+      "type:index": 1
+    },
+    "ScheduleRow": {
+      "type:index": 1
+    },
+    "ScheduleTiming": {
+      "type:index": 2
+    },
+    "ScoringPolicy": {
+      "type:index": 1
+    },
+    "Season": {
+      "type:index": 1
+    },
+    "SeasonTier": {
+      "type:index": 1
+    },
+    "SideExitProvenance": {
+      "type:index": 1
+    },
+    "StateProvider": {
+      "type:index": 1
+    },
+    "StructureData": {
+      "type:index": 2
+    },
+    "TeamPresentation": {
+      "type:index": 1
+    },
+    "TieWinPoints": {
+      "type:index": 1
+    },
+    "TournamentInfo": {
+      "type:index": 2
+    },
+    "TournamentRecords": {
+      "type:index": 1
+    },
+    "WithPlayoffsArgs": {
+      "type:index": 5
+    }
+  }
+}

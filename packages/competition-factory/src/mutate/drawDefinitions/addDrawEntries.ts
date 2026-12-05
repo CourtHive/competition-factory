@@ -4,6 +4,8 @@ import { addDrawEntries as addEntries } from '@Mutate/drawDefinitions/entryGover
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { refreshEntryPositions } from '@Mutate/entries/refreshEntryPositions';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
+import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { writeAdHocRosters } from '@Mutate/structures/adHocRoster';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getParticipantId } from '@Functions/global/extractors';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
@@ -13,11 +15,20 @@ import { isUngrouped } from '@Query/entries/isUngrouped';
 // constants and types
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES, LUCKY_LOSER } from '@Constants/entryStatusConstants';
 import { MAIN, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { EntryStatusUnion, Participant, Entry } from '@Types/tournamentTypes';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { DOUBLES } from '@Constants/eventConstants';
 import { Flight } from '@Types/factoryTypes';
+import {
+  EntryStatusUnion,
+  Participant,
+  Entry,
+  DrawDefinition,
+  Event,
+  Extension,
+  StageTypeUnion,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   SHARED_INDIVIDUAL_PARTICIPANT,
   MISSING_PARTICIPANT_IDS,
@@ -27,6 +38,21 @@ import {
   INVALID_ENTRIES,
 } from '@Constants/errorConditionConstants';
 
+type AddDrawEntriesArgs = {
+  suppressDuplicateEntries?: boolean;
+  tournamentRecord?: Tournament;
+  autoEntryPositions?: boolean;
+  entryStageSequence?: number;
+  ignoreStageSpace?: boolean;
+  participantIds: string[];
+  drawDefinition?: DrawDefinition;
+  entryStatus?: EntryStatusUnion;
+  roundTarget?: number;
+  entryStage?: StageTypeUnion;
+  extension?: Extension;
+  drawId: string;
+  event: Event;
+};
 export function addDrawEntries({
   suppressDuplicateEntries = true,
   tournamentRecord,
@@ -41,7 +67,7 @@ export function addDrawEntries({
   extension,
   drawId,
   event,
-}) {
+}: AddDrawEntriesArgs) {
   if (!participantIds?.length) return { error: MISSING_PARTICIPANT_IDS };
   if (!event) return { error: EVENT_NOT_FOUND };
   if (!drawId) return { error: MISSING_DRAW_ID };
@@ -93,7 +119,7 @@ export function addDrawEntries({
     const targetStage = entryStage ?? MAIN;
     const sameStageEntryIds = (drawDefinition.entries ?? [])
       .filter((entry) => (entry.entryStage ?? MAIN) === targetStage)
-      .filter((entry) => DIRECT_ENTRY_STATUSES.includes(entry.entryStatus))
+      .filter((entry) => (DIRECT_ENTRY_STATUSES as (string | undefined)[]).includes(entry.entryStatus))
       .map(getParticipantId);
 
     const conflictingPairs = getSharedIndividualConflicts({
@@ -129,6 +155,8 @@ export function addDrawEntries({
     if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
       modifyDrawEntriesNotice({ drawDefinition, tournamentId, eventId });
     }
+    // an entrant added to a generated ad hoc draw joins the roster of its stage (`writeAdHocRoster`)
+    if (writeAdHocRosters({ tournamentRecord, drawDefinition, event }).changed) modifyDrawNotice({ drawDefinition });
   }
 
   const { flightProfile } = getFlightProfile({ event });

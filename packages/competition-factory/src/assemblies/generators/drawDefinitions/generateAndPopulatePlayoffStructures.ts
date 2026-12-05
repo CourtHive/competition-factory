@@ -1,3 +1,4 @@
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { generateAndPopulateRRplayoffStructures } from './generateAndPopulateRRplayoffStructures';
 import { getAvailablePlayoffProfiles } from '@Query/drawDefinition/getAvailablePlayoffProfiles';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
@@ -34,13 +35,21 @@ import { BYE } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
-type GenerateAndPopulateArgs = {
+/** the edges a generated playoff gives a source matchUp; `attachStructures` applies them when it attaches */
+export type PlayoffMatchUpModification = {
+  tournamentId?: string;
+  eventId?: string;
+  matchUp: { matchUpId: string; loserMatchUpId?: string; winnerMatchUpId?: string };
+  context: string;
+};
+
+export type GenerateAndPopulateArgs = {
   addNameBaseToAttributeName?: boolean;
   finishingPositionNaming?: NamingEntry;
   playoffStructureNameBase?: string;
   playoffAttributes?: NamingEntry;
   finishingPositionLimit?: number;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   /**
    * `{ [sourceRoundNumber]: depth }` per entry: `[{ 2: 1 }]` plays off round 2's losers one structure deep. Typed as the
@@ -72,12 +81,15 @@ type GenerateAndPopulateArgs = {
 export function generateAndPopulatePlayoffStructures(
   params: GenerateAndPopulateArgs,
 ): ReturnType<typeof generateAndPopulatePlayoffStructuresDraft> {
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return storedRefusal;
   return withDraftWrites(() => generateAndPopulatePlayoffStructuresDraft(params));
 }
 
 function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateArgs): ResultType & {
   drawDefinition?: DrawDefinition;
-  matchUpModifications?: any[];
+  matchUpModifications?: PlayoffMatchUpModification[];
   structures?: Structure[];
   links?: DrawLink[];
   success?: boolean;
@@ -609,7 +621,7 @@ function buildMatchUpModifications({
   params,
   stack,
 }) {
-  const matchUpModifications: any[] = [];
+  const matchUpModifications: PlayoffMatchUpModification[] = [];
   const goesTo = addGoesTo({
     inContextDrawMatchUps,
     drawDefinition,

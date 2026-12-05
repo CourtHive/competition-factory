@@ -1,9 +1,7 @@
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
-import { pushGlobalLog } from '@Functions/global/globalLog';
-import { getDevContext } from '@Global/state/globalState';
+import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { generateRange } from '@Tools/arrays';
-import { xa } from '@Tools/extractAttributes';
 
 // constants and types
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
@@ -60,7 +58,7 @@ export function addFinishingRounds({
   const minQualifyingPosition =
     finishingRoundOffset && roundProfile?.[roundsCount - finishingRoundOffset]?.matchUpsCount;
 
-  const roundMatchUpsCountArray = roundProfile && Object.values(roundProfile).map(xa('matchUpsCount'));
+  const roundMatchUpsCountArray = Object.values(roundProfile ?? {}).map(finishingRoundRuntime.matchUpsCount);
 
   // returns a range for array of possible finishing drawPositions
   const finishingRange = (positionRange, winner?) => {
@@ -91,7 +89,7 @@ export function addFinishingRounds({
           finishingRound,
         };
 
-        const upcomingMatchUps = roundMatchUpsCountArray?.slice(roundNumber - 1).reduce((a, b) => a + (b || 0), 0);
+        const upcomingMatchUps = roundMatchUpsCountArray.slice(roundNumber - 1).reduce((a, b) => a + (b || 0), 0);
         // in the case of FMLC the finishingPositionRange in consolation is not modified after first fed round
         const fmlcException = fmlc && roundNumber !== 1;
         const rangeOffset = 1 + finishingPositionOffset + (fmlcException ? (positionsFed ?? 0) : 0);
@@ -113,10 +111,10 @@ export function addFinishingRounds({
       }),
     );
 
-  const devContext = getDevContext({ finishingRound: true });
+  const logMissingRound = finishingRoundRuntime.logger?.();
   matchUps.filter(Boolean).forEach((matchUp) => {
     const roundData = matchUp.roundNumber && roundFinishingData[matchUp.roundNumber];
-    if (devContext && !roundData) pushGlobalLog({ method: 'addFinishingRounds', roundFinishingData, matchUp });
+    if (!roundData) logMissingRound?.({ method: 'addFinishingRounds', roundFinishingData, matchUp });
     matchUp.finishingRound = roundData?.finishingRound;
     matchUp.finishingPositionRange = roundData?.finishingPositionRange;
   });

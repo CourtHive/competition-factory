@@ -1,19 +1,10 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A WINNER TAKEN BACK IS TAKEN OUT OF EVERY LATER ROUND THAT HOLDS THEM (record soak 2026-11-18, classes D6 and D7:
@@ -29,8 +20,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * and the call is read off v1's whole write (`winner`).
  */
 
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
-
 const clear = {
   score: { scoreStringSide1: '', scoreStringSide2: '' },
   matchUpStatus: TO_BE_PLAYED,
@@ -42,7 +31,7 @@ const CALLS: [string, object, number | undefined][] = [
   ['given to the other side', { matchUpStatus: COMPLETED, winningSide: 2 }, 2],
 ];
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it.each(CALLS)(
     'a result %s takes its winner out of the round after the undecided matchUp',
     (_name, outcome, side) => {
@@ -77,7 +66,6 @@ describe.each(MODES)('pipeline %s', (mode) => {
       final.drawPositions = [winnerPosition, lowerFinalist];
       tournamentEngine.setState(record);
       expect(tournamentEngine.getDrawInconsistencies({ drawId }).valid).toEqual(false);
-      setOutcomePipeline(mode);
 
       let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome });
       expect(result.success).toEqual(true);

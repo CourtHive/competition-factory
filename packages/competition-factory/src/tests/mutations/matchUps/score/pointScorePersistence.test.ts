@@ -8,7 +8,7 @@ import { expect, describe, test } from 'vitest';
 // constants and types
 import { COMPLETED, RETIRED, IN_PROGRESS, SUSPENDED } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { ResultType } from '@Types/factoryTypes';
+import type { MatchUpOutcome, ResultType } from '@Types/factoryTypes';
 import type { Score } from '@Types/tournamentTypes';
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     // First set: no point scores, just game scores swapped
     expect(reversedScore.sets[0].side1Score).toBe(4);
@@ -62,7 +62,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     expect(reversedScore.sets[0].side1Score).toBe(5);
     expect(reversedScore.sets[0].side2Score).toBe(5);
@@ -85,7 +85,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     expect(reversedScore.sets[0].side1TiebreakScore).toBe(3);
     expect(reversedScore.sets[0].side2TiebreakScore).toBe(5);
@@ -105,7 +105,7 @@ describe('reverseScore preserves point scores', () => {
       ],
     };
 
-    const { reversedScore } = reverseScore({ score });
+    const reversedScore = defined(reverseScore({ score }).reversedScore);
 
     // definedAttributes strips undefined values, so keys should not exist
     expect(reversedScore.sets[0]).not.toHaveProperty('side1PointScore');
@@ -126,7 +126,7 @@ describe('setMatchUpStatus preserves point scores', () => {
 
     tournamentEngine.setState(tournamentRecord);
 
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       winningSide: 1,
       score: {
         sets: [
@@ -176,7 +176,7 @@ describe('setMatchUpStatus preserves point scores', () => {
       setState: true,
     });
 
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       winningSide: 1,
       score: {
         sets: [
@@ -234,7 +234,7 @@ describe('setMatchUpStatus persists IN_PROGRESS partial scores', () => {
     });
 
     // Partial score: 2-1 with point scores 15-30, match still in progress
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       score: {
         sets: [
           {
@@ -288,7 +288,7 @@ describe('setMatchUpStatus persists IN_PROGRESS partial scores', () => {
       setState: true,
     });
 
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       score: {
         sets: [
           {
@@ -330,7 +330,7 @@ describe('setMatchUpStatus persists IN_PROGRESS partial scores', () => {
       setState: true,
     });
 
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       score: {
         sets: [{ setNumber: 1, side1Score: 3, side2Score: 2 }],
       },
@@ -385,7 +385,7 @@ describe('setMatchUpStatus persists IN_PROGRESS partial scores', () => {
       setState: true,
     });
 
-    const outcome = {
+    const outcome: MatchUpOutcome = {
       score: {
         sets: [
           {

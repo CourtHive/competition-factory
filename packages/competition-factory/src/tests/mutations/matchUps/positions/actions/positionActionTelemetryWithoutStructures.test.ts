@@ -1,8 +1,12 @@
+import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POSITION_ACTIONS } from '@Constants/extensionConstants';
 
 it('records position action telemetry on a draw definition that has no structures array', () => {
@@ -13,19 +17,36 @@ it('records position action telemetry on a draw definition that has no structure
     drawProfiles: [{ drawSize: 8, participantsCount: 6, automated: false }],
   });
 
-  // the caller supplies the structure; the draw definition itself lists none
-  const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
-  const structure = drawDefinition.structures[0];
-  const { drawPosition } = structure.positionAssignments.find(({ participantId, bye }) => !participantId && !bye);
+  // The internal writer receives the structure after the draw stops listing it.
+  const event = defined(tournamentRecord.events, 'events')[0];
+  const drawDefinition = defined(event.drawDefinitions, 'drawDefinitions')[0];
+  const structure = defined(drawDefinition.structures, 'structures')[0];
+  const { drawPosition } = defined(
+    defined(positionAssignmentsOf(structure), 'positionAssignments').find(
+      ({ participantId, bye }) => !participantId && !bye,
+    ),
+    'open position',
+  );
   delete drawDefinition.structures;
-  tournamentEngine.setState(tournamentRecord);
+  tournamentEngine.setState(tournamentRecord, false);
 
-  const result = tournamentEngine.assignDrawPositionBye({
+  // a public call takes ids, never the structure
+  const refused: any = tournamentEngine.assignDrawPositionBye({
     structureId: structure.structureId,
-    isPositionAction: true,
     drawPosition,
     structure,
     drawId,
+  });
+  expect(refused.error).toEqual(INVALID_VALUES);
+
+  const result = assignDrawPositionBye({
+    tournamentRecord,
+    event,
+    structureId: structure.structureId,
+    isPositionAction: true,
+    drawDefinition,
+    drawPosition,
+    structure,
   });
   expect(result.error).toBeUndefined();
   expect(result.success).toEqual(true);

@@ -1,3 +1,5 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { processLeagueProfiles } from '@Generators/mocks/processLeagueProfiles';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -6,10 +8,11 @@ import { expect, it, describe } from 'vitest';
 // constants
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { AD_HOC, MAIN } from '@Constants/drawDefinitionConstants';
-import { COLLEGE_DEFAULT } from '@Constants/tieFormatConstants';
 import { SINGLES_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/participantConstants';
 import { MALE } from '@Constants/genderConstants';
+
+const { COLLEGE_DEFAULT } = tieFormatConstants;
 
 function createEmptyTournamentRecord(startDate = '2024-01-01', endDate = '2024-06-30') {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -32,7 +35,7 @@ describe('processLeagueProfiles basic generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           leagueName: 'Test League',
           teamsCount: 4,
           gender: MALE,
@@ -47,22 +50,24 @@ describe('processLeagueProfiles basic generation', () => {
     expect(result?.error).toBeUndefined();
     expect(eventIds.length).toEqual(1);
     expect(drawIds.length).toEqual(1);
-    expect(tournamentRecord.events.length).toEqual(1);
+    expect(defined(tournamentRecord.events, 'events').length).toEqual(1);
 
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     expect(event.eventName).toEqual('Test League');
     expect(event.eventType).toEqual(TEAM);
-    expect(event.entries.length).toEqual(4);
-    expect(event.entries.every((e) => e.entryStatus === DIRECT_ACCEPTANCE)).toBe(true);
-    expect(event.entries.every((e) => e.entryStage === MAIN)).toBe(true);
+    expect(defined(event.entries, 'entries').length).toEqual(4);
+    expect(defined(event.entries, 'entries').every((e) => e.entryStatus === DIRECT_ACCEPTANCE)).toBe(true);
+    expect(defined(event.entries, 'entries').every((e) => e.entryStage === MAIN)).toBe(true);
 
     // Team participants should have been created
-    const teamParticipants = tournamentRecord.participants.filter((p) => p.participantType === TEAM);
+    const teamParticipants = defined(tournamentRecord.participants, 'participants').filter(
+      (p) => p.participantType === TEAM,
+    );
     expect(teamParticipants.length).toEqual(4);
 
     // Each team should have individual participants derived from tieFormat
     for (const team of teamParticipants) {
-      expect(team.individualParticipantIds.length).toBeGreaterThan(0);
+      expect(defined(team.individualParticipantIds, 'individualParticipantIds').length).toBeGreaterThan(0);
     }
   });
 
@@ -77,7 +82,7 @@ describe('processLeagueProfiles basic generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           teamProfiles: [
             { teamName: 'Eagles', venueIds: ['v1'] },
             { teamName: 'Hawks', venueIds: ['v2'] },
@@ -94,7 +99,9 @@ describe('processLeagueProfiles basic generation', () => {
 
     expect(result?.error).toBeUndefined();
 
-    const teamParticipants = tournamentRecord.participants.filter((p) => p.participantType === TEAM);
+    const teamParticipants = defined(tournamentRecord.participants, 'participants').filter(
+      (p) => p.participantType === TEAM,
+    );
     const teamNames = teamParticipants.map((t) => t.participantName);
     expect(teamNames).toContain('Eagles');
     expect(teamNames).toContain('Hawks');
@@ -117,7 +124,7 @@ describe('processLeagueProfiles basic generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           teamsCount: 3,
           gender: MALE,
         },
@@ -129,7 +136,9 @@ describe('processLeagueProfiles basic generation', () => {
     });
 
     expect(result?.error).toBeUndefined();
-    const teamParticipants = tournamentRecord.participants.filter((p) => p.participantType === TEAM);
+    const teamParticipants = defined(tournamentRecord.participants, 'participants').filter(
+      (p) => p.participantType === TEAM,
+    );
     expect(teamParticipants.length).toEqual(3);
     expect(teamParticipants[0].participantName).toEqual('Team 1');
     expect(teamParticipants[1].participantName).toEqual('Team 2');
@@ -149,7 +158,7 @@ describe('processLeagueProfiles draw generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           teamsCount: 4,
           roundsCount: 6,
           gender: MALE,
@@ -164,7 +173,7 @@ describe('processLeagueProfiles draw generation', () => {
     expect(result?.error).toBeUndefined();
     expect(drawIds.length).toEqual(1);
 
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     expect(drawDefinition.drawType).toEqual(AD_HOC);
   });
 
@@ -179,7 +188,7 @@ describe('processLeagueProfiles draw generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           teamsCount: 5,
           gender: MALE,
         },
@@ -206,7 +215,7 @@ describe('processLeagueProfiles draw generation', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           teamProfiles: [{ teamName: 'A' }, { teamName: 'B' }, { teamName: 'C' }],
           teamsCount: 5,
           gender: MALE,
@@ -219,7 +228,9 @@ describe('processLeagueProfiles draw generation', () => {
     });
 
     expect(result?.error).toBeUndefined();
-    const teamParticipants = tournamentRecord.participants.filter((p) => p.participantType === TEAM);
+    const teamParticipants = defined(tournamentRecord.participants, 'participants').filter(
+      (p) => p.participantType === TEAM,
+    );
     expect(teamParticipants.length).toEqual(5);
   });
 });
@@ -236,13 +247,13 @@ describe('processLeagueProfiles multiple leagues', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           leagueName: 'League A',
           teamsCount: 4,
           gender: MALE,
         },
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           leagueName: 'League B',
           teamsCount: 3,
           gender: MALE,
@@ -257,9 +268,9 @@ describe('processLeagueProfiles multiple leagues', () => {
     expect(result?.error).toBeUndefined();
     expect(eventIds.length).toEqual(2);
     expect(drawIds.length).toEqual(2);
-    expect(tournamentRecord.events.length).toEqual(2);
-    expect(tournamentRecord.events[0].eventName).toEqual('League A');
-    expect(tournamentRecord.events[1].eventName).toEqual('League B');
+    expect(defined(tournamentRecord.events, 'events').length).toEqual(2);
+    expect(defined(tournamentRecord.events, 'events')[0].eventName).toEqual('League A');
+    expect(defined(tournamentRecord.events, 'events')[1].eventName).toEqual('League B');
   });
 });
 
@@ -275,7 +286,7 @@ describe('processLeagueProfiles naming and IDs', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           leagueName: 'My League',
           leagueId: 'custom-league-id',
           teamsCount: 2,
@@ -290,8 +301,8 @@ describe('processLeagueProfiles naming and IDs', () => {
 
     expect(result?.error).toBeUndefined();
     expect(eventIds[0]).toEqual('custom-league-id');
-    expect(tournamentRecord.events[0].eventId).toEqual('custom-league-id');
-    expect(tournamentRecord.events[0].eventName).toEqual('My League');
+    expect(defined(tournamentRecord.events, 'events')[0].eventId).toEqual('custom-league-id');
+    expect(defined(tournamentRecord.events, 'events')[0].eventName).toEqual('My League');
   });
 
   it('falls back to eventName and eventId when league-specific names not provided', () => {
@@ -305,7 +316,7 @@ describe('processLeagueProfiles naming and IDs', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           eventName: 'Fallback Name',
           eventId: 'fallback-id',
           teamsCount: 2,
@@ -320,7 +331,7 @@ describe('processLeagueProfiles naming and IDs', () => {
 
     expect(result?.error).toBeUndefined();
     expect(eventIds[0]).toEqual('fallback-id');
-    expect(tournamentRecord.events[0].eventName).toEqual('Fallback Name');
+    expect(defined(tournamentRecord.events, 'events')[0].eventName).toEqual('Fallback Name');
   });
 
   it('generates default league names when none provided', () => {
@@ -333,8 +344,8 @@ describe('processLeagueProfiles naming and IDs', () => {
     let result: any = processLeagueProfiles({
       tournamentRecord,
       leagueProfiles: [
-        { tieFormatName: COLLEGE_DEFAULT, teamsCount: 2, gender: MALE },
-        { tieFormatName: COLLEGE_DEFAULT, teamsCount: 2, gender: MALE },
+        { tieFormat: resolveTieFormat(COLLEGE_DEFAULT), teamsCount: 2, gender: MALE },
+        { tieFormat: resolveTieFormat(COLLEGE_DEFAULT), teamsCount: 2, gender: MALE },
       ],
       eventIds,
       venueIds,
@@ -343,13 +354,13 @@ describe('processLeagueProfiles naming and IDs', () => {
     });
 
     expect(result?.error).toBeUndefined();
-    expect(tournamentRecord.events[0].eventName).toEqual('League 1');
-    expect(tournamentRecord.events[1].eventName).toEqual('League 2');
+    expect(defined(tournamentRecord.events, 'events')[0].eventName).toEqual('League 1');
+    expect(defined(tournamentRecord.events, 'events')[1].eventName).toEqual('League 2');
   });
 });
 
 describe('processLeagueProfiles tieFormat resolution', () => {
-  it('resolves tieFormat from tieFormatName when tieFormat object not provided', () => {
+  it('gives a league without a tieFormat the mocks default', () => {
     const tournamentRecord = createEmptyTournamentRecord();
     const eventIds: string[] = [];
     const venueIds: string[] = [];
@@ -360,7 +371,6 @@ describe('processLeagueProfiles tieFormat resolution', () => {
       tournamentRecord,
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
           teamsCount: 2,
           gender: MALE,
         },
@@ -372,12 +382,12 @@ describe('processLeagueProfiles tieFormat resolution', () => {
     });
 
     expect(result?.error).toBeUndefined();
-    const event = tournamentRecord.events[0];
+    const event = defined(tournamentRecord.events, 'events')[0];
     expect(event.tieFormat).toBeDefined();
-    expect(event.tieFormat.collectionDefinitions.length).toBeGreaterThan(0);
+    expect(defined(event.tieFormat, 'tieFormat').collectionDefinitions.length).toBeGreaterThan(0);
   });
 
-  it('uses provided tieFormat object over tieFormatName', () => {
+  it('uses the provided tieFormat object', () => {
     const tournamentRecord = createEmptyTournamentRecord();
     const eventIds: string[] = [];
     const venueIds: string[] = [];
@@ -416,8 +426,8 @@ describe('processLeagueProfiles tieFormat resolution', () => {
     });
 
     expect(result?.error).toBeUndefined();
-    const event = tournamentRecord.events[0];
-    expect(event.tieFormat.tieFormatName).toEqual('Custom');
+    const event = defined(tournamentRecord.events, 'events')[0];
+    expect(defined(event.tieFormat, 'tieFormat').tieFormatName).toEqual('Custom');
   });
 });
 
@@ -429,7 +439,7 @@ describe('processLeagueProfiles via mocksEngine integration', () => {
       endDate: '2024-06-30',
       leagueProfiles: [
         {
-          tieFormatName: COLLEGE_DEFAULT,
+          tieFormat: resolveTieFormat(COLLEGE_DEFAULT),
           leagueName: 'Integration League',
           teamsCount: 6,
           gender: MALE,

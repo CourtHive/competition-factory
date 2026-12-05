@@ -5,9 +5,9 @@
  * WHY THIS EXISTS
  *
  * The policy docs contained 68 import statements across 17 files that resolve to `undefined`:
- * `import { POLICY_SEEDING_ITF } from 'tods-competition-factory'` names something that is not a root
+ * `import { TEMPLATE_SEEDING_ITF } from 'competition-factory'` names something that is not a root
  * export. Nothing caught it, for a specific and repeatable reason — `src/tests/documentation/*`
- * import by MODULE PATH (`@Fixtures/policies/POLICY_SEEDING_ITF`), so they stay green while the
+ * import by MODULE PATH (`@Fixtures/policies/TEMPLATE_SEEDING_ITF`), so they stay green while the
  * documented package-level path is broken. A test that never crosses the public surface cannot see a
  * public-surface defect. That is the same shape as the LADDER reachability gap.
  *
@@ -38,7 +38,7 @@ import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const DOCS = path.join(REPO_ROOT, 'documentation', 'docs');
-const PACKAGE_SPECIFIER = 'tods-competition-factory';
+const PACKAGE_SPECIFIER = 'competition-factory';
 const DIST = path.join(ROOT, 'dist', 'index.js');
 const BASELINE = path.join(ROOT, 'scripts', 'verify', 'docImports.baseline.json');
 const CI = process.argv.includes('--ci');
@@ -139,9 +139,19 @@ const failures = [];
 let checked = 0;
 let ignored = 0;
 
+// 8.0.0 renamed the package from `tods-competition-factory`. Only the guides written for earlier majors keep the old
+// specifier in their examples; any other page importing it would escape every check here.
+const OLD_SPECIFIER =
+  /\bfrom\s+['"]tods-competition-factory(?:\/[^'"]*)?['"]|\brequire\(\s*['"]tods-competition-factory/;
+const HISTORICAL = /^(?:migration-[3-7]\.0\.0|whats-new-7\.0\.0)\.md$/;
+
 for (const file of walk(DOCS)) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   for (const block of codeBlocks(lines)) {
+    if (!HISTORICAL.test(path.basename(file)) && OLD_SPECIFIER.test(block.body.join('\n')))
+      failures.push(
+        `${path.relative(REPO_ROOT, file)}:${block.startLine}  imports the pre-8.0.0 name tods-competition-factory`,
+      );
     for (const { clause, offset } of packageImports(block.body)) {
       if (block.ignored) {
         ignored += 1;

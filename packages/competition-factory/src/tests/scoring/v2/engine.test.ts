@@ -272,16 +272,6 @@ describe('§ 12.4 corrections', () => {
     const shots = engine.getState().history!.points.map((point) => (point as { shot?: string }).shot);
     expect(shots).toEqual([undefined, undefined, undefined, 'A', 'B']);
   });
-
-  it('markHardBoundary is an annotation, sorted, and the next rebuild discards it', () => {
-    const engine = engineFor('SET3-S:6/TB7');
-    play(engine, love('1', 3));
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 2 });
-    engine.markHardBoundary({ setIndex: 0, gameIndex: 0 });
-    expect(engine.getState().score.sets[0].hardBoundaries).toEqual([0, 2]);
-    engine.undo();
-    expect(engine.getState().score.sets[0].hardBoundaries).toBeUndefined();
-  });
 });
 
 describe('§ 12.5, § 12.6 persistence', () => {

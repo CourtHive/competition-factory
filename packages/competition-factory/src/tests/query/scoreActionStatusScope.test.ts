@@ -1,6 +1,9 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { defined } from '@Tests/helpers/defined';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -9,11 +12,10 @@ import tournamentEngine from '@Engines/syncEngine';
 // constants and types
 import { CHALLENGED, DEAD_RUBBER, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { MATCHUP_STATUS_OUT_OF_SCOPE } from '@Constants/errorConditionConstants';
-import { outcomePipelineModes } from '@Constants/outcomePipelineConstants';
+
 import { matchUpStatusScopes } from '@Constants/matchUpStatusScopes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/matchUpTypes';
-import { COLLEGE_D3 } from '@Constants/tieFormatConstants';
 import { SCORE } from '@Constants/matchUpActionConstants';
 import {
   SINGLE_ELIMINATION,
@@ -23,6 +25,8 @@ import {
   WINNER,
   LOSER,
 } from '@Constants/drawDefinitionConstants';
+
+const { COLLEGE_D3 } = tieFormatConstants;
 
 type Kind = 'singles' | 'doubles' | 'dual' | 'rubber' | 'decider' | 'teamDecider' | 'ladder' | 'adHoc';
 const kinds: Kind[] = ['singles', 'doubles', 'dual', 'rubber', 'decider', 'teamDecider', 'ladder', 'adHoc'];
@@ -52,7 +56,7 @@ function createFixture(kind: Kind) {
         drawSize: 8,
         drawType,
         eventType: team ? TEAM : individualEventType,
-        ...(team ? { tieFormatName: COLLEGE_D3 } : {}),
+        ...(team ? { tieFormat: resolveTieFormat(COLLEGE_D3) } : {}),
       },
     ],
     completeAllMatchUps: decider,
@@ -68,20 +72,27 @@ function createFixture(kind: Kind) {
     expect(rubber).toBeDefined();
     rubberId = rubber.matchUpId;
     for (const side of dual.sides) {
-      const teamParticipant = tournamentRecord.participants.find((p) => p.participantId === side.participantId);
+      const teamParticipant = defined(tournamentRecord.participants, 'participants').find(
+        (p) => p.participantId === side.participantId,
+      );
       expect(
         tournamentEngine.assignTieMatchUpParticipantId({
           drawId,
           tieMatchUpId: rubberId,
-          teamParticipantId: teamParticipant.participantId,
-          participantId: teamParticipant.individualParticipantIds[0],
+          teamParticipantId: defined(teamParticipant, 'teamParticipant').participantId,
+          participantId: defined(
+            defined(teamParticipant, 'teamParticipant').individualParticipantIds,
+            'individualParticipantIds',
+          )[0],
           sideNumber: side.sideNumber,
         }).success,
       ).toBe(true);
     }
   }
   if (kind === 'ladder') {
-    const participantIds = tournamentRecord.participants.slice(0, 2).map(({ participantId }) => participantId);
+    const participantIds = defined(tournamentRecord.participants, 'participants')
+      .slice(0, 2)
+      .map(({ participantId }) => participantId);
     participantIds.forEach((participantId) => {
       expect(
         tournamentEngine.addLadderParticipant({ participantId, drawId, addedAt: '2026-10-13T10:00:00Z' }).success,
@@ -98,8 +109,8 @@ function createFixture(kind: Kind) {
   }
   if (kind === 'adHoc') {
     const participantIds: [string, string] = [
-      tournamentRecord.participants[0].participantId,
-      tournamentRecord.participants[1].participantId,
+      defined(tournamentRecord.participants, 'participants')[0].participantId,
+      defined(tournamentRecord.participants, 'participants')[1].participantId,
     ];
     const generated = tournamentEngine.generateAdHocMatchUps({
       drawId,
@@ -151,9 +162,7 @@ function fixture(kind: Kind) {
 
 const SCOPED_STATUSES = [CHALLENGED, DEAD_RUBBER] as const;
 const PARITY_KINDS: Kind[] = ['singles', 'rubber', 'decider', 'teamDecider', 'ladder'];
-const parityCases = outcomePipelineModes.flatMap((mode) =>
-  PARITY_KINDS.flatMap((kind) => SCOPED_STATUSES.map((status) => ({ mode, kind, status }))),
-);
+const parityCases = PARITY_KINDS.flatMap((kind) => SCOPED_STATUSES.map((status) => ({ kind, status })));
 
 function scoreAction(drawId: string, matchUpId: string) {
   const result = tournamentEngine.matchUpActions({ drawId, matchUpId });
@@ -174,7 +183,6 @@ beforeAll(() => {
 }, 180_000);
 
 afterEach(() => {
-  setOutcomePipeline();
   setSubscriptions({});
 });
 
@@ -195,10 +203,10 @@ describe('SCORE scope metadata', () => {
     expect(scoreAction(drawId, matchUp.matchUpId).payload.disabledMatchUpStatuses).toBeUndefined();
   });
 
-  it.each(parityCases)('scope refusal: $mode / $kind / $status', ({ mode, kind, status }) => {
+  it.each(parityCases)('scope refusal: $kind / $status', ({ kind, status }) => {
     const { drawId, matchUp } = fixture(kind);
     const disabled = new Set(scoreAction(drawId, matchUp.matchUpId).disabledMatchUpStatuses);
-    setOutcomePipeline(mode);
+
     let result: any = tournamentEngine.setMatchUpStatus({
       drawId,
       matchUpId: matchUp.matchUpId,

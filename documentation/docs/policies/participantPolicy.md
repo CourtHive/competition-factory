@@ -71,15 +71,14 @@ The default privacy policy publishes, for each individual, the **teams** they be
 them), limited to names: `participantId`, `participantName`, `participantOtherName` and `participantType`. A school or
 team name is not private, and a draw display with participant detail TEAM reads `teams[0].participantName`. The
 template applies to every element of `teams`, so a team's contacts, online resources, members and role
-responsibilities stay stripped. `groups` is not named, so it is withheld. In 7.21.0 and earlier the default named no
-`teams` key, and the attribute filter dropped them.
+responsibilities stay stripped. `groups` is not named, so it is withheld.
 
 ## Staff contacts
 
 `tournamentContacts` on [getTournamentInfo](../governors/query-governor.md#gettournamentinfo) is the one participant population the caller's policy does **not** govern. It is filtered with the bundled `POLICY_PRIVACY_STAFF` instead, because a contact stripped of `participantRoleResponsibilities` is not a contact — a caller supplying a strict competitor policy would otherwise receive a contact list it could not use.
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_PRIVACY_STAFF } = fixtures.policies;
 

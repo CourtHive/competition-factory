@@ -1,6 +1,6 @@
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { validateCollectionDefinition } from '@Validators/validateCollectionDefinition';
-import * as matchUpFormatCode from '@Assemblies/governors/matchUpFormatGovernor';
+import * as matchUpFormatCode from '@Assemblies/tools/formats';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';

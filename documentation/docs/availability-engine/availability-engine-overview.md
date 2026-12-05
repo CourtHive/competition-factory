@@ -36,7 +36,7 @@ The **AvailabilityEngine** is a pure JavaScript state machine that models court 
 ## Basic Usage
 
 ```js
-import { AvailabilityEngine } from 'tods-competition-factory';
+import { AvailabilityEngine } from 'competition-factory';
 
 // Create and initialize
 const engine = new AvailabilityEngine();
@@ -70,7 +70,7 @@ The AvailabilityEngine follows a three-layer architecture where blocks are the o
 │  (block CRUD, plans, events,     │
 │   availability, simulation)      │
 ├──────────────────────────────────┤
-│      availabilityGovernor            │  Pure algorithm modules
+│   availability (standalone)      │  Pure algorithm modules
 │  (railDerivation, capacityCurve, │
 │   collisionDetection, bridge,    │
 │   conflictEvaluators,            │
@@ -91,7 +91,7 @@ The `AvailabilityEngine` has no constructor parameters. All configuration is pas
 
 ```ts
 const engine = new AvailabilityEngine();
-engine.init(tournamentRecord, config);
+engine.init(tournamentRecord, { dayStartTime: '08:00', dayEndTime: '20:00' }); // config is optional, and partial
 ```
 
 The `EngineConfig` interface:

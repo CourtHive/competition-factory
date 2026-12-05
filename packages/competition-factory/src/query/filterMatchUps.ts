@@ -113,6 +113,16 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
       return false;
     }
 
+    // participants are counted from sides, which a hydrated matchUp carries; a stored matchUp is counted once hydrated
+    if (
+      !processContext &&
+      hasParticipantsCount &&
+      Array.isArray(matchUp.sides) &&
+      sideParticipantIds(matchUp).length < hasParticipantsCount
+    ) {
+      return false;
+    }
+
     if (
       processContext &&
       !passesContextFilters({
@@ -134,7 +144,8 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
 
 function passesBasicFilters({ matchUp, readyToScore, hasWinningSide, isMatchUpTie, isCollectionMatchUp }) {
   if (readyToScore && !matchUp.readyToScore) return false;
-  if (matchUp.winningSide && hasWinningSide && ![1, 2].includes(matchUp.winningSide)) return false;
+  if (hasWinningSide === true && ![1, 2].includes(matchUp.winningSide)) return false;
+  if (hasWinningSide === false && matchUp.winningSide) return false;
   if (isMatchUpTie !== undefined) {
     if (isMatchUpTie && !matchUp.tieMatchUps) return false;
     if (!isMatchUpTie && matchUp.tieMatchUps) return false;
@@ -218,7 +229,7 @@ function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCo
     const { courtId } = matchUpAssignedCourtId({ matchUp });
     const { allocatedCourts } = matchUpAllocatedCourts({ matchUp });
     const allocatedCourtIds = allocatedCourts?.map(({ courtId }) => courtId);
-    if (!targetCourtIds.filter(Boolean).includes(courtId) || allocatedCourtIds?.includes(courtId)) {
+    if (!targetCourtIds.filter(Boolean).includes(courtId as string) || allocatedCourtIds?.includes(courtId as string)) {
       return false;
     }
   }
@@ -245,7 +256,7 @@ function passesContextFilters({
   if (targetDrawIds.size && !targetDrawIds.has(matchUp.drawId)) return false;
   if (targetStructureIds.size && !targetStructureIds.has(matchUp.structureId)) return false;
 
-  const matchUpParticipantIds = matchUp.sides?.map(({ participantId }) => participantId).filter(Boolean) ?? [];
+  const matchUpParticipantIds = sideParticipantIds(matchUp);
   if (hasParticipantsCount && matchUpParticipantIds.length < hasParticipantsCount) return false;
   if (targetParticipantIds.length) {
     const containsTargetedParticipantId = targetParticipantIds.some((participantId) =>
@@ -255,4 +266,12 @@ function passesContextFilters({
   }
 
   return true;
+}
+
+function sideParticipantIds(matchUp: HydratedMatchUp): string[] {
+  return (
+    matchUp.sides
+      ?.map(({ participantId }) => participantId)
+      .filter((id): id is string => typeof id === 'string' && !!id) ?? []
+  );
 }

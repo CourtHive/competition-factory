@@ -14,7 +14,7 @@ const { tournamentRecord, eventIds, drawIds, venueIds } = mocksEngine.generateTo
   endDate: '2024-06-30',
   leagueProfiles: [
     {
-      tieFormatName: COLLEGE_DEFAULT,
+      tieFormat: resolveTieFormat('COLLEGE_DEFAULT'), // from @courthive/competition-catalogue
       leagueName: 'NTRP 3.5 Men',
       teamsCount: 8,
       gender: MALE,
@@ -39,11 +39,10 @@ interface LeagueProfile {
   teamProfiles?: TeamProfile[]; // Explicit team definitions (see below)
 
   // Tie Format
-  tieFormat?: TieFormat; // Explicit tie format object
-  tieFormatName?: string; // Named format (default: a built-in three-doubles, six-singles format, first to 4)
+  tieFormat?: TieFormat; // Tie format object (default: a built-in three-doubles, six-singles format, first to 4)
 
   // Draw Configuration
-  roundsCount?: number | 'DOUBLE_ROUND_ROBIN'; // Number of rounds (default: teamsCount - 1)
+  roundsCount?: number | 'DOUBLE_ROUND_ROBIN'; // Number of rounds (default: a single round robin)
   automated?: boolean; // Auto-generate draw pairings via DrawMatic
   pairingProfile?: PairingProfile; // Apply a pairing shape instead of DrawMatic (see below)
 
@@ -55,7 +54,7 @@ interface LeagueProfile {
   participantsProfile?: object; // Passed to generateParticipants
 
   // IDs
-  idPrefix?: string; // Prefix for generated participant IDs
+  idPrefix?: string; // TEAM participantIds become `${idPrefix}-T-${index}` (a teamProfile teamId wins)
 }
 ```
 
@@ -75,13 +74,16 @@ The draw size is determined by `Math.max(teamsCount, teamProfiles.length)`. This
 
 ## Rounds Count
 
-- **Default**: `teamsCount - 1` (single round-robin: every team plays every other team once)
+- **Default**: a single round robin, every team playing every other team once: `teamsCount - 1` rounds, or
+  `teamsCount` when the count is odd (one team sits out each round)
 - **Explicit**: Set `roundsCount` to any integer
-- **Double round-robin**: Set `roundsCount` to `(teamsCount - 1) * 2` or use the `DOUBLE_ROUND_ROBIN` constant
+- **Double round-robin**: Set `roundsCount` to twice the single round robin, or use the `DOUBLE_ROUND_ROBIN` constant
 
-Any `roundsCount` beyond `teamsCount - 1` requires pairings to be replayed, which the default DrawMatic
-pairing permits only when told to — league profiles set that flag automatically. A `roundsCount` beyond
-`(teamsCount - 1) * 2` is reported as an error rather than silently producing an empty draw.
+Any `roundsCount` beyond a single round robin requires pairings to be replayed, which the default DrawMatic
+pairing permits only when told to — league profiles set that flag automatically. A `roundsCount` beyond twice a
+single round robin is reported as an error rather than silently producing an empty draw. Until 8.0.0 the default and
+the limits used `teamsCount - 1` for an odd count too, so a default league of 5 teams left each team one opponent
+short.
 
 ## Pairing Shape
 
@@ -163,7 +165,9 @@ members.
 
 The tie format determines the number of individual participants per team. The factory inspects the `collectionDefinitions` in the tie format to calculate the required team roster size based on the maximum singles and doubles positions.
 
-If no `tieFormat` object is provided, the factory resolves one from `tieFormatName` (defaulting to `COLLEGE_DEFAULT`).
+If no `tieFormat` object is provided, the league uses the mocks engine's built-in format: three doubles rubbers sharing one
+point and six singles worth a point each, first to four. A named format is passed as its object, from the catalogue
+package (`resolveTieFormat` in `@courthive/competition-catalogue`).
 
 ## Venue Generation
 
@@ -200,15 +204,9 @@ mocksEngine.generateTournamentRecord({
 ## Complete Example
 
 ```js
-import {
-  participantConstants,
-  tieFormatConstants,
-  tournamentEngine,
-  genderConstants,
-  mocksEngine,
-} from 'tods-competition-factory';
+import { participantConstants, tournamentEngine, genderConstants, mocksEngine } from 'competition-factory';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 
-const { COLLEGE_DEFAULT } = tieFormatConstants;
 const { TEAM } = participantConstants;
 const { MALE } = genderConstants;
 
@@ -218,7 +216,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   endDate: '2024-06-30',
   leagueProfiles: [
     {
-      tieFormatName: COLLEGE_DEFAULT,
+      tieFormat: resolveTieFormat('COLLEGE_DEFAULT'),
       leagueName: 'Spring League',
       teamsCount: 8,
       gender: MALE,

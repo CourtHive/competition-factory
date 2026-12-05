@@ -6,7 +6,7 @@ title: resolveEntryFee
 
 :::warning 8.0.0 engine API transition
 
-This method is **scheduled for removal from production governors and engine exports at 8.0.0**. Its 7.x route still works. The removal list was confirmed with external integrators on 2026-10-28 and closed on 2026-11-22. The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from `entriesGovernor` and its engine routes in 8.0.0**. Use `tools.entries.resolveEntryFee`. On an engine assembled with this governor, the former method returns `ERR_METHOD_REMOVED`.
 
 :::
 
@@ -36,7 +36,7 @@ export function resolveEntryFee(fee?: RegistrationEntryFee | null): ResolvedEntr
 
 ## Engine effects
 
-**State writes:** not yet assessed. **Notices:** not yet assessed. Governor query/mutate placement is not proof of purity; review the implementation and engine path before deciding exposure.
+The retired engine call returns its removal error without writing tournament state.
 
 ## Consumer evidence
 
@@ -44,23 +44,31 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `entriesGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Former governor declarations:** `entriesGovernor`, `queryGovernor`.
+- **Standalone package API after 8.0.0:** supported through `tools.entries.resolveEntryFee`.
 - **Implementation:** [`src/query/entries/resolveEntryFee.ts` — `resolveEntryFee`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/entries/resolveEntryFee.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `tools.entries.resolveEntryFee` (available since 7.33).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
+## Factory 8.0.0 example
+
+```js
+import { tools } from 'competition-factory';
+
+const resolved = tools.entries.resolveEntryFee(fee);
+```
+
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+These examples show the former 7.x governor routes.
 
 ### From governors/entries-governor.md
 
-These are direct governor calls in 7.x. They do not establish an 8.x standalone import; in particular, the fee-range helper takes a raw array rather than an engine parameter object.
+These examples use the 7.x governor. Its fee-range helper takes the array directly.
 
 Read a stored entry fee, refusing to guess its scale.
 
-```js
+```text
 const resolved = entriesGovernor.resolveEntryFee(fee);
 // { amount, currencyCode, unit }
 // or { indeterminate: true, reason: 'no unit — scale unknown' }

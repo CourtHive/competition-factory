@@ -21,11 +21,4 @@ export const dayStateConstants = {
   NOT_SET,
 } as const;
 
-/**
- * @deprecated Renamed to `dayStateConstants` — "availability" collides with court
- * availability (`BLOCK_TYPES`). Same object; kept so the rename is not a breaking
- * change. Removed in 8.0.0.
- */
-export const availabilityConstants = dayStateConstants;
-
 export default dayStateConstants;

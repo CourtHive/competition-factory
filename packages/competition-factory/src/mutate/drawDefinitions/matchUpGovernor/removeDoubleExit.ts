@@ -1,18 +1,20 @@
 import { removeDirectedBye, removeDirectedWinner } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
-import { getSideDrawPosition, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
+import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
@@ -20,7 +22,6 @@ import { intersection, overlap } from '@Tools/arrays';
 import {
   deriveExitStateFromProvenance,
   retainForeignProvenance,
-  retainPolicyCodes,
   setSideExitProvenance,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
@@ -280,8 +281,8 @@ export function removeDoubleExit(params) {
 function carriesWithdrawnOrigin(matchUp, withdrawnSourceIds: Set<string>): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
-  return [1, 2].some((sideNumber) => {
-    const sourceMatchUpId = provenance[sideNumber]?.sourceMatchUpId;
+  return Object.values(provenance).some((entry) => {
+    const sourceMatchUpId = entry?.sourceMatchUpId;
     return !!sourceMatchUpId && withdrawnSourceIds.has(sourceMatchUpId);
   });
 }
@@ -306,8 +307,8 @@ function carriesDissolvedConvergence(
 ): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
-  return [1, 2].some((sideNumber) => {
-    const sourceMatchUpId = provenance[sideNumber]?.sourceMatchUpId;
+  return Object.values(provenance).some((entry) => {
+    const sourceMatchUpId = entry?.sourceMatchUpId;
     if (!sourceMatchUpId || visited.has(sourceMatchUpId)) return false;
     visited.add(sourceMatchUpId);
     const source = matchUpsMap?.drawMatchUps.find((candidate) => candidate.matchUpId === sourceMatchUpId);
@@ -332,13 +333,13 @@ type PositionedMatchUp =
  * source and sits in the target was sent on by the target's result as its winner if it has also reached the target's
  * next winner matchUp. The target's exit can stand while that advance cannot: the walk goes on to take it back.
  *
- * Census S8 policy-off, DOUBLE_ELIMINATION 8/6 (20590443): `Main|1|3`'s double walkover let the participant past
+ * Under `doubleExitPropagateBye: false`, DOUBLE_ELIMINATION 8/6 (20590443): `Main|1|3`'s double walkover let the participant past
  * `Main|1|4`'s BYE win `Main|2|2`, then `Main|3|1` on `Main|2|1`'s produced walkover, then the Main final, and so into
  * the Decider. Re-scoring `Main|1|3` as a played win reached `Main|3|1`, whose walkover is `Main|2|1`'s and stands, and
  * stopped: the participant stayed in the Decider, and the next Main final result was refused after a write.
  *
  * Across a link the next winner matchUp numbers its positions in its own structure, so there the participant is
- * followed instead (census S8 `allowChangePropagation`, DOUBLE_ELIMINATION 8/6, 20701264: the walk stopped at the Main
+ * followed instead (under `allowChangePropagation`, DOUBLE_ELIMINATION 8/6, 20701264: the walk stopped at the Main
  * final, whose walkover had sent the participant the unwind takes back on into the Decider).
  */
 function sentOnThrough({
@@ -425,7 +426,6 @@ function withdrawExitFromByeChain({
     pairedPreviousDoubleExit: false,
     noContextTargetMatchUp,
     targetMatchUp: fromMatchUp,
-    inContextDrawMatchUps,
     withdrawnSourceIds,
     drawDefinition,
   });
@@ -440,8 +440,7 @@ function withdrawExitFromByeChain({
   });
 
   const result = modifyMatchUpScore({
-    matchUpStatusCodes: codesForUnwound(noContextTargetMatchUp, unwound),
-    derivedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
+    retainedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
     removeWinningSide: unwound.winningSide === undefined,
     matchUpStatus: unwound.matchUpStatus,
     matchUpId: fromMatchUp.matchUpId,
@@ -549,7 +548,7 @@ function withdrawnAwardPosition({
 }): number | undefined {
   const { winningSide } = targetMatchUp;
   if (!winningSide || !pairedPreviousMatchUp || !nextWinnerMatchUp) return undefined;
-  const origins = getSideExitProvenance({ matchUp: noContextTargetMatchUp });
+  const origins = currentSideReceipts(noContextTargetMatchUp, targetMatchUp, drawDefinition);
   const pairedOrigin = origins?.[winningSide];
   const exitOrigin = origins?.[3 - winningSide];
   if (
@@ -785,7 +784,6 @@ export function conditionallyRemoveDrawPosition(params) {
   const unwound = getUnwoundState({
     pairedPreviousDoubleExit,
     noContextTargetMatchUp,
-    inContextDrawMatchUps,
     withdrawnSourceIds,
     drawDefinition,
     targetMatchUp,
@@ -794,8 +792,7 @@ export function conditionallyRemoveDrawPosition(params) {
   const removeScore = !pairedPreviousDoubleExit;
   result = modifyMatchUpScore({
     ...params,
-    matchUpStatusCodes: codesForUnwound(noContextTargetMatchUp, unwound),
-    derivedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
+    retainedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
     removeWinningSide: unwound.winningSide === undefined,
     matchUpId: targetMatchUp.matchUpId,
     matchUp: noContextTargetMatchUp,
@@ -936,12 +933,10 @@ function removeLinkedWinner({
 function getUnwoundState({
   pairedPreviousDoubleExit,
   noContextTargetMatchUp,
-  inContextDrawMatchUps,
   withdrawnSourceIds,
   drawDefinition,
   targetMatchUp,
 }: {
-  inContextDrawMatchUps: HydratedMatchUp[];
   pairedPreviousDoubleExit: boolean;
   withdrawnSourceIds: Set<string>;
   drawDefinition: DrawDefinition;
@@ -960,19 +955,17 @@ function getUnwoundState({
   // 20532286: `Consolation|2|2`'s double walkover entered and cleared left `Consolation|3|1` a BYE holding the BYE
   // origin and nothing opposite). Provenance "records where each side came from" (exit-propagation.md): the pair
   // explained an exit meeting the BYE, and with no exit there is nothing for it to explain.
+  const stored = getSideExitProvenance({ matchUp: noContextTargetMatchUp });
+  const current = currentSideReceipts(noContextTargetMatchUp, targetMatchUp, drawDefinition);
+  const retained = retainForeignProvenance(stored, withdrawnSourceIds);
+  const onCurrentSides = current === stored ? retained : retainForeignProvenance(current, withdrawnSourceIds);
+  const keyOfSide = (side: number) => currentReceiptKey(noContextTargetMatchUp, targetMatchUp, drawDefinition, side);
   if (noContextTargetMatchUp.matchUpStatus === BYE) {
     return {
       matchUpStatus: BYE,
-      provenance: retainByeOriginsBesideExits(
-        getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-        withdrawnSourceIds,
-      ),
+      provenance: retainByeOriginsBesideExits(retained, current, withdrawnSourceIds, keyOfSide),
     };
   }
-  const retained = retainForeignProvenance(
-    getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-    withdrawnSourceIds,
-  );
   if (pairedPreviousDoubleExit) {
     // The STATUS here is unchanged — a still-live paired double exit keeps its produced exit — but
     // the provenance that describes it is carried through rather than blanked. Writing
@@ -982,20 +975,17 @@ function getUnwoundState({
     //
     // The label is the KEPT exit's, read from what it retains: a mixed convergence is stored as a DOUBLE_WALKOVER
     // (the weaker claim), so reading the stored status relabelled a DOUBLE_DEFAULT's produced DEFAULTED as a WALKOVER
-    // once the walkover side was withdrawn (census S6 Class B 20521366, COMPASS 32/27: `East|2|4`). The stored status
+    // once the walkover side was withdrawn (seed 20521366, COMPASS 32/27: `East|2|4`). The stored status
     // decides only where nothing is retained.
     const status = noContextTargetMatchUp.matchUpStatus;
-    const kept = deriveExitStateFromProvenance(retained)?.matchUpStatus;
+    const kept = deriveExitStateFromProvenance(onCurrentSides)?.matchUpStatus;
     const fallback = status === DOUBLE_DEFAULT || status === DEFAULTED ? DEFAULTED : WALKOVER;
     return { matchUpStatus: kept && isExit(kept) ? kept : fallback, provenance: retained };
   }
   if (targetDrawPositionIsBye({ drawDefinition, noContextTargetMatchUp, targetMatchUp })) {
     return {
       matchUpStatus: BYE,
-      provenance: retainByeOriginsBesideExits(
-        getSideExitProvenance({ matchUp: noContextTargetMatchUp }),
-        withdrawnSourceIds,
-      ),
+      provenance: retainByeOriginsBesideExits(retained, current, withdrawnSourceIds, keyOfSide),
     };
   }
 
@@ -1017,21 +1007,11 @@ function getUnwoundState({
   // change exists for, the surviving origin's source IS the paired previous of the withdrawn
   // matchUp. What separates them is the shape being taken apart.
   if (isDoubleExit(noContextTargetMatchUp?.matchUpStatus)) {
-    const rederived = deriveExitStateFromProvenance(retained);
-    if (rederived) {
-      // A PRODUCED exit has no winningSide until a participant arrives; a CARRIED exit keeps its
-      // award on an empty seat. The derivation awards the other side either way, so the award stands only for a
-      // carried exit, or where the winning seat holds somebody (as `positionClear`'s `awardStands`). Matrix FMLC 8/8,
-      // do/undo: a double exit undone left the pending WALKOVER it had converged with won by a seat nobody had reached.
-      const awarded = producedAwardStands({
-        inContextDrawMatchUps,
-        drawDefinition,
-        targetMatchUp,
-        rederived,
-        retained,
-      });
-      return { ...rederived, winningSide: awarded ? rederived.winningSide : undefined, provenance: retained };
-    }
+    const rederived = deriveExitStateFromProvenance(
+      onCurrentSides,
+      seatedIn({ drawDefinition, structureId: targetMatchUp.structureId, matchUp: noContextTargetMatchUp }),
+    );
+    if (rederived) return { ...rederived, provenance: retained };
   }
 
   return { matchUpStatus: TO_BE_PLAYED };
@@ -1044,88 +1024,23 @@ function isByeOrigin(entry?: SideExitProvenanceEntry): boolean {
 
 /** `retainForeignProvenance`, and a BYE origin goes with the exit opposite it when that exit is withdrawn */
 function retainByeOriginsBesideExits(
-  provenance: SideExitProvenance | undefined,
+  retained: SideExitProvenance | undefined,
+  current: SideExitProvenance | undefined,
   withdrawnSourceIds: Set<string>,
+  keyOfSide: (side: number) => string | undefined,
 ): SideExitProvenance | undefined {
-  const retained = retainForeignProvenance(provenance, withdrawnSourceIds);
-  if (!retained) return undefined;
-  const kept: SideExitProvenance = { ...retained };
-  for (const sideNumber of [1, 2] as const) {
-    const opposite = provenance?.[3 - sideNumber];
-    const oppositeWithdrawn =
-      !!opposite?.sourceMatchUpId && withdrawnSourceIds.has(opposite.sourceMatchUpId) && !!carriedExitStatus(opposite);
-    if (!isByeOrigin(kept[sideNumber]) || !oppositeWithdrawn) continue;
-    delete kept[sideNumber];
+  if (!retained || !current) return retained;
+  const kept = { ...retained };
+  for (const side of [1, 2]) {
+    const exit = current[3 - side];
+    const bye = current[side];
+    if (!isByeOrigin(bye) || !exit?.sourceMatchUpId || !withdrawnSourceIds.has(exit.sourceMatchUpId)) continue;
+    if (!carriedExitStatus(exit)) continue;
+    // Only the BYE resolved to this side is paired with the withdrawn exit. Preserve every unresolved receipt.
+    const key = keyOfSide(side);
+    if (key) delete kept[key];
   }
   return Object.keys(kept).length ? kept : undefined;
-}
-
-function producedAwardStands({
-  inContextDrawMatchUps,
-  drawDefinition,
-  targetMatchUp,
-  rederived,
-  retained,
-}: {
-  rederived: { matchUpStatus: MatchUpStatusUnion; winningSide?: number };
-  inContextDrawMatchUps: HydratedMatchUp[];
-  retained?: SideExitProvenance;
-  drawDefinition: DrawDefinition;
-  targetMatchUp: HydratedMatchUp;
-}): boolean {
-  const { winningSide } = rederived;
-  if (!winningSide) return false;
-  // Produced or carried is a question about the LINK, not the entry: an exit carried over a loser link from a
-  // double exit also records `previousMatchUpStatus: DOUBLE_WALKOVER`, and either kind may have been relayed on
-  // through a BYE holder before it got here, so the source's direct targets do not settle it either. What does is
-  // the exit's FIRST hop (`exitStatusClearing` 2.3: two adjacent WOWOs feed Consolation|1|1, and the one left after
-  // a clear keeps its award).
-  const sourceMatchUpId = retained?.[3 - winningSide]?.sourceMatchUpId;
-  if (!sourceMatchUpId) return true;
-  if (
-    !relayedPastBye({ inContextDrawMatchUps, targetMatchUp, sourceMatchUpId }) &&
-    arrivedOverLoserLink({
-      targetMatchUpId: targetMatchUp.matchUpId,
-      inContextDrawMatchUps,
-      sourceMatchUpId,
-      drawDefinition,
-    })
-  ) {
-    return true;
-  }
-  const { structure } = findStructure({ drawDefinition, structureId: targetMatchUp.structureId });
-  const drawPosition = getSideDrawPosition({
-    matchUp: { ...targetMatchUp, sides: undefined },
-    structureId: targetMatchUp.structureId,
-    sideNumber: winningSide,
-    drawDefinition,
-  });
-  const assignment = positionAssignmentsOf(structure)?.find((candidate) => candidate.drawPosition === drawPosition);
-  return !!(assignment?.participantId || assignment?.qualifier);
-}
-
-/**
- * A BYE feeding the target holds the exit's origin: it reached the target relayed past that BYE, not straight down its
- * link. Relayed, it lands pending on the direct path (`carryExitOnward` writes no winningSide), so the unwind leaves it
- * pending too unless somebody stands on the seat it would be awarded to (census S6 Class B 20641116,
- * COMPASS 32/27 policy-off: `East|1|13` corrected from DOUBLE_WALKOVER to WALKOVER left `West|2|4` awarded to its
- * empty side, and the loser arriving there took the award instead of converging with the exit).
- */
-function relayedPastBye({
-  inContextDrawMatchUps,
-  sourceMatchUpId,
-  targetMatchUp,
-}: {
-  inContextDrawMatchUps: HydratedMatchUp[];
-  targetMatchUp: HydratedMatchUp;
-  sourceMatchUpId: string;
-}): boolean {
-  return inContextDrawMatchUps.some(
-    (feeder) =>
-      feeder.winnerMatchUpId === targetMatchUp.matchUpId &&
-      feeder.matchUpStatus === BYE &&
-      Object.values(feeder.sideExitProvenance ?? {}).some((entry) => entry?.sourceMatchUpId === sourceMatchUpId),
-  );
 }
 
 /**
@@ -1201,26 +1116,4 @@ function findPropagatedBye({ drawDefinition, loserMatchUp, loserTargetDrawPositi
     (candidate) => candidate.drawPosition === loserTargetDrawPosition,
   );
   return assignment?.bye ? assignment.byeFromPropagation : undefined;
-}
-
-/**
- * The policy codes an unwound matchUp keeps: all of them, except on a side whose exit no longer stands.
- *
- * Unwinding a convergence of two double exits re-derives it to the other origin's single exit. Both sides held a code
- * (`['DEF', 'DEF']`); keeping every policy code left the withdrawn side's code in its slot, and the participant who
- * then arrives there and wins the exit stood beside it: a reason badge on the winner (census w1 9000276, w1 9000517,
- * w2 9100184: EXIT_CODE_ON_WINNER_SIDE). A single exit keeps the code only where its retained provenance still
- * records an exit. Any other unwound state keeps the codes as before.
- */
-function codesForUnwound(
-  matchUp: MatchUp,
-  unwound: { matchUpStatus?: MatchUpStatusUnion; provenance?: SideExitProvenance },
-) {
-  // unwound to no exit at all — undecided, or a BYE — nothing in the array can still describe one, as
-  // `withdrawProducedExits` already holds when it reverts a matchUp (census w2 9100153, FRLC 16/11: `Consolation|3|1`
-  // kept a `DEF` through its unwind to TO_BE_PLAYED, and it stood on the winner's side once the matchUp was played)
-  if (!isAnyExit(unwound.matchUpStatus)) return [];
-  const codes = retainPolicyCodes(matchUp);
-  if (!unwound.provenance || !isExit(unwound.matchUpStatus)) return codes;
-  return codes.map((code, index) => (carriedExitStatus(unwound.provenance?.[index + 1]) ? code : ''));
 }

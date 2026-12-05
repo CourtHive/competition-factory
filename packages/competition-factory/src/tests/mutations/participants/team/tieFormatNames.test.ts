@@ -1,31 +1,32 @@
+import { resolveTieFormat, tieFormatConstants, tieFormats } from '@courthive/competition-catalogue';
 import tournamentEngine from '@Engines/syncEngine';
 import { mocksEngine } from '../../../..';
 import { expect, test } from 'vitest';
 
 // constants and fixtures
-import { COLLEGE_JUCO, DOMINANT_DUO, LAVER_CUP } from '@Constants/tieFormatConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
-import { tieFormats } from '@Fixtures/scoring/tieFormats';
 import { TEAM } from '@Constants/eventConstants';
+
+const { COLLEGE_JUCO, DOMINANT_DUO, LAVER_CUP } = tieFormatConstants;
 
 // prettier-ignore
 const scenarios = [
   {
-    mockProfile: { eventProfiles: [{ eventType: TEAM, tieFormatName: COLLEGE_JUCO, drawProfiles: [{ drawSize: 2}] }]},
+    mockProfile: { eventProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(COLLEGE_JUCO), drawProfiles: [{ drawSize: 2}] }]},
     expectation: { event: tieFormats.COLLEGE_JUCO }
   },
   {
-    mockProfile: { eventProfiles: [{ eventType: TEAM, tieFormatName: LAVER_CUP, drawProfiles: [{ drawSize: 2}] }]},
+    mockProfile: { eventProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(LAVER_CUP), drawProfiles: [{ drawSize: 2}] }]},
     expectation: { event: tieFormats.LAVER_CUP }
   },
   {
-    mockProfile: { drawProfiles: [{ eventType: TEAM, tieFormatName: COLLEGE_JUCO, drawSize: 2 }]},
+    mockProfile: { drawProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(COLLEGE_JUCO), drawSize: 2 }]},
     // expecting it to be on draw since NOT equivalent in scope to event (because UUIDs are different - see tieFormatDefaults.js)
     expectation: { draw: tieFormats.COLLEGE_JUCO, event: tieFormats.COLLEGE_JUCO }
   },
   {
-    mockProfile: { drawProfiles: [{ eventType: TEAM, tieFormatName: DOMINANT_DUO, drawSize: 8, drawType: COMPASS }]},
+    mockProfile: { drawProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO), drawSize: 8, drawType: COMPASS }]},
     // not expecting it to be on draw since equivalent in scope to event
     expectation: { event: tieFormats.DOMINANT_DUO }
   },

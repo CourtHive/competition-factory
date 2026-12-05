@@ -1,22 +1,23 @@
-import { addMatchUpsNotice, modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { getStageDrawPositionsCount } from '@Query/drawDefinition/getStageDrawPositions';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { generateDrawStructuresAndLinks } from './generateDrawStructuresAndLinks';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
-import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
+import { topologyVersion } from '@Helpers/drawTopology/topologyVersion';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { validateTieFormat } from '@Validators/validateTieFormat';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { cloneData } from '@Tools/cloneState';
 
 // constants and types
-import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { GenerateDrawDefinitionArgs, PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import { INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -42,21 +43,20 @@ type GenerateDrawTypeAndModify = {
   drawDefinition: DrawDefinition;
   drawTypeCoercion?: boolean;
   qualifyingOnly?: boolean;
-  /** @deprecated in 8.0.0 the generator never modifies the drawDefinition it is given (see the 8.0.0 migration guide) */
-  modifyOriginal?: boolean;
   qualifiersCount?: number;
   stageSequence?: number;
   matchUpFormat?: string;
-  structureOptions?: any;
+  structureOptions?: GenerateDrawDefinitionArgs['structureOptions'];
   tieFormat?: TieFormat;
   drawType?: string;
   drawSize?: number;
-  feedPolicy?: any;
+  feedPolicy?: PolicyDefinitions['feedIn'];
   isMock?: boolean;
   event?: Event;
 };
 
-export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawTypeAndModify): ResultType & {
+type GeneratedTopology = ResultType & {
+  baseTopology?: string;
   inContextDrawMatchUps?: HydratedMatchUp[];
   drawDefinition?: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
@@ -64,8 +64,33 @@ export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawType
   matchUps?: MatchUp[];
   links?: DrawLink[];
   success?: boolean;
-} {
-  const { modifyOriginal = true, isMock } = params ?? {};
+};
+export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawTypeAndModify): GeneratedTopology {
+  if (params && Object.hasOwn(params, 'modifyOriginal')) {
+    return {
+      error: INVALID_VALUES,
+      info: 'modifyOriginal was retired; use applyGeneratedDrawTopology to store the topology',
+    };
+  }
+  const result = generateDrawTopologyDraft({
+    ...params,
+    uuids: params?.uuids?.slice(),
+    structureOptions: cloneData(params?.structureOptions),
+    feedPolicy: cloneData(params?.feedPolicy),
+    policyDefinitions: cloneData(params?.policyDefinitions),
+    appliedPolicies: cloneData(params?.appliedPolicies),
+  });
+  if (result.error || !params?.drawDefinition) return result;
+  return { ...result, baseTopology: topologyVersion(params.drawDefinition) };
+}
+
+/** Nested draw generation already owns its UUID pool; all stages consume the same cursor. */
+export function generateDrawTopologyDraft(options: GenerateDrawTypeAndModify): GeneratedTopology {
+  return withDraftWrites(() => buildTopology({ ...options }));
+}
+
+function buildTopology(params: GenerateDrawTypeAndModify): GeneratedTopology {
+  const { isMock } = params;
 
   const stack = 'generateDrawTypeAndModifyDrawDefinition';
 
@@ -75,20 +100,30 @@ export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawType
       stack,
     });
 
-  const drawDefinition = modifyOriginal ? params.drawDefinition : makeDeepCopy(params.drawDefinition, false, true);
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return decorateResult({ result: storedRefusal, stack });
+  const drawDefinition = cloneData(params.drawDefinition);
+  params.drawDefinition = drawDefinition;
 
   let { tieFormat, matchUpType } = params;
+  const typeRefusal = nonTeamTieFormatRefusal(
+    { tieFormat },
+    undefined,
+    matchUpType ?? drawDefinition.matchUpType ?? params.event?.eventType,
+  );
+  if (typeRefusal) return decorateResult({ result: typeRefusal, stack });
   if (tieFormat) {
     const result = validateTieFormat({ tieFormat, enforceValues: true });
     if (result.error) return result;
   }
 
-  tieFormat = copyTieFormat(tieFormat ?? resolveTieFormat({ drawDefinition })?.tieFormat);
+  tieFormat = cloneData(tieFormat ?? resolveTieFormat({ drawDefinition })?.tieFormat);
 
-  // mint any missing collectionIds. A published `fixtures.tieFormats.*` object carries none — it cannot,
+  // mint any missing collectionIds. A published tie format carries none — it cannot,
   // since a collectionId identifies a collection INSTANCE within a record — and without them every
   // generated line carries `collectionId: null`, cannot be attributed to its collection, and the tie
-  // never scores. Safe to mint in place: `copyTieFormat` above already detached this from the caller.
+  // never scores. Safe to mint in place: the clone above already detached this from the caller.
   if (tieFormat) {
     // `params.uuids` is threaded in so the mint is identical on client and server — see
     // checkTieFormat's note. Without a pool it still mints, which is the pre-7.0.0 behaviour.
@@ -139,18 +174,6 @@ export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawType
   }
 
   const { inContextDrawMatchUps } = addGoesTo({ drawDefinition, matchUpsMap });
-
-  // a copy (modifyOriginal: false) changes no record and sends nothing
-  if (modifyOriginal) {
-    const tournamentId = params.tournamentRecord?.tournamentId;
-    modifyDrawNotice({ tournamentId, drawDefinition });
-    // a draw already stored in the event gains its matchUps here, and no later addDrawDefinition announces them
-    const stored = params.event?.drawDefinitions?.includes(drawDefinition);
-    const added = (matchUps ?? []).filter(({ matchUpId }) => !existingMatchUpIds.has(matchUpId));
-    if (stored && added.length) {
-      addMatchUpsNotice({ eventId: params.event?.eventId, matchUps: added, drawDefinition, tournamentId });
-    }
-  }
 
   return {
     inContextDrawMatchUps,

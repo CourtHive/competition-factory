@@ -1,15 +1,17 @@
-import { getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
-import engine from '@Engines/syncEngine';
-import mocks from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { getTournamentRecords } from '@Global/state/globalState';
 
-afterEach(() => setOutcomePipeline('v1'));
-it.each(['v1', 'v2', 'differential'] as const)('a collection line cannot clinch for a BYE in %s', (mode) => {
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { expect, it } from 'vitest';
+import mocks from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+
+it('a collection line cannot clinch for a BYE', () => {
   const drawId = 'team-bye';
   for (const fillDestination of [false, true])
     for (const route of ['direct', 'queue-off', 'queue-on']) {
       engine.reset();
-      setOutcomePipeline(mode);
+
       mocks.generateTournamentRecord({
         drawProfiles: [
           {
@@ -17,14 +19,14 @@ it.each(['v1', 'v2', 'differential'] as const)('a collection line cannot clinch 
             drawSize: 8,
             participantsCount: 6,
             eventType: 'TEAM',
-            tieFormatName: 'DOMINANT_DUO',
+            tieFormat: resolveTieFormat('DOMINANT_DUO'),
             drawType: 'FIRST_MATCH_LOSER_CONSOLATION',
           },
         ],
         nonRandom: 80,
         setState: true,
       });
-      expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
       const structure = () => engine.getEvent({ drawId }).drawDefinition!.structures.find((s) => s.stage === 'MAIN')!;
       const [parent, adjacent] = structure().matchUps!;
       const byePosition = parent.drawPositions![1];

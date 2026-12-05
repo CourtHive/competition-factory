@@ -2,7 +2,7 @@ export function isFunction(obj) {
   return typeof obj === 'function';
 }
 
-export function isString(obj) {
+export function isString(obj: unknown): obj is string {
   return typeof obj === 'string';
 }
 
@@ -28,6 +28,13 @@ export function objShallowEqual(o1, o2) {
   return true;
 }
 
+export function createMap<A extends readonly unknown[]>(
+  objectArray: A | null | undefined,
+  attribute: string,
+): { [key: string]: A[number] };
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function createMap(objectArray: unknown, attribute: string): { [key: string]: unknown };
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function createMap(objectArray, attribute) {
   if (!Array.isArray(objectArray)) return {};
 
@@ -47,14 +54,26 @@ export function createMap(objectArray, attribute) {
 }
 
 // e.g. result.find(hav({ attr: value })) -or- result.filter(hav({ attr: value }))
-export const hasAttributeValues = (a) => (o) => Object.keys(a).every((key) => o[key] === a[key]);
+type Obj = { [key: string]: unknown };
+export const hasAttributeValues = (a: Obj) => (o: unknown) => Object.keys(a).every((key) => (o as Obj)[key] === a[key]);
 export const hav = hasAttributeValues;
 
 // useful in notifications where back end does not recognize undefined for updates
 /** isObject as a type guard, for callers that accept any input. */
 const isRecord = (value: unknown): value is { [key: string]: unknown } => isObject(value);
 
+/** `T` with each `undefined` value read as `null`, through objects and (unless shallow) arrays. */
+export type UndefinedToNull<T> = T extends undefined
+  ? null
+  : T extends (infer E)[]
+    ? UndefinedToNull<E>[]
+    : T extends object
+      ? { [K in keyof T]: UndefinedToNull<T[K]> }
+      : T;
+
 /** Any input is accepted: undefined becomes null, and a non-object is returned as it is. */
+export function undefinedToNull<T>(obj: T, shallow?: boolean): UndefinedToNull<T>;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function undefinedToNull(obj: unknown, shallow?: boolean) {
   if (obj === undefined) return null;
   if (!isRecord(obj)) return obj;
@@ -88,7 +107,7 @@ function countKeys(o) {
   return 0;
 }
 
-export function generateHashCode(o) {
+export function generateHashCode(o: unknown): string | undefined {
   if (o === null || typeof o !== 'object') return undefined;
   const str = JSON.stringify(o);
   const keyCount = countKeys(o);

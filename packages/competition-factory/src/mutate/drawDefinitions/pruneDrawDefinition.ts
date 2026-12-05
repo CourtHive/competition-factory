@@ -1,6 +1,6 @@
 import { deleteMatchUpsNotice, modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
+import { analyzeDraws, type DrawsAnalysis, type StructureAnalysis } from '@Query/tournaments/analyzeDraws';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { analyzeDraws } from '@Query/tournaments/analyzeDraws';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { getDrawStructures } from '@Acquire/findStructure';
 
@@ -8,23 +8,30 @@ import { getDrawStructures } from '@Acquire/findStructure';
 import { MISSING_DRAW_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { MatchUp } from '@Types/tournamentTypes';
+import { MatchUp, DrawDefinition, Tournament } from '@Types/tournamentTypes';
 
+type PruneDrawDefinitionArgs = {
+  matchPlayDrawPositions?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
+  drawId?: string;
+};
 export function pruneDrawDefinition({
   matchPlayDrawPositions = true, // when simply extracting matchUps for aggregation, drawPositions are unnecessary
   tournamentRecord,
   drawDefinition,
   drawId,
-}) {
+}: PruneDrawDefinitionArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   let relevantMatchUps: MatchUp[] = [];
 
-  const { drawsAnalysis } = analyzeDraws({ tournamentRecord });
-  if (drawsAnalysis.canBePruned.includes(drawId)) {
-    const isMatchPlay = drawsAnalysis.matchPlay.includes(drawId);
-    const drawAnalysis = drawsAnalysis.drawAnalysis[drawId];
+  // a tournamentRecord is present, so the analysis is returned
+  const { drawsAnalysis } = analyzeDraws({ tournamentRecord }) as { drawsAnalysis: DrawsAnalysis };
+  if (drawsAnalysis.canBePruned.includes(drawId as string)) {
+    const isMatchPlay = drawsAnalysis.matchPlay.includes(drawId as string);
+    const drawAnalysis = drawsAnalysis.drawAnalysis[drawId!];
     const {
       structures: [mainStructure],
     } = getDrawStructures({
@@ -36,19 +43,24 @@ export function pruneDrawDefinition({
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is not pruned
     if (mainStructure && 'structures' in mainStructure) return { ...SUCCESS, matchUps: relevantMatchUps };
 
-    const structureData = drawAnalysis.structuresData.find(
-      ({ structureId }) => mainStructure.structureId === structureId,
-    );
+    // a prunable draw's analysis holds its MAIN structure, with its rounds profiled; a drawDefinition whose MAIN the
+    // analysis did not profile has nothing to prune
+    const structureData = drawAnalysis?.structuresData?.find(
+      ({ structureId }) => mainStructure?.structureId === structureId,
+    ) as (StructureAnalysis & { inactiveRounds: number[] }) | undefined;
+    if (!mainStructure || !structureData?.inactiveRounds) return { ...SUCCESS, matchUps: relevantMatchUps };
 
     const matchUps = (matchUpsOf(mainStructure) ?? []).toSorted((a: any, b: any) => a.roundPosition - b.roundPosition);
-    relevantMatchUps = matchUps.filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber));
+    relevantMatchUps = matchUps.filter(
+      ({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber as number),
+    );
     const relevantMatchUpIds = relevantMatchUps.map(getMatchUpId);
     const deletedMatchUpIds = matchUps.map(getMatchUpId).filter((matchUpId) => !relevantMatchUpIds.includes(matchUpId));
 
     // only ifMatchPlay can the positionAssignments be reallocated
     if (isMatchPlay) {
       const matchPlayMatchUps = relevantMatchUps
-        .filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber))
+        .filter(({ roundNumber }) => !structureData.inactiveRounds.includes(roundNumber as number))
         .filter(({ winningSide }) => winningSide);
 
       const matchPlayMatchUpIds = matchPlayMatchUps.map(getMatchUpId);

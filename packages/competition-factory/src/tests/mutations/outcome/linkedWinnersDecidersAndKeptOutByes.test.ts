@@ -1,9 +1,10 @@
 import { CARRIED, compareUndirectedWinner, exited, retired, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { describe, it, vi } from 'vitest';
 
 // constants and types
-import type { Scenario, Step, Target } from '@Tests/testHarness/outcome/directionFixtures';
 import { DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import type { Scenario, Step, Target } from '@Tests/testHarness/outcome/directionFixtures';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 // counts v1's matchUp writes, so `compareUndirectedWinner` can assert v2 left none (`v2.v1Writes === 0`)
@@ -97,7 +98,7 @@ const backdrawFinals = (eventType?: string) =>
             drawProfile: {
               drawType: DOUBLE_ELIMINATION,
               drawSize,
-              ...(eventType ? { eventType, tieFormatName: 'USTA_COLLEGE' } : {}),
+              ...(eventType ? { eventType, tieFormat: resolveTieFormat('USTA_COLLEGE') } : {}),
             },
             setup: rounds.flatMap(([structureName, roundNumber, count]) =>
               round(structureName, roundNumber, count, setupSide),
@@ -118,7 +119,7 @@ const mainFinals = (eventType?: string) =>
           drawProfile: {
             drawType: DOUBLE_ELIMINATION,
             drawSize,
-            ...(eventType ? { eventType, tieFormatName: 'USTA_COLLEGE' } : {}),
+            ...(eventType ? { eventType, tieFormat: resolveTieFormat('USTA_COLLEGE') } : {}),
           },
           setup: [
             ...rounds.flatMap(([structureName, roundNumber, count]) => round(structureName, roundNumber, count)),

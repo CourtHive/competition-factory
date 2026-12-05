@@ -3,6 +3,7 @@ import { buildIndividualIdsMap, getSharedIndividualConflicts } from '@Query/part
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { getCompetitionState } from '@Query/drawDefinition/competition/getCompetitionState';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 
 // Generators
@@ -53,6 +54,9 @@ type GenerateSwissRoundResult = ResultType & {
 export function generateSwissRound(params: GenerateSwissRoundArgs): GenerateSwissRoundResult {
   const { drawDefinition, tournamentRecord, event } = params;
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return storedRefusal as GenerateSwissRoundResult;
 
   const structure = params.structureId
     ? findStructure({ drawDefinition, structureId: params.structureId }).structure
@@ -67,12 +71,17 @@ export function generateSwissRound(params: GenerateSwissRoundArgs): GenerateSwis
   const entryParticipantIds = idsResult.participantIds ?? [];
 
   // Include qualifier winners from linked qualifying structures.
-  // Collected from either positionAssignments (if already advanced) or by reading
-  // the final round of qualifying matchUps (for Swiss/ad-hoc main structures that
+  // Collected from either the roster (a qualifier placed in a reserved seat, or a participant already playing here)
+  // or by reading the final round of qualifying matchUps (for Swiss/ad-hoc main structures that
   // can't use the standard qualifierProgression flow which requires matchUps).
+  // The roster lists every entrant (`isAdHocRoster`), so an entrant who is no longer selected is not paired by it.
+  const playingIds = new Set(
+    (matchUpsOf(structure) ?? []).flatMap((matchUp) => (matchUp.sides ?? []).map((side) => side.participantId)),
+  );
   const positionParticipantIds =
     positionAssignmentsOf(structure)
-      ?.map((pa) => pa.participantId)
+      ?.filter((pa) => pa.qualifier || playingIds.has(pa.participantId))
+      .map((pa) => pa.participantId)
       .filter((pid: string | undefined): pid is string => !!pid) ?? [];
 
   const qualifierWinnerIds = getQualifierWinners({ drawDefinition, targetStructureId: structure.structureId });

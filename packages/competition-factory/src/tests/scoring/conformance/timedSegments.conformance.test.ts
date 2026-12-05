@@ -237,6 +237,18 @@ describe('bestOf | timed(G,@RALLY) — SET3-S:T20@RALLY', () => {
 });
 
 describe('bestOf | timed(G,tiebreak) — T{minutes}/TB{points}: "a tiebreak if level at time"', () => {
+  it('opens the match tiebreak after the local timed tiebreak splits the first two sets', () => {
+    segmentConforms('SET3-S:T20/TB7-F:TB10', seq(segment('1'), segment('12'), '2222222', '1111111111'), {
+      sets: [
+        [1, 0],
+        [1, 2, [0, 7]],
+        [1, 0, [10, 0]],
+      ],
+      winningSide: 1,
+      complete: true,
+    });
+  });
+
   it('engine-defined: SET3-S:T20/TB7 — ahead at time wins the segment with no tiebreak', () => {
     segmentConforms('SET3-S:T20/TB7', segment('112'), { sets: [[2, 1]], complete: false });
   });

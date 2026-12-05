@@ -1,12 +1,11 @@
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
-import { setOutcomePipeline } from '@Global/state/globalState';
+
 import { setClock } from '@Tools/clock';
 import { digest, drawId, dual, fixture, side2, summary } from './teamReversalFixture';
 
 afterEach(() => {
-  setOutcomePipeline('v1');
   setClock();
 });
 
@@ -25,12 +24,11 @@ vi.mock('@Mutate/matchUps/score/modifyMatchUpScore', async (load) => {
   };
 });
 
-const modes = ['v1', 'v2', 'differential'] as const;
 const routes = ['direct', 'queueOff', 'queueOn'] as const;
-const cells = modes.flatMap((mode) => routes.map((route) => ({ mode, route })));
+const cells = routes.map((route) => ({ route }));
 type Cell = (typeof cells)[number];
 
-function loadState({ mode }: Cell, played: boolean, competingSeat: boolean) {
+function loadState(played: boolean, competingSeat: boolean) {
   const record = fixture(played);
   const structures = record.events![0].drawDefinitions![0].structures!;
   const main = structures.find((s) => s.stage === 'MAIN')!;
@@ -40,7 +38,7 @@ function loadState({ mode }: Cell, played: boolean, competingSeat: boolean) {
   if (competingSeat) seat.participantId = team5;
   else delete seat.participantId;
   expect(engine.setState(record).success).toBe(true);
-  setOutcomePipeline(mode);
+
   setClock('2026-01-01T00:01:00.000Z');
   expect(summary()).toMatchObject({
     parent: ['WALKOVER', 1],
@@ -72,24 +70,21 @@ function expectPreflightRefusal(cell: Cell, code: string) {
 
 describe('played-on winner reversal', () => {
   for (const competingSeat of [false, true]) {
-    it.each(cells)(
-      `preserves the played retirement in $mode/$route (competing assignment ${competingSeat})`,
-      (cell) => {
-        loadState(cell, true, competingSeat);
-        expectPreflightRefusal(cell, 'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE');
-      },
-    );
+    it.each(cells)(`preserves the played retirement in $route (competing assignment ${competingSeat})`, (cell) => {
+      loadState(true, competingSeat);
+      expectPreflightRefusal(cell, 'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE');
+    });
   }
 });
 
 describe('independent duplicate-assignment preflight', () => {
-  it.each(cells)('refuses before writing on an unplayed semifinal in $mode/$route', (cell) => {
-    loadState(cell, false, true);
+  it.each(cells)('refuses before writing on an unplayed semifinal in $route', (cell) => {
+    loadState(false, true);
     expectPreflightRefusal(cell, 'ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT');
   });
 
-  it.each(cells)('accepts a legal unplayed reversal with a free assignment in $mode/$route', (cell) => {
-    loadState(cell, false, false);
+  it.each(cells)('accepts a legal unplayed reversal with a free assignment in $route', (cell) => {
+    loadState(false, false);
     expect(submit(cell).success).toBe(true);
     expect(summary()).toMatchObject({
       line: ['COMPLETED', 2],

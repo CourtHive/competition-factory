@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 /**
  * getScoreboard - Get formatted scoreboard display
  *
@@ -121,7 +122,7 @@ function liveSetFormat(matchUp: MatchUp, formatStructure: FormatStructure) {
     if (set.winningSide === 2) setsWon[1]++;
   }
   const isDecidingSet = isLiveDecidingSet(formatStructure, setsWon, openSetNumber(matchUp.score.sets));
-  return isDecidingSet && formatStructure.finalSetFormat ? formatStructure.finalSetFormat : formatStructure.setFormat;
+  return governingSetFormat(formatStructure, openSetNumber(matchUp.score.sets), isDecidingSet);
 }
 
 /** A set that is over: won, or a timed segment closed with or without a winner. */

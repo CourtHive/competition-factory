@@ -2,7 +2,7 @@
  * The editor probe of verify:deprecations: does a consumer's editor strike through a deprecated route?
  *
  * Runs the TypeScript LANGUAGE SERVICE (what VS Code and every tsserver editor use) over small consumer files that
- * import the UNPACKED tarball as `tods-competition-factory`, and reads its suggestion diagnostics (`reportsDeprecated`,
+ * import the UNPACKED tarball as `competition-factory`, and reads its suggestion diagnostics (`reportsDeprecated`,
  * codes 6385 / 6387): the strike-through. Three consumers, one per declaration copy:
  *
  *   esm     probe.mts, moduleResolution nodenext  -> dist/*.d.mts (the `import` condition)
@@ -11,8 +11,9 @@
  *
  * The samples come from the same plan the count uses, so the manifest and guard list choose them: one route per
  * governor, nested (`x.query.y`) and `governors.x.y` paths, the governors subpath, engine methods of each category,
- * `utilities`, every alias, and controls that must NOT fire (the `tools` / `availability` homes of the same functions,
- * a retained route, a live engine method, a live constant).
+ * every alias (none since 8.0.0), and controls that must NOT fire (the `tools` / `availability` homes of the same
+ * functions, a retained route, a live engine method, a live constant, the engines, `FactoryEngine` and
+ * `FactoryEngineTyped`).
  */
 import { mkdtempSync, rmSync, symlinkSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,34 +51,6 @@ export function samples(rootText, deprecations, retained) {
     }
   }
   out.push(
-    { group: 'utilities', code: 'utilities.unique;', flag: 'utilities' },
-    { group: 'utilities', code: 'factory.utilities;', flag: 'utilities' },
-    { group: 'alias', code: 'globalState.getNotices;', flag: 'getNotices' },
-    {
-      group: 'alias',
-      code: 'declare const listener: globalState.CallListenerArgs; listener.notices;',
-      flag: 'notices',
-    },
-    { group: 'alias', code: 'matchUpActionConstants.SCHEDULE_METHOD;', flag: 'SCHEDULE_METHOD' },
-    // node10 resolves no `constants` subpath types (`typesVersions` maps none), so that run skips this line
-    {
-      group: 'alias',
-      code: 'constantsSubpath.matchUpActionConstants.SCHEDULE_METHOD;',
-      flag: 'SCHEDULE_METHOD',
-      skip: ['node10'],
-    },
-    {
-      group: 'alias',
-      code: 'declare const pa: NonNullable<Parameters<typeof tournamentEngine.positionActions>[0]>; pa.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
-    {
-      group: 'alias',
-      code: 'declare const ma: NonNullable<Parameters<typeof tournamentEngine.matchUpActions>[0]>; ma.restrictAdHocRoundParticipants;',
-      flag: 'restrictAdHocRoundParticipants',
-    },
-    { group: 'alias', code: 'tournamentEngine.getTournamentInfo().eventInfo;', flag: 'eventInfo' },
-    { group: 'alias', code: 'export type Fee = EntryFee;', flag: 'EntryFee' },
     // controls: none of these may be struck
     { group: 'control', code: 'tools.formats.parse;', flag: null },
     { group: 'control', code: 'tools.scoring.validateMatchUpScore;', flag: null },
@@ -86,6 +59,9 @@ export function samples(rootText, deprecations, retained) {
     { group: 'control', code: 'tournamentEngine.getParticipants;', flag: null },
     { group: 'control', code: 'matchUpActionConstants.SCORE_METHOD;', flag: null },
     { group: 'control', code: 'tools.unique;', flag: null },
+    { group: 'control', code: 'tournamentEngine; competitionEngine;', flag: null },
+    { group: 'control', code: 'export type Open = FactoryEngine;', flag: null },
+    { group: 'control', code: 'export type Typed = FactoryEngineTyped;', flag: null },
   );
   for (const r of retained.slice(0, 3))
     out.push({ group: 'control', code: `${r.governors[0]}.${r.name}; tournamentEngine.${r.name};`, flag: null });
@@ -99,9 +75,9 @@ function deprecationCategory(deprecations, name) {
 
 const HEADER = {
   esm: [
-    "import * as factory from 'tods-competition-factory';",
-    "import * as sub from 'tods-competition-factory/governors';",
-    "import * as constantsSubpath from 'tods-competition-factory/constants';",
+    "import * as factory from 'competition-factory';",
+    "import * as sub from 'competition-factory/governors';",
+    "import * as constantsSubpath from 'competition-factory/constants';",
   ],
 };
 
@@ -115,7 +91,6 @@ export function probe(packageDir, deprecations) {
   const named = [
     ...governorNames,
     'governors',
-    'utilities',
     'tools',
     'availability',
     'globalState',
@@ -125,8 +100,8 @@ export function probe(packageDir, deprecations) {
     'toStatObjects',
   ];
   const imports = [
-    `import { ${named.join(', ')} } from 'tods-competition-factory';`,
-    "import type { EntryFee } from 'tods-competition-factory';",
+    `import { ${named.join(', ')} } from 'competition-factory';`,
+    "import type { FactoryEngine, FactoryEngineTyped } from 'competition-factory';",
     ...HEADER.esm,
   ];
   const body = [...imports, ...list.map((s) => s.code), 'export {};', ''].join('\n');
@@ -138,7 +113,7 @@ export function probe(packageDir, deprecations) {
   const problems = [];
   try {
     mkdirSync(join(dir, 'node_modules'));
-    symlinkSync(packageDir, join(dir, 'node_modules/tods-competition-factory'), 'dir');
+    symlinkSync(packageDir, join(dir, 'node_modules/competition-factory'), 'dir');
     const runs = [
       { label: 'esm', file: 'probe.mts', options: { module: ts.ModuleKind.NodeNext }, copy: '.d.mts' },
       { label: 'cjs', file: 'probe.cts', options: { module: ts.ModuleKind.NodeNext }, copy: '.d.cts' },

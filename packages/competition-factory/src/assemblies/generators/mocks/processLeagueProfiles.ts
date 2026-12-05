@@ -1,8 +1,7 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
-import { catalogueNameWarned, warnCatalogueName } from '@Tools/catalogueNameWarnings';
-import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { generateVenues } from '@Mutate/venues/generateVenues';
 import { generateParticipants } from './generateParticipants';
+import { withMockCollectionIds } from './mockCollectionIds';
 import { mockLeagueTieFormat } from './mockLeagueTieFormat';
 import { genParticipantId } from './genParticipantId';
 import { processTieFormat } from './processTieFormat';
@@ -27,19 +26,25 @@ import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import type { MockLeagueProfile } from '@Types/mocksTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { TEAM } from '@Constants/participantConstants';
+import type { ResultType } from '@Types/factoryTypes';
 
 /**
  * A leagueProfile expresses rounds either as an explicit count, or as DOUBLE_ROUND_ROBIN, or not at all
  * (defaulting to a single round robin). Each entrant meets every other entrant once over (drawSize - 1)
- * rounds, so a double round robin is twice that.
+ * rounds, or drawSize rounds when drawSize is odd (each entrant sits out one), so a double round robin is
+ * twice that.
  */
-function deriveLeagueRoundsCount({ roundsCount, drawSize }): number {
-  if (isNumeric(roundsCount)) return roundsCount;
-  if (roundsCount === DOUBLE_ROUND_ROBIN) return (drawSize - 1) * 2;
-  return drawSize - 1;
+function singleRobinRounds(drawSize: number): number {
+  return drawSize % 2 ? drawSize : drawSize - 1;
 }
 
-export function processLeagueProfiles(params) {
+function deriveLeagueRoundsCount({ roundsCount, drawSize }): number {
+  if (isNumeric(roundsCount)) return roundsCount;
+  if (roundsCount === DOUBLE_ROUND_ROBIN) return singleRobinRounds(drawSize) * 2;
+  return singleRobinRounds(drawSize);
+}
+
+export function processLeagueProfiles(params): ResultType | void {
   const { tournamentRecord, leagueProfiles, eventIds, venueIds, drawIds, allUniqueParticipantIds, random, uuids } =
     params;
 
@@ -47,7 +52,6 @@ export function processLeagueProfiles(params) {
   for (const leagueProfile of leagueProfiles) {
     const entries: Entry[] = [];
     const {
-      tieFormatName,
       teamProfiles = [],
       teamsCount = 0,
       // weekdays,
@@ -60,19 +64,12 @@ export function processLeagueProfiles(params) {
     const eventId = leagueProfile.leagueId ?? leagueProfile.eventId ?? uuids?.pop() ?? UUID(undefined, random);
     eventIds.push(eventId);
 
-    if (!catalogueNameWarned.mocksProfile && !isObject(leagueProfile.tieFormat) && tieFormatName)
-      warnCatalogueName('mocksProfile', tieFormatName);
-    // use tieFormat or tieFormatName to generate determine number of individualParticipants per team;
-    // a profile naming neither gets the mocks' own concrete default, not a catalogue lookup
+    // the tieFormat sets the number of individualParticipants per team; a profile giving none gets the mocks' own
+    // concrete default
     const tieFormat: TieFormat =
-      (isObject(leagueProfile.tieFormat) && leagueProfile.tieFormat) ||
-      (tieFormatName === undefined
-        ? mockLeagueTieFormat({ eventId, isMock: params.isMock })
-        : tieFormatDefaults({
-            event: { eventId, category, gender },
-            namedFormat: tieFormatName,
-            isMock: params.isMock,
-          })) ||
+      (isObject(leagueProfile.tieFormat) &&
+        withMockCollectionIds(leagueProfile.tieFormat, { eventId, isMock: params.isMock })) ||
+      mockLeagueTieFormat({ eventId, isMock: params.isMock }) ||
       undefined;
 
     if (!tieFormat) return { error: MISSING_TIE_FORMAT };
@@ -86,7 +83,17 @@ export function processLeagueProfiles(params) {
 
     for (const index of teamsRange) {
       const teamName = teamProfiles?.[index]?.teamName ?? `Team ${index + 1}`;
-      const teamId = teamProfiles?.[index]?.teamId || uuids?.pop() || UUID(undefined, random);
+      // generated before the team's individuals, so a profile without an idPrefix draws the same uuid as before
+      const participantType = TEAM;
+      const teamParticipantId =
+        teamProfiles?.[index]?.teamId ||
+        genParticipantId({
+          participantType,
+          idPrefix,
+          random,
+          index,
+          uuids,
+        });
 
       const consideredDate = leagueProfile.startDate ?? params.startDate;
       // a team-only league enumerates no individuals: the competition is between TEAMs and the
@@ -109,16 +116,6 @@ export function processLeagueProfiles(params) {
 
       const individualParticipantIds = participants.map((participant) => participant.participantId);
 
-      const participantType = TEAM;
-      const teamParticipantId =
-        teamId ??
-        genParticipantId({
-          participantType,
-          idPrefix,
-          random,
-          index,
-          uuids,
-        });
       entries.push({ participantId: teamParticipantId, entryStatus: DIRECT_ACCEPTANCE, entryStage: MAIN });
 
       const homeVenueIds = teamProfiles?.[index]?.venueIds ?? [];
@@ -203,9 +200,9 @@ function addLeagueEvent({
         ? isNumeric(leagueProfile.roundsCount) && leagueProfile.roundsCount
         : deriveLeagueRoundsCount({ roundsCount: leagueProfile.roundsCount, drawSize }),
     );
-    // a single round robin is (drawSize - 1) rounds; anything beyond that replays pairings,
+    // a single round robin is (drawSize - 1) rounds, drawSize when odd; anything beyond that replays pairings,
     // which drawMatic only permits when enableDoubleRobin is set
-    const enableDoubleRobin = !pairingProfile && roundsCount > drawSize - 1;
+    const enableDoubleRobin = !pairingProfile && roundsCount > singleRobinRounds(drawSize);
     // generate drawDefinition for league
     const result = generateDrawDefinition({
       automated: leagueProfile.automated,

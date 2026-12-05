@@ -21,11 +21,11 @@ import type { ExitReasonArgs, MatchUpWrite, OutcomeView, Route } from '../types'
 import type { OutcomeOp } from '../ops';
 
 /**
- * A stored single exit or played result corrected on the winner's route (S6): cleared, re-entered, relabelled or given
+ * A stored single exit or played result corrected on the winner's route: cleared, re-entered, relabelled or given
  * to the other side, where neither side carries anything on.
  */
 
-// These three functions are admission gates run before the S4 detectors (`exitReason`, then `shapeReason`), and the
+// These three functions are admission gates run before the correction detectors (`exitReason`, then `shapeReason`), and the
 // order is load-bearing: `reenteredReason` takes
 // `loser.withdrawn` straight to `withdrawnReason` and has no label guard of its own, so `correctedSingleExit`
 // refusing a withdrawal whose write is a single exit is what keeps a same-label re-entry over a standing carry v1's.
@@ -36,7 +36,7 @@ import type { OutcomeOp } from '../ops';
 // split on `propagateExitStatus` off. Verified with a retirement flag flipped between entry and re-entry on
 // FEED_IN_CHAMPIONSHIP 16: v1 withdraws, both routes here abstain `exit`.
 /**
- * S6: a single exit cleared back to be played. Where it carried nothing on, v1 takes it back as it takes back a played
+ * a single exit cleared back to be played. Where it carried nothing on, v1 takes it back as it takes back a played
  * result (`removeDirectedParticipants`): the winner out of the next matchUp and the loser out of the seat their link
  * fed, with the same writes and notices. So it is the removal shape (`removalReason`), whose checks keep anything the
  * exit carried v1's: provenance or a carried status in the loser's target, a BYE gone through beside it, and this
@@ -44,7 +44,7 @@ import type { OutcomeOp } from '../ops';
  */
 export function clearedSingleExit(view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean {
   const { existing } = view;
-  // a dual decided by its own exit, un-decided by a line (`undecidingLineOps`, S7): v1's tally writes the dual as its
+  // a dual decided by its own exit, un-decided by a line (`undecidingLineOps`): v1's tally writes the dual as its
   // lines leave it, in progress or to be played, the winner removed (`updateTieMatchUpScore`); only a dual's tally
   // writes IN_PROGRESS here
   const cleared = write?.matchUpStatus === TO_BE_PLAYED || write?.matchUpStatus === IN_PROGRESS;
@@ -58,10 +58,10 @@ export function clearedSingleExit(view: OutcomeView, route?: Route, write?: Matc
 }
 
 /**
- * S6: a stored single exit or played result corrected on the winner's route to a single exit or a played result, one
+ * a stored single exit or played result corrected on the winner's route to a single exit or a played result, one
  * side of it an exit, where neither carries anything on: re-entered, relabelled (a WALKOVER as a DEFAULTED, an exit as
  * a played result and the reverse) or given to the other side. v1 directs a single exit that carries nothing as it
- * directs a played result (probed: the same writes and notices), so it takes S4's re-entered and changed-winner shapes
+ * directs a played result (probed: the same writes and notices), so it takes the re-entered and changed-winner shapes
  * (`reenteredReason`, `changedWinnerReason`), whose checks keep v1's what the stored exit carried: provenance or a
  * carried status in a target, a BYE beside the loser, and this matchUp's own side provenance (`provenance`). A loser
  * the new exit would carry across their link is v1's here; a DEFAULTED under `incompleteAssignmentsOnDefault` too.
@@ -91,7 +91,7 @@ export function correctedSingleExit(args: ExitReasonArgs): boolean {
 }
 
 /**
- * S6 tail: a single exit relabelled where its winner already stands (the `apply-values` route: the same winner, downstream
+ * a single exit relabelled where its winner already stands (the `apply-values` route: the same winner, downstream
  * active): a stored exit or played result re-entered as an exit or a played result, one side of it an exit. v1 writes the
  * matchUp as it writes a played result there (`applyMatchUpValues`) and directs nothing again; under `propagateExitStatus`
  * the carry follows the label where the loser stands (`relabelWithoutDirection`): to an exit it is carried onto the
@@ -180,15 +180,14 @@ export function refreshedArrivalOps(args: ExitReasonArgs): OutcomeOp[] | undefin
   const ops: OutcomeOp[] = [];
   for (const matchUp of stored) {
     const provenance: SideExitProvenance = {};
-    for (const side of [1, 2] as const) {
-      const entry = matchUp.sideExitProvenance?.[side];
+    for (const [key, entry] of Object.entries(matchUp.sideExitProvenance ?? {})) {
       if (
         entry?.sourceMatchUpId === request.matchUpId &&
         !carriedExitStatus(entry) &&
         entry.previousMatchUpStatus &&
         entry.previousMatchUpStatus !== write.matchUpStatus
       )
-        provenance[side] = { ...entry, previousMatchUpStatus: write.matchUpStatus };
+        provenance[key] = { ...entry, previousMatchUpStatus: write.matchUpStatus };
     }
     if (
       !Object.keys(provenance).length ||

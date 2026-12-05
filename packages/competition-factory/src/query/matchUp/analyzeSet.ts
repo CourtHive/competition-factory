@@ -1,3 +1,4 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import {
   isTiebreakGamesScore,
   isTiebreakWon,
@@ -10,8 +11,13 @@ import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPoin
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 import { getSetWinningSide } from './getSetWinningSide';
 
-// constants
+// constants and types
+import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
+import type { MatchUpConfig } from '../../scoreEntryState/types';
+import type { Set as SetType } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import {
+  type ErrorType,
   INVALID_GAME_SCORES,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
@@ -38,6 +44,28 @@ export type SetAnalysisFields = {
   isValidSet?: boolean;
 };
 
+export type AnalyzeSetArgs = {
+  setObject?: SetType;
+  /** a parsed matchUpFormat (`parse(matchUpFormat)`), or the score-entry engine's reading of one */
+  matchUpScoringFormat?: ParsedFormat | MatchUpConfig;
+};
+
+/** What analyzeSet reports for one set; the outcome checks are added only for a set that names a winner. */
+export type SetAnalysis = SetAnalysisFields & {
+  isCompletedSet?: boolean;
+  expectTimedSet?: boolean;
+  setFormat?: SetFormat;
+  sideGameScores?: (number | undefined)[];
+  sidePointScores?: (number | string | undefined)[];
+  sideTiebreakScores?: (number | undefined)[];
+  winningSide?: number;
+  standardSetError?: ErrorType;
+  tiebreakSetError?: ErrorType;
+};
+
+// the declared request and result; the body reads a caller's set loosely, so it keeps its own untyped parameter
+export function analyzeSet(params: AnalyzeSetArgs): ResultType & SetAnalysis;
+// eslint-disable-next-line no-redeclare -- overload implementation
 export function analyzeSet(params) {
   const { setObject, matchUpScoringFormat } = params;
   if (!setObject) return { error: MISSING_SET_OBJECT };
@@ -54,7 +82,7 @@ export function analyzeSet(params) {
   const setFormat =
     (isDecidingSet && matchUpScoringFormat?.finalSetFormat) ||
     (overtimePeriodGoverns(matchUpScoringFormat, setNumber) && matchUpScoringFormat?.overtimeFormat?.setFormat) ||
-    matchUpScoringFormat?.setFormat;
+    governingSetFormat(matchUpScoringFormat, setNumber);
   if (setFormat?.combinedPointTotal) {
     const analysis = analyzeCombinedPointSet(setObject, setFormat);
     return {
@@ -112,6 +140,14 @@ export function analyzeSet(params) {
     setFormat,
   });
 
+  const winningSide = getSetWinningSide({
+    isTimedSet: expectTimedSet,
+    matchUpScoringFormat,
+    isDecidingSet,
+    isTiebreakSet,
+    setObject,
+  });
+
   const isValidSetOutcome = deriveValidSetOutcome({
     isValidOutsSetOutcome:
       (expectOutsSet && isValidOutsSetOutcome(setObject, sideGameScores)) ||
@@ -120,7 +156,9 @@ export function analyzeSet(params) {
     isValidTiebreakSetOutcome,
     expectStandardSet,
     expectTiebreakSet,
-    expectTimedSet,
+    validTimedOutcome:
+      expectTimedSet &&
+      (!setFormat.tiebreakFormat || (!!winningSide && (!isCompletedSet || winningSide === setObject.winningSide))),
     isTiebreakSet,
   });
 
@@ -129,14 +167,6 @@ export function analyzeSet(params) {
     !(expectTiebreakSet && !isTiebreakSet) &&
     !(expectStandardSet && isTiebreakSet) &&
     (!isCompletedSet || isValidSetOutcome);
-
-  const winningSide = getSetWinningSide({
-    isTimedSet: expectTimedSet,
-    matchUpScoringFormat,
-    isDecidingSet,
-    isTiebreakSet,
-    setObject,
-  });
 
   const analysis: { [key: string]: any } = {
     expectTiebreakSet,
@@ -218,13 +248,13 @@ function deriveValidSetOutcome({
   isValidTiebreakSetOutcome,
   expectStandardSet,
   expectTiebreakSet,
-  expectTimedSet,
+  validTimedOutcome,
   isTiebreakSet,
 }) {
   return (
     (expectStandardSet && !isTiebreakSet && isValidStandardSetOutcome) ||
     (expectTiebreakSet && isTiebreakSet && isValidTiebreakSetOutcome) ||
-    expectTimedSet ||
+    validTimedOutcome ||
     isValidOutsSetOutcome
   );
 }

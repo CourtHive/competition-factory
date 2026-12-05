@@ -33,7 +33,8 @@ it.each(generateRange(0, iterations))('can generate score strings for matchUpFor
   expect([1, 2].includes(outcome.winningSide)).toEqual(true);
   expect(outcome.score.sets).toEqual([]);
   expect(outcome.score.scoreStringSide1).toEqual('');
-  expect(outcome.score.side2ScoreString).toEqual('');
+  expect(outcome.score.side2ScoreString).toBeUndefined();
+  expect(outcome.score.scoreStringSide2).toEqual('');
 
   ({ outcome } = mocksEngine.generateOutcome({
     matchUpStatusProfile: { [DEFAULTED]: 100 },
@@ -58,7 +59,8 @@ it.each(generateRange(0, iterations))('can generate score strings for matchUpFor
   expect(outcome.matchUpStatus).toEqual(WALKOVER);
   expect(outcome.score.sets).toEqual([]);
   expect(outcome.score.scoreStringSide1).toEqual('');
-  expect(outcome.score.side2ScoreString).toEqual('');
+  expect(outcome.score.side2ScoreString).toBeUndefined();
+  expect(outcome.score.scoreStringSide2).toEqual('');
   expect([1, 2].includes(outcome.winningSide)).toEqual(true);
 
   ({ outcome } = mocksEngine.generateOutcome({
@@ -67,7 +69,8 @@ it.each(generateRange(0, iterations))('can generate score strings for matchUpFor
   expect(outcome.matchUpStatus).toEqual(DOUBLE_WALKOVER);
   expect(outcome.score.sets).toEqual([]);
   expect(outcome.score.scoreStringSide1).toEqual('');
-  expect(outcome.score.side2ScoreString).toEqual('');
+  expect(outcome.score.side2ScoreString).toBeUndefined();
+  expect(outcome.score.scoreStringSide2).toEqual('');
   expect(outcome.winningSide).toBeUndefined();
 
   // specifying a winningSide does not produce a winningSide for DOUBLE_WALKOVER

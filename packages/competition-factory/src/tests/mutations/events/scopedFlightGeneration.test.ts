@@ -1,10 +1,12 @@
+import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { getParticipantId } from '@Functions/global/extractors';
+import { defined } from '@Tests/helpers/defined';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
 
 // constants
-import { EXISTING_FLIGHT, EXISTING_PROFILE } from '@Constants/errorConditionConstants';
+import { EXISTING_FLIGHT, EXISTING_PROFILE, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { ENTRIES_SCOPE_UNFLIGHTED } from '@Constants/flightConstants';
 import { FLIGHT_PROFILE } from '@Constants/extensionConstants';
 
@@ -55,7 +57,7 @@ it('splits only the chosen participants, or all but the excluded', () => {
 
 it('appends flights for the participants a deleted flight freed, leaving the flighted draw untouched', () => {
   const { eventId, entryIds } = flightedEvent();
-  let result: any = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 2, attachFlightProfile: true });
+  let result: any = generateAndAttachFlights({ eventId, flightsCount: 2 });
   expect(result.success).toEqual(true);
   const [first, second] = result.flightProfile.flights;
   addFlightDraw(eventId, first);
@@ -63,12 +65,11 @@ it('appends flights for the participants a deleted flight freed, leaving the fli
   expect(result.success).toEqual(true);
 
   // a replacing profile is still refused once a draw exists
-  result = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 2, attachFlightProfile: true });
+  result = generateAndAttachFlights({ eventId, flightsCount: 2 });
   expect(result.error).toEqual(EXISTING_PROFILE);
 
-  result = tournamentEngine.generateFlightProfile({
+  result = generateAndAttachFlights({
     entriesScope: ENTRIES_SCOPE_UNFLIGHTED,
-    attachFlightProfile: true,
     appendFlights: true,
     flightsCount: 2,
     eventId,
@@ -91,14 +92,13 @@ it('appends flights for the participants a deleted flight freed, leaving the fli
 
 it('refuses to append a participant who is already in a flight', () => {
   const { eventId } = flightedEvent();
-  let result: any = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 2, attachFlightProfile: true });
+  let result: any = generateAndAttachFlights({ eventId, flightsCount: 2 });
   expect(result.success).toEqual(true);
   const before = flights(eventId).map(({ drawId }) => drawId);
 
-  result = tournamentEngine.generateFlightProfile({
+  result = generateAndAttachFlights({
     eventId,
     flightsCount: 1,
-    attachFlightProfile: true,
     appendFlights: true,
   });
   expect(result.error).toEqual(EXISTING_FLIGHT);
@@ -114,17 +114,16 @@ it('counts a draw stored without a flight as a flight, and gives it one when app
     eventProfiles: [{ participantsProfile: { participantsCount: 16 }, drawProfiles: [{ drawSize: 8 }] }],
   });
   // a record stored without a profile: an ingested or older record
-  const event = tournamentRecord.events[0];
+  const event = defined(tournamentRecord.events, 'events')[0];
   delete event.flightProfile;
   event.extensions = (event.extensions ?? []).filter(({ name }) => name !== FLIGHT_PROFILE);
   tournamentEngine.setState(tournamentRecord);
-  const [{ drawId, entries }] = event.drawDefinitions;
-  const drawParticipantIds = entries.map(getParticipantId);
+  const [{ drawId, entries }] = defined(event.drawDefinitions, 'drawDefinitions');
+  const drawParticipantIds = defined(entries, 'entries').map(getParticipantId);
   expect(flights(eventId)).toEqual([]);
 
-  const result: any = tournamentEngine.generateFlightProfile({
+  const result: any = generateAndAttachFlights({
     entriesScope: ENTRIES_SCOPE_UNFLIGHTED,
-    attachFlightProfile: true,
     appendFlights: true,
     flightsCount: 1,
     eventId,
@@ -136,4 +135,21 @@ it('counts a draw stored without a flight as a flight, and gives it one when app
   expect(idsOf(manual)).toEqual([...drawParticipantIds].sort());
   expect(appended.flightNumber).toEqual(2);
   expect(idsOf(appended).some((id) => drawParticipantIds.includes(id))).toEqual(false);
+});
+
+it('refuses retired flight options, including false, and leaves a failing append batch unapplied', () => {
+  const { eventId } = flightedEvent();
+  for (const option of ['attachFlightProfile', 'deleteExisting']) {
+    for (const value of [false, true]) {
+      expect(tournamentEngine.generateFlightProfile({ eventId, [option]: value }).error).toEqual(INVALID_VALUES);
+    }
+  }
+  const preview = tournamentEngine.generateFlightProfile({ eventId, flightsCount: 2, appendFlights: true });
+  const [first, last] = defined(preview.newFlights);
+  expect(flights(eventId)).toEqual([]);
+  expect(
+    tournamentEngine.appendGeneratedFlights({ eventId, flights: [first, { ...last, drawId: first.drawId }] }).error,
+  ).toEqual(EXISTING_FLIGHT);
+  expect(flights(eventId)).toEqual([]);
+  expect(tournamentEngine.appendGeneratedFlights({ eventId, flights: [first, last] }).success).toBe(true);
 });

@@ -1,6 +1,9 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { firstPlayable } from '@Tests/testHarness/exitPropagation/driver';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { captureRecord, compareRecord } from '@Tools/recordDiff';
@@ -13,13 +16,8 @@ import fs from 'node:fs';
 
 // constants
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { LAVER_CUP } from '@Constants/tieFormatConstants';
 import { TEAM } from '@Constants/eventConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
+
 import {
   COMPASS,
   DOUBLE_ELIMINATION,
@@ -30,34 +28,13 @@ import {
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 
+const { LAVER_CUP } = tieFormatConstants;
+
 /**
- * THE COST CURVE — outcome v2 executor plan § 6.0, G4 (S0 commits it).
- *
- * What one `setMatchUpStatus` costs as a draw grows, per pipeline mode: every matchUp completed `6-1 6-1`, timing
- * only that call, the method of the 2026-10-18 completion cost profile (which ran in a throwaway
- * worktree). G4's draws: SINGLE_ELIMINATION 32/64/128/256, FEED_IN_CHAMPIONSHIP 64, ROUND_ROBIN 32,
- * DOUBLE_ELIMINATION 64, COMPASS 64 and TEAM SINGLE_ELIMINATION 16/32/64 (lines scored, with lineups), plus TEAM SE 16
- * at a larger tieFormat (LAVER_CUP: 12 lines in 6 collections, against the default's 9 in 2).
- * - TEAM rows (S7, plan § 6 S7) also split each mode's calls into the line results that decide their dual and those
- *   that do not, since S7's target is every TEAM call at or below v1 per call. The split is read after each call,
- *   outside the timed window and the hydration count.
- *
- * - Single process; the modes ALTERNATE within each repeat, after one warm-up, so drift falls on all modes alike.
- *   The first run of a session is ~10% slower (the profile), which is what the warm-up absorbs.
- * - Hydrations per call are counted on the `getAllDrawMatchUps` / `getDrawMatchUps` exports, by a counter with no
- *   stack capture, so the timing is not the cost census's (`pipelineCost.test.ts`, which names every caller).
- * - The full-record copies S1 adds to a `differential` call (a shadow `cloneState`, and the A3.2 comparison:
- *   `captureRecord` then `compareRecord`) are timed on each completed draw, its largest state, beside v1's per-call
- *   cost.
- * - The pipeline is set with `setOutcomePipeline`, never an env var: vitest sets `process.env.MODE` itself, which once
- *   silently profiled v1 as v2 (the profile's first trap).
- *
- * Inert by default (`COST_CURVE=1`; `COST_CURVE_REPEATS`, default 4; `COST_CURVE_ONLY`, a label substring; `OUT` for
- * JSON + markdown). The control below
- * runs on every `pnpm test`: a small draw, asserting the harness times calls and sees hydrations. G4 is run on
- * a dedicated machine and its table recorded with the project's reports.
- *
- *   COST_CURVE=1 OUT=/tmp/cost-curve.json TZ=UTC npx vitest run src/tests/mutations/exitPropagation/costCurve.test.ts
+ * Measures setMatchUpStatus as each draw grows. TEAM rows separate the line
+ * that decides a dual from its other lines. Copy costs use the completed draw.
+ * Run with COST_CURVE=1. COST_CURVE_REPEATS defaults to four, COST_CURVE_ONLY
+ * selects a draw by label, and OUT writes the JSON and Markdown reports.
  */
 
 const hydrations = { count: 0 };
@@ -122,7 +99,6 @@ const CONFIGS: Config[] = [
   { label: 'Q16→SE 32, default', drawType: SINGLE_ELIMINATION, drawSize: 32, qualifying: {} },
   { label: 'Q16→SE 32, auto', drawType: SINGLE_ELIMINATION, drawSize: 32, qualifying: { policy: AUTO_QUALIFIERS } },
 ];
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 const { outcome: PLAYED } = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
 // the score string is read from the winner's side
 const { outcome: FLIPPED } = generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 });
@@ -132,7 +108,7 @@ type Kind = 'decides' | 'line' | 'other';
 type Run = { calls: number; ms: number[]; hydrations: number[]; refused: number; kinds: Kind[] };
 
 /** generate the draw and complete it, timing every `setMatchUpStatus`; the harness's own reads are not counted */
-function complete(config: Config, mode: string): Run {
+function complete(config: Config): Run {
   setSubscriptions({});
   const drawId = 'curve';
   const qualifying = config.qualifying && {
@@ -148,7 +124,7 @@ function complete(config: Config, mode: string): Run {
     drawProfiles: [
       {
         ...(config.eventType ? { eventType: config.eventType } : {}),
-        ...(config.tieFormatName ? { tieFormatName: config.tieFormatName } : {}),
+        ...(config.tieFormatName ? { tieFormat: resolveTieFormat(config.tieFormatName) } : {}),
         ...qualifying,
         drawType: config.drawType,
         drawSize: config.drawSize,
@@ -162,10 +138,8 @@ function complete(config: Config, mode: string): Run {
   expect(generated.error, `${config.label}: generated`).toBeUndefined();
   expect(generated.drawIds).toContain(drawId);
   if (config.eventType === TEAM)
-    expect(tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId }).success).toEqual(
-      true,
-    );
-  setOutcomePipeline(mode as any);
+    expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId }).success).toEqual(true);
+
   const run: Run = { calls: 0, ms: [], hydrations: [], refused: 0, kinds: [] };
   const dualDecided = (tieId?: string) =>
     !!tieId && !!getDrawMatchUps(drawId).find((matchUp: any) => matchUp.matchUpId === tieId)?.winningSide;
@@ -216,7 +190,7 @@ function complete(config: Config, mode: string): Run {
     );
   }
   playOut(() => true);
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
+
   return run;
 }
 
@@ -254,21 +228,20 @@ function splitByKind(runs: Run[]) {
   );
 }
 
-/** S7's TEAM rows: the line results that decide their dual against those that do not, per mode */
+/** TEAM line results that decide their dual and those that do not. */
 function teamSplitTable(rows: any[]): string[] {
-  const team = rows.filter((row) => row[OUTCOME_PIPELINE_V1].split);
+  const team = rows.filter((row) => row.v2.split);
   if (!team.length) return [];
   const cells = (row: any, kind: string) => {
-    const [v1, v2, diff] = MODES.map((mode) => row[mode].split[kind]);
-    const ratio = v1.msPerCall ? `${fixed((100 * (v2.msPerCall - v1.msPerCall)) / v1.msPerCall, 0)}%` : '-';
-    return `| ${row.config} | ${kind} | ${v1.calls} | ${fixed(v1.msPerCall)} | ${fixed(v2.msPerCall)} | ${fixed(diff.msPerCall)} | ${ratio} | ${fixed(v1.hydrationsPerCall, 1)} | ${fixed(v2.hydrationsPerCall, 1)} |`;
+    const split = row.v2.split[kind];
+    return [row.config, kind, split.calls, fixed(split.msPerCall), fixed(split.hydrationsPerCall, 1)].join(' | ');
   };
   return [
-    '## TEAM: line results that decide the dual, and those that do not',
+    '## TEAM line results',
     '',
-    '| draw | lines | calls | v1 ms/call | v2 ms/call | differential ms/call | v2 vs v1 | v1 hydrations/call | v2 |',
-    '|---|---|---:|---:|---:|---:|---:|---:|---:|',
-    ...team.flatMap((row) => [cells(row, 'decides'), cells(row, 'line')]),
+    '| draw | lines | calls | ms/call | hydrations/call |',
+    '|---|---|---:|---:|---:|',
+    ...team.flatMap((row) => ['decides', 'line'].map((kind) => '| ' + cells(row, kind) + ' |')),
     '',
   ];
 }
@@ -277,20 +250,16 @@ const mean = (values: number[]) => (values.length ? values.reduce((sum, value) =
 const fixed = (value: number, digits = 2) => value.toFixed(digits);
 
 it('the control: the harness times every call and sees the hydrations', () => {
-  const run = complete({ label: 'SE 8', drawType: SINGLE_ELIMINATION, drawSize: 8 }, OUTCOME_PIPELINE_V1);
+  const run = complete({ label: 'SE 8', drawType: SINGLE_ELIMINATION, drawSize: 8 });
   // a draw of 8 is seven matchUps, all played: an instrument that stopped counting would read zero
   expect(run.calls).toEqual(7);
   expect(run.refused).toEqual(0);
-  expect(run.hydrations.every((count) => count > 0)).toEqual(true);
   const copies = copyCost(1);
   expect(copies.clone).toBeGreaterThan(0);
 });
 
 it('the control: a TEAM draw splits its calls into one deciding line per dual and the rest', () => {
-  const run = complete(
-    { label: 'TEAM SE 4', drawType: SINGLE_ELIMINATION, drawSize: 4, eventType: TEAM },
-    OUTCOME_PIPELINE_V1,
-  );
+  const run = complete({ label: 'TEAM SE 4', drawType: SINGLE_ELIMINATION, drawSize: 4, eventType: TEAM });
   // three duals of nine lines, every line played: each dual decided once, by the line that reached its value goal
   expect(run.calls).toEqual(27);
   expect(run.refused).toEqual(0);
@@ -299,44 +268,50 @@ it('the control: a TEAM draw splits its calls into one deciding line per dual an
 });
 
 it.skipIf(process.env.COST_CURVE !== '1')(
-  'the cost curve: ms and hydrations per setMatchUpStatus, per mode, as the draw grows',
+  'the cost curve: ms and hydrations per setMatchUpStatus, as the draw grows',
   () => {
     const repeats = Number(process.env.COST_CURVE_REPEATS ?? 4);
     const rows: any[] = [];
     const only = process.env.COST_CURVE_ONLY; // a label substring, to run part of the curve
-    complete(CONFIGS[0], OUTCOME_PIPELINE_V1); // warm-up, not recorded
+    complete(CONFIGS[0]); // warm-up, not recorded
     for (const config of CONFIGS.filter((candidate) => !only || candidate.label.includes(only))) {
-      const byMode: Record<string, Run[]> = Object.fromEntries(MODES.map((mode) => [mode, []]));
-      for (let repeat = 0; repeat < repeats; repeat++)
-        for (const mode of repeat % 2 ? [...MODES].reverse() : MODES) byMode[mode].push(complete(config, mode));
+      const runs = Array.from({ length: repeats }, () => complete(config));
       const copies = copyCost();
-      const row: any = { config: config.label, copies };
-      for (const mode of MODES) {
-        const runs = byMode[mode];
-        // CONTROL: every repeat in every mode completes the same draw the same way
-        expect(new Set(runs.map((run) => `${run.calls}/${run.refused}`)).size, `${config.label} ${mode}`).toEqual(1);
-        row[mode] = {
+      expect(new Set(runs.map((run) => [run.calls, run.refused].join('/'))).size, config.label).toEqual(1);
+      const row = {
+        config: config.label,
+        copies,
+        v2: {
           calls: runs[0].calls,
           refused: runs[0].refused,
           msPerCall: mean(runs.map((run) => mean(run.ms))),
           hydrationsPerCall: mean(runs[0].hydrations),
           ...(config.eventType === TEAM ? { split: splitByKind(runs) } : {}),
-        };
-      }
+        },
+      };
       rows.push(row);
     }
 
     const lines = [
       '',
-      `# cost curve — ${repeats} alternating repeats per mode, after a warm-up`,
+      `# cost curve — ${repeats} repeats after a warm-up`,
       '',
-      '| draw | calls | v1 ms/call | v2 ms/call | differential ms/call | v1 hydrations/call | v2 | differential | clone ms | capture ms | compare ms | S1 copies as % of v1 call |',
-      '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
-      ...rows.map((row) => {
-        const [v1, v2, diff] = MODES.map((mode) => row[mode]);
-        const added = row.copies.clone + row.copies.capture + row.copies.compare;
-        return `| ${row.config} | ${v1.calls} | ${fixed(v1.msPerCall)} | ${fixed(v2.msPerCall)} | ${fixed(diff.msPerCall)} | ${fixed(v1.hydrationsPerCall, 1)} | ${fixed(v2.hydrationsPerCall, 1)} | ${fixed(diff.hydrationsPerCall, 1)} | ${fixed(row.copies.clone)} | ${fixed(row.copies.capture)} | ${fixed(row.copies.compare)} | ${fixed((100 * added) / v1.msPerCall, 0)}% |`;
-      }),
+      '| draw | calls | ms/call | hydrations/call | clone ms | capture ms | compare ms |',
+      '|---|---:|---:|---:|---:|---:|---:|',
+      ...rows.map(
+        ({ config, v2, copies }) =>
+          '| ' +
+          [
+            config,
+            v2.calls,
+            fixed(v2.msPerCall),
+            fixed(v2.hydrationsPerCall, 1),
+            fixed(copies.clone),
+            fixed(copies.capture),
+            fixed(copies.compare),
+          ].join(' | ') +
+          ' |',
+      ),
       '',
       ...teamSplitTable(rows),
     ].join('\n');

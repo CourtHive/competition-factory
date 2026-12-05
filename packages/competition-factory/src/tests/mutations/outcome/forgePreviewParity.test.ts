@@ -1,42 +1,37 @@
+import { deleteNotices, getTournamentRecords, getPayloads, setSubscriptions } from '@Global/state/globalState';
 import { deferInContextMatchUp, deferredQuery } from '@Mutate/notifications/drawNotifications';
-import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
-import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
-import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { getInContextMatchUp } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import {
-  deleteNotices,
-  getOutcomePipeline,
-  getTournamentRecords,
-  getPayloads,
-  setOutcomePipeline,
-  setSubscriptions,
-} from '@Global/state/globalState';
+import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
+
 import { MODIFY_DRAW_DEFINITION, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { observeClockReadings, setClock } from '@Tools/clock';
-import type { OutcomePipelineMode } from '@Constants/outcomePipelineConstants';
+
 import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
-import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
+import engine from '@Engines/syncEngine';
 
-const pipeline = getOutcomePipeline();
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   engine.reset();
   setClock();
-  setOutcomePipeline(pipeline);
 });
 
 function fixture() {
-  setOutcomePipeline('v1');
   setClock('2026-11-23T00:00:00Z');
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({ nonRandom: 17, drawProfiles: [{ drawSize: 8 }] });
-  const draw = tournamentRecord.events[0].drawDefinitions[0];
-  const first = draw.structures[0].matchUps.filter((m) => m.roundNumber === 1).slice(0, 2);
+  const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+  const first = defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')
+    .filter((m) => m.roundNumber === 1)
+    .slice(0, 2);
   const directives = first.map((m, i) => ({
     method: 'setMatchUpStatus',
     params: { drawId: draw.drawId, matchUpId: m.matchUpId, outcome: won(i === 0 ? 1 : 2) },
@@ -44,9 +39,9 @@ function fixture() {
   return { record: tournamentRecord as Tournament, directives };
 }
 
-function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, explain: boolean) {
+function play(entry: ReturnType<typeof fixture>, explain: boolean, commit = false) {
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline(mode);
+
   engine.setState(structuredClone(entry.record));
   deleteNotices();
   const id = entry.record.tournamentId;
@@ -107,7 +102,7 @@ function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, expl
   expect(objectGraph(getPayloads({ topic: UPDATE_INCONTEXT_MATCHUP }))).toStrictEqual(pendingBefore);
   const calls = explain ? entry.directives.slice(0, 1) : entry.directives;
   for (const { params } of calls) {
-    const match = privateDraw!.structures![0].matchUps!.find((m) => m.matchUpId === params.matchUpId);
+    const match = matchUpsOf(privateDraw!.structures![0])!.find((m) => m.matchUpId === params.matchUpId);
     expect(match?.winningSide).toBe(params.outcome.winningSide);
   }
   const observed = {
@@ -117,7 +112,7 @@ function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, expl
     notices: objectGraph(detail.willEmitNotices),
     readings,
   };
-  if (mode === 'v1') {
+  if (commit) {
     const committed = engine.executionQueue(structuredClone(calls));
     expect(committed).toMatchObject({ success: true });
     expect(committed.results).toHaveLength(calls.length);
@@ -128,7 +123,10 @@ function play(mode: OutcomePipelineMode, entry: ReturnType<typeof fixture>, expl
     });
     const committedRecord = getTournamentRecords()[id];
     const committedDraw = committedRecord.events![0].drawDefinitions![0];
-    expect(observed.draw).toStrictEqual(objectGraph(committedDraw));
+    // the factory stamp is written after the call (on the draw under the default stampScope, 'modified'); a preview
+    // commits nothing, so it carries none
+    const { factory: _stamp, ...committedContent } = committedDraw;
+    expect(observed.draw).toStrictEqual(objectGraph(committedContent));
     const committedReceiver = getInContextMatchUp({
       matchUpId: nextId,
       drawDefinition: committedDraw,
@@ -144,13 +142,12 @@ it.each([false, true])('isolates native outcome results, draw, ordered notices a
   const entry = fixture();
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  const expected = play('v1', entry, explain);
-  expect(writer).toHaveBeenCalled();
-  for (const mode of ['v2', 'differential'] as const) {
+  const expected = play(entry, explain, true);
+  {
     writer.mockClear();
-    const actual = play(mode, entry, explain);
+    const actual = play(entry, explain);
     expect(recorder).not.toHaveBeenCalled();
-    if (mode === 'v2') expect(writer).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
     expect(actual.returns).toHaveLength(expected.returns.length);
     actual.returns.forEach((r, i) => {
       expectReturnParity(r, expected.returns[i]);

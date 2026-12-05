@@ -9,12 +9,15 @@ import type {
   MatchUpStatusUnion,
   Organisation,
   Participant,
+  ParticipantRoleUnion,
   ParticipantTypeUnion,
   SexUnion,
   StageTypeUnion,
   TieFormat,
   TimeItem,
   Tournament,
+  DrawDefinition,
+  Event,
 } from './tournamentTypes';
 
 /**
@@ -47,6 +50,7 @@ export type MatchUpStatusProfile = Partial<Record<MatchUpStatusUnion, number>>;
 /** A completion option: `true` for generated scores, or a score string every matchUp receives. */
 export type CompleteAllMatchUps = boolean | string;
 
+export type MockCompletionOptions = CompletionOptions;
 type CompletionOptions = {
   matchUpStatusProfile?: MatchUpStatusProfile;
   completeAllMatchUps?: CompleteAllMatchUps;
@@ -56,7 +60,10 @@ type CompletionOptions = {
 /** One authored outcome on a drawProfile, located by structure, round and position. */
 export type MockOutcome = {
   matchUpStatus?: Loose<MatchUpStatusUnion>;
-  matchUpStatusCodes?: unknown[];
+  /** the reason per side, keyed by side: `{ 2: 'DM' }` */
+  sideStatusCodes?: Record<number, string>;
+  /** the reason for a status that attributes to the match */
+  matchUpStatusCode?: string;
   drawPositions?: number[];
   structureOrder?: number;
   stageSequence?: number;
@@ -150,6 +157,7 @@ export type MockDrawProfile = Partial<
     | 'withPlayoffs'
     | 'policyDefinitions'
     | 'seedingProfile'
+    | 'tieFormatName'
   >
 > &
   DrawGeneratorPassThrough &
@@ -207,7 +215,6 @@ export type MockEventProfile = CompletionOptions & {
   eventExtensions?: Extension[];
   drawProfiles?: MockDrawProfile[];
   surfaceCategory?: string;
-  tieFormatName?: string;
   eventType?: Loose<EventTypeUnion>;
   processCodes?: string[];
   timeItems?: TimeItem[];
@@ -245,10 +252,10 @@ export type MockVenueProfile = {
 
 /** `mocksEngine.generateSeason`: one record per period, one TEAM event per tier, and the Season document. */
 export type MockSeasonProfile = {
-  tiers: { tierId?: string; tierValue?: string; teamsCount: number; tieFormatName?: string }[];
+  tiers: { tierId?: string; tierValue?: string; teamsCount: number; tieFormat?: MockTieFormat }[];
   periods?: { phase?: string; includeInStandings?: boolean }[];
   completeAllMatchUps?: boolean;
-  tieFormatName?: string;
+  tieFormat?: MockTieFormat;
   tierSystem?: string;
   seasonName?: string;
   startDate?: string;
@@ -262,7 +269,6 @@ export type MockLeagueProfile = {
   roundsCount?: number | string;
   individualParticipants?: boolean;
   pairingProfile?: GenerateDrawDefinitionArgs['pairingProfile'];
-  tieFormatName?: string;
   tieFormat?: MockTieFormat;
   leagueName?: string;
   teamsCount?: number;
@@ -309,7 +315,7 @@ export type MockParticipantsProfile = Pick<
   individualParticipants?: boolean;
   nationalityCodes?: string[];
   ratingsValues?: unknown[];
-  participantRole?: string;
+  participantRole?: Loose<ParticipantRoleUnion>;
   categories?: MockCategory[];
   matchUpType?: Loose<EventTypeUnion>;
   teamSize?: number;
@@ -361,11 +367,6 @@ export type GenerateTournamentRecordArgs = MockEngineCall &
     tournamentAttributes?: Partial<Tournament>;
     ratingsParameters?: Record<string, unknown>;
     policyDefinitions?: MockPolicyDefinitions;
-    /**
-     * @deprecated ignored: completed matchUps are never scheduled. An auto-scheduled tournament has its
-     * results applied after it is scheduled, so its completed matchUps carry schedules. Removed in 8.0.0.
-     */
-    scheduleCompletedMatchUps?: boolean;
     tournamentExtensions?: Extension[];
     hydrateCollections?: boolean;
     autoEntryPositions?: boolean;
@@ -421,8 +422,8 @@ export type CompleteDrawMatchUpsArgs = MockEngineCall &
     /** per structure, complete at most this many rounds, counted from its first round still to play */
     roundsToComplete?: number;
     tournamentRecord?: Tournament;
-    drawDefinition?: { [key: string]: unknown };
-    event?: { [key: string]: unknown };
+    drawDefinition?: DrawDefinition;
+    event?: Event;
     structureIds?: string[];
     random?: () => number;
     completionGoal?: number;
@@ -436,6 +437,8 @@ export type CompleteDrawMatchUpsArgs = MockEngineCall &
 export type GenerateParticipantsArgs = MockEngineCall &
   MockParticipantsProfile & {
     gendersCount?: { [gender: string]: number };
+    /** the end of the window persons' birth dates are drawn for, with `consideredDate` its start */
+    consideredEndDate?: string;
     random?: () => number;
   };
 

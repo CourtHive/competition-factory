@@ -1,11 +1,12 @@
+import { getDrawPositionSideNumber, getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { ClearDrawPosition, withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
 import { bringCarryHome, carryLeavingWith } from '@Mutate/matchUps/drawPositions/carryHome';
-import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { awardStands } from './awardStands';
@@ -16,10 +17,11 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 
 const RELEASABLE_STATUSES: (string | undefined)[] = [undefined, TO_BE_PLAYED, BYE];
 
@@ -169,7 +171,7 @@ export function releaseAdvancedDrawPosition({
     // not `3|1`, where a produced walkover waited; the walkover then arriving opposite could not converge with it, and
     // the seat it fed waited forever (`aReservationGoesPastTheByeItCrossed`). The exit itself stands, for whoever arrives.
     // A double exit is no result either: it advances nobody, so a position advanced into one is taken back too (census
-    // S8 policy-off, FEED_IN_CHAMPIONSHIP 16/11 21123326: a double exit's own dp 9 left `Consolation|4|1` and stayed in
+    // with `doubleExitPropagateBye: false`, FEED_IN_CHAMPIONSHIP 16/11 21123326: a double exit's own dp 9 left `Consolation|4|1` and stayed in
     // `5|1`, past `4|1`'s BYE, and the next arrival there was refused after a write;
     // `aDoubleExitsOwnPositionLeavesEveryRoundItReached`).
     const pendingExit = withdrawingExit && !matchUp.winningSide && isAnyExit(matchUp.matchUpStatus);
@@ -190,7 +192,6 @@ export function releaseAdvancedDrawPosition({
     const awardedPosition = getWinningSideDrawPosition({ drawDefinition, structureId, matchUp });
     const decidedByLeavingCarry =
       (passedByeReleased || (occupantLeaving && !awardedPosition)) &&
-      !!matchUp.winningSide &&
       !!carriesLeaving.get(matchUp.matchUpId) &&
       awardedPosition !== drawPosition;
     if (
@@ -217,6 +218,10 @@ export function releaseAdvancedDrawPosition({
     }
 
     const carry = carriesLeaving.get(matchUp.matchUpId);
+
+    // A TEAM's lineUp leaves with its drawPosition: left on the emptied side, the lines went on naming its players
+    // while no team held the seat, and a removal offered for one of them was refused (`aReleasedTeamTakesItsLineUp`)
+    releaseTeamLineUp({ drawDefinition, structureId, drawPosition, matchUp });
 
     // Removal, not substitution: mapping a position to `undefined` preserves ascending order.
     // Any writer that SUBSTITUTES must re-sort — see the canonical statement in
@@ -249,14 +254,14 @@ export function releaseAdvancedDrawPosition({
       // and the BYE label went with the BYE position: what remains is the exit the matchUp still records, or undecided
       if (matchUp.matchUpStatus === BYE && !remaining.some((position) => byeDrawPositions.has(position))) {
         matchUp.matchUpStatus =
-          deriveExitStateFromProvenance(getSideExitProvenance({ matchUp }))?.matchUpStatus ?? TO_BE_PLAYED;
+          deriveExitStateFromProvenance(storedSideReceipts(matchUp, structureId, drawDefinition))?.matchUpStatus ??
+          TO_BE_PLAYED;
       }
     }
 
-    // A PRODUCED exit has no winningSide until a participant arrives. Its award was read off the
-    // participant who stood in this seat, so with the seat empty again the award goes with them; the exit stands,
-    // pending. A CARRIED exit keeps its winningSide on an empty seat by design (exit-propagation.md).
-    if (heldOpenForArrival && awardedByProducedExit({ drawPosition, matchUps, matchUp })) {
+    // No exit has a winningSide until a participant arrives. Its award was read off the participant who stood in
+    // this seat, so with the seat empty again the award goes with them; the exit stands, pending.
+    if (heldOpenForArrival) {
       matchUp.winningSide = undefined;
       withdrawnAwards.push(matchUp.matchUpId);
     }
@@ -305,13 +310,25 @@ export function releaseAdvancedDrawPosition({
   return { ...SUCCESS, releasedRoundNumbers, vacatedByes };
 }
 
-/** the exit standing against this seat came from a double exit (produced), not with a participant (carried) */
-function awardedByProducedExit({ drawPosition, matchUps, matchUp }): boolean {
-  const delivered = latestFeeder({ drawPosition, matchUps, matchUp })?.matchUpId;
-  const against = Object.values(getSideExitProvenance({ matchUp }) ?? {}).filter(
-    (entry: any) => isExit(entry?.matchUpStatus) && !!entry?.sourceMatchUpId && entry.sourceMatchUpId !== delivered,
-  );
-  return against.length > 0 && against.every((entry: any) => isDoubleExit(entry?.previousMatchUpStatus));
+/**
+ * The lineUp a TEAM carried into a matchUp it is released from. The side is read while the position is still held,
+ * before `setMatchUpDrawPositions` can re-key what stays.
+ */
+function releaseTeamLineUp({
+  drawDefinition,
+  drawPosition,
+  structureId,
+  matchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  drawPosition: number;
+  structureId: string;
+  matchUp: MatchUp;
+}): void {
+  if (matchUp.matchUpType !== TEAM) return;
+  const sideNumber = getDrawPositionSideNumber({ drawDefinition, structureId, drawPosition, matchUp });
+  const side = sideNumber ? matchUp.sides?.find((candidate) => candidate.sideNumber === sideNumber) : undefined;
+  if (side?.lineUp) delete side.lineUp;
 }
 
 /**
@@ -319,8 +336,8 @@ function awardedByProducedExit({ drawPosition, matchUps, matchUp }): boolean {
  *
  * Scope 2 keeps a decided matchUp's array, because a re-score that removes and re-adds a position inside one
  * mutation rewrote its winningSide. A matchUp decided ONLY by an exit carried in on the OTHER side is not that:
- * its winningSide names the seat, and "the side yet to arrive wins, even while still empty" (exit-propagation.md,
- * the pending exit). When a withdrawal takes back the exit that advanced this position into that seat, the seat
+ * its winningSide names the seat, and stands only while that seat is held: a winner is set only where a seat is held
+ * (exit-propagation.md, the pending exit). When a withdrawal takes back the exit that advanced this position into that seat, the seat
  * is empty again and the exit stands, pending, for whoever arrives there next.
  *
  * Measured 2026-10-04, census w2 9100343 (OLYMPIC 16/11): `East|1|4` WALKOVER carried its loser's exit into
@@ -420,7 +437,7 @@ function advancedByProducedExit({
   if (!isExit(feeder.matchUpStatus) || !feeder.winningSide) return false;
   if (getWinningSideDrawPosition({ drawDefinition, structureId, matchUp: feeder }) !== drawPosition) return false;
 
-  const provenance = getSideExitProvenance({ matchUp: feeder });
+  const provenance = storedSideReceipts(feeder, structureId, drawDefinition);
   if (!isDoubleExit(provenance?.[3 - feeder.winningSide]?.previousMatchUpStatus)) return false;
   // PROTOTYPE (census A1 int2 dpws): the advance is the produced exit's only while its award would stand with the seat
   // empty; an award read off the occupant who is leaving is taken back (`withdrawAwardsToEmptiedSeats`), and the

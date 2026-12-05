@@ -1,6 +1,7 @@
 import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants
@@ -34,7 +35,7 @@ it.each([
 
   Object.keys(dependencyMap).forEach((roundNumber) => {
     roundMatchUps[roundNumber].forEach(({ matchUpId }) =>
-      expect(matchUpDependencies[matchUpId].matchUpIds.length).toEqual(dependencyMap[roundNumber]),
+      expect(matchUpDependencies?.[matchUpId].matchUpIds.length).toEqual(dependencyMap[roundNumber]),
     );
   });
 });
@@ -61,7 +62,7 @@ it('can build a dependency map across structures', () => {
   const targetMatchUp = matchUps.find(
     ({ structureName, roundNumber }) => structureName === 'West' && roundNumber === 1,
   );
-  const dependencies = matchUpDependencies[targetMatchUp.matchUpId].matchUpIds;
+  const dependencies = defined(matchUpDependencies, 'matchUpDependencies')[targetMatchUp.matchUpId].matchUpIds;
   matchUps
     .filter(({ matchUpId }) => dependencies.includes(matchUpId))
     .forEach(({ structureName, roundNumber, roundPosition }) => {

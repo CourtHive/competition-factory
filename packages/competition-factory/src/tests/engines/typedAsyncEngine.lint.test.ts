@@ -7,7 +7,7 @@ import { ESLint } from 'eslint';
 
 import type { Linter } from 'eslint';
 
-it('no-floating-promises detects governor, unresolved and dispatch calls on all public async exports', async () => {
+it('no-floating-promises detects governor and dispatch calls on all public async exports', async () => {
   const filePath = resolve('src/tests/engines/typedAsyncEngine.lint.fixture.ts');
   const code = readFileSync(filePath, 'utf8');
   const linter = new ESLint({

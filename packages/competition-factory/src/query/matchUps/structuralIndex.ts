@@ -1,3 +1,4 @@
+import { currentSideReceipts, projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { createHydrationCache, getCachedParticipantLookup, HydrationCache } from './hydrationCache';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -45,7 +46,7 @@ import type {
  * completing a draw it is still generating) hydrates no participant at all, and the index answers the same. Of the
  * tournament, only its participants' ids are read.
  *
- * TEAM, on request (`team`, the outcome view; S7): a dual is indexed as any matchUp, with its lines nested
+ * TEAM, on request (`team`, the outcome view): a dual is indexed as any matchUp, with its lines nested
  * (`tieMatchUps`) and listed beside it, each line as hydration builds it through its dual (`processTieMatchUps`): the
  * dual's drawPositions, round and finishing positions, the collection's matchUpType and format, a BYE where the dual
  * is one, and sides from the dual's line-ups (`getCollectionAssignment`). Without `team`, a draw holding a TEAM matchUp
@@ -75,6 +76,28 @@ type BuildStructuralIndexArgs = {
 
 // the context first and the stored matchUp over it, empty values dropped, as hydration does (`addMatchUpContext`)
 const onlyDefined = (obj: object) => definedAttributes(obj, undefined, true, true);
+
+/** Resolve stored seats for a mutation that has only the raw matchUp, restricting the index to this receiver. */
+export function receiptView(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
+  if (!drawDefinition || !Object.keys(matchUp.sideExitProvenance ?? {}).some((key) => key.startsWith('["')))
+    return undefined;
+  const top =
+    structureId &&
+    drawDefinition.structures?.find(
+      (s) => s.structureId === structureId || structuresOf(s)?.some((item) => item.structureId === structureId),
+    );
+  if (structureId && !top) return undefined;
+  return buildStructuralIndex({
+    drawDefinition,
+    structureIds: top ? new Set([top.structureId]) : undefined,
+    matchUpIds: new Set([matchUp.matchUpId]),
+    team: true,
+  }).matchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
+}
+
+export function storedSideReceipts(matchUp: MatchUp, structureId: string | undefined, drawDefinition?: DrawDefinition) {
+  return currentSideReceipts(matchUp, receiptView(matchUp, structureId, drawDefinition), drawDefinition);
+}
 
 export function buildStructuralIndex({
   tournamentRecord,
@@ -112,8 +135,11 @@ export function buildStructuralIndex({
 const annotatingFormats = new Map<string, boolean>();
 function annotates(matchUpFormat: string): boolean {
   if (!annotatingFormats.has(matchUpFormat)) {
-    const { finalSetFormat, setFormat } = parse(matchUpFormat) ?? {};
-    annotatingFormats.set(matchUpFormat, !!(finalSetFormat?.tiebreakSet || setFormat?.tiebreakSet || setFormat?.timed));
+    const { finalSetFormat, setFormat, numberedSetFormats } = parse(matchUpFormat) ?? {};
+    annotatingFormats.set(
+      matchUpFormat,
+      !!(numberedSetFormats ?? finalSetFormat?.tiebreakSet ?? setFormat?.tiebreakSet ?? setFormat?.timed),
+    );
   }
   return !!annotatingFormats.get(matchUpFormat);
 }
@@ -396,6 +422,7 @@ function indexMatchUp({
       : {}),
     sides,
   } as HydratedMatchUp;
+  if (entry.sideExitProvenance) projectExitReceiptSides(entry, structure, drawDefinition);
   // a tiebreak-only or timed set reads as hydration presents it (`annotateScoreSets`), on the entry's own copy
   if (matchUpFormat && entry.score?.scoreStringSide1 && annotates(matchUpFormat)) {
     entry.score = makeDeepCopy(entry.score, false, true);

@@ -42,7 +42,7 @@ The temporal grid is an interactive calendar-style editor that uses [vis-timelin
 ### Initialization Pattern
 
 ```js
-import { AvailabilityEngine, availability } from 'tods-competition-factory';
+import { AvailabilityEngine, availability } from 'competition-factory';
 const { defaultEvaluators } = availability;
 
 // 1. Create and initialize the engine
@@ -167,7 +167,7 @@ const chartData = curve.points.map((pt) => ({
 }));
 
 // Compute summary statistics
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { calculateCapacityStats } = availability;
 const stats = calculateCapacityStats(curve);
 // { peakAvailable: 8, utilizationPercent: 72.5, ... }
@@ -178,7 +178,7 @@ const stats = calculateCapacityStats(curve);
 After editing, write engine state back to the tournament record:
 
 ```js
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 
 const { applyAvailabilityToTournamentRecord } = availability;
 
@@ -272,7 +272,7 @@ for (const item of dayPlan.items) {
 When the user is done building the plan, convert it to a factory scheduling profile:
 
 ```js
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { buildSchedulingProfileFromUISelections, validateSchedulingProfileFormat } = availability;
 
 // Convert plan items to scheduling selections
@@ -331,7 +331,7 @@ renderPreviewOverlay(preview.previewRails);
 
 // Show capacity impact
 if (preview.capacityImpact) {
-  import { availability } from 'tods-competition-factory';
+  import { availability } from 'competition-factory';
   const { compareCapacityCurves } = availability;
   const currentCurve = engine.getCapacityCurve('2026-06-15');
   const diffs = compareCapacityCurves(currentCurve, preview.capacityImpact);

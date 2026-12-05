@@ -73,7 +73,8 @@ export function getRoundTiming({ round, matchUps, events, tournamentRecords }) {
       categoryType,
     });
     if (result.error) return result;
-    const formatMinutes = result.averageMinutes * formatCount;
+    // no timing policy and no default leaves averageMinutes undefined, and the round's minutes NaN
+    const formatMinutes = result.averageMinutes! * formatCount;
     if (!isNaN(roundMinutes)) roundMinutes += formatMinutes;
     return undefined;
   });

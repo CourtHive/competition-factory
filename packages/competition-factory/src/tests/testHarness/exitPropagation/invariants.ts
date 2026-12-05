@@ -1,3 +1,5 @@
+import type { PositionAssignment } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   DOUBLE_WALKOVER,
   DOUBLE_DEFAULT,
@@ -51,55 +53,21 @@ const hasScoreValue = (score: any): boolean =>
   !!(score?.sets?.length || score?.scoreStringSide1 || score?.scoreStringSide2);
 
 /**
- * A WINNING SIDE HOLDS SOMEBODY — or a seat still to be reached, opposite the exit that decided it.
+ * A WINNING SIDE HOLDS SOMEBODY: a participant, a qualifier reserved for one, or a BYE (BYE_WON's).
  *
- * `getStructureInconsistencies`' WINNING_SIDE_WITHOUT_PARTICIPANT asks this of non-exits only, because an exit can be
- * decided before its winner arrives (exit-propagation.md, "The pending propagated exit"), so an exit with an empty
- * winning side went unread by every check. A decided produced exit keeping a `winningSide` that names an empty side
- * lived there: DOUBLE_ELIMINATION 8/6, `doubleExitPropagateBye: false`, seed 20506968 (census F2 fixture). A correction
- * made the Backdraw final a double walkover, the Main final's Backdraw finalist was released across the link, and the
- * produced WALKOVER was then awarded from a view taken before the release: `Main|4|1` read WALKOVER ws=1 with side 1
- * empty and the Main winner, who exited nothing, on side 2, for five steps until a later call rewrote it.
- *
- * Returns the reason when the winning side holds nobody and nothing explains why, else undefined. Measured over the
- * exitPropagation, testHarness and corpus suites (2026-10-21, hydrated matchUps) the winning side was empty 6,598
- * times, and every one is a shape the engine means:
- *
- * - **A carried exit, opponent not yet arrived** (5,782; e.g. `censusF1FeedRegression20261011` `Consolation|1|2`): the
- *   exit's loser stands on the other side, and their side's provenance records the exit.
- * - **The exit a double exit sends over its loser link** (710; e.g. `theWholeDrawIsTheSameInEveryOrder` `West|1|2`,
- *   `doubleExitPropagateBye: false`): nobody stands on either side; the losing side's provenance records the exit
- *   (`previousMatchUpStatus` a double exit) and whoever arrives on the other side wins it.
- * - **An exit recorded before the opponent arrives** (106; e.g. `exitBeforeArrivalCensus` `Main|2|3`, #5160): the
- *   occupant on the losing side exited, and no provenance stands on either side.
- *
- * So an empty winning side is pending only for a single exit, with nothing recorded on the winning side, and with the
- * exit accounted for on the losing side: its provenance records an exit, or its occupant made one. That shape fails
- * the second: the winning side's provenance records the produced exit itself. Not read where it cannot be: only a
- * hydrated matchUp (`hasContext`) names who stands on a side — a stored TEAM matchUp's `sides` hold lineUps and no
- * `participantId`, so read raw every dual and rubber in the corpus fired (2,012 times, all false) — and a BYE on the
- * winning side is BYE_WON's.
- *
- * Falsified: before that fix it fires on exactly two schedules of every census window (`sched-w1`, `sched-w2`,
- * `sched-de`) and both census-fail sets replayed under `doubleExitPropagateBye: false` — 20506968 and 9301858, both
- * `Main|4|1` — and after it on none, under any of the three arms.
+ * `getStructureInconsistencies`' WINNING_SIDE_WITHOUT_PARTICIPANT now asks this of exits too: a single exit to an empty
+ * side is PENDING, with no winningSide, until somebody arrives opposite it, whether it was carried there, produced by a
+ * double exit or recorded by a director (exit-propagation.md, "The pending exit"). Before that rule this check exempted
+ * an exit awarded to an empty seat (6,598 such awards over the exitPropagation, testHarness and corpus suites,
+ * 2026-10-21); none is meant now. Only a hydrated matchUp (`hasContext`) names who stands on a side: a stored TEAM
+ * matchUp's `sides` hold lineUps and no `participantId`.
  */
-const EXITS_AWAITING_AN_ARRIVAL = new Set([WALKOVER, DEFAULTED]);
-
 function winningSideHoldsNobody(matchUp: any): string | undefined {
   const { winningSide, matchUpStatus, sides } = matchUp;
   if (![1, 2].includes(winningSide) || matchUp.hasContext !== true) return undefined;
-  const sideOf = (sideNumber: number) => sides?.find((side: any) => side?.sideNumber === sideNumber);
-  const winner = sideOf(winningSide);
-  if (winner?.participantId || winner?.bye) return undefined;
-
+  const winner = sides?.find((side: any) => side?.sideNumber === winningSide);
+  if (winner?.participantId || winner?.bye || winner?.qualifier) return undefined;
   const provenance = matchUp.sideExitProvenance ?? {};
-  const loserSideNumber = 3 - winningSide;
-  const exitOnLoserSide =
-    isAnyExit(provenance[loserSideNumber]?.matchUpStatus) || !!sideOf(loserSideNumber)?.participantId;
-  const pending = EXITS_AWAITING_AN_ARRIVAL.has(matchUpStatus) && !provenance[winningSide] && exitOnLoserSide;
-  if (pending) return undefined;
-
   return (
     `matchUpStatus ${matchUpStatus} awards winningSide ${winningSide}, which holds no participant` +
     (provenance[winningSide] ? ` and records ${JSON.stringify(provenance[winningSide])}` : '')
@@ -256,20 +224,74 @@ function matchUpInvariants(matchUp: any): InvariantViolation[] {
   return violations;
 }
 
+/** LUCKY_DRAW and ADAPTIVE, stated over the drawType strings so the harness stays version-independent */
+const LUCKY_BASED_DRAW_TYPES = ['LUCKY_DRAW', 'ADAPTIVE'];
+
+/**
+ * A SEAT `luckyDrawAdvancement` CREATED. Advancing a lucky-based round gives each advancing participant a fresh
+ * drawPosition, numbered above every existing one, in the next round's matchUps, beside the seat they already hold. A
+ * lucky loser's new seat carries a `luckyAdvancement` extension naming the round it came from; a winner's carries
+ * nothing, so the seat is read from the draw: the earlier seat's last matchUp, in round r, is decided and the participant
+ * advanced from it (won it, or is the lucky loser that extension names), and the later seat first plays in round r + 1
+ * (and on from there: a round that is not a pre-feed round advances its winners in the seat they hold).
+ * A participant is never exempt alone: any other second seat is reported.
+ */
+function isAdvancementSeat({
+  structureMatchUps,
+  participantId,
+  earlier,
+  later,
+}: {
+  structureMatchUps: HydratedMatchUp[];
+  earlier: PositionAssignment;
+  later: PositionAssignment;
+  participantId: string;
+}): boolean {
+  const matchUpsAt = (drawPosition: number) =>
+    structureMatchUps.filter((matchUp) => matchUp.drawPositions?.includes(drawPosition));
+  const roundOf = (matchUp: HydratedMatchUp) => matchUp.roundNumber ?? 0;
+  const earlierMatchUps = matchUpsAt(earlier.drawPosition);
+  const laterMatchUps = matchUpsAt(later.drawPosition);
+  if (!earlierMatchUps.length || !laterMatchUps.length || later.drawPosition <= earlier.drawPosition) return false;
+  const fromRound = Math.max(...earlierMatchUps.map(roundOf));
+  if (Math.min(...laterMatchUps.map(roundOf)) !== fromRound + 1) return false;
+  const source = earlierMatchUps.find((matchUp) => roundOf(matchUp) === fromRound);
+  if (!source?.winningSide) return false;
+  const won = source.sides?.find((side) => side.sideNumber === source.winningSide)?.participantId === participantId;
+  const luckyLoser = later.extensions?.some(
+    (extension) =>
+      extension.name === 'luckyAdvancement' &&
+      (extension.value as { fromRoundNumber?: number } | undefined)?.fromRoundNumber === fromRound,
+  );
+  return won || !!luckyLoser;
+}
+
 /**
  * Per-structure rules over positionAssignments.
  *
  * PARTICIPANT_DUPLICATED_IN_STRUCTURE is the residue signature of an advancement that ran
- * twice — the shape a non-idempotent cascade leaves behind.
+ * twice — the shape a non-idempotent cascade leaves behind. In a lucky-based draw the seats
+ * `luckyDrawAdvancement` creates are not duplicates (`isAdvancementSeat`).
  */
-function structureInvariants(structure: any): InvariantViolation[] {
+function structureInvariants(
+  structure: any,
+  { luckyBased, matchUps }: { luckyBased: boolean; matchUps?: HydratedMatchUp[] },
+): InvariantViolation[] {
   const violations: InvariantViolation[] = [];
   const { positionAssignments, structureId } = structure;
   const seen = new Map<string, number>();
+  const structureMatchUps = (matchUps ?? []).filter((matchUp) => matchUp.structureId === structureId);
+  const latest = new Map<string, PositionAssignment>();
 
-  for (const assignment of positionAssignments ?? []) {
+  for (const assignment of [...(positionAssignments ?? [])].sort((a, b) => a.drawPosition - b.drawPosition)) {
     const { participantId, drawPosition } = assignment;
     if (!participantId) continue;
+    const earlier = latest.get(participantId);
+    latest.set(participantId, assignment);
+    if (earlier && luckyBased && isAdvancementSeat({ earlier, later: assignment, participantId, structureMatchUps })) {
+      seen.set(participantId, drawPosition);
+      continue;
+    }
     if (seen.has(participantId)) {
       violations.push({
         rule: 'PARTICIPANT_DUPLICATED_IN_STRUCTURE',
@@ -312,7 +334,8 @@ export function getInvariantViolations({ matchUps, drawDefinition }): InvariantV
 
   const structures: any[] = [];
   collectStructures(drawDefinition?.structures ?? [], structures);
-  for (const structure of structures) violations.push(...structureInvariants(structure));
+  const luckyBased = LUCKY_BASED_DRAW_TYPES.includes(drawDefinition?.drawType);
+  for (const structure of structures) violations.push(...structureInvariants(structure, { luckyBased, matchUps }));
 
   return violations;
 }

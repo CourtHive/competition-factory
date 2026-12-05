@@ -1,7 +1,9 @@
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -17,7 +19,7 @@ import type { Tournament } from '@Types/tournamentTypes';
 afterEach(() => {
   vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline('v1');
+
   setClock();
 });
 
@@ -54,16 +56,16 @@ function seats(record: Tournament) {
 }
 
 function compare(call: RecordedCall, native: boolean) {
-  const reference = playCall('v1', call);
+  const reference = playCall(call);
   expect(reference.result.success).toBe(true);
   const recorder = vi.spyOn(recording, 'recordWholeCall');
   if (native) recorder.mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  for (const mode of ['v2', 'differential'] as const) {
+  {
     recorder.mockClear();
-    const actual = playCall(mode, call);
+    const actual = playCall(call);
     expect(recorder.mock.calls.length === 0).toBe(native);
-    if (native && mode === 'v2') expect(writer).not.toHaveBeenCalled();
+    if (native) expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     expect(actual.graph).toStrictEqual(reference.graph);
@@ -88,21 +90,23 @@ it('withdraws a source-owned carry from the linked loser seat on the compatibili
   const call = scoredRetirement();
   const { source, loser } = seats(call.prepared);
   loser.matchUpStatus = WALKOVER;
+  const key = fixtureFeederKey(call.prepared, loser, 'loser', 'Main', 2, 2);
   loser.sideExitProvenance = {
-    1: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
+    [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
   };
   const after = compare(call, false);
-  expect(after.loser.sideExitProvenance?.[1]).toBeUndefined();
+  expect(after.loser.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.loser.winningSide).toBeUndefined();
 });
 
 it('refreshes a further arrival from the source while the two immediate seats still stand', () => {
   const call = scoredRetirement();
   const { source, onward } = seats(call.prepared);
-  onward.sideExitProvenance = { 1: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED } };
+  const key = fixtureFeederKey(call.prepared, onward, 'winner', 'Consolation', 2, 2);
+  onward.sideExitProvenance = { [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED } };
   const after = compare(call, false);
   expect(after.loser.matchUpStatus).toBe(COMPLETED);
-  expect(after.onward.sideExitProvenance?.[1]).toEqual({
+  expect(after.onward.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     previousMatchUpStatus: RETIRED,
   });

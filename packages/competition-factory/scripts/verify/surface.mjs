@@ -31,7 +31,10 @@ const LOCAL_BASELINE = join(BASELINE_DIR, 'surface.txt');
 const DIST_DTS = join(FACTORY_ROOT, 'dist/tods-competition-factory.d.ts');
 // Subpath exports with their own declarations: each name is recorded as `<subpath>/<name>`, so
 // dropping the subpath, or a name from it, is a removal like any other.
-const SUBPATH_DTS = { governors: join(FACTORY_ROOT, 'dist/governors.d.ts') };
+const SUBPATH_DTS = {
+  governors: join(FACTORY_ROOT, 'dist/governors.d.ts'),
+  'finishing-rounds': join(FACTORY_ROOT, 'dist/finishing-rounds.d.mts'),
+};
 
 function log(msg) {
   process.stdout.write(`[verify:surface] ${msg}\n`);
@@ -93,13 +96,18 @@ function readBaselineLocal() {
   return readFileSync(LOCAL_BASELINE, 'utf8').trim().split('\n').filter(Boolean).sort();
 }
 
+// The npm baseline is the last published release. Until 8.0.0 is on npm that is the final release under the
+// old name (7.51.0, `tods-competition-factory`); `competition-factory@latest` is still the 0.0.2 name placeholder,
+// which has no surface. Switch this to `competition-factory` once 8.0.0 has published.
+const NPM_BASELINE_PACKAGE = 'tods-competition-factory';
+
 function readBaselineNpm(tag) {
   const stage = mkdtempSync(join(tmpdir(), 'verify-surface-'));
-  log(`pulling tods-competition-factory@${tag} from npm…`);
+  log(`pulling ${NPM_BASELINE_PACKAGE}@${tag} from npm…`);
   try {
     // a deadline on every child
     const kill = { killSignal: 'SIGKILL' };
-    execSync(`npm pack tods-competition-factory@${tag} --silent`, { cwd: stage, timeout: 300_000, ...kill });
+    execSync(`npm pack ${NPM_BASELINE_PACKAGE}@${tag} --silent`, { cwd: stage, timeout: 300_000, ...kill });
     const tarball = execSync('ls *.tgz', { cwd: stage, encoding: 'utf8', timeout: 60_000, ...kill }).trim();
     execSync(`tar -xzf ${tarball}`, { cwd: stage, timeout: 120_000, ...kill });
     const dts = join(stage, 'package/dist/tods-competition-factory.d.ts');

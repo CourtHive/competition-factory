@@ -1,3 +1,4 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
@@ -22,7 +23,6 @@ import {
   LUCKY_PARTICIPANT,
   QUALIFYING_PARTICIPANT,
   REMOVE_ASSIGNMENT,
-  REMOVE_SEED,
   SEED_VALUE,
   SWAP_PARTICIPANTS,
   WITHDRAW_PARTICIPANT,
@@ -100,7 +100,7 @@ it.each(scenarios)('supports drawProfiles which include qualifying structures', 
   const { expectation: _expectation, ...drawProfile } = scenario;
   const drawProfiles = [drawProfile];
 
-  let result = mocksEngine.generateTournamentRecord({
+  let result: any = mocksEngine.generateTournamentRecord({
     completeAllMatchUps: true,
     drawProfiles,
   });
@@ -238,7 +238,7 @@ it('supports ROUND_ROBIN in multi-sequence qualifying structures', () => {
   // entries, so q2's entries were dropped: 0 (fixed 2026-11-17)
   expect(q2positioned?.length).toEqual(12);
 
-  ({ roundMatchUps } = getRoundMatchUps({ matchUps: q2.matchUps }));
+  ({ roundMatchUps } = getRoundMatchUps({ matchUps: matchUpsOf(q2) }));
   roundNumbers = roundMatchUps ? Object.keys(roundMatchUps).map((r) => parseInt(r)) : [];
   qualifyingRoundNumber = Math.max(...roundNumbers);
   expect(qualifyingRoundNumber).toEqual(2);
@@ -261,7 +261,7 @@ it('supports ROUND_ROBIN in multi-sequence qualifying structures', () => {
   expect(secondLink.target.feedProfile).toEqual(DRAW);
 
   // position actions on the main structure, which has participants
-  const mainParticipantAssignment = mainStructure.positionAssignments?.find(({ participantId }) => participantId);
+  const mainParticipantAssignment = positionAssignmentsOf(mainStructure)?.find(({ participantId }) => participantId);
   const mainDrawPosition = mainParticipantAssignment?.drawPosition;
 
   const result = tournamentEngine.positionActions({
@@ -275,7 +275,7 @@ it('supports ROUND_ROBIN in multi-sequence qualifying structures', () => {
   // prettier-ignore
   expect(validTypes).toEqual([
     ASSIGN_BYE, ADD_NICKNAME, ADD_PENALTY,
-    REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 });
 
@@ -306,7 +306,7 @@ it('supports round robin qualifying structures', () => {
     qualifiersCount: 4,
   };
 
-  let result = mocksEngine.generateTournamentRecord({
+  let result: any = mocksEngine.generateTournamentRecord({
     completeAllMatchUps: true,
     drawProfiles,
   });
@@ -481,7 +481,7 @@ it('Fish Farm: supports qualifying structures with multiple roundTargets', () =>
   // prettier-ignore
   expect(validTypes).toEqual([
     ASSIGN_BYE, LUCKY_PARTICIPANT, ADD_NICKNAME, ADD_PENALTY,
-    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   const qualifierDrawPosition = positionAssignments?.find((assignment) => assignment.qualifier)?.drawPosition;
@@ -498,7 +498,7 @@ it('Fish Farm: supports qualifying structures with multiple roundTargets', () =>
   // prettier-ignore
   expect(validTypes).toEqual([
     ASSIGN_BYE, LUCKY_PARTICIPANT, QUALIFYING_PARTICIPANT,
-    REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   let qualifierAssingmentAction = result.validActions.find(({ type }) => type === QUALIFYING_PARTICIPANT);
@@ -615,7 +615,7 @@ it('qualifying structures with multiple chains can share the same roundTarget', 
   // prettier-ignore
   expect(validTypes).toEqual([
     ALTERNATE_PARTICIPANT, ASSIGN_BYE, LUCKY_PARTICIPANT, ADD_NICKNAME, ADD_PENALTY,
-    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   result = tournamentEngine.positionActions({
@@ -633,7 +633,7 @@ it('qualifying structures with multiple chains can share the same roundTarget', 
   expect(validTypes).toEqual([
     // restrictQualifyingAlternates will remove ALTERNATE_PARTICIPANT
     ASSIGN_BYE, LUCKY_PARTICIPANT, ADD_NICKNAME, ADD_PENALTY,
-    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   const qualifierDrawPosition = positionAssignments?.find((assignment) => assignment.qualifier)?.drawPosition;
@@ -652,7 +652,7 @@ it('qualifying structures with multiple chains can share the same roundTarget', 
   // prettier-ignore
   expect(validTypes).toEqual([
     ALTERNATE_PARTICIPANT, ASSIGN_BYE, LUCKY_PARTICIPANT, QUALIFYING_PARTICIPANT,
-    REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   result = tournamentEngine.positionActions({
@@ -670,7 +670,7 @@ it('qualifying structures with multiple chains can share the same roundTarget', 
   expect(validTypes).toEqual([
     // restrictQualifyingAlternates will remove ALTERNATE_PARTICIPANT
     ASSIGN_BYE, LUCKY_PARTICIPANT, QUALIFYING_PARTICIPANT,
-    REMOVE_ASSIGNMENT, REMOVE_SEED, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
+    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
   ]);
 
   let qualifierAssingmentAction = result.validActions.find(({ type }) => type === QUALIFYING_PARTICIPANT);

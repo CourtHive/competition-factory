@@ -1,11 +1,11 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { SCENARIOS, play } from '@Tests/testHarness/outcome/directionFixtures';
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { OUTCOME_PIPELINE_DIFFERENTIAL, OUTCOME_PIPELINE_V1 } from '@Constants/outcomePipelineConstants';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -25,7 +25,6 @@ registerTestSeedIdentity('src/tests/mutations/outcome/ownedDirectionWrites.realC
 }));
 
 afterEach(() => {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -35,7 +34,7 @@ afterEach(() => {
 // against v1's record, at real instants: a missing stamp op diverges there (S6 slice 10 met one)
 describe('under differential with a real clock, every owned scenario compares whole', () => {
   it.each(SCENARIOS)('%s', (_label, scenario) => {
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, { realClock: true });
+    const compared = play(scenario, { realClock: true });
     expect(compared.results.every((result: any) => result.success)).toEqual(true);
   });
 });

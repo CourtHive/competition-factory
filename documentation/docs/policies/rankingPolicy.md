@@ -5,7 +5,7 @@ title: Ranking Policy
 A **Ranking Policy** defines how points are awarded to participants for their tournament performance. It is attached to a tournament or event using the standard [policy system](/docs/concepts/policies) under the key `POLICY_TYPE_RANKING_POINTS`.
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_RANKING_POINTS } = policyConstants;
 
 const policyDefinitions = {
@@ -46,11 +46,12 @@ consumers — most importantly federated rank lists like Tennis Europe's, which
 mix ATP + ITF + TE-internal points into one list — can scope and weight by
 source without re-joining to policy metadata.
 
-The vocabulary is a closed enum exported from `@Constants/pointsAuthorityConstants`:
+The known authorities are exported as constants. The vocabulary is open: `PointsAuthority` admits any string, so a
+provider can stamp its own label, and `KnownPointsAuthority` is the closed union of the constants below:
 
 ```ts
-import type { PointsAuthority } from 'tods-competition-factory';
-import { pointsAuthorityConstants, ratingConstants } from 'tods-competition-factory';
+import type { KnownPointsAuthority, PointsAuthority } from 'competition-factory';
+import { pointsAuthorityConstants, ratingConstants } from 'competition-factory';
 const {
   ATP,
   DTB,
@@ -71,23 +72,24 @@ const { BWF, UTR } = ratingConstants;
 
 The field is **optional** — policies that don't declare it produce awards with
 `pointsAuthority: undefined`, and downstream consumers (e.g. courthive-rankings)
-default such rows to `'UNSPECIFIED'`. The published CourtHive fixtures declare:
+default such rows to `'UNSPECIFIED'`. The published policies declare (`POLICY_RANKING_POINTS_BASIC` is the factory's;
+the others are published by the catalogue package, `@courthive/competition-catalogue`):
 
-| Policy                                  | `pointsAuthority` |
-| --------------------------------------- | ----------------- |
-| `POLICY_RANKING_POINTS_ATP`             | `ATP`             |
-| `POLICY_RANKING_POINTS_WTA`             | `WTA`             |
-| `POLICY_RANKING_POINTS_ITF_WTT`         | `ITF`             |
-| `POLICY_RANKING_POINTS_ITF_JUNIOR`      | `ITF_JUNIOR`      |
-| `POLICY_RANKING_POINTS_ITF_JUNIOR_2025` | `ITF_JUNIOR`      |
-| `POLICY_RANKING_POINTS_BASIC`           | _(unset)_         |
+| Policy                                    | `pointsAuthority` |
+| ----------------------------------------- | ----------------- |
+| `TEMPLATE_RANKING_POINTS_ATP`             | `ATP`             |
+| `TEMPLATE_RANKING_POINTS_WTA`             | `WTA`             |
+| `TEMPLATE_RANKING_POINTS_ITF_WTT`         | `ITF`             |
+| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR`      | `ITF_JUNIOR`      |
+| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025` | `ITF_JUNIOR`      |
+| `POLICY_RANKING_POINTS_BASIC`             | _(unset)_         |
 
-`POLICY_RANKING_POINTS_ITF_JUNIOR` encodes the 2026 ITF World Tennis Tour Juniors Regulations (Reg. 10 and 31):
+`TEMPLATE_RANKING_POINTS_ITF_JUNIOR` encodes the 2026 ITF World Tennis Tour Juniors Regulations (Reg. 10 and 31):
 the six best singles results plus one quarter of the six best doubles results (the Doubles bucket's
 [`weight`](/docs/scale-engine/aggregation#weight)), with no main draw points until a round is won, round robin group places scored with
 [`groupOrderPoints`](#round-robin-group-places), and ties separated by the Reg. 11 countback (a
 [`levelPoints`](/docs/scale-engine/aggregation#levelpoints-countback) tiebreak).
-`POLICY_RANKING_POINTS_ITF_JUNIOR_2025` keeps the 2025 tables, which differ only in the ITF Junior Finals; use it to
+`TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025` keeps the 2025 tables, which differ only in the ITF Junior Finals; use it to
 score 2025 results as they were awarded. Both count only the best result from up to two editions of the same
 J100-or-higher tournament (Reg. 10) with [`bestPerSeries`](/docs/scale-engine/aggregation#bestperseries), matching
 editions by `Tournament.tournamentSeriesId`. International Team Competitions (level 3) are scored with
@@ -103,6 +105,8 @@ the authority of the points it awards.
 federated rank lists possible. When set, it stamps every award the
 profile matches with its own authority — overriding the policy-level
 `pointsAuthority` for that profile only. Resolution rule at award time:
+
+<!-- docs-fences:partial — the resolution rule, as one line of the award writer -->
 
 ```ts
 award.pointsAuthority = matchedProfile.pointsAuthority ?? policy.pointsAuthority;
@@ -177,7 +181,6 @@ external authorities at `0.5`) is **not** part of the policy. It belongs to the
 consuming rank list and is applied at aggregation time: pass it to
 `generateRankingList` as `authorityFilter` and `authorityWeights` (see
 [Multi-Tournament Aggregation](/docs/scale-engine/aggregation#authority-filter-and-weights)).
-_Since 7.33:_ this was previously applied outside factory, by the rankings service.
 
 ## Award Profiles
 
@@ -666,7 +669,7 @@ Qualifying profiles only produce points when the tournament has a qualifying dra
 
 The `level` parameter is a numeric tier (1, 2, 3, ...) that selects point values from level-keyed profiles. Higher-tier tournaments (lower level numbers) typically award more points.
 
-Level is **not** the same as `tournamentLevel` in the TODS schema (which describes geographic scope: CLUB, NATIONAL, INTERNATIONAL, etc.). The ranking policy `level` is a tier within a specific ranking system:
+Level is **not** the same as `tournamentLevel` in the tournament schema (which describes geographic scope: CLUB, NATIONAL, INTERNATIONAL, etc.). The ranking policy `level` is a tier within a specific ranking system:
 
 | System      | Level examples                                            |
 | ----------- | --------------------------------------------------------- |
@@ -683,15 +686,15 @@ Policies that require a level will produce **no awards** when called without one
 The factory ships with five ranking policy fixtures covering major professional, junior, and basic systems. Import them from `fixtures.policies`:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import {
+  TEMPLATE_RANKING_POINTS_ATP,
+  TEMPLATE_RANKING_POINTS_ITF_JUNIOR,
+  TEMPLATE_RANKING_POINTS_ITF_WTT,
+  TEMPLATE_RANKING_POINTS_WTA,
+} from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
-const {
-  POLICY_RANKING_POINTS_BASIC,
-  POLICY_RANKING_POINTS_ATP,
-  POLICY_RANKING_POINTS_WTA,
-  POLICY_RANKING_POINTS_ITF_WTT,
-  POLICY_RANKING_POINTS_ITF_JUNIOR,
-} = fixtures.policies;
+const { POLICY_RANKING_POINTS_BASIC } = fixtures.policies;
 
 // Basic policy — no level needed
 const basic = scaleEngine.getEventRankingPoints({
@@ -701,19 +704,19 @@ const basic = scaleEngine.getEventRankingPoints({
 
 // Level-requiring policies
 const atp = scaleEngine.getEventRankingPoints({
-  policyDefinitions: POLICY_RANKING_POINTS_ATP,
+  policyDefinitions: TEMPLATE_RANKING_POINTS_ATP,
   eventId: 'event-abc',
   level: 1,
 });
 ```
 
-| Fixture                            | Levels                    | Period   | Best-of                  | Notes                                                   |
-| ---------------------------------- | ------------------------- | -------- | ------------------------ | ------------------------------------------------------- |
-| `POLICY_RANKING_POINTS_BASIC`      | None (level-independent)  | —        | —                        | Simple position-based points, no level required         |
-| `POLICY_RANKING_POINTS_ATP`        | 15 (Grand Slam → ITF M15) | 52 weeks | Singles: 19, Doubles: 18 | Mandatory counting rules, qualifying points             |
-| `POLICY_RANKING_POINTS_WTA`        | 11 (Grand Slam → ITF W15) | 52 weeks | Singles: 18, Doubles: 12 | Draw size threshold arrays                              |
-| `POLICY_RANKING_POINTS_ITF_WTT`    | 4 ($25K+H → $15K)         | 52 weeks | 14                       | Qualifying-only system (post-2020, no main draw points) |
-| `POLICY_RANKING_POINTS_ITF_JUNIOR` | 9 (Grand Slam → J30)      | —        | —                        | ITF Junior Circuit with qualifying and consolation      |
+| Fixture                              | Levels                    | Period   | Best-of                  | Notes                                                   |
+| ------------------------------------ | ------------------------- | -------- | ------------------------ | ------------------------------------------------------- |
+| `POLICY_RANKING_POINTS_BASIC`        | None (level-independent)  | —        | —                        | Simple position-based points, no level required         |
+| `TEMPLATE_RANKING_POINTS_ATP`        | 15 (Grand Slam → ITF M15) | 52 weeks | Singles: 19, Doubles: 18 | Mandatory counting rules, qualifying points             |
+| `TEMPLATE_RANKING_POINTS_WTA`        | 11 (Grand Slam → ITF W15) | 52 weeks | Singles: 18, Doubles: 12 | Draw size threshold arrays                              |
+| `TEMPLATE_RANKING_POINTS_ITF_WTT`    | 4 ($25K+H → $15K)         | 52 weeks | 14                       | Qualifying-only system (post-2020, no main draw points) |
+| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR` | 9 (Grand Slam → J30)      | —        | —                        | ITF Junior Circuit with qualifying and consolation      |
 
 These fixtures can be used as-is for preview/backoffice ranking point calculations, or as starting points for custom policies.
 
@@ -722,7 +725,7 @@ These fixtures can be used as-is for preview/backoffice ranking point calculatio
 As of factory 4.0.0, federation-specific ranking policies (USTA Junior 2025/2026, Tennis Europe, LTA, Tennis Canada, Tennis Australia, ČTS) are no longer bundled. They live in CFS-served storage and reach the embedded factory engine via the [`policyRegistry`](/docs/concepts/policies#registry-served-query-time) at runtime:
 
 ```js
-import { policyRegistry, scaleEngine } from 'tods-competition-factory';
+import { policyRegistry, scaleEngine } from 'competition-factory';
 
 // Consumer (CFS, courthive-rankings, etc.) registers at boot, usually
 // from a GET /policies/catalog response:

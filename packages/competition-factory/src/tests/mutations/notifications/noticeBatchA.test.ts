@@ -1,4 +1,5 @@
 import { POLICY_COMPETITION_STANDARD } from '@Fixtures/policies/POLICY_COMPETITION_STANDARD';
+import { defined } from '@Tests/helpers/defined';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -46,7 +47,12 @@ function seedsOnlyDraw(participantsCount = 16) {
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
-      { drawSize: nextPowerOf2(participantsCount), participantsCount, seedsCount: 4, automated: { seedsOnly: true } },
+      {
+        drawSize: Number(nextPowerOf2(participantsCount)),
+        participantsCount,
+        seedsCount: 4,
+        automated: { seedsOnly: true },
+      },
     ],
     participantsProfile: { participantsCount },
     setState: true,
@@ -159,11 +165,13 @@ describe('ladder', () => {
       drawProfiles: [{ drawType: LADDER, drawSize: 4 }],
       setState: true,
     });
-    const drawDefinition = tournamentRecord.events[0].drawDefinitions[0];
+    const drawDefinition = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
     const { drawId } = drawDefinition;
-    const structureId = drawDefinition.structures[0].structureId;
+    const structureId = defined(drawDefinition.structures, 'structures')[0].structureId;
     if (policy) tournamentEngine.attachPolicies({ drawId, policyDefinitions: { [POLICY_TYPE_LADDER]: policy } });
-    const participantIds = tournamentRecord.participants.slice(0, 4).map((p: any) => p.participantId);
+    const participantIds = defined(tournamentRecord.participants, 'participants')
+      .slice(0, 4)
+      .map((p: any) => p.participantId);
     return { drawId, structureId, participantIds };
   }
 
@@ -288,18 +296,19 @@ describe('TEAM draws', () => {
     return { drawId, scaleAccessor: { scaleName: categoryName, scaleType: RANKING, sortOrder: ASC } };
   }
 
-  test('generateLineUps announces the draw only when it attaches the lineUps', () => {
+  test('attaching generated line-ups announces the whole draw once', () => {
     const { drawId, scaleAccessor } = teamDraw();
 
     const generated = capture(() => tournamentEngine.generateLineUps({ drawId, scaleAccessor, singlesOnly: true }));
     expect(generated.result.success).toEqual(true);
     expect(generated.of(MODIFY_DRAW_DEFINITION)).toEqual([]);
 
-    const attached = capture(() =>
-      tournamentEngine.generateLineUps({ drawId, scaleAccessor, singlesOnly: true, attach: true }),
-    );
+    const { lineUps, participantsToAdd } = generated.result;
+    const args = { drawId, lineUps, participantsToAdd };
+    const attached = capture(() => tournamentEngine.attachGeneratedLineUps(args));
     expect(attached.result.success).toEqual(true);
     expect(drawIdsOf(attached.of(MODIFY_DRAW_DEFINITION))).toEqual([drawId]);
+    expect(capture(() => tournamentEngine.attachGeneratedLineUps(args)).total).toEqual(0);
   });
 
   test('disableTieAutoCalc announces the matchUp, and nothing when it is already disabled', () => {

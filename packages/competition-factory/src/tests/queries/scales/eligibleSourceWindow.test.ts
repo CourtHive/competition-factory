@@ -1,5 +1,5 @@
 import { applyEligibleSourceWindow, getAgeCategoryOrder } from '@Query/scales/eligibleSourceWindow';
-import { POLICY_RANKING_POINTS_LTA } from '@Tests/fixtures/policies/POLICY_RANKING_POINTS_LTA';
+import { TEMPLATE_RANKING_POINTS_LTA } from '@courthive/competition-catalogue';
 import { generateRankingList } from '@Query/scales/generateRankingList';
 import type { RankingListWarning } from '@Types/rankingTypes';
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ function makeAward(ageCategoryCode: string | undefined, points: number, personId
   };
 }
 
-const ltaRules: any = POLICY_RANKING_POINTS_LTA[POLICY_TYPE_RANKING_POINTS].aggregationRules;
+const ltaRules: any = TEMPLATE_RANKING_POINTS_LTA[POLICY_TYPE_RANKING_POINTS].aggregationRules;
 const lta12U = ltaRules.categoryAggregation.find((rule) => rule.ruleName === '12U Combined Ranking pool');
 
 describe('getAgeCategoryOrder', () => {
@@ -51,7 +51,7 @@ describe('applyEligibleSourceWindow', () => {
   it('counts the window in age groups, not years', () => {
     const rule = { source: {}, target: { ageCategoryCodes: ['12U'] }, eligibleSourceWindow: { olderBy: 2 } };
     const kept = applyEligibleSourceWindow({ awards, rule, targetCode: '12U' });
-    expect(kept?.map((a) => a.category.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
+    expect(kept?.map((a) => a.category?.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
   });
 
   it('limits younger groups only when youngerBy is declared', () => {
@@ -60,7 +60,7 @@ describe('applyEligibleSourceWindow', () => {
 
     const younger = { source: {}, target: { ageCategoryCodes: ['18U'] }, eligibleSourceWindow: { youngerBy: 1 } };
     const kept = applyEligibleSourceWindow({ awards, rule: younger, targetCode: '18U' });
-    expect(kept?.map((a) => a.category.ageCategoryCode)).toEqual(['16U', '18U']);
+    expect(kept?.map((a) => a.category?.ageCategoryCode)).toEqual(['16U', '18U']);
   });
 
   it('skips the rule and warns when the target cannot be ordered', () => {
@@ -100,7 +100,7 @@ describe('applyEligibleSourceWindow', () => {
       targetCode: '12U',
       rule,
     });
-    expect(kept?.map((a) => a.category.ageCategoryCode)).toEqual(['14U']);
+    expect(kept?.map((a) => a.category?.ageCategoryCode)).toEqual(['14U']);
     expect(warnings.map((w) => w.ageCategoryCode)).toEqual(['OPEN']);
   });
 });

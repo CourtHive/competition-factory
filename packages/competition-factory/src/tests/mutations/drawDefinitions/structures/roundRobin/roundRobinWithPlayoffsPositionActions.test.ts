@@ -1,6 +1,8 @@
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { defined } from '@Tests/helpers/defined';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { generateMatchUpOutcome } from '@Tests/helpers/generateMatchUpOutcome';
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { setsValues } from './roundRobinSetsValues';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -11,7 +13,6 @@ import { MAIN, PLAY_OFF, POSITION, WATERFALL, ROUND_ROBIN_WITH_PLAYOFF } from '@
 import POLICY_POSITION_ACTIONS_UNRESTRICTED from '@Fixtures/policies/POLICY_POSITION_ACTIONS_UNRESTRICTED';
 import { ASSIGN_BYE, ASSIGN_PARTICIPANT, REMOVE_ASSIGNMENT } from '@Constants/positionActionConstants';
 import POLICY_SEEDING_DEFAULT from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
-import POLICY_SEEDING_ITF from '@Fixtures/policies/POLICY_SEEDING_ITF';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
@@ -26,7 +27,7 @@ const goldFlight = 'Gold Flight';
 // composer says so in a way a fixture never could: leaving `validSeedPositions` unset is what keeps
 // manual seed placement inside a valid seed block.
 const SEEDING_POSITIONS_ENFORCED = policyComposer(POLICY_TYPE_SEEDING)
-  .extend(POLICY_SEEDING_ITF)
+  .extend(TEMPLATE_SEEDING_ITF)
   .unset('validSeedPositions')
   .set('policyName', 'ITF SEEDING, POSITIONS ENFORCED')
   .build();
@@ -63,7 +64,7 @@ it('disables placement actions for Round Robin Playoffs until all groups are com
   const { eventId } = createdEvent;
   expect(success).toEqual(true);
 
-  const participantIds = participants.map((p) => p.participantId);
+  const participantIds = defined(participants, 'participants').map((p) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 

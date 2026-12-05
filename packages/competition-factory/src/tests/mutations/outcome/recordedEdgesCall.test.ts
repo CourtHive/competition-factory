@@ -1,3 +1,4 @@
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import {
   CARRIED,
   findTarget,
@@ -8,9 +9,9 @@ import {
   walkover,
   won,
 } from '@Tests/testHarness/outcome/directionFixtures';
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { setSubscriptions } from '@Global/state/globalState';
+
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { getDifferentialTally } from '@Mutate/matchUps/outcome/differential';
 import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -29,11 +30,6 @@ import {
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -83,7 +79,6 @@ afterEach(() => {
   recorder.refuse = false;
   recorder.ops = [];
   recorder.made = [];
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
 });
 
 type Row = Scenario & { setup?: Step[] };
@@ -169,13 +164,12 @@ const ROWS: [string, Row][] = [
 const EDGES = ['winnerMatchUpId', 'loserMatchUpId'] as const;
 const drawMatchUps = (record: Tournament) =>
   ((record.events?.[0].drawDefinitions?.[0] as DrawDefinition).structures ?? []).flatMap((structure) => [
-    ...(structure.matchUps ?? []),
-    ...(structure.structures ?? []).flatMap((group) => group.matchUps ?? []),
+    ...(matchUpsOf(structure) ?? []),
+    ...(structuresOf(structure) ?? []).flatMap((group) => matchUpsOf(group) ?? []),
   ]);
 
 /** the row's draw after its setup, as it is stored once its edges are deleted: how many matchUps held one */
 function prepare({ drawProfile, setup = [], policyDefinitions }: Row) {
-  setOutcomePipeline(OUTCOME_PIPELINE_V1);
   setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
@@ -204,11 +198,6 @@ function prepare({ drawProfile, setup = [], policyDefinitions }: Row) {
 
 const storesEdges = () =>
   hasStoredGoesTo({ drawDefinition: storedRecord().events?.[0].drawDefinitions?.[0] as DrawDefinition });
-const tally = (key: string) => {
-  const entry = getDifferentialTally()[key];
-  return (entry?.compared ?? 0) + (entry?.deferred ?? 0);
-};
-const tallies = () => ({ abstained: tally('shadow:abstain:edges'), applied: tally('shadow:applied') });
 const noticed = (notices: string[], topic: string) => notices.filter((notice) => notice.startsWith(`${topic} `));
 
 describe('a call on a draw stored without its edges, which the planners abstain from, is recorded whole', () => {
@@ -218,36 +207,31 @@ describe('a call on a draw stored without its edges, which the planners abstain 
     expect(edged).toBeGreaterThan(0);
     const scenario: Scenario = { ...row, setup: [] };
 
-    const v1 = play(OUTCOME_PIPELINE_V1, scenario, { prepared });
+    const v1 = play(scenario, { prepared });
     const graph = storedGraph();
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.v1Writes).toBeGreaterThan(0);
     // v1 stores the edges, and announces the draw for them
     expect(storesEdges()).toEqual(true);
     expect(noticed(v1.notices, MODIFY_DRAW_DEFINITION).length).toBeGreaterThan(0);
     // ...and no matchUp whose only change is an edge: fewer matchUps are announced than were given one
     expect(noticed(v1.notices, MODIFY_MATCHUP).length).toBeLessThan(edged);
 
-    // CONTROL: the planners' own answer for the call
-    const before = tallies();
     recorder.refuse = true;
-    play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, { prepared });
-    expect(tallies()).toEqual({ abstained: before.abstained + 1, applied: before.applied });
-    expect(play(OUTCOME_PIPELINE_V2, scenario, { prepared }).v1Writes).toBeGreaterThan(0);
+    play(scenario, { prepared });
+    expect(play(scenario, { prepared }).v1Writes).toBeGreaterThan(0);
     recorder.refuse = false;
 
-    const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, scenario, { prepared });
-    expect(tallies()).toEqual({ abstained: before.abstained + 1, applied: before.applied + 1 });
+    const compared = play(scenario, { prepared });
     expect(storedGraph()).toEqual(graph);
-    const v2 = play(OUTCOME_PIPELINE_V2, scenario, { prepared });
+
     expect(storedGraph()).toEqual(graph);
     expect(storesEdges()).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    for (const actual of [compared, v2]) {
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
-    }
+    expect(compared.v1Writes).toEqual(0);
+
+    expect(compared.results).toEqual(v1.results);
+    expect(compared.record).toEqual(v1.record);
+    expect(compared.notices).toEqual(v1.notices);
+
     // the recording is one op for each matchUp, structure or draw the run changed, and its notices: no more
     const matchUps = drawMatchUps(prepared).length;
     const replaced = recorder.ops.filter(({ op }) => op === 'replaceMatchUp').length;
@@ -269,10 +253,10 @@ describe('a large draw stored without its edges', () => {
         ],
       };
       const { prepared, edged } = prepare(row);
-      const v1 = play(OUTCOME_PIPELINE_V1, row, { prepared });
+      const v1 = play(row, { prepared });
       const graph = storedGraph();
       recorder.made = [];
-      const v2 = play(OUTCOME_PIPELINE_V2, row, { prepared });
+      const v2 = play(row, { prepared });
       expect(storedGraph()).toEqual(graph);
       expect(v2.v1Writes).toEqual(0);
       expect(v2.results).toEqual(v1.results);
@@ -286,7 +270,7 @@ describe('a large draw stored without its edges', () => {
       expect(recorder.made[0].length).toBeLessThanOrEqual(matchUps + 8);
       // the second call finds the edges stored: a recording of it, if one is made, carries only what it wrote
       for (const later of replaced.slice(1)) expect(later).toBeLessThan(8);
-      const compared = play(OUTCOME_PIPELINE_DIFFERENTIAL, row, { prepared });
+      const compared = play(row, { prepared });
       expect(storedGraph()).toEqual(graph);
       expect(compared.results).toEqual(v1.results);
       expect(compared.record).toEqual(v1.record);

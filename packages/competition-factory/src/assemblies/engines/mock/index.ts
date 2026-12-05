@@ -9,6 +9,17 @@ import { withCapturedClock } from '@Tools/clock';
 
 import { setState } from '@Assemblies/engines/parts/stateMethods';
 import { FactoryEngine } from '@Types/factoryTypes';
+import type { completeDrawMatchUps } from '@Generators/simulation/completeDrawMatchUps';
+import {
+  generateTournamentFixture,
+  type GenerateTournamentRecordResult,
+} from '@Generators/mocks/generateTournamentRecord';
+import type { ModifyTournamentRecordResult } from '@Generators/mocks/modifyTournamentRecord';
+import type { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import type { generateEventWithDraw } from '@Generators/mocks/generateEventWithDraw';
+import type { HydratedParticipant } from '@Types/hydrated';
+import type { ResultType } from '@Types/factoryTypes';
+import type { generateSeason } from '@Generators/mocks/generateSeason';
 import type {
   AnonymizeTournamentRecordArgs,
   GenerateTournamentRecordArgs,
@@ -21,17 +32,31 @@ import type {
 
 let devContextSet = false;
 
+/** A generated participant: its person may carry the country details `withIOC` / `withISO2` add. */
+type GeneratedParticipant = HydratedParticipant & {
+  person?: HydratedParticipant['person'] & {
+    iso2NationalityCode?: string;
+    iocNationalityCode?: string;
+    countryName?: string;
+  };
+};
+
+type GenerateParticipantsResult = ResultType & { participants: GeneratedParticipant[] };
+
 /**
  * The typed surface: each generation method's params are a closed type, so a misplaced or misspelled
- * option is a compile error at the call site. Results stay untyped for now (a result is a success or an
- * error envelope, and every existing caller destructures it directly).
+ * option is a compile error at the call site. Results are typed as succeeding: the mocks engine is test and
+ * development tooling, so a generated record, its ids and an outcome are declared present. A refusal still returns
+ * `{ error }` at runtime, and `error` stays readable on every result.
  */
 export type MocksEngine = FactoryEngine & {
-  generateTournamentRecord: (params?: GenerateTournamentRecordArgs) => any;
-  generateSeason: (params: { seasonProfile: MockSeasonProfile }) => any;
-  modifyTournamentRecord: (params?: ModifyTournamentRecordArgs) => any;
-  completeDrawMatchUps: (params: CompleteDrawMatchUpsArgs) => any;
-  generateParticipants: (params?: GenerateParticipantsArgs) => any;
+  generateTournamentRecord: (params?: GenerateTournamentRecordArgs) => GenerateTournamentRecordResult;
+  generateSeason: (params: { seasonProfile: MockSeasonProfile }) => ReturnType<typeof generateSeason>;
+  modifyTournamentRecord: (params?: ModifyTournamentRecordArgs) => ModifyTournamentRecordResult;
+  completeDrawMatchUps: (params: CompleteDrawMatchUpsArgs) => ReturnType<typeof completeDrawMatchUps>;
+  generateParticipants: (params?: GenerateParticipantsArgs) => GenerateParticipantsResult;
+  generateOutcomeFromScoreString: typeof generateOutcomeFromScoreString;
+  generateEventWithDraw: typeof generateEventWithDraw;
   generateOutcome: (params?: GenerateOutcomeArgs) => any;
   anonymizeTournamentRecord: (params?: AnonymizeTournamentRecordArgs) => any;
 };
@@ -50,10 +75,7 @@ export const mocksEngine: MocksEngine = (() => {
     },
   };
 
-  // simulationGovernor is mounted so that mocksEngine.generateOutcome, generateOutcomeFromScoreString and
-  // completeDrawMatchUps survive the removal of their mocksGovernor aliases at 8.0.0: the names are part of the
-  // MocksEngine surface, and a caller moved to the bare governor would lose this engine's nonRandom seeding.
-  // Mounted first, so mocksGovernor's own keys win where the two governors share one.
+  // Keep simulation on the mocks engine so seeded calls use its random source and captured clock.
   importGovernors([simulationGovernor, mocksGovernor]);
 
   return engine as MocksEngine;
@@ -99,7 +121,8 @@ export const mocksEngine: MocksEngine = (() => {
       // read before invoking: the invocation resets an invocation-scoped devContext
       const rethrow = getDevContext();
       try {
-        const invocationResult = engineInvoke(governor[method], params, unthreadedSource);
+        const fixtureMethod = method === 'generateTournamentRecord' ? generateTournamentFixture : governor[method];
+        const invocationResult = engineInvoke(fixtureMethod, params, unthreadedSource);
         if (!invocationResult?.error && params?.setState && invocationResult?.tournamentRecord) {
           // a refused install is the caller's failure too: the record they asked for is not in state
           const installed = setState(invocationResult.tournamentRecord);

@@ -1,9 +1,11 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import {
   isTiebreakGamesScore,
   isTiebreakWon,
+  timedSetWinningSide,
   reachedTiebreak,
 } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 import {
@@ -37,7 +39,8 @@ export function checkSetIsComplete({
   if (!set) return { error: MISSING_VALUE, info: 'missing set' };
   matchUpScoringFormat = matchUpScoringFormat || (matchUpFormat && parse(matchUpFormat));
 
-  const setFormat = (isDecidingSet && matchUpScoringFormat.finalSetFormat) || (matchUpScoringFormat?.setFormat ?? {});
+  const setFormat = governingSetFormat(matchUpScoringFormat, set.setNumber, isDecidingSet) ?? {};
+  if (setFormat.timed && setFormat.tiebreakFormat) return !!timedSetWinningSide(set, setFormat.tiebreakFormat);
   if (setFormat.combinedPointTotal) return analyzeCombinedPointSet(set, setFormat).complete;
   // a shootout is a final tally: complete once it is a tally a shootout can end on
   if (setFormat.shootout) return !shootoutTallyRefusal(setFormat.shootout, [set.side1Score, set.side2Score]);

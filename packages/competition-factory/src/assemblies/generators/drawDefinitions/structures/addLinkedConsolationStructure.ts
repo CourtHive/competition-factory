@@ -1,3 +1,4 @@
+import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { attachConsolationStructures } from '@Mutate/drawDefinitions/attachStructures';
 import { getGenerators } from '@Generators/drawDefinitions/getGenerators';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -7,6 +8,7 @@ import { constantToString } from '@Tools/strings';
 
 // constants
 import { CONSOLATION, LOSER, MAIN, AD_HOC, TOP_DOWN } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_VALUES,
@@ -14,6 +16,7 @@ import {
   MISSING_STRUCTURE,
   UNRECOGNIZED_DRAW_TYPE,
 } from '@Constants/errorConditionConstants';
+import type { ResultType } from '@Types/factoryTypes';
 
 type LoserLinkDefinition = {
   sourceRoundNumber: number;
@@ -29,7 +32,7 @@ type GenerateConsolationArgs = {
 };
 
 type AddLinkedConsolationStructureArgs = GenerateConsolationArgs & {
-  drawDefinition: any;
+  drawDefinition: DrawDefinition;
   structureId?: string;
   links: LoserLinkDefinition[];
 };
@@ -45,7 +48,7 @@ export function generateConsolationStructure({
   drawSize = 2,
   matchUpFormat,
   matchUpType,
-}: GenerateConsolationArgs) {
+}: GenerateConsolationArgs): ResultType & { structures?: Structure[] } {
   const generatorParams = {
     stage: CONSOLATION,
     stageSequence: 1,
@@ -80,8 +83,11 @@ export function addLinkedConsolationStructure({
   matchUpFormat,
   matchUpType,
   links: linkDefs = [],
-}: AddLinkedConsolationStructureArgs) {
+}: AddLinkedConsolationStructureArgs): ResultType & { addedStructureIds?: string[] } {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal({ drawDefinition });
+  if (storedRefusal) return storedRefusal;
 
   if (!mainStructureId) {
     mainStructureId = drawDefinition.structures?.find((s: any) => s.stage === MAIN)?.structureId;
@@ -119,7 +125,7 @@ export function addLinkedConsolationStructure({
   const consolationStructure = result.structures?.[0];
   if (!consolationStructure) return { error: UNRECOGNIZED_DRAW_TYPE };
 
-  const drawLinks = linkDefs.map((linkDef) => ({
+  const drawLinks: DrawLink[] = linkDefs.map((linkDef) => ({
     linkType: LOSER,
     source: {
       roundNumber: linkDef.sourceRoundNumber,

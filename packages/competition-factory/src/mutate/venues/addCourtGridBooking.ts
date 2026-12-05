@@ -6,9 +6,9 @@ import { nowIso } from '@Tools/clock';
 
 // constants and types
 import { INVALID_VALUES, COURT_NOT_FOUND, EXISTING_MATCHUPS } from '@Constants/errorConditionConstants';
+import { Booking, Tournament } from '@Types/tournamentTypes';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
 type AddCourtGridBookingArgs = {
@@ -35,7 +35,7 @@ type AddCourtGridBookingArgs = {
  * @param rowCount - Number of consecutive rows to block (default: 1)
  * @param bookingType - Type of booking (e.g., 'PRACTICE', 'MAINTENANCE', 'BLOCKED')
  */
-export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType & { booking?: any } {
+export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType & { booking?: Booking } {
   const {
     tournamentRecord,
     disableNotice,

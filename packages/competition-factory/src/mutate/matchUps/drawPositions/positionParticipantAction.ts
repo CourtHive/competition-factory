@@ -1,17 +1,23 @@
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
-import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
+import { dueParticipantRefusal, reservedSeatRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { advanceDrawPosition } from './assignDrawPositionBye';
 import { assignDrawPosition } from './positionAssignment';
 import { findStructure } from '@Acquire/findStructure';
 import { clearDrawPosition } from './positionClear';
+import {
+  drawPositionAssignmentRefusal,
+  placementStructureId,
+} from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 
 // constants
-import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_DEFINITION, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 export function positionParticipantAction(params) {
@@ -23,13 +29,21 @@ export function positionParticipantAction(params) {
     drawDefinition,
     participantId,
     drawPosition,
-    structureId,
     event,
   } = params;
 
   const stack = 'positionParticipantAction';
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  // a placement names its participant, whatever the seat holds. `drawPositionAssignmentRefusal` does not ask a
+  // qualifier's placement for one, so a qualifier placement naming no one cleared a BYE seat and placed no one there
+  // (found by randomized testing)
+  if (!participantId) return decorateResult({ result: { error: MISSING_PARTICIPANT_ID }, stack });
+
+  // a round robin group's seat is asked and placed through the group's container
+  const structureId = params.structureId
+    ? placementStructureId({ drawDefinition, drawPosition, structureId: params.structureId })
+    : params.structureId;
 
   const appliedPolicies =
     getAppliedPolicies({
@@ -59,6 +73,40 @@ export function positionParticipantAction(params) {
     structureId,
   });
   const positionAssignment = positionAssignments?.find((assignment) => assignment.drawPosition === drawPosition);
+
+  // a BYE whose opponent has played on from it is not replaced (`heldByeSeatRefusal`)
+  const held =
+    positionAssignment?.bye &&
+    heldByeSeatRefusal({ drawPositions: [drawPosition], drawDefinition, structureId, stack });
+  if (held) return held;
+
+  // a seat a matchUp not yet decided still owes is not filled by hand, where its arrival would then be refused; the
+  // placement disables the seat's own links outside a first-stage MAIN or QUALIFYING structure
+  const placedStructure = findStructure({ drawDefinition, structureId }).structure;
+  const reserved =
+    !isQualifierPosition &&
+    reservedSeatRefusal({
+      disablesSeat: !(
+        ['MAIN', 'QUALIFYING'].includes(placedStructure?.stage as string) && placedStructure?.stageSequence === 1
+      ),
+      inContextDrawMatchUps: () => inContextDrawMatchUps,
+      placing: 'PARTICIPANT',
+      drawDefinition,
+      drawPosition,
+      structureId,
+      stack,
+    });
+  if (reserved) return reserved;
+  const due =
+    !isQualifierPosition &&
+    dueParticipantRefusal({
+      inContextDrawMatchUps: () => inContextDrawMatchUps,
+      drawDefinition,
+      participantId,
+      structureId,
+      stack,
+    });
+  if (due) return due;
 
   if (positionAssignment?.participantId) {
     const removedParticipantId = positionAssignment.participantId;
@@ -109,6 +157,8 @@ export function positionParticipantAction(params) {
     ? { ...SUCCESS, participantId: undefined }
     : clearDrawPosition({
         inContextDrawMatchUps,
+        // a loser seat emptied beside a BYE goes on as generation places it (`carryEmptiedSeatPastBye`)
+        advanceDrawPosition,
         tournamentRecord,
         drawDefinition,
         drawPosition,

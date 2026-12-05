@@ -1,5 +1,5 @@
 import { applyRetentionAfterAging, getRetentionCutoff } from '@Query/scales/retentionAfterAging';
-import { POLICY_RANKING_POINTS_LTA } from '@Tests/fixtures/policies/POLICY_RANKING_POINTS_LTA';
+import { TEMPLATE_RANKING_POINTS_LTA } from '@courthive/competition-catalogue';
 import { generateRankingList } from '@Query/scales/generateRankingList';
 import type { RankingListWarning } from '@Types/rankingTypes';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +25,7 @@ function makeAward(ageCategoryCode: string, points: number, personId = 'p1') {
   };
 }
 
-const ltaRules: any = POLICY_RANKING_POINTS_LTA[POLICY_TYPE_RANKING_POINTS].aggregationRules;
+const ltaRules: any = TEMPLATE_RANKING_POINTS_LTA[POLICY_TYPE_RANKING_POINTS].aggregationRules;
 const lta14U = ltaRules.categoryAggregation.find((rule) => rule.ruleName === '14U Combined Ranking pool');
 
 // The LTA rule with 12U added to its sources. As encoded, no LTA rule names a
@@ -69,7 +69,7 @@ describe('applyRetentionAfterAging', () => {
       targetCode: '14U',
       asOfDate: '2026-03-01',
     });
-    expect(inside.map((a) => a.category.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
+    expect(inside.map((a) => a.category?.ageCategoryCode)).toEqual(['12U', '14U', '16U']);
 
     const after = applyRetentionAfterAging({
       awards,
@@ -78,7 +78,7 @@ describe('applyRetentionAfterAging', () => {
       targetCode: '14U',
       asOfDate: '2026-03-02',
     });
-    expect(after.map((a) => a.category.ageCategoryCode)).toEqual(['14U', '16U']);
+    expect(after.map((a) => a.category?.ageCategoryCode)).toEqual(['14U', '16U']);
   });
 
   it('keeps everything and warns when there is no birth-date context', () => {
@@ -121,6 +121,33 @@ describe('applyRetentionAfterAging', () => {
     expect(kept.map((a) => a.personId)).toEqual(['unknown', 'garbled']);
     expect(warnings).toEqual([expect.objectContaining({ code: MISSING_BIRTH_DATE })]);
     expect(warnings[0].message).toContain('2 players');
+  });
+
+  it('does not count an award without a personId as a player missing a birth date', () => {
+    const warnings: RankingListWarning[] = [];
+    const personless = { ...makeAward('12U', 40), personId: undefined };
+    const kept = applyRetentionAfterAging({
+      awards: [personless, makeAward('12U', 30, 'p2')],
+      participantContext: { birthDate: () => undefined },
+      onWarning: (w) => warnings.push(w),
+      asOfDate: '2027-01-01',
+      targetCode: '14U',
+      rule,
+    });
+    expect(kept.length).toEqual(2);
+    expect(warnings).toEqual([expect.objectContaining({ code: MISSING_BIRTH_DATE })]);
+    expect(warnings[0].message).toContain('for 1 players');
+
+    const personlessOnly: RankingListWarning[] = [];
+    applyRetentionAfterAging({
+      awards: [personless],
+      participantContext: { birthDate: () => undefined },
+      onWarning: (w) => personlessOnly.push(w),
+      asOfDate: '2027-01-01',
+      targetCode: '14U',
+      rule,
+    });
+    expect(personlessOnly).toEqual([]);
   });
 
   it('never warns when no younger-category result is in play', () => {

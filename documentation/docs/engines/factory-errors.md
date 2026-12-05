@@ -5,7 +5,7 @@ title: Factory Errors
 `FactoryError` is the base class of a rich error hierarchy that replaces the legacy `{ message, code, info? }` POJO envelope. Errors are first-class typed exceptions that carry the `code`, a native ES2022 `.cause` chain, the engine method that surfaced them, an optional JSON-path locator, structured `context`, and lazily-resolved actionable `suggestions`.
 
 ```ts
-import { FactoryError, EventNotFoundError } from 'tods-competition-factory';
+import { FactoryError, EventNotFoundError } from 'competition-factory';
 
 try {
   const { event } = unwrap(tournamentEngine.getEvent({ eventId: 'missing' }));
@@ -83,10 +83,10 @@ class FactoryError extends Error {
 `ErrorCode` is the closed union of every error code the factory can return: the `code` of each error exported by
 `errorConditionConstants`, `sanctioningConstants` and `officiatingConstants`. Across a socket an error arrives as JSON,
 so its `code` is the only thing a consumer can recognise it by. Typed as `string`, a misspelled code compiles and never
-matches; typed as `ErrorCode`, it does not compile. Added in 7.5.0.
+matches; typed as `ErrorCode`, it does not compile.
 
 ```ts
-import type { ErrorCode } from 'tods-competition-factory';
+import type { ErrorCode } from 'competition-factory';
 
 const MISSING: ErrorCode = 'ERR_MISSING_TOURNAMENT'; // ok
 const TYPO: ErrorCode = 'ERR_MISSING_TOURNAMNT'; // type error
@@ -101,13 +101,13 @@ equally safe.
 `error.suggestions` is a getter that resolves at read time against a small registry. The lookup is by `code` and may consult `context` for code-specific hints:
 
 ```ts
-import { errors, registerSuggestions } from 'tods-competition-factory';
+import { errors, registerSuggestions } from 'competition-factory';
 const { getSuggestions } = errors;
 
 getSuggestions('ERR_MISSING_TOURNAMENT');
 // [
-//   'Call tournamentEngine.setState({ tournamentRecord }) before this method.',
-//   'Or pass `tournamentRecord` directly in the method params.',
+//   'Load the record first: engine.setState(tournamentRecord).',
+//   'With several records loaded, pass `tournamentId` or call engine.setTournamentId(tournamentId).',
 // ]
 
 getSuggestions('ERR_MISSING_VALUE', { key: 'drawId' });

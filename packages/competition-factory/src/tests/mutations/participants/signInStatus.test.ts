@@ -1,5 +1,5 @@
 import { modifyParticipantsSignInStatus } from '@Mutate/participants/modifyParticipantsSignInStatus';
-import { legacyMode } from '@Tests/testHarness/legacyMode';
+import { defined } from '@Tests/helpers/defined';
 
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -69,7 +69,6 @@ it('can sign participants in and out', () => {
   expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
 
   // CODES 7.0.0 — the history is the first-class `presence` log, not SIGN_IN_STATUS timeItems.
-  // The legacy storage shape is asserted in the legacyMode block below rather than dropped.
   let presence: any = tournamentEngine.getParticipantPresenceHistory({ participantId }).presence;
   expect(presence.length).toEqual(1);
   expect(presence.at(-1).state).toEqual(SIGNED_IN);
@@ -97,23 +96,16 @@ it('can sign participants in and out', () => {
   expect(presence.map((a: any) => a.state)).toEqual([SIGNED_IN, SIGNED_OUT, SIGNED_IN]);
 });
 
-legacyMode('sign-in status storage shape', () => {
-  it('writes SIGN_IN_STATUS timeItems readable through getTimeItem', () => {
-    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-      participantsProfile: { participantsCount: 4 },
-    });
-    tournamentEngine.setState(tournamentRecord);
-    const participantId = tournamentRecord.participants[0].participantId;
-
-    tournamentEngine.modifyParticipantsSignInStatus({ participantIds: [participantId], signInState: SIGNED_IN });
-
-    const { timeItem, previousItems }: any = tournamentEngine.getTimeItem({
-      returnPreviousValues: true,
-      itemType: SIGN_IN_STATUS,
-      participantId,
-    });
-    expect(previousItems.length).toEqual(0);
-    expect(timeItem.itemValue).toEqual(SIGNED_IN);
+it('reads an existing sign-in time item from a stored participant', () => {
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord();
+  const participant = defined(tournamentRecord.participants, 'participants')[0];
+  participant.timeItems = [{ itemType: SIGN_IN_STATUS, itemValue: SIGNED_IN, createdAt: '2023-01-01T10:00:00Z' }];
+  tournamentEngine.setState(tournamentRecord);
+  const { participantId } = participant;
+  expect(tournamentEngine.getParticipantSignInStatus({ participantId })).toBe(SIGNED_IN);
+  expect(tournamentEngine.getTimeItem({ participantId, itemType: SIGN_IN_STATUS }).timeItem).toMatchObject({
+    itemType: SIGN_IN_STATUS,
+    itemValue: SIGNED_IN,
   });
 });
 

@@ -1,15 +1,18 @@
-import INTENNSE_2026_FORMAT from '@Fixtures/scoring/tieFormats/INTENNSE_2026.json';
+import { resolveTieFormat, tieFormatConstants, tieFormats } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { COMPLETED, IN_PROGRESS, RETIRED } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { COMPLETED, IN_PROGRESS, RETIRED } from '@Constants/matchUpStatusConstants';
 import { INVALID_SCORE } from '@Constants/errorConditionConstants';
-import { INTENNSE_2026 } from '@Constants/tieFormatConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
+
+const { INTENNSE_2026 } = tieFormatConstants;
+const INTENNSE_2026_FORMAT = tieFormats.INTENNSE_2026;
 
 /**
  * A winner on a level TEAM tie records how it was decided, as a single
@@ -23,13 +26,11 @@ function playTie(drawType: string, { level }: { level: boolean }) {
   const {
     drawIds: [drawId],
   } = mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormatName: INTENNSE_2026 }],
+    drawProfiles: [{ drawSize: 4, drawType, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(INTENNSE_2026) }],
     setState: true,
   });
   // a line with a winner needs its players: lineups attached for both teams
-  expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toEqual(
-    true,
-  );
+  expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toEqual(true);
   const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
   const tie = matchUps.find(
     (matchUp) =>
@@ -238,9 +239,7 @@ describe('a level total its tally directives decide', () => {
       drawProfiles: [{ drawSize: 4, drawType: SINGLE_ELIMINATION, eventType: TEAM_EVENT, tieFormat }],
       setState: true,
     });
-    expect(tournamentEngine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toEqual(
-      true,
-    );
+    expect(generateAndAttachLineUps(tournamentEngine, { drawId, useDefaultEventRanking: true }).success).toEqual(true);
     const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
     const tie = matchUps.find(
       (matchUp) =>
@@ -286,21 +285,5 @@ describe('a level total its tally directives decide', () => {
     result = tournamentEngine.setMatchUpStatus({ ...params, outcome: { matchUpStatus: COMPLETED, winningSide: 1 } });
     expect(result.success).toEqual(true);
     expect(readTie(tie).winningSide).toEqual(1);
-  });
-});
-
-// setMatchUpState is public and runs v1 alone, without setMatchUpStatus's own check
-describe('setMatchUpState', () => {
-  it('refuses an unrecorded winner on a level tie', () => {
-    const tie = playTie(SINGLE_ELIMINATION, { level: true });
-    const result = tournamentEngine.setMatchUpState({
-      matchUpId: tie.matchUpId,
-      matchUpStatus: COMPLETED,
-      disableAutoCalc: true,
-      drawId: tie.drawId,
-      winningSide: 1,
-    });
-    expect(result.error).toEqual(INVALID_SCORE);
-    expectUnchanged(tie, SINGLE_ELIMINATION);
   });
 });

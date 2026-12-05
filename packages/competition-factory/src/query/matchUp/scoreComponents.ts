@@ -1,6 +1,5 @@
 import { COMPETITIVE, DECISIVE, ROUTINE, WALKOVER } from '@Constants/statsConstants';
-
-const add = (a, b) => (a || 0) + (b || 0);
+import type { Score } from '@Types/tournamentTypes';
 
 export function getBand(spread: number | number[] | undefined, bandProfiles: { [key: string]: number }) {
   const spreadValue = Array.isArray(spread) ? spread[0] : spread;
@@ -12,7 +11,7 @@ export function getBand(spread: number | number[] | undefined, bandProfiles: { [
   );
 }
 
-export function getScoreComponents({ score }) {
+export function getScoreComponents({ score }: { score?: Score }) {
   const sets = score?.sets ?? [];
 
   const games = sets.reduce(
@@ -23,18 +22,13 @@ export function getScoreComponents({ score }) {
     },
     [0, 0],
   );
-  const stb = sets.reduce(
-    (p, c) => {
-      p[0] += c.side1TiebreakScore || 0;
-      p[1] += c.side2TiebreakScore || 0;
-      return p;
-    },
-    [0, 0],
-  );
-
-  // add an extra game to the winner of tiebreak
-  if (stb.reduce(add)) {
-    games[stb[0] > stb[1] ? 0 : 1] += 1;
+  // A set decided by a tiebreak alone (a match tiebreak such as [10-8]) has no games, so it counts as
+  // one game to the side that won it. A tiebreak inside a games set is already counted: 7-6 includes it.
+  for (const set of sets) {
+    const tiebreakOnly = !set.side1Score && !set.side2Score && (set.side1TiebreakScore || set.side2TiebreakScore);
+    if (!tiebreakOnly) continue;
+    const tiebreakWinner = set.winningSide ?? ((set.side1TiebreakScore || 0) > (set.side2TiebreakScore || 0) ? 1 : 2);
+    games[tiebreakWinner - 1] += 1;
   }
 
   return { sets, games, score };

@@ -1,7 +1,9 @@
+import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
+import { holdsReasons } from '../reasons';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
-import { findReservationWork } from '@Mutate/matchUps/matchUpStatus/reconcileConsolationReservations';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, onwardFrom, scoreless, sideOf } from './planShared';
 import { carriedContinuation } from './carriedContinuation';
@@ -45,8 +47,18 @@ export function carriedByeReplay(view: OutcomeView, working: WorkingView): Outco
       const entry = indexed(current, landing.matchUpId)!;
       landing.ensuredSides = carriedByeDualSides(working.drawDefinition, entry);
     }
-    const replay = carriedContinuation(carry.matchUpStatus, {
+    const first = landing.relays?.[0];
+    const receiver = indexed(current, first?.matchUpId);
+    const key =
+      first?.sideNumber && receiver
+        ? currentReceiptKey(carry.byeMatchUp, receiver, working.drawDefinition, first.sideNumber)
+        : undefined;
+    const replay = carriedContinuation(current, carry.matchUpStatus, {
       kind: 'carry',
+      directLoserSeat:
+        first?.sideNumber && key && key.startsWith('["')
+          ? { matchUpId: first.matchUpId, sideNumber: first.sideNumber, key }
+          : undefined,
       lineage: { sourceMatchUpId: carry.sourceMatchUpId, previousMatchUpStatus: carry.matchUpStatus },
       landing,
     });
@@ -86,7 +98,7 @@ function replayLanding(
       origin?.sourceMatchUpId !== carry.sourceMatchUpId ||
       carriedExitStatus(origin) !== carry.matchUpStatus ||
       !scoreless(entry) ||
-      entry.matchUpStatusCodes?.length ||
+      holdsReasons(entry) ||
       Object.values(entry.sideStatusCodes ?? {}).some(Boolean)
     )
       return undefined;
@@ -99,7 +111,7 @@ function replayLanding(
     entry.matchUpStatus !== TO_BE_PLAYED ||
     entry.winningSide ||
     !scoreless(entry) ||
-    entry.matchUpStatusCodes?.length ||
+    holdsReasons(entry) ||
     entry.loserMatchUpId ||
     Object.keys(entry.sideExitProvenance ?? {}).length ||
     Object.values(entry.sideStatusCodes ?? {}).some(Boolean) ||
@@ -112,5 +124,13 @@ function replayLanding(
   const opponent = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber && side.participantId);
   const onward = opponent?.drawPosition ? onwardFrom(view, entry, opponent.drawPosition) : undefined;
   if (opponent && entry.winnerMatchUpId && !onward) return undefined;
-  return { matchUpId: entry.matchUpId, sideNumber, relays, onward, passes: 1, carriesOn: false, opponentHeld: false };
+  return {
+    matchUpId: entry.matchUpId,
+    sideNumber,
+    relays,
+    onward,
+    passes: 1,
+    carriesOn: false,
+    opponentHeld: !!opponent,
+  };
 }

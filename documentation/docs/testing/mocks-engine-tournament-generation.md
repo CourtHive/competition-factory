@@ -55,7 +55,7 @@ interface GenerateTournamentRecordOptions {
   schedulingProfile?: array; // Scheduling directives
   autoSchedule?: boolean; // Auto-schedule using profile; results (below) are then applied after scheduling,
   // so completed matchUps carry the schedule they were played to. The schedulers never place a completed
-  // matchUp, and `scheduleCompletedMatchUps` is accepted and ignored
+  // matchUp, and `scheduleCompletedMatchUps` is refused as an unknown key (INVALID_VALUES)
   scenarioProfile?: object; // Anchor the schedule to a moment (see below)
 
   // Match Completion (each may also be set on a single drawProfile, which takes precedence)
@@ -124,12 +124,6 @@ const result = mocksEngine.generateTournamentRecord({
 });
 // result.error -> INVALID_VALUES
 ```
-
-:::note Up to 7.20.1
-Earlier versions wrote the top-level values over `tournamentAttributes` without saying so, and the
-top-level dates default to today: dates or a name given only in `tournamentAttributes` were silently
-replaced by this week and a random mock name.
-:::
 
 ### Custom Tournament ID
 
@@ -858,7 +852,7 @@ This allows you to specify different policies for different events or draws with
 Policies applied at the tournament level affect all events and draws:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
+import { fixtures } from 'competition-factory';
 
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
@@ -892,8 +886,9 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 Policies applied to a specific draw override event and tournament-level policies:
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_SEEDING_ITF, POLICY_SEEDING_DEFAULT } = fixtures.policies;
+import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
+const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   // Tournament-level default
@@ -904,7 +899,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawSize: 32,
       drawName: 'Professional Draw',
       // Draw-level override
-      policyDefinitions: POLICY_SEEDING_ITF, // This draw uses ITF seeding
+      policyDefinitions: TEMPLATE_SEEDING_ITF, // This draw uses ITF seeding
     },
     {
       drawSize: 16,
@@ -1019,7 +1014,8 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 By default, `processTieFormat` computes per-team gender counts from the maximum gendered collection requirements. When a tieFormat requires more gendered players than the MAX-per-collection heuristic produces (e.g. collections needing 3 men and 3 women total, but the MAX only detects 2 of each), use `teamGenders` as a floor override:
 
 ```js
-import { fixtures, mocksEngine } from 'tods-competition-factory';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { fixtures, mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
@@ -1028,7 +1024,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       eventType: 'TEAM',
       teamNames: ['Team Alpha', 'Team Beta'],
       teamGenders: { MALE: 3, FEMALE: 3 }, // Override: at least 3M + 3F per team
-      tieFormat: fixtures.tieFormats.INTENNSE_2026, // 2 MS, 2 WS, 1 MD, 1 WD, 1 XD, aggregate value
+      tieFormat: resolveTieFormat('INTENNSE_2026'), // 2 MS, 2 WS, 1 MD, 1 WD, 1 XD, aggregate value
     },
   ],
   completeAllMatchUps: true,

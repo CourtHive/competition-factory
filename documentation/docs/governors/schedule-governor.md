@@ -4,14 +4,14 @@ title: Schedule Governor
 
 :::warning Governor API transition at 8.0.0
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule), [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
 The **Schedule Governor** provides methods for assigning dates, times, venues, and courts to tournament matchUps. It supports manual assignment, automated scheduling, and hybrid approaches for tournaments ranging from simple club events to complex multi-day professional circuits.
 
 ```js
-import { scheduleGovernor } from 'tods-competition-factory';
+import { scheduleGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
@@ -402,7 +402,6 @@ engine.scheduleProfileRounds({
   // carries `placements` (see "Dry run" below)
   matchUpDailyLimits, // optional - { SINGLES, DOUBLES, TEAM, total }: this run's daily limits in place of the
   // records' (policy, tournament and participant overrides); never stored; {} enforces none
-  pro, // DEPRECATED - see below
   checkPotentialRequestConflicts, // optional boolean (default: true)
   allowInactiveEventDates, // optional boolean (default: false) - schedule rounds on days their event does not play, and warn
 
@@ -526,8 +525,8 @@ console.log('Would schedule:', result.scheduledMatchUpIds.length, 'matchUps');
 console.log('Request conflicts:', result.requestConflicts);
 ```
 
-**`pro: true` is removed** (deprecated since 7.15.0, removed 2026-10-28): the flag is accepted and ignored until the
-next major, and every call takes the profile scheduler. Court grid positions (`courtOrder`) are placed by
+**`pro` and `useGarman` are removed** (ignored from 2026-10-28, removed in 8.0.0): every call
+takes the profile scheduler. Court grid positions (`courtOrder`) are placed by
 [`scheduleProfileGrid`](#scheduleprofilegrid), which can run after `scheduleProfileRounds`.
 
 :::note
@@ -546,7 +545,6 @@ Profile-driven grid scheduling. Uses the scheduling profile to determine which r
 engine.scheduleProfileGrid({
   scheduleDates, // optional - specific dates to schedule
   clearScheduleDates, // optional - as for scheduleProfileRounds; clears dates and times too, not only grid positions
-  scheduleCompletedMatchUps, // deprecated, ignored: completed matchUps are never placed
   matchUpDailyLimits, // optional - { SINGLES, DOUBLES, total } per-participant daily limits;
   // omitted: the tournament's limits, enforced; {}: none enforced, over-limit placements warned
   minCourtGridRows, // optional number - rows per court (default: 10)
@@ -563,7 +561,7 @@ present only when something was skipped. `allowInactiveEventDates: true` places 
 
 When `courtIds` is provided, only courts in the set are considered as placement targets at each venue. Passing an empty array places nothing. Omitting the parameter places onto all courts at the profile's venues (the default).
 
-**Completed matchUps**: By default the pro scheduler excludes matchUps that already carry a terminal status (`COMPLETED`, `RETIRED`, `WALKOVER`, `DEFAULTED`, etc.) from the placement pool — these don't need a court slot and would otherwise occupy grid rows, pushing newly-placed matchUps down. `scheduleCompletedMatchUps` no longer changes this (completed matchUps are excluded from re-scheduling); it is ignored and will be removed at the next major. A venue in the profile with no courts keeps its rounds; their matchUps are not placed on other venues' courts and are reported in `notScheduledMatchUpIds`.
+**Completed matchUps**: By default the pro scheduler excludes matchUps that already carry a terminal status (`COMPLETED`, `RETIRED`, `WALKOVER`, `DEFAULTED`, etc.) from the placement pool — these don't need a court slot and would otherwise occupy grid rows, pushing newly-placed matchUps down. There is no override: completed matchUps are excluded from re-scheduling (`scheduleCompletedMatchUps` was removed in 8.0.0). A venue in the profile with no courts keeps its rounds; their matchUps are not placed on other venues' courts and are reported in `notScheduledMatchUpIds`.
 
 **Daily limits**: the grid applies the limits `scheduleProfileRounds` applies, so the two schedulers agree.
 
@@ -865,7 +863,7 @@ engine.clearMatchUpSchedule({
 **Clear Specific Attributes**:
 
 ```js
-import { timeItemConstants } from 'tods-competition-factory';
+import { timeItemConstants } from 'competition-factory';
 
 // clears the time and keeps the date
 engine.clearMatchUpSchedule({
@@ -925,7 +923,7 @@ engine.clearScheduledMatchUps({
 **Skip Completed MatchUps**:
 
 ```js
-import { matchUpStatusConstants } from 'tods-competition-factory';
+import { matchUpStatusConstants } from 'competition-factory';
 
 engine.clearScheduledMatchUps({
   scheduledDates: ['2024-06-15'],
@@ -1053,7 +1051,11 @@ const { virtualCourts, assignedBookings, unbookedMatchUpIds } = engine.generateV
 
 ### getMatchUpsToSchedule
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule). Package-export status is a separate decision.
+The matchUps of `orderedMatchUpIds`, in that order, that are still to be scheduled, from the in-context `matchUps` passed: complete matchUps, matchUps with a BYE side and matchUps already timed are left out. It reads only those params and changes none of them; `tools.matchUps.getMatchUpsToSchedule` is the same function. Full reference: [`getMatchUpsToSchedule`](/docs/implementation/scheduling/getMatchUpsToSchedule).
+
+```js
+const { matchUpsToSchedule } = engine.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
+```
 
 ### getPersonRequests
 
@@ -1089,7 +1091,7 @@ const { details } = engine.getScheduledRoundsDetails();
 
 ---
 
-Since 7.7.0 a round that cannot be detailed is listed in an additive `roundErrors` array and its position
+A round that cannot be detailed is listed in an additive `roundErrors` array and its position
 in the rounds holds `undefined`, so the other rounds still schedule.
 
 ### getSchedulingProfile
@@ -1201,7 +1203,7 @@ present only when something was skipped. `allowInactiveEventDates: true` places 
 `warnings` carry one `EVENT_DATE_INACTIVE` per such placement. A skipped matchUp is also listed in `notScheduled`.
 
 A completed matchUp is never placed: passed one, the write skips it and it is reported not scheduled.
-`scheduleCompletedMatchUps` is accepted and ignored until the next major.
+`scheduleCompletedMatchUps` was removed in 8.0.0.
 
 ---
 
@@ -1549,7 +1551,7 @@ const result = engine.applyScheduleScenario({
 
 ### validateScheduleScenario
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateScheduleScenario`](/docs/implementation/validation/validateScheduleScenario). Package-export status is a separate decision.
+**Removed in 8.0.0.** This governor route has no public replacement. See the [`validateScheduleScenario` reference](/docs/implementation/validation/validateScheduleScenario).
 
 ### getScenarioScheduleProjection
 
@@ -1932,6 +1934,10 @@ default, so entering a score can never hard-fail because the draw happened to be
 An explicit `preserveScheduling: false` propagates through the cascade: one operator decision
 covers every matchUp that BYE reaches.
 
+The **BYE** that `positionActions` offers at a seat where this refusal would fire carries
+`preserveScheduling: undefined` in its payload, a placeholder for the operator's answer: see
+[A BYE at a Scheduled Seat](../policies/positionActions.md#a-bye-at-a-scheduled-seat).
+
 ### A BYE that holds a court is shown, not hidden
 
 BYE matchUps are excluded from `competitionScheduleMatchUps` by default. Pass
@@ -1952,7 +1958,7 @@ occupancy specifically.
 
 An exit the cascade produces — a `WALKOVER` or `DEFAULTED` stamped onto a side by an upstream double
 exit, with nobody arriving to contest it — will never be played either, and its placement is
-preserved for the same reason. Since 7.5.0 it is shown the same way: `courtByeMatchUps: true`
+preserved for the same reason. It is shown the same way: `courtByeMatchUps: true`
 includes a court-holding produced exit beside the byes, and `proConflicts` annotates it
 `CONFLICT_EXIT_SCHEDULED` at `SCHEDULE_WARNING` — a code of its own, so a client can offer
 "release" against a walkover and "re-seat" against a BYE. A walkover a director recorded between
@@ -2024,9 +2030,21 @@ Behavior:
 - **Captured once.** The first scored mutation stamps the timestamp; later score
   corrections preserve the original value (it records when the result first
   entered the system, not the latest edit).
+- **A TEAM dual decided by its lines** carries the `scoredTime` of its last
+  scored line, and moves with it: a line scored after the dual is decided (a dead
+  rubber) moves the dual's time on, and a line's score removed moves it back to the
+  latest line remaining. A dual not yet decided keeps the time of its first score,
+  its earliest scored line's, also when it was stored without a time; a line that
+  leaves an unstamped dual's result unchanged gives it none. A result entered on
+  the dual itself (a double walkover or double default, or COMPLETED with no
+  winner) takes the time it is entered, and a dual decided by hand
+  (`disableAutoCalc`) keeps its own. A correction never replaces a dual's time:
+  a result entered on a dual that already holds one (COMPLETED with a winner,
+  whether its lines decided it or not, or a result entered on the dual) keeps
+  the time the dual holds.
 - **Cleared on removal.** If the score is removed (the matchUp is reset to
   `TO_BE_PLAYED`), `scoredTime` is deleted, so a subsequent re-score gets a fresh
-  stamp.
+  stamp. A `schedule` left with no attribute is removed, never stored as `{}`.
 - **Proxy for completion time.** It is a lightweight stand-in for "when did this
   match actually finish" when no explicit `END_TIME` time-item was recorded —
   useful for analytics on tournament-director behaviour (how promptly results are
@@ -2084,7 +2102,7 @@ Consequences worth knowing:
   and no new mutation are involved.
 - **Publishing inherits it.** Embargo and `scheduleVisibilityFilters` are applied to
   the hydrated schedule, downstream of this.
-- **The record still carries the value.** A TODS export will contain a
+- **The record still carries the value.** A tournament record export will contain a
   `timeModifiers` entry that no longer displays anywhere. That is the price of not
   destroying an operator's stated intent.
 
@@ -2093,8 +2111,7 @@ Consequences worth knowing:
 ## Readiness and rest queries
 
 Two read-only queries answer, for **one** matchUp, what conflict reporting answers for a whole day.
-Both were built in TMX behind a relocation seam and moved here in 7.x, so the payload shapes are
-unchanged from the client analyses they replace.
+Their payload shapes match the TMX client analyses they replace.
 
 ### getMatchUpReadiness
 
@@ -2116,11 +2133,18 @@ Returns `{ readiness }`, either `{ evaluated: false, reason }` — `unknownMatch
 matchUps involved, and a `notBefore` clock when the blocker can be projected. Findings are ordered
 strongest-first.
 
-Since 7.7.0 a `dependency` finding also carries `readyAt`: the court-free `notBefore` plus the winner's
+A `dependency` finding also carries `readyAt`: the court-free `notBefore` plus the winner's
 recovery, omitted when recovery is zero ("finishes ~15:30 → ready ~16:30"). An overlap is dated by when
 the neighbour actually went on (`startTime`, then `scheduledTime`), and a neighbour nobody played (a
 `WALKOVER` or `DOUBLE_WALKOVER`) projects no recovery window. The payload types are exported by name —
 `ReadinessResult`, `ReadinessFinding` — so a consumer can type against them.
+
+A TEAM dual follows the rule `getParticipantRest` follows: it puts no individual on court, its lines do.
+An `overlap` or `recovery` finding for a line player names the lines they play and never the dual those
+lines belong to. A squad member who plays no line, or whose dual has no lines assigned yet, gets no
+finding from the dual, and a dual asked about gets no `overlap` or `recovery` for any individual, its
+own lines included. A dual keeps its `dependency` findings on the duals that feed it, and a side whose
+members are unknown still stands for itself by its own participantId.
 
 ### getParticipantRest
 
@@ -2144,10 +2168,17 @@ above — or `{ evaluated: true, asOf, scheduledDate, rows }`, one row per indiv
 worst-first. Every row names the ladder rung its anchor came from, so an inferred figure never reads
 as a measured one.
 
-Since 7.7.0 the result adds one `pendingUpstream` row per undecided side, built from the feeder that
+The result adds one `pendingUpstream` row per undecided side, built from the feeder that
 decides it: `onCourt`, a projected `readyAt`, a `pending:<feederMatchUpId>` source and an all-zero
 load, so a UI can show who is still to come. Both sides undecided gives two rows. `nameFor` returns a
 doubles entrant's own name rather than the pair's. `RestResult` and `RestRow` are exported by name.
+
+A TEAM dual adds no load and no rest of its own. An individual's `load` counts only the lines
+(tieMatchUps) they played, and their rest runs only from those lines: the dual is never their previous
+match. A squad member who played no line gets neither from the dual, and a dual whose result was
+entered directly, with no line played, counts for no one. The one exception is a side whose members
+are unknown, which stands for itself by its own participantId: that team participant is a row, and a
+dual it played counts toward its load and rest as before.
 
 `getParticipantRest` answers one matchUp. To answer many, which a schedule does once per card, use
 `getParticipantsRest`; a single call is answered as a batch of one, so the two cannot disagree.

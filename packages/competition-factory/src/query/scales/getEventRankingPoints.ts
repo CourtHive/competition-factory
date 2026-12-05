@@ -1,11 +1,12 @@
+import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { getTournamentPoints } from '@Query/scales/getTournamentPoints';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { policyRegistry } from '@Global/policyRegistry';
 
 // constants and types
 import { EventTypeUnion, TierClassification, Tournament } from '@Types/tournamentTypes';
+import type { NamedPointAward, RankingPolicy } from '@Types/rankingTypes';
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
-import type { RankingPolicy } from '@Types/rankingTypes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { DOUBLES } from '@Constants/eventConstants';
@@ -45,7 +46,7 @@ type GetEventRankingPointsResult =
   | { error: ErrorType }
   | {
       success: boolean;
-      eventAwards: any[];
+      eventAwards: NamedPointAward[];
       eventName: string | undefined;
       eventType: EventTypeUnion | undefined;
       isDoubles: boolean;
@@ -74,8 +75,15 @@ export function getEventRankingPoints({
   const event = tournamentRecord.events?.find((e) => e.eventId === eventId);
   if (!event) return { error: MISSING_EVENT };
 
+  // the same precedence getTournamentPoints uses: passed, then attached (the event's, else the tournament's), then by name
+  const { policyDefinitions: attachedPolicies } = getPolicyDefinitions({
+    policyTypes: [POLICY_TYPE_RANKING_POINTS],
+    tournamentRecord,
+    event,
+  });
   const pointsPolicy =
     policyDefinitions?.[POLICY_TYPE_RANKING_POINTS] ??
+    attachedPolicies?.[POLICY_TYPE_RANKING_POINTS] ??
     (policyName ? policyRegistry.lookup({ policyType: POLICY_TYPE_RANKING_POINTS, name: policyName }) : undefined);
   if (!pointsPolicy) {
     return { error: MISSING_POLICY_DEFINITION };
@@ -85,11 +93,12 @@ export function getEventRankingPoints({
   // eventTier overrides tournamentTier.
   const resolvedLevel = level ?? resolveLevelFromTier(event.eventTier ?? tournamentRecord.tournamentTier, pointsPolicy);
 
-  const effectivePolicyDefinitions = policyDefinitions ?? { [POLICY_TYPE_RANKING_POINTS]: pointsPolicy };
+  // the resolved policy is passed on, so an event-level policy is not replaced by the tournament's
+  const effectivePolicyDefinitions = { ...policyDefinitions, [POLICY_TYPE_RANKING_POINTS]: pointsPolicy };
 
   const result = getTournamentPoints({
     participantFilters: { eventIds: [eventId] },
-    policyDefinitions: effectivePolicyDefinitions,
+    policyDefinitions: effectivePolicyDefinitions as PolicyDefinitions,
     level: resolvedLevel,
     tournamentRecord,
   });
@@ -119,7 +128,7 @@ export function getEventRankingPoints({
   // Collect awards relevant to this event's draws
   const eventDrawIds = new Set((event.drawDefinitions ?? []).map((d) => d.drawId));
 
-  const eventAwards: any[] = [];
+  const eventAwards: NamedPointAward[] = [];
 
   collectPersonAwards({ personPoints, personToParticipant, eventDrawIds, eventAwards });
   collectLookupAwards({ points: pairPoints, participantLookup, eventDrawIds, eventAwards });

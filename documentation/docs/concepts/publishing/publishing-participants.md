@@ -48,7 +48,7 @@ Publishing integrates with **privacy policies** to control which participant att
 ### Participant Privacy Policy
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 
 const privacyPolicy = {
   participant: {

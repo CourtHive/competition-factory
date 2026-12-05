@@ -251,14 +251,14 @@ interface CapacityStats {
 const curve = engine.getCapacityCurve('2026-06-15');
 
 // Compute statistics
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { calculateCapacityStats } = availability;
 const stats = calculateCapacityStats(curve);
 console.log(`Peak: ${stats.peakAvailable} courts at ${stats.peakTime}`);
 console.log(`Utilization: ${stats.utilizationPercent}%`);
 
 // Filter to a time window
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { filterCapacityCurve } = availability;
 const morning = filterCapacityCurve(curve, {
   start: '2026-06-15T08:00:00',
@@ -266,7 +266,7 @@ const morning = filterCapacityCurve(curve, {
 });
 
 // Compare before/after
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { compareCapacityCurves } = availability;
 const diffs = compareCapacityCurves(baselineCurve, modifiedCurve);
 ```
@@ -316,7 +316,7 @@ clampDragToCollisions(
 This is the primary function used during interactive block creation (paint mode). Given an anchor point (where the drag started) and a cursor position (where the drag currently is), it computes the largest valid time range that doesn't overlap any existing blocks:
 
 ```js
-import { availability } from 'tods-competition-factory';
+import { availability } from 'competition-factory';
 const { clampDragToCollisions } = availability;
 
 // User started dragging at 09:00, cursor is now at 11:00
@@ -350,7 +350,7 @@ snapToGranularity(minutes: number, granularity: number, mode?: 'floor' | 'ceil' 
 snapIsoToGranularity(iso: string, granularity: number, mode?: 'floor' | 'ceil' | 'round'): string
 
 // Iterate time ticks at granularity intervals
-function* iterateDayTicks(startHhmm: string, endHhmm: string, granularity: number): Generator<string>
+iterateDayTicks(startHhmm: string, endHhmm: string, granularity: number): Generator<string>
 // [...iterateDayTicks('08:00', '10:00', 30)] → ['08:00', '08:30', '09:00', '09:30', '10:00']
 ```
 
@@ -365,7 +365,7 @@ The bridge module provides bidirectional translation between AvailabilityEngine 
 railsToDateAvailability(
   timelines: VenueDayTimeline[],
   config?: BridgeConfig,
-): TodsDateAvailability[]
+): VenueDateAvailability[]
 
 // Write engine availability back into a tournament record
 applyTemporalAvailabilityToTournamentRecord(params: {
@@ -374,17 +374,6 @@ applyTemporalAvailabilityToTournamentRecord(params: {
   config?: BridgeConfig;
   engine?: AvailabilityEngine;
 }): any
-```
-
-### CODES → Engine
-
-```ts
-// Convert CODES venue availability to engine blocks
-todsAvailabilityToBlocks(params: {
-  venue: TodsVenue;
-  tournamentId: string;
-  blockType?: BlockType;
-}): Array<{ court: CourtRef; start: string; end: string; type: BlockType }>
 ```
 
 ### Scheduling Profile Bridge
@@ -416,13 +405,13 @@ interface BridgeConfig {
 
 ```ts
 // Validate date availability entries
-validateDateAvailability(entries: TodsDateAvailability[]): { valid: boolean; errors: string[] }
+validateDateAvailability(entries: VenueDateAvailability[]): { valid: boolean; errors: string[] }
 
 // Merge overlapping availability entries
-mergeOverlappingAvailability(entries: TodsDateAvailability[]): TodsDateAvailability[]
+mergeOverlappingAvailability(entries: VenueDateAvailability[]): VenueDateAvailability[]
 
 // Calculate total court-hours from availability entries
-calculateCourtHours(entries: TodsDateAvailability[]): number
+calculateCourtHours(entries: VenueDateAvailability[]): number
 ```
 
 ---

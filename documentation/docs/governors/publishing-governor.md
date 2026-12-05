@@ -2,6 +2,15 @@
 title: Publishing Governor
 ---
 
+:::warning Publishing predicates moved to tools in 8.0.0
+
+`isEmbargoed` and `getRoundVisibilityState` take positional arguments, so they left the publishing governor (and
+`queryGovernor`) in 8.0.0. Call `tools.publishing.isEmbargoed(detail, asOf)` and
+`tools.publishing.getRoundVisibilityState(structureDetail, matchUps, asOf)`; an engine call to either returns
+`ERR_METHOD_REMOVED`. See [publishingGovernor](/docs/migration-8.0.0#publishinggovernor).
+
+:::
+
 :::warning Governor API transition at 8.0.0
 
 Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
@@ -11,7 +20,7 @@ Some methods on this page are candidates for removal from production engine expo
 The **Publishing Governor** provides methods for controlling the public visibility of tournament information through publish state management. These methods work in conjunction with [Time Items](../concepts/timeItems.md) to track what's published and when.
 
 ```js
-import { publishingGovernor } from 'tods-competition-factory';
+import { publishingGovernor } from 'competition-factory';
 ```
 
 :::tip
@@ -373,15 +382,17 @@ console.log(drawDetail?.structureDetails); // per-structure details, if any
 
 ## getRoundVisibilityState
 
+On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor and the engines no longer carry it).
 Computes per-round visibility state (hidden / embargoed) for a draw structure. Used by clients to determine which rounds should be visually hidden (beyond `roundLimit`) or marked as embargoed when rendering a draw.
 
 ```js
 const { publishState } = engine.getPublishState({ event });
 const structureDetail = publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId];
 
-const roundVisibility = publishingGovernor.getRoundVisibilityState(
+const roundVisibility = tools.publishing.getRoundVisibilityState(
   structureDetail,
   matchUps, // array of matchUp objects — only roundNumber is read
+  asOf, // the instant to judge embargoes against: a Date or ISO string
 );
 
 // roundVisibility is Record<number, { hidden?: boolean; embargoed?: boolean }> | undefined
@@ -399,6 +410,7 @@ if (roundVisibility) {
 | ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `structureDetail` | `PublishingDetail`           | Structure-level publishing detail from `getPublishState()`. Contains optional `roundLimit` and `scheduledRounds`. |
 | `matchUps`        | `{ roundNumber?: number }[]` | Array of matchUp objects for the structure. Only `roundNumber` is read to determine the maximum round.            |
+| `asOf`            | `Date \| string`             | Required. The instant to judge a round's schedule embargo against, e.g. `tools.competitionNow()`.                 |
 
 **Returns:**
 
@@ -424,6 +436,12 @@ A round can be both `hidden` and `embargoed` simultaneously — for example, whe
 - Drive UI indicators for schedule embargo status per round
 
 **See**: [Publishing Events](../concepts/publishing/publishing-events.md) for `roundLimit` usage, [Embargo](../concepts/publishing/publishing-embargo.md) for embargo concepts.
+
+:::warning `asOf` is required (8.0.0)
+When `asOf` is missing or unreadable, every round with an embargo in `scheduledRounds` is marked `embargoed`, as
+though its embargo were still in force; rounds without one are unaffected, and `roundLimit` applies as usual. It never
+throws. In 7.x it fell back to the competition clock.
+:::
 
 ---
 
@@ -468,15 +486,17 @@ console.log(publishStatus.orderOfPlay?.published); // boolean
 
 ## isEmbargoed
 
-Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string in the future.
+On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor and the engines no longer carry it).
+Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string
+after `asOf`.
 
 ```js
-import { publishingGovernor } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { publishState } = engine.getPublishState({ event });
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 
-if (publishingGovernor.isEmbargoed(drawDetail)) {
+if (tools.publishing.isEmbargoed(drawDetail, asOf)) {
   console.log('Draw is under embargo until', drawDetail.embargo);
 }
 
@@ -484,28 +504,38 @@ if (publishingGovernor.isEmbargoed(drawDetail)) {
 const roundDetail =
   publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId]?.scheduledRounds?.[roundNumber];
 
-if (publishingGovernor.isEmbargoed(roundDetail)) {
+if (tools.publishing.isEmbargoed(roundDetail, asOf)) {
   console.log('Round schedule is embargoed');
 }
 ```
 
 **Parameters:**
 
-| Parameter | Type                            | Description                                                       |
-| --------- | ------------------------------- | ----------------------------------------------------------------- |
-| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object that may contain an `embargo` field. |
+| Parameter | Type                            | Description                                                                        |
+| --------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| `detail`  | `PublishingDetail \| undefined` | Any publishing detail object that may contain an `embargo` field.                  |
+| `asOf`    | `Date \| string`                | Required. The instant to judge the embargo against, e.g. `tools.competitionNow()`. |
 
-**Returns:** `boolean` — `true` when `detail.embargo` is a valid ISO date string in the future.
+**Returns:** `boolean` — `true` when `detail.embargo` is a valid ISO date string after `asOf`.
 
 :::note
-Returns `false` for `undefined`, missing `embargo` field, or expired/invalid embargo dates. Validates ISO format before comparing.
+With a readable `asOf`, returns `false` for `undefined`, missing `embargo` field, or expired/invalid embargo dates. Validates ISO format before comparing.
+:::
+
+:::warning `asOf` is required (8.0.0)
+When `asOf` is missing or unreadable (`undefined`, an invalid `Date`, a string that is not an ISO date) the check
+withholds where an embargo exists: a detail with an embargo returns `true`, as though the embargo were still in force,
+and a detail without one returns `false`. So `isVisiblyPublished` is `false` for an embargoed detail and `true` for a
+published one without an embargo. It never throws. In 7.x it fell back to the competition clock.
 :::
 
 ---
 
 ## isVisiblyPublished
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Package-export status is a separate decision.
+Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. `asOf` is required: when it is
+missing or unreadable the check withholds and returns `false` (nothing visible); it never throws. See
+[the migration reference](/docs/implementation/records/isVisiblyPublished).
 
 ## getVenueData
 
@@ -603,7 +633,7 @@ engine.publishEvent({
 #### Publish by Stage
 
 ```js
-import { drawDefinitionConstants } from 'tods-competition-factory';
+import { drawDefinitionConstants } from 'competition-factory';
 
 engine.publishEvent({
   eventId,
@@ -745,7 +775,7 @@ Embargoed content is automatically visible once the system clock passes the emba
 #### Publishing with Privacy Policies
 
 ```js
-import { policyConstants } from 'tods-competition-factory';
+import { policyConstants } from 'competition-factory';
 
 const privacyPolicy = {
   participant: {
@@ -814,7 +844,7 @@ engine.publishEventSeeding({
   eventId, // required
 
   // Scale selection
-  seedingScaleNames, // optional - array of scale names
+  seedingScaleNames, // optional - array of scale names, or a map of them, e.g. { MAIN: 'U18' }
   stageSeedingScaleNames, // optional - { MAIN: 'scale1', QUALIFYING: 'scale2' }
 
   // Draw selection
@@ -841,6 +871,11 @@ engine.publishEventSeeding({
   seedingScaleNames: ['U18', 'WTN'],
 });
 ```
+
+Each scale name is a SEEDING scale of the event's type. `getParticipants({ usePublishState: true, withSeeding: true })`
+then returns the seed values of those scales. The names are stored as a map (a list is keyed by the names
+themselves), so the names published by successive calls are all kept; `unPublishEventSeeding({ seedingScaleNames })`
+removes them by name.
 
 #### Different Scales per Stage
 
@@ -1051,15 +1086,13 @@ An `embargo` records the publish **now** and withholds the tournament from listi
 published state is intent, so it flips the moment you call this; the clock is applied where the reading
 happens, which means nothing has to run at midnight for the tournament to appear.
 
-Ask `getTournamentVisibleFrom` when a tournament may be listed, and `isTournamentVisible` whether it may be
-listed at an instant:
+Read publication intent from the loaded tournament and use `getTournamentVisibleFrom` for its listing time:
 
 ```js
 engine.publishTournamentInfo({ embargo: '2027-01-15T09:00:00Z' });
-
-engine.isTournamentPublished(tournamentRecord); // true — intent, immediately
+const { publishState } = engine.getPublishState();
+const published = publishState.tournament.status.published; // true immediately
 engine.getTournamentVisibleFrom({ tournamentRecord }); // '2027-01-15T09:00:00Z'
-engine.isTournamentVisible({ tournamentRecord }); // false, until the embargo lifts
 ```
 
 `getTournamentVisibleFrom` returns `null` for "now", and that is the answer for nearly every tournament.
@@ -1256,7 +1289,7 @@ engine.unPublishTournamentInfo({
 ### Subscription-Based Publishing
 
 ```js
-import { topicConstants } from 'tods-competition-factory';
+import { topicConstants } from 'competition-factory';
 
 const subscriptions = {
   [topicConstants.PUBLISH_EVENT]: async (payload) => {

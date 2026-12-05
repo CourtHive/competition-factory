@@ -3,7 +3,7 @@ title: Officiating Engine
 ---
 
 ```js
-import { officiatingEngine } from 'tods-competition-factory';
+import { officiatingEngine } from 'competition-factory';
 ```
 
 The **officiatingEngine** is a standalone state engine that manages the lifecycle of official records — certifications, evaluations, assignments, and suspensions for tournament officials (chair umpires, referees, line umpires, etc.). It operates on `OfficialRecord` documents independently from tournament records.
@@ -380,14 +380,14 @@ on `tournamentEngine`.
 
 #### addEvaluationPolicy
 
-Attaches a structured evaluation template to the official record. Two built-in policies are provided as fixtures: `POLICY_OFFICIATING_EVALUATION_CHAIR_UMPIRE` and `POLICY_OFFICIATING_EVALUATION_REFEREE`.
+Attaches a structured evaluation template to the official record. Two evaluation policies are published by the catalogue package (`@courthive/competition-catalogue`): `TEMPLATE_OFFICIATING_EVALUATION_CHAIR_UMPIRE` and `TEMPLATE_OFFICIATING_EVALUATION_REFEREE`.
 
 ```js
-import { fixtures } from 'tods-competition-factory';
-const { POLICY_OFFICIATING_EVALUATION_CHAIR_UMPIRE } = fixtures.policies;
+import { TEMPLATE_OFFICIATING_EVALUATION_CHAIR_UMPIRE } from '@courthive/competition-catalogue';
+import { fixtures } from 'competition-factory';
 
 officiatingEngine.addEvaluationPolicy({
-  evaluationPolicy: POLICY_OFFICIATING_EVALUATION_CHAIR_UMPIRE,
+  evaluationPolicy: TEMPLATE_OFFICIATING_EVALUATION_CHAIR_UMPIRE,
 });
 ```
 
@@ -573,7 +573,7 @@ const result = officiatingEngine.executionQueue(
 All officiating constants are available via the aggregate export:
 
 ```js
-import { officiatingConstants } from 'tods-competition-factory';
+import { officiatingConstants } from 'competition-factory';
 
 const {
   // Certification status
@@ -636,7 +636,7 @@ import type {
   ScoringMethod,
   OfficiatingDirective,
   OfficiatingDirectives,
-} from 'tods-competition-factory';
+} from 'competition-factory';
 ```
 
 ### Key Type Enums

@@ -1,3 +1,5 @@
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
+import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
@@ -20,6 +22,7 @@ import { attributeFilter } from '@Tools/attributeFilter';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isConvertableInteger } from '@Tools/math';
 import { extractDate } from '@Tools/dateTime';
+import { competitionNow } from '@Tools/clock';
 import { unique } from '@Tools/arrays';
 import { getSide } from './getSide';
 
@@ -33,6 +36,8 @@ import { DISPLAY } from '@Constants/extensionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+
+type DisplayValue = { teamPresentation?: unknown } | undefined;
 import { TEAM } from '@Constants/eventConstants';
 import { isMixed } from '@Validators/isMixed';
 import {
@@ -102,7 +107,7 @@ function applyEmbargoFilter({ publishStatus, drawDefinition, structure, matchUp,
   if (!isConvertableInteger(rn)) return schedule;
 
   const roundDetail = structDetail.scheduledRounds?.[rn!];
-  if (roundDetail && isEmbargoed(roundDetail)) {
+  if (roundDetail && isEmbargoed(roundDetail, competitionNow())) {
     // Embargo hides the time/court but the match still appears on its date (its
     // existence-on-date is already implied by the date-grouped order of play).
     // Preserve ONLY the date so date filtering / grouping still works — in NATIVE
@@ -293,7 +298,15 @@ export function addMatchUpContext({
   });
 
   const competitiveProfile =
-    contextProfile?.withCompetitiveness && getMatchUpCompetitiveProfile({ ...contextContent, matchUp });
+    contextProfile?.withCompetitiveness &&
+    getMatchUpCompetitiveProfile({
+      policyDefinitions: contextContent?.policies,
+      tournamentRecord,
+      drawDefinition,
+      structure,
+      matchUp,
+      event,
+    });
 
   // necessry for SINGLES/DOUBLES matchUps that are part of TEAM tournaments
   const finishingPositionRange = matchUp.finishingPositionRange ?? additionalContext.finishingPositionRange;
@@ -391,6 +404,8 @@ export function addMatchUpContext({
     Object.assign(matchUpWithContext, makeDeepCopy({ sides }, true, true));
   }
 
+  if (matchUpWithContext.sideExitProvenance) projectExitReceiptSides(matchUpWithContext, structure, drawDefinition);
+
   if (tournamentParticipants && matchUpWithContext.sides) {
     hydrateSides({
       tournamentParticipants,
@@ -480,7 +495,7 @@ export function addMatchUpContext({
   // order), so the exclusion is a redaction of the final result. See contextExclusion.ts.
 
   const presentation = normalizeTeamPresentation(
-    tournamentRecord?.extensions?.find((entry) => entry.name === DISPLAY)?.value?.teamPresentation,
+    (tournamentRecord?.extensions?.find((entry) => entry.name === DISPLAY)?.value as DisplayValue)?.teamPresentation,
   );
   if (presentation) {
     const ids = new Set<string>(
@@ -502,7 +517,8 @@ export function addMatchUpContext({
 export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
   const parsedFormat = parse(matchUpFormat);
   const { bestOf, finalSetFormat, setFormat } = parsedFormat ?? {};
-  if (!finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed) return;
+  if (!parsedFormat?.numberedSetFormats && !finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed)
+    return;
 
   matchUpWithContext.score.sets = matchUpWithContext.score.sets
     .sort((a, b) => a.setNumber - b.setNumber)
@@ -511,7 +527,7 @@ export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
       // as set 3 by position and annotated it with the ordinary format
       const setNumber = set.setNumber ?? i + 1;
       const isDecidingSet = finalSetGoverns(parsedFormat, setNumber, setNumber === bestOf);
-      const currentSetFormat = isDecidingSet && finalSetFormat ? finalSetFormat : setFormat;
+      const currentSetFormat = governingSetFormat(parsedFormat, setNumber, isDecidingSet);
       const isTiebreakOnly = currentSetFormat?.tiebreakSet && !currentSetFormat?.timed;
       const isTimed = currentSetFormat?.timed;
 

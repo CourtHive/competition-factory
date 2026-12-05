@@ -1,28 +1,32 @@
 {
-  "name": "tods-competition-factory",
-  "packageManager": "pnpm@12.21.0",
+  "name": "competition-factory",
+  "packageManager": "pnpm@12.23.0",
   "author": "Charles Allen <charles@CourtHive.com> (CourtHive.com)",
-  "description": "Competition engine for creating and running tournaments. Continues as competition-factory from 8.0.0.",
+  "description": "Competition engine for creating and running tournaments across sports: draws, entries and seeding, scheduling, scoring, publishing, rankings and ratings",
   "keywords": [
-    "bracket",
     "tournament",
-    "advanced scheduling",
-    "tournament algorithm",
-    "tournament simulation",
-    "tournament draw generator",
-    "tournament manager",
-    "game set match",
-    "json to csv conversion",
-    "round robin",
-    "tournaments",
     "competition",
-    "tennis score",
-    "mock data",
-    "matches",
+    "tournament management",
+    "competition management",
+    "draw generator",
+    "bracket",
+    "round robin",
+    "swiss",
+    "ladder",
+    "scheduling",
+    "scoring",
     "seeding",
-    "tennis"
+    "rankings",
+    "ratings",
+    "team competition",
+    "tennis",
+    "padel",
+    "pickleball",
+    "squash",
+    "badminton",
+    "mock data"
   ],
-  "version": "7.51.0",
+  "version": "7.50.0",
   "license": "MIT",
   "private": false,
   "homepage": "https://courthive.github.io/competition-factory/",
@@ -159,6 +163,26 @@
         "default": "./dist/tools/seasons.js"
       }
     },
+    "./tools/standings": {
+      "import": {
+        "types": "./dist/tools/standings.d.mts",
+        "default": "./dist/esm/assemblies/tools/standings.mjs"
+      },
+      "require": {
+        "types": "./dist/tools/standings.d.cts",
+        "default": "./dist/tools/standings.js"
+      }
+    },
+    "./finishing-rounds": {
+      "import": {
+        "types": "./dist/finishing-rounds.d.mts",
+        "default": "./dist/esm/query/structure/addFinishingRounds.mjs"
+      },
+      "require": {
+        "types": "./dist/finishing-rounds.d.cts",
+        "default": "./dist/finishing-rounds/index.js"
+      }
+    },
     "./score-entry-state": {
       "import": {
         "types": "./dist/score-entry-state.d.mts",
@@ -179,7 +203,8 @@
         "types": "./dist/constants.d.cts",
         "default": "./dist/constants/index.js"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "types": "dist/tods-competition-factory.d.ts",
   "sideEffects": false,
@@ -194,6 +219,9 @@
       "transform": [
         "./dist/transform.d.ts"
       ],
+      "finishing-rounds": [
+        "./dist/finishing-rounds.d.ts"
+      ],
       "governors": [
         "./dist/governors.d.ts"
       ],
@@ -203,7 +231,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "np": {
     "contents": "."
@@ -217,16 +246,6 @@
   "scripts": {
     "commits": "git log $(git describe --tags --abbrev=0)..HEAD --oneline --no-merges --pretty=format:'%s: %h' | sed '/factory/d'",
     "deptree": "dep-tree entropy src/index.ts",
-    "release": "npm run release:patch",
-    "release:alpha": "npm run commits && npm version $(semver $npm_package_version -i premajor --preid alpha) && git push && git push --tags",
-    "minor:alpha": "npm run commits && npm version $(semver $npm_package_version -i preminor --preid alpha) && git push && git push --tags",
-    "patch:alpha": "npm run commits && npm version $(semver $npm_package_version -i prerelease --preid alpha) && git push && git push --tags",
-    "release:beta": "npm run commits && npm version $(semver $npm_package_version -i prerelease --preid beta) && git push && git push --tags",
-    "minor:beta": "npm run commits && npm version $(semver $npm_package_version -i preminor --preid beta) && git push && git push --tags",
-    "patch:beta": "npm run commits && npm version $(semver $npm_package_version -i prerelease --preid beta) && git push && git push --tags",
-    "release:major": "npm run commits && npm version $(semver $npm_package_version -i major) && git push && git push --tags",
-    "release:minor": "npm run commits && npm version $(semver $npm_package_version -i minor) && git push && git push --tags",
-    "release:patch": "npm run commits && npm version $(semver $npm_package_version -i patch) && git push && git push --tags",
     "start": "rollup --config -w",
     "gen:engine-methods": "node scripts/generateEngineMethods.mjs",
     "gen:method-kinds": "node scripts/generateMethodSignatures.mjs",
@@ -242,6 +261,7 @@
     "check:defaults-hash": "node scripts/generateDefaultsHash.mjs --check",
     "prebuild": "node scripts/generateEnumConstants.mjs && node scripts/generateDefaultsHash.mjs && node scripts/generateEnumExports.mjs && node scripts/generateEngineMethods.mjs && node scripts/generateMethodSignatures.mjs",
     "build": "rimraf dist && rollup --config && node postbuild.mjs",
+    "prepack": "node scripts/copySkills.mjs",
     "build:notice-diagnostics": "node scripts/noticeDiagnostics/build.mjs",
     "verify:notice-diagnostics": "pnpm build:notice-diagnostics && node scripts/noticeDiagnostics/verify.mjs && NOTICE_PAYLOAD_WRITE_CHECK=1 vitest run src/tests/global/state/readonlyNoticePayloads.test.ts src/tests/global/state/noticePayloadAuditSwitch.test.ts src/tests/global/state/noticePayloadPreview.test.ts src/tests/global/state/noticePayloadRecordedGroup.test.ts",
     "test": "VITE_CJS_IGNORE_WARNING=true vitest",
@@ -279,7 +299,7 @@
     "shakeable": "node scripts/verify/shakeable.mjs",
     "check-types": "node_modules/typescript7/bin/tsc --noEmit -p tsconfig.tests.json",
     "check-types:ts6": "node_modules/typescript/bin/tsc --noEmit -p tsconfig.tests.json",
-    "verify": "pnpm verify:generated && pnpm verify:lockfile && pnpm verify:types && pnpm verify:lint && pnpm verify:format && pnpm verify:layers && pnpm verify:exit-tenant && pnpm verify:outcome-spec && pnpm verify:corpus-manifest && pnpm verify:migration-coverage && pnpm verify:attr-audit && pnpm verify:coverage && pnpm verify:coverage-headroom && pnpm verify:route-differential && pnpm verify:double-exit-sweep && pnpm verify:deep-corrections && pnpm verify:hydrations && pnpm verify:team-arms && pnpm verify:server && pnpm verify:audit && pnpm verify:build && pnpm verify:publint && pnpm verify:runtime && pnpm verify:shakeable && pnpm verify:bundle-size && pnpm verify:consumer-bundle && pnpm verify:score-entry-state && pnpm verify:constants && pnpm verify:surface && pnpm verify:deprecations && pnpm verify:docs-examples && pnpm verify:docs-mock-examples && pnpm verify:docs-provenance && pnpm verify:source-provenance && pnpm verify:docs-imports && pnpm verify:docs-methods && pnpm verify:pack",
+    "verify": "pnpm verify:generated && pnpm verify:lockfile && pnpm verify:types && pnpm verify:catalogue && pnpm verify:lint && pnpm verify:format && pnpm verify:layers && pnpm verify:exit-tenant && pnpm verify:outcome-spec && pnpm verify:corpus-manifest && pnpm verify:migration-coverage && pnpm verify:attr-audit && pnpm verify:coverage && pnpm verify:coverage-headroom && pnpm verify:route-differential && pnpm verify:double-exit-sweep && pnpm verify:deep-corrections && pnpm verify:hydrations && pnpm verify:team-arms && pnpm verify:server && pnpm verify:audit && pnpm verify:build && pnpm verify:publint && pnpm verify:runtime && pnpm verify:shakeable && pnpm verify:bundle-size && pnpm verify:consumer-bundle && pnpm verify:score-entry-state && pnpm verify:constants && pnpm verify:surface && pnpm verify:deprecations && pnpm verify:docs-examples && pnpm verify:docs-mock-examples && pnpm verify:docs-fences && pnpm verify:skills && pnpm verify:docs-provenance && pnpm verify:source-provenance && pnpm verify:docs-imports && pnpm verify:docs-methods && pnpm verify:pack",
     "verify:all": "pnpm verify && pnpm verify:ecosystem",
     "check:governors": "node scripts/verify/governorRegistry.mjs",
     "check:request-shapes": "node scripts/verify/requestShapes.mjs",
@@ -289,12 +309,13 @@
     "verify:engine-governors": "node scripts/generateEngineGovernors.mjs --check",
     "gen:migration-governors": "node scripts/generateMigrationByGovernor.mjs",
     "check:migration-governors": "node scripts/generateMigrationByGovernor.mjs --check",
-    "verify:generated": "pnpm check:enum-constants && pnpm check:defaults-hash && pnpm check:enum-exports && pnpm check:governors && pnpm check:engine-methods && pnpm check:method-signatures && pnpm check:request-shapes:self-test && pnpm check:request-shapes && pnpm verify:any-count --self-test && pnpm verify:any-count && pnpm verify:constant-names && pnpm verify:docs-model && pnpm verify:engine-api-transition && pnpm check:migration-governors",
+    "verify:generated": "pnpm check:enum-constants && pnpm check:defaults-hash && pnpm check:enum-exports && pnpm check:governors && pnpm check:engine-methods && pnpm check:method-signatures && pnpm check:request-shapes:self-test && pnpm check:request-shapes && pnpm verify:any-count --self-test && pnpm verify:any-count && pnpm verify:constant-names && pnpm verify:docs-model && pnpm verify:engine-api-transition && pnpm check:migration-governors && pnpm verify:engine-governors",
     "verify:lockfile": "node scripts/verify/lockfile.mjs",
+    "verify:catalogue": "pnpm --dir ../competition-catalogue verify",
     "verify:leaf-closure": "node scripts/verify/leafClosure.mjs",
-    "verify:types": "pnpm verify:leaf-closure && node_modules/typescript7/bin/tsc --noEmit -p tsconfig.tests.json && node scripts/verify/tscRatchet.mjs --self-test && pnpm verify:implicit-any && pnpm verify:hard-union && pnpm verify:shadowed-types",
+    "verify:types": "pnpm verify:leaf-closure && node_modules/typescript7/bin/tsc --noEmit -p tsconfig.tests.json && node scripts/verify/tscRatchet.mjs --self-test && pnpm verify:implicit-any && pnpm verify:shadowed-types && pnpm verify:public-types",
     "verify:implicit-any": "node scripts/verify/tscRatchet.mjs implicit-any",
-    "verify:hard-union": "node scripts/verify/tscRatchet.mjs hard-union",
+    "verify:public-types": "node scripts/verify/publicTypes.mjs --self-test",
     "verify:shadowed-types": "node scripts/verify/shadowedDomainTypes.mjs --self-test && node scripts/verify/shadowedDomainTypes.mjs",
     "verify:lint": "eslint src --cache --max-warnings 0",
     "verify:format": "pnpm -w format:check",
@@ -306,10 +327,10 @@
     "verify:migration-coverage": "node scripts/verify/migration-coverage.mjs",
     "verify:coverage": "vitest run --coverage",
     "verify:coverage-headroom": "node scripts/verify/coverage-headroom.mjs",
-    "verify:route-differential": "ROUTE_DIFF=1 OUTCOME_PIPELINE=v2 TZ=UTC vitest run src/tests/mutations/exitPropagation/routeDifferential.test.ts",
+    "verify:route-differential": "ROUTE_DIFF=1 TZ=UTC vitest run src/tests/mutations/exitPropagation/routeDifferential.test.ts",
     "verify:double-exit-sweep": "DOUBLE_EXIT_SWEEP=1 TZ=UTC vitest run src/tests/mutations/exitPropagation/doubleExitSweep.test.ts",
-    "verify:deep-corrections": "DEEP_CORRECTIONS=1 OUTCOME_PIPELINE=v2 TZ=UTC vitest run src/tests/mutations/exitPropagation/correctionDivergenceDeep.test.ts",
-    "verify:hydrations": "PIPELINE_HYDRATIONS=1 OUTCOME_PIPELINE=v1 TZ=UTC vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts && PIPELINE_HYDRATIONS=1 OUTCOME_PIPELINE=v2 TZ=UTC vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts && PIPELINE_HYDRATIONS=1 OUTCOME_PIPELINE=differential TZ=UTC vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts",
+    "verify:deep-corrections": "DEEP_CORRECTIONS=1 TZ=UTC vitest run src/tests/mutations/exitPropagation/correctionDivergenceDeep.test.ts",
+    "verify:hydrations": "PIPELINE_HYDRATIONS=1 TZ=UTC vitest run src/tests/mutations/exitPropagation/pipelineCost.test.ts",
     "verify:team-arms": "TEAM_ARMS=1 TZ=UTC vitest run src/tests/mutations/exitPropagation/teamMatrixExtensionDual.test.ts src/tests/mutations/exitPropagation/teamMatrixExtensionLine.test.ts src/tests/mutations/exitPropagation/teamMatrixCollegeDefault.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.test.ts src/tests/mutations/exitPropagation/teamMatrixUnevenDuals.test.ts src/tests/mutations/exitPropagation/teamMatrixExtensionLine.part0.test.ts src/tests/mutations/exitPropagation/teamMatrixExtensionLine.part1.test.ts src/tests/mutations/exitPropagation/teamMatrixExtensionLine.part2.test.ts src/tests/mutations/exitPropagation/teamMatrixExtensionLine.part3.test.ts src/tests/mutations/exitPropagation/teamMatrixCollegeDefault.part0.test.ts src/tests/mutations/exitPropagation/teamMatrixCollegeDefault.part1.test.ts src/tests/mutations/exitPropagation/teamMatrixCollegeDefault.part2.test.ts src/tests/mutations/exitPropagation/teamMatrixCollegeDefault.part3.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part0.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part1.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part2.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part3.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part4.test.ts src/tests/mutations/exitPropagation/teamMatrixLaverCup.part5.test.ts",
     "verify:server": "vitest run --config vitest.server.config.mts",
     "verify:shakeable": "node scripts/verify/shakeable.mjs",
@@ -325,13 +346,16 @@
     "verify:docs-imports": "node scripts/verify/docImports.mjs --ci",
     "verify:docs-examples": "node scripts/verify/docExamples.mjs",
     "verify:docs-mock-examples": "node scripts/verify/docMockExamples.mjs",
+    "verify:docs-fences": "node scripts/verify/docFences.mjs --self-test",
+    "verify:skills": "node scripts/verify/skills.mjs --self-test",
     "verify:docs-model": "node scripts/generateModelDocs.mjs --check",
     "verify:engine-api-transition": "node scripts/verify/engineApiTransition.mjs --self-test --argument-pilot",
     "verify:docs-methods": "node scripts/verify/docMethods.mjs",
     "verify:bundle-size": "node scripts/verify/bundle-size.mjs",
     "verify:consumer-bundle": "node scripts/verify/consumerBundle.mjs",
     "verify:score-entry-state": "node scripts/verify/scoreEntryState.mjs --self-test && node scripts/verify/scoreEntryState.mjs",
-    "verify:runtime": "node scripts/verify/runtime.mjs",
+    "migrate:side-exit-receipts": "node scripts/migrations/migrateSideExitReceipts.mjs",
+    "verify:runtime": "node scripts/verify/runtime.mjs && node --test scripts/migrations/sideExitReceipts.test.mjs",
     "verify:release": "pnpm verify:generated && pnpm verify:lockfile && pnpm verify:build && pnpm verify:publint && pnpm verify:runtime && pnpm verify:shakeable && pnpm verify:bundle-size && pnpm verify:consumer-bundle && pnpm verify:score-entry-state && pnpm verify:constants && pnpm verify:surface && pnpm verify:deprecations && pnpm verify:pack",
     "verify:verified-release": "node scripts/verify/verified-release.mjs",
     "verify:ecosystem": "node scripts/verify/ecosystem.mjs",
@@ -339,19 +363,20 @@
     "verify:constants": "node scripts/verify/constants.mjs --self-test && node scripts/verify/constants.mjs"
   },
   "devDependencies": {
-    "@babel/core": "8.1.2",
+    "@babel/core": "8.1.3",
+    "@courthive/competition-catalogue": "workspace:*",
     "@dep-tree/cli": "0.23.4",
     "@eslint/js": "10.0.1",
     "@nestjs/class-transformer": "0.4.0",
     "@nestjs/class-validator": "0.13.4",
-    "@nestjs/common": "12.5.1",
+    "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
-    "@nestjs/core": "12.5.1",
+    "@nestjs/core": "12.6.3",
     "@nestjs/jwt": "12.0.5",
-    "@nestjs/platform-express": "12.5.1",
-    "@nestjs/schematics": "12.0.13",
-    "@nestjs/swagger": "12.1.2",
-    "@nestjs/testing": "12.5.1",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/schematics": "12.0.17",
+    "@nestjs/swagger": "12.1.3",
+    "@nestjs/testing": "12.6.3",
     "@rollup/plugin-babel": "7.1.0",
     "@rollup/plugin-commonjs": "29.0.3",
     "@rollup/plugin-json": "6.1.0",
@@ -359,12 +384,12 @@
     "@rollup/plugin-terser": "1.0.2",
     "@rollup/plugin-typescript": "12.3.1",
     "@swc/core": "^1.16.1",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/supertest": "7.2.1",
-    "@typescript-eslint/eslint-plugin": "8.73.0",
-    "@typescript-eslint/parser": "8.73.0",
-    "@vitest/coverage-v8": "5.1.1",
-    "@vitest/ui": "5.1.1",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "agadoo": "^3.0.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
@@ -373,16 +398,15 @@
     "chalk": "6.0.1",
     "esbuild": "0.28.2",
     "eslint": "10.15.0",
-    "eslint-plugin-sonarjs": "4.2.2",
+    "eslint-plugin-sonarjs": "4.2.3",
     "fs-extra": "11.4.1",
     "globals": "17.14.0",
     "istanbul-badges-readme": "^1.9.0",
-    "mongoose": "9.12.2",
     "pinst": "3.0.0",
     "prettier": "3.10.1",
     "reflect-metadata": "0.2.2",
     "rimraf": "6.1.4",
-    "rollup": "4.68.7",
+    "rollup": "4.68.8",
     "rollup-plugin-dts": "6.5.1",
     "rxjs": "7.8.2",
     "semver": "7.8.6",
@@ -392,8 +416,8 @@
     "typescript7": "npm:typescript@7.0.2",
     "unplugin-swc": "^2.0.0",
     "variable-diff": "2.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   },
   "browserslist": [
     "defaults and supports es6-module",

@@ -6,6 +6,14 @@ slug: /
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import DrawType from './components/DrawType';
 
+:::info[7.51.0 is the final release of `tods-competition-factory`]
+
+The factory continues as [`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0.
+Every published 7.x version stays installable. For applications upgrading from 7.51.0,
+[Migration to 8.0.0](./migration-8.0.0.md) lists the changes to make before switching packages.
+
+:::
+
 The **Competition Factory** represents a fundamental shift in how tournament management systems are architected. By separating tournament operations from infrastructure concerns, it enables unprecedented flexibility in deployment architectures while ensuring data integrity and long-term accessibility.
 
 ### Configurable Tournament Operations
@@ -25,9 +33,9 @@ Rather than hardcoding tournament structures or embedding business rules in data
 
 ### Cross-Sport Applicability
 
-While the **Competition Factory** was originally inspired by the **[Tennis Open Data Standards (TODS)](https://itftennis.atlassian.net/wiki/spaces/TODS/overview)**, the data structures and configurable operations apply to tournaments across many sports. The factory has already been successfully deployed across **five racquet sports**, demonstrating the universality of its approach. This cross-sport reality is now reflected in **[CODES](/docs/data-standards#codes)** (Competition Open Data Exchange Standards), the factory's expanded data model.
+The data structures and configurable operations of the **Competition Factory** apply to tournaments across many sports. The factory has already been successfully deployed across **five racquet sports**, demonstrating the universality of its approach. Its data model is **[CODES](/docs/data-standards#codes)** (Competition Open Data Exchange Standards); [Data Standards](./data-standards.md) describes where the model came from.
 
-`discipline` is an **open vocabulary** — any string is accepted — with a curated known set covering tennis, beach tennis, wheelchair tennis, padel, pickleball, squash and badminton, plus first-class non-racquet entries for volleyball and beach volleyball. Cross-sport support is concrete rather than aspirational: the [matchUpFormat grammar](./codes/matchup-format.mdx) parses and round-trips each sport's scoring, and **14 rating systems** ship as fixtures spanning tennis, squash, table tennis, badminton and pickleball, each declaring which end of its scale is the top so a lower-is-better system is never silently inverted.
+`discipline` is an **open vocabulary** — any string is accepted — with a curated known set covering tennis, beach tennis, wheelchair tennis, padel, pickleball, squash and badminton, plus first-class non-racquet entries for volleyball and beach volleyball. Cross-sport support is concrete rather than aspirational: the [matchUpFormat grammar](./codes/matchup-format.mdx) parses and round-trips each sport's scoring, and **16 rating systems** ship as fixtures spanning tennis, pickleball, squash, table tennis, racquetball, badminton, volleyball and rugby, each declaring which end of its scale is the top so a lower-is-better system is never silently inverted.
 
 ### Engines and Governors
 
@@ -85,7 +93,7 @@ Every rank change is mirrored to a dated [scale item](./concepts/scaleItems.md) 
 
 Team events are modelled as **[tieFormats](./concepts/tieFormat.mdx)** — a declarative description of the collections (singles, doubles, or any custom grouping) that make up a dual match, their `matchUpFormat`s, and how collection results aggregate into a tie score. Collections can be added, modified, reordered, removed and grouped at tournament, event, draw, structure or individual matchUp scope, with orphaned formats cleaned up automatically.
 
-**[LineUps](./concepts/lineUp.mdx)** assign individual participants to collection positions with validation, and team scores are computed from collection value, match value, set value, or group aggregation. Nineteen tieFormats ship as fixtures — collegiate formats, national federation team championships, and multi-team exhibition formats among them. See the [tieFormat governor](./governors/tie-format-governor.md).
+**[LineUps](./concepts/lineUp.mdx)** assign individual participants to collection positions with validation, and team scores are computed from collection value, match value, set value, or group aggregation. Named tie formats (collegiate formats, team championships and multi-team exhibition formats among them) are templates in the companion [`@courthive/competition-catalogue`](https://www.npmjs.com/package/@courthive/competition-catalogue) package; the factory takes the `tieFormat` object. See the [tieFormat governor](./governors/tie-format-governor.md).
 
 ### Participants, Entries and Seeding
 
@@ -141,20 +149,24 @@ The **[Sanctioning Engine](./engines/sanctioning-engine.md)** provides a state m
 
 ### Policies
 
-Behavior is configured by **[JSON policy definitions](./concepts/policies.md)** attached at tournament, event, draw or structure scope. The factory ships a catalog of defaults covering [seeding](./policies/seedingPolicy.md), [avoidance](./policies/avoidance.md), [draws](./policies/draws.md), [progression](./policies/progressionPolicy.md), [scheduling](./policies/scheduling.md), [scoring](./policies/scoringPolicy.md), [round naming](./policies/roundNaming.mdx), [round robin tallies](./policies/roundRobinTallyPolicy.md), [matchUp](./policies/matchUpActions.md) and [position actions](./policies/positionActions.md), [ranking points](./policies/rankingPolicy.md), [sanctioning](./policies/sanctioningPolicy.md), [participant privacy](./policies/participantPolicy.md), [printing](./policies/printPolicy.md) and [competitive bands](./policies/competitiveBands.md) — including named variants for governing bodies and specific competition formats. Any policy can be replaced wholesale with your own JSON.
+Behavior is configured by **[JSON policy definitions](./concepts/policies.md)** attached at tournament, event, draw or structure scope. The factory ships its engine defaults, covering [seeding](./policies/seedingPolicy.md), [avoidance](./policies/avoidance.md), [draws](./policies/draws.md), [progression](./policies/progressionPolicy.md), [scheduling](./policies/scheduling.md), [scoring](./policies/scoringPolicy.md), [round naming](./policies/roundNaming.mdx), [round robin tallies](./policies/roundRobinTallyPolicy.md), [matchUp](./policies/matchUpActions.md) and [position actions](./policies/positionActions.md), [ranking points](./policies/rankingPolicy.md), [sanctioning](./policies/sanctioningPolicy.md), [participant privacy](./policies/participantPolicy.md), [printing](./policies/printPolicy.md) and [competitive bands](./policies/competitiveBands.md). Policies modelled on governing bodies' rules and specific competition formats are templates in [`@courthive/competition-catalogue`](https://www.npmjs.com/package/@courthive/competition-catalogue), to copy and own: CourtHive does not maintain them against their sources, and the bodies they name have not endorsed them. Any policy can be replaced wholesale with your own JSON.
 
 ### Mock Data Generation
 
 **[mocksEngine](./testing/mocks-engine-overview.md)** generates complete, valid tournament records from a compact profile — participants, events, draws, outcomes, venues, schedules and team competitions — with deterministic seeded randomness. It is how the factory's own suite is set up (part of the 40,000+ tests that exercise the factory across the ecosystem), and it makes reproducing a reported defect a matter of sharing a profile rather than a database dump.
 
 ```js
-import { mocksEngine } from 'tods-competition-factory';
+import { mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32, drawType: 'FEED_IN_CHAMPIONSHIP', outcomes: [] }],
   setState: true,
 });
 ```
+
+### For AI Agents
+
+The factory's capabilities are published for coding agents as well as for people. **[llms.txt](https://courthive.github.io/competition-factory/llms.txt)** indexes the agent skills, the key pages of this site and the migration guide; **[llms-full.txt](https://courthive.github.io/competition-factory/llms-full.txt)** holds the skills and the core API reference in one plain-markdown file. Each skill is served at `/skills/<name>/SKILL.md`, ships in the npm package at `node_modules/competition-factory/skills/<name>/SKILL.md`, and has its source in the repository's [`skills/`](https://github.com/CourtHive/competition-factory/tree/dev/skills) folder. Every TypeScript example in a skill runs in CI against the package.
 
 ## Learn More
 

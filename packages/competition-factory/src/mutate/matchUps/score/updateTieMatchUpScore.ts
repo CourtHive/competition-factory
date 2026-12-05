@@ -1,13 +1,13 @@
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
-import { isDrawnDual } from '@Query/matchUp/tieMatchUpScore/isDrawnDual';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
+import { modifyMatchUpScore, retallyDual } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
-import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
+import { isDrawnDual } from '@Query/matchUp/tieMatchUpScore/isDrawnDual';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { findTournamentId } from '@Acquire/findTournamentId';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
@@ -19,19 +19,20 @@ import { PolicyDefinitions, TournamentRecords, MatchUpsMap } from '@Types/factor
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
-  DrawDefinition,
-  Event,
-  MatchUp,
-  MatchUpStatusUnion,
-  TieScoreSourceEnum,
-  Tournament,
-} from '@Types/tournamentTypes';
-import {
   ErrorType,
   INVALID_MATCHUP,
   MATCHUP_NOT_FOUND,
   MISSING_TOURNAMENT_RECORD,
 } from '@Constants/errorConditionConstants';
+import {
+  DrawDefinition,
+  Event,
+  MatchUp,
+  MatchUpStatusUnion,
+  Score,
+  TieScoreSourceEnum,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 type UpdateTieMatchUpScoreArgs = {
   tournamentRecords?: TournamentRecords;
@@ -54,7 +55,7 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
   winningSide?: number;
   error?: ErrorType;
   success?: boolean;
-  score?: any;
+  score?: Score;
 } {
   const { exitWhenNoValues, drawDefinition, matchUpStatus, removeScore, matchUpsMap, matchUpId, event } = params;
 
@@ -139,14 +140,16 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
   // cleared, while the double exit that produced it still stood: an arrival later went on past a dual left to be played
   // (2026-11-19, TEAM SINGLE_ELIMINATION 8/7 LAVER_CUP, walk seed 39; the line-level neighbour of a dual scored by hand,
   // `unwindDualDoubleExit`). The dual keeps its exit until its lines decide it.
-  if (keepsPendingCascadeExit(matchUp, winningSide, heldTieFormat)) return { ...SUCCESS, score: matchUp.score };
+  if (keepsPendingCascadeExit(matchUp, winningSide, heldTieFormat)) {
+    return keptDual({ tournamentRecord, drawDefinition, structure, matchUp, event });
+  }
 
   // A DUAL DECIDED BY ITS OWN EXIT OR ITS OWN CALL KEEPS ITS WINNER WHILE ITS LINES PROJECT NONE (class 4;
   // `dualKeepsOwnDecision`). Tallied afresh, it was un-decided by its first line: its winner taken back out of
   // the next dual and the result there reset. It stands as it is until its lines name a winner of their own.
   if (params.keepsDecision && !winningSide) {
     restoreTieFormat(matchUp, heldTieFormat);
-    return { ...SUCCESS, score: matchUp.score };
+    return keptDual({ tournamentRecord, drawDefinition, structure, matchUp, event });
   }
 
   const setHasValue = set?.side1Score || set?.side2Score;
@@ -233,6 +236,14 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
     tieFormatRemoved,
     winningSide,
   };
+}
+
+/** a dual kept as it stands: its lines changed, so its round robin or ad hoc tally is written again (`retallyDual`) */
+function keptDual(args: Parameters<typeof retallyDual>[0]): { error?: ErrorType; success?: boolean; score?: Score } {
+  const { matchUp } = args;
+  const tallied = retallyDual(args);
+  if (tallied.error) return { error: tallied.error };
+  return { ...SUCCESS, score: matchUp.score };
 }
 
 /** the dual holds a pending exit the cascade put there, its lines decide nothing: kept as it stands, its tieFormat too */

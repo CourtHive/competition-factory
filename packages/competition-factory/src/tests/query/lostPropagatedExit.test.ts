@@ -24,7 +24,7 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  */
 
 /** A COMPASS draw carrying a resolved propagated exit at `West|2|1`, plus a way to corrupt it. */
-function brokenDraw(mutate: (matchUp: any) => void) {
+function brokenDraw(mutate: (matchUp: any, projected: any) => void) {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [{ drawType: COMPASS, drawSize: 16, participantsCount: 14, drawId: 'A' }],
@@ -60,7 +60,7 @@ function brokenDraw(mutate: (matchUp: any) => void) {
     for (const drawDefinition of event.drawDefinitions ?? []) {
       for (const structure of drawDefinition.structures ?? []) {
         for (const matchUp of structure.matchUps ?? []) {
-          if (matchUp.matchUpId === target.matchUpId) mutate(matchUp);
+          if (matchUp.matchUpId === target.matchUpId) mutate(matchUp, target);
         }
       }
     }
@@ -84,13 +84,15 @@ it('reports a matchUp whose propagated exit was erased from an EMPTY side', () =
 });
 
 it('CONTROL: does NOT report a provenance record on a side that HOLDS a participant', () => {
-  const { inconsistencies } = brokenDraw((matchUp) => {
+  const { inconsistencies } = brokenDraw((matchUp, projected) => {
     matchUp.matchUpStatus = TO_BE_PLAYED;
     delete matchUp.winningSide;
     // move the record onto side 2, which holds a real participant. That is a record of how someone
     // ARRIVED, not an exit delivered here — sweep seed 6161873 (OLYMPIC 16/16) is the live example,
     // an ordinary playable matchUp between two present participants.
-    matchUp.sideExitProvenance = { 2: matchUp.sideExitProvenance?.[1] };
+    const receipt = projected.sideExitProvenance?.[1];
+    expect(receipt).toMatchObject({ matchUpStatus: WALKOVER, sourceMatchUpId: expect.any(String) });
+    matchUp.sideExitProvenance = { 2: receipt };
   });
 
   expect((inconsistencies ?? []).filter((i: any) => i.issueType === PROPAGATED_EXIT_LOST)).toEqual([]);

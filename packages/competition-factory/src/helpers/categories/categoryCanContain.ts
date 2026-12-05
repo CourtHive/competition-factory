@@ -4,13 +4,25 @@ import { definedAttributes } from '@Tools/definedAttributes';
 // types
 import { Category } from '@Types/tournamentTypes';
 
+type CategoryValidation = ReturnType<typeof validateCategory>;
+
 type CategoryCanContainArgs = {
   childCategory: Category;
   withDetails?: boolean;
   category: Category;
 };
 
-export function categoryCanContain({ childCategory, withDetails, category }: CategoryCanContainArgs) {
+export function categoryCanContain({ childCategory, withDetails, category }: CategoryCanContainArgs): {
+  categoryDetails?: CategoryValidation;
+  childCategoryDetails?: CategoryValidation;
+  invalidRatingRange?: boolean;
+  invalidAgeMinDate?: boolean;
+  invalidAgeMaxDate?: boolean;
+  invalidBallType?: boolean;
+  invalidAgeMax?: boolean;
+  invalidAgeMin?: boolean;
+  valid: boolean;
+} {
   const categoryDetails = validateCategory({ category });
   const childCategoryDetails = validateCategory({
     category: childCategory,

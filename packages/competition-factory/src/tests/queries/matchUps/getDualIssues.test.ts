@@ -1,4 +1,5 @@
 import { getDualIssues } from '@Query/matchUp/getDualIssues';
+import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, test } from 'vitest';
@@ -56,7 +57,7 @@ function setup({ category, doublesGender }: { category?: any; doublesGender?: st
   } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 2, eventType: TEAM, tieFormat }] });
 
   // every member MALE and adult, so that only what a test changes is an issue
-  for (const participant of tournamentRecord.participants) {
+  for (const participant of defined(tournamentRecord.participants, 'participants')) {
     if (participant.person) Object.assign(participant.person, { sex: MALE, birthDate: '1990-01-01' });
   }
   tournamentEngine.setState(tournamentRecord);
@@ -260,7 +261,7 @@ describe('getDualIssues', () => {
       { code: MISSING_REASON, matchUpId: singles[0], collectionId: 'S', info: RETIRED },
     ]);
 
-    score(drawId, singles[0], { ...outcome, matchUpStatusCodes: ['RJ.ILL'] });
+    score(drawId, singles[0], { ...outcome, sideStatusCodes: { 2: 'RJ.ILL' } });
     expect(issuesOf(drawId, dualId)).toEqual([]);
   });
 

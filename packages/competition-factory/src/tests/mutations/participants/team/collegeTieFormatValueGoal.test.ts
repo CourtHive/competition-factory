@@ -1,15 +1,15 @@
-import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
-import { tieFormats } from '@Fixtures/scoring/tieFormats';
+import { tieFormatConstants, tieFormats } from '@courthive/competition-catalogue';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { COLLEGE_D3, COLLEGE_JUCO } from '@Constants/tieFormatConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { DOUBLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
+
+const { COLLEGE_D3, COLLEGE_JUCO } = tieFormatConstants;
 
 // scoring lines without assigning individuals to collection positions — the dual's VALUE is what
 // is under test, not its lineUps (the same policy the team-advancement scenarios use)
@@ -37,14 +37,11 @@ function playDual({ tieFormat, side1Wins }: { tieFormat: any; side1Wins: number 
   const doubles = tie.tieMatchUps.filter(({ matchUpType }) => matchUpType === DOUBLES);
   const singles = tie.tieMatchUps.filter(({ matchUpType }) => matchUpType !== DOUBLES);
 
-  // the collections as the record holds them, with the collectionIds the engine minted: the tieFormat handed in
-  // carries none
-  const { event, drawDefinition } = tournamentEngine.getEvent({ drawId: 'drawId' });
-  const stored: any = drawDefinition?.tieFormat ?? event?.tieFormat;
-
   // side 1 takes the doubles point (2 of 3) plus (side1Wins - 1) singles
   const winners = new Set([...doubles.slice(0, 2), ...singles.slice(0, side1Wins - 1)].map((l: any) => l.matchUpId));
 
+  // the collections as stored: the mocks engine mints their ids on its own copy of the tieFormat
+  const stored: any = tournamentEngine.getEvent({ drawId: 'drawId' }).event.tieFormat;
   for (const line of tie.tieMatchUps) {
     const winningSide = winners.has(line.matchUpId) ? 1 : 2;
     // each line is scored in its collection's format: a one-set doubles line is 6-1, a singles line 6-1 6-1
@@ -79,7 +76,8 @@ describe('COLLEGE_DEFAULT valueGoal', () => {
 
   // the user-visible defect: with valueGoal 5 a 4-3 dual reached no goal and had NO winner
   it('produces a winner for a dual won 4-3', () => {
-    const tie: any = playDual({ tieFormat: tieFormats.COLLEGE_DEFAULT, side1Wins: 4 });
+    // the test's own copy: the published fixture is shared by every file a worker runs
+    const tie: any = playDual({ tieFormat: structuredClone(tieFormats.COLLEGE_DEFAULT), side1Wins: 4 });
 
     expect(tie.winningSide).toEqual(1);
     expect(tie.matchUpStatus).toEqual(COMPLETED);
@@ -102,30 +100,5 @@ describe('COLLEGE_DEFAULT valueGoal', () => {
       expect(maxValue).toEqual(9);
       expect(tieFormat.winCriteria.valueGoal).toEqual(5);
     }
-  });
-});
-
-/**
- * The named tie formats have TWO independent hand-maintained sources: the JSON fixtures under
- * `fixtures/scoring/tieFormats`, and the `namedFormats` table inside `tieFormatDefaults`. Nothing
- * reconciled them, and they had drifted — `COLLEGE_DEFAULT` said 5 in one and 4 in the other, so
- * which valueGoal a consumer got depended on which door they came through.
- */
-describe('tieFormat fixture ↔ tieFormatDefaults conformance', () => {
-  const namedFixtures = Object.keys(tieFormats);
-
-  it('covers every published fixture', () => {
-    expect(namedFixtures.length).toBeGreaterThanOrEqual(18);
-  });
-
-  it.each(namedFixtures)('%s winCriteria agrees across both sources', (name) => {
-    const fixture: any = (tieFormats as any)[name];
-    const generated: any = tieFormatDefaults({ namedFormat: name });
-
-    // a fixture with no named-format twin is single-sourced — nothing to reconcile
-    if (!generated?.winCriteria) return;
-
-    expect(generated.winCriteria.valueGoal).toEqual(fixture.winCriteria?.valueGoal);
-    expect(!!generated.winCriteria.aggregateValue).toEqual(!!fixture.winCriteria?.aggregateValue);
   });
 });

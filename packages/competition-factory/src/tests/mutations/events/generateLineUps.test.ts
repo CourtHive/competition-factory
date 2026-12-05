@@ -1,3 +1,4 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getParticipantId } from '@Functions/global/extractors';
 import { instanceCount, unique } from '@Tools/arrays';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -5,7 +6,6 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants and types
-import { DOMINANT_DUO_MIXED, USTA_GOLD_TEAM_CHALLENGE } from '@Constants/tieFormatConstants';
 import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { INVALID_VALUES, SCORES_PRESENT } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -14,6 +14,8 @@ import { TEAM_EVENT } from '@Constants/eventConstants';
 import { RANKING } from '@Constants/scaleConstants';
 import { ASC } from '@Constants/sortingConstants';
 import { LineUp } from '@Types/factoryTypes';
+
+const { DOMINANT_DUO_MIXED, USTA_GOLD_TEAM_CHALLENGE } = tieFormatConstants;
 
 const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
 
@@ -32,7 +34,7 @@ it('can generate lineUps for TEAM events', () => {
     drawProfiles: [
       {
         category: { ageCategoryCode: categoryName },
-        tieFormatName: DOMINANT_DUO_MIXED,
+        tieFormat: resolveTieFormat(DOMINANT_DUO_MIXED),
         eventType: TEAM_EVENT,
         drawSize: 8,
       },
@@ -109,7 +111,7 @@ it('will assign TEAM positions based on ranking', () => {
     drawProfiles: [
       {
         category: { ageCategoryCode: categoryName },
-        tieFormatName: USTA_GOLD_TEAM_CHALLENGE,
+        tieFormat: resolveTieFormat(USTA_GOLD_TEAM_CHALLENGE),
         eventType: TEAM_EVENT,
         drawSize: 8,
       },
@@ -208,7 +210,7 @@ it('can generate lineUps for TEAM events', () => {
     drawProfiles: [
       {
         category: { ageCategoryCode: categoryName },
-        tieFormatName: USTA_GOLD_TEAM_CHALLENGE,
+        tieFormat: resolveTieFormat(USTA_GOLD_TEAM_CHALLENGE),
         eventType: TEAM_EVENT,
         drawSize: 8,
       },
@@ -292,3 +294,29 @@ it('can generate lineUps for TEAM events', () => {
   }).participants;
   expect(pairParticipants.length).toEqual(64);
 }, 0);
+
+it('refuses both retired option values and validates the last pair before storing the draw defaults', () => {
+  const {
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT }],
+    setState: true,
+  });
+  for (const attach of [false, true]) {
+    const refused = tournamentEngine.generateLineUps({ drawId, attach, useDefaultEventRanking: true });
+    expect(refused.error).toEqual(INVALID_VALUES);
+    expect(refused.info).toContain('attachGeneratedLineUps');
+  }
+  const { lineUps, participantsToAdd } = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true });
+  const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  const invalid = { participantId: 'invalid-pair', participantType: PAIR, individualParticipantIds: ['missing'] };
+  expect(
+    tournamentEngine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd: [...participantsToAdd, invalid] })
+      .error,
+  ).toEqual(INVALID_VALUES);
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
+  expect(tournamentEngine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd }).success).toBe(true);
+  const saved = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
+  delete lineUps[Object.keys(lineUps)[0]];
+  expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(saved);
+});

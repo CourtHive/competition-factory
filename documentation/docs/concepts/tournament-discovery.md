@@ -6,7 +6,7 @@ One read-model row per tournament, denormalised for **faceted discovery** — _"
 me, that I am eligible for"_.
 
 ```js
-import { readModel } from 'tods-competition-factory';
+import { readModel } from 'competition-factory';
 
 const row = readModel.tournamentDiscoveryRow(tournamentRecord);
 ```

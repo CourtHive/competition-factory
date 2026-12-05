@@ -9,6 +9,7 @@ import { getCategoryAgeDetails } from '@Query/event/getCategoryAgeDetails';
 import { generateOutcome } from '@Generators/simulation/generateOutcome';
 import { calculatePointsTo } from '@Scoring/v1/pointsToCalculator';
 import { addPoint, formatGameScore } from '@Scoring/v1/addPoint';
+import type { MatchUpStatusProfile } from '@Types/mocksTypes';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import type { ResultType } from '@Types/factoryTypes';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -71,13 +72,13 @@ describe('addPoint uncovered paths', () => {
   it('returns matchUp when options is not an object', () => {
     const mu = makeMatchUp('SET3-S:6/TB7');
     const result = addPoint(mu, null as any);
-    expect(result).toBe(mu);
+    expect(result).toEqual(mu);
   });
 
   it('returns matchUp when winner is undefined', () => {
     const mu = makeMatchUp('SET3-S:6/TB7');
     const result = addPoint(mu, {} as any);
-    expect(result).toBe(mu);
+    expect(result).toEqual(mu);
   });
 
   it('handles winningSide / serverSideNumber normalization', () => {
@@ -441,12 +442,14 @@ describe('generateOutcome uncovered paths', () => {
   });
 
   it('returns error for non-object matchUpStatusProfile', () => {
-    const result: OutcomeResult = generateOutcome({ matchUpStatusProfile: 'not-an-object' });
+    const result: OutcomeResult = generateOutcome({
+      matchUpStatusProfile: 'not-an-object' as unknown as MatchUpStatusProfile,
+    });
     expect(result.error).toEqual(INVALID_VALUES);
   });
 
   it('returns error for NaN parameters', () => {
-    const result: OutcomeResult = generateOutcome({ sideWeight: 'abc' });
+    const result: OutcomeResult = generateOutcome({ sideWeight: 'abc' as unknown as number });
     expect(result.error).toEqual(INVALID_VALUES);
   });
 

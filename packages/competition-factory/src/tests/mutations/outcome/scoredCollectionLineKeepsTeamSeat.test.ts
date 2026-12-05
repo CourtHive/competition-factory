@@ -1,13 +1,14 @@
-import { afterEach, expect, it } from 'vitest';
-import { getOutcomePipeline, getTournamentRecords, setOutcomePipeline } from '@Global/state/globalState';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { getTournamentRecords } from '@Global/state/globalState';
+
+import type { MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import type { MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 
 const drawId = 'line-correction';
-const entryPipeline = getOutcomePipeline();
-afterEach(() => setOutcomePipeline(entryPipeline));
 
 const record = () => Object.values(getTournamentRecords())[0] as Tournament;
 const duals = () => matchUpsOf(record().events![0].drawDefinitions![0].structures![0])!;
@@ -37,46 +38,42 @@ function submit(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion, winningSide
 }
 
 for (const hasCollectionId of [true, false]) {
-  it.each(['v1', 'v2', 'differential'] as const)(
-    `%s keeps the TEAM winner seated on a stored line with round coordinates (collectionId present: ${hasCollectionId})`,
-    (mode) => {
-      setOutcomePipeline(mode);
-      mocks.generateTournamentRecord({
-        drawProfiles: [{ drawId, drawSize: 4, eventType: 'TEAM', tieFormatName: 'DOMINANT_DUO' }],
-        nonRandom: 1,
-        setState: true,
-      });
-      expect(engine.generateLineUps({ drawId, attach: true, useDefaultEventRanking: true }).success).toBe(true);
-      const [semi, other, final] = duals();
-      const [line, ...remaining] = semi.tieMatchUps!;
-      // Stored tournament records can carry the enclosing dual's bracket coordinates on a collection line.
-      Object.assign(line, {
-        roundNumber: semi.roundNumber,
-        roundPosition: semi.roundPosition,
-        drawPositions: [...semi.drawPositions!],
-      });
+  it(`keeps the TEAM winner seated on a stored line with round coordinates (collectionId present: ${hasCollectionId})`, () => {
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawSize: 4, eventType: 'TEAM', tieFormat: resolveTieFormat('DOMINANT_DUO') }],
+      nonRandom: 1,
+      setState: true,
+    });
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    const [semi, other, final] = duals();
+    const [line, ...remaining] = semi.tieMatchUps!;
+    // Stored tournament records can carry the enclosing dual's bracket coordinates on a collection line.
+    Object.assign(line, {
+      roundNumber: semi.roundNumber,
+      roundPosition: semi.roundPosition,
+      drawPositions: [...semi.drawPositions!],
+    });
+    reload();
+    submit(line, 'COMPLETED', 1);
+    for (const sibling of remaining) submit(sibling, 'WALKOVER', 2);
+    submit(other, 'WALKOVER', 2);
+    const finalists = [semi.drawPositions![1], other.drawPositions![1]];
+    expect(duals()[2].drawPositions).toEqual(finalists);
+    submit(final, 'WALKOVER', 1);
+    submit(final, 'TO_BE_PLAYED');
+    if (!hasCollectionId) {
+      // An imported line can identify its format directly and its parent through tieMatchUps.
+      const storedLine = duals()[0].tieMatchUps![0];
+      delete storedLine.collectionId;
+      storedLine.matchUpFormat = 'SET1-S:8/TB7';
       reload();
-      submit(line, 'COMPLETED', 1);
-      for (const sibling of remaining) submit(sibling, 'WALKOVER', 2);
-      submit(other, 'WALKOVER', 2);
-      const finalists = [semi.drawPositions![1], other.drawPositions![1]];
-      expect(duals()[2].drawPositions).toEqual(finalists);
-      submit(final, 'WALKOVER', 1);
-      submit(final, 'TO_BE_PLAYED');
-      if (!hasCollectionId) {
-        // An imported line can identify its format directly and its parent through tieMatchUps.
-        const storedLine = duals()[0].tieMatchUps![0];
-        delete storedLine.collectionId;
-        storedLine.matchUpFormat = 'SET1-S:8/TB7';
-        reload();
-      }
-      submit(duals()[0].tieMatchUps![0], 'COMPLETED', 2);
-      const [updated, , destination] = duals();
-      expect(updated.tieMatchUps![0].winningSide).toBe(2);
-      expect(updated.winningSide).toBe(2);
-      expect(destination.drawPositions).toEqual(finalists);
-      submit(updated, 'WALKOVER', 2);
-      expect(duals()[2].drawPositions).toEqual(finalists);
-    },
-  );
+    }
+    submit(duals()[0].tieMatchUps![0], 'COMPLETED', 2);
+    const [updated, , destination] = duals();
+    expect(updated.tieMatchUps![0].winningSide).toBe(2);
+    expect(updated.winningSide).toBe(2);
+    expect(destination.drawPositions).toEqual(finalists);
+    submit(updated, 'WALKOVER', 2);
+    expect(duals()[2].drawPositions).toEqual(finalists);
+  });
 }

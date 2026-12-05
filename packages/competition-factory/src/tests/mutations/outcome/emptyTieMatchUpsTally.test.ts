@@ -1,5 +1,6 @@
-import { setOutcomePipeline } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { structuresOf, matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { defined } from '@Tests/helpers/defined';
+import { describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -8,14 +9,6 @@ import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TALLY } from '@Constants/extensionConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-  type OutcomePipelineMode,
-} from '@Constants/outcomePipelineConstants';
-
-const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL];
 
 /**
  * A SINGLES MATCHUP STORED WITH AN EMPTY `tieMatchUps` IS NOT A DUAL (record soak 2026-11-18, class D2).
@@ -31,8 +24,6 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  * entered again over itself, on the draw as generated and on the same draw with the empty arrays stored: the tallies
  * are the same on both, in every pipeline mode.
  */
-
-afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
 
 // [drawPosition, drawPosition, points, points]: 1, 2 and 4 win two each; 3 wins three; 5 wins one
 const RESULTS: [number, number, number, number][] = [
@@ -82,8 +73,17 @@ function playGroup(emptyArrays: boolean) {
       { drawType: ROUND_ROBIN, drawSize: 5, structureOptions: { groupSize: 5 }, matchUpFormat: 'SET1-S:T20' },
     ],
   });
-  const group = tournamentRecord.events[0].drawDefinitions[0].structures[0].structures[0];
-  if (emptyArrays) for (const matchUp of group.matchUps) Object.assign(matchUp, { tieMatchUps: [] });
+  const group = defined(
+    structuresOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'structures',
+  )[0];
+  if (emptyArrays)
+    for (const matchUp of defined(matchUpsOf(group), 'matchUps')) Object.assign(matchUp, { tieMatchUps: [] });
   tournamentEngine.setState(tournamentRecord);
   expect(tournamentEngine.attachPolicies({ policyDefinitions: GROUP_TOTALS }).success).toEqual(true);
 
@@ -112,9 +112,8 @@ function playGroup(emptyArrays: boolean) {
   return { entered, reentered: orders() };
 }
 
-describe.each(MODES)('pipeline %s', (mode) => {
+describe('outcome pipeline', () => {
   it('tallies a group whose SINGLES matchUps store an empty tieMatchUps as it tallies one that stores none', () => {
-    setOutcomePipeline(mode);
     const plain = playGroup(false);
     const stored = playGroup(true);
     // the tie is three-way, and is broken: every participant holds an order of their own

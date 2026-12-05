@@ -26,7 +26,8 @@ export function getSeedOrderByePositions({
 
   const { isFeedIn, isLuckyStructure, isContainer } = seedBlockInfo;
   let { validSeedBlocks } = seedBlockInfo;
-  if (appliedPolicies?.seeding?.containerByesIgnoreSeeding) validSeedBlocks = [];
+  // a round robin (container) setting: an elimination structure still gives its BYEs to seeds in seed order
+  if (isContainer && appliedPolicies?.seeding?.containerByesIgnoreSeeding) validSeedBlocks = [];
 
   const positionedSeeds =
     getStructurePositionedSeeds({
@@ -35,7 +36,9 @@ export function getSeedOrderByePositions({
       structure,
     }) ?? [];
 
-  const relevantDrawPositions = unique([].concat(...relevantMatchUps.map((matchUp) => matchUp.drawPositions)));
+  const relevantDrawPositions = unique<number[]>(
+    [].concat(...relevantMatchUps.map((matchUp) => matchUp.drawPositions)),
+  );
   const relevantPositionedSeeds = positionedSeeds.filter((positionedSeed) => {
     return relevantDrawPositions.includes(positionedSeed.drawPosition);
   });

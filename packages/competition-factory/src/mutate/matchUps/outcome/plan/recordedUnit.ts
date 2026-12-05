@@ -1,23 +1,41 @@
-import { drawMatchUps, drawStructures, readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
 import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
-import { getOutcomePipeline } from '@Global/state/globalState';
-import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import { refusedOnStored, returnedOnStored } from './recordedCall';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { changedProvenanceRefusal } from '../provenanceWrite';
+import { withAssignmentWrites } from '../assignmentNotices';
+import { withOutcomeWriterNotices } from '../resultNotices';
 import { replayedInstants } from '@Tools/replayedInstants';
 import { replayedDraws } from '@Tools/replayedDraws';
 import { cloneState } from '@Tools/cloneState';
 import { stampedInThisCall } from '../ops';
 import { applyOwnedPlan } from '../apply';
 import { Recording } from '../recording';
+import {
+  drawMatchUps,
+  drawStructures,
+  changedMatchUps,
+  readBefore,
+  recordedOps,
+  stampCopies,
+  withNoticeMarks,
+} from './recordedDiff';
 
 // constants and types
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
-import { OUTCOME_PIPELINE_V2 } from '@Constants/outcomePipelineConstants';
-import type { ResultType } from '@Types/factoryTypes';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { OutcomeOp } from '../ops';
 
 /** the records one unit's write is made on: the stored ones, or the copy a unit is planned on */
-export type UnitRecords = { tournamentRecord: Tournament; drawDefinition: DrawDefinition; event?: Event };
+export type PlacementRecords = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  event?: Event;
+  tournamentRecords?: TournamentRecords;
+};
+
+export type UnitRecords = PlacementRecords & { tournamentRecord: Tournament };
 
 /**
  * ONE UNIT OF A BULK OUTCOME OR AN AD HOC RESET, OWNED WHOLE. A unit is one bulk
@@ -38,10 +56,10 @@ export type UnitRecords = { tournamentRecord: Tournament; drawDefinition: DrawDe
  */
 export type PlannedUnit =
   | { refused: ResultType }
-  | { ops: OutcomeOp[]; result: ResultType; records: UnitRecords; matchUpId: string }
+  | { ops: OutcomeOp[]; result: ResultType; records: PlacementRecords; matchUpId?: string }
   | { rehearsed: true; run: () => ResultType };
 
-export type UnitRun = (records: UnitRecords) => ResultType;
+export type UnitRun<T extends PlacementRecords = UnitRecords> = (records: T) => ResultType;
 
 const tally = { native: 0, owned: 0, refused: 0, rehearsed: 0 };
 
@@ -63,21 +81,38 @@ const placed = (drawDefinition: DrawDefinition): object[] => [
   ),
 ];
 
-export function planUnit({ records, matchUpId, run }: { records: UnitRecords; matchUpId: string; run: UnitRun }) {
+export function planUnit<T extends PlacementRecords>({
+  records,
+  matchUpId,
+  run,
+  returnStoredObjects,
+  checkWrittenReceipts,
+  commitWithWriter,
+}: {
+  records: T;
+  matchUpId?: string;
+  run: UnitRun<T>;
+  returnStoredObjects?: boolean;
+  checkWrittenReceipts?: 'all' | 'new';
+  commitWithWriter?: boolean;
+}) {
   const stampedBefore = stampedInThisCall(records.drawDefinition);
   const draws = replayedDraws();
   const instants = replayedInstants();
-  const { copy } = cloneState(records);
+  const { copy, originals } = cloneState(records);
   const { tournamentRecord, drawDefinition, event } = copy;
   const outside = () =>
-    JSON.stringify({ tournamentRecord, event }, (_key, value) => (value === drawDefinition ? 0 : value));
+    JSON.stringify({ tournamentRecord, event, tournamentRecords: copy.tournamentRecords }, (_key, value) =>
+      value === drawDefinition ? 0 : value,
+    );
+  // A manual placement shares the recorder. Only a scoring unit publishes assignment changes.
+  const write = (roots: T) => (matchUpId ? withAssignmentWrites(roots, () => run(roots)) : run(roots));
   // run again on the stored record: with the copy's draws and instants, its settle passes counted once
   const rehearsed = (): PlannedUnit => {
     tally.rehearsed += 1;
-    return {
-      rehearsed: true,
-      run: () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => run(records)))),
-    };
+    const replay = () => draws.replay(() => instants.replay(() => withoutSettleTelemetry(() => write(records))));
+    // A hand-placed BYE also rehearses a writer. Only an outcome unit has a source matchUp.
+    return { rehearsed: true, run: matchUpId ? () => withOutcomeWriterNotices(records, matchUpId, replay) : replay };
   };
   stampCopies(drawDefinition, stampedBefore);
   let threw = false;
@@ -87,21 +122,37 @@ export function planUnit({ records, matchUpId, run }: { records: UnitRecords; ma
       const before = { ...readBefore(drawDefinition), placed: placed(drawDefinition), outside: outside() };
       let ran: ResultType | undefined;
       try {
-        ran = draws.record(() => instants.record(() => run(copy)));
+        ran = draws.record(() => instants.record(() => write(copy)));
       } catch {
         threw = true;
         return undefined;
       }
       if (!ran) return undefined;
-      if (ran.error) return { refused: ran };
+      if (ran.error) return { refused: returnStoredObjects ? refusedOnStored(ran, originals) : ran };
+      if (checkWrittenReceipts) {
+        const stored =
+          checkWrittenReceipts === 'all'
+            ? new Map(drawMatchUps(records.drawDefinition).map((m) => [m.matchUpId, m]))
+            : undefined;
+        // A forced write can only create a receipt refusal on a match that still has a positional key.
+        // recordedOps compares every match later to capture all writes, including receipt removal.
+        const include = checkWrittenReceipts === 'new' ? hasPositionalReceipts : undefined;
+        const changed = changedMatchUps(drawDefinition, before, include);
+        const refusal = changedProvenanceRefusal(changed, stored, () => drawMatchUps(drawDefinition));
+        if (refusal) return { refused: refusal };
+      }
+      // A public BYE exit walk keeps the original writer's first mutation and its own notice sequence.
+      // The accepted run below reuses the draft's draws and clock readings.
+      if (commitWithWriter) return undefined;
       const after = placed(drawDefinition);
       const moved = after.length !== before.placed.length || after.some((entity, at) => entity !== before.placed[at]);
       if (moved || outside() !== before.outside) return undefined;
       const ops = recordedOps({ drawDefinition, recording, before, marks: readMarks() });
-      return ops ? { ops, result: ran, records, matchUpId } : undefined;
+      if (!ops || (returnStoredObjects && !returnedOnStored(ran, originals, drawDefinition))) return undefined;
+      return { ops, result: ran, records, matchUpId };
     }),
   );
-  if (threw) return { rehearsed: true, run: () => run(records) } as PlannedUnit;
+  if (threw) return { rehearsed: true, run: () => write(records) } as PlannedUnit;
   if (!planned) return rehearsed();
   if ('refused' in planned) tally.refused += 1;
   else tally.owned += 1;
@@ -109,12 +160,13 @@ export function planUnit({ records, matchUpId, run }: { records: UnitRecords; ma
 }
 
 /** an accepted unit, written: its ops folded into the stored draw, or its rehearsed run on the stored record */
-export function applyUnit(planned: Exclude<PlannedUnit, { refused: ResultType }>): ResultType {
+export function applyUnit(planned: Exclude<PlannedUnit, { refused: ResultType }>, force?: boolean): ResultType {
   if ('rehearsed' in planned) return planned.run();
   const { records, matchUpId, ops, result } = planned;
   const { tournamentRecord, drawDefinition, event } = records;
   const applied = applyOwnedPlan({
     args: {
+      force,
       matchUpsMap: getMatchUpsMap({ drawDefinition }),
       request: { matchUpId, flags: { propagateRetirementAsExit: false } },
       tournamentRecord,
@@ -132,12 +184,11 @@ export function applyUnit(planned: Exclude<PlannedUnit, { refused: ResultType }>
 export type DirectUnit = (bound: { unowned: ResultType }) => ResultType;
 
 /**
- * ONE UNIT, AT THE COST OF ONE CALL WHERE v2 DECIDES IT. Under `v2` a unit that is one outcome call is first made as that
- * call on the stored record, with `bound`: v2 refuses before its first write (its refusals are planned against the
+ * ONE UNIT, AT THE COST OF ONE CALL WHERE v2 DECIDES IT. A unit that is one outcome call is first made as that call on
+ * the stored record, with `bound`: v2 refuses before its first write (its refusals are planned against the
  * read-only view) or writes a plan it owns (native ops, or a whole-call recording read off a copy), exactly as a single
  * `setMatchUpStatus` does. Only a call v2 would leave to v1 is handed back unwritten, and the unit is then planned whole
- * on a copy (`planUnit`). Under `v1` and `differential` every unit is planned on a copy, so v1's own writers never write
- * the stored record from a unit.
+ * on a copy (`planUnit`), so v1's own writers never write the stored record from a unit.
  */
 export function decideUnit({
   records,
@@ -150,7 +201,7 @@ export function decideUnit({
   direct?: DirectUnit;
   run: UnitRun;
 }): ResultType {
-  if (direct && getOutcomePipeline() === OUTCOME_PIPELINE_V2) {
+  if (direct) {
     const bound = { unowned: {} as ResultType };
     const result = direct(bound);
     if (result !== bound.unowned) {

@@ -1,14 +1,15 @@
+import { resolveTieFormat, tieFormatConstants, tieFormats } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, test } from 'vitest';
 
 // constants and fixtures
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { LAVER_CUP } from '@Constants/tieFormatConstants';
-import { tieFormats } from '@Fixtures/scoring/tieFormats';
 import { TEAM } from '@Constants/eventConstants';
 
-test('it can use tieFormatName in addEvent', () => {
+const { LAVER_CUP } = tieFormatConstants;
+
+test('addEvent takes a catalogue tieFormat object', () => {
   const participantsCount = 8;
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     participantsProfile: { participantType: TEAM, participantsCount },
@@ -17,7 +18,7 @@ test('it can use tieFormatName in addEvent', () => {
   tournamentEngine.setState(tournamentRecord);
 
   let result = tournamentEngine.addEvent({
-    event: { eventType: TEAM, tieFormatName: LAVER_CUP },
+    event: { eventType: TEAM, tieFormat: resolveTieFormat(LAVER_CUP) },
   });
 
   const { event: eventResult } = result;
@@ -75,7 +76,7 @@ test('it will provide default tieFormat for TEAM events', () => {
   expect(drawDefinition.matchUpType).toEqual(TEAM);
 });
 
-test('generateDrawDefinition refuses an unknown tieFormatName, as addEvent does', () => {
+test('a tieFormatName alone is refused by addEvent and by generateDrawDefinition', () => {
   const participantsCount = 8;
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     participantsProfile: { participantType: TEAM, participantsCount },
@@ -92,12 +93,12 @@ test('generateDrawDefinition refuses an unknown tieFormatName, as addEvent does'
   result = tournamentEngine.addEventEntries({ eventId, participantIds: participants.map((p) => p.participantId) });
   expect(result.success).toEqual(true);
 
-  // the same name used to build a STANDARD draw silently
+  // a name the event does not hold selects nothing
   result = tournamentEngine.generateDrawDefinition({ eventId, tieFormatName: 'NOT_A_TIE_FORMAT' });
   expect(result.error).toEqual(INVALID_VALUES);
   expect(result.drawDefinition).toBeUndefined();
 
-  result = tournamentEngine.generateDrawDefinition({ eventId, tieFormatName: LAVER_CUP });
+  result = tournamentEngine.generateDrawDefinition({ eventId, tieFormat: resolveTieFormat(LAVER_CUP) });
   expect(result.success).toEqual(true);
   expect(result.drawDefinition.tieFormat.tieFormatName).toEqual(tieFormats[LAVER_CUP].tieFormatName);
 });

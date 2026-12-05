@@ -17,11 +17,9 @@ import { describe, expect, it } from 'vitest';
 import { firstClassGroupLeafOrExtension } from '@Helpers/extensions/firstClassGroupLeafOrExtension';
 import { setGroupLeafOrExtension } from '@Mutate/extensions/setGroupLeafOrExtension';
 import { findExtension } from '@Helpers/extensions/findExtension';
-import { setSchemaWriteMode } from '@Global/state/globalState';
 
 // constants
 import { SCHEDULE_LIMITS, SCHEDULE_TIMING, SCHEDULING_PROFILE } from '@Constants/extensionConstants';
-import { BRIDGE, LEGACY, NATIVE, SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
 
 type Promotion = { name: string; leaf: string; value: any };
 
@@ -35,60 +33,27 @@ const promotions: Promotion[] = [
   },
 ];
 
-describe.each([NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[])('scheduling group-leaf routing (mode=%s)', (mode) => {
-  it.each(promotions)('$leaf routes correctly', ({ name, leaf, value }) => {
-    setSchemaWriteMode(mode);
-    const tournamentRecord: any = { tournamentId: 't1' };
+describe('tournament scheduling storage', () => {
+  it.each(promotions)('reads and replaces a stored $leaf extension', ({ name, leaf, value }) => {
+    const tournamentRecord: any = { tournamentId: 't1', extensions: [{ name, value }] };
+    const params = { element: tournamentRecord, groupAttribute: 'scheduling', leafAttribute: leaf, name };
 
-    setGroupLeafOrExtension({
-      element: tournamentRecord,
-      groupAttribute: 'scheduling',
-      leafAttribute: leaf,
-      name,
-      value,
-    });
-
-    const fc = tournamentRecord.scheduling?.[leaf];
-    const ext = findExtension({ element: tournamentRecord, name }).extension;
-    if (mode === NATIVE) {
-      expect(fc).toEqual(value);
-      expect(ext).toBeUndefined();
-    } else if (mode === BRIDGE) {
-      expect(fc).toEqual(value);
-      expect(ext?.value).toEqual(value);
-    } else {
-      expect(tournamentRecord.scheduling).toBeUndefined();
-      expect(ext?.value).toEqual(value);
-    }
+    expect(firstClassGroupLeafOrExtension(params)).toEqual(value);
+    setGroupLeafOrExtension({ ...params, value });
+    expect(tournamentRecord.scheduling[leaf]).toEqual(value);
+    expect(findExtension({ element: tournamentRecord, name }).extension).toBeUndefined();
   });
-});
 
-describe('Read symmetry — firstClassGroupLeafOrExtension', () => {
-  it.each(promotions)('mode-agnostic read for $leaf', ({ name, leaf, value }) => {
-    for (const mode of [NATIVE, BRIDGE, LEGACY] as SchemaWriteMode[]) {
-      setSchemaWriteMode(mode);
-      const tournamentRecord: any = { tournamentId: 't1' };
-      setGroupLeafOrExtension({
-        element: tournamentRecord,
-        groupAttribute: 'scheduling',
-        leafAttribute: leaf,
-        name,
-        value,
-      });
-      const read = firstClassGroupLeafOrExtension({
-        element: tournamentRecord,
-        groupAttribute: 'scheduling',
-        leafAttribute: leaf,
-        name,
-      });
-      expect(read).toEqual(value);
-    }
+  it.each(promotions)('prefers the stored $leaf attribute to a stale extension', ({ name, leaf, value }) => {
+    const element = { scheduling: { [leaf]: value }, extensions: [{ name, value: 'stale' }] };
+    expect(
+      firstClassGroupLeafOrExtension({ element, groupAttribute: 'scheduling', leafAttribute: leaf, name }),
+    ).toEqual(value);
   });
 });
 
 describe('Group bookkeeping', () => {
   it('removes the group when the last leaf is cleared (NATIVE)', () => {
-    setSchemaWriteMode(NATIVE);
     const tournamentRecord: any = { tournamentId: 't1' };
     setGroupLeafOrExtension({
       element: tournamentRecord,
@@ -110,7 +75,6 @@ describe('Group bookkeeping', () => {
   });
 
   it('keeps the group when other leaves are still present (NATIVE)', () => {
-    setSchemaWriteMode(NATIVE);
     const tournamentRecord: any = { tournamentId: 't1' };
     setGroupLeafOrExtension({
       element: tournamentRecord,

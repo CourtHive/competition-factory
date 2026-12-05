@@ -1,5 +1,5 @@
+import { automatedPositioning, positionStructure, type PositioningReportEntry } from './automatedPositioning';
 import { disableNotifications, enableNotifications } from '@Global/state/globalState';
-import { automatedPositioning, positionStructure } from './automatedPositioning';
 import { getMinFinishingPositionRange } from '@Functions/sorters/structureSort';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { composeThenWrite, isStoredDraw } from '@Mutate/drawDefinitions/composeThenWrite';
@@ -32,7 +32,7 @@ type AutomatedPlayoffPositioningArgs = {
 };
 type PlayoffPositioningResult = {
   structurePositionAssignments?: StructurePositionAssignmentType[];
-  positioningReports?: { [key: string]: any }[];
+  positioningReports?: PositioningReportEntry[][];
   success?: boolean;
   error?: ErrorType;
 };
@@ -123,7 +123,7 @@ function positionPlayoffs({
   }).playoffStructures?.sort((a, b) => getMinFinishingPositionRange(a) - getMinFinishingPositionRange(b));
   const structurePositionAssignments: StructurePositionAssignmentType[] = [];
 
-  const positioningReports: { [key: string]: any }[] = [];
+  const positioningReports: PositioningReportEntry[][] = [];
 
   for (const structure of playoffStructures ?? []) {
     // an AD_HOC playoff has no drawPositions; its participants are paired, not positioned

@@ -1,4 +1,5 @@
 import { luckyLoserDrawPositionAssignment as positionLuckyLoser } from '@Mutate/matchUps/drawPositions/positionLuckyLoser';
+import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 
 /**
  *
@@ -8,6 +9,6 @@ import { luckyLoserDrawPositionAssignment as positionLuckyLoser } from '@Mutate/
  * @param {string} luckyLoserParticipantId - id of participant
  *
  */
-export function luckyLoserDrawPositionAssignment(params) {
-  return positionLuckyLoser(params);
+export function luckyLoserDrawPositionAssignment(params: Parameters<typeof positionLuckyLoser>[0]) {
+  return withRoundRobinTallies(params, positionLuckyLoser(params));
 }

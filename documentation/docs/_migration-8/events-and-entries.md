@@ -1,0 +1,30 @@
+<!-- part: entriesGovernor -->
+
+<!-- end generated governor table -->
+
+#### Entry routes retired in 8.0.0
+
+- Move `getEntryFeeRange(fees)`, `isIndeterminateFee(resolvedFee)` and `resolveEntryFee(fee)` to `tools.entries` with their positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
+
+<!-- part: eventGovernor -->
+
+<!-- end generated governor table -->
+
+#### Event routes retired in 8.0.0
+
+- Remove `getEventCompleteness`, `removeScaleValues` and `validateCategory` governor calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
+
+##### Generated events and flights
+
+- Omit `addEvents` from `generateEventsFromTieFormat` even when false. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- To store populated events together, generate with `addEntriesFromTeams: true` and pass the returned batch to `addGeneratedEvents({ events })`. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Replace `tournamentEngine.generateTournamentRecord` with `modifyTournamentRecord` when extending a loaded tournament. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Use `mocksEngine.generateTournamentRecord({ setState: true })` to load a generated fixture. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Omit `attachFlightProfile` from `generateFlightProfile` even when false. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- Store or replace a generated flight profile with `attachFlightProfile({ eventId, flightProfile, deleteExisting })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- To extend a profile, generate with `appendFlights: true` and pass the returned `newFlights` to `appendGeneratedFlights({ eventId, flights: newFlights })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
+- Handle `EXISTING_FLIGHT` from `addFlight` or pass `force: true` to place a participant in an additional flight. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
+
+##### Event types
+
+- Pass `addEvent` an `eventType` of `SINGLES`, `DOUBLES`, `TEAM` or `HYBRID`, or omit it for the `SINGLES` default: any other value is refused with `INVALID_EVENT_TYPE`, writing nothing and sending no notices, where 7.x stored the value and reported success. [#6887](https://github.com/CourtHive/competition-factory/pull/6887)

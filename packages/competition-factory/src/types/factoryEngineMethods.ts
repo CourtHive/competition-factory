@@ -35,6 +35,7 @@ export type FactoryEngineMethod =
   | 'addExtension'
   | 'addFinishingRounds'
   | 'addFlight'
+  | 'addGeneratedEvents'
   | 'addGoesTo'
   | 'addIndividualParticipantIds'
   | 'addLadderParticipant'
@@ -92,8 +93,10 @@ export type FactoryEngineMethod =
   | 'analyzeSet'
   | 'analyzeTournament'
   | 'anonymizeTournamentRecord'
+  | 'appendGeneratedFlights'
   | 'applyAvailabilityToTournamentRecord'
   | 'applyDerivedRankings'
+  | 'applyGeneratedDrawTopology'
   | 'applyLadderMovement'
   | 'applyLineUps'
   | 'applyOutcomes'
@@ -112,6 +115,7 @@ export type FactoryEngineMethod =
   | 'assignTieMatchUpParticipantId'
   | 'attachConsolationStructures'
   | 'attachFlightProfile'
+  | 'attachGeneratedLineUps'
   | 'attachPlayoffStructures'
   | 'attachPolicies'
   | 'attachQualifyingStructure'
@@ -171,6 +175,7 @@ export type FactoryEngineMethod =
   | 'createTeamsFromParticipantAttributes'
   | 'createTournamentRecord'
   | 'credits'
+  | 'dateAvailabilityToBlocks'
   | 'declineChallenge'
   | 'declineEndorsement'
   | 'deduceMatchUpFormat'
@@ -850,6 +855,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'addExtension',
   'addFinishingRounds',
   'addFlight',
+  'addGeneratedEvents',
   'addGoesTo',
   'addIndividualParticipantIds',
   'addLadderParticipant',
@@ -907,8 +913,10 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'analyzeSet',
   'analyzeTournament',
   'anonymizeTournamentRecord',
+  'appendGeneratedFlights',
   'applyAvailabilityToTournamentRecord',
   'applyDerivedRankings',
+  'applyGeneratedDrawTopology',
   'applyLadderMovement',
   'applyLineUps',
   'applyOutcomes',
@@ -927,6 +935,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'assignTieMatchUpParticipantId',
   'attachConsolationStructures',
   'attachFlightProfile',
+  'attachGeneratedLineUps',
   'attachPlayoffStructures',
   'attachPolicies',
   'attachQualifyingStructure',
@@ -986,6 +995,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'createTeamsFromParticipantAttributes',
   'createTournamentRecord',
   'credits',
+  'dateAvailabilityToBlocks',
   'declineChallenge',
   'declineEndorsement',
   'deduceMatchUpFormat',

@@ -4,8 +4,10 @@ import { resolveDrawCompositionOverrides } from '@Query/drawDefinition/getDrawCo
 import { remapDrawDefinitionMatchUpIds } from '@Mutate/drawDefinitions/remapDrawDefinitionMatchUpIds';
 import { addPlayoffStructures } from '@Generators/drawDefinitions/structures/addPlayoffStructures';
 import { checkDrawCompositionLimits } from '@Query/drawDefinition/checkDrawCompositionLimits';
+import type { PositioningConflict, StagePositioningReport } from '@Mutate/drawDefinitions/automatedPositioning';
 import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 import { getDrawFormat } from '@Generators/drawDefinitions/getDrawFormat';
+import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
@@ -22,9 +24,9 @@ import {
 // constants and types
 import { GenerateDrawDefinitionArgs, ResultType, WithPlayoffsArgs } from '@Types/factoryTypes';
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
+import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { LOSER, MAIN } from '@Constants/drawDefinitionConstants';
-import { DrawDefinition } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -41,6 +43,15 @@ import {
 export function generateDrawDefinition(
   params: GenerateDrawDefinitionArgs,
 ): ReturnType<typeof generateDrawDefinitionDraft> {
+  // a tieFormat, tieFormatName or tieFormatId for a draw that is not TEAM is refused: it neither outranks the
+  // matchUpFormat nor is silently dropped
+  const eventType = params.event?.eventType;
+  const tieFormatRefusal = nonTeamTieFormatRefusal(params, eventType, params.matchUpType ?? eventType);
+  if (tieFormatRefusal) return decorateResult({ result: tieFormatRefusal, stack: 'generateDrawDefinition' });
+
+  // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
+  const storedRefusal = storedNonTeamTieFormatRefusal(params);
+  if (storedRefusal) return decorateResult({ result: storedRefusal, stack: 'generateDrawDefinition' });
   const resolution = resolveDrawCompositionOverrides(params);
   if (resolution.error) return { error: resolution.error };
   return withDraftWrites(() =>
@@ -51,12 +62,14 @@ export function generateDrawDefinition(
 function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): ResultType & {
   existingDrawDefinition?: boolean;
   drawDefinition?: DrawDefinition;
-  qualifyingConflicts?: any[];
-  positioningReports?: any[];
+  /** the residual conflicts positioning each qualifying structure counted, one entry per structure and kind */
+  qualifyingConflicts?: PositioningConflict[];
+  positioningReports?: StagePositioningReport[];
   structureId?: string;
   success?: boolean;
   error?: ErrorType;
-  conflicts?: any[];
+  /** the residual conflicts positioning the MAIN structure counted, one entry per kind */
+  conflicts?: PositioningConflict[];
 } {
   const { voluntaryConsolation, withPlayoffs, targetMatchUpIds, tournamentRecord, event } = params;
   const stack = 'generateDrawDefinition';
@@ -119,7 +132,14 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
   const eventType = event?.eventType;
   const matchUpType = params.matchUpType ?? eventType;
 
-  const drawFormatResult = getDrawFormat({ ...params, enforceGender, eventType, matchUpType });
+  const drawFormatResult = getDrawFormat({
+    ...params,
+    policyDefinitions,
+    appliedPolicies,
+    enforceGender,
+    matchUpType,
+    eventType,
+  });
   if (drawFormatResult.error) return decorateResult({ result: drawFormatResult, stack });
   const { matchUpFormat, tieFormat } = drawFormatResult;
 
@@ -266,8 +286,11 @@ function applyPlayoffsRecursive({
 }: {
   withPlayoffs: WithPlayoffsArgs;
   drawDefinition: DrawDefinition;
+  tournamentRecord: Tournament;
   structureId: string;
-  [key: string]: any;
+  idPrefix?: string;
+  isMock?: boolean;
+  event?: Event;
 }) {
   const { roundPlayoffs, ...playoffParams } = withPlayoffs;
 

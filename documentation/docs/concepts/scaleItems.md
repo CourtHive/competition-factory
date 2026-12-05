@@ -521,7 +521,7 @@ nothing; save it with `setParticipantScaleItems`. A seeding policy and a draw si
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
 ```js
-import { fixtures, tournamentEngine } from 'tods-competition-factory';
+import { fixtures, tournamentEngine } from 'competition-factory';
 
 // Generate seeding from WTN ratings
 const { scaleItemsWithParticipantIds, error } = tournamentEngine.autoSeeding({
@@ -885,7 +885,7 @@ coercion wrong is silent rather than loud. Use the exported helper rather than
 writing the extraction by hand:
 
 ```js
-import { resolveScaleValueNumber, hasScaleValueNumber } from 'tods-competition-factory';
+import { resolveScaleValueNumber, hasScaleValueNumber } from 'competition-factory';
 
 resolveScaleValueNumber({ utrRating: '12.48' }, { scaleName: 'UTR' }); // 12.48
 resolveScaleValueNumber({ utrRating: '' }, { scaleName: 'UTR' }); // undefined

@@ -6,496 +6,99 @@ title: Migration to 8.0.0 (preparation)
 
 This guide describes preparation for the next major release. **The engine routes described below remain available in 7.x.**
 
-## Governor and engine route removals
+7.51.0 is the final release of `tods-competition-factory`. The factory continues as
+[`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0. Migrate in two steps: first, on
+7.51.0, clear the deprecations this guide lists, where every route 8.0.0 removes still works and says what replaces it;
+then change the package name.
 
-See the [engine API transition manifest and per-method guidance](/docs/implementation/engine-api-transition-8). Selected methods are removal candidates pending symbol-aware consumer review and external-integrator confirmation. Their full references have moved outside the governor API listings, with migration stubs at old anchors.
+<!-- include: upgrade/release -->
 
-Engine-route removal, standalone package-export retention and internal implementation status are separate decisions. Test-only conformance-harness access does not require a production governor export. No unsupported deep import is recommended.
+<!-- include: catalogue/reads -->
 
-### Stateless functions move to tools
+<!-- include: tournament-administration/team -->
 
-Governor functions that read no tournament state and take positional arguments leave the governors and the engines in
-8.0.0. An engine calls every method with one params object, so it could never call them correctly. Import them from
-their domain in `tools`, available from 7.33. From 7.49, import the domain from its own subpath
-(`tods-competition-factory/tools/<domain>`), which loads that domain alone; the aggregate `tools` export, which loads
-every domain, stays in 7.x:
+<!-- include: route-overview/overview -->
 
-```js
-import { validateMatchUpScore } from 'tods-competition-factory/tools/scoring';
-import { parse } from 'tods-competition-factory/tools/formats';
-import { tools } from 'tods-competition-factory';
+<!-- include: draws/progression -->
 
-// 7.49 and later: the domain's subpath, recommended
-validateMatchUpScore(sets, 'SET3-S:6/TB7');
-parse('SET3-S:6/TB7');
-// 7.33 and later: the aggregate, which loads every domain
-tools.scoring.validateMatchUpScore(sets, 'SET3-S:6/TB7');
-// 7.x only
-scoreGovernor.validateMatchUpScore(sets, 'SET3-S:6/TB7');
-```
-
-- `tools.formats` replaces the matchUpFormat governor's `parse`, `stringify`, `isAggregateFormat`, `finalSetGoverns` and
-  `aggregateDeciderSetNumber`, and the score governor's aliases `parseMatchUpFormat` / `stringifyMatchUpFormat`. It
-  also holds the format validators `isValidMatchUpFormat` and `validateMatchUpFormat`; the governor's `isValid` alias
-  has no `tools.formats` counterpart, so use `isValidMatchUpFormat`.
-- `tools.scoring` replaces the score governor's validators, scoring-engine state readers and point and statistics
-  parsers.
-- The availability helpers stay on the `availability` export and leave the engines.
-- `tools.publishing` replaces the publishing governor's `isEmbargoed`, `isVisiblyPublished` and
-  `getRoundVisibilityState`. Each takes the instant as `asOf`, which is optional in 7.x (it falls back to the
-  competition clock) and required in 8.0.0.
-- `tools.entries`, `tools.draws` and `tools.matchUps` replace the entries governor's fee helpers, the draws governor's
-  `isAdHocType` / `isLadder`, and the matchUp governor's `validMatchUp` / `validMatchUps`.
-- `tools.rankings.deriveRankingList` replaces the ranking governor's `applyDerivedRankings` (the same function, named
-  for what it does). The rolling award window is `tools.rankings.computeAwardWindow`. The ranking governor's
-  `getParticipantPoints` and `getQualityWinPoints` are `tools.rankings.getParticipantPoints` and
-  `tools.rankings.getQualityWinPoints`.
-- `publishingGovernor.isTournamentPublished(tournamentRecord)` is retired. It takes a whole record, so it is neither a
-  query nor a tool. Use the `getPublishState` query.
-- **Stateless queries that take a params object** (read no tournament state; confirmed by test) are also on `tools`,
-  by domain, from 7.49: the same functions, called the same way. If you call one through an engine, move the call to
-  its `tools` home, for example `engine.getRoundMatchUps({ matchUps })` to
-  `tools.matchUps.getRoundMatchUps({ matchUps })`, and `scaleEngine.generateRankingList({ pointAwards })` to
-  `tools.rankings.generateRankingList({ pointAwards })`. The engine routes are unchanged in 7.x; the
-  [transition index](/docs/implementation/engine-api-transition-8) records which leave at 8.0.0. The homes:
-  `tools.scoring` (score and set readers, `keyValueScore`, `repairScore`, `mcpValidator`, `pbpValidator`),
-  `tools.formats` (the tieFormat functions), `tools.matchUps` (matchUp readers, `matchUpScheduleLocked`,
-  `courtGridRows`), `tools.draws`, `tools.entries`, `tools.rankings` (ranking lists, award profiles and points, scale
-  readers), and three new domains, `tools.seasons`, `tools.sanctioning` and `tools.officiating`. The availability
-  engine's `runValidationPipeline` is `availability.runValidationPipeline`.
-
-[By governor](#by-governor) lists every function this moves, governor by governor.
-
-### `utilities` is removed
-
-`utilities` is a deprecated alias of `tools` (`export * as utilities` beside `export * as tools`). It is removed in
-8.0.0, so replace `utilities.` with `tools.`. Nothing else changes.
-
-### Progression edges: addGoesTo
-
-Use [the supported storage, ingest, draw-addition and read-projection routes](/docs/implementation/records/addGoesTo#supported-migration-routes). The old helper mutates stored matchUps despite its query-governor placement and is not a safe read-only API.
-
-### By governor
-
-Every method that leaves a governor at 8.0.0, grouped by the governor that holds it in 7.x, with its replacement. A
-method a governor holds is also the method of the same name on each engine that carries the governor, and it leaves
-the engines with it. Each old call still works in 7.x, and its published declaration carries a `@deprecated` tag that
-names the replacement. A function held by two governors (`drawsGovernor` and `queryGovernor`, for example) is listed
-under both. "None" means the engine gains no replacement; the linked reference describes the function and what to use
-instead. Methods that stay are not listed.
+<!-- include: route-overview/by-governor -->
 
 <!-- MIGRATION_BY_GOVERNOR:START — generated by scripts/generateMigrationByGovernor.mjs; do not edit by hand -->
 
-#### availabilityGovernor
+<!-- include: availability/availabilityGovernor -->
 
-| Old call                                                      | Replacement                                           | Notes                                                                                     |
-| ------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `availabilityGovernor.applyAvailabilityToTournamentRecord`    | None                                                  | See [its reference](/docs/implementation/scheduling/applyAvailabilityToTournamentRecord). |
-| `availabilityGovernor.buildDayRange`                          | `availability.buildDayRange`                          | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.buildEdges`                             | `availability.buildEdges`                             | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.buildSchedulingProfileFromUISelections` | `availability.buildSchedulingProfileFromUISelections` | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.calculateCapacityStats`                 | `availability.calculateCapacityStats`                 | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.calculateCourtHours`                    | `availability.calculateCourtHours`                    | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.clampDragToCollisions`                  | `availability.clampDragToCollisions`                  | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.clampToDayRange`                        | `availability.clampToDayRange`                        | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.compareCapacityCurves`                  | `availability.compareCapacityCurves`                  | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.computePlanItemId`                      | `availability.computePlanItemId`                      | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.courtDayKey`                            | `availability.courtDayKey`                            | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.courtKey`                               | `availability.courtKey`                               | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.createFollowByEvaluator`                | `availability.createFollowByEvaluator`                | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.deriveRailSegments`                     | `availability.deriveRailSegments`                     | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.diffMinutes`                            | `availability.diffMinutes`                            | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.EvaluatorRegistry`                      | None                                                  | See [its reference](/docs/implementation/scheduling/EvaluatorRegistry).                   |
-| `availabilityGovernor.extractDay`                             | `availability.extractDay`                             | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.filterCapacityCurve`                    | `availability.filterCapacityCurve`                    | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.findBlocksContainingTime`               | `availability.findBlocksContainingTime`               | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.formatConflicts`                        | `availability.formatConflicts`                        | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.generateCapacityCurve`                  | `availability.generateCapacityCurve`                  | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.getHighestSeverity`                     | `availability.getHighestSeverity`                     | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.groupConflictsBySeverity`               | `availability.groupConflictsBySeverity`               | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.hhmmToMinutes`                          | `availability.hhmmToMinutes`                          | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.intervalsOverlap`                       | `availability.intervalsOverlap`                       | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.iterateDayTicks`                        | `availability.iterateDayTicks`                        | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.mergeAdjacentSegments`                  | `availability.mergeAdjacentSegments`                  | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.mergeOverlappingAvailability`           | `availability.mergeOverlappingAvailability`           | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.minutesToHhmm`                          | `availability.minutesToHhmm`                          | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.overlappingRange`                       | `availability.overlappingRange`                       | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.railsToDateAvailability`                | `availability.railsToDateAvailability`                | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.rangesOverlap`                          | `availability.rangesOverlap`                          | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.resolveCourtId`                         | `availability.resolveCourtId`                         | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.resolveStatus`                          | `availability.resolveStatus`                          | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.resolveVenueId`                         | `availability.resolveVenueId`                         | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.runValidationPipeline`                  | `availability.runValidationPipeline`                  | The same params object.                                                                   |
-| `availabilityGovernor.sampleCapacityCurve`                    | `availability.sampleCapacityCurve`                    | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.snapIsoToGranularity`                   | `availability.snapIsoToGranularity`                   | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.snapToGranularity`                      | `availability.snapToGranularity`                      | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.sortBlocksByStart`                      | `availability.sortBlocksByStart`                      | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.sortEdges`                              | `availability.sortEdges`                              | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.timeInsideBlock`                        | `availability.timeInsideBlock`                        | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.todsAvailabilityToBlocks`               | None                                                  | See [its reference](/docs/implementation/scheduling/todsAvailabilityToBlocks).            |
-| `availabilityGovernor.validateDateAvailability`               | `availability.validateDateAvailability`               | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.validateSchedulingProfileFormat`        | `availability.validateSchedulingProfileFormat`        | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.validateSegments`                       | `availability.validateSegments`                       | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.venueDayKey`                            | `availability.venueDayKey`                            | Positional arguments: call it directly, not through an engine.                            |
-| `availabilityGovernor.venueKey`                               | `availability.venueKey`                               | Positional arguments: call it directly, not through an engine.                            |
+<!-- include: draws/drawsGovernor -->
 
-#### drawsGovernor
+<!-- include: events-and-entries/entriesGovernor -->
 
-| Old call                                       | Replacement                         | Notes                                                                                          |
-| ---------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `drawsGovernor.addFinishingRounds`             | None                                | See [its reference](/docs/implementation/draws/addFinishingRounds).                            |
-| `drawsGovernor.addGoesTo`                      | Several routes                      | See [the supported routes](/docs/implementation/records/addGoesTo#supported-migration-routes). |
-| `drawsGovernor.generateDrawStructuresAndLinks` | None                                | See [its reference](/docs/implementation/draws/generateDrawStructuresAndLinks).                |
-| `drawsGovernor.getDrawCompleteness`            | None                                | See [its reference](/docs/implementation/draws/getDrawCompleteness).                           |
-| `drawsGovernor.getDrawDefinitionTimeItem`      | None                                | See [its reference](/docs/implementation/scheduling/getDrawDefinitionTimeItem).                |
-| `drawsGovernor.getDrawStructures`              | None                                | See [its reference](/docs/implementation/records/getDrawStructures).                           |
-| `drawsGovernor.getDrawTypeCoercion`            | `tools.draws.getDrawTypeCoercion`   | The same params object.                                                                        |
-| `drawsGovernor.getPositionsPlayedOff`          | None                                | See [its reference](/docs/implementation/draws/getPositionsPlayedOff).                         |
-| `drawsGovernor.hasLuckyRounds`                 | None                                | See [its reference](/docs/implementation/draws/hasLuckyRounds).                                |
-| `drawsGovernor.isAdHocType`                    | `tools.draws.isAdHocType`           | Positional arguments: call it directly, not through an engine.                                 |
-| `drawsGovernor.isLadder`                       | `tools.draws.isLadder`              | Positional arguments: call it directly, not through an engine.                                 |
-| `drawsGovernor.predictDrawCompetitiveBands`    | None                                | See [its reference](/docs/implementation/draws/predictDrawCompetitiveBands).                   |
-| `drawsGovernor.remapDrawDefinitionMatchUpIds`  | None                                | See [its reference](/docs/implementation/draws/remapDrawDefinitionMatchUpIds).                 |
-| `drawsGovernor.updateTeamLineUp`               | None                                | See [its reference](/docs/implementation/draws/updateTeamLineUp).                              |
-| `drawsGovernor.validatePlayoffGroups`          | `tools.draws.validatePlayoffGroups` | The same params object.                                                                        |
+<!-- include: events-and-entries/eventGovernor -->
 
-#### entriesGovernor
+<!-- include: draws/generationGovernor -->
 
-| Old call                                          | Replacement                        | Notes                                                                              |
-| ------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `entriesGovernor.getEffectiveRegistrationProfile` | None                               | See [its reference](/docs/implementation/records/getEffectiveRegistrationProfile). |
-| `entriesGovernor.getEntryFeeRange`                | `tools.entries.getEntryFeeRange`   | Positional arguments: call it directly, not through an engine.                     |
-| `entriesGovernor.getEventEntryFees`               | None                               | See [its reference](/docs/implementation/records/getEventEntryFees).               |
-| `entriesGovernor.isIndeterminateFee`              | `tools.entries.isIndeterminateFee` | Positional arguments: call it directly, not through an engine.                     |
-| `entriesGovernor.resolveEntryFee`                 | `tools.entries.resolveEntryFee`    | Positional arguments: call it directly, not through an engine.                     |
+<!-- include: tournament-administration/ladderGovernor -->
 
-#### eventGovernor
+<!-- include: scoring-and-formats/matchUpFormatGovernor -->
 
-| Old call                             | Replacement | Notes                                                                   |
-| ------------------------------------ | ----------- | ----------------------------------------------------------------------- |
-| `eventGovernor.getEligibleEvents`    | None        | See [its reference](/docs/implementation/records/getEligibleEvents).    |
-| `eventGovernor.getEventCompleteness` | None        | See [its reference](/docs/implementation/records/getEventCompleteness). |
-| `eventGovernor.removeScaleValues`    | None        | See [its reference](/docs/implementation/records/removeScaleValues).    |
-| `eventGovernor.validateCategory`     | None        | See [its reference](/docs/implementation/validation/validateCategory).  |
+<!-- include: match-ups-and-participants/matchUpGovernor -->
 
-#### generationGovernor
+<!-- include: simulation/mocksGovernor -->
 
-| Old call                                            | Replacement | Notes                                                                           |
-| --------------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `generationGovernor.generateDrawStructuresAndLinks` | None        | See [its reference](/docs/implementation/draws/generateDrawStructuresAndLinks). |
+<!-- include: officiating-and-sanctioning/officiatingGovernor -->
 
-#### ladderGovernor
+<!-- include: match-ups-and-participants/participantGovernor -->
 
-| Old call                              | Replacement | Notes                                                                   |
-| ------------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `ladderGovernor.getLadderMovement`    | None        | See [its reference](/docs/implementation/records/getLadderMovement).    |
-| `ladderGovernor.refreshLadderRatings` | None        | See [its reference](/docs/implementation/records/refreshLadderRatings). |
+<!-- include: publishing/publishingGovernor -->
 
-#### matchUpFormatGovernor
+<!-- include: shared-query/queryGovernor -->
 
-| Old call                                          | Replacement                               | Notes                                                                                                                          |
-| ------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `matchUpFormatGovernor.aggregateDeciderSetNumber` | `tools.formats.aggregateDeciderSetNumber` | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
-| `matchUpFormatGovernor.finalSetGoverns`           | `tools.formats.finalSetGoverns`           | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
-| `matchUpFormatGovernor.isAggregateFormat`         | `tools.formats.isAggregateFormat`         | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
-| `matchUpFormatGovernor.isValid`                   | `tools.formats.isValidMatchUpFormat`      | The same params object. Renamed. The governor is retired.                                                                      |
-| `matchUpFormatGovernor.isValidMatchUpFormat`      | `tools.formats.isValidMatchUpFormat`      | The same params object. The engine method stays: `matchUpGovernor` and `queryGovernor` keep the name. The governor is retired. |
-| `matchUpFormatGovernor.parse`                     | `tools.formats.parse`                     | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
-| `matchUpFormatGovernor.stringify`                 | `tools.formats.stringify`                 | Positional arguments: call it directly, not through an engine. The governor is retired.                                        |
-| `matchUpFormatGovernor.validateMatchUpFormat`     | `tools.formats.validateMatchUpFormat`     | The same params object. The governor is retired.                                                                               |
+<!-- include: rankings/rankingGovernor -->
 
-#### matchUpGovernor
+<!-- include: officiating-and-sanctioning/sanctioningGovernor -->
 
-| Old call                                         | Replacement                                   | Notes                                                                             |
-| ------------------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `matchUpGovernor.calculateMatchUpMargin`         | `tools.matchUps.calculateMatchUpMargin`       | The same params object.                                                           |
-| `matchUpGovernor.getMatchUpRatingDelta`          | None                                          | See [its reference](/docs/implementation/records/getMatchUpRatingDelta).          |
-| `matchUpGovernor.getMatchUpType`                 | `tools.matchUps.getMatchUpType`               | The same params object.                                                           |
-| `matchUpGovernor.participantScheduledMatchUps`   | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                           |
-| `matchUpGovernor.predictMatchUpCompetitiveBands` | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands). |
-| `matchUpGovernor.setMatchUpState`                | `matchUpGovernor.setMatchUpStatus`            | The same params object. Renamed.                                                  |
-| `matchUpGovernor.validMatchUp`                   | `tools.matchUps.validMatchUp`                 | Positional arguments: call it directly, not through an engine.                    |
-| `matchUpGovernor.validMatchUps`                  | `tools.matchUps.validMatchUps`                | Positional arguments: call it directly, not through an engine.                    |
+<!-- include: tournament-administration/scheduleGovernor -->
 
-#### mocksGovernor
+<!-- include: scoring-and-formats/scoreGovernor -->
 
-| Old call                                       | Replacement                                         | Notes                                                                                 |
-| ---------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `mocksGovernor.completeDrawMatchUps`           | `simulationGovernor.completeDrawMatchUps`           | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
-| `mocksGovernor.generateOutcome`                | `simulationGovernor.generateOutcome`                | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
-| `mocksGovernor.generateOutcomeFromScoreString` | `simulationGovernor.generateOutcomeFromScoreString` | The same params object. The engine method stays: `simulationGovernor` keeps the name. |
+<!-- include: tournament-administration/tieFormatGovernor -->
 
-#### officiatingGovernor
+<!-- include: tournament-administration/tournamentGovernor -->
 
-| Old call                                                  | Replacement                                             | Notes                   |
-| --------------------------------------------------------- | ------------------------------------------------------- | ----------------------- |
-| `officiatingGovernor.queryOfficialRecord`                 | `tools.officiating.queryOfficialRecord`                 | The same params object. |
-| `officiatingGovernor.validateOfficiatingStatusTransition` | `tools.officiating.validateOfficiatingStatusTransition` | The same params object. |
-
-#### participantGovernor
-
-| Old call                                          | Replacement                     | Notes                                                                          |
-| ------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
-| `participantGovernor.getParticipantTimeItem`      | None                            | See [its reference](/docs/implementation/scheduling/getParticipantTimeItem).   |
-| `participantGovernor.getPresenceExpectation`      | None                            | See [its reference](/docs/implementation/records/getPresenceExpectation).      |
-| `participantGovernor.getPresenceRules`            | None                            | See [its reference](/docs/implementation/records/getPresenceRules).            |
-| `participantGovernor.getScaleValues`              | `tools.rankings.getScaleValues` | The same params object.                                                        |
-| `participantGovernor.validateLineUp`              | None                            | See [its reference](/docs/implementation/validation/validateLineUp).           |
-| `participantGovernor.validatePresenceAttribution` | None                            | See [its reference](/docs/implementation/records/validatePresenceAttribution). |
-
-#### publishingGovernor
-
-| Old call                                     | Replacement                                | Notes                                                                                                           |
-| -------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `publishingGovernor.getRoundVisibilityState` | `tools.publishing.getRoundVisibilityState` | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `publishingGovernor.isEmbargoed`             | `tools.publishing.isEmbargoed`             | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `publishingGovernor.isTournamentPublished`   | the `getPublishState` query                | It takes a whole record.                                                                                        |
-| `publishingGovernor.isTournamentVisible`     | None                                       | See [its reference](/docs/implementation/records/isTournamentVisible).                                          |
-| `publishingGovernor.isVisiblyPublished`      | `tools.publishing.isVisiblyPublished`      | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-
-#### queryGovernor
-
-| Old call                                        | Replacement                                   | Notes                                                                                                           |
-| ----------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `queryGovernor.addGoesTo`                       | Several routes                                | See [the supported routes](/docs/implementation/records/addGoesTo#supported-migration-routes).                  |
-| `queryGovernor.calculateMatchUpMargin`          | `tools.matchUps.calculateMatchUpMargin`       | The same params object.                                                                                         |
-| `queryGovernor.getAllowedDrawTypes`             | None                                          | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                          |
-| `queryGovernor.getDrawCompleteness`             | None                                          | See [its reference](/docs/implementation/draws/getDrawCompleteness).                                            |
-| `queryGovernor.getDrawDefinitionTimeItem`       | None                                          | See [its reference](/docs/implementation/scheduling/getDrawDefinitionTimeItem).                                 |
-| `queryGovernor.getDrawStructures`               | None                                          | See [its reference](/docs/implementation/records/getDrawStructures).                                            |
-| `queryGovernor.getDrawTypeCoercion`             | `tools.draws.getDrawTypeCoercion`             | The same params object.                                                                                         |
-| `queryGovernor.getEffectiveRegistrationProfile` | None                                          | See [its reference](/docs/implementation/records/getEffectiveRegistrationProfile).                              |
-| `queryGovernor.getEligibleEvents`               | None                                          | See [its reference](/docs/implementation/records/getEligibleEvents).                                            |
-| `queryGovernor.getEntryFeeRange`                | `tools.entries.getEntryFeeRange`              | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.getEventCompleteness`            | None                                          | See [its reference](/docs/implementation/records/getEventCompleteness).                                         |
-| `queryGovernor.getEventEntryFees`               | None                                          | See [its reference](/docs/implementation/records/getEventEntryFees).                                            |
-| `queryGovernor.getMatchUpRatingDelta`           | None                                          | See [its reference](/docs/implementation/records/getMatchUpRatingDelta).                                        |
-| `queryGovernor.getMatchUpType`                  | `tools.matchUps.getMatchUpType`               | The same params object.                                                                                         |
-| `queryGovernor.getParticipantTimeItem`          | None                                          | See [its reference](/docs/implementation/scheduling/getParticipantTimeItem).                                    |
-| `queryGovernor.getPositionsPlayedOff`           | None                                          | See [its reference](/docs/implementation/draws/getPositionsPlayedOff).                                          |
-| `queryGovernor.getPresenceExpectation`          | None                                          | See [its reference](/docs/implementation/records/getPresenceExpectation).                                       |
-| `queryGovernor.getPresenceRules`                | None                                          | See [its reference](/docs/implementation/records/getPresenceRules).                                             |
-| `queryGovernor.getRoundVisibilityState`         | `tools.publishing.getRoundVisibilityState`    | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `queryGovernor.getScaleValues`                  | `tools.rankings.getScaleValues`               | The same params object.                                                                                         |
-| `queryGovernor.getTournamentTimeItem`           | None                                          | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                     |
-| `queryGovernor.hasLuckyRounds`                  | None                                          | See [its reference](/docs/implementation/draws/hasLuckyRounds).                                                 |
-| `queryGovernor.isAdHocType`                     | `tools.draws.isAdHocType`                     | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isEmbargoed`                     | `tools.publishing.isEmbargoed`                | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `queryGovernor.isIndeterminateFee`              | `tools.entries.isIndeterminateFee`            | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isLadder`                        | `tools.draws.isLadder`                        | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.isTournamentPublished`           | the `getPublishState` query                   | It takes a whole record.                                                                                        |
-| `queryGovernor.isTournamentVisible`             | None                                          | See [its reference](/docs/implementation/records/isTournamentVisible).                                          |
-| `queryGovernor.isVisiblyPublished`              | `tools.publishing.isVisiblyPublished`         | Positional arguments: call it directly, not through an engine. Pass `asOf`: optional in 7.x, required in 8.0.0. |
-| `queryGovernor.participantScheduledMatchUps`    | `tools.matchUps.participantScheduledMatchUps` | The same params object.                                                                                         |
-| `queryGovernor.predictDrawCompetitiveBands`     | None                                          | See [its reference](/docs/implementation/draws/predictDrawCompetitiveBands).                                    |
-| `queryGovernor.predictMatchUpCompetitiveBands`  | None                                          | See [its reference](/docs/implementation/records/predictMatchUpCompetitiveBands).                               |
-| `queryGovernor.publicFindVenue`                 | None                                          | See [its reference](/docs/implementation/scheduling/publicFindVenue).                                           |
-| `queryGovernor.resolveEntryFee`                 | `tools.entries.resolveEntryFee`               | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.validateCollectionDefinition`    | None                                          | See [its reference](/docs/implementation/validation/validateCollectionDefinition).                              |
-| `queryGovernor.validateLineUp`                  | None                                          | See [its reference](/docs/implementation/validation/validateLineUp).                                            |
-| `queryGovernor.validatePlayoffGroups`           | `tools.draws.validatePlayoffGroups`           | The same params object.                                                                                         |
-| `queryGovernor.validatePresenceAttribution`     | None                                          | See [its reference](/docs/implementation/records/validatePresenceAttribution).                                  |
-| `queryGovernor.validMatchUp`                    | `tools.matchUps.validMatchUp`                 | Positional arguments: call it directly, not through an engine.                                                  |
-| `queryGovernor.validMatchUps`                   | `tools.matchUps.validMatchUps`                | Positional arguments: call it directly, not through an engine.                                                  |
-
-#### rankingGovernor
-
-| Old call                               | Replacement                           | Notes                            |
-| -------------------------------------- | ------------------------------------- | -------------------------------- |
-| `rankingGovernor.applyDerivedRankings` | `tools.rankings.deriveRankingList`    | The same params object. Renamed. |
-| `rankingGovernor.getAwardPoints`       | `tools.rankings.getAwardPoints`       | The same params object.          |
-| `rankingGovernor.getParticipantPoints` | `tools.rankings.getParticipantPoints` | The same params object.          |
-| `rankingGovernor.getQualityWinPoints`  | `tools.rankings.getQualityWinPoints`  | The same params object.          |
-
-#### sanctioningGovernor
-
-| Old call                                       | Replacement                                  | Notes                   |
-| ---------------------------------------------- | -------------------------------------------- | ----------------------- |
-| `sanctioningGovernor.querySanctioningRecord`   | `tools.sanctioning.querySanctioningRecord`   | The same params object. |
-| `sanctioningGovernor.validateStatusTransition` | `tools.sanctioning.validateStatusTransition` | The same params object. |
-
-#### scheduleGovernor
-
-| Old call                                    | Replacement | Notes                                                                          |
-| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `scheduleGovernor.validateScheduleScenario` | None        | See [its reference](/docs/implementation/validation/validateScheduleScenario). |
-
-#### scoreGovernor
-
-| Old call                                 | Replacement                              | Notes                                                                                                 |
-| ---------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `scoreGovernor.addPoint`                 | `tools.scoring.addPoint`                 | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.analyzeSequence`          | `tools.scoring.analyzeSequence`          | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.calculateMatchStatistics` | `tools.scoring.calculateMatchStatistics` | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.calculatePointsTo`        | `tools.scoring.calculatePointsTo`        | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.createMatchUp`            | None                                     | See [its reference](/docs/implementation/scoring/createMatchUp).                                      |
-| `scoreGovernor.deduceMatchUpFormat`      | `tools.scoring.deduceMatchUpFormat`      | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.enrichPointHistory`       | `tools.scoring.enrichPointHistory`       | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.exportMatchUpJSON`        | `tools.scoring.exportMatchUpJSON`        | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getEpisodes`              | `tools.scoring.getEpisodes`              | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getQuickStats`            | `tools.scoring.getQuickStats`            | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getScore`                 | `tools.scoring.getScore`                 | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getScoreboard`            | `tools.scoring.getScoreboard`            | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getSetScoreString`        | `tools.scoring.getSetScoreString`        | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.getWinner`                | `tools.scoring.getWinner`                | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.groupByMatch`             | `tools.scoring.groupByMatch`             | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.inferServeSide`           | `tools.scoring.inferServeSide`           | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.isComplete`               | `tools.scoring.isComplete`               | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.isValidMatchUpFormat`     | `tools.formats.isValidMatchUpFormat`     | The same params object. The engine method stays: `matchUpGovernor` and `queryGovernor` keep the name. |
-| `scoreGovernor.mcpValidator`             | `tools.scoring.mcpValidator`             | The same params object.                                                                               |
-| `scoreGovernor.parseCSV`                 | `tools.scoring.parseCSV`                 | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.parseMatchUpFormat`       | `tools.formats.parse`                    | Positional arguments: call it directly, not through an engine. Renamed.                               |
-| `scoreGovernor.parseMCPPoint`            | `tools.scoring.parseMCPPoint`            | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.pbpValidator`             | `tools.scoring.pbpValidator`             | The same params object.                                                                               |
-| `scoreGovernor.pointParser`              | `tools.scoring.pointParser`              | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.resolvePointValue`        | `tools.scoring.resolvePointValue`        | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.shotParser`               | `tools.scoring.shotParser`               | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.shotSplitter`             | `tools.scoring.shotSplitter`             | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.stringifyMatchUpFormat`   | `tools.formats.stringify`                | Positional arguments: call it directly, not through an engine. Renamed.                               |
-| `scoreGovernor.toStatObjects`            | `tools.scoring.toStatObjects`            | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateMatchUp`          | None                                     | See [its reference](/docs/implementation/scoring/validateMatchUp).                                    |
-| `scoreGovernor.validateMatchUpScore`     | `tools.scoring.validateMatchUpScore`     | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateMCPMatch`         | `tools.scoring.validateMCPMatch`         | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateSetScore`         | `tools.scoring.validateSetScore`         | Positional arguments: call it directly, not through an engine.                                        |
-| `scoreGovernor.validateTieFormat`        | `tools.formats.validateTieFormat`        | The same params object.                                                                               |
-
-#### tieFormatGovernor
-
-| Old call                                         | Replacement | Notes                                                                              |
-| ------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------- |
-| `tieFormatGovernor.removeOrphanedTieFormats`     | None        | See [its reference](/docs/implementation/validation/removeOrphanedTieFormats).     |
-| `tieFormatGovernor.validateCollectionDefinition` | None        | See [its reference](/docs/implementation/validation/validateCollectionDefinition). |
-
-#### tournamentGovernor
-
-| Old call                                             | Replacement                                           | Notes                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `tournamentGovernor.addNotes`                        | None                                                  | See [its reference](/docs/implementation/records/addNotes).                                                |
-| `tournamentGovernor.getAllowedDrawTypes`             | None                                                  | See [its reference](/docs/implementation/records/getAllowedDrawTypes).                                     |
-| `tournamentGovernor.getTournamentTimeItem`           | None                                                  | See [its reference](/docs/implementation/scheduling/getTournamentTimeItem).                                |
-| `tournamentGovernor.query.cleanExpiredMutationLocks` | `tournamentGovernor.mutate.cleanExpiredMutationLocks` | The same params object. The engine method stays: `queryGovernor` keeps the name. Only this placement goes. |
-| `tournamentGovernor.removeNotes`                     | None                                                  | See [its reference](/docs/implementation/records/removeNotes).                                             |
-
-#### venueGovernor
-
-| Old call                        | Replacement | Notes                                                                 |
-| ------------------------------- | ----------- | --------------------------------------------------------------------- |
-| `venueGovernor.publicFindVenue` | None        | See [its reference](/docs/implementation/scheduling/publicFindVenue). |
+<!-- include: tournament-administration/venueGovernor -->
 
 <!-- MIGRATION_BY_GOVERNOR:END -->
 
-## Other 8.0.0 changes
+<!-- include: release-changes/overview -->
 
-Each change below is planned for 8.0.0 and announced in 7.x; one marked _proposed_ still awaits its final decision. The 8.0.0 release notes repeat this list with links.
+<!-- include: route-overview/routes -->
 
-From the first 7.x release after 7.48.0, the published type declarations carry a `@deprecated` tag, which an editor
-shows as a strike-through with its message, on:
+<!-- include: release-changes/behaviour -->
 
-- each method leaving the engines and governors, and each positional governor function moving to `tools` or
-  `availability`: on the governor member (`drawsGovernor.addGoesTo`, `drawsGovernor.query.addGoesTo`,
-  `governors.drawsGovernor.addGoesTo` and the `tods-competition-factory/governors` subpath) and on the
-  `tournamentEngine` / `competitionEngine` method where the engine types it;
-- `utilities`;
-- `getNotices` and the `notices` field of `CallListenerArgs`, `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants`
-  option, `getTournamentInfo`'s `eventInfo` and `EntryFee`.
+<!-- include: draw-generation/behaviour -->
 
-The message names the replacement where there is one, and otherwise links this guide. The asynchronous engines and the
-untyped `syncEngine` / `askEngine` show no tag, and the other symbols below are not tagged in the declarations; 7.48.0
-and earlier carry no tags at all.
+<!-- include: draws/swaps -->
 
-### Engine and governor routes
+<!-- include: draws/pending -->
 
-- **127 governor routes leave the production governors, and 122 of them leave the engines too.** The other five keep their engine method because another governor still holds the name (`isValidMatchUpFormat`, `cleanExpiredMutationLocks` and the three mocks-governor simulation aliases). See the [engine API transition](/docs/implementation/engine-api-transition-8) for the list, the replacement where one exists, and the standalone-export decision for each.
-- **`matchUpFormatCode` and `matchUpFormatGovernor` are retired.** `tools.formats` is the single format surface, including the format validators.
-- **`addFinishingRounds`** leaves its governor, and **`applyDerivedRankings`** is available only as `tools.rankings.deriveRankingList`.
-- **`setMatchUpState`** is removed from the engine surface. Use `setMatchUpStatus`.
-- **`tournamentGovernor.query.cleanExpiredMutationLocks`** is removed; the function stays on `tournamentGovernor.mutate`, because it writes.
-- **The mocks-governor simulation aliases** (`generateOutcome`, `generateOutcomeFromScoreString`, `completeDrawMatchUps`) are removed from `mocksGovernor`. Use `simulationGovernor`. `mocksEngine` mounts `simulationGovernor`, so `mocksEngine.generateOutcome` and the other two keep working unchanged.
+<!-- include: draws/bye-seats -->
 
-### Behaviour changes
+<!-- include: draws/records -->
 
-- _Proposed:_ **the default `stampScope` becomes `'modified'`.** The factory `{ version, timeStamp }` stamp goes on each drawDefinition a call modified, and on the tournament only when something outside its draws changed. A consumer that reads `tournament.factory` as "last write anywhere" must read the draw stamps. Opt in during 7.x with `engine.stampScope('modified')`. A custom state provider uses the optional `cycleModifiedTopics` hook.
-- **`addFlight` refuses a participant already in another flight** with `EXISTING_FLIGHT` (and `context.participantIds`) unless `force: true`. In 7.x it returns a `PARTICIPANT_IN_OTHER_FLIGHT` warning and still adds.
-- **`addPoint` no longer mutates the matchUp it is given.** Use its return value.
-- **Generators no longer attach.** `generateLineUps` (`attach`), `generateFlightProfile` (`attachFlightProfile`), `drawMatic` (`updateParticipantRatings`), `generateDrawTypeAndModifyDrawDefinition` (`modifyOriginal`), `generateEventsFromTieFormat` (attaching unless `addEvents: false`) and `generateTournamentRecord` through an engine return what they generate. Call the matching attach mutation to store it.
-- **Writes are native only.** The `LEGACY` and `BRIDGE` schema write modes are removed. Records written by them are still read.
-- **The `appliedPolicies` extension is no longer written** (the first-class `appliedPolicies` attribute replaces it). It is still read from older records.
-- **The positional `matchUpStatusCodes` array is no longer written or read for decisions.** See [Records written before 8.0.0](#records-written-before-800).
-- **Penalties refuse the old label spellings and the two misspelled type values** (the deprecated aliases of `EQUIPMENT_VIOLATION` and `FAILURE_TO_SIGN_IN`). Store `PenaltyTypeEnum` codes.
-- **Date helpers need the instant.** Exported date helpers lose their implicit "now" in 8.0.0. In 7.x, pass a Date or ISO date string as the second argument to `tools.plainDate.isDateInPast(dateString, asOf)` and `tools.generateTimeCode(index, asOf)`. When omitted, both still read the call clock.
-- **`asOf` is required** on `tools.publishing` (`isEmbargoed`, `isVisiblyPublished`, `getRoundVisibilityState`).
+<!-- include: match-ups-and-participants/status -->
 
-### Records written before 8.0.0
+<!-- include: match-ups-and-participants/exit-receipts -->
 
-8.0.0 reads any tournament record a 7.x or earlier release wrote: every query works on it unchanged.
+<!-- include: match-ups-and-participants/team-line-actions -->
 
-Writes are stricter. 8.0.0 records a matchUp's exit and status reasons by side, under the side keys it introduces. A
-matchUp whose stored shape predates those keys is not rewritten when a record loads, and 8.0.0 does not silently
-convert it on write either:
+<!-- include: records/plain-data -->
 
-- **A write to such a matchUp is refused** unless the caller passes `force: true`. The refusal changes nothing.
-- **A forced write uses the new representation alone.** It stores the side-keyed form and does not keep the older shape
-  beside it.
+<!-- include: release-changes/options -->
 
-Status reasons travel side-keyed:
+<!-- include: types/schema -->
 
-- **The positional `matchUpStatusCodes` array is no longer written, and no outcome or mutation decision reads it.** On
-  an older record it stays where it is.
-- **A write that carries no reason keeps the stored ones.** Pass reasons by side to change them.
+<!-- include: packaging/package -->
 
-### Removed options, constants and fields
+<!-- include: catalogue/resources -->
 
-- `scheduleCompletedMatchUps` on `scheduleProfileRounds`, `scheduleProfileGrid`, `proAutoSchedule` and mocks `generateTournamentRecord`; and the ignored `pro` and `useGarman` params on `scheduleProfileRounds`. The manual schedule-write methods keep their own correction flag.
-- `availabilityConstants` (use `dayStateConstants`), `SCHEDULE_METHOD`, the `restrictAdHocRoundParticipants` option, `getTournamentInfo`'s `eventInfo`, the `EntryFee` alias, and the long-deprecated `getNotices` / `notices`.
-- `POLICY_PRINT_DEFAULT` and its `fixtures.policies` export.
-- `ScoringEngine.markHardBoundary`, `SetScore.hardBoundaries` and `Point.hardBoundary`.
-- The competitionFormat fixtures' `label` fields.
+<!-- include: outcomes/pipeline -->
 
-### Types and schema
-
-- **`Structure` and `DrawLink` become hard unions.** Narrow on `structureType` (or use `matchUpsOf`, `positionAssignmentsOf`, `structuresOf`) before reading `matchUps`, `structures` or `positionAssignments`. `tournament.schema.json` gains the matching `oneOf`/`if`.
-- **Declaration corrections:** `TallyResultType.report`, `automatedPositioning`'s `conflicts`, `ApplyLineUps.lineUps` and `matchUpDailyLimits` now describe what they hold.
-- **Stricter types** across the package (the `implicit-any` campaign). Some loosely typed call sites may need annotations.
-
-### Packaging
-
-- **The package is `competition-factory`.** `tods-competition-factory` 7.x stays installable and is not maintained after 8.0.0.
-- **Named catalogue formats and provider policies move to a separate resource package.** Defaults the engine reads stay in the core. The resource package is named in the 8.0.0 release notes.
-
-### Named catalogue inputs
-
-Named catalogue entries (the named tie formats such as `COLLEGE_D3` or `USTA_GOLD_TEAM_CHALLENGE`, and the ratings
-presets such as `POLICY_RATINGS_ELO_538_NHL`) move to the resource package in 8.0.0, so the core no longer resolves a
-name to one. These inputs are deprecated in 7.x:
-
-| Input                                                                                                 | 8.0.0 replacement                                           |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `addEvent` `event.tieFormatName`                                                                      | `event.tieFormat`, a `tieFormat` object                     |
-| `generateDrawDefinition` `tieFormatName`, when the event holds no tieFormat of that name              | `tieFormat`                                                 |
-| `generateEventsFromTieFormat` `tieFormatName`                                                         | `tieFormat`                                                 |
-| a mocksEngine profile's `tieFormatName` (draw, event, league and season profiles)                     | the profile's `tieFormat`                                   |
-| an `EventBuilder` `team(name)` or `tieFormat(name)` string                                            | `team(tieFormat)` or `tieFormat(tieFormat)` with the object |
-| a `ratingsPolicy` preset name, in a `competitionFormat` or a competition policy's `dynamicFormRating` | the ratings policy object                                   |
-
-In 7.x each name still resolves, and the behaviour is unchanged. The first use of each input in a process emits one
-warning; later uses do not. Under Node it is a `DeprecationWarning` with the code `FACTORY_CATALOGUE_NAME`, so
-`--no-deprecation`, `NODE_NO_WARNINGS` and `process.on('warning')` apply to it; elsewhere it is a `console.warn`.
-A `tieFormatName` that matches a tieFormat the event already holds is a label, not a catalogue lookup, and does not
-warn.
-
-Stored records read unchanged. Every stored TEAM tie carries its full `tieFormat`, and a `tieFormatName` on a stored
-record is a label. From 7.x, a preset name is stored by value when it is attached: a `competitionFormat` (`addEvent`,
-`modifyEvent`) and a competition policy's `dynamicFormRating` (`attachPolicies`) store the preset's full policy as
-`ratingsPolicy`, and keep the name beside it as `ratingsPolicyName`, a label. Such a record rates in 8.0.0 without the
-preset. A record stored earlier with only a preset name rates in 7.x; to rate it in 8.0.0, attach the policy object
-(`modifyEvent` with the `competitionFormat`, or `attachPolicies` with `allowReplacement`), or pass `ratingsPolicy` to
-`generateDynamicRatings`.
-
-### The outcome pipeline selector is removed
-
-v2 is the outcome pipeline's default in 7.x, and `v1` stays selectable as a fallback through 7.x (see
-[the outcome pipeline § 7.1](/docs/concepts/outcome-pipeline#71-two-implementations-s2)). The selector is
-deprecated in 7.x and removed in 8.0.0: `engine.outcomePipeline` and `engine.getOutcomePipeline`, `globalState`'s
-`setOutcomePipeline` and `getOutcomePipeline`, and the `outcomePipeline` option of `tools.getMutationFootprint`. Once
-the `v1` and `differential` modes are removed, still within 7.x, the selector accepts only `'v2'`. Remove the calls;
-nothing replaces them, because there is one pipeline.
+<!-- include: records/ids -->

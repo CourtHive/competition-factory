@@ -2,29 +2,31 @@
 title: getTally
 ---
 
-`getTally({ positionAssignment })` is a mode-agnostic reader for the round-robin tally stored on a `PositionAssignment`. Callers should never branch on `schemaWriteMode` — use this helper.
+`getTally({ positionAssignment })` is a shape-agnostic reader for the round-robin tally stored on a `PositionAssignment`. Callers should never branch on how the record was stored — use this helper.
 
 ```ts
-import { queryGovernor } from 'tods-competition-factory';
+import { queryGovernor } from 'competition-factory';
 const { getTally } = queryGovernor;
 
-const { tally } = getTally({ positionAssignment });
-// works in both native (5.0.0 default) and legacy modes
+// a round robin group's assignments
+const { positionAssignments = [] } = tournamentEngine.getPositionAssignments({ drawId, structureId });
+const { tally } = getTally({ positionAssignment: positionAssignments[0] });
+// reads native records and records stored in the retired legacy shape
 ```
 
 ## Why it exists
 
 CODES Phase 1 promoted the round-robin tally and `subOrder` to first-class attributes on `PositionAssignment`. Old code reads `findExtension({element: positionAssignment, name: 'tally'})`; new code reads `positionAssignment.tally` directly.
 
-If consumers branched on the mode flag, every site would have to know whether the record was written by a `native`-mode or `legacy`-mode engine. `getTally` removes the branch — it tries the first-class location, falls back to the extension envelope, and returns whichever is present.
+If consumers branched on the stored shape, every site would have to know whether the record was written natively or by an earlier engine in `legacy` mode. `getTally` removes the branch — it tries the first-class location, falls back to the extension envelope, and returns whichever is present.
 
-## Where the value lives by mode
+## Where the value lives by stored shape
 
-| Mode                                            | Read path                                                                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------- |
-| `native` (5.0.0 default)                        | `positionAssignment.tally`                                                 |
-| `legacy` (4.x default; opt-in for v5 consumers) | `positionAssignment.extensions[{name: 'tally'}].value`                     |
-| `bridge` (interim)                              | Both locations carry the same value — `getTally` reads the first-class one |
+| Stored shape                                 | Read path                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| `native` (the only shape 8.0.0 writes)       | `positionAssignment.tally`                                                 |
+| `legacy` (4.x default; opt-in in 5.x to 7.x) | `positionAssignment.extensions[{name: 'tally'}].value`                     |
+| `bridge` (opt-in in 5.x to 7.x)              | Both locations carry the same value — `getTally` reads the first-class one |
 
 Under the hood the helper is a thin wrapper around `firstClassOrExtension({ element, attribute: 'tally', name: TALLY })`.
 
@@ -47,10 +49,10 @@ Errors come back as the legacy `{ error: { code } }` envelope; wrap with [`unwra
 - [`migrateTournamentRecord`](./migrate-tournament-record.md) — one-shot helper that lifts the legacy shape to native in place.
 - [Round Robin tally policy](../policies/roundRobinTallyPolicy.md) — the policy that drives what the tally contains.
 
-## Supported write-mode names
+## Stored shapes
 
-Current write modes are `native`, `bridge` and `legacy`. The old name `dual` is rejected with
-`ERR_INVALID_VALUES`. Use this table as the shared mode reference for
+8.0.0 writes only the `native` shape. Records stored in the `bridge` and `legacy` shapes by earlier
+engines are still read. Use the table above as the shared reference for
 [migration](./migrate-tournament-record.md) and the [5.0 migration guide](../migration-5.0.0.md).
-The read fallback depends on the record's fields, not the current write setting: the first-class
-attribute wins when present, otherwise the legacy extension is read.
+The read fallback depends on the record's fields, not on any setting: the first-class attribute wins
+when present, otherwise the legacy extension is read.

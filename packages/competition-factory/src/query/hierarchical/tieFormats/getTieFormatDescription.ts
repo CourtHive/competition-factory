@@ -1,6 +1,11 @@
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 
-export function getTieFormatDesc(tieFormat) {
+export function getTieFormatDesc(tieFormat): {
+  tieFormatName?: string;
+  matchUpFormats?: string[];
+  /** one descriptor per collection, `|`-joined; undefined for a tieFormat with no collectionDefinitions */
+  tieFormatDesc?: string;
+} {
   if (!tieFormat) return {};
 
   const matchUpFormats: string[] = [];

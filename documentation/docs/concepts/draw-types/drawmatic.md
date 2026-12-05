@@ -50,30 +50,30 @@ When tournament participants include TEAM-type participants, DrawMatic automatic
 Main entry point. Generates one or more rounds of pairings.
 
 ```typescript
-const result = engine.drawMatic({
+drawMatic(params: {
   // Required
   drawId: string,
 
   // Optional - round generation
-  roundsCount: number,           // Number of rounds to generate (default: 1)
-  participantIds: string[],      // Specific participants to include
+  roundsCount?: number,           // Number of rounds to generate (default: 1)
+  participantIds?: string[],      // Specific participants to include
 
   // Optional - rating configuration
-  scaleName: string,             // Rating system: 'WTN', 'UTR', 'ELO', etc.
-  scaleAccessor: string,         // Property path to extract numeric value
-  dynamicRatings: boolean,       // Calculate ratings from prior results (default: false)
-  refreshDynamic: boolean,       // Recalculate from scratch vs. incremental
-  adHocRatings: Record<string, number>, // Seed ratings by participantId
+  scaleName?: string,             // Rating system: 'WTN', 'UTR', 'ELO', etc.
+  scaleAccessor?: string,         // Property path to extract numeric value
+  dynamicRatings?: boolean,       // Calculate ratings from prior results (default: false)
+  refreshDynamic?: boolean,       // Recalculate from scratch vs. incremental
+  adHocRatings?: Record<string, number>, // Seed ratings by participantId
 
   // Optional - pairing controls
-  encounterValue: number,        // Penalty for repeat matchups (default: 100)
-  sameTeamValue: number,         // Penalty for same-team pairings (default: 100)
-  salted: number | boolean,      // Randomization factor (default: 0.5)
-  restrictEntryStatus: boolean,  // Only pair STRUCTURE_SELECTED entries
+  encounterValue?: number,        // Penalty for repeat matchups (default: 100)
+  sameTeamValue?: number,         // Penalty for same-team pairings (default: 100)
+  salted?: number | boolean,      // Randomization factor (default: 0.5)
+  restrictEntryStatus?: boolean,  // Only pair STRUCTURE_SELECTED entries
 
   // Optional - algorithm tuning
-  maxIterations: number,         // Override default 4000 iteration limit
-});
+  maxIterations?: number,         // Override default 4000 iteration limit
+})
 ```
 
 **Returns:**
@@ -194,7 +194,7 @@ Maximum number of candidate solutions to evaluate. Higher values may find better
 - Minimum 2 participants required
 - DOUBLES events: partner ratings are summed for pairing calculations
 - DOUBLES entries may share an individual (rotating partners). Two such PAIRs never meet, and no individual is scheduled in more than one matchUp per round, so a round over overlapping entries can hold fewer matchUps than entries ÷ 2
-- Round count cannot exceed participants - 1 (everyone must have an opponent)
+- `roundsCount` cannot exceed the rounds of a single round robin, participants - 1 (participants when the count is odd), or twice that with `enableDoubleRobin`; `restrictRoundsCount: false` lifts the limit
 
 ## Pressure Score (PS#)
 

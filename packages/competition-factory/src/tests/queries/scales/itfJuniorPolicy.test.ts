@@ -1,5 +1,4 @@
-import { POLICY_RANKING_POINTS_ITF_JUNIOR_2025 } from '@Fixtures/policies/POLICY_RANKING_POINTS_ITF_JUNIOR_2025';
-import { POLICY_RANKING_POINTS_ITF_JUNIOR } from '@Fixtures/policies/POLICY_RANKING_POINTS_ITF_JUNIOR';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getParticipantPoints } from '@Query/scales/getParticipantPoints';
 import { validateRankingPolicy } from './policyEncoding/validatePolicy';
 import { generateRankingList } from '@Query/scales/generateRankingList';
@@ -7,8 +6,14 @@ import type { AggregationRules } from '@Types/rankingTypes';
 import { mocksEngine, tournamentEngine } from '../../..';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
+import {
+  TEMPLATE_RANKING_POINTS_ITF_JUNIOR,
+  TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025,
+} from '@courthive/competition-catalogue';
 
 // constants
+import { SINGLES, DOUBLES, TEAM_EVENT } from '@Constants/eventConstants';
+import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
 import {
   MAIN,
   PLAYOFF,
@@ -17,8 +22,6 @@ import {
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
-import { SINGLES, DOUBLES, TEAM_EVENT } from '@Constants/eventConstants';
 
 // Ground truth: the points tables of Regulation 31, 2025 and 2026 ITF World Tennis Tour Juniors Regulations.
 // Columns W, F, SF, QF, R16, R32; a missing column awards nothing.
@@ -47,8 +50,8 @@ const JUNIOR_FINALS: Record<string, number[]> = {
 const ACCESSORS = [1, 2, 4, 8, 16, 32];
 
 const POLICIES = [
-  { year: '2025', version: '2025.02', policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR_2025 },
-  { year: '2026', version: '2026.01', policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR },
+  { year: '2025', version: '2025.02', policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025 },
+  { year: '2026', version: '2026.01', policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR },
 ];
 
 function profileNamed(policyDefinitions: any, profileName: string) {
@@ -210,7 +213,7 @@ describe('ITF Junior points from a played draw', () => {
       setState: true,
     });
 
-    const awards = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 4 });
+    const awards = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 4 });
     const points = awards.map((a) => a.positionPoints).sort((a, b) => b - a);
     // W, F, 2 SF, 4 QF, 8 R16; the 16 R32 losers never won a round, so the 45 the table lists is not awarded
     expect(points).toEqual([500, 350, 250, 250, ...Array(4).fill(150), ...Array(8).fill(90)]);
@@ -225,7 +228,7 @@ describe('ITF Junior points from a played draw', () => {
       setState: true,
     });
 
-    const awards = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 4 });
+    const awards = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 4 });
     const points = awards.map((a) => a.positionPoints).sort((a, b) => b - a);
     // one award per partner: 2 W, 2 F, 4 SF, 8 QF; R16 losers never won a round
     expect(points).toEqual([375, 375, 262, 262, ...Array(4).fill(187), ...Array(8).fill(112)]);
@@ -254,7 +257,7 @@ describe('ITF Junior points from a played draw', () => {
     const [winner, ...losers] = qualifierIds;
     completeMainDraw(drawId, winner);
 
-    const awards = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 1 });
+    const awards = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 1 });
     const pointsOf = (participantId: string) =>
       defined(
         awards.find((a) => a.participantId === participantId),
@@ -271,8 +274,8 @@ describe('ITF Junior points from a played draw', () => {
   });
 
   it.each([
-    ['2025', POLICY_RANKING_POINTS_ITF_JUNIOR_2025],
-    ['2026', POLICY_RANKING_POINTS_ITF_JUNIOR],
+    ['2025', TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025],
+    ['2026', TEMPLATE_RANKING_POINTS_ITF_JUNIOR],
   ])('scores the %s ITF Junior Finals by playoff place', (year, policyDefinitions) => {
     const {
       eventIds: [eventId],
@@ -318,7 +321,7 @@ describe('ITF Junior points from a played draw', () => {
       setState: true,
     });
 
-    const awards2026 = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 8 });
+    const awards2026 = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 8 });
     const pointsOf = (participantId: string) =>
       awards2026.find((a) => a.participantId === participantId)?.positionPoints ?? 0;
 
@@ -341,14 +344,14 @@ describe('ITF Junior points from a played draw', () => {
     expect(thirdOrFourth.some((g) => !g.winCount)).toEqual(true);
 
     // 2025 has no Round Robin to Elimination table: the elimination table cannot read a group place
-    const awards2025 = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR_2025, eventId, level: 8 });
+    const awards2025 = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025, eventId, level: 8 });
     expect(awards2025.some((a) => a.positionPoints === 60)).toEqual(false);
   });
 });
 
 describe('ITF Junior 2026 J60: a Lucky Loser Round Robin (Reg. 44 g)', () => {
   const withoutRule = (() => {
-    const policy: any = structuredClone(POLICY_RANKING_POINTS_ITF_JUNIOR);
+    const policy: any = structuredClone(TEMPLATE_RANKING_POINTS_ITF_JUNIOR);
     for (const profile of policy[POLICY_TYPE_RANKING_POINTS].awardProfiles) delete profile.luckyLoserRoundRobin;
     return policy;
   })();
@@ -359,14 +362,14 @@ describe('ITF Junior 2026 J60: a Lucky Loser Round Robin (Reg. 44 g)', () => {
       eventPoints({ policyDefinitions, eventId, level: 8 }).find((a) => a.participantId === luckyLoserId)
         ?.positionPoints;
 
-    expect(pointsOf(POLICY_RANKING_POINTS_ITF_JUNIOR)).toEqual(5);
+    expect(pointsOf(TEMPLATE_RANKING_POINTS_ITF_JUNIOR)).toEqual(5);
     // the contrast: without the rule the quarterfinal loss would score
     expect(pointsOf(withoutRule)).toEqual(10);
   });
 
   it('wins the quarterfinal: earns semifinal points or better', () => {
     const { eventId, luckyLoserId } = drawWithLuckyLoser({ luckyLoserWinsQuarterfinal: true });
-    const award = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 8 }).find(
+    const award = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 8 }).find(
       (a) => a.participantId === luckyLoserId,
     );
     expect([60, 36, 18]).toContain(award?.positionPoints);
@@ -425,7 +428,7 @@ describe('ITF Junior International Team Competitions (level 3)', () => {
     }
     expect(classificationWins).toBeGreaterThan(0);
 
-    const awards = eventPoints({ policyDefinitions: POLICY_RANKING_POINTS_ITF_JUNIOR, eventId, level: 3 });
+    const awards = eventPoints({ policyDefinitions: TEMPLATE_RANKING_POINTS_ITF_JUNIOR, eventId, level: 3 });
     const actual: Record<string, number> = {};
     for (const award of awards.filter((a) => a.linePoints)) {
       expect(actual[award.personId]).toBeUndefined(); // one result per player
@@ -436,7 +439,7 @@ describe('ITF Junior International Team Competitions (level 3)', () => {
   });
 
   it('counts an ITC result among the six best singles results', () => {
-    const aggregationRules = POLICY_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
+    const aggregationRules = TEMPLATE_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
     const pointAwards = [
       { personId: 'p', eventType: SINGLES, level: 4, positionPoints: 250, endDate: '2026-06-01' },
       { personId: 'p', eventType: TEAM_EVENT, level: 3, linePoints: 95, endDate: '2026-06-01' },
@@ -447,7 +450,7 @@ describe('ITF Junior International Team Competitions (level 3)', () => {
 });
 
 describe('ITF Junior combined ranking: doubles count at a quarter', () => {
-  const aggregationRules = POLICY_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
+  const aggregationRules = TEMPLATE_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
 
   function award(eventType: string, positionPoints: number, endDate = '2026-06-01') {
     return { personId: 'p1', eventType, positionPoints, points: positionPoints, level: 4, endDate };
@@ -509,7 +512,7 @@ describe('ITF Junior combined ranking: doubles count at a quarter', () => {
 });
 
 describe('ITF Junior ties: the Reg. 11 countback', () => {
-  const aggregationRules = POLICY_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
+  const aggregationRules = TEMPLATE_RANKING_POINTS_ITF_JUNIOR[POLICY_TYPE_RANKING_POINTS].aggregationRules;
   const asOfDate = '2026-07-01';
 
   function award(personId: string, eventType: string, level: number, points: number) {
@@ -575,15 +578,17 @@ describe('ITF Junior ties: the Reg. 11 countback', () => {
 // mocksEngine completes qualifying but leaves the qualifiers' main draw seats empty: place each winner of the
 // final qualifying round in a qualifier seat. Returns the qualifiers in seat order.
 function placeQualifiers(drawId: string): string[] {
-  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const drawDefinition = defined(tournamentEngine.getEvent({ drawId }).drawDefinition, 'drawDefinition');
   const structure = (stage: string) =>
     defined(
-      drawDefinition.structures.find((s: any) => s.stage === stage),
+      drawDefinition.structures?.find((s: any) => s.stage === stage),
       `${stage} structure`,
     );
   const main = structure(MAIN);
   const qualifying = structure(QUALIFYING);
-  const seats = main.positionAssignments.filter((a: any) => a.qualifier).map((a: any) => a.drawPosition);
+  const seats = defined(positionAssignmentsOf(main), 'positionAssignments')
+    .filter((a: any) => a.qualifier)
+    .map((a: any) => a.drawPosition);
   const qualifierIds = drawMatchUps(drawId)
     .filter((m: any) => m.structureId === qualifying.structureId && m.finishingRound === 1)
     .map((m: any) => m.sides.find((side: any) => side.sideNumber === m.winningSide).participantId);
@@ -678,7 +683,10 @@ function drawWithLuckyLoser({ luckyLoserWinsQuarterfinal }: { luckyLoserWinsQuar
 
   for (const matchUp of drawMatchUps(drawId).filter((m) => m.stage !== PLAY_OFF)) scoreWith(matchUp.matchUpId, 1);
 
-  const structures = tournamentEngine.getEvent({ drawId }).drawDefinition.structures;
+  const structures = defined(
+    defined(tournamentEngine.getEvent({ drawId }).drawDefinition, 'drawDefinition').structures,
+    'structures',
+  );
   const groups = defined(
     structures.find((s: any) => s.stage !== PLAY_OFF),
     'round robin',

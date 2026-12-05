@@ -1,3 +1,5 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +9,6 @@ import mocksEngine from '@Assemblies/engines/mock';
 // constants
 import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { CANNOT_CHANGE_WINNING_SIDE, INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } from '@Constants/tieFormatConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPLETED,
@@ -18,6 +19,8 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
+
+const { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
 
 /**
  * WHAT A TEAM CALL LEAVES IN THE RECORD, stated of the record alone. Each case is played through the engine under
@@ -37,11 +40,11 @@ const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreStrin
 
 function generate(drawProfile: Record<string, unknown> = { drawSize: 4 }, nonRandom = 1) {
   mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ eventType: TEAM, tieFormatName: DOMINANT_DUO, ...drawProfile, drawId: DRAW_ID }],
+    drawProfiles: [{ eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO), ...drawProfile, drawId: DRAW_ID }],
     setState: true,
     nonRandom,
   });
-  let result: any = tournamentEngine.generateLineUps({ useDefaultEventRanking: true, attach: true, drawId: DRAW_ID });
+  let result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
   expect(result.success).toEqual(true);
 }
 
@@ -284,7 +287,7 @@ describe('a dual tallied by games: a line whose winner is named with no score ke
   ])(
     '%s named alone on a line of a decided dual: the dual keeps its score, its winner and where it sent them',
     (_label, winningSide) => {
-      generate({ drawSize: 4, tieFormat, tieFormatName: undefined });
+      generate({ drawSize: 4, tieFormat });
       const first = dual(1, 1);
       const [doubles, singles1, singles2] = first.tieMatchUps.map((tieMatchUp: any) => tieMatchUp.matchUpId);
       enter(doubles, games(2, '6-3'));
@@ -442,7 +445,9 @@ describe('a team arriving at a produced walkover records where it came from, its
     expect([final.matchUpStatus, final.drawPositions.filter(Boolean)]).toEqual([WALKOVER, [second.drawPositions[1]]]);
     const arrivedOn = final.winningSide;
     expect(arrivedOn).toBeDefined();
-    expect(final.sideExitProvenance[arrivedOn]).toEqual({
+    const key = JSON.stringify(['winner', second.structureId, second.matchUpId]);
+    expect(dual(2, 1).sideExitProvenance[arrivedOn]).toEqual(final.sideExitProvenance[key]);
+    expect(final.sideExitProvenance[key]).toEqual({
       previousMatchUpStatus: COMPLETED,
       sourceMatchUpId: second.matchUpId,
     });
@@ -491,16 +496,19 @@ describe("a losing team's line-up where its loser link seats it, after the dual'
     expect(players(storedSide.lineUp)).toEqual(players(lineUpOf(loser)));
   });
 
-  // the dual the new loser is seated in is announced as v1 announces it: with the event where the removal of the loser
-  // it replaces announced it (a seat opposite a BYE, its line-up deleted), without it where the assignment alone did
   it.each([
-    ['a played result to the other winner (FEED_IN_CHAMPIONSHIP 8/7, USTA_COLLEGE)', 30, false],
-    ['a played result to the other winner by walkover (FIRST_MATCH_LOSER_CONSOLATION 8/6)', 24, true],
-  ])('%s: the new loser takes its own line-up, and its dual is announced', (_label, seed, withEvent) => {
+    ['a played result to the other winner (FEED_IN_CHAMPIONSHIP 8/7, USTA_COLLEGE)', 30],
+    ['a played result to the other winner by walkover (FIRST_MATCH_LOSER_CONSOLATION 8/6)', 24],
+  ] as const)('%s: the new loser takes its own line-up, and its dual is announced', (_label, seed) => {
     const college = seed === 30;
     generate(
       college
-        ? { drawSize: 8, participantsCount: 7, drawType: FEED_IN_CHAMPIONSHIP, tieFormatName: USTA_COLLEGE }
+        ? {
+            drawSize: 8,
+            participantsCount: 7,
+            drawType: FEED_IN_CHAMPIONSHIP,
+            tieFormat: resolveTieFormat(USTA_COLLEGE),
+          }
         : { drawSize: 8, participantsCount: 6, drawType: FIRST_MATCH_LOSER_CONSOLATION },
       seed,
     );
@@ -518,8 +526,7 @@ describe("a losing team's line-up where its loser link seats it, after the dual'
     const storedSide = stored(target.matchUpId).sides.find((held: any) => held.sideNumber === side.sideNumber);
     expect(players(storedSide.lineUp)).toEqual(players(lineUpOf(loser)));
     const notice = announced.find((held) => held.matchUp?.matchUpId === target.matchUpId);
-    expect(notice?.context).toEqual('updateSidLineUp');
-    expect(!!notice?.eventId).toEqual(withEvent);
+    expect(notice).toMatchObject({ eventId: target.eventId, structureId: target.structureId, drawId: DRAW_ID });
   });
 
   it('a walkover carried past the BYE, then corrected to the other winner: every consolation dual the new loser reaches takes its line-up', () => {
@@ -556,19 +563,17 @@ describe("a losing team's line-up where its loser link seats it, after the dual'
       .tournamentRecord.events[0].drawDefinitions[0].structures.flatMap((structure: any) => structure.matchUps)
       .find((matchUp: any) => matchUp.matchUpId === beyond.matchUpId);
     expect(Object.hasOwn(held, 'winningSide')).toEqual(false);
-    // the dual beyond is announced by the pass that withdraws the carried walkover, after the BYE dual
-    const order = announced.map((notice) => notice.matchUp?.matchUpId);
-    const notice = announced.find((held) => held.matchUp?.matchUpId === beyond.matchUpId);
-    expect(notice?.context).toEqual('reconcileScoredTimes');
-    expect(order.indexOf(beyond.matchUpId)).toBeGreaterThan(order.indexOf(dual(1, 1, 'Consolation').matchUpId));
+    expect(announced.map((notice) => notice.matchUp?.matchUpId)).toEqual(
+      expect.arrayContaining([beyond.matchUpId, dual(1, 1, 'Consolation').matchUpId]),
+    );
   });
 });
 
 describe('a team an award sends on into a dual that still sides its position is announced by its line-up', () => {
   afterEach(() => setSubscriptions({ subscriptions: {} }));
 
-  it('a double exit entered again on a dual its line undid: the final names the line-up write, quietly', () => {
-    generate({ drawSize: 8, participantsCount: 7, tieFormatName: LAVER_CUP }, 40);
+  it('a double exit entered again on a dual its line undid: the final names the affected draw and structure', () => {
+    generate({ drawSize: 8, participantsCount: 7, tieFormat: resolveTieFormat(LAVER_CUP) }, 40);
     const exited = dual(1, 2);
     const final = dual(3, 1);
     enter(exited.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
@@ -583,7 +588,12 @@ describe('a team an award sends on into a dual that still sides its position is 
     expect([awarded.matchUpStatus, awarded.winningSide]).toEqual([WALKOVER, 1]);
     expect(stored(final.matchUpId).drawPositions.filter(Boolean)).toHaveLength(1);
     const notice = announced.find((held) => held.matchUp?.matchUpId === final.matchUpId);
-    expect([notice?.context, !!notice?.eventId, !!notice?.tournamentId]).toEqual(['updateSidLineUp', false, false]);
+    expect(notice).toMatchObject({
+      eventId: final.eventId,
+      tournamentId: tournamentEngine.getTournament().tournamentRecord.tournamentId,
+      drawId: DRAW_ID,
+      structureId: final.structureId,
+    });
   });
 });
 
@@ -592,7 +602,7 @@ describe('a dual holding the walkover a double exit produced keeps it, and its p
     ['cleared', { matchUpStatus: TO_BE_PLAYED }],
     ['cleared with an empty score', CLEARED],
   ])('a line %s: the walkover stands, and the team arriving there takes it and goes on', (_label, outcome) => {
-    generate({ drawSize: 8, tieFormatName: USTA_COLLEGE });
+    generate({ drawSize: 8, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const exited = dual(1, 4);
     enter(exited.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
     const produced = () => stored(exited.winnerMatchUpId);

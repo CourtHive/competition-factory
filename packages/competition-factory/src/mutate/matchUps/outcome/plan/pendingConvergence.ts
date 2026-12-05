@@ -1,4 +1,4 @@
-import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { producedTarget, producedTargetReason } from './producedTarget';
 import { byeHeldProducedOps } from './byeHeldPassage';
@@ -10,7 +10,6 @@ import { releaseWalk } from '../unwindWalk';
 import {
   buildCarriedExitProvenance,
   collapseDoubleExitStatus,
-  retainPolicyCodes,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
@@ -58,10 +57,13 @@ export function pendingConvergence(
   // the empty exit (DEA:163): a single exit with nobody in it, produced by a double exit beside this one
   const empty = !pending.sides?.some((side) => side.participantId || side.participant);
   if ((pending.matchUpStatus !== WALKOVER && pending.matchUpStatus !== DEFAULTED) || !empty) return undefined;
+  // the pending exit is the source's own, re-scored: v1 restamps it (`ownPendingExit`) rather than converging
+  const standing = Object.values(pending.sideExitProvenance ?? {});
+  if (standing.length && standing.every((entry) => entry?.sourceMatchUpId === source.matchUpId)) return undefined;
   // the request's spread (F6): a format, or a stored default's process codes, are not written here
   if (request.matchUpFormat || pending.processCodes?.length) return undefined;
-  // codes v1 attributes from what it retains: only none is certified
-  if (retainPolicyCodes(pending).length || pending.matchUpStatusCode || pending.sideStatusCodes) return undefined;
+  // reasons v1 attributes from what it retains: only none is certified
+  if (pending.matchUpStatusCode || pending.sideStatusCodes) return undefined;
   // a loser matchUp in the source's structure could be read by the landing's convergence
   if (pending.structureId === source.structureId) return undefined;
   // the arriving side, read structurally as v1 reads it (0 where the position is absent: no entry is built)
@@ -76,11 +78,12 @@ export function pendingConvergence(
   const converged: PendingConvergence = {
     landing: pending,
     matchUpStatus,
-    provenance: {
-      ...getSideExitProvenance({ matchUp: pending }),
-      ...buildCarriedExitProvenance({ ...lineage, matchUpStatus: cascadeStatus, exitingSideNumber }),
-    },
-    matchUpStatusCodes: [],
+    provenance: keyDirectLoserReceipt(
+      buildCarriedExitProvenance({ ...lineage, matchUpStatus: cascadeStatus, exitingSideNumber }),
+      view.targets.directLoserSeat,
+      pending.matchUpId,
+      exitingSideNumber,
+    ),
     resetsScore: true,
     touched: [pending.matchUpId],
   };

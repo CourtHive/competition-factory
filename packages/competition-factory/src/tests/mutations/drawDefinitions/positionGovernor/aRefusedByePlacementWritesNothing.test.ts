@@ -1,4 +1,7 @@
-import { setOutcomePipeline, setSubscriptions } from '@Global/state/globalState';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+
+import { defined } from '@Tests/helpers/defined';
 import { useEngineCatch } from '@Tests/testHarness/engineCatch';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -7,13 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 // constants
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import { DRAW_POSITION_ASSIGNED } from '@Constants/errorConditionConstants';
+import { CONTRADICTORY_POSITION_ACTION, DRAW_POSITION_ASSIGNED } from '@Constants/errorConditionConstants';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  OUTCOME_PIPELINE_DIFFERENTIAL,
-  OUTCOME_PIPELINE_V1,
-  OUTCOME_PIPELINE_V2,
-} from '@Constants/outcomePipelineConstants';
 
 /**
  * A refused BYE placement changes nothing, even one refused only downstream. A public placement whose walk meets an
@@ -31,10 +29,7 @@ afterEach(() => {
   // the frozen copies below are the engine's own while a case runs: none is left loaded for the next file
   tournamentEngine.reset();
   setSubscriptions({ subscriptions: {} });
-  setOutcomePipeline();
 });
-
-const MODES = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, OUTCOME_PIPELINE_DIFFERENTIAL] as const;
 
 /** every matchUp and position-assignment notice delivered from here on */
 function delivered() {
@@ -74,7 +69,9 @@ function exitWalk({ fillLoserSeat }: { fillLoserSeat: boolean }) {
   tournamentEngine.setState(tournamentRecord, false);
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const [main, consolation] = drawDefinition.structures;
-  const ids = tournamentRecord.participants.map((participant: any) => participant.participantId);
+  const ids = defined(tournamentRecord.participants, 'participants').map(
+    (participant: any) => participant.participantId,
+  );
   const assign = (structureId: string, drawPosition: number, participantId: string) =>
     expect(tournamentEngine.assignDrawPosition({ drawId, structureId, drawPosition, participantId }).success).toBe(
       true,
@@ -99,11 +96,13 @@ function exitWalk({ fillLoserSeat }: { fillLoserSeat: boolean }) {
 }
 
 describe('a BYE placement refused past its first write leaves the record as it was', () => {
-  it.each(MODES)('%s: a loser seat already filled downstream', (mode) => {
-    setOutcomePipeline(mode);
+  it('a loser seat already filled downstream', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
-    const draw = tournamentRecord.events[0].drawDefinitions[0];
-    const held = { structure: draw.structures[0], matchUps: [...draw.structures[0].matchUps] };
+    const draw = defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0];
+    const held = {
+      structure: defined(draw.structures, 'structures')[0],
+      matchUps: [...defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')],
+    };
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
 
@@ -116,13 +115,14 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(result.error).toEqual(DRAW_POSITION_ASSIGNED);
     expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
     expect(JSON.stringify(tournamentRecord)).toBe(before);
-    expect(draw.structures[0]).toBe(held.structure);
-    held.matchUps.forEach((matchUp, at) => expect(draw.structures[0].matchUps[at]).toBe(matchUp));
+    expect(defined(draw.structures, 'structures')[0]).toBe(held.structure);
+    held.matchUps.forEach((matchUp, at) =>
+      expect(defined(matchUpsOf(defined(draw.structures, 'structures')[0]), 'matchUps')[at]).toBe(matchUp),
+    );
     expect(notices).toEqual([]);
   });
 
-  it.each(MODES)('%s: through assignDrawPosition with bye: true', (mode) => {
-    setOutcomePipeline(mode);
+  it('through assignDrawPosition with bye: true', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
@@ -139,8 +139,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(notices).toEqual([]);
   });
 
-  it.each(MODES)('%s: with the seat empty the same placement is accepted, writes and announces', (mode) => {
-    setOutcomePipeline(mode);
+  it('with the seat empty the same placement is accepted, writes and announces', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: false });
     const before = JSON.stringify(tournamentRecord);
     const notices = delivered();
@@ -153,16 +152,21 @@ describe('a BYE placement refused past its first write leaves the record as it w
 
     expect(result.success).toBe(true);
     expect(JSON.stringify(tournamentRecord)).not.toBe(before);
-    const seat = tournamentRecord.events[0].drawDefinitions[0].structures[0].positionAssignments.find(
-      (assignment: any) => assignment.drawPosition === 1,
-    );
-    expect(seat.bye).toBe(true);
+    const seat = defined(
+      positionAssignmentsOf(
+        defined(
+          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+          'structures',
+        )[0],
+      ),
+      'positionAssignments',
+    ).find((assignment: any) => assignment.drawPosition === 1);
+    expect(defined(seat, 'seat').bye).toBe(true);
     expect(notices).toContain(MODIFY_MATCHUP);
     expect(notices).toContain(MODIFY_POSITION_ASSIGNMENTS);
   });
 
-  it.each(MODES)('%s: the stored record is never written, so a frozen one refuses the same way', (mode) => {
-    setOutcomePipeline(mode);
+  it('the stored record is never written, so a frozen one refuses the same way', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: true });
     const before = JSON.stringify(tournamentRecord);
     const frozen = deepFreeze(structuredClone(tournamentRecord));
@@ -178,8 +182,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(JSON.stringify(frozen)).toBe(before);
   });
 
-  it.each(MODES)('%s: control: a frozen record cannot take the accepted placement', (mode) => {
-    setOutcomePipeline(mode);
+  it('control: a frozen record cannot take the accepted placement', () => {
     const { tournamentRecord, drawId, main } = exitWalk({ fillLoserSeat: false });
     tournamentEngine.setState(deepFreeze(structuredClone(tournamentRecord)), false);
 
@@ -193,8 +196,7 @@ describe('a BYE placement refused past its first write leaves the record as it w
     expect(String(result.error?.message ?? result.error)).toMatch(/read only|read-only|frozen|not extensible/i);
   });
 
-  it.each(MODES)('%s: COMPASS 32/31, a BYE at West 8 after exits on East', (mode) => {
-    setOutcomePipeline(mode);
+  it('COMPASS 32/31, a BYE at West 8 after exits on East', () => {
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ participantsCount: 31, drawType: COMPASS, drawSize: 32, drawId: 'c' }],
       nonRandom: 6258,
@@ -245,7 +247,10 @@ describe('a BYE placement refused past its first write leaves the record as it w
       drawPosition: 8,
     });
 
-    expect(result.error).toEqual(DRAW_POSITION_ASSIGNED);
+    // 8.0.0 refuses it sooner: West 8 is a seat an East result not yet decided still owes (reservedFor), asked before
+    // the exit walk. Either way the refusal writes nothing and announces nothing
+    expect(result.error).toEqual(CONTRADICTORY_POSITION_ACTION);
+    expect(result.context.reservedFor.length).toBeGreaterThan(0);
     expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
     expect(notices).toEqual([]);
   });

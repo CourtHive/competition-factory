@@ -9,22 +9,22 @@ The **tools** module provides utility functions for working with tournament data
 Import a tools domain from its own subpath, so your bundle loads that domain and nothing else:
 
 ```js
-import { validateMatchUpScore, getScore } from 'tods-competition-factory/tools/scoring';
-import { parse, stringify } from 'tods-competition-factory/tools/formats';
-import { generateRankingList } from 'tods-competition-factory/tools/rankings';
+import { validateMatchUpScore, getScore } from 'competition-factory/tools/scoring';
+import { parse, stringify } from 'competition-factory/tools/formats';
+import { generateRankingList } from 'competition-factory/tools/rankings';
 ```
 
 Each domain has one: `tools/scoring`, `tools/formats`, `tools/matchUps`, `tools/draws`, `tools/entries`,
-`tools/rankings`, `tools/publishing`, `tools/seasons`, `tools/sanctioning` and `tools/officiating`. A subpath holds
+`tools/rankings`, `tools/publishing`, `tools/seasons`, `tools/standings`, `tools/sanctioning` and `tools/officiating`. A subpath holds
 the same functions as `tools.<domain>`, under ESM, CommonJS and TypeScript (including `moduleResolution: node10`).
 Bundlers read the ESM build, where a subpath loads only that domain's own modules. The CommonJS subpath reads its
 domain from the main bundle, so global state such as the competition clock is shared with the rest of the package.
 
-The aggregate `tools` export stays in 7.x. It holds every domain and the general utilities below, and importing it
+The aggregate `tools` export remains in 8.0.0. It holds every domain and the general utilities below, and importing it
 loads every domain:
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 ```
 
 A scoring client that needs no engine pairs `scoreGovernor` with `tools/scoring`: it bundles to about the size of
@@ -58,8 +58,9 @@ so a positional function cannot be called correctly through an engine.
 
 Some governor queries take one params object and read no tournament state: a test calls each through an engine with
 no record, with a record loaded, and directly, and requires the same answer. They are also on `tools`, by domain, the
-same functions called the same way, so a caller that holds the values needs no engine. Their engine routes are
-unchanged in 7.x.
+same functions called the same way, so a caller that holds the values needs no engine. Where a governor still exports
+one in 8.0.0, its engine route is unchanged; where 8.0.0 removed the governor placement, an engine returns
+`METHOD_REMOVED` and the function is called through `tools`.
 
 - **`tools.scoring`:** `analyzeScore`, `analyzeSet`, `checkScoreHasValue`, `checkSetIsComplete`, `getMaxSetScore`,
   `getSetComplement`, `getTiebreakComplement`, `keyValueScore`, `repairScore`, `retainScoreForFormat`, `validateScore`,
@@ -81,14 +82,26 @@ unchanged in 7.x.
 - **`tools.officiating`:** `queryOfficialRecord`, `validateOfficiatingStatusTransition`, over an official record you
   hold.
 
-`seasons`, `sanctioning` and `officiating` are domains of their own because no other domain holds them; sanctioning
+Four more take the records they read as params, so they are not stateless in that sense, but they read only what they
+are passed and never change it. They are on `tools` for a caller that holds the data, and keep their engine routes,
+where the engine supplies the loaded record:
+
+- **`tools.matchUps`:** `getMatchUpContextIds` (the ids that locate a matchUp in a list you hold) and
+  `getMatchUpsToSchedule` (which of an ordered list of matchUps are still to be scheduled).
+- **`tools.entries`:** `getEffectiveRegistrationProfile` and `getEventEntryFees` (an event's registration facts and
+  fees, over an event and tournament record you hold).
+
+`tools.standings` holds `validateTallyPolicy`, which checks a round robin tally policy by the rules that
+`attachPolicies` and `validateSeason` apply when it is saved. No governor exports it.
+
+`seasons`, `standings`, `sanctioning` and `officiating` are domains of their own because no other domain holds them; sanctioning
 and officiating are planned as separate packages. Two confirmed queries keep another name: the matchUpFormat governor's
 `isValid` is `tools.formats.isValidMatchUpFormat`, and `applyDerivedRankings` is `tools.rankings.deriveRankingList`.
 The score governor's `parseScoreString({ scoreString })` has no params-object counterpart:
 `tools.scoring.parseScoreString(scoreString, options)` is the positional reader, whose default answers alike.
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 const { isValid } = tools.scoring.validateMatchUpScore(sets, 'SET3-S:6/TB7');
 const format = tools.formats.parse('SET3-S:6/TB7-F:TB10');
@@ -189,7 +202,7 @@ See [Date and Time Handling](/docs/concepts/date-time-handling) for usage patter
 - **roundRobinGroups** - Generate round robin group configurations
 - **createMap** - Create lookup maps from object arrays
 - **isAdHoc** - Check if matchUp is ad-hoc (not in main draw)
-- **firstClassOrExtension** - Read an attribute promoted from an extension, in any write mode
+- **firstClassOrExtension** - Read an attribute promoted from an extension, whichever shape the record was stored in
 
 ## Complete API Reference
 
@@ -200,7 +213,7 @@ For a comprehensive list of all available tools with signatures, see the **[Tool
 ### Simple Utilities
 
 ```js
-import { tools } from 'tods-competition-factory';
+import { tools } from 'competition-factory';
 
 // Generate unique ID
 const id = tools.UUID();

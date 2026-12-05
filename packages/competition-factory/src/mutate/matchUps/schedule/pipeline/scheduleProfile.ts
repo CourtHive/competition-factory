@@ -16,12 +16,12 @@ import { writePlan } from './write';
 // constants and types
 import { ARRAY, OF_TYPE, SCHEDULE_DATES, TOURNAMENT_RECORDS, VALIDATE } from '@Constants/attributeConstants';
 import { EVENT_DATE_INACTIVE } from '@Constants/errorConditionConstants';
-import { TournamentRecords } from '@Types/factoryTypes';
+import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 /**
- * The profile scheduler end to end: view → plan → write. `scheduleProfileRounds` routes every call here but the
- * deprecated `pro` one. It replaced v1's timed scheduler after a differential held its records and its result to v1's,
+ * The profile scheduler end to end: view → plan → write. `scheduleProfileRounds` routes every call here. It
+ * replaced v1's timed scheduler after a differential held its records and its result to v1's,
  * call for call; the corpus manifest now pins them (SCHEDULING_PIPELINE_VNEXT.md § 7).
  */
 type ScheduleProfileVNextArgs = {
@@ -39,6 +39,10 @@ type ScheduleProfileVNextArgs = {
   matchUpDailyLimits?: { [matchUpType: string]: number };
   dryRun?: boolean;
 };
+
+/** A scheduling run's report: what was placed, and what was deferred or skipped and why. */
+export type ScheduledProfile = ResultType &
+  Extract<ReturnType<typeof scheduleProfileVNext>, { matchUpScheduleTimes: unknown }>;
 
 export function scheduleProfileVNext(params: ScheduleProfileVNextArgs) {
   const paramsCheck = checkRequiredParameters(params, [

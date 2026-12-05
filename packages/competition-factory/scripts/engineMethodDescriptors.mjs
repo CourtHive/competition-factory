@@ -1,6 +1,6 @@
 // Read the governor modules and engine mounts as TypeScript. Nothing here is imported by the library.
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { availabilityFallback, UNSPLIT, UNNAMESPACED } from './engineMethodExceptions.mjs';
+import { UNSPLIT, UNNAMESPACED } from './engineMethodExceptions.mjs';
 import ts from 'typescript';
 
 const namespaceKinds = { mutate: 'mutation', generate: 'generate', query: 'query' };
@@ -43,8 +43,9 @@ export function readDescriptors(root, outputDir) {
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
   const namespaces = join(root, 'src/assemblies/governors/namespaces.ts');
   const engineStart = join(root, 'src/assemblies/engines/parts/engineStart.ts');
+  const governorRetirements = join(root, 'src/assemblies/engines/parts/governorRetirements.ts');
   const inventory = join(root, 'src/types/factoryEngineMethods.ts');
-  const program = ts.createProgram([namespaces, engineStart, inventory], options);
+  const program = ts.createProgram([namespaces, engineStart, governorRetirements, inventory], options);
   const checker = program.getTypeChecker();
   const source = (path) => program.getSourceFile(path);
   const inventoryType = source(inventory).statements.find(
@@ -85,8 +86,6 @@ export function readDescriptors(root, outputDir) {
           kinds.find(([, methods]) => methods === '*');
         if (rule) assignKind(member.name, rule[0]);
       }
-      // In 7.x availability's standalone functions retain their untyped engine fallback.
-      if (governor.name === 'availabilityGovernor' && availabilityFallback.has(member.name)) continue;
       const deprecated = original(checker, member)
         .getJsDocTags(checker)
         .some((tag) => tag.name === 'deprecated');
@@ -128,9 +127,26 @@ export function readDescriptors(root, outputDir) {
           entry.source = signatureSource(checker, symbol, outputDir);
       }
     }
+    // A mount over a fixed list of names is as discoverable as a named property assignment.
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isElementAccessExpression(node.left) &&
+      ts.isIdentifier(node.left.expression) &&
+      node.left.expression.text === 'engine'
+    ) {
+      const keyType = checker.getTypeAtLocation(node.left.argumentExpression);
+      const members = keyType.isUnion() ? keyType.types : [keyType];
+      for (const member of members) {
+        if (!member.isStringLiteral()) throw new Error('Engine mount keys must be literal method names');
+        direct.add(member.value);
+        assignKind(member.value, 'engine');
+      }
+    }
     ts.forEachChild(node, visitMount);
   }
   visitMount(source(engineStart));
+  visitMount(source(governorRetirements));
   for (const name of ['executionQueue', 'execute']) assignKind(name, 'engine');
   const missing = [...descriptors.values()].filter((entry) => !entry.kind);
   if (!direct.size || !names.length || missing.length)
