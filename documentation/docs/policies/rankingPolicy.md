@@ -390,6 +390,15 @@ Per-win points are awarded for each match won, typically as an alternative to po
 }
 ```
 
+`pointsPerWin` can also be level-keyed. The `level` passed to `getTournamentPoints` selects the value, and a level
+the profile does not name earns no per-win points:
+
+```js
+{
+  pointsPerWin: { level: { 1: 60, 2: 54, 3: 29 } }
+}
+```
+
 ### Per-Win Level-Keyed
 
 ```js
