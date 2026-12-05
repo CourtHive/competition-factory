@@ -59,6 +59,11 @@ export type ScheduleRound = {
   roundTiming?: { roundMinutes: number };
 };
 
+type GroupedRound = ScheduleRound &
+  Pick<HydratedMatchUp, 'drawId' | 'eventId' | 'tournamentId'> & {
+    matchUps: HydratedMatchUp[];
+  };
+
 type GetRoundsArgs = {
   tournamentRecords?: { [key: string]: Tournament };
   excludeScheduleDateProfileRounds?: string;
@@ -180,7 +185,7 @@ export function getRounds({
   const rounds =
     (consideredMatchUps &&
       Object.values(
-        consideredMatchUps.reduce((rounds, matchUp) => {
+        consideredMatchUps.reduce<Record<string, GroupedRound>>((rounds, matchUp) => {
           const id = getRoundId(matchUp).id;
           const segmentsCount = segmentedRounds?.[id];
           const matchUps = [...(rounds[id]?.matchUps ?? []), matchUp];
@@ -223,20 +228,21 @@ export function getRounds({
           };
         }, {}),
       )
-        .flatMap((round: any) => {
+        .flatMap((round) => {
           const { minFinishingSum, winnerFinishingPositionRange } = getFinishingPositionDetails(round.matchUps);
           const segmentsCount = round.segmentsCount;
 
           if (segmentsCount) {
             const chunkSize = round.matchUps.length / segmentsCount;
             const sortedMatchUps = chunkArray(
-              round.matchUps.sort((a, b) => a.roundPosition - b.roundPosition),
+              round.matchUps.sort((a, b) => a.roundPosition! - b.roundPosition!),
               chunkSize,
             );
             return sortedMatchUps.map((matchUps, i) => {
               const { unscheduledCount, incompleteCount, matchUpsCount, isScheduled, isComplete, byeCount } =
                 getRoundProfile(matchUps);
 
+              // TODO(B10): Each split segment receives the minutes for the entire round.
               const roundTiming = getRoundTiming({
                 matchUps: round.matchUps,
                 tournamentRecords,

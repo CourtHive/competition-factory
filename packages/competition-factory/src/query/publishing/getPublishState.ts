@@ -8,6 +8,7 @@ import { competitionNow } from '@Tools/clock';
 
 // constants and types
 import { DRAW_DEFINITION_NOT_FOUND, EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { DrawPublishingDetails, PublishingDetail } from '@Types/publishingTypes';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -260,13 +261,21 @@ function collectEventEmbargoes({
   for (const event of tournamentRecord?.events ?? []) {
     const eventPubStatus = getEventPublishStatus({ event, status });
     const drawDetails = eventPubStatus?.drawDetails ?? {};
-    for (const [drawId, detail] of Object.entries(drawDetails) as [string, any][]) {
+    for (const [drawId, detail] of Object.entries(drawDetails)) {
       collectDrawEmbargoes({ drawId, detail, embargoes });
     }
   }
 }
 
-function collectDrawEmbargoes({ drawId, detail, embargoes }) {
+function collectDrawEmbargoes({
+  drawId,
+  detail,
+  embargoes,
+}: {
+  drawId: string;
+  detail: DrawPublishingDetails;
+  embargoes: EmbargoEntry[];
+}) {
   if (detail?.publishingDetail?.embargo) {
     embargoes.push({
       type: 'draw',
@@ -275,7 +284,7 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
       embargoActive: isEmbargoed(detail.publishingDetail, competitionNow()),
     });
   }
-  for (const [stage, stageDetail] of Object.entries(detail?.stageDetails ?? {}) as [string, any][]) {
+  for (const [stage, stageDetail] of Object.entries(detail?.stageDetails ?? {})) {
     if (stageDetail?.embargo) {
       embargoes.push({
         type: 'stage',
@@ -285,7 +294,7 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
       });
     }
   }
-  for (const [structureId, structureDetail] of Object.entries(detail?.structureDetails ?? {}) as [string, any][]) {
+  for (const [structureId, structureDetail] of Object.entries(detail?.structureDetails ?? {})) {
     if (structureDetail?.embargo) {
       embargoes.push({
         type: 'structure',
@@ -298,10 +307,18 @@ function collectDrawEmbargoes({ drawId, detail, embargoes }) {
   }
 }
 
-function collectScheduledRoundEmbargoes({ structureId, structureDetail, embargoes }) {
+function collectScheduledRoundEmbargoes({
+  structureId,
+  structureDetail,
+  embargoes,
+}: {
+  structureId: string;
+  structureDetail: PublishingDetail;
+  embargoes: EmbargoEntry[];
+}) {
   if (!structureDetail?.scheduledRounds) return;
 
-  for (const [roundNumber, roundDetail] of Object.entries(structureDetail.scheduledRounds) as [string, any][]) {
+  for (const [roundNumber, roundDetail] of Object.entries(structureDetail.scheduledRounds)) {
     if (roundDetail?.embargo) {
       embargoes.push({
         type: 'scheduledRound',

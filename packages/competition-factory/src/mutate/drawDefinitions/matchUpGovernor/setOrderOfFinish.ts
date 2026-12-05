@@ -81,12 +81,13 @@ export function setOrderOfFinish({ tournamentRecord, drawDefinition, finishingOr
 
   // targetedMatchUps must all be in draws completedMatchUps and orderOfFinish values must be integers
   let validMatchUpId, validOrderOfFinish;
-  const valuesMap = {};
+  const valuesMap: Record<string, number | undefined> = {};
   const targetedMatchUpIds: string[] = [];
   const orderOfFinishValues: number[] = [];
   const validValues = finishingOrder.every(({ orderOfFinish, matchUpId }) => {
     targetedMatchUpIds.push(matchUpId);
     if (orderOfFinish) orderOfFinishValues.push(orderOfFinish);
+    // TODO(B10): Two finishing orders for the same match pass validation. Only the last survives, leaving a gap.
     valuesMap[matchUpId] = orderOfFinish;
     validMatchUpId = matchUpIds.includes(matchUpId);
     validOrderOfFinish =

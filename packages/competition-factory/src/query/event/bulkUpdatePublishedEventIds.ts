@@ -32,13 +32,14 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
 
   const relevantEventsIds = Object.keys(eventIdsMap);
   const relevantEvents = tournamentRecord.events?.filter((event) => relevantEventsIds.includes(event.eventId));
+  // TODO(B10): A record with no events property throws here, while an empty events array returns no ids.
   const publishedEventIds = relevantEvents!
     .filter((event) => {
       const pubStatus = getEventPublishStatus({ event });
       const { drawDetails, drawIds } = pubStatus ?? {};
 
       const { eventId } = event;
-      const publishedDrawIds = eventIdsMap[eventId].filter((drawId) => {
+      const publishedDrawIds = eventIdsMap[eventId].filter((drawId: string) => {
         const keyedDrawIds = drawDetails
           ? Object.keys(pubStatus!.drawDetails!).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails }))
           : [];
@@ -49,5 +50,6 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
     })
     .map((event) => event.eventId);
 
+  // TODO(B10): The published declaration describes one outcome, but this value maps event ids to draw-id arrays.
   return { publishedEventIds, eventIdPublishedDrawIdsMap: eventIdsMap };
 }

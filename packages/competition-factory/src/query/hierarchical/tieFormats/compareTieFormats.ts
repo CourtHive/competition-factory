@@ -108,6 +108,7 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   descendantDifferences.collectionsValue = getCollectionsValue(descendantCollectionDefinitions);
   ancestorDifferences.collectionsValue = getCollectionsValue(ancestorCollectionDefinitions);
 
+  // TODO(B10): Two identical one-group formats report opposite nonzero group differences.
   descendantDifferences.groupsCount =
     ancestor?.collectionGroups?.length ?? (0 - (descendant?.collectionGroups?.length ?? 0) || 0);
 
@@ -127,14 +128,16 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
     if (!comparisonAssignment) return true;
 
     if (assignment.valueKey !== comparisonAssignment.valueKey) return true;
+    // TODO(B10): Equivalent position-value profiles are compared by array identity.
     if (assignment.value !== comparisonAssignment.value) return true;
     if (Array.isArray(assignment.value)) {
-      return assignment.value.every((value, i) => comparisonAssignment.value[i] === value);
+      return assignment.value.every((value, i) => (comparisonAssignment.value as typeof assignment.value)[i] === value);
     }
 
     return false;
   });
 
+  // TODO(B10): Adding a collection group alone still reports that the formats are identical.
   const different =
     nameDifference ||
     orderDifference ||
@@ -180,7 +183,7 @@ function keyCollectionDefinitions(collectionDefinitions?: ComparableTieFormat['c
 
 function getCollectionsValue(definitions): CollectionsValue {
   const invalidValues: { collectionId: string }[] = [];
-  const assignmentValues: { valueKey: string; value: number | number[] }[] = [];
+  const assignmentValues: CollectionsValue['assignmentValues'] = [];
   let totalMatchUps = 0;
 
   const collectionIds = Object.keys(definitions).sort(stringSort);
@@ -197,7 +200,7 @@ function getCollectionsValue(definitions): CollectionsValue {
       setValue,
     };
 
-    const valueKeys = Object.keys(valueAssignments).filter(
+    const valueKeys = (Object.keys(valueAssignments) as (keyof typeof valueAssignments)[]).filter(
       (key) =>
         ![undefined, null].includes(valueAssignments[key]) &&
         (!Array.isArray(valueAssignments[key]) || valueAssignments[key].length > 0),
@@ -211,10 +214,12 @@ function getCollectionsValue(definitions): CollectionsValue {
       assignmentValues.push({ valueKey, value });
     }
 
+    // TODO(B10): A comparable collection without a match count makes its total and the count difference NaN.
     totalMatchUps += matchUpCount;
 
+    // TODO(B10): A valid position profile stores matchUpValue. Summing its absent value field yields NaN.
     if (collectionValueProfiles?.length)
-      return total + collectionValueProfiles.reduce((total, profile) => total + profile.value, 0);
+      return total + collectionValueProfiles.reduce((total: number, profile) => total + profile.value, 0);
 
     if (matchUpCount) {
       if (isConvertableInteger(matchUpValue)) return total + matchUpValue * matchUpCount;

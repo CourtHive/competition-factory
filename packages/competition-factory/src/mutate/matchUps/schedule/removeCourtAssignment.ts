@@ -17,7 +17,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // types
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 
 type RemoveCourtAssignmentArgs = {
   /** Supplied so notices can carry the sanctioning origin; resolved by paramsMiddleware. */
@@ -50,7 +50,7 @@ export function planCourtAssignmentRemoval({
   if (!matchUpId) return { error: MISSING_MATCHUP_ID };
   if (!drawDefinition && !drawId) return { error: MISSING_DRAW_ID };
 
-  let matchUp;
+  let matchUp: MatchUp | undefined;
   if (!drawDefinition) {
     if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
     ({ drawDefinition } = findEvent({ tournamentRecord, drawId }));
@@ -68,7 +68,7 @@ export function planCourtAssignmentRemoval({
   const writes: (() => void)[] = [];
 
   // LEGACY / BRIDGE: court assignment lives in timeItems
-  const assignmentTypes = new Set<string>([ASSIGN_COURT, ALLOCATE_COURTS]);
+  const assignmentTypes = new Set<string | undefined>([ASSIGN_COURT, ALLOCATE_COURTS]);
   if (matchUp.timeItems?.some((candidate) => assignmentTypes.has(candidate.itemType))) {
     const timeItems = matchUp.timeItems.filter(({ itemType }) => !assignmentTypes.has(itemType));
     writes.push(() => (matchUp.timeItems = timeItems));

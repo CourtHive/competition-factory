@@ -84,7 +84,7 @@ export function getRoundContextProfile({
   const stageIndicator = (stage && stageConstants?.[stage]) || stageInitial;
   const stageConstant = `${preQualifyingAffix}${stageIndicator}${preQualifyingSequence}`;
 
-  const roundProfileKeys = roundProfile ? Object.keys(roundProfile) : [];
+  const roundProfileKeys = roundProfile ? (Object.keys(roundProfile) as `${number}`[]) : [];
   const qualifyingAffix = isQualifying && stageConstants?.[QUALIFYING] ? `${stageConstants?.[QUALIFYING]}-` : '';
 
   if (isRoundRobin || isAdHocStructure || isLuckyStructure) {
@@ -108,7 +108,7 @@ export function getRoundContextProfile({
         const participantsCount = matchUpsCount * 2;
 
         const sizedRoundName =
-          qualifyingFinishgMap?.[roundProfile?.[round].finishingRound] ||
+          qualifyingFinishgMap?.[roundProfile?.[round].finishingRound as number] ||
           (qualifyingFinishgMap && `${roundNumberAffix}${participantsCount}`) ||
           roundNamingMap[matchUpsCount] ||
           `${roundNumberAffix}${participantsCount}`;

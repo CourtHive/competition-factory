@@ -4,12 +4,23 @@ import { extractDate } from '@Tools/dateTime';
 // types
 import type { ScheduleProfileDate } from '@Types/tournamentTypes';
 
-export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, eventIds, drawIds }) {
+export function getUpdatedSchedulingProfile({
+  schedulingProfile,
+  venueIds,
+  eventIds,
+  drawIds,
+}: {
+  schedulingProfile: (ScheduleProfileDate & { scheduledDate?: string })[];
+  venueIds?: readonly string[];
+  eventIds?: readonly (string | undefined)[];
+  drawIds?: readonly (string | undefined)[];
+}) {
   const issues: string[] = [];
   const updatedSchedulingProfile = schedulingProfile
     ?.map((dateSchedulingProfile) => {
       const date = extractDate(dateSchedulingProfile?.scheduleDate);
       if (!date) {
+        // TODO(B10): The diagnostic reads scheduledDate and loses the invalid scheduleDate.
         issues.push(`Invalid date: ${dateSchedulingProfile?.scheduledDate}`);
         return undefined;
       }
@@ -23,8 +34,9 @@ export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, event
             return undefined;
           }
 
-          const filteredRounds = rounds.filter((round) => {
-            const validEventIdAndDrawId = eventIds.includes(round.eventId) && drawIds.includes(round.drawId);
+          // TODO(B10): An imported profile venue without its optional rounds array throws here.
+          const filteredRounds = rounds!.filter((round) => {
+            const validEventIdAndDrawId = eventIds!.includes(round.eventId) && drawIds!.includes(round.drawId);
             if (!validEventIdAndDrawId) issues.push(`Invalid eventId: ${round.eventId} or drawId: ${round.drawId}`);
             return validEventIdAndDrawId;
           });
@@ -37,7 +49,7 @@ export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, event
 
       return venues.length && date && { ...dateSchedulingProfile, venues };
     })
-    .filter(Boolean);
+    .filter(Boolean) as ScheduleProfileDate[];
 
   const modifications = issues.length;
   return { updatedSchedulingProfile, modifications, issues };

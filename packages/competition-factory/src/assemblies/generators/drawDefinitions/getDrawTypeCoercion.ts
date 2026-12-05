@@ -10,6 +10,7 @@ export function getDrawTypeCoercion({ policyDefinitions, appliedPolicies, drawTy
   const policyDefined = policyDefinitions?.[POLICY_TYPE_DRAWS]?.drawTypeCoercion;
   const policyApplied = appliedPolicies?.[POLICY_TYPE_DRAWS]?.drawTypeCoercion;
 
+  // TODO(B10): A per-draw numeric threshold is returned unchanged, although the published result is boolean.
   return (
     (typeof policyDefined === 'boolean' ? policyDefined : undefined) ??
     (drawType && policyDefined?.[drawType]) ??

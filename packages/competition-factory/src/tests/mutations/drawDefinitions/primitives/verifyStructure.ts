@@ -11,7 +11,17 @@ import { expect } from 'vitest';
 // constants
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 
-export function verifyStructure(params) {
+export function verifyStructure(
+  params: Parameters<typeof findStructure>[0] & {
+    expectedPositionsAssignedCount?: number;
+    expectedQualifierAssignments?: number;
+    expectedRoundMatchUpsCounts?: number[];
+    expectedSeedValuesWithBye?: number[];
+    expectedByeAssignments?: number;
+    expectedSeedsWithByes?: number;
+    expectedSeeds?: number;
+  },
+) {
   const {
     expectedPositionsAssignedCount,
     expectedQualifierAssignments,
@@ -51,6 +61,7 @@ export function verifyStructure(params) {
     expect(byeAssignedDrawPositions?.length).toEqual(expectedByeAssignments);
   }
 
+  // TODO(B10): Asking for zero qualifier assignments passes with a reserved qualifier in the draw.
   expect(expectedQualifierAssignments && qualifierAssignedDrawPositions?.length).toEqual(expectedQualifierAssignments);
 
   const seededParticipantIds = seedAssignments?.map((assignment) => assignment.participantId).filter(Boolean);
@@ -97,7 +108,7 @@ export function verifyStructure(params) {
   const positionedSeeds = getStructurePositionedSeeds({
     drawDefinition,
     structure,
-  });
+  } as Parameters<typeof getStructurePositionedSeeds>[0]);
   const seedDrawPositionsWithBye = seedPairedDrawPositionsWithBye?.map((drawPosition: any) => {
     const { pairedDrawPosition } = getPairedDrawPosition({
       roundNumber: 1,
@@ -116,6 +127,7 @@ export function verifyStructure(params) {
     expect(expectedSeedValuesWithBye).toMatchObject(seedValuesOfSeedsWithBye);
   }
 
+  // TODO(B10): Counting matches as seats excludes the upper half of the draw from the bye-distribution assertion.
   const drawSize = pairedDrawPositions.length;
   const { filteredQuarters } = verifyByeDistribution({
     drawSize,
@@ -125,7 +137,13 @@ export function verifyStructure(params) {
   return { byeAssignedDrawPositions, filteredQuarters };
 }
 
-function verifyByeDistribution({ drawSize, byeAssignedDrawPositions }) {
+function verifyByeDistribution({
+  drawSize,
+  byeAssignedDrawPositions,
+}: {
+  drawSize: number;
+  byeAssignedDrawPositions: number[];
+}) {
   const quarterSize = Math.ceil(drawSize / 4);
   const quarters = chunkArray(generateRange(1, drawSize + 1), quarterSize);
   const filteredQuarters = quarters.map((quarter) =>

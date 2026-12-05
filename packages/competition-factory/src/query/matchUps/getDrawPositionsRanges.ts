@@ -28,7 +28,7 @@ const RANGES_CACHE_LIMIT = 256;
 const rangesCache = new Map<string, any>();
 
 function shapeKey(roundProfile: RoundProfile): string {
-  return Object.keys(roundProfile)
+  return (Object.keys(roundProfile) as `${number}`[])
     .map((roundNumber) => {
       const { matchUpsCount, drawPositions } = roundProfile[roundNumber] ?? {};
       return `${roundNumber}:${matchUpsCount}:${(drawPositions ?? []).join(',')}`;
@@ -83,7 +83,7 @@ function computeDrawPositionsRanges(roundProfile: RoundProfile) {
   const firstRoundFirstDrawPosition = Math.min(...(roundProfile?.[1]?.drawPositions ?? []));
   const firstRoundFirstDrawPositionOffset = (firstRoundFirstDrawPosition || 1) - 1;
 
-  const roundNumbers = Object.keys(roundProfile);
+  const roundNumbers = Object.keys(roundProfile) as `${number}`[];
   const drawPositionsRanges = Object.assign(
     {},
     ...(roundNumbers ?? []).map((roundNumber) => {
@@ -102,6 +102,7 @@ function computeDrawPositionsRanges(roundProfile: RoundProfile) {
 
       const currentRoundDrawPositionChunks = roundNumbers
         .map((value) => {
+          // TODO(B10): String ordering includes round 10 in round 2 and omits rounds 2–9 from round 10.
           if (value > roundNumber) return undefined;
           const drawPositions = roundProfile?.[value]?.drawPositions ?? [];
           return chunkArray(drawPositions, drawPositions.length / matchUpsCount);

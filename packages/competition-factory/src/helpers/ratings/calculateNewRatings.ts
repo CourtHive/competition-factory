@@ -62,6 +62,7 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   if (!ratingParameters) return { error: MISSING_VALUE };
 
   const ratingRange = ratingParameters.range || params.ratingRange;
+  // TODO(B10): A legitimate zero ELO is replaced by the default rating before the match is calculated.
   winnerRating = winnerRating || ratingParameters.defaultInitialization;
   loserRating = loserRating || ratingParameters.defaultInitialization;
 
@@ -70,8 +71,9 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   const decimalPlaces = ratingParameters.decimalsCount || 0;
   const consideredRange = invertedScale ? ratingRange.slice().reverse() : ratingRange;
 
-  const inRange = (range, value) =>
-    Number.parseFloat(value) >= Math.min(...range) && Number.parseFloat(value) <= Math.max(...range);
+  const inRange = (range: number[], value: number) =>
+    (Number.parseFloat as (input: number | string) => number)(value) >= Math.min(...range) &&
+    (Number.parseFloat as (input: number | string) => number)(value) <= Math.max(...range);
   if (!inRange(ratingRange, winnerRating) || !inRange(ratingRange, loserRating)) {
     if (!inRange(ratingRange, winnerRating)) winnerRating = ratingParameters.defaultInitialization;
     if (!inRange(ratingRange, loserRating)) loserRating = ratingParameters.defaultInitialization;

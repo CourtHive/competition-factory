@@ -1,5 +1,3 @@
-import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
-import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
@@ -10,7 +8,9 @@ import { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDeta
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getCachedParticipantLookup } from '@Query/matchUps/hydrationCache';
+import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { getCollectionAssignment } from './getCollectionAssignment';
 import { getOrderedDrawPositions } from './getOrderedDrawPositions';
 import { normalizeTeamPresentation } from '@Validators/teamColors';
@@ -33,8 +33,8 @@ import type { RoundNamingProfile } from '@Query/matchUps/getRoundContextProfile'
 import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
 import type { FilteredAttributes } from '@Tools/attributeFilter';
-import type { EventPublishStatus } from '@Types/factoryTypes';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { EventPublishStatus } from '@Types/factoryTypes';
 import { isEmbargoed } from '@Query/publishing/isEmbargoed';
 import { DISPLAY } from '@Constants/extensionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
@@ -549,7 +549,9 @@ export function annotateScoreSets(matchUpWithContext, matchUpFormat: string) {
   if (!parsedFormat?.numberedSetFormats && !finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed)
     return;
 
-  // TODO(B10): A timed or tiebreak score can have a score string and no sets array; sorting it throws.
+  // a score can carry only its strings (an imported timed or tiebreak result): there are no sets to annotate
+  if (!Array.isArray(matchUpWithContext.score?.sets)) return;
+
   matchUpWithContext.score.sets = matchUpWithContext.score.sets
     .sort((a, b) => a.setNumber - b.setNumber)
     .map((set: SetType & { timed?: boolean; tiebreakSet?: boolean }, i: number) => {

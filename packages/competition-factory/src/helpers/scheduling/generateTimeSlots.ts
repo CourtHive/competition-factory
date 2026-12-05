@@ -4,6 +4,7 @@ import { now } from '@Tools/clock';
 
 // constants and types
 import { OBJECT } from '@Constants/attributeConstants';
+import type { Booking } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
 type GenerateTimeSlotsArgs = {
@@ -20,7 +21,7 @@ export function generateTimeSlots(params: GenerateTimeSlotsArgs): ResultType & {
   const timeSlots: any[] = [];
   let startTime = timeToDate(courtDate.startTime, now());
 
-  (courtDate.bookings ?? [])
+  ((courtDate.bookings ?? []) as Booking[])
     .filter((booking) => !booking.bookingType || !includeBookingTypes.includes(booking.bookingType))
     .sort((a, b) => (tidyTime(a.startTime) || '').localeCompare(tidyTime(b.startTime) || ''))
     .forEach((booking) => {
@@ -28,6 +29,7 @@ export function generateTimeSlots(params: GenerateTimeSlotsArgs): ResultType & {
         startTime: extractTime(startTime.toISOString()),
         endTime: booking.startTime,
       };
+      // TODO(B10): A booking beginning after closing extends the returned free slot past closing.
       if (timeToDate(booking.startTime, now()) > startTime) {
         timeSlots.push(timeSlot);
       }

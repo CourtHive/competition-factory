@@ -2,10 +2,12 @@ import { chunkArray, randomPop, shuffleArray } from '@Tools/arrays';
 import { stringSort } from '@Functions/sorters/stringSort';
 import { randomSource } from '@Tools/prng';
 
+type ValuedPairing = { pairing: string; value: number };
+
 type GenerateCandidateArgs = {
   // participantId -> individualParticipantIds; when absent each participant occupies only itself
   individualIdsMap?: Record<string, string[]>;
-  valueSortedPairings: { [key: string]: number }[];
+  valueSortedPairings: ValuedPairing[];
   deltaObjects: { [key: string]: number };
   valueObjects: { [key: string]: number };
   random?: () => number;
@@ -134,11 +136,11 @@ export function generateCandidate({
   };
 }
 
-function pairingsCount(candidate) {
+function pairingsCount(candidate: DrawMaticCandidate) {
   return candidate.participantIdPairings.length;
 }
 
-function candidateHash(candidate) {
+function candidateHash(candidate: DrawMaticCandidate) {
   return candidate.participantIdPairings
     .map(({ participantIds }) => participantIds.sort().join('|'))
     .sort()
@@ -148,7 +150,7 @@ function candidateHash(candidate) {
 type RoundCandiateArgs = {
   individualIdsMap?: Record<string, string[]>;
   pairingValueMap: { [key: string]: number };
-  valueSortedPairings: any;
+  valueSortedPairings: ValuedPairing[];
   random?: () => number;
   actorsCount: number;
   stipulated?: string[][];
@@ -220,6 +222,7 @@ function roundCandidate({
 
   // go through the valueSortedPairings (of all possible unique pairings)
   consideredPairings.forEach((rankedPairing) => {
+    // TODO(B10): A pipe inside an entrant ID becomes an extra player, including IDs outside the draw.
     const participantIds = rankedPairing.pairing.split('|');
 
     if (!isOccupied(participantIds)) {
@@ -252,6 +255,6 @@ function roundCandidate({
   return { value: candidateValue, participantIdPairings, maxDelta, maxDiff };
 }
 
-export function pairingHash(id1, id2) {
+export function pairingHash(id1: string | undefined, id2: string | undefined) {
   return [id1, id2].sort(stringSort).join('|');
 }

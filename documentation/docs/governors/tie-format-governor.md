@@ -436,6 +436,10 @@ engine.orderCollectionDefinitions({
 });
 ```
 
+**Notes:**
+
+- Correctly handles both inline `tieFormat` and centralised `tieFormatId` references
+
 ---
 
 ## removeCollectionDefinition
@@ -458,6 +462,8 @@ engine.removeCollectionDefinition({
 
 - Correctly handles both inline `tieFormat` and centralised `tieFormatId` references
 - Removes associated `tieMatchUps` and `collectionAssignments` from affected matchUps
+- With `eventId` and no `drawId`, the collection is removed from the event's `tieFormat` and from the TEAM matchUps in
+  every draw of the event; on an event with no draws only the event's `tieFormat` changes
 
 ---
 
