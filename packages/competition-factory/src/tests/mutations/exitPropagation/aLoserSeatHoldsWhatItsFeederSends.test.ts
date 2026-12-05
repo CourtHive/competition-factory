@@ -1,5 +1,5 @@
 import { getDrawDefinition, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
-import { byeSeatsOwedTo, feederSendsNobody, seatShowsBye } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
+import { byeSeatsOwedTo, feederSendsNobody, seatShowsBye } from '@Query/drawDefinition/feederSendsNobody';
 import { checkLoserSeatsDerived } from '@Tests/testHarness/exitPropagation/properties';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { positionTargets } from '@Query/matchUp/positionTargets';

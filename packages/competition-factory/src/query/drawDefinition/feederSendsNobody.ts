@@ -1,8 +1,9 @@
-import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
+import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
+import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
@@ -192,8 +193,13 @@ export function seatShowsBye({
  * It stands while the matchUp feeding the seat across a link sends nobody (`feederSendsNobody`) and a BYE is how the
  * seat shows that (`seatShowsBye`). The seat is a drawPosition in its structure, so a BYE that has
  * advanced is judged by the seat it started from. `withdrawn` names matchUps being unwound, judged as they will stand.
+ *
+ * `getInContextDrawMatchUps` hands over the draw already hydrated, read only when it is needed (`positionActions`
+ * shares one hydration across the refusals its offer asks); without it the draw is hydrated here. A structure no link
+ * targets has no loser seat, and is answered without hydrating.
  */
 export function byeSeatStands({
+  getInContextDrawMatchUps,
   appliedPolicies,
   drawDefinition,
   drawPosition,
@@ -201,6 +207,7 @@ export function byeSeatStands({
   structureId,
   withdrawn,
 }: {
+  getInContextDrawMatchUps?: () => HydratedMatchUp[];
   appliedPolicies?: PolicyDefinitions;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
@@ -209,7 +216,11 @@ export function byeSeatStands({
   structureId?: string;
 }): boolean {
   if (!drawPosition || !structureId) return false;
-  const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
+  if (!linkTargets({ drawDefinition, structureId })) return false;
+  const inContextDrawMatchUps =
+    getInContextDrawMatchUps?.() ??
+    getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ??
+    [];
   return inContextDrawMatchUps.some((feeder) => {
     if (!feeder.loserMatchUpId) return false;
     const targetData = positionTargets({
@@ -223,5 +234,20 @@ export function byeSeatStands({
     const loserTargetLink = targetData?.targetLinks?.loserTargetLink;
     const reason = feederSendsNobody({ inContextDrawMatchUps, loserTargetLink, drawDefinition, withdrawn, feeder });
     return seatShowsBye({ reason, appliedPolicies, seatMatchUp: loserMatchUp });
+  });
+}
+
+/** whether a link targets the structure, the structure containing it, or a structure it contains (round robin groups) */
+function linkTargets({
+  drawDefinition,
+  structureId,
+}: {
+  drawDefinition: DrawDefinition;
+  structureId: string;
+}): boolean {
+  const targetIds = new Set((drawDefinition.links ?? []).map((link) => link.target?.structureId));
+  return (drawDefinition.structures ?? []).some((structure) => {
+    const family = [structure.structureId, ...(structuresOf(structure) ?? []).map((child) => child.structureId)];
+    return family.includes(structureId) && family.some((id) => targetIds.has(id));
   });
 }

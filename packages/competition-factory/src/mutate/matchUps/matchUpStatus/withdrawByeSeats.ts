@@ -1,5 +1,5 @@
+import { byeSeatPositionsOwedTo, byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { byeSeatPositionsOwedTo, byeSeatStands } from './feederSendsNobody';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 
