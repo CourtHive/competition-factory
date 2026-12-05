@@ -11,7 +11,7 @@ import {
 
 // constants and types
 import { INVALID_OBJECT, INVALID_RECORDS, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 type GetStateArgs = {
   convertExtensions?: boolean;
@@ -78,6 +78,7 @@ export function setState(records, deepCopyOption = true) {
 
     if (!validRecordsArray) return { error: INVALID_RECORDS };
 
+    // TODO(B10): A tournament ID repeated in an array silently keeps only the last record.
     records = Object.assign({}, ...records.map((record) => ({ [record.tournamentId]: record })));
   } else if (records?.tournamentId) {
     records = { [records.tournamentId]: records };

@@ -14,9 +14,10 @@ import { FactoryEngine } from '@Types/factoryTypes';
 
 export const matchUpEngine = (() => {
   const engine: FactoryEngine = {
-    getState: (params) => getState(params),
+    getState: (params?: Parameters<typeof getState>[0]) => getState(params),
     version: () => factoryVersion(),
     reset: () => {
+      // TODO(B10): Reset clears the stored matches but leaves the old drawId on the engine.
       reset();
       return { ...SUCCESS };
     },
@@ -24,7 +25,7 @@ export const matchUpEngine = (() => {
     drawId: undefined,
     error: undefined,
     success: false,
-    devContext: (contextCriteria) => {
+    devContext: (contextCriteria?: Parameters<typeof setDevContext>[0]) => {
       setDevContext(contextCriteria);
       return engine;
     },
@@ -57,7 +58,10 @@ export const matchUpEngine = (() => {
   return engine;
 })();
 
-function importGovernors(engine, governors) {
+function importGovernors(
+  engine: FactoryEngine,
+  governors: (typeof scoreGovernor | { isValidMatchUpFormat: typeof isValidMatchUpFormat })[],
+) {
   governors.forEach((governor) => {
     Object.keys(governor).forEach((methodName) => {
       engine[methodName] = (params) => {
@@ -80,7 +84,7 @@ function importGovernors(engine, governors) {
   });
 }
 
-function invoke(engine, { params, governor, methodName }) {
+function invoke(engine: FactoryEngine, { params, governor, methodName }) {
   engine.error = undefined;
   engine.success = false;
 

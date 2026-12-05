@@ -1,8 +1,8 @@
 {
   "src/acquire": 16,
-  "src/assemblies/engines/matchUp": 23,
-  "src/assemblies/engines/mock": 10,
-  "src/assemblies/engines/parts": 47,
+  "src/assemblies/engines/matchUp": 16,
+  "src/assemblies/engines/mock": 6,
+  "src/assemblies/engines/parts": 14,
   "src/assemblies/generators/drawDefinitions": 13,
   "src/assemblies/generators/drawDefinitions/drawTypes": 62,
   "src/assemblies/generators/drawDefinitions/drawTypes/roundRobin": 1,
