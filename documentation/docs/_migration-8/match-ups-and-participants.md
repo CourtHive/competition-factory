@@ -21,6 +21,10 @@
 - Read participant scales with `tools.rankings.getScaleValues({ participant })`. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Remove `getParticipantTimeItem`, `getPresenceExpectation`, `getPresenceRules`, `validateLineUp` and `validatePresenceAttribution` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
+#### Participant matchUp opponents
+
+- Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`.
+
 <!-- part: status -->
 
 ### Status reason codes: keyed input, no positional array
