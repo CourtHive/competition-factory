@@ -205,7 +205,8 @@ function collectEliminationQualifiers({
     const structureCompleted = isCompletedStructure({ structureId: sourceLink.source.structureId, drawDefinition });
     if (requireCompletedStructures && !structureCompleted) continue;
 
-    const qualifyingRoundNumber = structure.qualifyingRoundNumber;
+    // a structure that does not state its qualifying round qualifies the winners of the round its link names
+    const qualifyingRoundNumber = structure.qualifyingRoundNumber ?? sourceLink.source.roundNumber;
     const { matchUps } = getAllStructureMatchUps({
       matchUpFilters: {
         ...(qualifyingRoundNumber && { roundNumbers: [qualifyingRoundNumber] }),
