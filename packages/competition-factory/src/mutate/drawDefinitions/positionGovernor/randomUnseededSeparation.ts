@@ -14,7 +14,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
 
 // constants and types
-import { DrawDefinition, Entry, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Entry, Event, MatchUp, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
 import { IdCollections, MatchUpsMap } from '@Types/factoryTypes';
@@ -260,19 +260,22 @@ function roundRobinParticipantGroups(params) {
   const {
     structure: { structures },
   } = params;
+  // TODO(B10): A child structure can omit positionAssignments, which this group mapping reads directly.
   const drawPositionGroups = structures.map((structure) =>
-    structure.positionAssignments.map((assignment) => assignment.drawPosition),
+    structure.positionAssignments.map((assignment: PositionAssignment) => assignment.drawPosition),
   );
   return { drawPositionGroups, drawPositionChunks: [drawPositionGroups] };
 }
 
 function eliminationParticipantGroups({ allDrawPositions, roundsToSeparate, matchUps }) {
   const drawPositionPairs = matchUps
-    .filter((matchUp) => matchUp.roundNumber === 1)
-    .map((matchUp) => matchUp.drawPositions);
+    .filter((matchUp: MatchUp) => matchUp.roundNumber === 1)
+    .map((matchUp: MatchUp) => matchUp.drawPositions);
   const firstRoundMatchUpDrawPositions = drawPositionPairs.flat().sort(numericSort);
   const greatestFirstRoundDrawPosition = Math.max(...firstRoundMatchUpDrawPositions);
-  const fedDrawPositions = allDrawPositions.filter((drawPositon) => drawPositon > greatestFirstRoundDrawPosition);
+  const fedDrawPositions = allDrawPositions.filter(
+    (drawPositon: number) => drawPositon > greatestFirstRoundDrawPosition,
+  );
 
   const structureSize = firstRoundMatchUpDrawPositions.length;
   const rangeStart = structureSize === 2 ? 1 : 2;

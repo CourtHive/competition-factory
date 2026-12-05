@@ -106,7 +106,7 @@ function placeDrawPositions(
 // desiredPosition is provided by strict seed order bye placement
 // when the sides are balanced, side selection is driven by desiredPosition
 
-function popFromLargerSide(arr, desiredPosition, rng: () => number) {
+function popFromLargerSide(arr, desiredPosition: number | undefined, rng: () => number) {
   if (Array.isArray(arr) && arr.length !== 2) return arr.pop();
   if (!Array.isArray(arr[0])) {
     return handleNonNestedArray(arr, desiredPosition, rng);
@@ -115,13 +115,13 @@ function popFromLargerSide(arr, desiredPosition, rng: () => number) {
   return handleNestedArray(arr, desiredPosition, rng);
 }
 
-function handleNonNestedArray(arr, desiredPosition, rng) {
+function handleNonNestedArray(arr: (number | undefined)[], desiredPosition: number | undefined, rng: () => number) {
   if (arr.includes(desiredPosition)) return arr.indexOf(desiredPosition) ? arr.pop() : arr.shift();
 
   return Math.round(rng()) ? arr.pop() : arr.shift();
 }
 
-function handleNestedArray(arr, desiredPosition, rng) {
+function handleNestedArray(arr, desiredPosition: number | undefined, rng: () => number) {
   const side1 = arr[0].flat(Infinity).length;
   const side2 = arr[1].flat(Infinity).length;
   if (side1 === side2) {
@@ -135,7 +135,9 @@ function handleNestedArray(arr, desiredPosition, rng) {
     : popFromLargerSide(arr[0], desiredPosition, rng);
 }
 
-function nestArray(arr) {
+type NestedDrawPositions = number[] | NestedDrawPositions[];
+
+function nestArray(arr: number[][]): NestedDrawPositions {
   const midPoint = Math.floor(arr.length / 2);
   return arr.length > 2 ? [nestArray(arr.slice(0, midPoint)), nestArray(arr.slice(midPoint))] : arr;
 }

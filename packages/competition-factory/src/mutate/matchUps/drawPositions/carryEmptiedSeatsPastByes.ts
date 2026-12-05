@@ -4,9 +4,9 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 
 // constants and types
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
+import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { ResultType } from '@Types/factoryTypes';
 
 /**
  * AN EMPTIED SEAT BESIDE A BYE IS CARRIED ON AS FAR AS GENERATION WOULD CARRY IT.
@@ -62,22 +62,32 @@ export function carryEmptiedSeatsPastByes({
   return { ...SUCCESS };
 }
 
-function findEmptySeatFacingBye({ drawDefinition, matchUpsMap, tried }) {
+function findEmptySeatFacingBye({
+  drawDefinition,
+  matchUpsMap,
+  tried,
+}: {
+  drawDefinition: {
+    structures?: (Structure & { structures?: Structure[]; positionAssignments?: PositionAssignment[] })[];
+  };
+  matchUpsMap: MatchUpsMap;
+  tried: Set<string>;
+}) {
   for (const structure of drawDefinition.structures ?? []) {
     // a round robin has no next round to carry a seat into
     if (structure.structures) continue;
 
-    const assignmentOf = new Map<number, any>(
+    const assignmentOf = new Map<number, PositionAssignment>(
       (structure.positionAssignments ?? []).map((assignment) => [assignment.drawPosition, assignment]),
     );
-    const isBye = (drawPosition) => !!assignmentOf.get(drawPosition)?.bye;
-    const isEmpty = (drawPosition) => {
+    const isBye = (drawPosition: number) => !!assignmentOf.get(drawPosition)?.bye;
+    const isEmpty = (drawPosition: number) => {
       const assignment = assignmentOf.get(drawPosition);
       return !!assignment && !assignment.participantId && !assignment.bye && !assignment.qualifier;
     };
 
     const matchUps = matchUpsMap.mappedMatchUps[structure.structureId]?.matchUps ?? [];
-    const byId = new Map<string, any>(matchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
+    const byId = new Map<string, MatchUp>(matchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
 
     for (const matchUp of matchUps) {
       const drawPositions = (matchUp.drawPositions ?? []).filter(Boolean);

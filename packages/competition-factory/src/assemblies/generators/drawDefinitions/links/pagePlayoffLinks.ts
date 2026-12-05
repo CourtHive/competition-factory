@@ -1,6 +1,19 @@
+import type { RoundDrawLink, Structure } from '@Types/tournamentTypes';
 import { LOSER, TOP_DOWN, WINNER } from '@Constants/drawDefinitionConstants';
 
-export function pagePlayoffLinks({ q1Structure, eliminatorStructure, q2Structure, finalStructure }) {
+type StructureRef = Pick<Structure, 'structureId'>;
+
+export function pagePlayoffLinks({
+  q1Structure,
+  eliminatorStructure,
+  q2Structure,
+  finalStructure,
+}: {
+  q1Structure: StructureRef;
+  eliminatorStructure: StructureRef;
+  q2Structure: StructureRef;
+  finalStructure: StructureRef;
+}): RoundDrawLink[] {
   return [
     // Q1 winner advances directly to Final
     {

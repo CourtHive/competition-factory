@@ -13,7 +13,9 @@ import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import { ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { HydratedSide } from '@Types/hydrated';
 
 /**
  * Its own module so that a pending exit's carrier can be taken back (`withdrawPendingCarrier`, reached from
@@ -177,7 +179,9 @@ export function removeDirectedLoser({
     //exit with a player and the other participant as a produced exit from a parent double WO.
     //We then want to remove the specific WO reason for the participant as the participant
     //has been removed from the draw positions and this is now a straight double WO.
-    const targetMatchUp = matchUpsMap?.drawMatchUps?.find(({ matchUpId }) => matchUpId === loserMatchUp.matchUpId);
+    const targetMatchUp = matchUpsMap?.drawMatchUps?.find(
+      ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
+    );
     const record = sideRecordOf(targetMatchUp);
     // Provenance stamped for the exit being removed is stale — but only once the status itself has
     // resolved. While the matchUp is still an exit the provenance still describes it, and clearing it
@@ -201,10 +205,13 @@ export function removeDirectedLoser({
   if (dualMatchUp) {
     // remove propagated lineUp
     const drawPositionSideIndex = loserMatchUp?.sides.reduce(
-      (sideIndex, side, i) => (side.drawPosition === relevantDrawPosition ? i : sideIndex),
+      (sideIndex: number | undefined, side: HydratedSide, i: number) =>
+        side.drawPosition === relevantDrawPosition ? i : sideIndex,
       undefined,
     );
-    const targetMatchUp = matchUpsMap?.drawMatchUps?.find(({ matchUpId }) => matchUpId === loserMatchUp.matchUpId);
+    const targetMatchUp = matchUpsMap?.drawMatchUps?.find(
+      ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
+    );
     const targetSide = targetMatchUp?.sides?.[drawPositionSideIndex];
 
     if (targetSide) {

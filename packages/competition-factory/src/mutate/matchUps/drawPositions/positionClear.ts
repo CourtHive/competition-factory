@@ -700,19 +700,19 @@ function holeCarriedOnto({
 function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, drawPosition }) {
   let targetDrawPosition: any = drawPosition;
   return roundNumbers
-    ?.map((roundNumber) => {
+    ?.map((roundNumber: number) => {
       // find the pair of drawPositions which includes the targetDrawPosition
       const profile = roundProfile?.[roundNumber];
-      const relevantPair = profile?.pairedDrawPositions?.find((drawPositions) =>
+      const relevantPair = profile?.pairedDrawPositions?.find((drawPositions: (number | undefined)[]) =>
         drawPositions.includes(targetDrawPosition),
       );
       // find the drawPosition which is paired with the targetDrawPosition
       const pairedDrawPosition: any = relevantPair?.find(
-        (currentDrawPosition) => currentDrawPosition !== targetDrawPosition,
+        (currentDrawPosition: number | undefined) => currentDrawPosition !== targetDrawPosition,
       );
       // find the assignment for the paired drawPosition
       const pairedDrawPositionAssignment = positionAssignments.find(
-        (assignment) => assignment.drawPosition === pairedDrawPosition,
+        (assignment: PositionAssignment) => assignment.drawPosition === pairedDrawPosition,
       );
       const nextRoundProfile = roundProfile?.[roundNumber + 1];
       // whether or not the pairedDrawPosition is a BYE
@@ -724,7 +724,7 @@ function buildPairingDetails({ roundNumbers, roundProfile, positionAssignments, 
       // `Consolation` dp 4 reset `Consolation|3|1`'s produced walkover). What a hole carried on is looked for only in the
       // matchUp the lone matchUp feeds (`holeCarriedOnto`)
       const pairedDrawPositionInNextRound = isPosition(pairedDrawPosition)
-        ? nextRoundProfile?.pairedDrawPositions?.find((pairedPositions: any) =>
+        ? nextRoundProfile?.pairedDrawPositions?.find((pairedPositions: (number | undefined)[]) =>
             pairedPositions.includes(pairedDrawPosition),
           )
         : holeCarriedOnto({ profile, nextRoundProfile, relevantPair });
@@ -775,6 +775,14 @@ function handleTeamPositionRemoval({
   drawPosition,
   event,
   stack,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  targetMatchUp: HydratedMatchUp;
+  drawPosition: number;
+  event?: Event;
+  stack: string;
 }) {
   if (targetMatchUp.matchUpType !== TEAM) return;
 
@@ -1146,7 +1154,15 @@ function sideBesideHeldPosition({
 type SidesBefore = Map<string, Map<number, number | undefined>>;
 
 /** every matchUp's positions and the side each holds, read structurally as the draw stands */
-function readSidesBefore({ matchUps, drawDefinition, structureId }): SidesBefore {
+function readSidesBefore({
+  matchUps,
+  drawDefinition,
+  structureId,
+}: {
+  matchUps: MatchUp[];
+  drawDefinition: DrawDefinition;
+  structureId: string;
+}): SidesBefore {
   const sides: SidesBefore = new Map();
   for (const matchUp of matchUps ?? []) {
     const held: number[] = (matchUp.drawPositions ?? []).filter(Boolean);
@@ -1488,6 +1504,14 @@ function consolationCleanup({
   loserMatchUp,
   matchUpsMap,
   event,
+}: {
+  loserMatchUpDrawPosition: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  loserMatchUp: HydratedMatchUp;
+  matchUpsMap?: MatchUpsMap;
+  event?: Event;
 }): { error?: ErrorType; success?: boolean } {
   const { structure } = findStructure({
     structureId: loserMatchUp.structureId,

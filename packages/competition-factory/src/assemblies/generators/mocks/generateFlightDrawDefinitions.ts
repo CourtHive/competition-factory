@@ -17,6 +17,7 @@ import {
 // constants
 import { DRAW_DEFINITION_NOT_FOUND, ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { MAIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
+import type { MockCompletionOptions, MockDrawProfile } from '@Types/mocksTypes';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -36,11 +37,11 @@ export function generateFlightDrawDefinitions({
   /** results to apply once the tournament is scheduled (see generateEventWithDraw), instead of now */
   deferredOutcomes?: (() => { error?: ErrorType } | undefined)[];
   random?: () => number;
-  matchUpStatusProfile?: any;
+  matchUpStatusProfile?: MockCompletionOptions['matchUpStatusProfile'];
   completeAllMatchUps?: boolean | string;
   randomWinningSide?: boolean;
   tournamentRecord: Tournament;
-  drawProfiles: any[];
+  drawProfiles: MockDrawProfile[];
   isMock?: boolean;
   event: Event;
 }): {
@@ -211,11 +212,19 @@ function generateAndAddDraw({
   return { drawDefinition };
 }
 
+type FlightCompletion = Pick<
+  Parameters<typeof generateFlightDrawDefinitions>[0],
+  'matchUpStatusProfile' | 'completeAllMatchUps' | 'randomWinningSide' | 'tournamentRecord' | 'random' | 'event'
+> &
+  Pick<MockDrawProfile, 'completionGoal' | 'outcomes' | 'drawType' | 'matchUpFormat'> & {
+    drawDefinition: DrawDefinition;
+  };
+
 /**
  * A flight's draw is completed as a drawProfiles draw is: its completionGoal first, then its defined outcomes, then
  * every matchUp left when completeAllMatchUps is set and no goal is (a goal wins: exactly that many are completed).
  */
-function completeFlightMatchUps(params) {
+function completeFlightMatchUps(params: FlightCompletion) {
   const { completionGoal, completeAllMatchUps, outcomes, tournamentRecord, drawDefinition, event } = params;
   if (completionGoal) {
     const goalResult = completeFlightPass({ ...params, completeAllMatchUps: false });
@@ -243,7 +252,7 @@ function completeFlightPass({
   drawType,
   random,
   event,
-}) {
+}: FlightCompletion) {
   const result = completeDrawMatchUps({
     completeAllMatchUps: !completionGoal && completeAllMatchUps,
     matchUpStatusProfile,

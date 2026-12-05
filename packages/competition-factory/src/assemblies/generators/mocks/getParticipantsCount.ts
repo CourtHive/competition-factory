@@ -7,6 +7,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { FEMALE, MIXED, OTHER, MALE, ANY } from '@Constants/genderConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { MockDrawProfile } from '@Types/mocksTypes';
 import { DOUBLES, TEAM } from '@Constants/eventConstants';
 
 export function getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles }) {
@@ -37,7 +38,7 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
     category,
     gender,
     stage,
-  }) => {
+  }: MockDrawProfile) => {
     const isDoubles = eventType === DOUBLES;
     const isTeam = eventType === TEAM;
     // `gender: ANY` is a sentinel for "no gender constraint" — treat it the
@@ -69,6 +70,7 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
       if (requiresUniqueParticipants) {
         const additionalParticipantsCount = (drawSize + alternatesCount) * 2;
         uniqueParticipantsCount += additionalParticipantsCount;
+        // TODO(B10): A gender without an initialized counter produces NaN when added to the total.
         if (gender) gendersCount[gender] += additionalParticipantsCount;
       } else if (drawSize + alternatesCount && drawSize + alternatesCount > largestDoublesDraw) {
         largestDoublesDraw = drawSize + alternatesCount;

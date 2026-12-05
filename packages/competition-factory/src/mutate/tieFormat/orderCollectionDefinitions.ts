@@ -11,12 +11,13 @@ import { isConvertableInteger } from '@Tools/math';
 import { numericSortValue } from '@Tools/arrays';
 
 // constants and types
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { INVALID_VALUES, MISSING_MATCHUP, NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 function getOrderedTieFormat({ tieFormat, orderMap }) {
+  // TODO(B10): Copying an absent inherited tie format returns undefined before collectionDefinitions is read.
   const orderedTieFormat = copyTieFormat(tieFormat);
   orderedTieFormat.collectionDefinitions?.forEach((collectionDefinition) => {
     const collectionOrder = orderMap[collectionDefinition.collectionId];
@@ -141,7 +142,7 @@ export function orderCollectionDefinitions({
 type UpdateEventTieFormatArgs = {
   tournamentRecord: Tournament;
   structureIds?: string[];
-  orderMap?: any;
+  orderMap: OrderCollectionDefinitionsArgs['orderMap'];
   event: Event;
 };
 
@@ -176,7 +177,7 @@ type UpdateDrawTieFormatArgs = {
   tournamentRecord: Tournament;
   drawDefinition: DrawDefinition;
   structureIds?: string[];
-  orderMap?: any;
+  orderMap: OrderCollectionDefinitionsArgs['orderMap'];
   event?: Event;
 };
 
@@ -217,7 +218,16 @@ function updateDrawTieFormat({
   modifyDrawNotice({ drawDefinition, structureIds: modifiedStructureIds });
 }
 
-function updateStructureMatchUps({ tournamentRecord, drawDefinition, structure, orderMap, eventId, event }) {
+function updateStructureMatchUps({
+  tournamentRecord,
+  drawDefinition,
+  structure,
+  orderMap,
+  eventId,
+  event,
+}: Pick<OrderCollectionDefinitionsArgs, 'tournamentRecord' | 'drawDefinition' | 'orderMap' | 'eventId' | 'event'> & {
+  structure: Structure;
+}) {
   const matchUps = getAllStructureMatchUps({
     matchUpFilters: { matchUpTypes: [TEAM] },
     structure,

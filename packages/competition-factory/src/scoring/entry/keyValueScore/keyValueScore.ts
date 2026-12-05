@@ -72,7 +72,15 @@ export function keyValueMatchUpScore(params) {
   };
 }
 
-function handleOutcomeKey({ analysis, lowSide, sets, scoreString, matchUpStatus, winningSide, value }) {
+function handleOutcomeKey({
+  analysis,
+  lowSide,
+  sets,
+  scoreString,
+  matchUpStatus,
+  winningSide,
+  value,
+}: ScoreEntryState & { value: unknown }) {
   let info, updated;
   if (analysis.finalSetIsComplete || winningSide) {
     info = 'final set is already complete';
@@ -93,7 +101,12 @@ function handleOutcomeKey({ analysis, lowSide, sets, scoreString, matchUpStatus,
   return { info, sets, scoreString, matchUpStatus, winningSide, updated };
 }
 
-function handleBackspace({ analysis, scoreString, sets, lowSide }) {
+function handleBackspace({
+  analysis,
+  scoreString,
+  sets,
+  lowSide,
+}: Pick<ScoreEntryState, 'analysis' | 'scoreString' | 'sets' | 'lowSide'>) {
   ({ scoreString, sets } = removeFromScore({
     analysis,
     scoreString,
@@ -104,7 +117,12 @@ function handleBackspace({ analysis, scoreString, sets, lowSide }) {
   return { scoreString, sets, updated: true, matchUpStatus: undefined, winningSide: undefined };
 }
 
-function handleScoreJoiner({ analysis, scoreString, sets, lowSide }) {
+function handleScoreJoiner({
+  analysis,
+  scoreString,
+  sets,
+  lowSide,
+}: Pick<ScoreEntryState, 'analysis' | 'scoreString' | 'sets' | 'lowSide'>) {
   let updated, matchUpStatus;
   if (!analysis.isSetTiebreakEntry || (analysis.isSetTiebreakEntry && !analysis.isNumericEnding)) {
     updated = true;
@@ -119,7 +137,7 @@ function handleScoreJoiner({ analysis, scoreString, sets, lowSide }) {
   return { scoreString, sets, updated, matchUpStatus };
 }
 
-function handleMatchTiebreakJoiner({ analysis, scoreString }) {
+function handleMatchTiebreakJoiner({ analysis, scoreString }: Pick<ScoreEntryState, 'analysis' | 'scoreString'>) {
   let info, updated;
   if (analysis.matchTiebreakHasJoiner) {
     info = 'existing joiner';
@@ -130,7 +148,11 @@ function handleMatchTiebreakJoiner({ analysis, scoreString }) {
   return { info, scoreString, updated };
 }
 
-function handleTiebreakCloser({ analysis, scoreString, sets }) {
+function handleTiebreakCloser({
+  analysis,
+  scoreString,
+  sets,
+}: Pick<ScoreEntryState, 'analysis' | 'sets' | 'scoreString'>) {
   const brackets = analysis.isSetTiebreakEntry ? SET_TIEBREAK_BRACKETS : MATCH_TIEBREAK_BRACKETS;
   const close = brackets.split('').reverse()[0];
   const open = brackets.split('')[0];
@@ -141,7 +163,7 @@ function handleTiebreakCloser({ analysis, scoreString, sets }) {
   const leadingSide = getLeadingSide({ set });
 
   if (!analysis.isTiebreakSet) {
-    const lowTiebreakScore = Number.parseInt(scoreString.split(open).reverse()[0]);
+    const lowTiebreakScore = Number.parseInt(scoreString!.split(open).reverse()[0]);
     const highTiebreakScore = getHighTiebreakValue({
       lowValue: lowTiebreakScore,
       tiebreakTo,
@@ -165,11 +187,15 @@ function handleTiebreakCloser({ analysis, scoreString, sets }) {
   return { scoreString, sets, updated: true };
 }
 
-function handleSetTiebreakEntry({ analysis, scoreString, value }) {
+function handleSetTiebreakEntry({
+  analysis,
+  scoreString,
+  value,
+}: Pick<ScoreEntryState, 'analysis' | 'scoreString'> & { value: unknown }) {
   let info, updated;
   const [open] = SET_TIEBREAK_BRACKETS.split('');
-  const lastOpenBracketIndex = Math.max(...arrayIndices(open, scoreString.split('')));
-  const tiebreakValue = scoreString.slice(lastOpenBracketIndex + 1);
+  const lastOpenBracketIndex = Math.max(...arrayIndices(open, scoreString!.split('')));
+  const tiebreakValue = scoreString!.slice(lastOpenBracketIndex + 1);
   const hasZeroStart = tiebreakValue && ensureInt(tiebreakValue) === ZERO;
   const newTiebreakValue = ensureInt(tiebreakValue ? tiebreakValue + value : value);
 
@@ -177,7 +203,7 @@ function handleSetTiebreakEntry({ analysis, scoreString, value }) {
   const { tiebreakTo, NoAD } = tiebreakFormat ?? {};
 
   if (!hasZeroStart && tiebreakValue.length < 2) {
-    if (NoAD && newTiebreakValue > tiebreakTo - 1) {
+    if (NoAD && newTiebreakValue > tiebreakTo! - 1) {
       info = 'invalid low value for NoAD tiebreak';
     } else {
       updated = true;
@@ -189,7 +215,13 @@ function handleSetTiebreakEntry({ analysis, scoreString, value }) {
   return { info, scoreString, updated };
 }
 
-function handleNewSet({ analysis, lowSide, scoreString, sets, value }) {
+function handleNewSet({
+  analysis,
+  lowSide,
+  scoreString,
+  sets,
+  value,
+}: Pick<ScoreEntryState, 'analysis' | 'sets' | 'lowSide' | 'scoreString'> & { value: unknown }) {
   const { scoreString: newScore, set } = keyValueSetScore({
     analysis,
     lowSide,
@@ -202,7 +234,14 @@ function handleNewSet({ analysis, lowSide, scoreString, sets, value }) {
   return { scoreString, sets, updated: true };
 }
 
-function finalizeUpdatedScore({ sets, winningSide, matchUpStatus, matchUpFormat, scoreString, info }) {
+function finalizeUpdatedScore({
+  sets,
+  winningSide,
+  matchUpStatus,
+  matchUpFormat,
+  scoreString,
+  info,
+}: Pick<ScoreEntryState, 'sets' | 'winningSide' | 'matchUpStatus' | 'matchUpFormat' | 'scoreString' | 'info'>) {
   sets = sets?.filter(Boolean);
   const { matchUpWinningSide } = getMatchUpWinner({
     sets,
@@ -221,7 +260,9 @@ function finalizeUpdatedScore({ sets, winningSide, matchUpStatus, matchUpFormat,
   } else if (
     scoreString &&
     !winningSide &&
-    ![STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_INTERRUPTED].includes(matchUpStatus)
+    !([STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_INTERRUPTED] as readonly (string | undefined)[]).includes(
+      matchUpStatus,
+    )
   ) {
     matchUpStatus = undefined;
   }
@@ -245,6 +286,17 @@ type KeyValueScoreArgs = {
   checkFormat?: unknown;
 };
 
+export type KeyedSet = SetType & { segmentComplete?: boolean };
+export type ScoreEntryState = Pick<KeyValueScoreArgs, 'scoreString' | 'winningSide' | 'matchUpFormat' | 'auto'> & {
+  matchUpStatus?: KeyValueScoreArgs['matchUpStatus'] | 'INTERRUPTED';
+  analysis: Omit<ReturnType<typeof getScoreAnalysis>, 'matchUpScoringFormat'> & {
+    matchUpScoringFormat?: ReturnType<typeof parse>;
+  };
+  sets: KeyedSet[];
+  lowSide: number;
+  info?: string;
+};
+
 type KeyValueScoreResult = {
   updated: boolean;
   matchUpStatus?: MatchUpStatusUnion;
@@ -262,6 +314,7 @@ export function keyValueScore(params) {
   let { scoreString, sets, winningSide, matchUpStatus } = params;
   const { matchUpFormat, shiftFirst, auto = true } = params;
 
+  // TODO(B10): Checking the joined string admits substrings such as "hift" as valid score keys.
   if (!VALID_VALUE_KEYS.includes(value)) {
     return { updated: false, info: 'invalid key' };
   }
@@ -316,11 +369,16 @@ export function keyValueScore(params) {
   return { updated, scoreString, sets, winningSide, matchUpStatus, info };
 }
 
-function normalizeValueAndScore({ analysis, value, scoreString, isShifted }) {
+function normalizeValueAndScore({
+  analysis,
+  value,
+  scoreString,
+  isShifted,
+}: Pick<ScoreEntryState, 'analysis' | 'scoreString'> & { value: unknown; isShifted: boolean }) {
   let normalizedValue = value;
   let normalizedScore = scoreString;
 
-  if (ALTERNATE_JOINERS.includes(normalizedValue)) normalizedValue = SCORE_JOINER;
+  if ((ALTERNATE_JOINERS as readonly unknown[]).includes(normalizedValue)) normalizedValue = SCORE_JOINER;
   if (
     analysis.hasOpener &&
     analysis.isTiebreakEntry &&
@@ -331,10 +389,10 @@ function normalizeValueAndScore({ analysis, value, scoreString, isShifted }) {
     analysis.isTiebreakCloser = true;
   }
 
-  if (CLOSERS.includes(normalizedValue) && analysis.hasOpener) {
+  if ((CLOSERS as readonly unknown[]).includes(normalizedValue) && analysis.hasOpener) {
     normalizedValue = '';
   }
-  if (CLOSERS.includes(normalizedValue)) {
+  if ((CLOSERS as readonly unknown[]).includes(normalizedValue)) {
     normalizedValue = SPACE_KEY;
   }
 
@@ -348,7 +406,16 @@ function normalizeValueAndScore({ analysis, value, scoreString, isShifted }) {
   return { value: normalizedValue, scoreString: normalizedScore };
 }
 
-function processBranch({ analysis, lowSide, sets, scoreString, matchUpStatus, winningSide, value, auto }) {
+function processBranch({
+  analysis,
+  lowSide,
+  sets,
+  scoreString,
+  matchUpStatus,
+  winningSide,
+  value,
+  auto,
+}: ScoreEntryState & { value: unknown }) {
   let info, updated;
   let resultSets = sets;
   let resultScore = scoreString;
@@ -372,7 +439,7 @@ function processBranch({ analysis, lowSide, sets, scoreString, matchUpStatus, wi
       winningSide,
       value,
     }));
-  } else if (OUTCOMEKEYS.includes(value)) {
+  } else if ((OUTCOMEKEYS as readonly unknown[]).includes(value)) {
     ({
       info,
       sets: resultSets,
@@ -418,7 +485,7 @@ function processBranch({ analysis, lowSide, sets, scoreString, matchUpStatus, wi
     }));
   } else if (value === MATCH_TIEBREAK_JOINER && analysis.isMatchTiebreakEntry && !analysis.isSetTiebreakEntry) {
     ({ info, scoreString: resultScore, updated } = handleMatchTiebreakJoiner({ analysis, scoreString }));
-  } else if ([SCORE_JOINER, MATCH_TIEBREAK_JOINER].includes(value)) {
+  } else if (([SCORE_JOINER, MATCH_TIEBREAK_JOINER] as readonly unknown[]).includes(value)) {
     info = 'invalid location for joiner';
   } else if (winningSide) {
     return { earlyReturn: true, updated: false, info: 'matchUp is complete' };
@@ -448,7 +515,14 @@ function processBranch({ analysis, lowSide, sets, scoreString, matchUpStatus, wi
   };
 }
 
-function processRemainingBranches({ analysis, auto, lowSide, scoreString, sets, value }) {
+function processRemainingBranches({
+  analysis,
+  auto,
+  lowSide,
+  scoreString,
+  sets,
+  value,
+}: Pick<ScoreEntryState, 'analysis' | 'sets' | 'scoreString' | 'auto' | 'lowSide'> & { value: unknown }) {
   let info, updated;
   let resultSets = sets;
   let resultScore = scoreString;

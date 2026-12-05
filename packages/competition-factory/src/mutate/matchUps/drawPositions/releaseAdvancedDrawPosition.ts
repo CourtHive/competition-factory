@@ -17,7 +17,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -331,6 +331,17 @@ function releaseTeamLineUp({
   if (side?.lineUp) delete side.lineUp;
 }
 
+type FeederQuery = {
+  drawPosition: number;
+  matchUps: MatchUp[];
+  matchUp: MatchUp & { roundNumber: number };
+};
+
+type StructureFeederQuery = FeederQuery & {
+  drawDefinition: DrawDefinition;
+  structureId: string;
+};
+
 /**
  * A matchUp whose winningSide is an exit's AWARD to the seat this position sits in, not a result of its own.
  *
@@ -351,21 +362,27 @@ function releaseTeamLineUp({
  * keyed side 1). An entry the winner brought with them names the matchUp that delivered their drawPosition; an
  * exit carried or produced for the other seat names any other source.
  */
-function awaitsArrivalOnSide({ drawDefinition, structureId, drawPosition, matchUp, matchUps }): boolean {
+function awaitsArrivalOnSide({
+  drawDefinition,
+  structureId,
+  drawPosition,
+  matchUp,
+  matchUps,
+}: StructureFeederQuery): boolean {
   if (!isExit(matchUp.matchUpStatus) || !matchUp.winningSide || matchUp.score?.scoreStringSide1) return false;
   if (getWinningSideDrawPosition({ drawDefinition, structureId, matchUp }) !== drawPosition) return false;
   const delivered = latestFeeder({ drawPosition, matchUps, matchUp })?.matchUpId;
   return Object.values(getSideExitProvenance({ matchUp }) ?? {}).some(
-    (entry: any) => isExit(entry?.matchUpStatus) && !!entry?.sourceMatchUpId && entry.sourceMatchUpId !== delivered,
+    (entry) => isExit(entry?.matchUpStatus) && !!entry?.sourceMatchUpId && entry.sourceMatchUpId !== delivered,
   );
 }
 
 /** the latest earlier round in this structure that holds the drawPosition: the matchUp that delivered it here */
-function latestFeeder({ drawPosition, matchUps, matchUp }) {
+function latestFeeder({ drawPosition, matchUps, matchUp }: FeederQuery) {
   const feeders = matchUps.filter(
     (candidate) =>
       candidate.roundNumber !== undefined &&
-      candidate.roundNumber < (matchUp.roundNumber as number) &&
+      candidate.roundNumber < matchUp.roundNumber &&
       candidate.drawPositions?.includes(drawPosition),
   );
   if (!feeders.length) return undefined;
@@ -387,7 +404,12 @@ function latestFeeder({ drawPosition, matchUps, matchUp }) {
  * won a real match is NOT protected beyond that match — its next feeder holds no BYE, and releasing
  * there is exactly what undoing that result should do.
  */
-function advancedByBye({ byeDrawPositions, drawPosition, matchUps, matchUp }): boolean {
+function advancedByBye({
+  byeDrawPositions,
+  drawPosition,
+  matchUps,
+  matchUp,
+}: FeederQuery & { byeDrawPositions: ReadonlySet<number> }): boolean {
   const feeder = latestFeeder({ drawPosition, matchUps, matchUp });
   if (!feeder) return false;
   const byes = (feeder.drawPositions ?? []).filter((position) => byeDrawPositions.has(position));
@@ -431,7 +453,7 @@ function advancedByProducedExit({
   structureId,
   matchUps,
   matchUp,
-}): boolean {
+}: StructureFeederQuery & { positionAssignments: PositionAssignment[]; occupantLeaving?: boolean }): boolean {
   const feeder = latestFeeder({ drawPosition, matchUps, matchUp });
   if (!feeder) return false;
   if (!isExit(feeder.matchUpStatus) || !feeder.winningSide) return false;
@@ -444,7 +466,7 @@ function advancedByProducedExit({
   // position it advanced goes with it
   if (!occupantLeaving) return true;
   return awardStands({
-    rederived: { matchUpStatus: feeder.matchUpStatus, winningSide: feeder.winningSide },
+    rederived: { matchUpStatus: feeder.matchUpStatus!, winningSide: feeder.winningSide },
     retained: provenance,
     targetMatchUp: feeder,
     positionAssignments,

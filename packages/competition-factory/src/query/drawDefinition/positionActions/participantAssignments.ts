@@ -11,7 +11,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { unique } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Event, PositionAssignment } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, PositionAssignment, SeedAssignment } from '@Types/tournamentTypes';
 import { PolicyDefinitions, SeedingProfile } from '@Types/factoryTypes';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import { HydratedParticipant } from '@Types/hydrated';
@@ -28,11 +28,11 @@ type GetValidAssignmentActionsArgs = {
   tournamentParticipants?: HydratedParticipant[];
   positionAssignments: PositionAssignment[];
   positionSourceStructureIds: string[];
-  unassignedParticipantIds: string[];
+  unassignedParticipantIds: (string | undefined)[];
   appliedPolicies?: PolicyDefinitions;
   possiblyDisablingAction?: boolean;
   provisionalPositioning?: boolean;
-  isWinRatioFedStructure?: boolean;
+  isWinRatioFedStructure?: boolean | number;
   seedingProfile?: SeedingProfile;
   returnParticipants?: boolean;
   drawDefinition: DrawDefinition;
@@ -64,7 +64,7 @@ export function getValidAssignmentActions({
   const { drawId } = drawDefinition;
   const validAssignmentActions: PositionAction[] = [];
 
-  let unplacedSeedParticipantIds,
+  let unplacedSeedParticipantIds: (string | undefined)[] | undefined,
     unplacedSeedAssignments,
     unfilledPositions: number[] = [];
 
@@ -194,7 +194,9 @@ export function getValidAssignmentActions({
   return { validAssignmentActions };
 }
 
-function validAssignmentsSort(a, b) {
+type SortableSeed = Partial<Pick<SeedAssignment, 'seedNumber' | 'seedValue'>> & Pick<PositionAssignment, 'bye'>;
+
+function validAssignmentsSort(a: SortableSeed, b: SortableSeed) {
   if (a.bye) return -1;
   if (getNumericSeedValue(a.seedValue) < getNumericSeedValue(b.seedValue) || (a.seedValue && !b.seedValue)) return -1;
   return (a.seedNumber || 0) - (b.seedNumber || 0);

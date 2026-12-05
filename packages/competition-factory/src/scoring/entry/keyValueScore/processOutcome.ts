@@ -1,5 +1,6 @@
 import { addOutcome } from './keyValueUtilities';
 
+import type { ScoreEntryState } from './keyValueScore';
 import {
   OUTCOME_DEFAULT,
   OUTCOME_RETIREMENT,
@@ -21,7 +22,14 @@ import {
   OUTCOME_SUSPENDED,
 } from '@Constants/keyValueConstants';
 
-export function processOutcome({ lowSide, value, sets, scoreString, winningSide, matchUpStatus }) {
+export function processOutcome({
+  lowSide,
+  value,
+  sets,
+  scoreString,
+  winningSide,
+  matchUpStatus,
+}: Pick<ScoreEntryState, 'lowSide' | 'sets' | 'scoreString' | 'winningSide' | 'matchUpStatus'> & { value: unknown }) {
   let updated;
 
   if (value === RETIRE) {
@@ -84,6 +92,7 @@ export function processOutcome({ lowSide, value, sets, scoreString, winningSide,
       lowSide,
       outcome: OUTCOME_INTERRUPTED,
     });
+    // TODO(B10): The interrupt key emits INTERRUPTED, which is absent from the published matchUp status union.
     matchUpStatus = STATUS_INTERRUPTED;
     winningSide = undefined;
   }

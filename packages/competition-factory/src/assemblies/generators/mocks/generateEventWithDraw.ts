@@ -41,9 +41,8 @@ import {
 
 // constants and types
 import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import type { MockCompletionOptions, MockDrawProfile, MockParticipantsProfile } from '@Types/mocksTypes';
+import type { Participant, DrawDefinition, Event, Tournament, Extension, TieFormat } from '@Types/tournamentTypes';
 import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { Participant, DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
@@ -57,6 +56,22 @@ import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nameMocks } from './nameMocks';
+import type {
+  MockCompletionOptions,
+  MockDrawProfile,
+  MockParticipantsProfile,
+  MockQualifyingProfile,
+} from '@Types/mocksTypes';
+
+type CompletionContext = MockCompletionOptions & {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  completionGoal?: number;
+  matchUpFormat?: string;
+  random?: () => number;
+  event?: Event;
+};
+type CompleteOptions = Pick<CompletionContext, 'completionGoal' | 'completeAllMatchUps'>;
 
 /** A TEAM draw's team size, and the individuals it needs, by gender (written into `gendersCount`). */
 function teamParticipantsShape({
@@ -76,12 +91,16 @@ function teamParticipantsShape({
   random?: () => number;
   drawSize: number;
 }) {
-  let { teamSize, genders } = processTieFormat({
-    tieFormat: drawProfileCopy.tieFormat,
-    alternatesCount: drawProfileCopy.alternatesCount || 0,
-    drawSize,
-    random,
-  });
+  let {
+    teamSize,
+    genders,
+  }: { teamSize: number; genders: ReturnType<typeof processTieFormat>['genders'] & Partial<Record<string, number>> } =
+    processTieFormat({
+      tieFormat: drawProfileCopy.tieFormat,
+      alternatesCount: drawProfileCopy.alternatesCount || 0,
+      drawSize,
+      random,
+    });
 
   // Apply teamGenders override from drawProfile (floor, not ceiling)
   const teamGenders = drawProfileCopy.teamGenders;
@@ -151,6 +170,7 @@ function generateEventParticipants({
     individualParticipantCount = drawParticipantsCount - pairCount + pairCount * 2;
   }
 
+  // TODO(B10): A team draw using ignoreDefaults can pass an absent drawSize into the gender count.
   if (eventType === TEAM) {
     ({ teamSize, genders, individualParticipantCount } = teamParticipantsShape({
       qualifyingParticipantsCount,
@@ -246,20 +266,20 @@ function buildTeamParticipants({
 }): ResultType & { teamParticipants?: Participant[] } {
   const maleIndividualParticipantIds = genders[MALE]
     ? unique
-        .filter(({ participantType: pt, person }) => pt === INDIVIDUAL && person?.sex === MALE)
+        .filter(({ participantType: pt, person }: Participant) => pt === INDIVIDUAL && person?.sex === MALE)
         .map(getParticipantId)
     : [];
   const femaleIndividualParticipantIds = genders[FEMALE]
     ? unique
-        .filter(({ participantType: pt, person }) => pt === INDIVIDUAL && isFemale(person?.sex))
+        .filter(({ participantType: pt, person }: Participant) => pt === INDIVIDUAL && isFemale(person?.sex))
         .map(getParticipantId)
     : [];
   const maleSet = new Set(maleIndividualParticipantIds);
   const femaleSet = new Set(femaleIndividualParticipantIds);
   const remainingParticipantIds = unique
-    .filter(({ participantType: pt }) => pt === INDIVIDUAL)
+    .filter(({ participantType: pt }: Participant) => pt === INDIVIDUAL)
     .map(getParticipantId)
-    .filter((pid) => !maleSet.has(pid) && !femaleSet.has(pid));
+    .filter((pid: string) => !maleSet.has(pid) && !femaleSet.has(pid));
 
   const teamNames = [
     ...(drawProfileCopy.teamNames ?? []),
@@ -285,7 +305,7 @@ function buildTeamParticipants({
     if (buildTeams !== false) {
       let jerseyNumber = 1;
       for (const pid of individualParticipantIds) {
-        const member = unique.find((p) => p.participantId === pid);
+        const member = unique.find((p: Participant) => p.participantId === pid);
         if (member?.person) {
           if (!member.person.biographicalInformation) member.person.biographicalInformation = {};
           if (!member.person.biographicalInformation.teamAttributes) {
@@ -312,6 +332,7 @@ function buildTeamParticipants({
       useOtherName: false,
     };
   });
+  // TODO(B10): Standalone team generation can pass an absent tournamentRecord to the participant writer.
   const result = addParticipantsRecorded({
     participants: teamParticipants as Participant[],
     tournamentRecord,
@@ -322,7 +343,15 @@ function buildTeamParticipants({
 
 type HybridResult = ResultType & { targetParticipants?: Participant[] };
 
-function buildHybridParticipants({ drawParticipantsCount, tournamentRecord, unique, random }): HybridResult {
+function buildHybridParticipants({
+  drawParticipantsCount,
+  tournamentRecord,
+  unique,
+  random,
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'random'> & {
+  drawParticipantsCount: number;
+  unique: Participant[];
+}): HybridResult {
   const individuals = unique.filter(({ participantType: pt }) => pt === INDIVIDUAL);
   const soloCount = drawParticipantsCount - Math.floor(drawParticipantsCount / 2);
   const pairMemberIndividuals = individuals.slice(soloCount);
@@ -357,6 +386,10 @@ function addQualifyingEntries({
   qualifyingProfiles,
   tournamentRecord,
   event,
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'autoEntryPositions'> & {
+  qualifyingParticipantIds: string[];
+  qualifyingProfiles: NonNullable<MockDrawProfile['qualifyingProfiles']>;
+  event: Event;
 }) {
   let qualifyingIndex = 0; // used to take slices of participants array
 
@@ -391,8 +424,8 @@ function processOutcomes({
   drawType,
   random,
   event,
-}) {
-  const goComplete = (p) => {
+}: CompletionContext & { drawProfile: MockDrawProfile; drawType: NonNullable<MockDrawProfile['drawType']> }) {
+  const goComplete = (p: CompleteOptions) => {
     const result = completeDrawMatchUps({
       completeAllMatchUps: p.completeAllMatchUps,
       completionGoal: p.completionGoal,
@@ -465,7 +498,7 @@ function completeRoundRobinPlayoff({
   matchUpFormat,
   random,
   event,
-}) {
+}: CompletionContext & { completedCount?: number }) {
   const mainStructure = drawDefinition.structures?.find((structure) => structure.stage === MAIN);
   if (!mainStructure) return { error: STRUCTURE_NOT_FOUND };
 
@@ -589,7 +622,7 @@ function addMockEntries({
   const qualifyingParticipantIds = qualifyingParticipantsCount
     ? consideredParticipants
         .slice(participantsCount, participantsCount + qualifyingParticipantsCount)
-        .map((p) => p.participantId)
+        .map((p: Participant) => p.participantId)
     : 0;
 
   if (isMock && qualifyingParticipantIds?.length) {
@@ -607,11 +640,11 @@ function addMockEntries({
   const alternatesParticipantIds =
     excessParticipantAlternates &&
     tournamentRecord?.participants
-      ?.filter(({ participantId }) => !participantIdSet.has(participantId))
+      ?.filter(({ participantId }: Participant) => !participantIdSet.has(participantId))
       .filter(isEventParticipantType)
       .filter(isEventGender)
       .slice(0, alternatesCount || drawSize - participantsCount || tournamentAlternates)
-      .map((p) => p.participantId);
+      .map((p: Participant) => p.participantId);
 
   if (isMock && alternatesParticipantIds?.length) {
     const result = addEventEntriesRecorded({
@@ -621,6 +654,7 @@ function addMockEntries({
       tournamentRecord,
       event,
     });
+    // TODO(B10): This branch returns the bare error where the caller checks the result for an error field.
     if (result.error) return result.error;
   }
 
@@ -694,8 +728,8 @@ function generateAndAttachDraw({
 
   if (Array.isArray(drawExtensions)) {
     drawExtensions
-      .filter((extension) => isValidExtension({ extension }))
-      .forEach((extension) => addExtension({ element: drawDefinition, extension }));
+      .filter((extension: Extension) => isValidExtension({ extension }))
+      .forEach((extension: Extension) => addExtension({ element: drawDefinition, extension }));
   }
 
   if (generate) {
@@ -1061,10 +1095,11 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
 }
 
 function calcQualifyingParticipantsCount({ qualifyingProfiles, participantType }) {
+  // TODO(B10): A qualifying profile without drawSize can make the sum NaN and reset the total to zero.
   const rawCount =
     qualifyingProfiles
-      ?.flatMap((profile) => profile.structureProfiles ?? [])
-      .reduce((count, profile) => {
+      ?.flatMap((profile: MockQualifyingProfile) => profile.structureProfiles ?? [])
+      .reduce((count: number, profile) => {
         const qpc =
           !profile.participantsCount || profile.participantsCount > profile.drawSize
             ? profile.drawSize
@@ -1100,7 +1135,7 @@ function buildMockEvent({
   Object.assign(event, eventAttributes);
 
   if (eventExtensions?.length && Array.isArray(eventExtensions)) {
-    const extensions = eventExtensions.filter((extension) => isValidExtension({ extension }));
+    const extensions = eventExtensions.filter((extension: Extension) => isValidExtension({ extension }));
     if (extensions?.length) Object.assign(event, { extensions });
   }
 
@@ -1121,8 +1156,8 @@ function resolveTieFormat({
 
   if (drawProfile.tieFormatId) {
     const found = tournamentRecord?.events
-      ?.find((e) => e.eventId === eventId)
-      ?.tieFormats?.find((tf) => tf.tieFormatId === drawProfile.tieFormatId);
+      ?.find((e: Event) => e.eventId === eventId)
+      ?.tieFormats?.find((tf: TieFormat) => tf.tieFormatId === drawProfile.tieFormatId);
     if (found) return found;
   }
 
@@ -1144,8 +1179,15 @@ function filterConsideredParticipants({
   drawProfile,
   eventType,
   isHybrid,
+}: {
+  allUniqueParticipantIds: string[];
+  targetParticipants: Participant[];
+  participantsCount: number;
+  drawProfile: MockDrawProfile;
+  eventType: NonNullable<MockDrawProfile['eventType']>;
+  isHybrid: boolean;
 }) {
-  const isEventParticipantType = (participant) => {
+  const isEventParticipantType = (participant: Participant) => {
     const { participantType } = participant;
     if (isHybrid && (participantType === INDIVIDUAL || participantType === PAIR)) return true;
     if (isMatchUpEventType(SINGLES)(eventType) && participantType === INDIVIDUAL) return true;
@@ -1153,7 +1195,7 @@ function filterConsideredParticipants({
     return eventType === TEAM && participantType === TEAM;
   };
 
-  const isEventGender = (participant) => {
+  const isEventGender = (participant: Participant): boolean | undefined => {
     if (!drawProfile.gender) return true;
     // `gender: ANY` is a no-op gender constraint — every participant qualifies.
     // Without this, the literal-equality check below filters everyone out

@@ -64,9 +64,12 @@ import { HydratedMatchUp } from '@Types/hydrated';
 import { structureSeat } from './structureSeat';
 import { TEAM } from '@Constants/matchUpTypes';
 import { isExit } from '@Validators/isExit';
-import {
+import type {
+  ContainerStructure,
   DrawDefinition,
+  DrawLink,
   Event,
+  ItemStructure,
   MatchUp,
   MatchUpStatusUnion,
   PositionAssignment,
@@ -101,7 +104,7 @@ import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/m
 type AssignMatchUpDrawPositionArgs = {
   /** Event of the BYE whose winner is being assigned onward within this structure. */
   throughByeEvent?: Event;
-  inContextDrawMatchUps: HydratedMatchUp[];
+  inContextDrawMatchUps?: HydratedMatchUp[];
   arrivesWithExit?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -480,17 +483,34 @@ export function assignMatchUpDrawPosition({
   return { ...SUCCESS };
 }
 
-function resolveMatchUpStatus({ isByeMatchUp, matchUpStatus, isDoubleExitExit, matchUp }) {
+function resolveMatchUpStatus({
+  isByeMatchUp,
+  matchUpStatus,
+  isDoubleExitExit,
+  matchUp,
+}: {
+  isByeMatchUp?: PositionAssignment;
+  matchUpStatus?: MatchUpStatusUnion;
+  isDoubleExitExit?: boolean;
+  matchUp?: MatchUp;
+}): MatchUpStatusUnion {
   return (
     (isByeMatchUp && BYE) ||
     matchUpStatus ||
-    (isDoubleExitExit && matchUp.matchUpStatus) ||
+    (isDoubleExitExit && matchUp!.matchUpStatus) ||
     (matchUp?.matchUpStatus &&
       [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUp.matchUpStatus) &&
       matchUp.matchUpStatus) ||
     TO_BE_PLAYED
   );
 }
+
+type PlacementContext = {
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  matchUpsMap: MatchUpsMap;
+  event?: Event;
+};
 
 function applyPositionToMatchUp({
   updatedDrawPositions,
@@ -510,6 +530,20 @@ function applyPositionToMatchUp({
   matchUp,
   stack,
   event,
+}: PlacementContext & {
+  updatedDrawPositions: number[];
+  emptyArrival: boolean;
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  holdsStandingExit: boolean;
+  participantArrivesAtExit: boolean;
+  isDoubleExitExit?: boolean;
+  inContextMatchUp?: HydratedMatchUp;
+  sourceMatchUpId?: string;
+  matchUpStatus?: MatchUpStatusUnion;
+  drawPosition: number;
+  matchUpId: string;
+  matchUp: MatchUp;
+  stack: string;
 }) {
   /**
    * necessary to refresh inContextDrawMatchUps after mutation — AND ONLY WHERE THE VIEW IS READ.
@@ -717,6 +751,17 @@ function arrivesOnExitingSide({
   return !!winningDrawPosition && winningDrawPosition !== drawPosition;
 }
 
+type WinnerAdvancement = PlacementContext & {
+  winnerMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  isByeMatchUp?: PositionAssignment;
+  winnerTargetLink?: DrawLink;
+  arrivesWithExit?: boolean;
+  structure: Structure;
+  drawPosition: number;
+  matchUp?: MatchUp;
+};
+
 /**
  * Place `drawPosition` into the winnerMatchUp. All three advancement branches below make the same
  * call; only the condition differs, so the call lives in one place.
@@ -748,7 +793,7 @@ function advanceIntoWinnerMatchUp({
   structure,
   matchUp,
   event,
-}) {
+}: WinnerAdvancement & { winnerMatchUp: HydratedMatchUp }): ResultType | undefined {
   if (winnerMatchUp.structureId !== structure.structureId) {
     if (!winnerTargetLink) return undefined;
     // an advancement through a BYE or a pending exit carries no result of its own to project
@@ -860,7 +905,16 @@ function replaceEarlierAdvance({
   }
 }
 
-function advanceDrawPosition(params) {
+function advanceDrawPosition(
+  params: WinnerAdvancement &
+    ({ winnerMatchUp: HydratedMatchUp } | { winnerMatchUp: undefined }) & {
+      participantArrivesAtExit: boolean;
+      inContextMatchUp?: HydratedMatchUp;
+      matchUpStatus: MatchUpStatusUnion;
+      positionAssigned: boolean;
+      isLuckyDraw: boolean;
+    },
+): ResultType | undefined {
   const {
     positionAssigned,
     participantArrivesAtExit,
@@ -922,10 +976,18 @@ function assignTeamLineUp({
   drawDefinition,
   drawPosition,
   matchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  positionAssignments: PositionAssignment[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  drawPosition: number;
+  matchUp: MatchUp;
+  event?: Event;
 }) {
   const inContextTargetMatchUp = inContextDrawMatchUps?.find(({ matchUpId }) => matchUpId === matchUp.matchUpId);
-  const sides: any[] = inContextTargetMatchUp?.sides ?? [];
-  const drawPositionSideIndex = sides.reduce(
+  const sides = inContextTargetMatchUp?.sides ?? [];
+  const drawPositionSideIndex = sides.reduce<number | undefined>(
     (index, side, i) => (side.drawPosition === drawPosition ? i : index),
     undefined,
   );
@@ -1000,6 +1062,7 @@ export function propagateConsolationBye({
   const byePropagation = firstRoundFeedersWon({ drawPositions: updatedDrawPositions, structureId, matchUpsMap });
   if (byePropagation && loserMatchUp) {
     const { structureId } = loserMatchUp;
+    // TODO(B10): A loser target can lack a draw position, which assignDrawPositionBye requires.
     const result = assignDrawPositionBye({
       drawPosition: loserTargetDrawPosition,
       byeFromPropagation: true,
@@ -1120,6 +1183,12 @@ function yieldSquattingPropagatedBye({
   matchUpsMap,
   structure,
   matchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  structure: Structure;
+  matchUp?: MatchUp;
 }): boolean {
   if (!matchUp?.roundNumber || !structure) return false;
   const structureId = structure.structureId;
@@ -1178,6 +1247,7 @@ export function directWinner({
   matchUpsMap,
   event,
 }): ResultType {
+  // TODO(B10): Some callers can supply an absent winner target or winning position. Placement reads both.
   const stack = 'directWinner';
 
   if (winnerTargetLink) {
@@ -1255,6 +1325,7 @@ function directWinnerViaLink({
 }) {
   const targetMatchUpDrawPositions = winnerMatchUp.drawPositions ?? [];
   const targetMatchUpDrawPosition = getSideDrawPosition({
+    // TODO(B10): Adding one to an absent slot index passes NaN to the side lookup when directing by match-up ID.
     sideNumber: winnerMatchUpDrawPositionIndex + 1,
     structureId: winnerMatchUp.structureId,
     matchUp: winnerMatchUp,
@@ -1396,6 +1467,7 @@ function propagateLineUp({
   const side = dualMatchUp.sides?.find((s) => s.sideNumber === projectedWinningSide);
   if (!side?.lineUp) return;
 
+  // TODO(B10): A dual without a round position passes undefined to the numeric side calculation.
   const { sideNumber: targetSideNumber, lineUp } = planWinnerLineUp(
     side.lineUp,
     dualMatchUp.roundPosition,
@@ -1404,6 +1476,7 @@ function propagateLineUp({
 
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(({ matchUpId }) => matchUpId === winnerMatchUp.matchUpId);
 
+  // TODO(B10): The stored winner lookup can return undefined before its sides are read and written.
   const updatedSides = [1, 2].map((sideNumber) => {
     const existingSide = targetMatchUp.sides?.find((s) => s.sideNumber === sideNumber) ?? {};
     return { ...existingSide, sideNumber };
@@ -1635,6 +1708,15 @@ function propagateSeedAssignment({
   structureId,
   structure,
   event,
+}: {
+  provisionalPositioning?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  seedingProfile?: SeedingProfile;
+  participantId: string;
+  structureId: string;
+  structure: Structure;
+  event?: Event;
 }) {
   const mainSeeding = structure.stage === MAIN && (!structure.stageSequence || structure.stageSequence > 1);
   if (!mainSeeding && !(structure.stage && [CONSOLATION, PLAY_OFF].includes(structure.stage))) return;
@@ -1670,6 +1752,12 @@ function handleContainerAssignment({
   matchUpsMap,
   structure,
   event,
+}: PlacementContext & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  positionAssignments: PositionAssignment[];
+  positionAssignment: PositionAssignment;
+  structure: ContainerStructure;
+  participantId: string;
 }) {
   modifyRoundRobinMatchUpsStatus({
     positionAssignments,
@@ -1689,9 +1777,10 @@ function handleContainerAssignment({
   });
 
   if (drawPositions && matchUps?.length === 1 && matchUps[0].matchUpType === TEAM) {
-    const sides: any = targetMatchUps?.[0].sides ?? [];
-    const drawPositionSideIndex = sides.reduce(
-      (sideIndex, side, i: number) => (drawPositions?.includes(side.drawPosition) ? i : sideIndex),
+    const sides = targetMatchUps?.[0].sides ?? [];
+    const drawPositionSideIndex = sides.reduce<number | undefined>(
+      (sideIndex, side, i) =>
+        (drawPositions as readonly (number | undefined)[])?.includes(side.drawPosition) ? i : sideIndex,
       undefined,
     );
 
@@ -1785,6 +1874,14 @@ function addDrawPositionToMatchUps({
   matchUpsMap,
   structure,
   event,
+}: PlacementContext & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  initialMatchUpIds?: Map<number, string | undefined>;
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  provisionalPositioning?: boolean;
+  arrivesWithExit?: boolean;
+  structure: ItemStructure;
+  drawPosition: number;
 }) {
   let matchUpId: string | undefined;
   if (initialMatchUpIds?.has(drawPosition)) {

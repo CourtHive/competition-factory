@@ -3,6 +3,7 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import { IdCollections, ResultType } from '@Types/factoryTypes';
+import type { PolicyAttribute } from '@Types/policyShapes';
 import { HydratedParticipant } from '@Types/hydrated';
 import {
   MISSING_PARTICIPANT,
@@ -39,7 +40,7 @@ export function getAttributeGroupings({
   if (!Array.isArray(participants)) {
     return { error: MISSING_PARTICIPANTS };
   }
-  const groupings = {};
+  const groupings: Record<string, string[]> = {};
   targetParticipantIds.forEach((participantId) => {
     const participant = participants.find((candidate) => candidate.participantId === participantId);
 
@@ -81,7 +82,7 @@ export function extractAttributeValues({
     return { error: MISSING_PARTICIPANT };
   }
   const extractedValues: string[] = [];
-  policyAttributes.forEach((policyAttribute) => {
+  policyAttributes.forEach((policyAttribute: PolicyAttribute) => {
     const { directive, groupings, key, significantCharacters } = policyAttribute ?? {};
 
     if (key) {

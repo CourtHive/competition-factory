@@ -57,7 +57,7 @@ interface CountGames {
   matchUpStatus?: MatchUpStatusUnion;
   winningSide?: number;
   tallyPolicy?: any;
-  score: Score;
+  score?: Score;
 }
 
 export function countGames({
@@ -114,7 +114,7 @@ export function countGames({
     if (isGamesBased(format?.based) && !format?.shootout) {
       const gamesForSet = format?.setTo || 0;
 
-      const getComplement = (value) => {
+      const getComplement = (value: number | string) => {
         if (!parsedMatchUpFormat || value === '') return;
         if (+value === tiebreakAt - 1 || +value === tiebreakAt) return ensureInt(tiebreakAt || 0) + 1;
         if (+value < tiebreakAt) return gamesForSet;
@@ -150,7 +150,7 @@ export function countGames({
   return [gamesTally[0].reduce((a, b) => a + b, 0), gamesTally[1].reduce((a, b) => a + b, 0)];
 }
 
-export function countPoints({ matchUpFormat, score }: { matchUpFormat?: string; score: Score }): {
+export function countPoints({ matchUpFormat, score }: { matchUpFormat?: string; score?: Score }): {
   pointsTally: Tally;
   tiebreaksTally: Tally;
 } {
@@ -193,14 +193,14 @@ function formatOf(parsed: Readonly<ParsedFormat> | undefined, setNumber: number)
   return governingSetFormat(parsed, setNumber);
 }
 
-function getSetsToWin(bestOfGames) {
+function getSetsToWin(bestOfGames: number) {
   return (bestOfGames && Math.ceil(bestOfGames / 2)) || 1;
 }
 
-function isPointsBased(based) {
+function isPointsBased(based: string | undefined) {
   return based === 'P';
 }
 
-function isGamesBased(based) {
+function isGamesBased(based: string | undefined) {
   return !isPointsBased(based);
 }

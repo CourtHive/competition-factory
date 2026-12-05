@@ -86,6 +86,7 @@ export function updateTieFormat({
   let addedMatchUpsCount = 0;
   let modifiedCount = 0;
 
+  // TODO(B10): Both count maps add the optional matchUpCount directly, producing NaN when it is absent.
   const collectionMap = tieFormat?.collectionDefinitions.reduce((instanceMap, def) => {
     instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
     return instanceMap;
@@ -96,6 +97,7 @@ export function updateTieFormat({
       instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
       return instanceMap;
     }, {});
+    // TODO(B10): A match-up carrying only a tieFormatId passes an absent map to Object.keys.
     return checkStructureMatchUpCounts({ from: cMap, to: collectionMap }).equivalent;
   };
 
@@ -223,7 +225,11 @@ export function updateTieFormat({
     return undefined;
   }
 
-  function processDrawDefinition({ drawDefinition }): ResultType & { modifiedStructureIds?: string[] } {
+  function processDrawDefinition({
+    drawDefinition,
+  }: {
+    drawDefinition: DrawDefinition;
+  }): ResultType & { modifiedStructureIds?: string[] } {
     const structures = drawDefinition.structures ?? [];
     const modifiedStructureIds: string[] = [];
 
@@ -257,7 +263,13 @@ export function updateTieFormat({
     return { ...SUCCESS, modifiedStructureIds };
   }
 
-  function processStructure({ inheritedTieFormat, structure }): ResultType & {
+  function processStructure({
+    inheritedTieFormat,
+    structure,
+  }: {
+    inheritedTieFormat?: TieFormat;
+    structure: Structure;
+  }): ResultType & {
     modifiedMatchUpsCount?: number;
   } {
     let modifiedMatchUpsCount = 0;
@@ -335,22 +347,34 @@ export function updateTieFormat({
     return { modifiedMatchUpsCount };
   }
 
-  function makeChanges({ uuids, matchUp, tieFormat, changes }) {
+  function makeChanges({
+    uuids,
+    matchUp,
+    tieFormat,
+    changes,
+  }: {
+    uuids?: string[];
+    matchUp: MatchUp;
+    tieFormat: TieFormat;
+    changes: CollectionCountChange[];
+  }) {
     writeTieFormat({ target: matchUp, tieFormat: copyTieFormat(tieFormat), event });
     const matchUpIdsRemoved: string[] = [];
     const matchUpsAdded: MatchUp[] = [];
 
+    // Each change comes from a collection present among this match-up's tieMatchUps.
     changes.forEach((change) => {
       if (change.countChange > 0) {
         const collectionPositionOffset = Math.max(
           0,
-          ...matchUp.tieMatchUps
-            .filter((tieMatchUp) => tieMatchUp.collectionId === change.collectionId)
+          ...matchUp
+            .tieMatchUps!.filter((tieMatchUp) => tieMatchUp.collectionId === change.collectionId)
             .map(xa('collectionPosition')),
         );
+        // A positive difference has a count in this target format.
         const collectionDefinition = tieFormat.collectionDefinitions.find(
           (def) => def.collectionId === change.collectionId,
-        );
+        )!;
         const newMatchUps: MatchUp[] = generateCollectionMatchUps({
           matchUpsLimit: change.countChange,
           collectionPositionOffset,
@@ -360,11 +384,13 @@ export function updateTieFormat({
         });
         matchUpsAdded.push(...makeDeepCopy(newMatchUps, false, true));
         addedMatchUpsCount += matchUpsAdded.length;
-        matchUp.tieMatchUps.push(...newMatchUps);
+        matchUp.tieMatchUps!.push(...newMatchUps);
       } else {
         const tieMatchUpIdsToRemove = change.toBePlayedTieMatchUpIds.slice(0, Math.abs(change.countChange));
         matchUpIdsRemoved.push(...tieMatchUpIdsToRemove);
-        matchUp.tieMatchUps = matchUp.tieMatchUps.filter(({ matchUpId }) => !tieMatchUpIdsToRemove.includes(matchUpId));
+        matchUp.tieMatchUps = matchUp.tieMatchUps!.filter(
+          ({ matchUpId }) => !tieMatchUpIdsToRemove.includes(matchUpId),
+        );
       }
     });
 
@@ -389,13 +415,27 @@ export function updateTieFormat({
   }
 }
 
-function getMatchUpChangesArePossible({ check, matchUp }) {
+type CollectionCountChange = {
+  toBePlayedTieMatchUpIds: string[];
+  collectionId: string;
+  countChange: number;
+};
+
+function getMatchUpChangesArePossible({
+  check,
+  matchUp,
+}: {
+  check: ReturnType<typeof checkStructureMatchUpCounts>;
+  matchUp: MatchUp;
+}) {
   let cannotChangeReaon = '';
-  const changes: any[] = [];
+  const changes: CollectionCountChange[] = [];
 
   const changesArePossible = check.matchUpsCountChanges.every(({ collectionId, countChange }) => {
-    const toBePlayedTieMatchUpIds = matchUp.tieMatchUps
-      .filter((tieMatchUp) => tieMatchUp.collectionId === collectionId && tieMatchUp.matchUpStatus === TO_BE_PLAYED)
+    const toBePlayedTieMatchUpIds = matchUp
+      .tieMatchUps!.filter(
+        (tieMatchUp) => tieMatchUp.collectionId === collectionId && tieMatchUp.matchUpStatus === TO_BE_PLAYED,
+      )
       .map(xa('matchUpId'));
 
     const possibleToChange = toBePlayedTieMatchUpIds.length + countChange >= 0 || countChange > 0;

@@ -27,11 +27,13 @@ import { genderConstants } from '@Constants/genderConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/matchUpTypes';
-import {
+import type {
   Category,
   CollectionValueProfile,
   DrawDefinition,
   Event,
+  MatchUp,
+  Structure,
   TieFormat,
   Tournament,
   EventTypeUnion,
@@ -410,6 +412,22 @@ function changedGenderRefusal({
   return result.error ? decorateResult({ result, context: { referenceGender: reference, gender }, stack }) : undefined;
 }
 
+type CollectionValues = Pick<
+  ModifyCollectionDefinitionArgs,
+  'collectionValueProfiles' | 'collectionValue' | 'matchUpValue' | 'scoreValue' | 'setValue'
+>;
+type ModifiedCollectionFields = Pick<
+  ModifyCollectionDefinitionArgs,
+  | 'resetMatchUpTypeChoice'
+  | 'collectionOrder'
+  | 'collectionName'
+  | 'matchUpFormat'
+  | 'matchUpCount'
+  | 'matchUpType'
+  | 'category'
+  | 'gender'
+>;
+
 function validateModificationInputs({
   resetMatchUpTypeChoice,
   collectionName,
@@ -421,7 +439,7 @@ function validateModificationInputs({
   category,
   gender,
   stack,
-}) {
+}: ModifiedCollectionFields & { valueAssignments: CollectionValues; stack: string }) {
   if (matchUpFormat && !isValidMatchUpFormat({ matchUpFormat })) {
     return decorateResult({
       result: { error: INVALID_VALUES },
@@ -484,7 +502,7 @@ function validateValueAssignment({
   scoreValue,
   setValue,
   stack,
-}) {
+}: CollectionValues & { sourceCollectionDefinition: CollectionDefinition; matchUpCount?: number; stack: string }) {
   const value = collectionValue ?? matchUpValue ?? scoreValue ?? setValue;
   if (collectionValueProfiles?.length) {
     const result = validateCollectionValueProfiles({
@@ -517,8 +535,9 @@ function isValueModified({
   matchUpValue,
   scoreValue,
   setValue,
-}) {
-  const equivalentValueProfiles = (a, b) =>
+}: CollectionValues & { sourceCollectionDefinition: CollectionDefinition }) {
+  // TODO(B10): The intersection compares profile objects by identity, so equal copies can appear changed.
+  const equivalentValueProfiles = (a: CollectionValueProfile[], b: CollectionValueProfile[]) =>
     intersection(Object.keys(a), Object.keys(b)).length === Object.keys(a).length &&
     intersection(Object.values(a), Object.values(b)).length === Object.values(a).length;
 
@@ -549,6 +568,11 @@ function applyFieldModifications({
   modifications,
   category,
   gender,
+}: ModifiedCollectionFields & {
+  targetCollectionDefinition: CollectionDefinition;
+  sourceCollectionDefinition: CollectionDefinition;
+  collectionId: string;
+  modifications: TieFormatModification[];
 }) {
   if (isConvertableInteger(collectionOrder) && sourceCollectionDefinition.collectionOrder !== collectionOrder) {
     targetCollectionDefinition.collectionOrder = collectionOrder;
@@ -586,7 +610,15 @@ function applyFieldModifications({
   return undefined;
 }
 
-function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
+function getAffectedMatchUps({
+  matchUp,
+  structure,
+  drawDefinition,
+}: {
+  matchUp?: MatchUp;
+  structure?: Structure;
+  drawDefinition?: DrawDefinition;
+}) {
   if (matchUp) return [matchUp];
 
   if (structure) {
@@ -599,7 +631,7 @@ function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
   }
 
   if (drawDefinition) {
-    const allMatchUps: any[] = [];
+    const allMatchUps: MatchUp[] = [];
     for (const struct of drawDefinition.structures ?? []) {
       const structMatchUps =
         getAllStructureMatchUps({
@@ -614,7 +646,7 @@ function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
   return [];
 }
 
-function removeCollectionAssignmentsForCollection(matchUp, collectionId: string) {
+function removeCollectionAssignmentsForCollection(matchUp: MatchUp, collectionId: string) {
   for (const side of matchUp?.sides ?? []) {
     side.lineUp = (side.lineUp ?? []).map((assignment) => ({
       participantId: assignment.participantId,

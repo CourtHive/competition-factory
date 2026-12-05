@@ -3,8 +3,14 @@ import { getWinningSide } from './winningSide';
 import { ensureInt } from '@Tools/ensureInt';
 
 import { SPACE_CHARACTER, SET_TIEBREAK_BRACKETS } from '@Constants/keyValueConstants';
+import type { ScoreEntryState } from './keyValueScore';
 
-export function processIncompleteSetScore({ analysis, scoreString, sets, value }) {
+export function processIncompleteSetScore({
+  analysis,
+  scoreString,
+  sets,
+  value,
+}: Pick<ScoreEntryState, 'analysis' | 'sets' | 'scoreString'> & { value: unknown }) {
   let updated;
 
   if (!sets?.length) return { sets: [] };
@@ -20,7 +26,7 @@ export function processIncompleteSetScore({ analysis, scoreString, sets, value }
   if (validSide2Score) {
     updated = true;
     scoreString = (scoreString || '') + value;
-    set.side2Score = value;
+    set.side2Score = value as number;
 
     const winningSide = getWinningSide({
       analysis,

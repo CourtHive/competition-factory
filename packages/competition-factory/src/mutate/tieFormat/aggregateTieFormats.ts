@@ -29,7 +29,7 @@ export function aggregateTieFormats({
     const tieFormats = event.tieFormats ?? [];
 
     // returns whether obj's inline tieFormat was replaced by a tieFormatId
-    const checkTieFormat = (obj): boolean => {
+    const checkTieFormat = (obj: Pick<DrawDefinition, 'tieFormat' | 'tieFormatId'>): boolean => {
       if (!obj.tieFormat) return false;
 
       let identifiedTieFormatId;
@@ -68,7 +68,7 @@ export function aggregateTieFormats({
     // event, so every `drawId` resolves; a miss would mean a matchUp that is not from these draws.
     const drawDefinitionsByDrawId = new Map((event.drawDefinitions ?? []).map((dd) => [dd.drawId, dd]));
 
-    const setTieFormatId = (matchUpId, tieFormatId) => {
+    const setTieFormatId = (matchUpId: string, tieFormatId: string) => {
       const matchUp = eventMatchUpResult.matchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
       // Resolved for the NOTICE only. It must never gate the assignment below: doing so made a
       // missing draw skip the tieFormatId write itself, which broke 10 tieFormat tests.
@@ -86,6 +86,7 @@ export function aggregateTieFormats({
       }
     };
     const addNewTieFormat = (inContextMatchUp) => {
+      // TODO(B10): A match-up without an inline tie format can reach this copy when the event registry is empty.
       const newTieFormat = makeDeepCopy(inContextMatchUp.tieFormat, undefined, true);
       newTieFormat.tieFormatId ??= UUID();
       tieFormats.push(newTieFormat);

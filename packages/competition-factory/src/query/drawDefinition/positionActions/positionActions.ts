@@ -40,13 +40,12 @@ import {
 
 // constants and types
 import { INVALID_DRAW_POSITION, MISSING_DRAW_POSITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Participant, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { CONSOLATION, MAIN, POSITION, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
 import {
   ADD_NICKNAME_METHOD,
   ADD_NICKNAME,
@@ -70,6 +69,30 @@ import {
   REMOVE_SEED_METHOD,
   SEED_CASCADE,
 } from '@Constants/positionActionConstants';
+import type {
+  DrawDefinition,
+  Entry,
+  Event,
+  MatchUp,
+  Participant,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
+
+type ActionBuilders = {
+  getValidModifyAssignedPairAction: typeof getValidModifyAssignedPairAction;
+  getValidAssignmentActions: typeof getValidAssignmentActions;
+  getValidAlternatesAction: typeof getValidAlternatesAction;
+  getValidLuckyLosersAction: typeof getValidLuckyLosersAction;
+  getValidQualifiersAction: typeof getValidQualifiersAction;
+  getValidSwapAction: typeof getValidSwapAction;
+  activePositionsCheck: typeof activePositionsCheck;
+};
+type ActionList = Pick<RemoveAssignmentActionsArgs, 'validActions' | 'policyActions'>;
+type ActionBuilderArgs<K extends keyof ActionBuilders> = ActionList &
+  Pick<ActionBuilders, K> &
+  Parameters<ActionBuilders[K]>[0];
 
 type PositionActionsArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
@@ -90,7 +113,8 @@ type PositionActionsArgs = {
  * Calculates the valid actions for a draw position based on the provided parameters.
  */
 // Helper functions to reduce complexity
-function getUnassignedParticipantIds(stageEntries, stageAssignedParticipantIds) {
+function getUnassignedParticipantIds(stageEntries: Entry[], stageAssignedParticipantIds: (string | undefined)[]) {
+  // TODO(B10): A stage entry without participantId can add undefined to the available participant IDs.
   return stageEntries
     .filter((entry) => !stageAssignedParticipantIds.includes(entry.participantId))
     .map((entry) => entry.participantId);
@@ -117,6 +141,10 @@ function addAssignmentActions({
   drawPosition,
   structureId,
   event,
+}: ActionBuilderArgs<'getValidAssignmentActions'> & {
+  isActiveDrawPosition: boolean;
+  disablePlacementActions: boolean | 0;
+  positionAssignment?: PositionAssignment;
 }) {
   if (
     isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) &&
@@ -159,7 +187,7 @@ function addQualifyingActions({
   drawPosition,
   structureId,
   drawId,
-}) {
+}: ActionBuilderArgs<'getValidQualifiersAction'> & { isActiveDrawPosition: boolean }) {
   if (isAvailableAction({ policyActions, action: QUALIFYING_PARTICIPANT }) && !isActiveDrawPosition) {
     const { validAssignmentActions } = getValidQualifiersAction({
       drawPositionInitialRounds,
@@ -298,7 +326,17 @@ function addSeedActions({
   participantId,
   participant,
   drawId,
-}) {
+}: ActionList &
+  Pick<ActionBuilders, 'activePositionsCheck'> &
+  Pick<PositionActionsArgs, 'drawDefinition' | 'drawPosition' | 'structureId'> & {
+    activePositionOverrides: string[];
+    playedDrawPositions: number[];
+    structure: Structure;
+    isByePosition: boolean;
+    participantId?: string;
+    participant?: HydratedParticipant;
+    drawId: string;
+  }) {
   const validToAssignSeed =
     structure.stage === QUALIFYING || (structure.stage === MAIN && structure.stageSequence === 1);
 
@@ -378,7 +416,7 @@ function addPenaltyAndNicknameActions({
   participantId,
   participant,
   drawId,
-}) {
+}: ActionList & { isByePosition: boolean; participantId?: string; participant?: HydratedParticipant; drawId: string }) {
   if (!isByePosition && participantId) {
     if (isAvailableAction({ policyActions, action: ADD_PENALTY })) {
       const addPenaltyAction = {
@@ -429,7 +467,7 @@ function addSwapAction({
   structureId,
   structure,
   drawId,
-}) {
+}: ActionBuilderArgs<'getValidSwapAction'> & { activePositionOverrides: string[] }) {
   if (isAvailableAction({ policyActions, action: SWAP_PARTICIPANTS })) {
     const { validSwapAction } = getValidSwapAction({
       // a policy's `activePositionOverrides` can offer SWAP at a seat with a result: the swap moves results with the seat
@@ -471,7 +509,7 @@ function addAlternateAction({
   drawId,
   event,
   disablePlacementActions,
-}) {
+}: ActionBuilderArgs<'getValidAlternatesAction'> & { disablePlacementActions: boolean | 0 }) {
   if (isAvailableAction({ policyActions, action: ALTERNATE_PARTICIPANT }) && !disablePlacementActions) {
     const { validAlternatesAction } = getValidAlternatesAction({
       inContextDrawMatchUps,
@@ -510,6 +548,9 @@ function addLuckyLoserAction({
   drawId,
   disablePlacementActions,
   isActiveDrawPosition,
+}: ActionBuilderArgs<'getValidLuckyLosersAction'> & {
+  disablePlacementActions: boolean | 0;
+  isActiveDrawPosition: boolean;
 }) {
   if (
     isAvailableAction({ policyActions, action: LUCKY_PARTICIPANT }) &&
@@ -544,7 +585,15 @@ function addModifyPairAssignmentAction({
   drawPosition,
   drawId,
   event,
-}) {
+}: ActionList &
+  Pick<ActionBuilders, 'getValidModifyAssignedPairAction'> & {
+    participant?: HydratedParticipant;
+    tournamentParticipants: Participant[];
+    returnParticipants: boolean;
+    drawPosition: number;
+    drawId: string;
+    event?: Event;
+  }) {
   if (participant?.participantType === PAIR && isAvailableAction({ policyActions, action: MODIFY_PAIR_ASSIGNMENT })) {
     const { validModifyAssignedPairAction } = getValidModifyAssignedPairAction({
       tournamentParticipants,
@@ -583,7 +632,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
   } = params;
 
   const tournamentParticipants =
-    params.tournamentParticipants ??
+    (params.tournamentParticipants as HydratedParticipant[] | undefined) ??
     (tournamentRecord &&
       // the position's actions offer participants from this event only (alternates, lucky losers, qualifiers, pairs)
       getParticipants({
@@ -615,7 +664,17 @@ function resolvePositionContext(params: PositionActionsArgs) {
   if (result.isAdHoc) return { earlyReturn: matchUpActions(params) };
   if (result.error) return { earlyReturn: result };
 
-  const { drawPositionInitialRounds, playedDrawPositions, exitedDrawPositions, byeDrawPositions } = result;
+  const {
+    drawPositionInitialRounds,
+    playedDrawPositions,
+    exitedDrawPositions,
+    byeDrawPositions,
+  }: {
+    drawPositionInitialRounds: Record<number, number>;
+    playedDrawPositions: number[];
+    exitedDrawPositions: number[];
+    byeDrawPositions: number[];
+  } = result;
   // a BYE whose opponent has played on from it is offered nothing, nor offered to a swap, as an active seat is
   // (`heldByeSeatRefusal`)
   const heldByeDrawPositions: number[] = result.heldByeDrawPositions ?? [];
@@ -656,7 +715,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
       structureId,
     }) ?? {};
 
-  let sourceStructuresComplete;
+  let sourceStructuresComplete: boolean | undefined;
   if (positionSourceStructureIds?.length) {
     sourceStructuresComplete = positionSourceStructureIds.every((sourceStructureId) =>
       isCompletedStructure({ structureId: sourceStructureId, drawDefinition }),
@@ -677,7 +736,9 @@ function resolvePositionContext(params: PositionActionsArgs) {
   const { drawId } = drawDefinition;
 
   const { assignedPositions, positionAssignments } = structureAssignedDrawPositions({ structure });
-  const positionAssignment = assignedPositions?.find((assignment) => assignment.drawPosition === drawPosition);
+  const positionAssignment = assignedPositions?.find(
+    (assignment: PositionAssignment) => assignment.drawPosition === drawPosition,
+  );
   const hasPositionAssigned = !!positionAssignment;
 
   const drawPositions = positionAssignments?.map((assignment) => assignment.drawPosition);
@@ -685,7 +746,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
   // If drawPosition has no positionAssignment entry but is a valid matchUp drawPosition,
   // treat it as an unassigned position rather than invalid
   if (!drawPositions?.includes(drawPosition)) {
-    const allMatchUpDrawPositions = structure.matchUps?.flatMap((m) => m.drawPositions ?? []) ?? [];
+    const allMatchUpDrawPositions = structure.matchUps?.flatMap((m: MatchUp) => m.drawPositions ?? []) ?? [];
     if (!allMatchUpDrawPositions.includes(drawPosition)) return { earlyReturn: { error: INVALID_DRAW_POSITION } };
   }
 

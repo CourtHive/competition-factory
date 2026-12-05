@@ -4,6 +4,7 @@ import { addExtension } from '@Mutate/extensions/addExtension';
 
 // constants and types
 import { POSITION_ACTIONS } from '@Constants/extensionConstants';
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 
@@ -24,7 +25,7 @@ type PositionActionRecord = {
 type AddPositionActionTelemetry = {
   positionAction: PositionActionRecord;
   appliedPolicies?: PolicyDefinitions;
-  drawDefinition: any;
+  drawDefinition: DrawDefinition;
 };
 
 export function addPositionActionTelemetry(params: AddPositionActionTelemetry) {

@@ -19,6 +19,7 @@ import {
 // constants and types
 import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // After a participant advances through a BYE, find the matchUp they advanced
@@ -35,8 +36,9 @@ import { SUCCESS } from '@Constants/resultConstants';
  * 9304724, DOUBLE_ELIMINATION 8/6). Searching the holder's structure alone stopped the carry at the BYE, and the grand
  * final stood TO_BE_PLAYED.
  */
-function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId) {
-  const holds = (m) => m.sides?.some((s) => s.participantId === participantId);
+function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId: string | undefined) {
+  const holds = (m: HydratedMatchUp) => m.sides?.some((s) => s.participantId === participantId);
+  // TODO(B10): A holder with no roundNumber cannot find a later same-structure match holding its carrier.
   const later = inContextMatchUps
     ?.filter(
       (m) =>

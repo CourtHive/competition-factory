@@ -12,11 +12,56 @@ import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { MatchUp, MatchUpStatusUnion, Score, TallyResult } from '@Types/tournamentTypes';
+import type { MatchUp, MatchUpStatusUnion, Score, Set as SetType, Side, TallyResult } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { ResultType } from '@Types/factoryTypes';
+
+// Fields installed together by checkInitializeParticipant before the first result is tallied.
+type InitialField =
+  | 'allDefaults'
+  | 'defaults'
+  | 'defeats'
+  | 'gamesLost'
+  | 'gamesWon'
+  | 'matchUpsCancelled'
+  | 'matchUpsDrawn'
+  | 'matchUpsLost'
+  | 'matchUpsWon'
+  | 'pointsLost'
+  | 'pointsWon'
+  | 'pressureScores'
+  | 'ratingVariation'
+  | 'retirements'
+  | 'setsLost'
+  | 'setsWon'
+  | 'tieSinglesWon'
+  | 'tieSinglesLost'
+  | 'tieDoublesWon'
+  | 'tieDoublesLost'
+  | 'tieMatchUpsLost'
+  | 'tieMatchUpsWon'
+  | 'victories'
+  | 'walkovers';
+type TallyLedger = Record<string, TallyResult & Required<Pick<TallyResult, InitialField>>>;
+
+type ResultSides = {
+  winningParticipantId?: string | 0;
+  losingParticipantId?: string | 0;
+  participantResults: TallyLedger;
+};
+
+type DecidedMatchArgs = ResultSides & {
+  manualGamesOverride?: boolean;
+  pressureRating?: boolean;
+  matchUpFormat?: string;
+  matchUpStatus?: MatchUpStatusUnion;
+  tallyPolicy?: RoundRobinTallyPolicy;
+  winningSide: number;
+  score?: Score;
+  sides?: Side[];
+};
 
 type GetParticipantResultsArgs = {
   matchUps: MatchUp[];
@@ -118,7 +163,15 @@ export function buildParticipantResults({
   return { participantResults };
 }
 
-function filterMatchUps({ matchUps, excludeMatchUpStatuses, participantIds }) {
+function filterMatchUps({
+  matchUps,
+  excludeMatchUpStatuses,
+  participantIds,
+}: {
+  matchUps: MatchUp[];
+  excludeMatchUpStatuses: (MatchUpStatusUnion | undefined)[];
+  participantIds?: string[];
+}) {
   return matchUps?.filter((matchUp) => {
     return (
       (countsLines(matchUp) || !excludeMatchUpStatuses.includes(matchUp.matchUpStatus)) &&
@@ -176,7 +229,7 @@ export const countsLines = (matchUp: MatchUp) => !!matchUp.tieMatchUps && !dualW
 
 type GetMatchUpContributionArgs = {
   /** where the contribution is added; omitted, it comes back on its own, keyed like a ledger */
-  ledger?: Record<string, any>;
+  ledger?: TallyLedger;
   matchUp: MatchUp;
   matchUpFormat?: string;
   tallyPolicy?: RoundRobinTallyPolicy;
@@ -197,8 +250,8 @@ export function getMatchUpContribution({
   tallyPolicy,
   pressureRating,
   perPlayer,
-}: GetMatchUpContributionArgs): { contribution: Record<string, any>; perPlayer?: number } {
-  const contribution: Record<string, any> = ledger ?? Object.create(null); // as participantResults (#242, #244)
+}: GetMatchUpContributionArgs): { contribution: TallyLedger; perPlayer?: number } {
+  const contribution: TallyLedger = ledger ?? Object.create(null); // as participantResults (#242, #244)
   const { matchUpStatus, tieMatchUps, tieFormat, score, winningSide, sides } = matchUp;
 
   // first-class (NATIVE) with fallback to the legacy `_disableAutoCalc` hydrated alias (LEGACY)
@@ -268,20 +321,7 @@ function processNoWinnerMatchUp({
   score,
   sides,
 }: {
-  participantResults: Record<
-    string,
-    {
-      matchUpsDrawn: number;
-      matchUpsCancelled: number;
-      setsWon: number;
-      setsLost: number;
-      gamesWon: number;
-      gamesLost: number;
-      pointsWon: number;
-      pointsLost: number;
-      [key: string]: unknown;
-    }
-  >;
+  participantResults: TallyLedger;
   manualGamesOverride?: boolean;
   matchUpFormat?: string;
   tallyPolicy?: RoundRobinTallyPolicy;
@@ -290,7 +330,7 @@ function processNoWinnerMatchUp({
   tieMatchUps?: MatchUp[];
   perPlayer?: number;
   score?: Score;
-  sides: NonNullable<MatchUp['sides']>;
+  sides: Side[];
 }) {
   if (isDrawn) {
     const sets = countSets({ score, matchUpFormat, matchUpStatus, tallyPolicy });
@@ -305,7 +345,7 @@ function processNoWinnerMatchUp({
       // who it was drawn with, for the graph measures (Sonneborn-Berger, Buchholz); written only on a participant who
       // drew, so a tally without draws keeps its shape
       const opponentId = sides[1 - index]?.participantId;
-      if (opponentId) result.drawnWith = [...((result.drawnWith as string[] | undefined) ?? []), opponentId];
+      if (opponentId) result.drawnWith = [...(result.drawnWith ?? []), opponentId];
       result.setsWon += sets[index];
       result.setsLost += sets[1 - index];
       result.gamesWon += games[index];
@@ -351,7 +391,15 @@ function processNoWinnerMatchUp({
   return perPlayer;
 }
 
-function tallyTieMatchUpNoWinner({ participantResults, tieMatchUp, sides }) {
+function tallyTieMatchUpNoWinner({
+  participantResults,
+  tieMatchUp,
+  sides,
+}: {
+  participantResults: TallyLedger;
+  tieMatchUp: MatchUp;
+  sides: Side[];
+}) {
   const tieWinningParticipantId = sides?.find(({ sideNumber }) => sideNumber === tieMatchUp.winningSide)?.participantId;
   // the OTHER side (K10): v1 read the winning side twice, crediting the line winner with both a win and a loss
   const tieLosingParticipantId = sides?.find(({ sideNumber }) => sideNumber !== tieMatchUp.winningSide)?.participantId;
@@ -386,7 +434,7 @@ function processDecidedMatchUp({
   matchUp,
   score,
   sides,
-}) {
+}: DecidedMatchArgs & { matchUp: MatchUp; tieMatchUps?: MatchUp[]; perPlayer?: number }) {
   if (tieMatchUps?.length && dualWalkover(matchUpStatus)) {
     perPlayer = 0;
     processOutcome({
@@ -458,7 +506,7 @@ function tallyTieMatchUpWithWinner({
   participantResults,
   tieMatchUp,
   winningSide,
-}) {
+}: ResultSides & { tieMatchUp: MatchUp; winningSide: number }) {
   const { matchUpType } = tieMatchUp;
   const isDoubles = isMatchUpEventType(DOUBLES)(matchUpType);
   const isSingles = isMatchUpEventType(SINGLES)(matchUpType);
@@ -471,7 +519,13 @@ function tallyTieMatchUpWithWinner({
   applyTieResult(participantResults, tieLoserId, 'Lost', isSingles, isDoubles);
 }
 
-function applyTieResult(participantResults, participantId, suffix: 'Won' | 'Lost', isSingles, isDoubles) {
+function applyTieResult(
+  participantResults: TallyLedger,
+  participantId: string | 0 | undefined,
+  suffix: 'Won' | 'Lost',
+  isSingles: boolean,
+  isDoubles: boolean,
+) {
   if (!participantId) return;
   participantResults[participantId][`tieMatchUps${suffix}`] += 1;
   if (isSingles) participantResults[participantId][`tieSingles${suffix}`] += 1;
@@ -479,11 +533,12 @@ function applyTieResult(participantResults, participantId, suffix: 'Won' | 'Lost
 }
 
 function applyManualGamesOverride({ participantResults, score, sides }) {
-  const gamesWonSide1 = score?.sets?.reduce((total, set) => total + (set?.side1Score ?? 0), 0);
-  const gamesWonSide2 = score?.sets?.reduce((total, set) => total + (set.side2Score ?? 0), 0);
+  // TODO(B10): Without score.sets the manual override adds undefined to both game totals, yielding NaN.
+  const gamesWonSide1 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side1Score ?? 0), 0);
+  const gamesWonSide2 = score?.sets?.reduce((total: number, set: SetType) => total + (set.side2Score ?? 0), 0);
 
-  const side1participantId = sides?.find(({ sideNumber }) => sideNumber === 1)?.participantId;
-  const side2participantId = sides?.find(({ sideNumber }) => sideNumber === 2)?.participantId;
+  const side1participantId = sides?.find(({ sideNumber }: Side) => sideNumber === 1)?.participantId;
+  const side2participantId = sides?.find(({ sideNumber }: Side) => sideNumber === 2)?.participantId;
 
   checkInitializeParticipant(participantResults, side1participantId);
   checkInitializeParticipant(participantResults, side2participantId);
@@ -499,13 +554,13 @@ function applyManualGamesOverride({ participantResults, score, sides }) {
   }
 }
 
-function getWinningSideId(matchUp) {
-  const winnerIndex = matchUp.winningSide - 1;
+function getWinningSideId(matchUp: MatchUp) {
+  const winnerIndex = matchUp.winningSide! - 1;
   return getSideId(matchUp, winnerIndex);
 }
 
-function getLosingSideId(matchUp) {
-  const loserIndex = 1 - (matchUp.winningSide - 1);
+function getLosingSideId(matchUp: MatchUp) {
+  const loserIndex = 1 - (matchUp.winningSide! - 1);
   return getSideId(matchUp, loserIndex);
 }
 
@@ -520,11 +575,11 @@ function getLosingSideId(matchUp) {
  * The caller now refuses that input up front, so this returning `undefined` is unreachable defence
  * rather than a fallback anyone should rely on.
  */
-function getSideId(matchUp, index) {
+function getSideId(matchUp: Pick<MatchUp, 'sides'>, index: number) {
   return matchUp?.sides?.[index]?.participantId;
 }
 
-export function checkInitializeParticipant(participantResults, participantId) {
+export function checkInitializeParticipant(participantResults: TallyLedger, participantId: string | 0 | undefined) {
   if (participantId && !participantResults[participantId])
     participantResults[participantId] = {
       allDefaults: 0,
@@ -554,7 +609,17 @@ export function checkInitializeParticipant(participantResults, participantId) {
     };
 }
 
-function processScore({ manualGamesOverride, participantResults, score, sides }) {
+function processScore({
+  manualGamesOverride,
+  participantResults,
+  score,
+  sides,
+}: {
+  manualGamesOverride?: boolean;
+  participantResults: TallyLedger;
+  score?: Score;
+  sides: Side[];
+}) {
   const { sets } = score ?? {};
   const gamesTally: number[][] = [[], []];
   const setsTally = [0, 0];
@@ -596,7 +661,7 @@ function processMatchUp({
   winningSide,
   score,
   sides,
-}) {
+}: DecidedMatchArgs & { isTieMatchUp?: boolean; matchUpType?: MatchUp['matchUpType'] }) {
   const winningSideIndex = winningSide && winningSide - 1;
   const losingSideIndex = 1 - winningSideIndex;
 
@@ -655,7 +720,12 @@ function processMatchUp({
   }
 }
 
-function processOutcome({ winningParticipantId, losingParticipantId, participantResults, matchUpStatus }) {
+function processOutcome({
+  winningParticipantId,
+  losingParticipantId,
+  participantResults,
+  matchUpStatus,
+}: ResultSides & { matchUpStatus?: MatchUpStatusUnion }) {
   if (losingParticipantId) {
     if (matchUpStatus === WALKOVER) participantResults[losingParticipantId].walkovers += 1;
     if (matchUpStatus === DEFAULTED) participantResults[losingParticipantId].defaults += 1;

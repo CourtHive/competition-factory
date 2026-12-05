@@ -40,11 +40,11 @@ export function getUnseededByePositions({
   const relevantDrawPositions = unique(relevantMatchUps.flatMap((matchUp) => matchUp.drawPositions)) as number[];
   const drawPositionOffset = Math.min(...relevantDrawPositions) - 1;
 
-  const filledRelevantDrawPositions = filledDrawPositions?.filter((drawPosition) =>
+  const filledRelevantDrawPositions: (number | undefined)[] | undefined = filledDrawPositions?.filter((drawPosition) =>
     relevantDrawPositions.includes(drawPosition),
   );
 
-  const getHalves = (chunk) => {
+  const getHalves = (chunk: number[][]) => {
     const halfLength = Math.ceil(chunk.length / 2);
     const halves = [chunk.slice(0, halfLength), chunk.slice(halfLength)];
     const halfLengths = halves.map((half) => half.flat(Infinity).flat().length);
@@ -59,22 +59,23 @@ export function getUnseededByePositions({
         : [shuffledHalves[0], shuffledHalves[1]];
     return { greaterHalf, lesserHalf };
   };
-  const getNextDrawPosition = (chunks) => {
+  const getNextDrawPosition = (chunks: number[][]) => {
     const { greaterHalf, lesserHalf } = getHalves(chunks);
     const { greaterHalf: greaterQuarter, lesserHalf: lesserQuarter } = getHalves(greaterHalf);
-    const shuffledQuarter = shuffleArray(greaterQuarter.flat(Infinity), random);
+    const shuffledQuarter = shuffleArray(greaterQuarter.flat(Infinity) as number[], random);
     const drawPosition = shuffledQuarter.pop();
     const diminishedQuarter = greaterQuarter.flat().filter((position) => position !== drawPosition);
     const newlyFilteredChunks = [...lesserHalf, ...lesserQuarter, diminishedQuarter];
     return { newlyFilteredChunks, drawPosition };
   };
-  const notSeedByePosition = (drawPosition) => !seedOrderByePositions.includes(drawPosition);
-  const unfilledDrawPosition = (drawPosition) => !filledRelevantDrawPositions?.includes(drawPosition);
-  const quarterSeparateBlock = (block) => {
+  const notSeedByePosition = (drawPosition: number | undefined) => !seedOrderByePositions.includes(drawPosition);
+  const unfilledDrawPosition = (drawPosition: number | undefined) =>
+    !filledRelevantDrawPositions?.includes(drawPosition);
+  const quarterSeparateBlock = (block: number[]) => {
     const sortedChunked = chunkArray(block.toSorted(numericSort), Math.ceil(block.length / 4));
     let filteredChunks = sortedChunked.map((chunk) => chunk.filter(unfilledDrawPosition));
     const drawPositionCount = filteredChunks.flat(Infinity).flat().length;
-    const orderedDrawPositions: number[] = [];
+    const orderedDrawPositions: (number | undefined)[] = [];
     for (let i = 0; i < drawPositionCount; i++) {
       const { newlyFilteredChunks, drawPosition } = getNextDrawPosition(filteredChunks);
       orderedDrawPositions.push(drawPosition);
@@ -147,8 +148,10 @@ export function getUnseededByePositions({
     // need to know how many qualifying blocks so that unseededByePositions can be shuffled
     // (after removing blocks.length time blocks which had seeds placed)
     // console.log(validBlockDrawPositions.length, unseededByePositions.length);
+    // TODO(B10): An omitted seedLimit makes the qualifying seeding overhang NaN.
     const seedingOverhang = seedLimit % 4;
     const overhangDrawPositions = unseededByePositions.slice(0, seedingOverhang);
+    // TODO(B10): Qualifying structures can omit roundLimit, leaving the shuffle chunk size undefined.
     const qualifierBlocksCount = roundMatchUps[structure.roundLimit]?.length;
     const shuffledRemainder = chunkArray(unseededByePositions.slice(seedingOverhang), qualifierBlocksCount).flatMap(
       (chunk) => shuffleArray(chunk, random),

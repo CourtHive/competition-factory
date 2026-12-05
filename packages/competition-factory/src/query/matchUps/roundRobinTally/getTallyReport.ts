@@ -1,24 +1,41 @@
-function addExplanation(step, participants, readable, floatSort) {
+import type { FinishingPosition } from '@Query/standings/standingsTypes';
+import type { Side, TallyResult } from '@Types/tournamentTypes';
+import type { TallyReportEntry } from './tallyParticipantResults';
+
+type ParticipantNames = Record<string, string | undefined>;
+type ReportStep = TallyReportEntry & {
+  groups?: Record<string, string[]>;
+  excludedDirectives?: { attribute?: string }[];
+};
+
+function addExplanation(
+  step: ReportStep,
+  participants: ParticipantNames,
+  readable: string[],
+  floatSort: (a: string, b: string) => number,
+) {
   if (!step.groups) return;
 
   Object.keys(step.groups)
     .sort(floatSort)
     .forEach((key) => {
-      const participantNames = step.groups[key].map((participantId) => participants[participantId]).join(', ');
+      const participantNames = step.groups![key].map((participantId) => participants[participantId]).join(', ');
       const explanation = `${key} ${step.attribute}: ${participantNames}`;
       readable.push(explanation);
     });
 }
 
-function processReportStep(step, i, participants, readable) {
+function processReportStep(step: ReportStep, i: number, participants: ParticipantNames, readable: string[]) {
   if (step.excludedDirectives?.length) {
     const attributes = step.excludedDirectives.map(({ attribute }) => attribute).join(', ');
+    // TODO(B10): A single excluded directive named "wins" is reported as four because this counts characters.
     const note = `${attributes.length} directives were excluded due to participants limit}`;
     readable.push(note);
     const excluded = `Excluded: ${attributes}`;
     readable.push(excluded);
   } else {
-    const floatSort = (a, b) => Number.parseFloat(step.reversed ? a : b) - Number.parseFloat(step.reversed ? b : a);
+    const floatSort = (a: string, b: string) =>
+      Number.parseFloat(step.reversed ? a : b) - Number.parseFloat(step.reversed ? b : a);
 
     const participantsCount = step.groups
       ? Object.values(step.groups).flat(Infinity).length
@@ -42,10 +59,11 @@ function processReportStep(step, i, participants, readable) {
 }
 
 export function getTallyReport({ matchUps, order, report }) {
-  const participants = {};
+  const participants: ParticipantNames = {};
 
   matchUps.forEach(({ sides }) => {
-    sides.forEach((side) => {
+    // TODO(B10): An unplayed stored matchUp may omit sides and throw while the readable report is built.
+    sides.forEach((side: Side) => {
       if (side.participantId && side.participant) {
         participants[side.participantId] = side.participant.participantName;
       }
@@ -61,7 +79,7 @@ export function getTallyReport({ matchUps, order, report }) {
   }
 
   readable.push('Final Order:');
-  order.forEach((orderEntry) => {
+  order.forEach((orderEntry: FinishingPosition & Pick<TallyResult, 'provisionalOrder'>) => {
     const { participantId, resolved } = orderEntry;
     const pOrder = orderEntry.groupOrder || orderEntry.provisionalOrder;
     readable.push(`${pOrder}: ${participants[participantId]} => resolved: ${!!resolved}`);

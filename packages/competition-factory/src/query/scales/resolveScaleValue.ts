@@ -50,8 +50,10 @@ function primitiveToNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+type RatingAccessors = Partial<Record<string, { accessor?: string; accessors?: string[] }>>;
+
 function accessorsFor({ accessor, scaleName }: ResolveScaleValueParams): string[] {
-  const params = scaleName ? ratingsParameters[scaleName] : undefined;
+  const params = scaleName ? (ratingsParameters as RatingAccessors)[scaleName] : undefined;
   const candidates = [accessor, params?.accessor, ...(params?.accessors ?? [])];
   return candidates.filter((candidate): candidate is string => typeof candidate === 'string' && !!candidate);
 }

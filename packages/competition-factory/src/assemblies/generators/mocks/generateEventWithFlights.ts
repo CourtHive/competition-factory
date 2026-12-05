@@ -70,6 +70,7 @@ export function generateEventWithFlights(params) {
     (eventProfile.tieFormat && withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock })) ||
     (eventType === TEAM
       ? tieFormatDefaults({
+          // TODO(B10): Free-form mock category and gender values can be copied into the default tie format.
           event: { eventId, category, gender },
           hydrateCollections,
           isMock,
