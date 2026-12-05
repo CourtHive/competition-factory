@@ -1,5 +1,5 @@
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
 
-export function isUngrouped(entryStatus) {
-  return [UNPAIRED, UNGROUPED].includes(entryStatus);
+export function isUngrouped(entryStatus: string | undefined) {
+  return ([UNPAIRED, UNGROUPED] as (string | undefined)[]).includes(entryStatus);
 }

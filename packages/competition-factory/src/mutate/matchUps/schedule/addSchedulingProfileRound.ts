@@ -9,11 +9,10 @@ import { isObject } from '@Tools/objects';
 
 // constants and types
 import { EVENT_DATE_INACTIVE, EXISTING_ROUND, INVALID_DATE } from '@Constants/errorConditionConstants';
-import type { ProfileRound, ProfileVenue } from '@Query/matchUps/scheduling/schedulingUtils';
 import { SCHEDULING_PROFILE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { ResultType, ResultWarning, TournamentRecords } from '@Types/factoryTypes';
-import type { ScheduleProfileRound } from '@Types/tournamentTypes';
+import type { ScheduleProfileDate, ScheduleProfileRound, Tournament } from '@Types/tournamentTypes';
 
 // Every rule is decided before the profile is written: the date and its range, the round at another venue, the round
 // already at this venue, and the validity of the whole proposed profile (its draw, structure and round references).
@@ -31,9 +30,9 @@ export function addSchedulingProfileRound({ tournamentRecords, scheduleDate, ven
   const stack = 'addSchedulingProfileRound';
 
   // CODES: prefer first-class scheduling.profile on any record; fall back to legacy extension
-  const schedulingProfile =
+  const schedulingProfile: ScheduleProfileDate[] =
     Object.values(tournamentRecords ?? {})
-      .map((record: any) =>
+      .map((record: Tournament) =>
         firstClassGroupLeafOrExtension({
           element: record,
           groupAttribute: 'scheduling',
@@ -58,35 +57,37 @@ export function addSchedulingProfileRound({ tournamentRecords, scheduleDate, ven
 
   // a round profiled at a second venue on the same date would be scheduled once per venue
   const roundKey = getProfileRoundKey(round);
-  const atOtherVenue = dateProfile.venues.some(
-    (venue: ProfileVenue) =>
+  // TODO(B10): An existing date that omits venues throws. The same date with an empty list accepts the round.
+  const atOtherVenue = dateProfile.venues!.some(
+    (venue) =>
       venue.venueId !== venueId &&
-      venue.rounds.some((existingRound: ProfileRound) => getProfileRoundKey(existingRound) === roundKey),
+      venue.rounds!.some((existingRound) => getProfileRoundKey(existingRound) === roundKey),
   );
   if (atOtherVenue)
     return decorateResult({ result: { error: EXISTING_ROUND }, info: 'round is profiled at another venue', stack });
 
-  const storedVenue = dateProfile.venues.find((venue) => venue.venueId === venueId);
+  const storedVenue = dateProfile.venues!.find((venue) => venue.venueId === venueId);
   const venueOnDate = storedVenue ?? { venueId, rounds: [] };
 
   // ensure round is not already present
   const excludeKeys = ['notBeforeTime'];
-  const hashRound = (r) =>
-    Object.keys(r)
+  const hashRound = <T extends object>(r: T): string =>
+    (Object.keys(r) as Extract<keyof T, string>[])
       .filter((key) => !excludeKeys.includes(key))
       .sort()
-      .map((k) => (isObject(r[k]) ? hashRound(r[k]) : r[k]))
+      .map((k) => (isObject(r[k]) ? hashRound(r[k] as object) : r[k]))
       .flat()
       .join('|');
 
-  const roundExists = venueOnDate.rounds.find((existingRound) => hashRound(existingRound) === hashRound(round));
+  // TODO(B10): An existing venue with omitted rounds throws, while an empty rounds list works.
+  const roundExists = venueOnDate.rounds!.find((existingRound) => hashRound(existingRound) === hashRound(round));
   if (roundExists) return decorateResult({ result: { error: EXISTING_ROUND }, stack });
 
   // the profile as it would be stored, validated before any of it is: the stored date and venue entries are not written
-  const proposedVenue = { ...venueOnDate, rounds: [...venueOnDate.rounds, round] };
+  const proposedVenue = { ...venueOnDate, rounds: [...venueOnDate.rounds!, round] };
   const proposedVenues = storedVenue
-    ? dateProfile.venues.map((venue) => (venue === storedVenue ? proposedVenue : venue))
-    : [...dateProfile.venues, proposedVenue];
+    ? dateProfile.venues!.map((venue) => (venue === storedVenue ? proposedVenue : venue))
+    : [...dateProfile.venues!, proposedVenue];
   const proposedDate = { ...dateProfile, venues: proposedVenues };
   const proposedProfile = storedDateProfile
     ? schedulingProfile.map((entry) => (entry === storedDateProfile ? proposedDate : entry))
@@ -123,8 +124,8 @@ export function addSchedulingProfileRound({ tournamentRecords, scheduleDate, ven
 
   // commit: the stored profile takes the round in place, as it always did, and is then saved to every record
   if (!storedDateProfile) schedulingProfile.push(dateProfile);
-  if (!storedVenue) dateProfile.venues.push(venueOnDate);
-  venueOnDate.rounds.push(round);
+  if (!storedVenue) dateProfile.venues!.push(venueOnDate);
+  venueOnDate.rounds!.push(round);
   planned.commit();
 
   return warnings.length ? { ...SUCCESS, warnings } : { ...SUCCESS };

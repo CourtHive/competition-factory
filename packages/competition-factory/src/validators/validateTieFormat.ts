@@ -45,6 +45,7 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
   if (paramsCheck?.error) return paramsCheck;
 
   let aggregateValueImperative;
+  // TODO(B10): An invalid format containing a null collection throws before its validation result is returned.
   const validCollections = tieFormat.collectionDefinitions.every((collectionDefinition) => {
     const { setValue, scoreValue, collectionValue } = collectionDefinition;
     if ((setValue || scoreValue) && !collectionValue) aggregateValueImperative = true;
@@ -99,6 +100,7 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
   }
 
   const collectionIds = tieFormat.collectionDefinitions.map(({ collectionId }) => collectionId);
+  // TODO(B10): Duplicate collection IDs produce an invalid result with no diagnostic in its errors list.
   const uniqueCollectionIds = !checkCollectionIds || collectionIds.length === unique(collectionIds).length;
 
   const valid = validCollections && validWinCriteria && uniqueCollectionIds && !errors.length;
@@ -114,7 +116,7 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
   return result;
 }
 
-function checkParams(params) {
+function checkParams(params: ValidateTieFormatArgs & { stack: string }) {
   const { tieFormat, stack } = params;
 
   if (!params || !tieFormat || !isObject(tieFormat)) {

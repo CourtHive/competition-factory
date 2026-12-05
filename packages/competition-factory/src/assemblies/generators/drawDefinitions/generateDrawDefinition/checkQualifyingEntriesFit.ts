@@ -13,7 +13,7 @@ import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 type CheckQualifyingEntriesFitArgs = {
-  existingQualifyingPlaceholderStructureId?: string;
+  existingQualifyingPlaceholderStructureId?: string | false;
   qualifyingStructures?: Structure[];
   drawDefinition: DrawDefinition;
   ignoreStageSpace?: boolean;

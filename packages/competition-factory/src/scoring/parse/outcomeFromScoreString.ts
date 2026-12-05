@@ -56,7 +56,11 @@ function inferWinningSideFromSets(neutralParsedSets: ParsedSets) {
   return undefined;
 }
 
-function inferWinningSide(winningSide, matchUpFormat, neutralParsedSets) {
+function inferWinningSide(
+  winningSide: number | undefined,
+  matchUpFormat: string | undefined,
+  neutralParsedSets: ParsedSets | '',
+) {
   if (winningSide || !matchUpFormat || !neutralParsedSets) return winningSide;
 
   const parsedFormat = parse(matchUpFormat);
@@ -66,7 +70,7 @@ function inferWinningSide(winningSide, matchUpFormat, neutralParsedSets) {
     : inferWinningSideFromSets(neutralParsedSets);
 }
 
-function generateScoreForSideOrder(scoreString, matchUpFormat, setTBlast) {
+function generateScoreForSideOrder(scoreString: string, matchUpFormat?: string, setTBlast?: boolean) {
   const sets = parseScoreString({ scoreString, matchUpFormat });
   return {
     sets,
@@ -75,7 +79,12 @@ function generateScoreForSideOrder(scoreString, matchUpFormat, setTBlast) {
   };
 }
 
-function generateScoreForWinnerOrder(neutralParsedSets, inferredWinningSide, matchUpFormat, setTBlast) {
+function generateScoreForWinnerOrder(
+  neutralParsedSets: ParsedSets | '',
+  inferredWinningSide: number | undefined,
+  matchUpFormat?: string,
+  setTBlast?: boolean,
+) {
   const winningScoreString = generateScoreString({ sets: neutralParsedSets, matchUpFormat, setTBlast });
   const losingScoreString = generateScoreString({ sets: neutralParsedSets, reversed: true, matchUpFormat, setTBlast });
 
@@ -128,6 +137,7 @@ export function generateOutcomeFromScoreString(
   params: GenerateOutcomeFromScoreStringArgs,
 ): GenerateOutcomeFromScoreStringResult {
   const { matchUpFormat, matchUpStatus, winningSide, scoreString, setTBlast, preserveSideOrder = false } = params;
+  // TODO(B10): An empty score accepts winningSide 0 or 3 before checking the allowed sides.
   if (!scoreString)
     return {
       outcome: {
@@ -136,6 +146,7 @@ export function generateOutcomeFromScoreString(
         matchUpStatus,
       },
     };
+  // TODO(B10): With a score present, a supplied side of 0 is silently replaced by the inferred winner.
   if (winningSide && ![1, 2, undefined].includes(winningSide)) return { error: INVALID_VALUES, winningSide } as never;
 
   const neutralParsedSets = scoreString && parseScoreString({ scoreString, matchUpFormat });

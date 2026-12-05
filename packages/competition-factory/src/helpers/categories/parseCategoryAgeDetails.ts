@@ -7,8 +7,8 @@ import { INVALID_CATEGORY, INVALID_DATE } from '@Constants/errorConditionConstan
 import { ErrorType } from '@Constants/errorConditionConstants';
 import { Category } from '@Types/tournamentTypes';
 
-const typeMatch = (arr, type) => arr.filter(Boolean).every((i) => typeof i === type);
-const allNumeric = (arr) => arr.filter(Boolean).every(isNumeric);
+const typeMatch = (arr: readonly unknown[], type: string) => arr.filter(Boolean).every((i) => typeof i === type);
+const allNumeric = (arr: readonly (number | undefined)[]) => arr.filter(Boolean).every(isNumeric);
 
 type ParseCategoryAgeDetailsArgs = {
   consideredDate?: string;
@@ -91,6 +91,7 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
 
   // Helper functions extracted for clarity and reduced complexity
 
+  // TODO(B10): The U18 minimum birthdate advances a year and a day between December 31 and January 1.
   function handleUPre(ageInt: number) {
     const ageMinYear = consideredYear - ageInt;
     const newMinDate = constructedDate(ageMinYear, nextMonthDay);

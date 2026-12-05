@@ -173,4 +173,15 @@ export const ratingsParameters = {
   },
 };
 
+type BuiltInRatingProfile = (typeof ratingsParameters)[keyof typeof ratingsParameters];
+type RatingScaleProfile = Pick<
+  BuiltInRatingProfile,
+  'decimalsCount' | 'ascending' | 'range' | 'defaultInitialization'
+> & {
+  accessor?: string;
+};
+
+/** Profiles selected by a caller-supplied scale name. A custom scale may have no built-in profile. */
+export type RatingScaleProfiles = Readonly<Partial<Record<string, RatingScaleProfile>>>;
+
 export default ratingsParameters;

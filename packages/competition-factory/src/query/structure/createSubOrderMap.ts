@@ -3,11 +3,12 @@ import { instanceCount } from '@Tools/arrays';
 import { xa } from '@Tools/extractAttributes';
 import { ensureInt } from '@Tools/ensureInt';
 
-// constants
+// constants and types
+import type { PositionAssignment } from '@Types/tournamentTypes';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { SUB_ORDER } from '@Constants/extensionConstants';
 
-export function createSubOrderMap({ positionAssignments }) {
+export function createSubOrderMap({ positionAssignments }: { positionAssignments?: PositionAssignment[] }) {
   const subOrderArray = (positionAssignments ?? [])
     .filter(xa(PARTICIPANT_ID))
     .map((assignment) => {
@@ -21,9 +22,10 @@ export function createSubOrderMap({ positionAssignments }) {
       const subOrder = !isNaN(value) && value;
       return subOrder && { participantId: assignment.participantId, subOrder };
     })
-    .filter(Boolean);
+    .filter(Boolean) as { participantId: string; subOrder: number }[];
 
   // we only want subOrders that are unique, and we want them sorted and re-assigned to ordered values
+  // TODO(B10): Unique subOrders 9 and 4 are returned unchanged despite the documented renumbering.
   const subOrders = subOrderArray.map(({ subOrder }) => subOrder);
   const subOrdersCount = instanceCount(subOrders);
 

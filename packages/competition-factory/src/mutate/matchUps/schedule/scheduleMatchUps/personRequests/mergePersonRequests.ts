@@ -8,9 +8,10 @@ import { DO_NOT_SCHEDULE } from '@Constants/requestConstants';
 // (scheduling-pipeline.md § 9.9) refuses the whole call with { valid: false }
 export function mergePersonRequests({ personRequests, personId, requests }) {
   const filteredRequests: ClockRequest[] = [];
-  for (const candidate of requests.filter(({ requestType }) => requestType)) {
+  for (const candidate of requests.filter(({ requestType }: ClockRequest) => requestType)) {
     const { request, valid } = canonicalRequest(candidate);
     if (!valid || !request) return { mergeCount: 0, valid: false };
+    // TODO(B10): An unavailable period with a missing end or the end before the start is stored as valid.
     if (request.requestType === DO_NOT_SCHEDULE && request.date && request.startTime && request.endTime) {
       const { date, startTime, endTime, requestType } = request;
       filteredRequests.push({ date, startTime, endTime, requestType });
@@ -19,6 +20,7 @@ export function mergePersonRequests({ personRequests, personId, requests }) {
     }
   }
 
+  // TODO(B10): Omitting the person ID stores the new request under the key "undefined".
   if (!personRequests[personId]) personRequests[personId] = [];
 
   // Do not add any request that is missing requestType. Each request gets its own id: modifying or removing a request
