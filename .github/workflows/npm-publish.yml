@@ -62,6 +62,19 @@ jobs:
 
       - run: corepack enable
 
+      # The tag names the version that is published, but `pnpm publish` reads it from package.json.
+      # Stop here, before the install, if the two disagree, as the catalogue job below does.
+      - name: The tag matches the factory version
+        working-directory: packages/competition-factory
+        env:
+          VERSION: ${{ steps.ref.outputs.version }}
+        run: |
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
+            echo "::error::tag ${{ steps.ref.outputs.tag }} is $VERSION, but packages/competition-factory/package.json is $PACKAGE_VERSION"
+            exit 1
+          fi
+
       # The workspace installs whole from the root, as the catalogue job below does. The factory
       # declares `@courthive/competition-catalogue` as a `workspace:*` devDependency, a protocol npm
       # rejects (EUNSUPPORTEDPROTOCOL), so the install is pnpm's against the committed lockfile.
