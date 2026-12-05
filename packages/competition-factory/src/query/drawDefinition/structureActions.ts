@@ -14,7 +14,7 @@ type StructureActionsArgs = {
 };
 
 export function structureActions(params: StructureActionsArgs) {
-  const actions = [];
+  const actions: never[] = [];
   if (!params?.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   const isComplete = isCompletedStructure(params);
   const hasPlayoffPositionsFilled = allPlayoffPositionsFilled(params);
@@ -63,6 +63,7 @@ export function allPlayoffPositionsFilled(params: StructureActionsArgs) {
   let participantIdsCount = 0;
   const allPositionsFilled = (playoffStructures ?? []).reduce((allFilled, structure) => {
     const positionAssignments = getPositionAssignments({ structure }).positionAssignments ?? [];
+    // TODO(B10): One seated player and three empty positions are enough for the playoff to report that all positions are filled.
     const structurePositionsFilled = positionAssignments?.filter((assignment) => {
       if (assignment.participantId) participantIdsCount++;
       return assignment?.bye ?? assignment?.participantId;

@@ -37,6 +37,7 @@ export function findStructure(params: FindStructureArgs): ResultType & FoundStru
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
+  // TODO(B10): An untagged round-robin group is found, but only an explicitly tagged ITEM returns its container.
   const containingStructure =
     structure.structureType === ITEM
       ? allStructures?.find((s) => structuresOf(s)?.some((s) => s.structureId === structureId))
@@ -76,7 +77,7 @@ export function getDrawStructures({
 
   if (error) return { error, structures: [], stageStructures: {} };
 
-  const isRoundTarget = (structure) => {
+  const isRoundTarget = (structure: Structure) => {
     const value = firstClassOrExtension({ element: structure, attribute: 'roundTarget', name: ROUND_TARGET });
     return !roundTarget || roundTarget === value;
   };
@@ -102,13 +103,14 @@ export function getDrawStructures({
 
   return { structures, stageStructures };
 
-  function isStage(structure) {
+  function isStage(structure: Structure) {
     return (
       (!stage && !Array.isArray(stages)) ||
       (stage && structure.stage === stage) ||
-      (Array.isArray(stages) && stages.includes(structure.stage))
+      (Array.isArray(stages) && (stages as readonly (string | undefined)[]).includes(structure.stage))
     );
   }
+  // TODO(B10): The declared string array ['1'] does not select a structure whose stageSequence is the number 1.
   function isStageSequence(structure) {
     return (
       (!stageSequence && !Array.isArray(stageSequences)) ||
