@@ -86,8 +86,8 @@ const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
 
 **Example Score Classifications:**
 
-The spread is the games the match loser won as a percentage of the games the winner won, over the whole match:
-`round(loserGames / winnerGames × 100)`. A tiebreak inside a games set is already counted in its 7-6. A set decided by
+The spread is the games of the side that won fewer as a percentage of the games of the side that won more, over the
+whole match: `round(fewerGames / moreGames × 100)`. This is usually the loser's games over the winner's. A tiebreak inside a games set is already counted in its 7-6. A set decided by
 a tiebreak alone (a match tiebreak such as `[10-8]`) has no games, so it counts as one game to the side that won it.
 
 ```js
@@ -109,11 +109,15 @@ Every path resolves the bands the same way, for each matchUp where it sits:
 3. the policy attached to the matchUp's structure, then its draw, its event and the tournament (nearest first)
 4. `POLICY_COMPETITIVE_BANDS_DEFAULT`
 
+A policy without `profileBands`, such as one with only `deltaBands`, supplies no bands, so resolution goes on to the next
+source.
+
 The inContext and `inContext: false` matchUp queries with `contextProfile: { withCompetitiveness: true }`,
 `getMatchUpCompetitiveProfile`, `getMatchUpsStats`, `getParticipantStats` and the competitiveness report all follow this
 order. An inContext matchUp carries its `eventId`, `drawId` and `structureId`, which is how the engine methods find the
-policy attached where it was played. `getCompetitiveProfile` reads no tournament: it takes `profileBands` or
-`policyDefinitions`, else the default.
+policy attached where it was played. `getMatchUpsStats` takes no `policyDefinitions`, and `getParticipantStats` and the
+competitiveness report take neither `profileBands` nor `policyDefinitions`, so they start from the attached policy.
+`getCompetitiveProfile` reads no tournament: it takes `profileBands` or `policyDefinitions`, else the default.
 
 ---
 
@@ -240,25 +244,25 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 });
 
 // Each completed matchUp now has matchUp.competitiveProfile attached:
-//   { competitiveness: 'DECISIVE' | 'ROUTINE' | 'COMPETITIVE', spread: number, ... }
+//   { competitiveness: 'DECISIVE' | 'ROUTINE' | 'COMPETITIVE', pctSpread: number, ... }
 ```
 
 The same flag works on `allEventMatchUps({ eventId, ... })` and `allDrawMatchUps({ drawId, ... })`.
 
 ### Behavior
 
-- The competitive-bands policy is resolved with the standard three-tier lookup: explicit `policyDefinitions` argument → `getAppliedPolicies` (event → draw → tournament scope) → `POLICY_COMPETITIVE_BANDS_DEFAULT` fixture.
+- The competitive-bands policy is resolved as in [Where the bands come from](#where-the-bands-come-from): explicit `policyDefinitions` argument → the policy attached to the structure, draw, event or tournament (nearest first) → `POLICY_COMPETITIVE_BANDS_DEFAULT` fixture.
 - Each matchUp is **shallow-copied** before `competitiveProfile` is attached, so the underlying `drawDefinition.matchUps` is never mutated.
 - MatchUps with no `winningSide` (incomplete, BYEs, walkovers without a recorded winner) are returned untouched.
 - MatchUps that already carry `competitiveProfile` (from an earlier `inContext: true` pass) are passed through as-is.
 
 ### When to use this vs. `inContext: true`
 
-| Need                                                                          | Recommended call                                                                 |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Competitive-band counts only (e.g., overview donut, league-wide histogram)    | `inContext: false` + `contextProfile: { withCompetitiveness: true }`             |
-| Per-participant competitive stats (`getParticipantStats`, `getMatchUpsStats`) | `inContext: false` + `contextProfile: { withCompetitiveness: true }` is enough   |
-| Anything that joins on participants, schedule, exit profiles, or rounds       | `inContext: true` (full hydration; competitiveProfile is attached automatically) |
+| Need                                                                          | Recommended call                                                                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Competitive-band counts only (e.g., overview donut, league-wide histogram)    | `inContext: false` + `contextProfile: { withCompetitiveness: true }`                                           |
+| Per-participant competitive stats (`getParticipantStats`, `getMatchUpsStats`) | `inContext: false` + `contextProfile: { withCompetitiveness: true }` is enough                                 |
+| Anything that joins on participants, schedule, exit profiles, or rounds       | `inContext: true` (full hydration; add `contextProfile: { withCompetitiveness: true }` for competitiveProfile) |
 
 ---
 

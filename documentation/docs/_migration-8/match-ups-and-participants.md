@@ -10,6 +10,7 @@
 - Replace `setMatchUpState` with `setMatchUpStatus`. [#6719](https://github.com/CourtHive/competition-factory/pull/6719)
 - Expect `matchUpFilters.hasWinningSide` to filter: `true` keeps matchUps with a winningSide, `false` those without. Omit it to keep both. [#6891](https://github.com/CourtHive/competition-factory/pull/6891)
 - Expect `matchUpFilters.hasParticipantsCount` to filter (at least N participants); with it, an `inContext: false` call returns hydrated matchUps. [#6891](https://github.com/CourtHive/competition-factory/pull/6891)
+- Drop `matchUpStatus` from `resetScorecard` arguments. It was never read, and no status was set. A TypeScript caller that passes it in an object literal no longer type-checks. [#6920](https://github.com/CourtHive/competition-factory/pull/6920)
 
 <!-- part: participantGovernor -->
 

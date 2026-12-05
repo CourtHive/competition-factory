@@ -91,9 +91,10 @@ const { matchUps } = engine.allTournamentMatchUps();
 Analyzes a matchUp to extract detailed information.
 
 ```js
-const { analysis } = engine.analyzeMatchUp({
+const { calculatedWinningSide, isCompletedMatchUp, completedSetsCount, aggregateScores } = engine.analyzeMatchUp({
   matchUp, // required
 });
+// the analysis is returned flat, not under an analysis key
 ```
 
 For an aggregate `matchUpFormat` (the match-level `A` modifier) the winner is the side with more
@@ -239,8 +240,10 @@ engine.checkOutParticipant({
   participantId,
   matchUpId,
   drawId,
-});. See examples: [Sign-In Management](../concepts/participants.md#sign-in-management).
+});
 ```
+
+See examples: [Sign-In Management](../concepts/participants.md#sign-in-management).
 
 ---
 
@@ -362,10 +365,10 @@ score and restoring automatic calculation.
 
 ## drawMatchUps
 
-Returns matchUps from a specific draw with filtering options.
+Returns matchUps from a specific draw with filtering options, grouped by state.
 
 ```js
-const { matchUps } = engine.drawMatchUps({
+const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps } = engine.drawMatchUps({
   drawId, // required
   matchUpFilters, // optional - filter criteria
   inContext, // optional - add context attributes
@@ -376,10 +379,10 @@ const { matchUps } = engine.drawMatchUps({
 
 ## eventMatchUps
 
-Returns matchUps from a specific event with filtering options.
+Returns matchUps from a specific event with filtering options, grouped by state.
 
 ```js
-const { matchUps } = engine.eventMatchUps({
+const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps } = engine.eventMatchUps({
   eventId, // required
   matchUpFilters, // optional
   inContext, // optional
@@ -393,28 +396,26 @@ const { matchUps } = engine.eventMatchUps({
 Filters matchUps based on provided criteria.
 
 ```js
-const { matchUps } = engine.filterMatchUps({
+const filteredMatchUps = engine.filterMatchUps({
   matchUps, // required - matchUps to filter
-  matchUpFilters, // required - filter criteria
+  ...matchUpFilters, // filter criteria, passed at the top level, e.g. roundNumbers, matchUpStatuses
 });
+// returns the filtered array itself, not an object; without a matchUps array it returns []
 ```
 
 ---
 
 ## findMatchUp
 
-Finds a matchUp by `matchUpId`. If `drawId` is not provided, performs a brute-force search across all tournament matchUps.
+Finds a matchUp by `matchUpId`. If `drawId` is not provided, performs a brute-force search across all tournament matchUps. The matchUp is always returned in context (a copy hydrated with `drawId`, `structureId`, participants, etc.).
 
 ```js
 const {
   matchUp, // HydratedMatchUp — the found matchUp
-  structure, // Structure — containing structure (convenience)
-  drawDefinition, // DrawDefinition — containing draw (convenience)
 } = engine.findMatchUp({
   matchUpId, // required — matchUp to find
   drawId, // optional — narrows search scope; auto-resolved if omitted
   eventId, // optional — narrows search scope
-  inContext, // optional boolean — hydrate matchUp with context (drawId, structureId, participants, etc.)
   nextMatchUps, // optional boolean — include winnerTo and loserTo matchUp details
   afterRecoveryTimes, // optional boolean — include recovery time calculations
   participantsProfile, // optional — control participant hydration (see getParticipants())
@@ -440,11 +441,13 @@ const { matchUps } = engine.getAllDrawMatchUps({
 
 ## getAllStructureMatchUps
 
-Returns all matchUps from all structures.
+Returns all matchUps of a structure.
 
 ```js
 const { matchUps } = engine.getAllStructureMatchUps({
-  structures, // required - array of structures
+  drawId, // required with structureId
+  structureId, // required unless structure is given
+  structure, // optional - the structure object itself
   inContext, // optional
 });
 ```
@@ -472,10 +475,11 @@ const { checkedInParticipantIds, allParticipantsCheckedIn, allRelevantParticipan
 Returns matchUps from all tournaments in a competition.
 
 ```js
-const { matchUps } = engine.getCompetitionMatchUps({
-  tournamentRecords, // required
-  matchUpFilters, // optional
-});
+const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps } =
+  engine.getCompetitionMatchUps({
+    tournamentRecords, // required
+    matchUpFilters, // optional
+  });
 ```
 
 ---
@@ -550,12 +554,27 @@ const { participants, total, checkedInCount, allCheckedIn, partial } = engine.ge
 
 ## getMatchUpCompetitiveProfile
 
-Returns competitive profile analysis for a matchUp.
+Returns the competitive profile of a matchUp that has a `winningSide`: its band (`competitiveness`) from the score
+spread, and, when `scaleName` is given, the signed rating delta between the sides and its band. A matchUp with no
+`winningSide` is refused with `INVALID_VALUES`. The bands resolve as described in
+[Where the bands come from](../policies/competitiveBands.md#where-the-bands-come-from).
 
 ```js
-const { profile } = engine.getMatchUpCompetitiveProfile({
-  matchUp, // required
-});
+const { competitiveness, pctSpread, perspectiveSideNumber, signedDelta, deltaBand } =
+  engine.getMatchUpCompetitiveProfile({
+    matchUp, // required
+    profileBands, // optional - { DECISIVE, ROUTINE }; overrides the competitive bands policy
+    policyDefinitions, // optional - a competitive bands policy, ahead of an attached one
+    scaleName, // optional - e.g. 'WTN'; engages the signed rating delta
+    deltaBands, // optional - overrides the policy's deltaBands
+    participantId, // optional - the perspective for signedDelta
+    sideNumber, // optional - the perspective for signedDelta
+    scaleAccessor, // optional
+    ascending, // optional - the direction of a scale ratingsParameters does not know
+    singlesForDoubles, // optional
+  });
+// competitiveness: 'DECISIVE' | 'ROUTINE' | 'COMPETITIVE'; pctSpread: 0-100
+// perspectiveSideNumber and signedDelta only with scaleName; deltaBand only when deltaBands resolve
 ```
 
 ---
@@ -570,7 +589,7 @@ const { drawId, eventId, structureId, tournamentId } = engine.getMatchUpContextI
 
 ## getMatchUpDailyLimits
 
-Returns daily participation limits for matchUps. `undefined` when no scheduling policy is attached.
+Returns daily participation limits for matchUps: the limits stored on the tournament, else the scheduling policy's. `undefined` when neither is present.
 
 ```js
 const { matchUpDailyLimits } = engine.getMatchUpDailyLimits();
@@ -624,7 +643,8 @@ Returns the matchUp format for a matchUp.
 
 ```js
 const { matchUpFormat } = engine.getMatchUpFormat({
-  matchUpId, // required
+  matchUpId, // one of matchUpId, structureId, drawId or eventId is required
+  structureId, // optional
   drawId, // optional
   eventId, // optional
 });
@@ -685,8 +705,8 @@ Returns detailed schedule information for a matchUp, including its live duration
 
 ```js
 const { schedule } = engine.getMatchUpScheduleDetails({
-  matchUpId, // required
-  drawId, // required
+  matchUp, // required — hydrated ({ inContext: true }); a matchUpId is not resolved
+  drawId, // optional
 });
 ```
 
@@ -745,7 +765,7 @@ const { competitiveBands } = engine.getMatchUpsStats({
 Returns timing with custom modifications applied.
 
 ```js
-const { timing } = engine.getModifiedMatchUpFormatTiming({
+const { matchUpFormat, averageTimes, recoveryTimes } = engine.getModifiedMatchUpFormatTiming({
   matchUpFormat, // required
   eventId, // optional
 });
@@ -758,7 +778,7 @@ const { timing } = engine.getModifiedMatchUpFormatTiming({
 Returns results for participants across matchUps.
 
 ```js
-const { results } = engine.getParticipantResults({
+const { participantResults } = engine.getParticipantResults({
   matchUps, // required
 });
 ```
@@ -771,7 +791,8 @@ Returns accuracy metrics for predictive algorithms.
 
 ```js
 const { accuracy } = engine.getPredictiveAccuracy({
-  matchUps, // required
+  scaleName, // required - e.g. 'WTN'
+  matchUps, // optional - inContext matchUps; otherwise read from the tournament record
 });
 ```
 
@@ -779,26 +800,28 @@ const { accuracy } = engine.getPredictiveAccuracy({
 
 ## getRoundMatchUps
 
-Returns matchUps for a specific round.
+Groups the matchUps passed by round.
 
 ```js
-const { matchUps } = engine.getRoundMatchUps({
-  drawId, // required
-  structureId, // required
-  roundNumber, // required
+const { roundMatchUps, roundNumbers, roundProfile } = engine.getRoundMatchUps({
+  matchUps, // required - the matchUps to group
+  interpolate, // optional
 });
+// roundMatchUps: { [roundNumber]: matchUps }
 ```
 
 ---
 
 ## getRounds
 
-Returns round information for a structure.
+Returns round information for the tournament's matchUps.
 
 ```js
-const { rounds } = engine.getRounds({
-  drawId, // required
-  structureId, // required
+const { rounds, excludedRounds } = engine.getRounds({
+  matchUpFilters, // optional - narrows the matchUps read
+  inContextMatchUps, // optional - matchUps to read instead
+  scheduleDate, // optional
+  venueId, // optional
 });
 ```
 
@@ -817,11 +840,11 @@ see [`resolveHomeParticipantId`](/docs/governors/query-governor#resolvehomeparti
 
 ## isValidMatchUpFormat
 
-Validates a matchUp format string or object.
+Validates a matchUp format code. Returns a boolean, not an object.
 
 ```js
-const { valid } = engine.isValidMatchUpFormat({
-  matchUpFormat, // required
+const valid = engine.isValidMatchUpFormat({
+  matchUpFormat, // required - a matchUpFormat code string
 });
 ```
 
@@ -829,7 +852,7 @@ const { valid } = engine.isValidMatchUpFormat({
 
 ## matchUpActions
 
-Returns available actions for a matchUp. The returned `validActions` array contains action objects with `type`, `method`, and `payload` that can be dispatched. Action types include `SCORE`, `STATUS`, `SCHEDULE`, `REFEREE`, `ADD_PENALTY`, `START`, and `END`.
+Returns available actions for a matchUp. The returned `validActions` array contains action objects with `type`, `method`, and `payload` that can be dispatched. Action types include `SCORE`, `STATUS`, `SCHEDULE`, `REFEREE`, `PENALTY` (the `ADD_PENALTY` constant), `START`, and `END`.
 
 ```js
 const {
@@ -862,7 +885,7 @@ Removes participant assigned to AD_HOC matchUp.
 
 ```js
 engine.removeMatchUpSideParticipant({
-  sideNumber, // number - required
+  sideNumber, // optional - 1 or 2; without it both sides are cleared
   matchUpId, // required
   drawId, // required
 });
@@ -944,27 +967,11 @@ This item-by-item behaviour applies **within this one call**. Inside an `executi
 ```js
 const result = engine.resetAdHocMatchUps({
   removeAssignments, // optional; remove all assigned participants
-  roundNumbers, // optional if matchUpids provided
-  matchUpIds, // optional only if roundNumber(s) provided
-  structureId, // optional unless matchUpIds not provided
-  drawId,
-};
-
-export function resetAdHocMatchUps(params: ResetAdHocMatchUps) {
-  const paramsCheck = checkRequiredParameters(params, [
-    { [DRAW_DEFINITION]: true, [EVENT]: true },
-    {
-      [ONE_OF]: { [MATCHUP_IDS]: false, roundNumbers: false },
-      [INVALID]: INVALID_VALUES,
-      [OF_TYPE]: ARRAY,
-    },
-  ]);
-  if (paramsCheck.error) return paramsCheck;
-
-  const structureResult = getAdHocStructureDetails(params);
-  if (structureResult.error) return structureResult;
-  const { matchUpIds } = structureResult;
-})
+  roundNumbers, // one of roundNumbers or matchUpIds is required
+  matchUpIds, // one of roundNumbers or matchUpIds is required
+  structureId, // optional - defaults to the structure holding matchUpIds, else the draw's first structure
+  drawId, // required
+});
 ```
 
 ---
@@ -980,7 +987,6 @@ engine.resetScorecard({
   matchUpId, // required — must be a TEAM matchUp
   drawId, // required — resolved to drawDefinition by engine
   tiebreakReset, // optional boolean — check for added tiebreak collectionDefinition and reset tieFormat
-  matchUpStatus, // optional — set a specific matchUpStatus after reset
 });
 ```
 
@@ -1421,7 +1427,7 @@ engine.substituteParticipant({
 Calculates participant results/standings from matchUps.
 
 ```js
-const { results } = engine.tallyParticipantResults({
+const { participantResults, order, report } = engine.tallyParticipantResults({
   matchUps, // required
 });
 ```
@@ -1436,8 +1442,10 @@ engine.toggleParticipantCheckInState({
   tournamentId,
   matchUpId,
   drawId,
-});. See examples: [Sign-In Management](../concepts/participants.md#sign-in-management).
+});
 ```
+
+See examples: [Sign-In Management](../concepts/participants.md#sign-in-management).
 
 ---
 
@@ -1457,13 +1465,14 @@ engine.updateTieMatchUpScore({
 
 ## tournamentMatchUps
 
-Returns all matchUps from the current tournament.
+Returns all matchUps from the current tournament, grouped by state.
 
 ```js
-const { matchUps } = engine.tournamentMatchUps({
-  matchUpFilters, // optional
-  inContext, // optional
-});
+const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps } =
+  engine.tournamentMatchUps({
+    matchUpFilters, // optional
+    inContext, // optional - defaults to true
+  });
 ```
 
 ---

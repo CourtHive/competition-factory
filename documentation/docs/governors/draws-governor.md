@@ -1639,6 +1639,16 @@ has played on through it. `context.mustClear` lists the results and placements t
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
 position that a swap would be refused with in this way.
 
+In a structure that links feed (any structure other than a first-stage MAIN or QUALIFYING structure), the swap disables
+both seats' links, so two more swaps are refused with `CONTRADICTORY_POSITION_ACTION` before anything is written: one
+that moves a participant who arrived at the seat from a result that still stands (`context.mustClear` names that
+result, with the reason `ARRIVED_FROM_RESULT`), and one of a seat that a matchUp not yet decided still owes its loser
+or winner (`context.reservedFor` names that matchUp, with the reason `LOSER_DUE` or `WINNER_DUE`, and
+`context.mustClear` is empty). See [Seats a pending result still owes](/docs/migration-8.0.0#seats-a-pending-result-still-owes).
+
+A participant whose seat has a result is not swapped with a BYE: the swap is refused with `ERR_ACTIVE_DRAW_POSITION`
+and writes nothing.
+
 A BYE whose opponent has a result since it is not swapped with a seat that holds no BYE: where the check above does not
 read the swap as a contradiction, it is refused with `ERR_ACTIVE_DRAW_POSITION`, writing nothing and sending no notices
 (see [assignDrawPosition](#assigndrawposition)). `positionActions` offers neither seat to the other.
