@@ -507,20 +507,21 @@ export function swapOfReservedSeatRefusal({
   drawPositions,
   structure,
 }: {
-  inContextDrawMatchUps: HydratedMatchUp[];
+  inContextDrawMatchUps: () => HydratedMatchUp[];
   drawDefinition: DrawDefinition;
   drawPositions: number[];
   structure: Structure;
 }): ResultType | undefined {
   const links = feedingLinks(drawDefinition, structure.structureId);
   if (!links.length) return undefined;
+  const matchUps = inContextDrawMatchUps();
   const reservedFor: MustClearItem[] = [];
   const asked = new Set<string>();
   for (const drawPosition of drawPositions) {
-    const target = seatMatchUp(inContextDrawMatchUps, structure.structureId, drawPosition);
+    const target = seatMatchUp(matchUps, structure.structureId, drawPosition);
     if (!target || asked.has(target.matchUpId)) continue;
     asked.add(target.matchUpId);
-    for (const feeder of pendingFeeders({ inContextDrawMatchUps, drawDefinition, target, links }))
+    for (const feeder of pendingFeeders({ inContextDrawMatchUps: matchUps, drawDefinition, target, links }))
       if (feeder.seat !== undefined && drawPositions.includes(feeder.seat)) reservedFor.push(reservation(feeder));
   }
   if (!reservedFor.length) return undefined;
