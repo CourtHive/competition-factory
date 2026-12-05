@@ -34,11 +34,12 @@ export function extractTime(dateString: unknown): string | undefined {
   return canonicalTime(dateString);
 }
 
-export function splitTime(value) {
+export function splitTime(value: unknown) {
   value = typeof value === 'string' ? value : '00:00';
   const o: any = {},
     time: any = {};
-  ({ 0: o.time, 1: o.ampm } = value.split(' ') ?? []);
+  // TODO(B10): Out-of-range hours and minutes or extra trailing words survive parsing.
+  ({ 0: o.time, 1: o.ampm } = (value as string).split(' ') ?? []);
   ({ 0: time.hours, 1: time.minutes } = o.time.split(':') ?? []);
   time.ampm = o.ampm;
 
