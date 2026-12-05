@@ -23,8 +23,9 @@ import {
 } from '@Mutate/matchUps/drawPositions/relabelledPathFeeds';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Score, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, Event, MatchUp, Score, Structure, Tournament } from '@Types/tournamentTypes';
 import { LOSER } from '@Constants/drawDefinitionConstants';
+import type { HydratedSide } from '@Types/hydrated';
 
 /**
  * Swap the winner and loser of an already-decided matchUp, carrying the change downstream.
@@ -75,8 +76,12 @@ export function swapWinnerLoser(params) {
   const { tournamentRecord, inContextMatchUp, structure, drawDefinition, matchUp, event } = params;
   const matchUpRoundNumber = inContextMatchUp.roundNumber;
 
-  const existingWinnerSide = inContextMatchUp.sides.find((side) => side.sideNumber === inContextMatchUp.winningSide);
-  const existingLoserSide = inContextMatchUp.sides.find((side) => side.sideNumber !== inContextMatchUp.winningSide);
+  const existingWinnerSide = inContextMatchUp.sides.find(
+    (side: HydratedSide) => side.sideNumber === inContextMatchUp.winningSide,
+  );
+  const existingLoserSide = inContextMatchUp.sides.find(
+    (side: HydratedSide) => side.sideNumber !== inContextMatchUp.winningSide,
+  );
 
   const { drawPosition: existingWinnerDrawPosition, participantId: existingWinnerParticipantId } = existingWinnerSide;
   const { drawPosition: existingLoserDrawPosition, participantId: existingLoserParticipantId } = existingLoserSide;
@@ -216,13 +221,13 @@ export function swapWinnerLoser(params) {
    */
   const originStructureIds = new Set<string>(
     (drawDefinition.links ?? [])
-      .filter((link) => link.linkType === LOSER && link.target.structureId === structure.structureId)
-      .map((link) => link.source.structureId)
-      .filter((structureId) => subsequentStructureIds.includes(structureId)),
+      .filter((link: DrawLink) => link.linkType === LOSER && link.target.structureId === structure.structureId)
+      .map((link: DrawLink) => link.source.structureId)
+      .filter((structureId: string) => subsequentStructureIds.includes(structureId)),
   );
 
   for (const originStructureId of originStructureIds) {
-    const origin = drawDefinition.structures.find(({ structureId }) => structureId === originStructureId);
+    const origin = drawDefinition.structures.find(({ structureId }: Structure) => structureId === originStructureId);
     const { positionAssignments: originAssignments } = getPositionAssignments({ structure: origin });
     const originPosition = (participantId?: string) =>
       participantId
@@ -231,8 +236,10 @@ export function swapWinnerLoser(params) {
     const positionA = originPosition(existingWinnerParticipantId);
     const positionB = originPosition(existingLoserParticipantId);
     const reEntryRounds = (drawDefinition.links ?? [])
-      .filter((link) => isRoundWinnerLink(link, drawDefinition) && link.target.structureId === originStructureId)
-      .map((link) => link.target.roundNumber ?? 0);
+      .filter(
+        (link: DrawLink) => isRoundWinnerLink(link, drawDefinition) && link.target.structureId === originStructureId,
+      )
+      .map((link: DrawLink) => link.target.roundNumber ?? 0);
     if (!positionA || !reEntryRounds.length) continue;
     const firstReEntryRound = Math.min(...reEntryRounds);
     const { matchUps: originMatchUps } = getAllStructureMatchUps({ structure: origin, drawDefinition });
@@ -252,7 +259,8 @@ export function swapWinnerLoser(params) {
   }
 
   const subsequentStructures = drawDefinition.structures.filter(
-    ({ structureId }) => subsequentStructureIds.includes(structureId) && !originStructureIds.has(structureId),
+    ({ structureId }: Structure) =>
+      subsequentStructureIds.includes(structureId) && !originStructureIds.has(structureId),
   );
 
   /**
@@ -267,7 +275,7 @@ export function swapWinnerLoser(params) {
    * The one thing that can contradict a relabel is link-defined and is reconciled after the result
    * is applied — see `reconcileFedLoserEligibility`.
    */
-  subsequentStructures.forEach((subsequentStructure) => {
+  subsequentStructures.forEach((subsequentStructure: Structure) => {
     const { positionAssignments } = getPositionAssignments({ structure: subsequentStructure });
     // Both lookups are guarded on the id being present. When a side holds no participant — which
     // is the normal state after a double exit — the id is undefined, and an unguarded
@@ -468,7 +476,8 @@ function followWinnerAcrossResort({
   });
   if (!followedSide || followedSide === matchUp.winningSide) return;
 
-  const otherSide = (sideNumber) => (sideNumber === 1 ? 2 : 1);
+  // TODO(B10): A stored side without a sideNumber becomes side 1 during a winner swap.
+  const otherSide = (sideNumber: number | undefined) => (sideNumber === 1 ? 2 : 1);
   // winningSide, sideExitProvenance and sideStatusCodes: the winner is on the other side, so each moves to it
   swapSideFacts(matchUp, true);
 
