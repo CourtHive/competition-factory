@@ -598,7 +598,8 @@ const { OUTCOMEKEYS, SIDE1KEYS, SIDE2KEYS, MODIFIERS, PROMPT, MOVEUP, MOVEDOWN, 
   factoryConstants.keyValueConstants;
 ```
 
-Used by the keyValue scoring helper to map keystrokes onto score mutations.
+Used by the keyValue scoring helper to map keystrokes onto score mutations. In `OUTCOMEKEYS`, `s` produces
+`SUSPENDED` and `i` produces `IN_PROGRESS`; see [keyValueScore](./governors/score-governor.md#keyvaluescore).
 
 **topicConstants** - Notification/subscription topic types
 
