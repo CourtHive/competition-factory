@@ -84,7 +84,7 @@ export function ensuredDualSides({
 }: {
   contextSides?: HydratedSide[];
   rawSides?: StoredDualSide[];
-  lineUps?: unknown;
+  lineUps?: DrawDefinition['lineUps'];
 }) {
   const referenceLineUps = makeDeepCopy(lineUps ?? {}, false, true);
   return contextSides?.map((contextSide) => {
