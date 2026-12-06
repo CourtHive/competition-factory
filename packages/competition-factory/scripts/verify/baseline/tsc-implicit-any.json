@@ -80,7 +80,7 @@
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
   "src/tests/testHarness/exitPropagation": 6,
-  "src/tools": 48,
+  "src/tools": 29,
   "src/validators": 7,
   "src/validators/sanctioning": 2
 }
