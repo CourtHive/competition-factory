@@ -32,6 +32,10 @@ engine.publishEventSeeding({
 
 **API Reference:** [publishEventSeeding](/docs/governors/publishing-governor#publisheventseeding)
 
+Public views read seeding only once it is published. `getParticipants({ usePublishState: true, withSeeding: true })`
+returns each participant's event and draw `seedValue` and `seedAssignments` only while the event's seeding is
+published, and only for the draws named in `drawIds` when it was published for specific draws.
+
 ## Unpublishing Seeding
 
 ```js

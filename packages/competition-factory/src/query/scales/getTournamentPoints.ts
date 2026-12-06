@@ -658,9 +658,9 @@ function calculateDrawPoints({
   const drawType = drawInfo?.drawType;
 
   const { category, eventType, gender, wheelchairClass } = eventInfo ?? {};
-  // TODO(B10): Neither summary carries dates, so awards fall back to tournament dates even for a shorter event.
-  const startDate = draw.startDate || eventInfo.startDate || tournamentRecord.startDate;
-  const endDate = draw.endDate || eventInfo.endDate || tournamentRecord.endDate;
+  // an award is dated by its draw, then its event, then the tournament
+  const startDate = draw.startDate || drawInfo?.startDate || eventInfo.startDate || tournamentRecord.startDate;
+  const endDate = draw.endDate || drawInfo?.endDate || eventInfo.endDate || tournamentRecord.endDate;
 
   if (eventType === TEAM_EVENT && participantType !== TEAM_PARTICIPANT) {
     return;

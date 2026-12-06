@@ -8,6 +8,7 @@
 
 ### Behaviour changes
 
+- Expect `getParticipants({ usePublishState: true, withSeeding: true })` to return draw `seedValue` and `seedAssignments` once `publishEventSeeding` has published them, for the draws it names; public views therefore show published seeds. 7.x read the published seeding from the wrong place in the publish state and never returned draw seeding with `usePublishState`. Unpublish the seeding to keep it out of public views. [#6942](https://github.com/CourtHive/competition-factory/pull/6942)
 - Give a court or venue at most one `dateAvailability` window per date and one undated window, and express a gap in a day as a booking: `addCourt`, `addCourts`, `modifyCourt`, `modifyCourtAvailability`, `addVenue` and `modifyVenue` refuse a second window with `INVALID_VALUES` and a `context` naming the date (`modifyCourtAvailability` merges overlapping windows first). [#6892](https://github.com/CourtHive/competition-factory/pull/6892)
 - Pass the reference instant to `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and `timeToDate(time, date)` in `tools.dateTime`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
 - Supply the date or `asOf` to `tools.plainDate.weekdays`, `tools.plainDate.isDateInPast`, `tools.generateTimeCode` and `tools.timeZone.getTimeZoneOffsetMinutes`. [#6790](https://github.com/CourtHive/competition-factory/pull/6790)
