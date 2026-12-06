@@ -1,11 +1,13 @@
-import { getCourtDateAvailability } from '@Helpers/scheduling/getCourtDateAvailability';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice } from '@Global/state/globalState';
+import { isValidDateString } from '@Tools/plainDate';
 import { findCourt } from '@Query/venues/findCourt';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { sameDay } from '@Tools/dateTime';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
-import { INVALID_VALUES, COURT_NOT_FOUND, EXISTING_MATCHUPS } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, INVALID_DATE, COURT_NOT_FOUND, EXISTING_MATCHUPS } from '@Constants/errorConditionConstants';
 import { Booking, Tournament } from '@Types/tournamentTypes';
 import { MODIFY_VENUE } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -64,6 +66,9 @@ export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType
       info: 'scheduledDate is required',
     });
   }
+  if (!isValidDateString(scheduledDate)) {
+    return decorateResult({ result: { error: INVALID_DATE }, context: { scheduledDate } });
+  }
   if (!bookingType) {
     return decorateResult({
       result: { error: INVALID_VALUES },
@@ -97,22 +102,16 @@ export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType
   const { court, venue } = findCourt({ tournamentRecord, courtId });
   if (!court) return { error: COURT_NOT_FOUND };
 
-  // Get or create dateAvailability for the specified date
-  // TODO(B10): A dated booking written into the default window occupies the same row on other dates.
-  const courtDate = getCourtDateAvailability({ court, date: scheduledDate });
-
-  if (!courtDate) {
-    // Create new dateAvailability entry for this date
-    court.dateAvailability ??= [];
-    const newAvailability = {
-      date: scheduledDate,
-      bookings: [],
-    };
-    court.dateAvailability.push(newAvailability);
-  }
-
-  // TODO(B10): A nonempty invalid date stores an empty window and then throws when reading its bookings.
-  const targetCourtDate = getCourtDateAvailability({ court, date: scheduledDate })!;
+  // a grid booking belongs to its date's own window: written into the undated default window it would block the same
+  // row on every date. A date without a window of its own gets one, copied from the default window (its times and
+  // bookings), because a dated window replaces the default for that day. It is attached only once the booking fits.
+  const datedWindow = court.dateAvailability?.find((availability) => sameDay(availability.date, scheduledDate));
+  const defaultWindow = court.dateAvailability?.find((availability) => !availability.date);
+  const targetCourtDate = datedWindow ?? {
+    ...(defaultWindow ? makeDeepCopy(defaultWindow, false, true) : {}),
+    date: scheduledDate,
+    bookings: defaultWindow?.bookings ? makeDeepCopy(defaultWindow.bookings, false, true) : [],
+  };
 
   // Check for conflicts with existing grid bookings
   if (targetCourtDate.bookings) {
@@ -145,6 +144,10 @@ export function addCourtGridBooking(params: AddCourtGridBookingArgs): ResultType
 
   targetCourtDate.bookings ??= [];
   targetCourtDate.bookings.push(booking);
+  if (!datedWindow) {
+    court.dateAvailability ??= [];
+    court.dateAvailability.push(targetCourtDate);
+  }
 
   if (!disableNotice && venue) {
     addNotice({
