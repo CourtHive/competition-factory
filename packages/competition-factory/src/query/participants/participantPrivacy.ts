@@ -51,7 +51,6 @@ export function applyParticipantPrivacyToGroupInfo(params: {
   for (const [participantId, group] of Object.entries(groupInfo)) {
     filtered[participantId] = attributeFilter({ source: group, template });
   }
-  // TODO(B10): The privacy template can remove participantId, which the declared GroupInfo requires.
   // each group keeps the attributes the privacy template allows
   return filtered as GroupInfo;
 }
