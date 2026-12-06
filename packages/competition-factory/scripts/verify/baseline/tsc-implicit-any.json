@@ -56,7 +56,7 @@
   "src/query/tournaments": 6,
   "src/query/venues": 2,
   "src/scoring/analysis": 1,
-  "src/scoring/entry/keyValueScore": 34,
+  "src/scoring/entry/keyValueScore": 28,
   "src/scoring/v1": 1,
   "src/scoring/views": 4,
   "src/server": 1,

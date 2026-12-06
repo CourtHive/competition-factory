@@ -59,7 +59,8 @@ function parseScore(value?: string) {
 type RemoveFromScoreArgs = {
   scoreString?: string;
   lowSide?: number;
-  analysis: any;
+  analysis: Pick<ScoreEntryState['analysis'], 'setFormat'> &
+    Partial<Pick<ScoreEntryState['analysis'], 'isTimedSet' | 'isIncompleteSetScore' | 'isTiebreakEntry'>>;
   sets: KeyedSet[];
 };
 function processMatchTiebreakRemoval({
@@ -89,6 +90,7 @@ function processMatchTiebreakRemoval({
   } else if (side2TiebreakScore !== undefined) {
     // side 1 holds the derived high score: it is derived again from what remains of the low score
     const highScore = side2TiebreakScore + tiebreakMargin(tiebreakTo, NoAD);
+    // TODO(B10): Backspace on a match tiebreak stored under a regular set format can write NaN as a score.
     matchTiebreakScores[0] = Math.max(highScore, tiebreakTo);
     newScore = opening + matchTiebreakScores.join(MATCH_TIEBREAK_JOINER);
   } else if (side1TiebreakScore === undefined) {
@@ -104,7 +106,9 @@ function processMatchTiebreakRemoval({
   return { newScore, isIncompleteScore };
 }
 
-function buildSetsForIncompleteScore({ lastSet, sets, analysis }) {
+type ScoreRemovalState = Pick<RemoveFromScoreArgs, 'sets' | 'analysis'> & { lastSet: KeyedSet };
+
+function buildSetsForIncompleteScore({ lastSet, sets, analysis }: ScoreRemovalState) {
   const side1Score = lastSet.side1Score?.toString();
   if (side1Score) {
     lastSet.side1Score = parseScore(side1Score.slice(0, -1));
@@ -120,7 +124,7 @@ function buildSetsForIncompleteScore({ lastSet, sets, analysis }) {
   return newSets;
 }
 
-function buildSetsForRemainingNumbers({ lastSet, sets, analysis }) {
+function buildSetsForRemainingNumbers({ lastSet, sets, analysis }: ScoreRemovalState) {
   const side2Score = lastSet.side2Score?.toString();
   const side1Score = lastSet.side1Score?.toString();
   if (!analysis.isTiebreakEntry) {
@@ -152,7 +156,7 @@ function buildSetsForRemainingNumbers({ lastSet, sets, analysis }) {
 export function removeFromScore({ analysis, scoreString, sets }: RemoveFromScoreArgs): {
   outcomeRemoved?: boolean;
   scoreString?: string;
-  sets: any[];
+  sets: KeyedSet[];
 } {
   let newScore, newSets;
   if (!scoreString) return { scoreString, sets };
