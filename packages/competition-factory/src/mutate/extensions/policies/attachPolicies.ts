@@ -151,8 +151,11 @@ type PolicyPlan = ResultType & { appliedPolicies: PolicyDefinitions; applied: st
  * What attaching the policies would leave on the element, or the refusal, written nowhere: every check runs before the
  * first write (`writePolicies`), so a refusal leaves the element as it was.
  */
-function planPolicies(params: any, element: any): PolicyPlan {
-  const appliedPolicies = ownAppliedPolicies(element);
+function planPolicies(
+  params: { policyDefinitions: Record<string, unknown>; allowReplacement?: boolean },
+  element: Parameters<typeof ownAppliedPolicies>[0],
+): PolicyPlan {
+  const appliedPolicies: Record<string, unknown> = ownAppliedPolicies(element);
   const applied: string[] = [];
 
   const policyTypes = Object.keys(params.policyDefinitions);
@@ -171,6 +174,7 @@ function planPolicies(params: any, element: any): PolicyPlan {
       // a pinned policy keeps its provenance: `policyName` and `policyVersion` are stored with the value, as given
       if (policy.policyVersion !== undefined && !isString(policy.policyVersion))
         return { error: INVALID_VALUES, appliedPolicies, applied };
+      // TODO(B10): Later edits to the supplied policy change the stored tournament policy.
       appliedPolicies[policyType] = params.policyDefinitions[policyType];
       applied.push(policyType);
     }

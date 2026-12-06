@@ -53,6 +53,7 @@ export function removePolicy(params: RemovePolicyArgs) {
   } else if (params.tournamentRecords) {
     const tournamentIds = Object.keys(params.tournamentRecords);
     if (!tournamentIds.length) return { error: MISSING_TOURNAMENT_RECORD };
+    // TODO(B10): If a later tournament lacks the policy, removal returns an error after changing earlier tournaments.
     for (const tournamentId of tournamentIds) {
       const tournamentRecord = params.tournamentRecords[tournamentId];
       const result = policyDeletion(tournamentRecord, params.policyType);
@@ -95,7 +96,7 @@ function announcePolicyRemoval(params: RemovePolicyArgs, element: DrawDefinition
 function policyDeletion(element: DrawDefinition | Event | Tournament, policyType: string) {
   const own =
     element.appliedPolicies ?? element.extensions?.find((extension) => extension?.name === APPLIED_POLICIES)?.value;
-  const appliedPolicies = own ? makeDeepCopy(own, false, true) : {};
+  const appliedPolicies = own ? makeDeepCopy(own as Record<string, unknown>, false, true) : {};
   if (appliedPolicies[policyType]) {
     delete appliedPolicies[policyType];
     const value = Object.keys(appliedPolicies).length ? appliedPolicies : undefined;

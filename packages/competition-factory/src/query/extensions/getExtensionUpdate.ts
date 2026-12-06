@@ -39,11 +39,16 @@ export function getExtensionUpdate({
 
     // In NATIVE writeMode the promoted value lives first-class with no extension mirror;
     // synthesize the extension shape so the replay method is emitted in every writeMode.
-    const firstClassValue = firstClass && tournamentRecord?.[firstClass.groupAttribute]?.[firstClass.leafAttribute];
+    const firstClassValue =
+      firstClass &&
+      (tournamentRecord as typeof tournamentRecord & Record<string, Record<string, unknown> | undefined>)?.[
+        firstClass.groupAttribute
+      ]?.[firstClass.leafAttribute];
+    // TODO(B10): A stale extension takes precedence over the current native daily limits during replay.
     const tournamentExtension =
       extension ?? (firstClassValue !== undefined ? { name: extensionName, value: firstClassValue } : undefined);
 
-    // only necessary to push this method once to cover both tournaments
+    // TODO(B10): When tournaments have different daily limits, replay sends only the first tournament’s value.
     if (tournamentExtension && !tournamentExtensionAdded) {
       methods.push({
         params: { extension: tournamentExtension, discover: true },

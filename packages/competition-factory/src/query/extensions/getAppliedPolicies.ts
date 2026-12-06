@@ -28,7 +28,7 @@ export function getAppliedPolicies({
   error?: ErrorType;
 } {
   if (!Array.isArray(policyTypes)) return { error: MISSING_POLICY_TYPE };
-  const appliedPolicies = {};
+  const appliedPolicies: Record<string, unknown> = {};
 
   if (tournamentRecord) extractAppliedPolicies(tournamentRecord);
   if (event) extractAppliedPolicies(event);
@@ -37,7 +37,7 @@ export function getAppliedPolicies({
 
   return { appliedPolicies, ...SUCCESS };
 
-  function extractAppliedPolicies(params) {
+  function extractAppliedPolicies(params: Pick<Tournament, 'extensions' | 'appliedPolicies'>) {
     const extensions = params?.extensions;
     // `.find()` takes the FIRST extension of this name, which is correct because `addExtension`
     // maintains at most one per name per element — it replaces in place and pushes only when
@@ -50,8 +50,9 @@ export function getAppliedPolicies({
     // enforcement, so a record built outside the API can carry duplicates whose later entries
     // vanish without error. `analyzeTournament` reports those as `extensionAnomalies`.
     // the first-class attribute (CODES), else the legacy extension: records in any write mode read the same
-    const extensionPolicies =
-      params?.appliedPolicies ?? extensions?.find((extension) => extension.name === APPLIED_POLICIES)?.value;
+    const extensionPolicies = (params?.appliedPolicies ??
+      extensions?.find((extension) => extension.name === APPLIED_POLICIES)?.value) as
+      Record<string, unknown> | undefined;
     if (extensionPolicies) {
       for (const key of Object.keys(extensionPolicies))
         if (onlySpecifiedPolicyTypes ? policyTypes.includes(key) : !policyTypes.length || policyTypes.includes(key)) {
@@ -88,10 +89,10 @@ export function getPolicyDefinitions({
     event,
   });
 
-  const policyDefinitions: PolicyDefinitions = {};
+  const policyDefinitions: Record<string, unknown> = {};
 
   for (const policyType of policyTypes) {
-    const policy = appliedPolicies?.[policyType];
+    const policy = (appliedPolicies as Record<string, unknown> | undefined)?.[policyType];
     if (policy) policyDefinitions[policyType] = policy;
   }
 
