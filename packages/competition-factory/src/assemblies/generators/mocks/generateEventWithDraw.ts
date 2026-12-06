@@ -118,7 +118,7 @@ function teamParticipantsShape({
   Object.keys(genders).forEach((key) => {
     const coerced = coercedGender(key);
     if (coerced && isGendered(key) && genders[coerced]) {
-      gendersCount[coerced] = drawSize * genders[coerced];
+      gendersCount[coerced] = (drawSize || 0) * genders[coerced];
     }
   });
   return {
@@ -170,7 +170,6 @@ function generateEventParticipants({
     individualParticipantCount = drawParticipantsCount - pairCount + pairCount * 2;
   }
 
-  // TODO(B10): A team draw using ignoreDefaults can pass an absent drawSize into the gender count.
   if (eventType === TEAM) {
     ({ teamSize, genders, individualParticipantCount } = teamParticipantsShape({
       qualifyingParticipantsCount,
@@ -332,12 +331,14 @@ function buildTeamParticipants({
       useOtherName: false,
     };
   });
-  // TODO(B10): Standalone team generation can pass an absent tournamentRecord to the participant writer.
-  const result = addParticipantsRecorded({
-    participants: teamParticipants as Participant[],
-    tournamentRecord,
-  });
-  if (!result.success) return result;
+  // a standalone call (no tournamentRecord) returns its teams without writing them, as a hybrid draw's pairs are
+  if (tournamentRecord) {
+    const result = addParticipantsRecorded({
+      participants: teamParticipants as Participant[],
+      tournamentRecord,
+    });
+    if (!result.success) return result;
+  }
   return { teamParticipants };
 }
 
@@ -654,8 +655,7 @@ function addMockEntries({
       tournamentRecord,
       event,
     });
-    // TODO(B10): This branch returns the bare error where the caller checks the result for an error field.
-    if (result.error) return result.error;
+    if (result.error) return result;
   }
 
   return undefined;
@@ -1095,16 +1095,16 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
 }
 
 function calcQualifyingParticipantsCount({ qualifyingProfiles, participantType }) {
-  // TODO(B10): A qualifying profile without drawSize can make the sum NaN and reset the total to zero.
+  // a structure profile without a drawSize counts its participantsCount, or nothing
   const rawCount =
     qualifyingProfiles
       ?.flatMap((profile: MockQualifyingProfile) => profile.structureProfiles ?? [])
       .reduce((count: number, profile) => {
         const qpc =
-          !profile.participantsCount || profile.participantsCount > profile.drawSize
+          !profile.participantsCount || profile.participantsCount > (profile.drawSize ?? Infinity)
             ? profile.drawSize
-            : profile.participantsCount || 0;
-        return count + qpc;
+            : profile.participantsCount;
+        return count + (qpc ?? 0);
       }, 0) || 0;
   return rawCount * (participantType === PAIR ? 2 : 1);
 }

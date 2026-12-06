@@ -32,6 +32,7 @@ export function validDateAvailability({
   if (!Array.isArray(dateAvailability)) return { error: INVALID_DATE_AVAILABILITY };
 
   for (const availability of dateAvailability) {
+    // TODO(B10): A null availability passes this check and throws during destructuring.
     if (typeof availability !== 'object') {
       return { error: INVALID_DATE_AVAILABILITY };
     }
@@ -98,7 +99,8 @@ function canonicalAvailability(availability: Availability): Availability {
 const DATE_NOTE = 'Dates must be formated => YYYY-MM-DD';
 const TIME_NOTE = 'Times must be 24 hour => 00:00';
 
-function validateDate(date) {
+function validateDate(date: unknown) {
+  // TODO(B10): A date of zero or false survives validation in the canonical availability.
   if (date && !canonicalDate(date)) {
     return {
       error: INVALID_DATE,
@@ -109,7 +111,7 @@ function validateDate(date) {
   return undefined;
 }
 
-function validateTimePair(startTime, endTime) {
+function validateTimePair(startTime: unknown, endTime: unknown) {
   if (!canonicalTime(startTime)) {
     return {
       error: INVALID_TIME,
@@ -141,12 +143,13 @@ function validateTimePair(startTime, endTime) {
   return undefined;
 }
 
-function validateBookings(bookings) {
+function validateBookings(bookings: unknown) {
   if (!Array.isArray(bookings)) {
     return { error: INVALID_BOOKINGS };
   }
 
   for (const booking of bookings) {
+    // TODO(B10): A null booking passes this check and throws during destructuring.
     if (typeof booking !== 'object') {
       return { error: INVALID_BOOKINGS };
     }

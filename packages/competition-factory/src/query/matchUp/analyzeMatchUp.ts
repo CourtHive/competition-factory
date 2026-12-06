@@ -79,15 +79,17 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const sets = matchUp.score?.sets;
   const setsCount = sets?.length;
   const setIndex = setNumber && setNumber - 1;
-  const isExistingSet = !!sets?.find((set, index) => set.setNumber === setNumber && index === setIndex);
-  const completedSets = sets?.filter((set) => set?.winningSide) ?? [];
+  const isExistingSet = !!sets?.find(
+    (set: SetType, index: number) => set.setNumber === setNumber && index === setIndex,
+  );
+  const completedSets = sets?.filter((set: SetType) => set?.winningSide) ?? [];
   const completedSetsCount = completedSets?.length || 0;
   const setsFollowingCurrent = (setNumber && sets?.slice(setNumber)) ?? [];
   const isLastSetWithValues = !!(
     setsCount &&
     setNumber &&
     // EVERY: is this a candidate for .every?
-    setsFollowingCurrent?.reduce((noValues, set) => {
+    setsFollowingCurrent?.reduce((noValues: boolean, set: SetType) => {
       return (
         (!set ||
           (!set.side1Score &&
@@ -101,7 +103,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
     }, true)
   );
 
-  const setObject = setNumber <= setsCount && sets.find((set) => set.setNumber === setNumber);
+  const setObject = setNumber <= setsCount && sets.find((set: SetType) => set.setNumber === setNumber);
   const specifiedSetAnalysis = setObject && analyzeSet({ setObject, matchUpScoringFormat });
 
   const {
@@ -118,6 +120,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const isValidSideNumber = [1, 2].includes(sideNumber);
   const sideIndex = isValidSideNumber ? sideNumber - 1 : 0;
 
+  // TODO(B10): A recorded zero game score and recorded point scores are reported as missing.
   const existingValue =
     setObject &&
     isValidSideNumber &&
@@ -126,13 +129,13 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const hasExistingValue = !!existingValue;
 
   const completedSetsHaveValidOutcomes = completedSets
-    ?.map((setObject) => analyzeSet({ setObject, matchUpScoringFormat }).isValidSetOutcome)
-    .reduce((valid, validOutcome) => valid && validOutcome, true);
+    ?.map((setObject: SetType) => analyzeSet({ setObject, matchUpScoringFormat }).isValidSetOutcome)
+    .reduce((valid: boolean | undefined, validOutcome: boolean | undefined) => valid && validOutcome, true);
 
   const setsWinCounts = completedSets.reduce(
-    (counts, set) => {
+    (counts: number[], set: SetType) => {
       const { winningSide } = set;
-      const winningSideIndex = winningSide - 1;
+      const winningSideIndex = winningSide! - 1;
       counts[winningSideIndex]++;
       return counts;
     },
@@ -196,7 +199,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const isDecider = (set: SetType, index: number) => (set?.setNumber ?? index + 1) === deciderSetNumber;
   const aggregateScores = aggregate
     ? aggregateSideScores(
-        sets?.filter((set, index) => !isDecider(set, index)),
+        sets?.filter((set: SetType, index: number) => !isDecider(set, index)),
         matchUpScoringFormat,
       )
     : undefined;

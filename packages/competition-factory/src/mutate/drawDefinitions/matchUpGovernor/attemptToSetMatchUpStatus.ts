@@ -177,7 +177,9 @@ export function attemptToSetMatchUpStatus(params) {
   );
 }
 
-function removeWinningSideAndSetDoubleExit(params) {
+type DoubleExitScoreParams = Parameters<typeof doubleExitAdvancement>[0] & Parameters<typeof modifyMatchUpScore>[0];
+
+function removeWinningSideAndSetDoubleExit(params: DoubleExitScoreParams) {
   const result = removeDirectedParticipants(params);
   if (result.error) return result;
   // the removal withdrew what the decided result directed; the advancement writes into the draw it left
@@ -185,7 +187,7 @@ function removeWinningSideAndSetDoubleExit(params) {
   return doubleExitAdvancement(params);
 }
 
-function modifyScoreAndAdvanceDoubleExit(params) {
+function modifyScoreAndAdvanceDoubleExit(params: DoubleExitScoreParams) {
   const result = scoreModification({ ...params, removeScore: true });
   if (result.error) return result;
   return doubleExitAdvancement(params);

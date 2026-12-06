@@ -15,7 +15,15 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
-import { DrawDefinition, PayloadProfileEnum, PayloadProfileUnion, Event, Tournament } from '@Types/tournamentTypes';
+import {
+  DrawDefinition,
+  PayloadProfileEnum,
+  PayloadProfileUnion,
+  Event,
+  type MatchUp,
+  type Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import type {
   DrawData,
   DrawStub,
@@ -115,12 +123,16 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
     tournamentRecord,
   });
 
-  const structureFilter = ({ structureId, stage, drawId }) => {
+  const structureFilter = ({
+    structureId,
+    stage,
+    drawId,
+  }: Pick<Structure, 'structureId' | 'stage'> & { drawId: string }) => {
     if (!usePublishState) return true;
     return isStructureVisible({ drawDetail: publishStatus?.drawDetails?.[drawId], structureId, stage });
   };
 
-  const drawFilter = ({ drawId }) => {
+  const drawFilter = ({ drawId }: Pick<DrawDefinition, 'drawId'>) => {
     if (usePublishState) {
       return getDrawIsPublished({ publishStatus, drawId });
     }
@@ -142,14 +154,16 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
    * `participantPlacements`, `drawActive` and `structures` are deliberately absent — they are
    * drill-in concerns and cannot be derived without the work this profile exists to skip.
    */
-  const buildDrawStub = (drawDefinition): DrawStub => {
+  const buildDrawStub = (drawDefinition: DrawDefinition): DrawStub => {
     const { matchUpFormat, updatedAt, drawType, drawName, drawId } = drawDefinition;
-    const leafMatchUps = (function collect(structures) {
+    const leafMatchUps = (function collect(
+      structures?: { matchUps?: MatchUp[]; structures?: Structure[] }[],
+    ): MatchUp[] {
       return (structures ?? []).flatMap((structure) =>
         structure?.structures?.length ? collect(structure.structures) : (structure?.matchUps ?? []),
       );
     })(drawDefinition.structures);
-    const completedStatuses = [...completedMatchUpStatuses, BYE];
+    const completedStatuses: MatchUp['matchUpStatus'][] = [...completedMatchUpStatuses, BYE];
 
     return {
       matchUpFormat,
@@ -158,6 +172,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
       drawType,
       drawId,
       display: findExtension({ element: drawDefinition, name: DISPLAY }).extension?.value,
+      // TODO(B10): With an empty structure, FULL reports a generated and completed draw while STUBS reports neither.
       drawGenerated: leafMatchUps.length > 0,
       drawCompleted:
         leafMatchUps.length > 0 && leafMatchUps.every((matchUp) => completedStatuses.includes(matchUp?.matchUpStatus)),
@@ -205,7 +220,8 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
       .map(({ structures, ...drawData }) => {
         const filteredStructures = structures
           // Round limits are applied inside getDrawData, so every tier withholds the same rounds.
-          ?.filter(({ stage, structureId }) => structureFilter({ structureId, stage, drawId: drawData.drawId }));
+          // getDrawData returns structures only alongside drawInfo, which supplies this drawId.
+          ?.filter(({ stage, structureId }) => structureFilter({ structureId, stage, drawId: drawData.drawId! }));
         return {
           ...drawData,
           structures: filteredStructures,

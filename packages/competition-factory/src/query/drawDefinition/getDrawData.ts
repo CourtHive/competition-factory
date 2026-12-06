@@ -5,7 +5,16 @@ import type {
   PolicyDefinitions,
   StructureSortConfig,
 } from '@Types/factoryTypes';
-import { DrawDefinition, Event, Participant, PayloadProfileEnum, Tournament } from '@Types/tournamentTypes';
+import {
+  DrawDefinition,
+  Event,
+  type MatchUp,
+  Participant,
+  PayloadProfileEnum,
+  type SeedAssignment,
+  type Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import { isTalliedStructure, refreshParticipantResults } from './refreshParticipantResults';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { getReferencedParticipants } from '@Query/participants/getReferencedParticipants';
@@ -158,8 +167,8 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
 
   drawInfo.display = findExtension({ element: drawDefinition, name: DISPLAY }).extension?.value;
 
-  const qualificationStageSeedAssignments = {};
-  let mainStageSeedAssignments;
+  const qualificationStageSeedAssignments: Record<number, SeedAssignment[] | undefined> = {};
+  let mainStageSeedAssignments: SeedAssignment[] | undefined;
 
   const { allStructuresLinked, sourceStructureIds, hasDrawFeedProfile, structureGroups } = getStructureGroups({
     drawDefinition,
@@ -188,13 +197,13 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
    */
   const buildStructureStub = (structureId: string): StructureStub => {
     const { structure } = findStructure({ drawDefinition, structureId });
-    const leafMatchUps = (function collect(structs) {
+    const leafMatchUps = (function collect(structs?: Structure[]): MatchUp[] {
       return (structs ?? []).flatMap((st) => {
         const contained = structuresOf(st);
         return contained?.length ? collect(contained) : (matchUpsOf(st) ?? []);
       });
     })(structure ? [structure] : []);
-    const completedStatuses = [...completedMatchUpStatuses, BYE];
+    const completedStatuses: MatchUp['matchUpStatus'][] = [...completedMatchUpStatuses, BYE];
     const displaySettings = findExtension({ element: structure, name: DISPLAY }).extension?.value;
 
     return {
@@ -205,6 +214,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
       matchUpFormat: structure?.matchUpFormat,
       stage: structure?.stage,
       display: displaySettings?.[PUBLIC_DISPLAY] ?? displaySettings,
+      // TODO(B10): A scoreless IN_PROGRESS match activates only the full structure, and a BYE only the stub.
       structureActive: leafMatchUps.some(
         (matchUp) => !!matchUp?.winningSide || !!matchUp?.score?.scoreStringSide1 || matchUp?.matchUpStatus === BYE,
       ),
@@ -217,7 +227,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
   const groupedStructures = structureGroups.map((structureIds): StructureData[] => {
     if (structuresProfile === PayloadProfileEnum.STUBS) return structureIds.map(buildStructureStub);
 
-    const completedStructures = {};
+    const completedStructures: Record<string, boolean> = {};
     const structures = structureIds
       .map((structureId) => {
         const { structure } = findStructure({ drawDefinition, structureId });
@@ -240,7 +250,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
       .map((structure) => {
         if (!structure) return undefined;
         const structureId = structure?.structureId;
-        let seedAssignments = [];
+        let seedAssignments: SeedAssignment[] | undefined = [];
         // per structure: one that is not tallied here (a round robin under refreshResults) reports nothing,
         // rather than the report of the structure tallied before it
         let report;
@@ -398,6 +408,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
       return applyRoundLimit({ structure, structureDetail, drawType });
     });
 
+  // TODO(B10): A generated draw with a played match reports neither drawGenerated nor drawActive under STUBS.
   drawInfo.drawActive = drawActive;
   drawInfo.participantPlacements = participantPlacements;
   drawInfo.drawGenerated = structures?.reduce((generated, structure) => {

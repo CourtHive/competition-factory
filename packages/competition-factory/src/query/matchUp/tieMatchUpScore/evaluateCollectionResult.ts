@@ -4,7 +4,20 @@ import { isConvertableInteger } from '@Tools/math';
 
 // constants and types
 import { COMPLETED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import type { CollectionDefinition, MatchUp } from '@Types/tournamentTypes';
+import type { CollectionDefinition, MatchUp, WinCriteria } from '@Types/tournamentTypes';
+import type { GroupTieValues } from '@Helpers/tieFormats/getGroupValueGroups';
+
+type ScoredCollection = Omit<CollectionDefinition, 'winCriteria'> & { winCriteria?: Partial<WinCriteria> };
+type CollectionLine = Pick<
+  MatchUp,
+  'collectionId' | 'collectionPosition' | 'matchUpFormat' | 'matchUpStatus' | 'winningSide' | 'score'
+>;
+type CollectionWinArgs = Pick<ScoredCollection, 'matchUpValue' | 'winCriteria' | 'scoreValue' | 'setValue'> & {
+  allCollectionMatchUpsCompleted: boolean;
+  collectionDefinition: ScoredCollection;
+  sideMatchUpValues: number[];
+  sideWins: number[];
+};
 
 export function evaluateCollectionResult({
   collectionDefinition,
@@ -12,6 +25,12 @@ export function evaluateCollectionResult({
   groupValueGroups,
   sideTieValues,
   tieMatchUps,
+}: {
+  collectionDefinition: ScoredCollection;
+  groupValueNumbers: number[];
+  groupValueGroups: Record<number, GroupTieValues>;
+  sideTieValues: number[];
+  tieMatchUps: CollectionLine[];
 }) {
   const collectionMatchUps = tieMatchUps.filter(
     (matchUp) => matchUp.collectionId === collectionDefinition.collectionId,
@@ -21,7 +40,7 @@ export function evaluateCollectionResult({
   let sideCollectionValues: number[] = [0, 0];
 
   const allCollectionMatchUpsCompleted = collectionMatchUps.every((matchUp) =>
-    completedMatchUpStatuses.includes(matchUp.matchUpStatus),
+    (completedMatchUpStatuses as ReadonlyArray<MatchUp['matchUpStatus']>).includes(matchUp.matchUpStatus),
   );
 
   const {
@@ -86,17 +105,18 @@ function accumulateMatchUpValues({
   matchUpValue,
   scoreValue,
   setValue,
-}) {
+}: AccumulateScoreValuesArgs &
+  Pick<ScoredCollection, 'collectionValueProfiles' | 'matchUpValue' | 'scoreValue' | 'setValue'>) {
   if (isConvertableInteger(matchUpValue)) {
     collectionMatchUps.forEach((matchUp) => {
       if (matchUp.winningSide) {
-        sideMatchUpValues[matchUp.winningSide - 1] += matchUpValue;
+        sideMatchUpValues[matchUp.winningSide - 1] += matchUpValue!;
       }
     });
   } else if (isConvertableInteger(setValue)) {
     collectionMatchUps.forEach((matchUp) => {
       matchUp.score?.sets?.forEach((set) => {
-        if (set.winningSide) sideMatchUpValues[set.winningSide - 1] += setValue;
+        if (set.winningSide) sideMatchUpValues[set.winningSide - 1] += setValue!;
       });
     });
   } else if (isConvertableInteger(scoreValue)) {
@@ -107,8 +127,8 @@ function accumulateMatchUpValues({
 }
 
 type AccumulateScoreValuesArgs = {
-  collectionDefinition: CollectionDefinition;
-  collectionMatchUps: MatchUp[];
+  collectionDefinition: ScoredCollection;
+  collectionMatchUps: CollectionLine[];
   sideMatchUpValues: number[];
 };
 
@@ -142,7 +162,11 @@ function deciderSetNumberOf(matchUpFormat?: string): number | undefined {
   return parsed?.finalSetFormat ? aggregateDeciderSetNumber(parsed) : undefined;
 }
 
-function accumulateProfileValues({ collectionMatchUps, collectionDefinition, sideMatchUpValues }) {
+function accumulateProfileValues({
+  collectionMatchUps,
+  collectionDefinition,
+  sideMatchUpValues,
+}: AccumulateScoreValuesArgs) {
   collectionMatchUps.forEach((matchUp) => {
     if (matchUp.winningSide) {
       const collectionPosition = matchUp.collectionPosition;
@@ -152,7 +176,7 @@ function accumulateProfileValues({ collectionMatchUps, collectionDefinition, sid
       });
 
       if (isConvertableInteger(positionValue)) {
-        sideMatchUpValues[matchUp.winningSide - 1] += positionValue;
+        sideMatchUpValues[matchUp.winningSide - 1] += positionValue!;
       }
     }
   });
@@ -172,7 +196,12 @@ function applyCollectionValue({
   scoreValue,
   setValue,
   sideWins,
-}) {
+}: CollectionWinArgs &
+  Pick<ScoredCollection, 'collectionValue' | 'collectionGroupNumber'> & {
+    sideCollectionValues: number[];
+    belongsToValueGroup?: boolean | 0;
+    groupValueGroups: Record<number, GroupTieValues>;
+  }) {
   if (isConvertableInteger(collectionValue)) {
     const collectionWinningSide = determineCollectionWinningSide({
       allCollectionMatchUpsCompleted,
@@ -187,14 +216,14 @@ function applyCollectionValue({
 
     if (collectionWinningSide) {
       if (belongsToValueGroup) {
-        groupValueGroups[collectionGroupNumber].values[collectionWinningSide - 1] += collectionValue;
+        groupValueGroups[collectionGroupNumber!].values[collectionWinningSide - 1] += collectionValue!;
       } else {
-        sideCollectionValues[collectionWinningSide - 1] += collectionValue;
+        sideCollectionValues[collectionWinningSide - 1] += collectionValue!;
       }
     }
   } else if (belongsToValueGroup) {
-    groupValueGroups[collectionGroupNumber].values[0] += sideMatchUpValues[0] || 0;
-    groupValueGroups[collectionGroupNumber].values[1] += sideMatchUpValues[1] || 0;
+    groupValueGroups[collectionGroupNumber!].values[0] += sideMatchUpValues[0] || 0;
+    groupValueGroups[collectionGroupNumber!].values[1] += sideMatchUpValues[1] || 0;
   } else {
     sideCollectionValues = sideMatchUpValues;
   }
@@ -211,7 +240,7 @@ function determineCollectionWinningSide({
   scoreValue,
   setValue,
   sideWins,
-}) {
+}: CollectionWinArgs) {
   if (winCriteria?.aggregateValue) {
     if (allCollectionMatchUpsCompleted) {
       if (
@@ -228,17 +257,24 @@ function determineCollectionWinningSide({
 
   if (winCriteria?.valueGoal) {
     return sideMatchUpValues.reduce((winningSide, side, i) => {
-      return side >= winCriteria.valueGoal ? i + 1 : winningSide;
+      return side >= winCriteria.valueGoal! ? i + 1 : winningSide;
     }, 0);
   }
 
-  const winGoal = Math.floor(collectionDefinition.matchUpCount / 2) + 1;
+  // validateTieFormat requires a numeric matchUpCount on every collection before scoring.
+  const winGoal = Math.floor(collectionDefinition.matchUpCount! / 2) + 1;
   return sideWins.reduce((winningSide, side, i) => {
     return side >= winGoal ? i + 1 : winningSide;
   }, 0);
 }
 
-function getCollectionPositionValue({ collectionDefinition, collectionPosition }) {
+function getCollectionPositionValue({
+  collectionDefinition,
+  collectionPosition,
+}: {
+  collectionDefinition: ScoredCollection;
+  collectionPosition?: number;
+}) {
   const collectionValueProfiles = collectionDefinition.collectionValueProfiles ?? [];
   const profile = collectionValueProfiles?.find((profile) => profile.collectionPosition === collectionPosition);
   return profile?.matchUpValue;

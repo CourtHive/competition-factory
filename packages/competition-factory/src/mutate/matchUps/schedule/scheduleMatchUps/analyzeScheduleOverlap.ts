@@ -1,7 +1,9 @@
 import { definedAttributes } from '@Tools/definedAttributes';
 import { timeStringMinutes } from '@Tools/dateTime';
 
-export function analyzeScheduleOverlap(a, b) {
+type ScheduleWindow = { scheduleTime: string; timeAfterRecovery: string };
+
+export function analyzeScheduleOverlap(a: ScheduleWindow, b: ScheduleWindow) {
   const startA = timeStringMinutes(a.scheduleTime);
   const endA = timeStringMinutes(a.timeAfterRecovery);
   const startB = timeStringMinutes(b.scheduleTime);

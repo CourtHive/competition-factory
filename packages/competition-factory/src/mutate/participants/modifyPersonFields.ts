@@ -204,7 +204,7 @@ function composeName({
   values: Record<string, unknown>;
   clearedKeys: string[];
 }): string | undefined {
-  const current = (key: string) =>
+  const current = (key: 'standardGivenName' | 'standardFamilyName') =>
     clearedKeys.includes(key) ? undefined : collapseWhitespace(values[key] ?? existingParticipant.person?.[key]);
   const givenName = current('standardGivenName');
   const familyName = current('standardFamilyName');
@@ -222,6 +222,6 @@ export function applyPersonUpdate({
   existingParticipant.person ??= {} as Person;
   const person = existingParticipant.person;
   Object.assign(person, plan.values);
-  for (const key of plan.clearedKeys ?? []) delete person[key];
+  for (const key of plan.clearedKeys ?? []) delete person[key as keyof Person];
   applyPersonOtherIds({ person, personOtherIds: plan.personOtherIds ?? [] });
 }

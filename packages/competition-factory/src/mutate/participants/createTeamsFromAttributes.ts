@@ -44,7 +44,7 @@ export function createTeamsFromParticipantAttributes({
 }: GenerateTeamsArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
-  const teams = {};
+  const teams: Record<string, Participant & { individualParticipantIds: string[] }> = {};
   const individualParticipants = (tournamentRecord.participants ?? []).filter(
     (participant) => participant.participantType === INDIVIDUAL && isCompetitorRole(participant),
   );
@@ -61,9 +61,11 @@ export function createTeamsFromParticipantAttributes({
 
     const attributeValue =
       accessorValue ||
-      (personAttribute && individualParticipant.person?.[personAttribute]) ||
-      (participantAttribute && individualParticipant[participantAttribute]);
+      (personAttribute &&
+        individualParticipant.person?.[personAttribute as keyof NonNullable<Participant['person']>]) ||
+      (participantAttribute && individualParticipant[participantAttribute as keyof Participant]);
 
+    // TODO(B10): A numeric zero forms no team. Repeated numeric values overwrite earlier members.
     if (attributeValue) {
       if (!Object.keys(teams).includes(attributeValue)) {
         teams[attributeValue] = {
@@ -87,6 +89,7 @@ export function createTeamsFromParticipantAttributes({
     }
   }
 
+  // TODO(B10): Regenerating teams by nationality adds another team for each existing country.
   const groupingAttributes = Object.keys(teams);
 
   const overlappingTeamParticipantIds = (tournamentRecord.participants ?? [])

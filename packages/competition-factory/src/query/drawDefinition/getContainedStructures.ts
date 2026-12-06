@@ -21,7 +21,7 @@ export function getContainedStructures({ tournamentRecord, drawDefinition, event
     [];
 
   const containedStructures = {};
-  const containerStructures = {};
+  const containerStructures: Record<string, string> = {};
 
   const structureContainers = drawDefinitions
     .map((dd) => dd?.structures?.filter((structure) => structuresOf(structure)))
@@ -34,7 +34,9 @@ export function getContainedStructures({ tournamentRecord, drawDefinition, event
     structures &&
       structureId &&
       (containedStructures[structureId] = structures?.map((structure) => structure.structureId)) &&
-      structures.forEach((structure) => (containerStructures[structure.structureId] = structureContainer?.structureId));
+      structures.forEach(
+        (structure) => (containerStructures[structure.structureId] = structureContainer?.structureId as string),
+      );
   }
 
   return { containedStructures, containerStructures };

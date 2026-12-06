@@ -91,6 +91,11 @@ function resolveShapedRounds({
   pairingProfile,
   participantIds,
   params,
+}: {
+  individualIdsMap: Record<string, string[]>;
+  pairingProfile: PairingProfile;
+  participantIds?: string[];
+  params: GenerateAdHocRoundsArgs;
 }): ResultType & { rounds?: PairingRound[] } {
   if (pairingProfile.shape !== ROUND_ROBIN) {
     return {

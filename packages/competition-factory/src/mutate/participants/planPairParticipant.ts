@@ -7,6 +7,7 @@ import { intersection } from '@Tools/arrays';
 import { INVALID_PARTICIPANT_IDS, INVALID_VALUES, MISSING_PARTICIPANT_IDS } from '@Constants/errorConditionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import type { Participant } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 export function planPairParticipant({
   participant,
@@ -20,7 +21,11 @@ export function planPairParticipant({
   participantsIndex?: ParticipantsIndex;
   pairOverride?: boolean;
   allowDuplicateParticipantIdPairs?: boolean;
-}) {
+}):
+  | (ResultType & { person?: Participant['person'] })
+  | { existing: Participant }
+  | { participantName: string }
+  | undefined {
   const stack = 'addParticipant';
 
   if (participant.person) return { error: INVALID_VALUES, person: participant.person };
@@ -48,6 +53,7 @@ export function planPairParticipant({
       stack,
     });
 
+  // TODO(B10): Naming the same individual twice adds a doubles pair with only one player.
   const validPairParticipants = participant.individualParticipantIds.reduce(
     (valid, participantId) => individualParticipantIds.has(participantId) && valid,
     true,
@@ -75,11 +81,17 @@ export function planPairParticipant({
   return undefined;
 }
 
+type PairLookupArgs = {
+  participant: Pick<Participant, 'individualParticipantIds'>;
+  tournamentParticipants: Participant[];
+  participantsIndex?: ParticipantsIndex;
+};
+
 /**
  * The first PAIR in record order sharing two distinct individualParticipantIds with the participant. The index answers
  * when both pairs hold exactly two distinct ids (a pair with fewer can match nothing); otherwise the record is scanned.
  */
-function findExistingPair({ participant, tournamentParticipants, participantsIndex }) {
+function findExistingPair({ participant, tournamentParticipants, participantsIndex }: PairLookupArgs) {
   const distinct = new Set(participant.individualParticipantIds ?? []).size;
   if (participantsIndex && !participantsIndex.irregularPairs && distinct <= 2) {
     const key = pairKey(participant.individualParticipantIds);
@@ -95,7 +107,11 @@ function findExistingPair({ participant, tournamentParticipants, participantsInd
 }
 
 /** the record's participants a pair names, in record order (each once, as a filter of the record gives them) */
-function pairIndividualsInRecordOrder({ participant, tournamentParticipants, participantsIndex }) {
+function pairIndividualsInRecordOrder({
+  participant,
+  tournamentParticipants,
+  participantsIndex,
+}: PairLookupArgs & { participantsIndex: ParticipantsIndex }) {
   const positions = [...new Set<string>(participant.individualParticipantIds ?? [])]
     .map((id) => participantsIndex.positions.get(id))
     .filter((position) => position !== undefined)

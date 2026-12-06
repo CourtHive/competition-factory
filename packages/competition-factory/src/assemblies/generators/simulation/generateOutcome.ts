@@ -1,12 +1,12 @@
-import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getSetComplement, getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { generateOvertimeOutcome } from '@Assemblies/generators/simulation/generateOvertimeOutcome';
+import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { resolveFormat } from '@Helpers/matchUpFormatCode/matchRule';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { matchUpScore } from '@Scoring/views/matchUpScore';
-import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { generateRange, randomPop } from '@Tools/arrays';
 import { randomInt, weightedRandom } from '@Tools/math';
@@ -139,11 +139,42 @@ function resolveMatchUpStatus({
   return { matchUpStatus };
 }
 
+/**
+ * Whether a set is scored in its tiebreak fields: a tiebreak-only set carries its points there and no games, so an
+ * aggregate totals those (as `analyzeMatchUp` does).
+ */
+function isTiebreakOnlySet(parsedFormat: ParsedFormat | undefined, set: SetType) {
+  const { setNumber } = set;
+  const isFinalSet = finalSetGoverns(
+    parsedFormat,
+    setNumber,
+    setNumber === (parsedFormat?.exactly ?? parsedFormat?.bestOf),
+  );
+  const setFormat = governingSetFormat(parsedFormat, setNumber, isFinalSet);
+  return !!setFormat?.tiebreakSet && !setFormat?.timed;
+}
+
+/** A side's aggregate points: tiebreak points for a tiebreak-only set, games otherwise. */
+function aggregateTotal(sets: SetType[], side: 1 | 2, parsedFormat: ParsedFormat | undefined) {
+  return sets.reduce((sum, set) => sum + setPoints(set, side, parsedFormat), 0);
+}
+
+function setPoints(set: SetType, side: 1 | 2, parsedFormat: ParsedFormat | undefined) {
+  const points = isTiebreakOnlySet(parsedFormat, set) ? set[`side${side}TiebreakScore`] : set[`side${side}Score`];
+  return points ?? 0;
+}
+
 function resolveAggregateWinningSide({ parsedFormat, winningSide, adjustSet, random, sets }: AggregateArgs) {
-  // TODO(B10): Aggregate tiebreak-only sets store points in the tiebreak fields, so both totals read as zero.
-  let side1Total = sets.reduce((sum, s) => sum + (s.side1Score ?? 0), 0);
-  let side2Total = sets.reduce((sum, s) => sum + (s.side2Score ?? 0), 0);
+  const side1Total = aggregateTotal(sets, 1, parsedFormat);
+  const side2Total = aggregateTotal(sets, 2, parsedFormat);
   const maxSetScore = parsedFormat?.setFormat?.outs ? parsedFormat.setFormat.outs * 3 : undefined;
+
+  // A tiebreak-only set is valid only as a finished tiebreak, so its points are never adjusted: whole sets swap sides
+  if (sets.some((set) => isTiebreakOnlySet(parsedFormat, set))) {
+    const side = winningSide || (side1Total === side2Total ? randomInt(1, 2, random) : undefined);
+    if (side) swapAggregateToward({ sets, side, side1Total, side2Total, parsedFormat });
+    return side ?? (side1Total > side2Total ? 1 : 2);
+  }
 
   if (winningSide) {
     const needsAdjustment =
@@ -181,10 +212,42 @@ function adjustAggregateForWinningSide({ maxSetScore, side1Total, side2Total, wi
     }
   } else {
     const diff = Math.abs(side1Total - side2Total) + randomInt(1, 3, random);
-    // TODO(B10): A forced aggregate winner increments an absent game score on tiebreak-only sets, yielding NaN.
-    if (winningSide === 1) sets[adjustSet].side1Score += diff;
-    else sets[adjustSet].side2Score += diff;
+    const winKey = winningSide === 1 ? 'side1Score' : 'side2Score';
+    sets[adjustSet][winKey] = (sets[adjustSet][winKey] ?? 0) + diff;
   }
+}
+
+/**
+ * Puts `side` ahead on aggregate by swapping whole sets, which keeps every set a valid result. A trailing side takes
+ * every set's scores from its opponent and so leads; a level aggregate swaps one set its opponent won on points.
+ */
+function swapAggregateToward({
+  parsedFormat,
+  side1Total,
+  side2Total,
+  sets,
+  side,
+}: {
+  parsedFormat?: ParsedFormat;
+  side1Total: number;
+  side2Total: number;
+  sets: SetType[];
+  side: number;
+}) {
+  const sideTotal = side === 1 ? side1Total : side2Total;
+  const opponentTotal = side === 1 ? side2Total : side1Total;
+  if (sideTotal > opponentTotal) return;
+
+  if (sideTotal < opponentTotal) {
+    sets.forEach(swapSides);
+    return;
+  }
+
+  const opponent = side === 1 ? 2 : 1;
+  const opponentSet = sets.find(
+    (set) => setPoints(set, opponent, parsedFormat) > setPoints(set, side as 1 | 2, parsedFormat),
+  );
+  if (opponentSet) swapSides(opponentSet);
 }
 
 /**
@@ -358,7 +421,7 @@ function generateScoredOutcome({
 
   // A level aggregate goes to the sudden-death decider, set N + 1, where the format names one
   const deciderSetNumber = aggregateDeciderSetNumber(parsedFormat);
-  if (deciderSetNumber && finalSetFormat && !weightedWinningSide && aggregateIsLevel(sets)) {
+  if (deciderSetNumber && finalSetFormat && !weightedWinningSide && aggregateIsLevel(sets, parsedFormat)) {
     const { set } = generateSet({
       weightedRange: winningSide ? [winningSide - 1] : weightedRange,
       setFormat: finalSetFormat,
@@ -404,9 +467,9 @@ function swapSides(set: SetType) {
   set.winningSide = set.winningSide === 1 ? 2 : 1;
 }
 
-function aggregateIsLevel(sets: SetType[]): boolean {
-  const total = (side: 1 | 2) => sets.reduce((sum, set) => sum + (set[`side${side}Score`] ?? 0), 0);
-  return sets.length > 0 && total(1) === total(2);
+/** whether an aggregate is level on points, so its decider is owed; exported for its regression test */
+export function aggregateIsLevel(sets: SetType[], parsedFormat: ParsedFormat | undefined): boolean {
+  return sets.length > 0 && aggregateTotal(sets, 1, parsedFormat) === aggregateTotal(sets, 2, parsedFormat);
 }
 
 function determineMatchUpWinningSide({
@@ -510,7 +573,16 @@ function generateSet({
   }
 
   if (incomplete) {
-    return generateIncompleteStandardSet({ set, tiebreakAt, weightedRange, weightIndex, matchUpStatus, random });
+    return generateIncompleteStandardSet({
+      tiebreakSet,
+      weightedRange,
+      matchUpStatus,
+      weightIndex,
+      tiebreakAt,
+      random,
+      setTo,
+      set,
+    });
   }
 
   return generateStandardSet({
@@ -653,14 +725,27 @@ function generateOutsSet({
 function generateIncompleteStandardSet({
   matchUpStatus,
   weightedRange,
+  tiebreakSet,
   tiebreakAt,
   weightIndex,
   random,
+  setTo,
   set,
-}: Omit<SetGeneration, 'reverseScores'> & { tiebreakAt?: number }) {
-  // TODO(B10): An incomplete set without a tiebreak threshold passes undefined to randomInt and scores NaN.
-  set.side1Score = randomInt(0, tiebreakAt, random);
-  set.side2Score = randomInt(0, tiebreakAt, random);
+}: Omit<SetGeneration, 'reverseScores'> & {
+  tiebreakAt?: number;
+  setTo?: number;
+  tiebreakSet?: SetFormat['tiebreakSet'];
+}) {
+  if (tiebreakSet?.tiebreakTo) {
+    // a tiebreak-only set carries its points in the tiebreak fields, and an unfinished one has not reached its target
+    set.side1TiebreakScore = randomInt(0, tiebreakSet.tiebreakTo - 1, random);
+    set.side2TiebreakScore = randomInt(0, tiebreakSet.tiebreakTo - 1, random);
+  } else {
+    // an advantage set has no tiebreak threshold: its games run up to the set's target
+    const gamesCeiling = tiebreakAt ?? setTo ?? 0;
+    set.side1Score = randomInt(0, gamesCeiling, random);
+    set.side2Score = randomInt(0, gamesCeiling, random);
+  }
 
   let winningSideNumber;
   if (completedMatchUpStatuses.includes(matchUpStatus)) {
@@ -800,8 +885,8 @@ function adjustAggregateBounded(sets, side: number, diff: number, maxSetScore: n
   const loseKey = side === 1 ? 'side2Score' : 'side1Score';
 
   if (!maxSetScore) {
-    // TODO(B10): Breaking an aggregate tie can add to an absent game score on a tiebreak-only set.
-    sets[adjustSet][winKey] += diff;
+    // a tiebreak-only set never reaches here (its sets swap instead), so an absent score is a game score of 0
+    sets[adjustSet][winKey] = (sets[adjustSet][winKey] ?? 0) + diff;
     return;
   }
 

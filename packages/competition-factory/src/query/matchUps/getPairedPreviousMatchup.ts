@@ -1,5 +1,8 @@
 import { getMappedStructureMatchUps } from '@Query/matchUps/getMatchUpsMap';
 
+import type { MatchUp } from '@Types/tournamentTypes';
+import type { MatchUpsMap } from '@Types/factoryTypes';
+
 /**
  * THE MATCHUP THAT FEEDS THE SAME TARGET — the one structural statement of "paired previous".
  *
@@ -24,7 +27,17 @@ import { getMappedStructureMatchUps } from '@Query/matchUps/getMatchUpsMap';
  * else — worse than no entry, because the unwind then trusts it. `buildSideExitProvenance` makes
  * the same refusal for the same reason.
  */
-export function findPairedFeeder({ candidates, excludeMatchUpId, targetMatchUpId, roundNumber }): any {
+export function findPairedFeeder({
+  candidates,
+  excludeMatchUpId,
+  targetMatchUpId,
+  roundNumber,
+}: {
+  roundNumber?: number | false;
+  candidates?: (MatchUp & { structureId?: string })[];
+  excludeMatchUpId?: string;
+  targetMatchUpId?: string;
+}) {
   if (!roundNumber || !targetMatchUpId) return undefined;
   return candidates?.find(
     (candidate) =>
@@ -35,7 +48,15 @@ export function findPairedFeeder({ candidates, excludeMatchUpId, targetMatchUpId
 }
 
 /** The other matchUp in `matchUp`'s own round that advances into the same winner target. */
-export function getPairedPreviousMatchUp({ structureId, matchUpsMap, matchUp }) {
+export function getPairedPreviousMatchUp({
+  structureId,
+  matchUpsMap,
+  matchUp,
+}: {
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+  matchUp?: MatchUp;
+}) {
   const structureMatchUps = getMappedStructureMatchUps({ matchUpsMap, structureId });
   const pairedPreviousMatchUp = findPairedFeeder({
     targetMatchUpId: matchUp?.winnerMatchUpId,

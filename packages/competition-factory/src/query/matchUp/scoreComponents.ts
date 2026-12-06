@@ -27,6 +27,7 @@ export function getScoreComponents({ score }: { score?: Score }) {
   for (const set of sets) {
     const tiebreakOnly = !set.side1Score && !set.side2Score && (set.side1TiebreakScore || set.side2TiebreakScore);
     if (!tiebreakOnly) continue;
+    // TODO(B10): A retirement during a level, unfinished match tiebreak counts a game for side two.
     const tiebreakWinner = set.winningSide ?? ((set.side1TiebreakScore || 0) > (set.side2TiebreakScore || 0) ? 1 : 2);
     games[tiebreakWinner - 1] += 1;
   }
@@ -34,7 +35,7 @@ export function getScoreComponents({ score }: { score?: Score }) {
   return { sets, games, score };
 }
 
-function gamesPercent(scoreComponents): number | undefined {
+function gamesPercent(scoreComponents: Pick<ReturnType<typeof getScoreComponents>, 'games'>): number | undefined {
   const games = scoreComponents?.games;
   if (!games?.length) return undefined;
   const maxGames = Math.max(...games);
@@ -43,7 +44,7 @@ function gamesPercent(scoreComponents): number | undefined {
   return Math.round((minGames / maxGames) * 100);
 }
 
-export function pctSpread(pcts): number[] {
+export function pctSpread(pcts: Pick<ReturnType<typeof getScoreComponents>, 'games'>[]): number[] {
   return pcts
     .map(gamesPercent)
     .filter((p): p is number => p !== undefined)

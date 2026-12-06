@@ -19,7 +19,7 @@ type GetPairingsDataArgs = {
  * never impossible.
  */
 export function getPairingsData({ participantIds, individualIdsMap }: GetPairingsDataArgs) {
-  const possiblePairings = {};
+  const possiblePairings: Record<string, string[]> = {};
   const uniquePairings: string[] = [];
 
   const canMeet = (a: string, b: string) =>
@@ -28,11 +28,15 @@ export function getPairingsData({ participantIds, individualIdsMap }: GetPairing
   participantIds.forEach((participantId) => {
     possiblePairings[participantId] = participantIds.filter((id) => canMeet(participantId, id));
     possiblePairings[participantId].forEach((id) => {
+      // TODO(B10): Different pairs can share a hash when an entrant ID contains a pipe.
       const pairing = pairingHash(id, participantId);
       if (!uniquePairings.includes(pairing)) uniquePairings.push(pairing);
     });
   });
 
-  const deltaObjects = Object.assign({}, ...uniquePairings.map((pairing) => ({ [pairing]: 0 })));
+  const deltaObjects: Record<string, number> = Object.assign(
+    {},
+    ...uniquePairings.map((pairing) => ({ [pairing]: 0 })),
+  );
   return { uniquePairings, possiblePairings, deltaObjects };
 }

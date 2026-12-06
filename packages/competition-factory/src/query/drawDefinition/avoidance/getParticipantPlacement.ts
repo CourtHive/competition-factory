@@ -61,7 +61,9 @@ export function getParticipantPlacement({
 
   const drawPositionOptions = organizeDrawPositionOptions({
     positionAssignments: candidatePositionAssignments,
-    // TODO(B10): Two-position groups select round-robin analysis and larger groups select elimination.
+    // Elimination draws (two-position groups) take the whole-section analysis named for round robins: a section is
+    // open to a group only when no member of the group is already in it, which is the "divide the draw into sections"
+    // separation the avoidance policy documents. The pairwise (first-round opponent) analysis separates far less.
     isRoundRobin: useSpecifiedGroupKey,
     selectedParticipantGroups,
     participantIdGroups,

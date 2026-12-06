@@ -86,19 +86,24 @@ export function updateTieFormat({
   let addedMatchUpsCount = 0;
   let modifiedCount = 0;
 
-  // TODO(B10): Both count maps add the optional matchUpCount directly, producing NaN when it is absent.
-  const collectionMap = tieFormat?.collectionDefinitions.reduce((instanceMap, def) => {
-    instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
-    return instanceMap;
-  }, {});
-
-  const matchingCollections = ({ tieFormat }: Pick<MatchUp, 'tieFormat'>) => {
-    const cMap = tieFormat?.collectionDefinitions.reduce((instanceMap, def) => {
-      instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
+  const countCollectionMatchUps = (format?: TieFormat): Record<string, number> =>
+    (format?.collectionDefinitions ?? []).reduce((instanceMap, def) => {
+      instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + (def.matchUpCount ?? 0);
       return instanceMap;
     }, {});
-    // TODO(B10): A match-up carrying only a tieFormatId passes an absent map to Object.keys.
-    return checkStructureMatchUpCounts({ from: cMap, to: collectionMap }).equivalent;
+
+  const collectionMap = countCollectionMatchUps(tieFormat);
+
+  // a matchUp may carry an inline tieFormat or, after aggregateTieFormats, only a reference into event.tieFormats
+  const resolveMatchUpTieFormat = (matchUp: MatchUp) =>
+    matchUp.tieFormat ??
+    (matchUp.tieFormatId ? event?.tieFormats?.find((tf) => tf.tieFormatId === matchUp.tieFormatId) : undefined);
+
+  const matchingCollections = (matchUp: MatchUp) => {
+    const matchUpTieFormat = resolveMatchUpTieFormat(matchUp);
+    if (!matchUpTieFormat) return false;
+    return checkStructureMatchUpCounts({ from: countCollectionMatchUps(matchUpTieFormat), to: collectionMap })
+      .equivalent;
   };
 
   const drawDefaultTieFormat = getTieFormat({ drawDefinition })?.tieFormat;
@@ -306,9 +311,7 @@ export function updateTieFormat({
             event,
           });
         } else if (inheritedTieFormat) {
-          const matchUpTieFormat =
-            matchUp.tieFormat ??
-            (matchUp.tieFormatId ? event?.tieFormats?.find((tf) => tf.tieFormatId === matchUp.tieFormatId) : undefined);
+          const matchUpTieFormat = resolveMatchUpTieFormat(matchUp);
           const different =
             !matchUpTieFormat ||
             compareTieFormats({

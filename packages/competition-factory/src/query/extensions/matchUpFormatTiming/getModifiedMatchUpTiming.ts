@@ -25,7 +25,7 @@ export function getModifiedMatchUpFormatTiming(params: GetModifiedMatchUpFormatT
   const paramCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true },
     {
-      [VALIDATE]: (matchUpFormat) => isWellFormedMatchUpFormat({ matchUpFormat }),
+      [VALIDATE]: (matchUpFormat: string) => isWellFormedMatchUpFormat({ matchUpFormat }),
       [INVALID]: UNRECOGNIZED_MATCHUP_FORMAT,
       [MATCHUP_FORMAT]: true,
     },

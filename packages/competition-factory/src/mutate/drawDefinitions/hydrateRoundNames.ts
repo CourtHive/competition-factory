@@ -1,7 +1,8 @@
 import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { getRoundContextProfile } from '@Query/matchUps/getRoundContextProfile';
 
-// constants
+// constants and types
+import type { MatchUp, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 
 export function hydrateRoundNames(params) {
@@ -22,10 +23,10 @@ export function hydrateRoundNames(params) {
     const { roundNamingProfile, roundProfile } = result;
 
     // account for structures within structures (round robins)
-    const structures = structure.structures || [structure];
+    const structures: Structure[] = structure.structures || [structure];
     structures.forEach((itemStructure) => {
-      (itemStructure.matchUps ?? []).forEach((matchUp) => {
-        const roundNumber = matchUp?.roundNumber?.toString();
+      ((itemStructure as Structure & { matchUps?: MatchUp[] }).matchUps ?? []).forEach((matchUp) => {
+        const roundNumber = matchUp?.roundNumber?.toString() as `${number}` | undefined;
         if (roundNumber) {
           const roundName = roundNamingProfile?.[roundNumber]?.roundName;
           const abbreviatedRoundName = roundNamingProfile?.[roundNumber]?.abbreviatedRoundName;
