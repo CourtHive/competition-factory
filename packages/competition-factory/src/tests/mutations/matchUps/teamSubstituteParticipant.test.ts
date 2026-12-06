@@ -745,6 +745,88 @@ it('can substitute a single individual participant in a TEAM tieMatchUp when onl
   ]);
 });
 
+// An imported record can hold process codes of its own and lack the policy's substitution codes: undoing a
+// substitution removes only the substitution codes, never an unrelated code in their place.
+describe('undoing a substitution keeps unrelated process codes', () => {
+  const substitutedSingles = () => {
+    const { tournamentRecord, drawId } = generateTeamTournament(scenario);
+    tournamentEngine.setState(tournamentRecord);
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const { participants: teamParticipants } = tournamentEngine.getParticipants({
+      participantFilters: { participantTypes: [TEAM_PARTICIPANT] },
+    });
+    const { matchUps: teamMatchUps } = tournamentEngine.allTournamentMatchUps({
+      matchUpFilters: { matchUpTypes: [TEAM_MATCHUP] },
+    });
+    assignIndividualParticipants({
+      doublesMatchUpCount: 0,
+      singlesMatchUpCount: 1,
+      teamMatchUpCount: 1,
+      teamParticipants,
+      drawDefinition,
+      teamMatchUps,
+    });
+    const sideNumber = 1;
+    const substitution = makeSubstitution({ matchUpType: SINGLES_MATCHUP, sideNumber, drawId });
+    expect(substitution.success).toEqual(true);
+    return { drawId, matchUpId: substitution.matchUpId, sideNumber };
+  };
+
+  // the stored record as an import would hold it: its own code, none of the substitution codes
+  const importProcessCodes = (matchUpId: string, processCodes: string[]) => {
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    const visit = (node: any) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.matchUpId === matchUpId && !node.sides?.[0]?.participant) node.processCodes = [...processCodes];
+      Object.values(node).forEach(visit);
+    };
+    visit(tournamentRecord);
+    tournamentEngine.setState(tournamentRecord);
+  };
+
+  const storedProcessCodes = (matchUpId: string) =>
+    tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpIds: [matchUpId] }, inContext: false })
+      .matchUps[0].processCodes;
+
+  const sideAction = ({ drawId, matchUpId, sideNumber }, type: string) =>
+    tournamentEngine
+      .matchUpActions({
+        policyDefinitions: { [POLICY_TYPE_MATCHUP_ACTIONS]: { substituteWithoutScore: true } },
+        sideNumber,
+        matchUpId,
+        drawId,
+      })
+      .validActions.find((action) => action.type === type);
+
+  it('removing the substitute', () => {
+    const target = substitutedSingles();
+    importProcessCodes(target.matchUpId, ['IMPORTED']);
+    const { method, payload, existingParticipantIds } = sideAction(target, REMOVE_PARTICIPANT);
+    const result = tournamentEngine[method]({
+      ...payload,
+      participantId: payload.participantId ?? existingParticipantIds[0],
+    });
+    expect(result.success).toEqual(true);
+    expect(storedProcessCodes(target.matchUpId)).toEqual(['IMPORTED']);
+  });
+
+  it('replacing the substitute', () => {
+    const target = substitutedSingles();
+    importProcessCodes(target.matchUpId, ['IMPORTED']);
+    const { method, payload, existingParticipantIds, availableParticipantIds } = sideAction(
+      target,
+      REPLACE_PARTICIPANT,
+    );
+    const result = tournamentEngine[method]({
+      ...payload,
+      existingParticipantId: existingParticipantIds[0],
+      newParticipantId: availableParticipantIds[0],
+    });
+    expect(result.success).toEqual(true);
+    expect(storedProcessCodes(target.matchUpId)).toEqual(['IMPORTED']);
+  });
+});
+
 // Obligations the first journey pinned only in passing, on their own fixtures (2026-10-17 test-infrastructure
 // survey, plan item F: the journeys stay as integration witnesses; these name each contract).
 describe('substituteParticipant refusals', () => {

@@ -56,9 +56,9 @@ function removeSubstitutionProcessCodes({
   const otherSide = inContextTieMatchUp?.sides?.find((s) => s.sideNumber !== side.sideNumber);
   if (!otherSide?.substitutions?.length && tieMatchUp?.processCodes?.length) {
     for (const substitutionProcessCode of substitutionProcessCodes ?? []) {
-      // TODO(B10): Removing a substitute can drop an unrelated code when a substitution code is absent.
+      // an imported record may lack the code: never splice(-1), which removes an unrelated last code
       const codeIndex = tieMatchUp.processCodes.lastIndexOf(substitutionProcessCode);
-      tieMatchUp.processCodes.splice(codeIndex, 1);
+      if (codeIndex >= 0) tieMatchUp.processCodes.splice(codeIndex, 1);
     }
 
     modifyMatchUpNotice({

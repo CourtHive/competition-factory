@@ -408,8 +408,9 @@ function planProcessCodes({
       const codes = tieMatchUp.processCodes;
       const remaining = [...codes];
       for (const code of substitutionProcessCodes ?? []) {
-        // TODO(B10): A missing substitution code removes the last unrelated process code.
+        // an imported record may lack the code: never splice(-1), which removes an unrelated last code
         const index = remaining.lastIndexOf(code);
+        if (index < 0) continue;
         remaining.splice(index, 1);
         writes.push(() => {
           codes.splice(index, 1);
