@@ -4,6 +4,7 @@ import { findMatchUp } from '@Acquire/findMatchUp';
 // constants
 import { ErrorType, INVALID_VALUES, NOT_FOUND } from '@Constants/errorConditionConstants';
 import { MATCHUP, STRUCTURE } from '@Constants/attributeConstants';
+import type { Structure } from '@Types/tournamentTypes';
 
 type Params = { [key: string]: any };
 type ParamsToResolve = {
@@ -31,8 +32,9 @@ export function resolveFromParameters(params: Params, paramsToResolve: ParamsToR
 function findResolution({ params, param, attr, error }) {
   if (param === STRUCTURE && isObject(params.drawDefinition) && isString(params.structureId)) {
     const result = (params.drawDefinition.structures ?? []).find(
-      ({ structureId }) => structureId === params.structureId,
+      ({ structureId }: Pick<Structure, 'structureId'>) => structureId === params.structureId,
     );
+    // TODO(B10): A found structure has no length and triggers the supplied error; a missing structure throws.
     return !result.length && error ? { error } : { structure: result };
   }
 

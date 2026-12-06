@@ -111,11 +111,12 @@ export function getDrawStructures({
     );
   }
   // TODO(B10): The declared string array ['1'] does not select a structure whose stageSequence is the number 1.
-  function isStageSequence(structure) {
+  function isStageSequence(structure: Structure) {
     return (
       (!stageSequence && !Array.isArray(stageSequences)) ||
       (stageSequence && structure.stageSequence === stageSequence) ||
-      (Array.isArray(stageSequences) && stageSequences.includes(structure.stageSequence))
+      (Array.isArray(stageSequences) &&
+        (stageSequences as readonly (string | Structure['stageSequence'])[]).includes(structure.stageSequence))
     );
   }
 }

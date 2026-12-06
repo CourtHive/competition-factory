@@ -20,7 +20,7 @@ export function findEvent(params: FindEventArgs): ResultType & {
   const { tournamentRecord, eventId, drawId } = params;
 
   const stack = 'findEvent';
-  const eventIdsMap = {};
+  const eventIdsMap: Record<string, { tournamentId: string }> = {};
   const tournamentRecords =
     params.tournamentRecords ??
     (tournamentRecord && {
@@ -32,6 +32,7 @@ export function findEvent(params: FindEventArgs): ResultType & {
     .map(({ events, tournamentId }) => {
       if (events) {
         events.forEach((event) => {
+          // TODO(B10): A shared eventId associates the first matching event with the last tournament’s ID.
           eventIdsMap[event.eventId] = { tournamentId };
         });
       }
@@ -56,6 +57,7 @@ export function findEvent(params: FindEventArgs): ResultType & {
 
         if (flight) {
           tournamentId = eventIdsMap[event.eventId].tournamentId;
+          // TODO(B10): The find predicate discards this planned flight draw instead of returning it to the caller.
           return {
             entries: flight.drawEntries,
             drawName: flight.drawName,

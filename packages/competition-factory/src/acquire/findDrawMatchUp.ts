@@ -16,7 +16,8 @@ import { HydratedMatchUp } from '@Types/hydrated';
 /*
   public version of findMatchUp
 */
-export function publicFindDrawMatchUp(params) {
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs) {
+  // TODO(B10): The public wrapper mutates the caller’s inContext flag and drops lookup errors.
   Object.assign(params, { inContext: true });
   return {
     matchUp: makeDeepCopy(findDrawMatchUp(params).matchUp, false, true),
@@ -92,6 +93,7 @@ export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
     if (!inContext && !contextProfile) {
       const stored = getMappedStructureMatchUps({ matchUpsMap, structureId: structure.structureId });
       const { matchUp } = getMatchUp({ matchUps: withTieMatchUps(stored), matchUpId });
+      // TODO(B10): The stored match has no hydration IDs although the declared result requires all four.
       if (matchUp) return { matchUp, structure };
       continue;
     }
