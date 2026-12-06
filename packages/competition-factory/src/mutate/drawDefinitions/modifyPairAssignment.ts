@@ -92,9 +92,10 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     (participant: Participant) => participant.participantId === participantId,
   );
 
-  if (participant?.participantType !== PAIR) return { error: INVALID_PARTICIPANT, participant };
-
-  // TODO(B10): A stored PAIR with no member list throws before the replacement can be validated.
+  // a stored PAIR without its member list is refused here, before the replacement pair is added
+  if (participant?.participantType !== PAIR || !Array.isArray(participant.individualParticipantIds)) {
+    return { error: INVALID_PARTICIPANT, participant };
+  }
   const existingIndividualParticipantIds = participant.individualParticipantIds;
   const individualParticipantIds: string[] = [
     replacementIndividualParticipantId,
@@ -141,13 +142,15 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
       if (entriesKey(flight.drawEntries) !== before) modifyEventNotice({ tournamentId, event });
     }
 
-    const drawEntriesBefore = entriesKey(drawDefinition.entries);
-    // TODO(B10): An absent draw entries array throws after the replacement pair has been added.
-    drawDefinition.entries = drawDefinition.entries.map((entry: Entry) =>
-      entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
-    );
-    if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
-      modifyDrawEntriesNotice({ eventId: event.eventId, drawDefinition, tournamentId });
+    // a draw without an entries list has no draw entries to rewrite: it no longer throws after the pair was added
+    if (Array.isArray(drawDefinition.entries)) {
+      const drawEntriesBefore = entriesKey(drawDefinition.entries);
+      drawDefinition.entries = drawDefinition.entries.map((entry: Entry) =>
+        entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
+      );
+      if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
+        modifyDrawEntriesNotice({ eventId: event.eventId, drawDefinition, tournamentId });
+      }
     }
 
     reassignPositionAssignments({ drawDefinition, participantId, newPairParticipantId, tournamentId, event });
