@@ -8,7 +8,7 @@ import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, SeedingBasisUnion, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, type SeedAssignment, SeedingBasisUnion, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SeedingProfile } from '@Types/factoryTypes';
 import {
@@ -16,6 +16,8 @@ import {
   INVALID_PARTICIPANT_ID,
   INVALID_SEED_NUMBER,
 } from '@Constants/errorConditionConstants';
+
+type PendingSeedAssignment = Omit<SeedAssignment, 'seedValue'> & { seedValue?: SeedAssignment['seedValue'] };
 
 type AssignSeedArgs = {
   provisionalPositioning?: boolean;
@@ -49,11 +51,12 @@ export function assignSeed({
   const stack = 'assignSeed';
   const { structure } = findStructure({ drawDefinition, structureId });
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
+  // TODO(B10): A missing structure supplies a detached empty list, so assigning a seed can succeed without a write.
   const seedAssignments = getStructureSeedAssignments({
     provisionalPositioning,
     drawDefinition,
     structure,
-  }).seedAssignments as any;
+  }).seedAssignments as PendingSeedAssignment[];
   const seedNumbers = seedAssignments.map((assignment) => assignment.seedNumber);
 
   const validParticipantId = participantInEntries({

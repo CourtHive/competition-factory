@@ -209,7 +209,7 @@ function replacementBesideBye({
 }
 
 /** The removal itself, against the draw it is given. Not atomic on its own: callers compose first. */
-export function removeAssignment(params): ResultType & { participantId?: string } {
+export function removeAssignment(params: RemoveDrawPositionAssignmentArgs): ResultType & { participantId?: string } {
   const stack = 'removeDrawPositionAssignment';
 
   // Everything the removal can refuse AFTER emptying the seat is asked BEFORE it: a refusal must
