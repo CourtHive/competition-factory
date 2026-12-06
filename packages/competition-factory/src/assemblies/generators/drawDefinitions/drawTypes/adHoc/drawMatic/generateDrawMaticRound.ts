@@ -33,9 +33,17 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // types
-import { DrawDefinition, MatchUp, Structure, EventTypeUnion, Event, Tournament } from '@Types/tournamentTypes';
 import type { DrawMaticCandidate } from './generateCandidate';
 import { ResultType, ScaleItem } from '@Types/factoryTypes';
+import type {
+  DrawDefinition,
+  MatchUp,
+  Structure,
+  EventTypeUnion,
+  Event,
+  Participant,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 // this should be in policyDefinitions
 const ENCOUNTER_VALUE = 100;
@@ -209,6 +217,7 @@ export function drawMaticRound(
 
   // if { dynamicRatings } then modifiedScaleValues will be used to modify valueObjects
   const adHocRatings = Object.values(modifiedScaleValues).length ? modifiedScaleValues : params.adHocRatings;
+  // TODO(B10): minimizeDelta never reaches getPairings, even when its candidate has a smaller gap.
   const paringParams = {
     tournamentParticipants,
     individualIdsMap,
@@ -294,7 +303,17 @@ function priorRoundRatings(
   );
 }
 
-function getValueObjects({ encounters, tournamentParticipants, encounterValue, sameTeamValue }) {
+function getValueObjects({
+  encounters,
+  tournamentParticipants,
+  encounterValue,
+  sameTeamValue,
+}: {
+  encounters: string[];
+  tournamentParticipants: Participant[];
+  encounterValue: number;
+  sameTeamValue: number;
+}) {
   // valueObjects provide "weighting" to each possible pairing of participants
   // {
   //  'P-I-0|P-I-1': 1,

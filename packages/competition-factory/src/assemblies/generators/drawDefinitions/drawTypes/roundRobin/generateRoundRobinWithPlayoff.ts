@@ -7,12 +7,15 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { generateRoundRobin } from './roundRobin';
 import { constantToString } from '@Tools/strings';
 
-// constants
+// constants and types
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import { INVALID_CONFIGURATION } from '@Constants/errorConditionConstants';
 import { MAIN, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function generateRoundRobinWithPlayOff(params) {
+export function generateRoundRobinWithPlayOff(
+  params: Parameters<typeof generateRoundRobin>[0] & { drawDefinition?: DrawDefinition; requireSequential?: boolean },
+) {
   const { drawDefinition, structureOptions, requireSequential } = params;
 
   const mainDrawProperties = {

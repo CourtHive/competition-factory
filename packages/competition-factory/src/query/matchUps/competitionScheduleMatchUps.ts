@@ -16,6 +16,7 @@ import { competitionNow } from '@Tools/clock';
 
 // constants and types
 import { ContextProfile, MatchUpFilters, PolicyDefinitions, TournamentRecords } from '@Types/factoryTypes';
+import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import type {
   CompetitionScheduleMatchUpsResult,
   CourtData,
@@ -104,7 +105,7 @@ function competitionScheduleMatchUpsUnredacted(
     };
   }
 
-  let publishedDrawIds, detailsMap;
+  let publishedDrawIds: string[] | undefined, detailsMap: Record<string, DrawPublishingDetails> | undefined;
   if (usePublishState) {
     ({ drawIds: publishedDrawIds, detailsMap } = getCompetitionPublishedDrawDetails({ tournamentRecords }));
   }
@@ -113,7 +114,7 @@ function competitionScheduleMatchUpsUnredacted(
     params.contextFilters ??= {};
     if (params.contextFilters.drawIds) {
       params.contextFilters.drawIds = params.contextFilters.drawIds.filter((drawId) =>
-        publishedDrawIds.includes(drawId),
+        publishedDrawIds!.includes(drawId),
       );
     } else {
       params.contextFilters.drawIds = publishedDrawIds;
@@ -176,11 +177,11 @@ function competitionScheduleMatchUpsUnredacted(
   }
 
   if (detailsMap && (!publishedDrawIds?.length || Object.keys(detailsMap).length)) {
-    relevantMatchUps = relevantMatchUps.filter((matchUp) => filterByPublishState(matchUp, detailsMap));
+    relevantMatchUps = relevantMatchUps.filter((matchUp) => filterByPublishState(matchUp, detailsMap!));
   }
 
   if (detailsMap && usePublishState) {
-    relevantMatchUps = relevantMatchUps.filter((matchUp) => filterByRoundVisibility(matchUp, detailsMap));
+    relevantMatchUps = relevantMatchUps.filter((matchUp) => filterByRoundVisibility(matchUp, detailsMap!));
   }
 
   // a date released on its own clock (`publishOrderOfPlay({ dateEmbargoes })`) is withheld until its embargo lifts.
@@ -236,7 +237,7 @@ function competitionScheduleMatchUpsUnredacted(
 
   return { ...result, ...SUCCESS };
 
-  function getCourtMatchUps({ courtId }) {
+  function getCourtMatchUps({ courtId }: Pick<CourtData, 'courtId'>) {
     const matchUpsToConsider = courtCompletedMatchUps
       ? dateMatchUps.concat(completedMatchUps ?? [], abandonedMatchUps ?? [])
       : dateMatchUps;
@@ -256,7 +257,7 @@ function competitionScheduleMatchUpsUnredacted(
 }
 
 /** the scheduled dates whose own embargo has not lifted yet */
-function getEmbargoedDates(publishedOrderOfPlay): Set<string> | undefined {
+function getEmbargoedDates(publishedOrderOfPlay: PublishState['orderOfPlay']): Set<string> | undefined {
   const dateEmbargoes = publishedOrderOfPlay?.dateEmbargoes;
   if (!dateEmbargoes) return undefined;
   const dates = Object.entries(dateEmbargoes)
@@ -265,14 +266,17 @@ function getEmbargoedDates(publishedOrderOfPlay): Set<string> | undefined {
   return new Set(dates);
 }
 
-function applyPublishedEventIdFilter(params, publishedOrderOfPlay) {
+function applyPublishedEventIdFilter(
+  params: CompetitionScheduleMatchUpsArgs,
+  publishedOrderOfPlay: PublishState['orderOfPlay'],
+) {
   if (!publishedOrderOfPlay?.eventIds?.length) return;
 
   params.matchUpFilters ??= {};
   if (params.matchUpFilters?.eventIds) {
     if (params.matchUpFilters.eventIds.length) {
       params.matchUpFilters.eventIds = params.matchUpFilters.eventIds.filter((eventId) =>
-        publishedOrderOfPlay.eventIds.includes(eventId),
+        publishedOrderOfPlay.eventIds!.includes(eventId),
       );
     } else {
       params.matchUpFilters.eventIds = publishedOrderOfPlay.eventIds;
@@ -283,9 +287,17 @@ function applyPublishedEventIdFilter(params, publishedOrderOfPlay) {
 }
 
 function applyPublishedScheduledDatesFilter(
-  params,
-  publishedOrderOfPlay,
-  { allCompletedMatchUps, alwaysReturnCompleted, venues },
+  params: CompetitionScheduleMatchUpsArgs,
+  publishedOrderOfPlay: PublishState['orderOfPlay'],
+  {
+    allCompletedMatchUps,
+    alwaysReturnCompleted,
+    venues,
+  }: {
+    allCompletedMatchUps?: HydratedMatchUp[];
+    alwaysReturnCompleted?: boolean;
+    venues: CompetitionScheduleMatchUpsResult['venues'];
+  },
 ) {
   if (!publishedOrderOfPlay?.scheduledDates?.length) return undefined;
 
@@ -300,7 +312,7 @@ function applyPublishedScheduledDatesFilter(
   if (params.matchUpFilters.scheduledDates) {
     if (params.matchUpFilters.scheduledDates.length) {
       params.matchUpFilters.scheduledDates = params.matchUpFilters.scheduledDates.filter((scheduledDate) =>
-        publishedOrderOfPlay.scheduledDates.includes(scheduledDate),
+        publishedOrderOfPlay.scheduledDates!.includes(scheduledDate),
       );
     } else {
       params.matchUpFilters.scheduledDates = publishedOrderOfPlay.scheduledDates;
@@ -323,7 +335,7 @@ function applyPublishedScheduledDatesFilter(
   return undefined;
 }
 
-function applyCompletedExclusion(params, alwaysReturnCompleted) {
+function applyCompletedExclusion(params: CompetitionScheduleMatchUpsArgs, alwaysReturnCompleted: boolean | undefined) {
   if (!alwaysReturnCompleted) return;
 
   params.matchUpFilters ??= {};
@@ -336,13 +348,13 @@ function applyCompletedExclusion(params, alwaysReturnCompleted) {
   }
 }
 
-function filterByPublishState(matchUp, detailsMap) {
+function filterByPublishState(matchUp: HydratedMatchUp, detailsMap: Record<string, DrawPublishingDetails>) {
   const { drawId, structureId, stage } = matchUp;
   if (!isVisiblyPublished(detailsMap?.[drawId]?.publishingDetail, competitionNow())) return false;
   return isStructureVisible({ drawDetail: detailsMap[drawId], structureId, stage });
 }
 
-function filterByRoundVisibility(matchUp, detailsMap) {
+function filterByRoundVisibility(matchUp: HydratedMatchUp, detailsMap: Record<string, DrawPublishingDetails>) {
   const { drawId, structureId, roundNumber } = matchUp;
   if (!isConvertableInteger(roundNumber)) return true;
 
@@ -351,7 +363,7 @@ function filterByRoundVisibility(matchUp, detailsMap) {
 
   const { scheduledRounds, roundLimit } = structureDetail;
 
-  if (isConvertableInteger(roundLimit) && roundNumber! > roundLimit) return false;
+  if (isConvertableInteger(roundLimit) && roundNumber! > roundLimit!) return false;
 
   if (scheduledRounds) {
     const roundDetail = scheduledRounds[roundNumber!];

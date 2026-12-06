@@ -140,6 +140,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     : 0;
 
   // default is SPLIT_LEVEL_BASED - Evenly chunk sorted entries
+  // TODO(B10): Six entrants split into four level flights produce sizes 2, 2, 2 and 0.
   const chunkSize = Math.ceil(entriesCount / flightsCount);
   let splitEntries = chunkArray(flightEntries, chunkSize);
 
@@ -156,8 +157,11 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   // `seedAssignments`.
   function getDrawEntries(entriesChunk) {
     return (entriesChunk ?? [])
-      .map(({ participantId, scaleValue }) => {
+      .map(({ participantId, scaleValue }: { participantId: string; scaleValue }) => {
+        // TODO(B10): A stale scaled participant without an event entry leaves an empty entry in the flight.
         const entry = eventEntries.find((entry: Entry) => entry.participantId === participantId);
+        // TODO(B10): Refreshing a scale value from 9 to 0 retains 9; a missing value is never filled.
+        // A structured WTN rating is also copied onto an entry field declared numeric.
         if (entry?.scaleValue && scaleValue) entry.scaleValue = scaleValue;
         return entry;
       })

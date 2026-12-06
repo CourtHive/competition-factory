@@ -1,13 +1,24 @@
 import { getAvailablePlayoffProfiles, type AvailablePlayoffProfile } from './getAvailablePlayoffProfiles';
 import { isString } from '@Tools/objects';
 
+import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+
 // constants
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 
 type PositionRange = NonNullable<AvailablePlayoffProfile['playoffFinishingPositionRanges']>[number];
 type PositionRangeMap = { [finishingPosition: number]: PositionRange };
 
-export function getPositionRangeMap({ playoffGroups, drawDefinition, structureId }) {
+export function getPositionRangeMap({
+  playoffGroups,
+  drawDefinition,
+  structureId,
+}: {
+  playoffGroups?: PlayoffGroupConfig[];
+  drawDefinition?: DrawDefinition;
+  structureId?: string;
+}) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!isString(structureId) || !Array.isArray(playoffGroups)) {
     return { error: INVALID_VALUES };

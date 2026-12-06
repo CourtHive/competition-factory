@@ -92,8 +92,7 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
         (a, b) => (a.matchUpStatus === TO_BE_PLAYED ? 1 : 0) - (b.matchUpStatus === TO_BE_PLAYED ? 1 : 0),
       );
       tieMatchUps.push(...existingCollectionMatchUps.slice(0, matchUpCount));
-      // TODO(B10): Deletion notices start at three even when the collection keeps a different number.
-      deletedMatchUpIds.push(...existingCollectionMatchUps.slice(3).map(getMatchUpId));
+      deletedMatchUpIds.push(...existingCollectionMatchUps.slice(matchUpCount).map(getMatchUpId));
     } else {
       tieMatchUps.push(...existingCollectionMatchUps);
 

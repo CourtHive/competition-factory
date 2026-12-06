@@ -11,7 +11,7 @@ import { isObject } from '@Tools/objects';
 import { GROUP, PAIR, SIGNED_IN, TEAM } from '@Constants/participantConstants';
 import { GroupInfo, ParticipantMap } from '@Types/factoryTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
-import { Tournament } from '@Types/tournamentTypes';
+import type { Participant, Tournament } from '@Types/tournamentTypes';
 
 /**
  * A map keyed by ids that come from tournament records: nothing inherited, so an id of "__proto__" is an ordinary key
@@ -57,11 +57,11 @@ const typeMap = {
   [GROUP]: 'groupParticipantIds',
   [PAIR]: 'pairParticipantIds',
   [TEAM]: 'teamParticipantIds',
-};
+} as const;
 const membershipMap = {
   [GROUP]: 'groups',
   [TEAM]: 'teams',
-};
+} as const;
 
 // build up an object with participantId keys which map to deepCopied participants
 // and which include all relevant groupings for each individualParticipant
@@ -162,7 +162,7 @@ export function getParticipantMap({
   return { missingParticipantIds, participantMap, groupInfo };
 }
 
-function signedIn(participant) {
+function signedIn(participant: Participant) {
   // The LATEST recorded state. Deliberately not "present today" — nothing signs anybody out at the end
   // of a day, so this reads SIGNED_IN all week for a Thursday volunteer. Use
   // `getParticipantSignedInOnDate` for the as-of-a-date question.
@@ -175,6 +175,12 @@ function processIndividualParticipantIds({
   participantMap,
   participantType,
   participantId,
+}: {
+  individualParticipantIds: string[];
+  participantCopy: Participant;
+  participantMap: ParticipantMap;
+  participantType?: Participant['participantType'];
+  participantId: string;
 }) {
   const missingParticipantIds: string[] = [];
 
@@ -184,12 +190,13 @@ function processIndividualParticipantIds({
       missingParticipantIds.push(individualParticipantId);
       continue;
     }
-    individualParticipant[typeMap[participantType]].push(participantId);
+    // TODO(B10): Member IDs on an INDIVIDUAL or an untyped participant throw during map construction.
+    individualParticipant[typeMap[participantType as keyof typeof typeMap]].push(participantId);
 
-    if ([TEAM, GROUP].includes(participantType)) {
+    if ([TEAM, GROUP].includes(participantType!)) {
       const { participantRoleResponsibilities, participantOtherName, participantName, participantId, teamId } =
         participantCopy;
-      const membership = membershipMap[participantType];
+      const membership = membershipMap[participantType as keyof typeof membershipMap];
       individualParticipant[membership].push({
         participantRoleResponsibilities,
         participantOtherName,
@@ -200,16 +207,30 @@ function processIndividualParticipantIds({
     }
 
     if (participantType === PAIR) {
+      // TODO(B10): A PAIR with the same player twice stores a missing partner under the key "undefined".
       const partnerParticipantId = individualParticipantIds.find((id) => id !== individualParticipantId);
-      participantMap[individualParticipantId].pairIdMap[participantId] = partnerParticipantId;
-      participantMap[individualParticipantId].pairIdMap[partnerParticipantId] = participantId;
+      participantMap[individualParticipantId].pairIdMap[participantId] = partnerParticipantId!;
+      participantMap[individualParticipantId].pairIdMap[partnerParticipantId!] = participantId;
     }
   }
 
   return { missingParticipantIds };
 }
 
-function initializeParticipantId({ participantMap, participantId }) {
+// Slots start as ID maps. The stored participant is copied in on the second pass.
+type ParticipantMapSlot = Omit<ParticipantMap[string], 'participant' | 'potentialMatchUps'> & {
+  participant: Partial<ParticipantMap[string]['participant']>;
+  potentialMatchUps:
+    ParticipantMap[string]['potentialMatchUps'] | Record<string, ParticipantMap[string]['potentialMatchUps'][number]>;
+};
+
+function initializeParticipantId({
+  participantMap,
+  participantId,
+}: {
+  participantMap: Record<string, ParticipantMapSlot>;
+  participantId: string;
+}) {
   // nothing to do if participantId is present
   if (participantMap[participantId]) return;
 
@@ -224,6 +245,7 @@ function initializeParticipantId({ participantMap, participantId }) {
 
   participantMap[participantId] = {
     structureParticipation: idMap(),
+    // TODO(B10): The internal map declares potentialMatchUps as an array but stores an ID map until hydration.
     potentialMatchUps: idMap(),
     scheduleConflicts: idMap(),
     scheduleItems: [],

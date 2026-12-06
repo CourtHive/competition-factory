@@ -63,6 +63,7 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
       if (winningSide && !removeCompleted) return false;
       if (winningSide || checkScoreHasValue({ score })) {
         if (!winningSide && !removeIncomplete) return false;
+        // TODO(B10): An unselected completed match can trigger tally writes for an unscored deletion.
         matchUpIdsWithScoreValue.push(matchUpId);
       } else if (!removeUnAssigned) return false;
       return matchUpIds?.includes(matchUpId);
@@ -110,7 +111,7 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
     if (matchUpIdsWithScoreValue.length && structure.positionAssignments && !isLadder(drawDefinition?.drawType)) {
       const matchUpFormat = structure?.matchUpFormat ?? drawDefinition?.matchUpFormat ?? event?.matchUpFormat;
 
-      const isDualMatchUp = structureResult.existingMatchUps.some((matchUp) => matchUp.matchUpType === TEAM_MATCHUP);
+      const isDualMatchUp = structureResult.existingMatchUps!.some((matchUp) => matchUp.matchUpType === TEAM_MATCHUP);
       const matchUpFilters = isDualMatchUp ? { matchUpTypes: [TEAM_MATCHUP] } : undefined;
       const { matchUps } = getAllStructureMatchUps({
         afterRecoveryTimes: false,

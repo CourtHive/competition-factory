@@ -10,8 +10,8 @@ import type { GetEventDataArgs } from '@Query/event/getEventData';
 // constants and types
 import { DRAW_DEFINITION_NOT_FOUND, INVALID_EMBARGO, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { EVENT, OBJECT, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
-import type { DrawPublishingDetails, PublishingDetail } from '@Types/publishingTypes';
-import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { DrawPublishingDetails, PublishingDetail, ScheduledRoundDetail } from '@Types/publishingTypes';
+import { type EventPublishStatus, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { Event, Tournament } from '@Types/tournamentTypes';
 import { PUBLISH_EVENT } from '@Constants/topicConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
@@ -139,7 +139,7 @@ export function publishEvent(params: PublishEventArgs): ResultType & { eventData
   return { ...SUCCESS, eventData };
 }
 
-function validateDrawIds({ drawIdsToValidate, eventDrawIds }) {
+function validateDrawIds({ drawIdsToValidate, eventDrawIds }: { drawIdsToValidate: string[]; eventDrawIds: string[] }) {
   const invalidDrawIds = drawIdsToValidate.filter((drawId) => !eventDrawIds.includes(drawId));
   if (invalidDrawIds.length) {
     return decorateResult({
@@ -154,7 +154,7 @@ function hasInvalidEmbargo(embargo?: string): boolean {
   return !!embargo && !isValidEmbargoDate(embargo);
 }
 
-function validateEmbargoValues(drawDetailsParam) {
+function validateEmbargoValues(drawDetailsParam: PublishEventArgs['drawDetails']) {
   if (!drawDetailsParam) return undefined;
 
   for (const drawId of Object.keys(drawDetailsParam)) {
@@ -172,7 +172,7 @@ function validateEmbargoValues(drawDetailsParam) {
   return undefined;
 }
 
-function validateDetailEmbargoes(details) {
+function validateDetailEmbargoes(details?: Record<string, ScheduledRoundDetail>) {
   if (!details) return undefined;
   for (const key of Object.keys(details)) {
     if (hasInvalidEmbargo(details[key].embargo)) {
@@ -182,7 +182,7 @@ function validateDetailEmbargoes(details) {
   return undefined;
 }
 
-function validateStructureDetailEmbargoes(structureDetails) {
+function validateStructureDetailEmbargoes(structureDetails: DrawPublishingDetails['structureDetails']) {
   if (!structureDetails) return undefined;
   for (const id of Object.keys(structureDetails)) {
     const sd = structureDetails[id];
@@ -197,11 +197,17 @@ function validateStructureDetailEmbargoes(structureDetails) {
   return undefined;
 }
 
-function buildExistingDrawDetails({ pubStatus, eventDrawIds }) {
+function buildExistingDrawDetails({
+  pubStatus,
+  eventDrawIds,
+}: {
+  pubStatus?: EventPublishStatus;
+  eventDrawIds: string[];
+}) {
   return Object.keys(pubStatus?.drawDetails ?? {})
     .filter((drawId) => eventDrawIds.includes(drawId))
-    .reduce((details: any, drawId) => {
-      details[drawId] = pubStatus.drawDetails[drawId];
+    .reduce<Record<string, DrawPublishingDetails>>((details, drawId) => {
+      details[drawId] = pubStatus!.drawDetails![drawId];
       return details;
     }, {});
 }
@@ -213,6 +219,13 @@ function applyDrawIdPublishState({
   drawIdsToRemove,
   drawIdsToAdd,
   specifiedDrawIds,
+}: {
+  drawDetails: Record<string, DrawPublishingDetails>;
+  eventDrawIds: string[];
+  drawIdsToValidate: string[];
+  drawIdsToRemove?: string[];
+  drawIdsToAdd?: string[];
+  specifiedDrawIds?: string[];
 }) {
   for (const drawId of eventDrawIds) {
     if (!drawIdsToValidate.length || drawIdsToValidate.includes(drawId)) {
@@ -278,6 +291,7 @@ function mergeDrawDetail({
   event?: Event;
 }) {
   let structureDetails = newDetail.structureDetails ?? drawDetails[drawId].structureDetails;
+  // TODO(B10): Adding MAIN also writes it into the stageDetails object supplied by the caller.
   const stageDetails = newDetail.stageDetails ?? drawDetails[drawId].stageDetails ?? {};
 
   const { structureIdsToRemove = [], structureIdsToAdd = [], stagesToRemove = [], stagesToAdd = [] } = newDetail;
@@ -309,7 +323,7 @@ function mergeDrawDetail({
 
   const drawStages = (
     event?.drawDefinitions?.find((drawDefinition) => drawDefinition.drawId === drawId)?.structures ?? []
-  ).map(({ stage }) => stage as string);
+  ).map(({ stage }) => stage);
 
   applyStageChanges({ stageDetails, stagesToAdd, stagesToRemove, drawStages });
 
@@ -327,6 +341,13 @@ function applyStructureChanges({
   structureIdsToRemove,
   structureDetails,
   event,
+}: {
+  drawDetails: Record<string, DrawPublishingDetails>;
+  drawId: string;
+  structureIdsToAdd: string[];
+  structureIdsToRemove: string[];
+  structureDetails: DrawPublishingDetails['structureDetails'];
+  event?: Event;
 }) {
   const drawStructureIds = (
     event?.drawDefinitions?.find((drawDefinition) => drawDefinition.drawId === drawId)?.structures ?? []
@@ -353,7 +374,18 @@ function applyStructureChanges({
   return undefined;
 }
 
-function applyStageChanges({ stageDetails, stagesToAdd, stagesToRemove, drawStages }) {
+function applyStageChanges({
+  stageDetails,
+  stagesToAdd,
+  stagesToRemove,
+  drawStages,
+}: {
+  stageDetails: NonNullable<DrawPublishingDetails['stageDetails']>;
+  stagesToAdd: string[];
+  stagesToRemove: string[];
+  // A stored structure may omit its stage. The two property lookups below use it as a key.
+  drawStages;
+}) {
   if (stagesToAdd.length) {
     for (const stage of stagesToAdd) {
       stageDetails[stage] = { published: true };

@@ -136,7 +136,7 @@ function policyCheck({
 
   if (isQualifyingStructure) {
     // if structure being rmoved is qualifying structure, ensure no source structures have scored matchUps
-    const getSourceLink = (structureId) =>
+    const getSourceLink = (structureId: string) =>
       drawDefinition.links?.find((link) => link.target.structureId === structureId);
     let sourceStructureId = getSourceLink(structureId)?.source.structureId;
     while (sourceStructureId) {
@@ -173,7 +173,13 @@ function policyCheck({
 // caller can dispatch a notice per changed matchUp. Structures being removed are already
 // spliced out of `drawDefinition` by this point, so nothing here is itself being deleted —
 // no matchUp gets both a MODIFY and a DELETE.
-function removeReferencesToRemovedMatchUps({ removedMatchUpIds, drawDefinition }): {
+function removeReferencesToRemovedMatchUps({
+  removedMatchUpIds,
+  drawDefinition,
+}: {
+  removedMatchUpIds: string[];
+  drawDefinition: DrawDefinition;
+}): {
   modifiedMatchUps: HydratedMatchUp[];
 } {
   const { matchUps } = getAllDrawMatchUps({ drawDefinition });
@@ -193,6 +199,16 @@ function removeReferencesToRemovedMatchUps({ removedMatchUpIds, drawDefinition }
   return { modifiedMatchUps };
 }
 
+type RemovalContext = {
+  qualifyingStructureIds: string[];
+  isMainStageSequence1: boolean;
+  mainStageSequence1?: Structure;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+};
+
+type RelatedStructures = Map<string, string[]>;
+
 function getIdsToRemove({
   qualifyingStructureIds,
   isQualifyingStructure,
@@ -200,11 +216,11 @@ function getIdsToRemove({
   mainStageSequence1,
   drawDefinition,
   structureId,
-}) {
+}: RemovalContext & { isQualifyingStructure: boolean }) {
   const structures = drawDefinition.structures ?? [];
   const structureIds: string[] = structures.map(xa('structureId'));
 
-  const getTargetedStructureIds = (structureId) =>
+  const getTargetedStructureIds = (structureId: string) =>
     drawDefinition.links
       ?.map(
         (link) =>
@@ -214,7 +230,7 @@ function getIdsToRemove({
       )
       .filter(Boolean) ?? [];
 
-  const getQualifyingSourceStructureIds = (structureId) =>
+  const getQualifyingSourceStructureIds = (structureId: string) =>
     drawDefinition.links
       ?.map(
         (link) =>
@@ -246,12 +262,12 @@ function removeMatchUpsAndStructures({
   drawDefinition,
   structureIdsToRemove,
   structureId,
-}) {
+}: RemovalContext & { structureIdsToRemove?: string[]; relatedStructureIdsMap: RelatedStructures }) {
   const removedStructureIds: string[] = [];
   const removedMatchUpIds: string[] = [];
 
   while (structureIdsToRemove?.length) {
-    const idBeingRemoved = structureIdsToRemove.pop();
+    const idBeingRemoved = structureIdsToRemove.pop()!;
     removedMatchUpIds.push(...getRemovedMatchUpIds({ idBeingRemoved, drawDefinition }));
 
     const result = pruneLinksAndStructures({
@@ -276,7 +292,15 @@ function removeMatchUpsAndStructures({
   return { removedMatchUpIds, removedStructureIds };
 }
 
-function getTargetedStructureIds({ idBeingRemoved, relatedStructureIdsMap, mainStageSequence1, structureId }) {
+function getTargetedStructureIds({
+  idBeingRemoved,
+  relatedStructureIdsMap,
+  mainStageSequence1,
+  structureId,
+}: Pick<RemovalContext, 'mainStageSequence1' | 'structureId'> & {
+  idBeingRemoved: string;
+  relatedStructureIdsMap: RelatedStructures;
+}) {
   return (
     idBeingRemoved &&
     relatedStructureIdsMap.get(idBeingRemoved)?.filter(
@@ -293,7 +317,7 @@ function pruneLinksAndStructures({
   idBeingRemoved,
   drawDefinition,
   structureId,
-}) {
+}: Omit<RemovalContext, 'mainStageSequence1'> & { idBeingRemoved: string }) {
   const removedStructureIds: string[] = [];
 
   drawDefinition.links =
@@ -315,7 +339,13 @@ function pruneLinksAndStructures({
   return { removedStructureIds };
 }
 
-function getRemovedMatchUpIds({ idBeingRemoved, drawDefinition }) {
+function getRemovedMatchUpIds({
+  idBeingRemoved,
+  drawDefinition,
+}: {
+  idBeingRemoved: string;
+  drawDefinition: DrawDefinition;
+}) {
   const { structure } = findStructure({
     structureId: idBeingRemoved,
     drawDefinition,

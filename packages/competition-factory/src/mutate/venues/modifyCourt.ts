@@ -85,7 +85,7 @@ export function planCourtModification({
   const validReplacementAttributes = Object.keys(modifications).filter((attribute) => validReplacements.has(attribute));
 
   const replacements = Object.fromEntries(
-    validReplacementAttributes.map((attribute) => [attribute, modifications[attribute]]),
+    validReplacementAttributes.map((attribute) => [attribute, modifications[attribute as keyof Court]]),
   );
 
   let availability: { commit: () => void } | undefined;

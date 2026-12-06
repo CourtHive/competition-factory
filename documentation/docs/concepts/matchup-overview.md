@@ -116,8 +116,7 @@ MatchUps progress through various states:
 ### During Match
 
 - **IN_PROGRESS** - Match currently being played
-- **SUSPENDED** - Match temporarily halted
-- **INTERRUPTED** - Match paused (rain delay, etc.)
+- **SUSPENDED** - Match temporarily halted (rain delay, etc.)
 
 ### Post-Match
 

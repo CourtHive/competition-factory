@@ -107,7 +107,15 @@ export function reorderUpcomingMatchUps(params: ReorderUpcomingMatchUpsArgs) {
   return { ...SUCCESS };
 }
 
-function resolveAssignment({ tournamentRecords, context, scheduledTime }): Resolved {
+function resolveAssignment({
+  tournamentRecords,
+  context,
+  scheduledTime,
+}: {
+  tournamentRecords: TournamentRecords;
+  context: UpcomingMatchUpContext;
+  scheduledTime?: string;
+}): Resolved {
   if (!validTimeValue(scheduledTime)) return { error: INVALID_TIME };
   const tournamentRecord = tournamentRecords[context?.tournamentId];
   const { drawDefinition } = findDrawDefinition({ tournamentRecord, drawId: context?.drawId });

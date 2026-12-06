@@ -135,7 +135,7 @@ export function getSideDrawPosition({
   matchUp?: any;
 }): number | undefined {
   if (!sideNumber) return undefined;
-  const drawPositions = matchUp?.drawPositions ?? [];
+  const drawPositions: number[] = matchUp?.drawPositions ?? [];
   const present = drawPositions.filter(Boolean);
   if (!present.length) return undefined;
 

@@ -220,21 +220,25 @@ export function bulkReschedule({
   return { ...SUCCESS, rescheduled, notRescheduled, allRescheduled };
 }
 
-function getScheduledNotCompleted({ tournamentRecord, matchUpIds }) {
+function getScheduledNotCompleted({
+  tournamentRecord,
+  matchUpIds,
+}: Pick<BulkRescheduleArgs, 'matchUpIds'> & { tournamentRecord: Tournament }) {
   const { matchUps } = allTournamentMatchUps({
     matchUpFilters: { matchUpIds },
     tournamentRecord,
   });
 
-  const notCompleted = ({ matchUpStatus }) => !completedMatchUpStatuses.includes(matchUpStatus);
+  const notCompleted = ({ matchUpStatus }: Pick<HydratedMatchUp, 'matchUpStatus'>) =>
+    !completedMatchUpStatuses.includes(matchUpStatus!);
 
   return matchUps
     ?.filter((matchUp) => hasSchedule({ schedule: matchUp.schedule }))
     .filter((matchUp) => notCompleted({ matchUpStatus: matchUp.matchUpStatus }));
 }
 
-function groupByDrawId(matchUps) {
-  return matchUps.reduce((drawIdMap, matchUp) => {
+function groupByDrawId(matchUps: HydratedMatchUp[]) {
+  return matchUps.reduce<Record<string, string[]>>((drawIdMap, matchUp) => {
     const { matchUpId, drawId } = matchUp;
     if (drawIdMap[drawId]) {
       drawIdMap[drawId].push(matchUpId);

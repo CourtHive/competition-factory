@@ -57,7 +57,7 @@ export function getSourceRounds({
 
   // get a map of which rounds produce which finishingPositions for positions
   // which are relevant, e.g. aren't already playedoff positions in current structure
-  const playoffPositionSourceRoundsMap: any = getFinishingPositionSourceRoundsMap({
+  const playoffPositionSourceRoundsMap: SourceRoundsMap | undefined = getFinishingPositionSourceRoundsMap({
     finishingPositions: relevantPlayoffPositions,
     drawDefinition,
     structureId,
@@ -126,7 +126,8 @@ export function getSourceRounds({
 }
 
 export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }) {
-  const playoffRoundsRanges = playoffSourceRounds.map((roundNumber) => {
+  // TODO(B10): A requested round missing from the profile or lacking its loser range throws instead of returning ranges.
+  const playoffRoundsRanges = playoffSourceRounds.map((roundNumber: number) => {
     const rangeDefinition = roundProfile[roundNumber].finishingPositionRange.loser;
     const [min, max] = rangeDefinition;
     const finishingPositions = generateRange(min, (max || min) + 1);

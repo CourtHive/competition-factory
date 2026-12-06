@@ -4,6 +4,9 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DOUBLES } from '@Constants/eventConstants';
 
+import type { Participant, EventTypeUnion } from '@Types/tournamentTypes';
+import type { DrawMaticRatings } from './generateDrawMaticRound';
+
 const DEFAULT_RATING = 0;
 
 /**
@@ -11,11 +14,25 @@ const DEFAULT_RATING = 0;
  * `generateDynamicRatings` produced, whose scaleValue is read through the scale's accessor (`resolveScaleValueNumber`).
  * A pair's rating is the sum of its individuals'.
  */
-export function getSideRatings({ tournamentParticipants, adHocRatings, eventType, scaleName, pairing }) {
-  const defaultRating = ratingsParameters[scaleName]?.defaultInitialization ?? DEFAULT_RATING;
+export function getSideRatings({
+  tournamentParticipants,
+  adHocRatings,
+  eventType,
+  scaleName,
+  pairing,
+}: {
+  tournamentParticipants?: Pick<Participant, 'participantId' | 'individualParticipantIds'>[];
+  adHocRatings: DrawMaticRatings;
+  eventType?: EventTypeUnion;
+  scaleName?: string;
+  pairing: string;
+}) {
+  const defaultRating =
+    ratingsParameters[scaleName as keyof typeof ratingsParameters]?.defaultInitialization ?? DEFAULT_RATING;
   const ratingOf = (participantId: string): number => {
     const rating = adHocRatings[participantId];
     const scaleValue = rating && typeof rating === 'object' && 'scaleValue' in rating ? rating.scaleValue : rating;
+    // TODO(B10): A valid zero ELO rating falls through to the default of 1500.
     return resolveScaleValueNumber(scaleValue, { scaleName }) || defaultRating;
   };
   return pairing.split('|').map((participantId) => {
