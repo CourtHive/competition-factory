@@ -84,7 +84,14 @@ export function setEntryPositions({ tournamentRecord, entryPositions, drawDefini
   if (paramsCheck.error) return paramsCheck;
   if (!Array.isArray(entryPositions)) return { error: INVALID_VALUES };
 
-  // TODO(B10): A later invalid position returns an error after earlier changes were already applied.
+  // every positioning is checked before any is applied, so a refusal leaves every entry as it was
+  for (const { participantId, entryPosition } of entryPositions) {
+    const paramsCheck = requireParams({ tournamentRecord, participantId }, [TOURNAMENT_RECORD, PARTICIPANT_ID]);
+    if (paramsCheck.error) return paramsCheck;
+    if (entryPosition !== undefined && !Number.isSafeInteger(entryPosition))
+      return { error: INVALID_VALUES, entryPosition };
+  }
+
   for (const positioning of entryPositions) {
     const { participantId, entryPosition } = positioning;
     const result = setEntryPosition({
