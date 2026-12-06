@@ -5,12 +5,37 @@ import { constantToString } from '@Tools/strings';
 import { treeMatchUps } from './eliminationTree';
 
 // constants and types
+import type { PlayoffAttributes, PolicyDefinitions } from '@Types/factoryTypes';
 import { MAIN, CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
+import type { FeedInPolicy } from '@Types/policyShapes';
+import type { DrawLink } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { DrawLink } from '@Types/tournamentTypes';
 
-export function feedInChampionship(params) {
+type FeedInChampionshipArgs = {
+  playoffStructureNameBase?: string;
+  finishingPositionOffset?: number;
+  playoffAttributes?: PlayoffAttributes;
+  policyDefinitions?: PolicyDefinitions;
+  appliedPolicies?: PolicyDefinitions;
+  feedPolicy?: FeedInPolicy;
+  stageSequence?: number;
+  feedsFromFinal?: number;
+  staggeredEntry?: boolean;
+  structureName?: string;
+  structureId?: string;
+  matchUpType?: string;
+  skipRounds?: number;
+  feedRounds?: number;
+  idPrefix?: string;
+  drawSize: number;
+  isMock?: boolean;
+  uuids?: (string | undefined)[];
+  stage?: string;
+  fmlc?: boolean;
+};
+
+export function feedInChampionship(params: FeedInChampionshipArgs) {
   const {
     finishingPositionOffset,
     stageSequence = 1,
@@ -30,10 +55,12 @@ export function feedInChampionship(params) {
     fmlc,
   } = params;
 
+  /* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- a falsy policy falls through to the next source */
   const feedPolicy =
     params.feedPolicy ||
     params.policyDefinitions?.[POLICY_TYPE_FEED_IN] ||
     params.appliedPolicies?.[POLICY_TYPE_FEED_IN];
+  /* eslint-enable @typescript-eslint/prefer-nullish-coalescing */
 
   const mainParams = {
     finishingPositionOffset,

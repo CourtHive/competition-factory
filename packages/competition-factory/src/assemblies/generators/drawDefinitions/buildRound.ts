@@ -10,7 +10,7 @@ type BuildRoundArgs = {
   roundNumber: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
+  uuids?: (string | undefined)[];
   matchUps: MatchUp[];
   nodes?: any[];
 };

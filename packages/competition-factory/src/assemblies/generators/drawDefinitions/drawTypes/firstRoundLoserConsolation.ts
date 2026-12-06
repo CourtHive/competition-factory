@@ -5,10 +5,27 @@ import { treeMatchUps } from './eliminationTree';
 
 // constants and types
 import { MAIN, CONSOLATION, LOSER, TOP_DOWN } from '@Constants/drawDefinitionConstants';
+import type { PlayoffAttributes } from '@Types/factoryTypes';
 import { DrawLink, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function firstRoundLoserConsolation(params) {
+type FirstRoundLoserConsolationArgs = {
+  consolationStructureName?: string;
+  finishingPositionOffset?: number;
+  playoffAttributes?: PlayoffAttributes;
+  staggeredEntry?: boolean;
+  stageSequence?: number;
+  structureName?: string;
+  structureId?: string;
+  matchUpType?: string;
+  drawSize: number;
+  idPrefix?: string;
+  isMock?: boolean;
+  stage?: string;
+  uuids?: string[];
+};
+
+export function firstRoundLoserConsolation(params: FirstRoundLoserConsolationArgs) {
   const {
     finishingPositionOffset = 0,
     playoffAttributes,

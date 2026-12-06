@@ -24,8 +24,19 @@ type FeedInMatchUpsArgs = {
   idPrefix?: string;
   drawSize?: number;
   isMock?: boolean;
-  uuids?: string[];
+  uuids?: (string | undefined)[];
   fmlc?: boolean;
+};
+
+type FeedRoundNode = {
+  children?: (FeedRoundNode | undefined)[];
+  drawPosition?: number;
+  roundPosition?: number;
+  roundNumber?: number;
+  matchUpId?: string;
+  matchUps?: MatchUp[];
+  feed?: boolean;
+  fed?: number;
 };
 
 export function feedInMatchUps(params: FeedInMatchUpsArgs) {
@@ -108,7 +119,8 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
   // initialize round creation variables
   let fed = 0; // keep track of even/odd feed rounds
   let matchUps: MatchUp[] = []; // accumulate matchUps
-  let roundNodes; // an array of nodes
+  // The empty-array result below can itself carry the round number and matches.
+  let roundNodes: (FeedRoundNode[] & Pick<FeedRoundNode, 'matchUps' | 'roundNumber'>) | undefined;
   let roundNumber = 1; // initial roundNumber
 
   // firstRoundDrawPositions are generated and assigned drawPositions
@@ -117,7 +129,7 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
   }));
 
   // initial nodes fed into buildRound
-  let nodes = firstRoundDrawPositions;
+  let nodes: FeedRoundNode[] = firstRoundDrawPositions;
 
   // drawPosition within structure; offset used for feedRounds
   let drawPosition: number | undefined = positionsFed + 1;
@@ -137,6 +149,7 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
       const roundIterations = instanceCount(feedRoundsProfile)[baseDrawRound];
       const iterationRange = generateRange(0, roundIterations);
       const finishingRoundNumber = roundsCount + 1 - roundNumber;
+      // TODO(B10): An empty finishing-round list hides links numbered from the start and can generate negative positions.
       const isLinkFedRound =
         linkFedFinishingRoundNumbers?.includes(finishingRoundNumber) ?? linkFedRoundNumbers?.includes(roundNumber);
 
