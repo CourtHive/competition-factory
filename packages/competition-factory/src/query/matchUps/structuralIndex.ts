@@ -26,6 +26,7 @@ import type {
   Participant,
   PositionAssignment,
   Structure,
+  TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
 
@@ -242,7 +243,7 @@ function indexLines({
   }));
   return (dual.matchUp.tieMatchUps ?? []).map((matchUp) => {
     // a line's own tieFormat, else its dual's (which already fell back to the structure, draw and event)
-    const tieFormat =
+    const tieFormat: TieFormat | undefined =
       matchUp.tieFormat || matchUp.tieFormatId
         ? resolveTieFormat({ drawDefinition, structure, matchUp, event })?.tieFormat
         : dualTieFormat;
