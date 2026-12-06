@@ -239,7 +239,7 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
 }
 
 export function addPressureOrder({ participantResults }: { participantResults: Record<string, TallyResult> }) {
-  const sum = (values) => values.reduce((total, value) => total + parseFloat(value), 0);
+  const sum = (values) => values.reduce((total: number, value) => total + parseFloat(value), 0);
   const avg = (values: number[]) => parseFloat((sum(values) / values.length).toFixed(2));
   const pressureOrder = Object.keys(participantResults)
     .map((participantId) => {
@@ -248,6 +248,7 @@ export function addPressureOrder({ participantResults }: { participantResults: R
       const averagePressure = pressureScores?.length ? avg(pressureScores) : 0;
       return { participantId, averagePressure };
     })
+    // TODO(B10): Equal average pressure receives different places according to ledger insertion order.
     .sort((a, b) => (b.averagePressure || 0) - (a.averagePressure || 0))
     .map((results, i) => ({ ...results, order: i + 1 }));
 
