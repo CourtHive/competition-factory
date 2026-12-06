@@ -865,10 +865,8 @@ describe('generateTieMatchUpScore guards', () => {
   });
 
   it('handles groupValue default winGoal path (no winCriteria on group)', () => {
-    // When group has no winCriteria, the else branch (line 96-101) is exercised.
-    // The group's matchUpCount is not set (only matchUpsCount is accumulated),
-    // so winGoal becomes NaN and no side reaches it — no groupValue awarded.
-    // The coverage value is in exercising the code path.
+    // When the group has no winCriteria, the default is a majority of the group's matchUps (matchUpsCount,
+    // accumulated across its collections): 2 of 3 here, which side 1 reaches.
     const tieFormat = {
       winCriteria: { aggregateValue: true },
       collectionGroups: [{ groupNumber: 1, groupValue: 4 }],
@@ -900,7 +898,7 @@ describe('generateTieMatchUpScore guards', () => {
       tieFormat: tieFormat as any,
     });
 
-    // No group winner resolved due to undefined matchUpCount on group
-    expect(result.scoreStringSide1).toBe('0-0');
+    // side 1 won 2 of the group's 3 matchUps, a majority, so it takes the groupValue of 4
+    expect(result.scoreStringSide1).toBe('4-0');
   });
 });

@@ -123,10 +123,16 @@ export function collectionMatchUpActions({
 
   // extra step to avoid edge case where individual participant is part of both teams
   const availableIds = availableParticipantIds?.filter((id) => !allParticipantIds?.includes(id));
-  // TODO(B10): Without a side number, available participants are grouped and this filter drops both groups.
+  // without a sideNumber the available players are grouped by side, which this profile filter does not match: ASSIGN
+  // is offered for a side only, so its ids always come with their profiles
   const available = availableParticipants?.filter(({ participantId }) => availableIds.includes(participantId));
 
-  if (isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) && assignmentAvailable && availableIds?.length) {
+  if (
+    sideNumber &&
+    isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) &&
+    assignmentAvailable &&
+    availableIds?.length
+  ) {
     validActions.push({
       availableParticipantIds: availableIds,
       method: ASSIGN_TEAM_POSITION_METHOD,
