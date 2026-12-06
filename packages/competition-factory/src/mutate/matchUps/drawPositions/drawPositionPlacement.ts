@@ -1060,9 +1060,9 @@ export function propagateConsolationBye({
   }
 
   const byePropagation = firstRoundFeedersWon({ drawPositions: updatedDrawPositions, structureId, matchUpsMap });
-  if (byePropagation && loserMatchUp) {
+  // a loser target without a drawPosition has no seat to reserve: `directLoser` decides the seat when the loser arrives
+  if (byePropagation && loserMatchUp && loserTargetDrawPosition) {
     const { structureId } = loserMatchUp;
-    // TODO(B10): A loser target can lack a draw position, which assignDrawPositionBye requires.
     const result = assignDrawPositionBye({
       drawPosition: loserTargetDrawPosition,
       byeFromPropagation: true,
@@ -1325,8 +1325,8 @@ function directWinnerViaLink({
 }) {
   const targetMatchUpDrawPositions = winnerMatchUp.drawPositions ?? [];
   const targetMatchUpDrawPosition = getSideDrawPosition({
-    // TODO(B10): Adding one to an absent slot index passes NaN to the side lookup when directing by match-up ID.
-    sideNumber: winnerMatchUpDrawPositionIndex + 1,
+    // an absent slot index names no side; the unfilled-seat fallback below places the winner
+    sideNumber: winnerMatchUpDrawPositionIndex === undefined ? undefined : winnerMatchUpDrawPositionIndex + 1,
     structureId: winnerMatchUp.structureId,
     matchUp: winnerMatchUp,
     drawDefinition,
@@ -1454,7 +1454,7 @@ function directWinnerViaLink({
   return undefined;
 }
 
-function propagateLineUp({
+export function propagateLineUp({
   projectedWinningSide,
   tournamentRecord,
   drawDefinition,
@@ -1466,8 +1466,10 @@ function propagateLineUp({
 }) {
   const side = dualMatchUp.sides?.find((s) => s.sideNumber === projectedWinningSide);
   if (!side?.lineUp) return;
+  // outside a feed round the target side is reckoned from the dual's roundPosition: without one it is unknown, and a
+  // line-up written to a guessed side would stand on the opponent's
+  if (!winnerMatchUp.feedRound && typeof dualMatchUp.roundPosition !== 'number') return;
 
-  // TODO(B10): A dual without a round position passes undefined to the numeric side calculation.
   const { sideNumber: targetSideNumber, lineUp } = planWinnerLineUp(
     side.lineUp,
     dualMatchUp.roundPosition,
@@ -1475,8 +1477,8 @@ function propagateLineUp({
   );
 
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(({ matchUpId }) => matchUpId === winnerMatchUp.matchUpId);
+  if (!targetMatchUp) return;
 
-  // TODO(B10): The stored winner lookup can return undefined before its sides are read and written.
   const updatedSides = [1, 2].map((sideNumber) => {
     const existingSide = targetMatchUp.sides?.find((s) => s.sideNumber === sideNumber) ?? {};
     return { ...existingSide, sideNumber };

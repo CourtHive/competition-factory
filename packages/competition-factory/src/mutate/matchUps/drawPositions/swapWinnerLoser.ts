@@ -476,8 +476,11 @@ function followWinnerAcrossResort({
   });
   if (!followedSide || followedSide === matchUp.winningSide) return;
 
-  // TODO(B10): A stored side without a sideNumber becomes side 1 during a winner swap.
-  const otherSide = (sideNumber: number | undefined) => (sideNumber === 1 ? 2 : 1);
+  // a side that names no sideNumber is left as it is: it is not side 2, and swapping must not make it side 1
+  const otherSide = (sideNumber: number | undefined) => {
+    if (sideNumber === 1) return 2;
+    return sideNumber === 2 ? 1 : sideNumber;
+  };
   // winningSide, sideExitProvenance and sideStatusCodes: the winner is on the other side, so each moves to it
   swapSideFacts(matchUp, true);
 

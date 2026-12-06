@@ -1728,11 +1728,10 @@ function advanceFromTarget({
   if (!nextWinnerMatchUp || awardsEmptySeat) return decorateResult({ result: { ...SUCCESS }, stack });
 
   // any remaining drawPosition in targetMatchUp should be advanced
-  // TODO(B10): Two target positions and no walkover winning side produce a NaN index.
-  const drawPositionToAdvance =
-    targetMatchUpDrawPositions.length === 2
-      ? targetMatchUpDrawPositions[walkoverWinningSide - 1]
-      : targetMatchUpDrawPositions[0];
+  // with both positions present only the walkover winning side names one; without it nothing advances
+  let drawPositionToAdvance: number | undefined;
+  if (targetMatchUpDrawPositions.length !== 2) drawPositionToAdvance = targetMatchUpDrawPositions[0];
+  else if (walkoverWinningSide) drawPositionToAdvance = targetMatchUpDrawPositions[walkoverWinningSide - 1];
 
   const { positionAssignments } = getPositionAssignments({ structure });
   const assignment = positionAssignments?.find((a) => a.drawPosition === drawPositionToAdvance);
@@ -2081,7 +2080,7 @@ function advanceFromStandingExit({
   return decorateResult({ result: { ...SUCCESS }, stack });
 }
 
-function advanceByeAdvancedDrawPosition({
+export function advanceByeAdvancedDrawPosition({
   nextWinnerMatchUpDrawPositions,
   nextWinnerMatchUpHasDrawPosition,
   noContextNextWinnerMatchUp,
@@ -2096,7 +2095,7 @@ function advanceByeAdvancedDrawPosition({
   EXIT,
 }) {
   // WO/WO advanced by BYE
-  // TODO(B10): The BYE path can reach this read after a stored winner lookup returned undefined.
+  if (!noContextNextWinnerMatchUp) return decorateResult({ result: { error: MISSING_MATCHUP }, stack });
   const nextTargetData = positionTargets({
     matchUpId: noContextNextWinnerMatchUp.matchUpId,
     inContextDrawMatchUps,
@@ -2439,7 +2438,7 @@ function advanceByeAdvancedDrawPosition({
  * Deliberately NOT derived from the target's `drawPositions` array, which rule 5 forbids reading
  * the shape of — and which is empty on this path in any case.
  */
-function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
+export function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
   if (!sourceMatchUp?.matchUpId || !nextWinnerMatchUp?.matchUpId) return undefined;
 
   if (nextWinnerMatchUp.feedRound) {
@@ -2475,14 +2474,14 @@ function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, so
     if (seated) return seated.sideNumber;
   }
 
-  const feeders = inContextDrawMatchUps
-    .filter(
-      ({ winnerMatchUpId, loserMatchUpId }: HydratedMatchUp) =>
-        winnerMatchUpId === nextWinnerMatchUp.matchUpId || loserMatchUpId === nextWinnerMatchUp.matchUpId,
-    )
-    // TODO(B10): A feeder without roundPosition makes the ordering comparator return NaN.
-    // feeders MUST be sorted by roundPosition — the same ordering getExitWinningSide relies on
-    .sort((a, b) => a.roundPosition - b.roundPosition);
+  const feeders = inContextDrawMatchUps.filter(
+    ({ winnerMatchUpId, loserMatchUpId }: HydratedMatchUp) =>
+      winnerMatchUpId === nextWinnerMatchUp.matchUpId || loserMatchUpId === nextWinnerMatchUp.matchUpId,
+  );
+  // a feeder without a roundPosition cannot be ordered, so the arrival side is unknown
+  if (feeders.some(({ roundPosition }: HydratedMatchUp) => typeof roundPosition !== 'number')) return undefined;
+  // feeders MUST be sorted by roundPosition — the same ordering getExitWinningSide relies on
+  feeders.sort((a, b) => a.roundPosition - b.roundPosition);
 
   const index = feeders.findIndex(({ matchUpId }: HydratedMatchUp) => matchUpId === sourceMatchUp.matchUpId);
   return index === -1 ? undefined : index + 1;

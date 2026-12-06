@@ -178,12 +178,12 @@ export function attachStructures({
           const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp;
           Object.assign(matchUp, attribs);
           if (tieMatchUps?.length) {
-            // TODO(B10): Tie modifications are written to the outer map, leaving this lookup empty.
             const modifiedTieMatchUpsMap: Partial<Record<string, MatchUp>> = {};
             tieMatchUps.forEach(
-              (modifiedTieMatchUp: MatchUp) => (modifiedMatchUpMap[modifiedTieMatchUp.matchUpId] = modifiedTieMatchUp),
+              (modifiedTieMatchUp: MatchUp) =>
+                (modifiedTieMatchUpsMap[modifiedTieMatchUp.matchUpId] = modifiedTieMatchUp),
             );
-            matchUp.tieMatchUps.forEach((tm: MatchUp) => Object.assign(tm, modifiedTieMatchUpsMap[tm.matchUpId]));
+            matchUp.tieMatchUps?.forEach((tm: MatchUp) => Object.assign(tm, modifiedTieMatchUpsMap[tm.matchUpId]));
           }
           modifiedMatchUpMap[matchUp.matchUpId].matchUp = matchUp;
           // The payload is pre-built from `matchUpModifications`, so `event` and `drawDefinition`

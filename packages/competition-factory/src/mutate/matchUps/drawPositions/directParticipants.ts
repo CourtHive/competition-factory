@@ -12,7 +12,7 @@ import { directLoser } from './directLoser';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
-import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_POSITION, MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type { MatchUp, Structure } from '@Types/tournamentTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
@@ -245,9 +245,11 @@ function processDrawPositionDirecting({
   }
 
   if (byeMatchUp) {
-    const targetMatchUpDrawPositions = byeMatchUp.drawPositions ?? [];
-    // TODO(B10): A BYE target with no positions passes Infinity as the draw position.
-    const backdrawPosition = Math.min(...targetMatchUpDrawPositions.filter(Boolean));
+    const targetMatchUpDrawPositions: number[] = (byeMatchUp.drawPositions ?? []).filter(Boolean);
+    // a BYE target holds its positions from generation; refuse rather than place a BYE on Infinity
+    if (!targetMatchUpDrawPositions.length)
+      return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack, context: { byeMatchUp } });
+    const backdrawPosition = Math.min(...targetMatchUpDrawPositions);
     const targetStructureId = byeTargetLink.target.structureId;
     const result = assignDrawPositionBye({
       drawPosition: backdrawPosition,
