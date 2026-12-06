@@ -58,7 +58,13 @@ import {
 } from '@Global/state/globalState';
 
 // constants and types
-import { INVALID_VALUES, INVALID_WINNING_SIDE, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
+import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
+import {
+  INVALID_SCORE,
+  INVALID_VALUES,
+  INVALID_WINNING_SIDE,
+  SETTLE_BOUND_REACHED,
+} from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, MatchUp, Set as SetType, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
@@ -160,6 +166,39 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   return setResolvedMatchUpStatus(params, tournamentRecords);
 }
 
+/** the score domain a call's scores are checked against: the draw's competitionProfile, else the scoring policy */
+function callScoreDomain({
+  policyDefinitions,
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: Pick<SetMatchUpStatusArgs, 'policyDefinitions' | 'tournamentRecord' | 'drawDefinition' | 'event'>) {
+  const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, drawDefinition, event });
+  return resolveScoreDomain({
+    appliedPolicies: { ...appliedPolicies, ...policyDefinitions },
+    competitionProfile: drawDefinition?.competitionProfile,
+  });
+}
+
+function scoreDomainRefusal({
+  policyDefinitions,
+  tournamentRecord,
+  drawDefinition,
+  outcome,
+  event,
+}: Pick<SetMatchUpStatusArgs, 'policyDefinitions' | 'tournamentRecord' | 'drawDefinition' | 'outcome' | 'event'>) {
+  const sets = outcome?.score?.sets;
+  if (!sets?.length) return undefined;
+  const scoreDomain = callScoreDomain({ policyDefinitions, tournamentRecord, drawDefinition, event });
+  const violation = scoreDomainViolation(sets, scoreDomain);
+  if (!violation) return undefined;
+  return {
+    result: { error: INVALID_SCORE },
+    info: 'a score lies outside the score domain',
+    context: { scoreDomain, ...violation },
+  };
+}
+
 function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecords: TournamentRecords): ResultType {
   const stack = 'setMatchUpStatus';
   const {
@@ -225,6 +264,11 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   if (outcome?.winningSide != null && ![1, 2].includes(outcome.winningSide)) {
     return { error: INVALID_WINNING_SIDE };
   }
+
+  // SCORES LIE IN THE SCORE DOMAIN, checked before the first write: whole numbers from 0 unless the scoring policy, or
+  // the draw's competitionProfile (which takes precedence), declares otherwise
+  const domainRefusal = scoreDomainRefusal({ ...params, outcome });
+  if (domainRefusal) return decorateResult({ ...domainRefusal, stack });
 
   // REASONS ARE READ ONCE, HERE, keyed as they are stored: `sideStatusCodes`, `matchUpStatusCode`, and the explicit
   // `clearStatusCodes`. Refused before the first write, as an invalid winner is.
@@ -339,6 +383,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
         propagateExitStatus,
         propagateRetirementAsExit,
         disableScoreValidation,
+        scoreDomain: callScoreDomain(params),
         disableAutoCalc,
         enableAutoCalc,
       },
@@ -506,6 +551,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       winningSide: outcome?.winningSide,
       allowChangePropagation,
       disableScoreValidation,
+      scoreDomain: callScoreDomain(params),
       score: outcome?.score,
       propagateExitStatus,
       propagateRetirementAsExit,
