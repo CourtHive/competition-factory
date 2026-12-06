@@ -42,7 +42,7 @@
   "src/mutate/tieFormat": 5,
   "src/mutate/tournaments/mutationLocks": 1,
   "src/query/base": 3,
-  "src/query/drawDefinition": 42,
+  "src/query/drawDefinition": 36,
   "src/query/drawDefinition/avoidance": 17,
   "src/query/drawDefinition/matchUpActions": 32,
   "src/query/drawDefinition/positionActions": 15,

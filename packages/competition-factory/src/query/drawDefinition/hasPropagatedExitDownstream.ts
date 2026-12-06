@@ -1,5 +1,6 @@
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 /**
  * Whether a propagated exit downstream must BLOCK the clear of this matchUp.
@@ -55,6 +56,7 @@ export function hasPropagatedExitDownstream(params) {
   // relevantLink is passed in iterative calls (see below)
   const { targetData, matchUpsMap } = params;
 
+  // TODO(B10): Checking for a propagated exit before position targets are available throws.
   const {
     targetMatchUps: { loserMatchUp },
   } = targetData;
@@ -66,7 +68,7 @@ export function hasPropagatedExitDownstream(params) {
 
   const isLoserMatchUpWO = isExit(loserMatchUp?.matchUpStatus);
   const hasLoserMatchUpUpstreamWOMatches = !!matchUpsMap?.drawMatchUps.find(
-    (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
+    (m: HydratedMatchUp) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
   );
 
   //if there is a downstream match with two propagated exits we mark it as active

@@ -6,10 +6,17 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
 import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
+import { DrawDefinition, DrawLink, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { DRAW, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
+
+type DownstreamArgs = {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  targetData: ReturnType<typeof positionTargets>;
+  relevantLink?: DrawLink;
+};
 
 /** one walk: the answers already given, and the first refusal met (a malformed round link downstream) */
 /**
@@ -23,7 +30,7 @@ type Walk = { seen: Map<string, boolean>; refused?: ResultType; carriedExitsAreI
  * "nothing downstream". A caller that returns results asks `getTargetsDownstream`, which returns that
  * refusal as an error instead.
  */
-export function isActiveDownstream(params): boolean {
+export function isActiveDownstream(params: DownstreamArgs): boolean {
   return activeBelow(params, { seen: new Map() });
 }
 
