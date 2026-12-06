@@ -109,12 +109,13 @@ export function modifyEvent(params: ModifyEventArgs): ResultType {
   const categoryResult = checkCategoryUpdates({ ...params, ...participantsProfile, enteredParticipants, stack });
   if (categoryResult.error) return categoryResult;
 
-  // TODO(B10): Refusing an invalid entry profile can leave date changes from this request in place.
-  const dateResult = dateUpdates({ ...params, stack });
-  if (dateResult.error) return dateResult;
-
+  // the entry profile is validated before the dates are written: the date update is the first write, so every
+  // refusal must come before it
   const entryProfileResult = mergeEntryProfile({ event, entryProfile: eventUpdates.entryProfile, stack });
   if (entryProfileResult.error) return entryProfileResult;
+
+  const dateResult = dateUpdates({ ...params, stack });
+  if (dateResult.error) return dateResult;
 
   if (eventUpdates.eventType) event.eventType = eventUpdates.eventType;
   if (eventUpdates.eventName) event.eventName = eventUpdates.eventName;
