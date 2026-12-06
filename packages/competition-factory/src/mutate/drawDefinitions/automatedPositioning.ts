@@ -341,8 +341,6 @@ function handleQualifiersAndUnseeded({
     if (result.error) {
       return { error: result.error };
     }
-    // TODO(B10): positionQualifiers never returns a conflict count for this report.
-    if (result.conflicts) conflicts.qualifierConflicts = result.conflicts;
     positioningReport.push({
       action: 'positionQualifiers',
       qualifierDrawPositions: result.qualifierDrawPositions,
