@@ -65,8 +65,8 @@ export function getRoundMatchUps({
     }, [])
     .sort(numericSort)
     .map((roundNumber) => {
-      // TODO(B10): A stored numeric-string round is counted above but its matchUps fail this numeric comparison.
-      const roundMatchUps = matchUps.filter((matchUp) => matchUp.roundNumber === roundNumber);
+      // a round stored as a numeric string (imported records) belongs to the round it names
+      const roundMatchUps = matchUps.filter((matchUp) => Number(matchUp.roundNumber) === roundNumber);
       const hasTeamMatchUps = roundMatchUps.find(({ matchUpType }) => matchUpType === TEAM);
       // if there are TEAM matchUps then all other matchUpTypes must be removed
       const consideredMatchUps = hasTeamMatchUps
@@ -110,11 +110,10 @@ export function getRoundMatchUps({
     // and if the last provided round has power-of-two matchUpsCount, add details for the matchUps which are "missing"
     if (maxRoundMatchUpsCount > 1 && isPowerOf2(maxRoundMatchUpsCount)) {
       const nextRound = maxRoundNumber + 1;
-      // TODO(B10): Interpolating from eight matchUps yields two one-match finals.
-      const lastRound = nextRound + maxRoundMatchUpsCount / 2;
-      const roundsToInterpolate = generateRange(nextRound, lastRound);
+      // each following round halves, down to a final of one matchUp: log2(count) rounds
+      const roundsToInterpolate = generateRange(nextRound, nextRound + Math.log2(maxRoundMatchUpsCount));
       roundsToInterpolate.forEach((roundNumber, i) => {
-        roundMatchUps[roundNumber] = generateRange(0, maxRoundMatchUpsCount / (2 + i * 2)).map(() => ({})); // add dummy objects for padding out the array
+        roundMatchUps[roundNumber] = generateRange(0, maxRoundMatchUpsCount / 2 ** (i + 1)).map(() => ({})); // add dummy objects for padding out the array
       });
     }
   }

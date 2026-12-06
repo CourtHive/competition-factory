@@ -7,11 +7,12 @@ export function getIndividualParticipantIds(matchUp) {
   const potentialIndividualParticipantIds = matchUp.potentialParticipants?.length
     ? matchUp.potentialParticipants
         .flat()
-        // TODO(B10): A qualifier or BYE placeholder has no participantId and contributes undefined in singles.
         .map((participant: NonNullable<HydratedMatchUp['potentialParticipants']>[number][number]) => {
           return matchUpType === DOUBLES ? (participant?.individualParticipantIds ?? []) : participant.participantId;
         })
         .flat()
+        // a qualifier or BYE placeholder has no participantId
+        .filter(Boolean)
     : [];
   const enteredIndividualParticipantIds = (sides ?? [])
     .map((side) => {
