@@ -1066,7 +1066,7 @@ describe('removeEntry branch coverage', () => {
 describe('validDrawPositions branch coverage', () => {
   it('returns error when matchUps is missing', () => {
     const result = validDrawPositions({ matchUps: undefined });
-    expect(result.error).toEqual(MISSING_MATCHUPS);
+    expect((result as { error: typeof MISSING_MATCHUPS }).error).toEqual(MISSING_MATCHUPS);
   });
 
   it('returns true for valid draw positions', () => {

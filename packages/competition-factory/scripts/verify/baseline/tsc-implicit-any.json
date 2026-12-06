@@ -19,7 +19,7 @@
   "src/helpers/drawTopology/templates": 1,
   "src/helpers/matchUpEventTypes": 2,
   "src/helpers/matchUpFormatCode": 12,
-  "src/helpers/parameters": 26,
+  "src/helpers/parameters": 2,
   "src/helpers/scheduling": 5,
   "src/helpers/seeding": 1,
   "src/mutate/base": 6,
@@ -87,6 +87,6 @@
   "src/tests/testHarness": 2,
   "src/tests/testHarness/exitPropagation": 6,
   "src/tools": 72,
-  "src/validators": 14,
+  "src/validators": 8,
   "src/validators/sanctioning": 2
 }
