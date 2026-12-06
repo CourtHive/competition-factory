@@ -697,8 +697,9 @@ export type MatchUpScheduleDetail = {
 };
 
 /**
- * One round target's qualifying structures, as the draw generators read it: `roundTarget` names the main-draw round the
- * qualifiers enter, and each structure profile one qualifying stage (the mocks' `drawProfiles[].qualifyingProfiles`).
+ * One round target's qualifying structures, as the draw generators read it: `roundTarget` is the MAIN round the
+ * qualifiers enter; absent means 1. Each profile's resolved roundTarget must be distinct. Each structure profile is
+ * one qualifying stage (the mocks' `drawProfiles[].qualifyingProfiles`).
  */
 export type QualifyingProfile = MockQualifyingProfile;
 

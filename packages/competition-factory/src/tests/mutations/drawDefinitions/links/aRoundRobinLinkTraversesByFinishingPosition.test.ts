@@ -16,6 +16,7 @@ import { QUALIFYING_PARTICIPANT } from '@Constants/positionActionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TALLY } from '@Constants/extensionConstants';
 import {
+  FEED_IN,
   LOSER,
   MAIN,
   POSITION,
@@ -356,14 +357,16 @@ describe('the repair and the migration leave it as it is', () => {
   it('a draw holding a round robin WINNER link and a malformed elimination link: only the elimination link is touched', () => {
     const { tournamentRecord, drawDefinition } = generate(
       {
-        drawSize: 32,
+        // a FEED_IN MAIN of 48 takes the round robin's qualifiers in round 2: two profiles may not share a roundTarget
+        drawType: FEED_IN,
+        drawSize: 48,
         qualifyingProfiles: [
           {
             roundTarget: 1,
             structureProfiles: [{ qualifyingRoundNumber: 2, stageSequence: 1, drawSize: 16 }],
           },
           {
-            roundTarget: 1,
+            roundTarget: 2,
             structureProfiles: [{ qualifyingPositions: 4, drawType: ROUND_ROBIN, stageSequence: 2, drawSize: 16 }],
           },
         ],

@@ -11,14 +11,12 @@ import { expect, it } from 'vitest';
 // constants and fixtures
 import { DRAW, FEED_IN, MAIN, POSITION, QUALIFYING, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import POLICY_POSITION_ACTIONS_UNRESTRICTED from '@Fixtures/policies/POLICY_POSITION_ACTIONS_UNRESTRICTED';
-import { POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
+import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
-import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import {
   ADD_NICKNAME,
   ADD_PENALTY,
-  ALTERNATE_PARTICIPANT,
   ASSIGN_BYE,
   LUCKY_PARTICIPANT,
   QUALIFYING_PARTICIPANT,
@@ -517,174 +515,24 @@ it('Fish Farm: supports qualifying structures with multiple roundTargets', () =>
   expect(qualifierAssingmentAction.qualifyingParticipantIds.length).toEqual(4);
 });
 
-it('qualifying structures with multiple chains can share the same roundTarget', () => {
-  const completionGoal = 52;
+it('qualifying structures with multiple chains may not share the same roundTarget', () => {
+  // two chains into round 1 built two structures named 'Qualifying 1-1' and placed the same participants in both
   const drawProfiles = [
     {
       drawSize: 32,
-      completionGoal,
       qualifyingProfiles: [
         {
           roundTarget: 1,
-          structureProfiles: [
-            {
-              qualifyingRoundNumber: 3,
-              stageSequence: 1,
-              drawSize: 32,
-            },
-          ],
+          structureProfiles: [{ qualifyingRoundNumber: 3, stageSequence: 1, drawSize: 32 }],
         },
         {
           roundTarget: 1,
-          structureProfiles: [
-            {
-              qualifyingPositions: 4,
-              drawType: ROUND_ROBIN,
-              stageSequence: 2,
-              drawSize: 16,
-            },
-          ],
+          structureProfiles: [{ qualifyingPositions: 4, drawType: ROUND_ROBIN, stageSequence: 2, drawSize: 16 }],
         },
       ],
     },
   ];
-  const {
-    tournamentRecord,
-    drawIds: [drawId],
-  } = mocksEngine.generateTournamentRecord({ drawProfiles });
-
-  tournamentEngine.setState(tournamentRecord);
-
-  const { participants } = tournamentEngine.getParticipants();
-
-  const { matchUps } = tournamentEngine.allTournamentMatchUps({
-    matchUpFilters: { matchUpStatuses: [COMPLETED] },
-  });
-  const completedQualifying = matchUps.filter((matchUp) => matchUp.stage === QUALIFYING);
-  expect(completedQualifying.length).toEqual(completionGoal);
-
-  const completedMain = matchUps.filter((matchUp) => matchUp.stage === MAIN);
-  expect(completedMain.length).toEqual(0);
-
-  // if there are qualifiers then all participants are unique
-  // 32 + 32 unique + 32 qualifying + 16 qualifying RR = 128
-  expect(participants.length).toEqual(112);
-
-  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
-  expect(drawDefinition.structures.length).toEqual(3);
-  expect(drawDefinition.links.length).toEqual(2);
-
-  const rrQLink = drawDefinition.links.find(({ linkType }) => linkType === POSITION);
-  expect(rrQLink.source.finishingPositions).toEqual([1]);
-  expect(rrQLink.target.roundNumber).toEqual(1);
-
-  const rrQstructureId = rrQLink.source.structureId;
-  const rrQstructure = drawDefinition.structures.find(({ structureId }) => structureId === rrQstructureId);
-  expect(rrQstructure.structureName).toEqual('Qualifying 1-1');
-
-  const {
-    structures: [mainStructure],
-  } = getDrawStructures({ stage: MAIN, drawDefinition });
-  const mainStructureId = mainStructure.structureId;
-
-  const { positionAssignments } = getPositionAssignments({
-    structure: mainStructure,
-  });
-
-  const qualifiersCount = positionAssignments?.filter((assignment) => assignment.qualifier).length;
-  expect(qualifiersCount).toEqual(8);
-
-  const assignment = positionAssignments?.find(({ participantId }) => participantId);
-  const unrestrictedActionsPolicy = POLICY_POSITION_ACTIONS_UNRESTRICTED[POLICY_TYPE_POSITION_ACTIONS];
-  const restrictedQualifyingAlternatesPolicy = {
-    ...unrestrictedActionsPolicy,
-    restrictQualifyingAlternates: true,
-  };
-
-  let result = tournamentEngine.positionActions({
-    policyDefinitions: {
-      [POLICY_TYPE_POSITION_ACTIONS]: unrestrictedActionsPolicy,
-    },
-    drawPosition: assignment?.drawPosition,
-    structureId: mainStructureId,
-    drawId,
-  });
-
-  let validTypes = result.validActions.map(({ type }) => type).sort();
-
-  // prettier-ignore
-  expect(validTypes).toEqual([
-    ALTERNATE_PARTICIPANT, ASSIGN_BYE, LUCKY_PARTICIPANT, ADD_NICKNAME, ADD_PENALTY,
-    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
-  ]);
-
-  result = tournamentEngine.positionActions({
-    policyDefinitions: {
-      [POLICY_TYPE_POSITION_ACTIONS]: restrictedQualifyingAlternatesPolicy,
-    },
-    drawPosition: assignment?.drawPosition,
-    structureId: mainStructureId,
-    drawId,
-  });
-
-  validTypes = result.validActions.map(({ type }) => type).sort();
-
-  // prettier-ignore
-  expect(validTypes).toEqual([
-    // restrictQualifyingAlternates will remove ALTERNATE_PARTICIPANT
-    ASSIGN_BYE, LUCKY_PARTICIPANT, ADD_NICKNAME, ADD_PENALTY,
-    QUALIFYING_PARTICIPANT, REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
-  ]);
-
-  const qualifierDrawPosition = positionAssignments?.find((assignment) => assignment.qualifier)?.drawPosition;
-
-  result = tournamentEngine.positionActions({
-    policyDefinitions: {
-      [POLICY_TYPE_POSITION_ACTIONS]: unrestrictedActionsPolicy,
-    },
-    drawPosition: qualifierDrawPosition,
-    structureId: mainStructureId,
-    drawId,
-  });
-
-  validTypes = result.validActions.map(({ type }) => type).sort();
-
-  // prettier-ignore
-  expect(validTypes).toEqual([
-    ALTERNATE_PARTICIPANT, ASSIGN_BYE, LUCKY_PARTICIPANT, QUALIFYING_PARTICIPANT,
-    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
-  ]);
-
-  result = tournamentEngine.positionActions({
-    policyDefinitions: {
-      [POLICY_TYPE_POSITION_ACTIONS]: restrictedQualifyingAlternatesPolicy,
-    },
-    drawPosition: qualifierDrawPosition,
-    structureId: mainStructureId,
-    drawId,
-  });
-
-  validTypes = result.validActions.map(({ type }) => type).sort();
-
-  // prettier-ignore
-  expect(validTypes).toEqual([
-    // restrictQualifyingAlternates will remove ALTERNATE_PARTICIPANT
-    ASSIGN_BYE, LUCKY_PARTICIPANT, QUALIFYING_PARTICIPANT,
-    REMOVE_ASSIGNMENT, SEED_VALUE, SWAP_PARTICIPANTS, WITHDRAW_PARTICIPANT,
-  ]);
-
-  let qualifierAssingmentAction = result.validActions.find(({ type }) => type === QUALIFYING_PARTICIPANT);
-  expect(qualifierAssingmentAction).not.toBeUndefined();
-  expect(qualifierAssingmentAction.qualifyingParticipantIds.length).toEqual(8);
-
-  // now test without unrestricted policy: since both qualifying chains have { roundTarget: 1 } expect same number
-  result = tournamentEngine.positionActions({
-    drawPosition: assignment?.drawPosition,
-    structureId: mainStructureId,
-    drawId,
-  });
-
-  qualifierAssingmentAction = result.validActions.find(({ type }) => type === QUALIFYING_PARTICIPANT);
-  expect(qualifierAssingmentAction).not.toBeUndefined();
-  expect(qualifierAssingmentAction.qualifyingParticipantIds.length).toEqual(8);
+  const result: any = mocksEngine.generateTournamentRecord({ drawProfiles });
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.context).toEqual(expect.objectContaining({ roundTarget: 1 }));
 });
