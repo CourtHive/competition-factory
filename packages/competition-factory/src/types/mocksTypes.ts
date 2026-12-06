@@ -98,6 +98,7 @@ export type MockStructureProfile = {
 
 export type MockQualifyingProfile = {
   structureProfiles: MockStructureProfile[];
+  /** the MAIN round the qualifiers enter; absent means 1. Each profile's resolved roundTarget must be distinct. */
   roundTarget?: number;
 };
 
