@@ -13,7 +13,7 @@ import { numericSort } from '@Tools/sorting';
 // constants and types
 import { CONTAINER, FIRST_MATCHUP, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, DrawLink, DrawLinkSource, Structure } from '@Types/tournamentTypes';
-import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
@@ -76,7 +76,9 @@ export function getAvailablePlayoffProfiles({ drawDefinition, structureId }: Pla
   }
 
   if (structureId) {
-    // TODO(B10): Looking up an unknown structure ID returns draw-wide positions with no error.
+    // a structureId the draw does not hold is refused, not answered with the draw-wide positions
+    if (!drawDefinition?.structures?.some((structure) => structure.structureId === structureId))
+      return { error: STRUCTURE_NOT_FOUND, context: { structureId } };
     return { positionsPlayedOff: scopedPositions[structureId] ?? positionsPlayedOff, ...available[structureId] };
   } else {
     return {
