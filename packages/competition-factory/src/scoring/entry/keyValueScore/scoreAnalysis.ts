@@ -27,7 +27,7 @@ export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, valu
   const setFormat: SetFormat = governingSetFormat(matchUpScoringFormat, setNumber, isDecidingSet) ?? {};
   const isTimedSet = setFormat?.timed;
 
-  const finalSet = isDecidingSet && sets[matchUpScoringFormat?.bestOf - 1];
+  const finalSet = isDecidingSet && sets?.[matchUpScoringFormat?.bestOf - 1];
   const finalSetIsComplete: number | undefined = finalSet?.winningSide;
 
   const { isTiebreakEntry: isSetTiebreakEntry } = testTiebreakEntry({
@@ -55,8 +55,7 @@ export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, valu
   const lastJoinerIndex = splitScore && Math.max(...arrayIndices(MATCH_TIEBREAK_JOINER, splitScore));
   const matchTiebreakHasJoiner: boolean | undefined = splitScore && lastJoinerIndex > lastOpenBracketIndex;
 
-  // TODO(B10): Score entry accepts omitted sets, but reads the length of that missing array here.
-  const lastSetIsComplete: number | undefined = sets[sets.length - 1]?.winningSide;
+  const lastSetIsComplete: number | undefined = sets?.at(-1)?.winningSide;
   const isGameScoreEntry: boolean | 0 | undefined = sets?.length && !lastSetIsComplete;
 
   const hasOutcome = OUTCOMES.find((outcome) => scoreString?.indexOf(outcome) >= 0);
