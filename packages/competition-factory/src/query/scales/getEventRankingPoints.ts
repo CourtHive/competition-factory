@@ -134,9 +134,10 @@ export function getEventRankingPoints({
   collectLookupAwards({ points: pairPoints, participantLookup, eventDrawIds, eventAwards });
   collectLookupAwards({ points: teamPoints, participantLookup, eventDrawIds, eventAwards });
 
-  // Sort by points descending, then by participantName
+  // Sort by points descending (a team line award has no position points and sorts as 0), then by participantName
+  const sortPoints = (award: NamedPointAward) => ('points' in award ? award.points : 0) || 0;
   eventAwards.sort(
-    (a, b) => (b.points || 0) - (a.points || 0) || (a.participantName ?? '').localeCompare(b.participantName ?? ''),
+    (a, b) => sortPoints(b) - sortPoints(a) || (a.participantName ?? '').localeCompare(b.participantName ?? ''),
   );
 
   // Determine if this is a doubles event (for display purposes)
@@ -172,7 +173,7 @@ function collectPersonAwards({
 
     for (const award of awards as any[]) {
       if (!eventDrawIds.has(award.drawId)) continue;
-      // TODO(B10): A team line award can enter eventAwards without the points promised by NamedPointAward.
+      // a team line award carries linePoints and no position breakdown: NamedPointAward admits it as a LinePointAward
       eventAwards.push({
         ...award,
         participantId: participant.participantId,

@@ -754,8 +754,33 @@ export interface PointAward {
   pointsAuthority?: PointsAuthority;
 }
 
-/** A PointAward as the award queries return it, with the participant's name for display. */
-export type NamedPointAward = PointAward & { participantName?: string };
+/**
+ * A team line award: points earned by a line (a collection position) of a team event, carried as `linePoints`. It has
+ * no position, per-win or bonus breakdown.
+ */
+export type LinePointAward = Pick<
+  PointAward,
+  | 'participantId'
+  | 'personId'
+  | 'tournamentId'
+  | 'tournamentSeriesId'
+  | 'eventId'
+  | 'drawId'
+  | 'eventType'
+  | 'category'
+  | 'collectionPosition'
+  | 'startDate'
+  | 'endDate'
+  | 'level'
+  | 'profileName'
+  | 'pointsAuthority'
+> & {
+  linePoints: number;
+  rangeAccessor?: string | number;
+};
+
+/** An award as the award queries return it (a position award or a team line award), with the participant's name. */
+export type NamedPointAward = (PointAward | LinePointAward) & { participantName?: string };
 
 // ─── Ranking List Output ─────────────────────────────────────────────
 
