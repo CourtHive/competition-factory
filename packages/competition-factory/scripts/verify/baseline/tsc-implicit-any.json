@@ -11,8 +11,8 @@
   "src/assemblies/generators/simulation": 32,
   "src/assemblies/generators/tournamentRecords": 37,
   "src/assemblies/tools": 1,
-  "src/functions/global": 2,
-  "src/functions/sorters": 12,
+  "src/functions/global": 1,
+  "src/functions/sorters": 10,
   "src/global/state": 10,
   "src/helpers/drawTopology/roundRobin": 6,
   "src/helpers/drawTopology/templates": 1,
@@ -80,7 +80,7 @@
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
   "src/tests/testHarness/exitPropagation": 6,
-  "src/tools": 60,
+  "src/tools": 58,
   "src/validators": 7,
   "src/validators/sanctioning": 2
 }

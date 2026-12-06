@@ -1,6 +1,9 @@
 import { isString } from './objects';
 
-export function capitalizeFirst(str) {
+// TODO(B10): Formatting a player name already written as McDonald produces Mcdonald.
+export function capitalizeFirst<T>(str: T): T extends string ? string : T;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function capitalizeFirst(str: unknown): unknown {
   return !isString(str)
     ? str
     : str
@@ -30,6 +33,8 @@ export function constantToString(str: unknown): string {
  *
  * Non-strings pass through untouched, matching `capitalizeFirst`.
  */
-export function collapseWhitespace(str) {
+export function collapseWhitespace<T>(str: T): T extends string ? string : T;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function collapseWhitespace(str: unknown): unknown {
   return !isString(str) ? str : str.replace(/\s+/g, ' ').trim();
 }
