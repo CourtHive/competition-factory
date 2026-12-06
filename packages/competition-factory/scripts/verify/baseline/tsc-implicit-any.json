@@ -22,7 +22,6 @@
   "src/helpers/parameters": 2,
   "src/helpers/scheduling": 5,
   "src/helpers/seeding": 1,
-  "src/mutate/base": 6,
   "src/mutate/drawDefinitions": 27,
   "src/mutate/drawDefinitions/entryGovernor": 2,
   "src/mutate/drawDefinitions/matchUpGovernor": 25,
@@ -43,7 +42,7 @@
   "src/mutate/score/staticScoreChange": 1,
   "src/mutate/structures": 8,
   "src/mutate/tieFormat": 5,
-  "src/mutate/tournaments": 13,
+  "src/mutate/tournaments": 7,
   "src/mutate/tournaments/mutationLocks": 1,
   "src/query/base": 3,
   "src/query/drawDefinition": 42,
@@ -84,9 +83,8 @@
   "src/tests/queries/scales": 4,
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
-  "src/tests/testHarness": 2,
   "src/tests/testHarness/exitPropagation": 6,
-  "src/tools": 72,
-  "src/validators": 8,
+  "src/tools": 71,
+  "src/validators": 7,
   "src/validators/sanctioning": 2
 }

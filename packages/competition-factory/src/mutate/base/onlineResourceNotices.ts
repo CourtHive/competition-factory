@@ -36,7 +36,9 @@ export function findResourceParticipant({
   tournamentRecord: Tournament;
   participantId?: string;
   personId?: string;
-}): { participant?: Participant; element?: Participant | Person; error?: ErrorType } {
+}):
+  | { participant: Participant; element: Participant | Person; error?: never }
+  | { participant?: never; element?: never; error: ErrorType } {
   const participant = (tournamentRecord.participants ?? []).find(
     (p) => (personId && p.person?.personId === personId) || p.participantId === participantId,
   );
