@@ -1,11 +1,11 @@
 import { canonicalTime } from '@Tools/canonicalClock';
 
-function getInt(value) {
+function getInt(value: string) {
   return parseInt(value);
 }
 
 /** Both are times (scheduling-pipeline.md § 9.9) and the end does not come before the start. */
-export function validTimePeriod({ startTime = '', endTime = '' } = {}) {
+export function validTimePeriod({ startTime = '', endTime = '' }: { startTime?: unknown; endTime?: unknown } = {}) {
   const start = canonicalTime(startTime);
   const end = canonicalTime(endTime);
   // canonical HH:MM orders as a string

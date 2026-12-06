@@ -10,12 +10,21 @@ import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { getDrawStructures } from '@Acquire/findStructure';
 
 // constants and types
+import type { StructureSeedingArgs } from '@Mutate/drawDefinitions/structureSeeding';
 import { MAIN, PAGE_PLAYOFF, QUALIFYING, SWISS } from '@Constants/drawDefinitionConstants';
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { Entry, PositionAssignment } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
-export function prepareStage(params): ResultType & {
+type StagePreparationArgs = Omit<StructureSeedingArgs, 'structureId'> &
+  Omit<Parameters<typeof automatedPositioning>[0], 'structureId'> & {
+    automated?: boolean | { seedsOnly: boolean };
+    preparedStructureIds?: string[];
+    qualifyingOnly?: boolean;
+    qualifiersCount?: number;
+  };
+
+export function prepareStage(params: StagePreparationArgs): ResultType & {
   positionAssignments?: PositionAssignment[];
   positioningReport?: any;
   stageEntries?: Entry[];
@@ -104,7 +113,9 @@ export function prepareStage(params): ResultType & {
   };
 }
 
-function positioning(params): ResultType & {
+function positioning(
+  params: Parameters<typeof automatedPositioning>[0] & Pick<StagePreparationArgs, 'automated'>,
+): ResultType & {
   conflicts?: AutomatedPositioningConflicts;
   positionAssignments?: PositionAssignment[];
   positioningReport?: any;

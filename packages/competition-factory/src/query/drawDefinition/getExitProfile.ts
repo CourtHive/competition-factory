@@ -1,6 +1,7 @@
 import { isLinkObject } from '@Query/drawDefinition/malformedLinks';
 
 // constants
+import type { Structure } from '@Types/tournamentTypes';
 import { INVALID_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { CONSOLATION, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 
@@ -22,7 +23,7 @@ export function getExitProfiles({ drawDefinition }) {
 
   for (const stage of Object.keys(stageStructures)) {
     // there can only be one structure per stage with stageSequence 1
-    const initialStructure = stageStructures[stage].find(({ stageSequence }) => stageSequence === 1);
+    const initialStructure = stageStructures[stage].find(({ stageSequence }: Structure) => stageSequence === 1);
 
     if (!initialStructure) continue;
 
@@ -45,7 +46,21 @@ export function getExitProfiles({ drawDefinition }) {
 
   return { exitProfiles };
 
-  function addExitProfiles({ exitProfiles, exitProfile, structureId, targetRound, aggregator, stage }) {
+  function addExitProfiles({
+    exitProfiles,
+    exitProfile,
+    structureId,
+    targetRound,
+    aggregator,
+    stage,
+  }: {
+    exitProfiles: Record<string, string[]>;
+    exitProfile: string;
+    structureId: string;
+    targetRound: number;
+    aggregator: Record<string, boolean>;
+    stage: string;
+  }) {
     if (!exitProfiles[structureId]) exitProfiles[structureId] = [];
 
     // initialStructure of CONSOLATION and PLAY_OFF do not need to be captured
@@ -53,7 +68,7 @@ export function getExitProfiles({ drawDefinition }) {
     const relevantLinks = links.filter(
       // an entry that is not a link is never followed: the outcome gate refuses it (`getMalformedRoundLink`) and the
       // integrity scan reports it (INVALID_LINK); a read that met it first used to throw before either was asked
-      (link) =>
+      (link: unknown) =>
         isLinkObject(link) &&
         link.source?.structureId === structureId &&
         (link.source.roundNumber ?? -1) >= targetRound, // this doesn't work for ROUND_ROBIN. Will need to use roundProfile to determine final roundNumber.
@@ -65,10 +80,11 @@ export function getExitProfiles({ drawDefinition }) {
       const targetStructureId = link.target.structureId;
       // a link to a structure the draw does not hold routes nowhere, so it gives no exit profile; the integrity scan
       // reports it, and since that scan hydrates matchUps to judge their scores, a read that threw here took it down too
-      const stage = structures.find((structure) => structure.structureId === targetStructureId)?.stage;
+      const stage = structures.find((structure: Structure) => structure.structureId === targetStructureId)?.stage;
       if (!stage) continue;
 
       const fp = [stage, targetStructureId, targetRound, exitRound].join('|');
+      // TODO(B10): Revisiting a link returns before later sibling links can contribute their profiles.
       if (aggregator[fp]) return;
       aggregator[fp] = true;
 

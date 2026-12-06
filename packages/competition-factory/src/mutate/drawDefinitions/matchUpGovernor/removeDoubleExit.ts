@@ -55,7 +55,7 @@ const keyColors = {
   loser: 'brightred',
 };
 
-export function removeDoubleExit(params) {
+export function removeDoubleExit(params): ResultType {
   const { inContextDrawMatchUps, appliedPolicies, drawDefinition, matchUpsMap, targetData, matchUp } = params;
   const { matchUpId } = matchUp;
 
@@ -67,7 +67,7 @@ export function removeDoubleExit(params) {
   // A LUCKY DRAW'S DOUBLE EXIT PRODUCED NOTHING (`doubleExitAdvancement`), so there is nothing to take
   // back: visiting its targets wrote a status, codes and a score onto matchUps nobody had reached. A record whose
   // double exit did produce one, before that change, names this matchUp as the exit's source and is unwound as ever
-  const producedHere = (matchUpsMap?.drawMatchUps ?? []).some((candidate) =>
+  const producedHere = (matchUpsMap?.drawMatchUps ?? []).some((candidate: MatchUp) =>
     Object.values(getSideExitProvenance({ matchUp: candidate }) ?? {}).some(
       (entry) => entry?.sourceMatchUpId === matchUpId,
     ),
@@ -172,7 +172,10 @@ export function removeDoubleExit(params) {
    * Marshall Yeats should have been left as the sole participant in a TO_BE_PLAYED matchUp."*
    */
   if (loserMatchUp && (loserMatchUp.matchUpStatus !== BYE || byePropagatedToLoserMatchUp)) {
-    const inContextLoserMatchUp = inContextDrawMatchUps.find(({ matchUpId }) => matchUpId === loserMatchUp.matchUpId);
+    // TODO(B10): A loser target missing from the hydrated draw throws during the double-exit unwind.
+    const inContextLoserMatchUp = inContextDrawMatchUps.find(
+      ({ matchUpId }: HydratedMatchUp) => matchUpId === loserMatchUp.matchUpId,
+    );
     const { structure: loserStructure } = findStructure({
       drawDefinition,
       structureId: inContextLoserMatchUp.structureId,
@@ -278,7 +281,7 @@ export function removeDoubleExit(params) {
 }
 
 /** Does this matchUp carry an origin written by one of the results being taken back? */
-function carriesWithdrawnOrigin(matchUp, withdrawnSourceIds: Set<string>): boolean {
+function carriesWithdrawnOrigin(matchUp: MatchUp | undefined, withdrawnSourceIds: Set<string>): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
   return Object.values(provenance).some((entry) => {
@@ -565,7 +568,7 @@ function withdrawnAwardPosition({
   return winner && nextWinnerMatchUp.drawPositions?.includes(winner) ? winner : undefined;
 }
 
-export function conditionallyRemoveDrawPosition(params) {
+export function conditionallyRemoveDrawPosition(params): ResultType {
   const {
     withdrawnSourceIds = new Set<string>(),
     inContextDrawMatchUps,
@@ -594,7 +597,7 @@ export function conditionallyRemoveDrawPosition(params) {
   } = nextTargetData;
 
   const noContextTargetMatchUp = matchUpsMap?.drawMatchUps.find(
-    (matchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
+    (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
   );
 
   let pairedPreviousDoubleExit;
@@ -652,12 +655,12 @@ export function conditionallyRemoveDrawPosition(params) {
       let targetDrawPositions = targetMatchUp.drawPositions?.filter(Boolean);
       if (overlap(sourceDrawPositions, targetDrawPositions)) {
         targetDrawPositions = targetDrawPositions?.filter(
-          (drawPosition) => !sourceDrawPositions.includes(drawPosition),
+          (drawPosition: number) => !sourceDrawPositions.includes(drawPosition),
         );
       }
 
       const possibleBranchDrawPositions = sourceDrawPositions.concat(pairedPreviousDrawPositions);
-      drawPositionToRemove = possibleBranchDrawPositions.find((drawPosition) =>
+      drawPositionToRemove = possibleBranchDrawPositions.find((drawPosition: number) =>
         targetDrawPositions?.includes(drawPosition),
       );
     } else {
@@ -844,7 +847,15 @@ export function conditionallyRemoveDrawPosition(params) {
  * This is the same rule `advanceWinner` applies when it places a matchUp:
  * `drawPositionIsBye || pairedDrawPositionIsBye ? BYE : TO_BE_PLAYED`.
  */
-function targetDrawPositionIsBye({ drawDefinition, noContextTargetMatchUp, targetMatchUp }): boolean {
+function targetDrawPositionIsBye({
+  drawDefinition,
+  noContextTargetMatchUp,
+  targetMatchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  noContextTargetMatchUp?: MatchUp;
+  targetMatchUp?: HydratedMatchUp;
+}): boolean {
   const drawPositions = noContextTargetMatchUp?.drawPositions?.filter(Boolean) ?? [];
   // structureId comes from the IN-CONTEXT matchUp: a no-context matchUp does not carry one, and
   // reading it there silently yields undefined -> no structure -> a false negative.
@@ -878,9 +889,12 @@ function removeLinkedWinner({
   drawDefinition,
   targetMatchUp,
   matchUpsMap,
-}) {
+}: Pick<
+  Parameters<typeof removeDirectedWinner>[0],
+  'inContextDrawMatchUps' | 'winnerTargetLink' | 'drawDefinition' | 'matchUpsMap'
+> & { nextWinnerMatchUp: HydratedMatchUp; targetMatchUp: HydratedMatchUp }) {
   if (!winnerTargetLink) return;
-  const participantsIn = (matchUp) => {
+  const participantsIn = (matchUp: HydratedMatchUp) => {
     const { structure } = findStructure({ drawDefinition, structureId: matchUp.structureId });
     const positions = (matchUp.drawPositions ?? []).filter(Boolean);
     return (positionAssignmentsOf(structure) ?? [])
@@ -1109,7 +1123,15 @@ function reservationStands({
  * Returns undefined both when the drawPosition carries no BYE and when the BYE carries no marker;
  * the caller treats those alike, since neither is a positive statement that this cascade placed it.
  */
-function findPropagatedBye({ drawDefinition, loserMatchUp, loserTargetDrawPosition }): boolean | undefined {
+function findPropagatedBye({
+  drawDefinition,
+  loserMatchUp,
+  loserTargetDrawPosition,
+}: {
+  drawDefinition: DrawDefinition;
+  loserMatchUp?: HydratedMatchUp;
+  loserTargetDrawPosition?: number;
+}): boolean | undefined {
   if (!loserMatchUp?.structureId || loserTargetDrawPosition === undefined) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId: loserMatchUp.structureId });
   const assignment = positionAssignmentsOf(structure)?.find(

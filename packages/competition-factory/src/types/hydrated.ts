@@ -348,7 +348,7 @@ type HydratedParticipantMatchUp = {
   drawId?: string;
   stage?: StageTypeUnion;
   collectionId?: string;
-  /** `withOpponents`: the opponent and, for a PAIR, its individuals */
+  /** `withOpponents`: the opponent and, for a PAIR, its individuals; empty while the opponent is undecided */
   opponentParticipantInfo?: { participantId: string; participantType?: Participant['participantType'] }[];
   partnerParticipantIds?: string[];
 };

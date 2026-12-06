@@ -7,14 +7,26 @@ import { generateRange, randomPop } from '@Tools/arrays';
 import { findStructure } from '@Acquire/findStructure';
 import { ensureInt } from '@Tools/ensureInt';
 
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
+
 // constants
 import { INVALID_STAGE, NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS } from '@Constants/errorConditionConstants';
 import { CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function positionQualifiers(params) {
+type QualifierPositionArgs = {
+  qualifiersCount?: number;
+  random?: () => number;
+} & (
+  | { drawDefinition: DrawDefinition; structure: Structure; structureId?: string }
+  | { drawDefinition: DrawDefinition; structure?: undefined; structureId: string }
+  | { drawDefinition: Partial<DrawDefinition>; structure: { stage: typeof CONSOLATION } }
+);
+
+export function positionQualifiers<T extends QualifierPositionArgs>(params: T) {
   const { random } = params;
-  const structure = params.structure ?? findStructure(params).structure;
+  // TODO(B10): The helper reads stage on a missing structure when the supplied structure ID cannot be found.
+  const structure = params.structure ?? findStructure(params as Parameters<typeof findStructure>[0]).structure!;
 
   const stack = 'positionQualifiers';
   const qualifierDrawPositions: number[] = [];
@@ -89,7 +101,7 @@ export function getQualifiersData({
   const qualifiersCount = derivedQualifiersCount || overrideQualifiersCount || 0;
   // When qualifier count comes from override (no links yet), assign all to round 1
   // eslint-disable-next-line no-nested-ternary
-  const roundQualifiersCounts = Object.keys(derivedRoundCounts ?? {}).length
+  const roundQualifiersCounts: Record<string, number> | undefined = Object.keys(derivedRoundCounts ?? {}).length
     ? derivedRoundCounts
     : qualifiersCount
       ? { 1: qualifiersCount }

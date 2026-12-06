@@ -165,13 +165,20 @@ function isParticipantEligible({
   const playOk = resolvedPolicy.requirePlay ? (participantPlayed[pid] || 0) > 0 : true;
   // winsLimit 0 means "no wins" (an unset limit is no limit): the TypeScript conversion's `!winsLimit` made 0 unlimited
   const winsLimited = typeof resolvedPolicy.winsLimit === 'number' && !Number.isNaN(resolvedPolicy.winsLimit);
-  const winsOk = winsLimited ? (participantWins[pid] || 0) <= resolvedPolicy.winsLimit : true;
+  // winsLimited checks the type and value of this same policy limit.
+  const winsOk = winsLimited ? (participantWins[pid] || 0) <= resolvedPolicy.winsLimit! : true;
   const matchUpsOk = resolvedPolicy.matchUpsLimit ? participantMatchUps[pid] <= resolvedPolicy.matchUpsLimit : true;
   const notSelected = !voluntaryConsolationEntryIds.has(pid);
   return lossOk && playOk && winsOk && matchUpsOk && notSelected;
 }
 
-function fetchMatchUps({ includeEventParticipants, tournamentRecord, drawDefinition, stages, event }) {
+function fetchMatchUps({
+  includeEventParticipants,
+  tournamentRecord,
+  drawDefinition,
+  stages,
+  event,
+}: GetEligibleVoluntaryConsolationParticipantsArgs & { stages: StageTypeUnion[] }) {
   const eventMatchUpFilters = event?.eventType ? { matchUpTypes: [event.eventType] } : undefined;
   const drawMatchUpFilters = drawDefinition?.matchUpType ? { matchUpTypes: [drawDefinition.matchUpType] } : undefined;
 
@@ -212,7 +219,7 @@ function resolvePolicy({
   allEntries,
   winsLimit,
   event,
-}) {
+}: GetEligibleVoluntaryConsolationParticipantsArgs & { excludedMatchUpStatuses: MatchUpStatusUnion[] }) {
   const resolvedPolicyDefs =
     policyDefinitions ??
     getPolicyDefinitions({
@@ -246,12 +253,18 @@ function buildParticipantMatchUpData({
   roundNumberLimit,
   requirePlay,
   matchUps,
+}: {
+  excludedMatchUpStatuses: string[];
+  finishingRoundLimit?: number;
+  roundNumberLimit?: number;
+  requirePlay?: boolean;
+  matchUps: HydratedMatchUp[];
 }) {
-  const participantMatchUps = {};
+  const participantMatchUps: Record<string, number> = {};
   const participantPlayed: Record<string, number> = {};
-  const losingParticipants = {};
-  const matchUpParticipants = {};
-  const participantWins = {};
+  const losingParticipants: Record<string, HydratedParticipant> = {};
+  const matchUpParticipants: Record<string, HydratedParticipant> = {};
+  const participantWins: Record<string, number> = {};
 
   const excludedSet = new Set<string>(excludedMatchUpStatuses);
 
@@ -273,7 +286,15 @@ function buildParticipantMatchUpData({
   return { participantMatchUps, participantPlayed, losingParticipants, matchUpParticipants, participantWins };
 }
 
-function isMatchUpRelevant({ matchUp, finishingRoundLimit, roundNumberLimit }) {
+function isMatchUpRelevant({
+  matchUp,
+  finishingRoundLimit,
+  roundNumberLimit,
+}: {
+  matchUp: HydratedMatchUp;
+  finishingRoundLimit?: number;
+  roundNumberLimit?: number;
+}) {
   // Both limits bound the considered rounds to the early part of the draw, from opposite ends. finishingRound counts
   // back from the final (final = 1), so finishingRoundLimit 3 considers the QF and earlier ("doesn't consider past QF");
   // roundNumberLimit 2 considers rounds 1 and 2. Up to 7.42.0 the first comparison was inverted and the second read
@@ -357,6 +378,9 @@ function getConsideredParticipants({
   requirePlay,
   allEntries,
   event,
+}: GetEligibleVoluntaryConsolationParticipantsArgs & {
+  matchUpParticipants: Record<string, HydratedParticipant>;
+  losingParticipants: Record<string, HydratedParticipant>;
 }): (Participant | HydratedParticipant)[] {
   const considerEntered = tournamentRecord?.participants && !requirePlay && !requireLoss && allEntries;
 

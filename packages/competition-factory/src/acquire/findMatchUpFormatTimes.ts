@@ -1,9 +1,15 @@
 import type { SchedulingCategoryTimes, SchedulingRecoveryTimes } from '@Types/factoryTypes';
 
-export function findMatchupFormatAverageTimes(params): SchedulingCategoryTimes[] | undefined {
+type FlatMinutes = { minutes: number };
+
+export function findMatchupFormatAverageTimes<T extends SchedulingCategoryTimes[] | FlatMinutes>(params?: {
+  matchUpAverageTimes?: { matchUpFormatCodes?: string[]; averageTimes?: T }[];
+  matchUpFormat?: string;
+}): T | undefined {
   const { matchUpAverageTimes, matchUpFormat } = params ?? {};
   // first find all matchUpAverageTime definitions which include matchUpFormats...
   // ... that either exactly match or start with the target matchUpFormat.
+  // TODO(B10): Only an exact code matches. A table keyed by a format prefix is skipped.
   const codeMatches =
     matchUpAverageTimes
       ?.map(({ matchUpFormatCodes }) => {
@@ -24,7 +30,15 @@ export function findMatchupFormatAverageTimes(params): SchedulingCategoryTimes[]
   return targetDefinition?.averageTimes;
 }
 
-export function findMatchupFormatRecoveryTimes(params): SchedulingRecoveryTimes[] | undefined {
+export function findMatchupFormatRecoveryTimes<T extends SchedulingRecoveryTimes[] | FlatMinutes>(params?: {
+  matchUpRecoveryTimes?: {
+    matchUpFormatCodes?: string[];
+    averageTimes?: { greaterThan?: number; lessThan?: number };
+    recoveryTimes?: T;
+  }[];
+  averageMinutes?: number;
+  matchUpFormat?: string;
+}): T | undefined {
   const { matchUpRecoveryTimes, averageMinutes, matchUpFormat } = params ?? {};
   return matchUpRecoveryTimes?.find(({ matchUpFormatCodes, averageTimes, recoveryTimes }) => {
     if (averageTimes && averageMinutes) {

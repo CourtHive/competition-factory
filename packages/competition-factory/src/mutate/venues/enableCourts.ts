@@ -39,7 +39,12 @@ export function enableCourts(params: EnableCourtsArgs) {
   return { ...SUCCESS };
 }
 
-function courtsEnable({ tournamentRecord, courtIds, enableAll, dates }) {
+function courtsEnable({
+  tournamentRecord,
+  courtIds,
+  enableAll,
+  dates,
+}: Pick<EnableCourtsArgs, 'courtIds' | 'dates' | 'enableAll'> & { tournamentRecord: Tournament }) {
   for (const venue of tournamentRecord.venues ?? []) {
     for (const court of venue.courts ?? []) {
       if (enableAll || courtIds?.includes(court.courtId))
@@ -48,7 +53,7 @@ function courtsEnable({ tournamentRecord, courtIds, enableAll, dates }) {
 
           if (value) {
             if (Array.isArray(value.dates)) {
-              value.dates = value.dates.filter((date) => !dates.includes(date));
+              value.dates = value.dates.filter((date: string) => !dates.includes(date));
             }
             setFirstClassOrExtension({
               element: court,

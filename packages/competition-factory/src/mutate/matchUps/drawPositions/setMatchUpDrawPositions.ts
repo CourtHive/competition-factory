@@ -80,7 +80,13 @@ export function arrivalMovesOccupant({
   });
 }
 
-function occupantChangesSide({ matchUp, before, after, drawDefinition, structureId }): boolean {
+function occupantChangesSide({
+  matchUp,
+  before,
+  after,
+  drawDefinition,
+  structureId,
+}: Omit<SetMatchUpDrawPositionsArgs, 'drawPositions'> & { before: (number | undefined)[]; after: number[] }): boolean {
   if (!drawDefinition || !structureId) return false;
   const held = (positions: (number | undefined)[]) => positions.filter((position): position is number => !!position);
   const present = new Set(held(after));

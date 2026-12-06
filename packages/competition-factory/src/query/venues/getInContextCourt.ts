@@ -5,9 +5,21 @@ import { isObject } from '@Tools/objects';
 
 // constants
 import { DISABLED } from '@Constants/extensionConstants';
-import { Availability } from '@Types/tournamentTypes';
+import { Availability, Venue, Court } from '@Types/tournamentTypes';
 
-export function getInContextCourt({ convertExtensions, ignoreDisabled, venue, court, dates = [] as string[] }) {
+export function getInContextCourt({
+  convertExtensions,
+  ignoreDisabled,
+  venue,
+  court,
+  dates = [],
+}: {
+  convertExtensions?: boolean;
+  ignoreDisabled?: boolean;
+  venue: Venue;
+  court: Court;
+  dates?: string[];
+}) {
   const inContextCourt = {
     ...makeDeepCopy(court, convertExtensions, true),
     venueId: venue.venueId,
@@ -17,11 +29,12 @@ export function getInContextCourt({ convertExtensions, ignoreDisabled, venue, co
   if (ignoreDisabled && disabledValue !== undefined) {
     const disabledDates = isObject(disabledValue) ? disabledValue?.dates : undefined;
 
+    // TODO(B10): disabled false throws on a dated entry. A date-disabled court with no availability also throws.
     const dateAvailability =
       disabledValue === true
         ? []
-        : inContextCourt.dateAvailability
-            .map((availability) => {
+        : inContextCourt
+            .dateAvailability!.map((availability) => {
               const date = availability.date;
               if (!date || disabledDates.includes(date)) return undefined; // ignore defaultAvailility (no date)
               return availability;
@@ -29,9 +42,10 @@ export function getInContextCourt({ convertExtensions, ignoreDisabled, venue, co
             .filter(Boolean)
             .concat(undatedOnDates({ availability: inContextCourt.dateAvailability, dates, disabledDates }));
 
-    inContextCourt.dateAvailability = dateAvailability;
+    inContextCourt.dateAvailability = dateAvailability as Availability[];
   }
 
+  // TODO(B10): Venue hours restore availability on a court that was disabled for every date.
   applyVenueConstraints({ inContextCourt, venue });
 
   return { inContextCourt };

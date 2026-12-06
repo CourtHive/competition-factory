@@ -6,10 +6,9 @@ import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { findEvent } from '@Acquire/findEvent';
 
-// constants
-import type { SchedulingCategoryTimes, SchedulingRecoveryTimes, TournamentRecords } from '@Types/factoryTypes';
+// constants and types
+import type { Event, Tournament, TournamentScheduleTiming } from '@Types/tournamentTypes';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
-import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   EVENT_NOT_FOUND,
@@ -17,6 +16,12 @@ import {
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
 } from '@Constants/errorConditionConstants';
+import type {
+  SchedulingCategoryTimes,
+  SchedulingFormatRecoveryTimes,
+  SchedulingRecoveryTimes,
+  TournamentRecords,
+} from '@Types/factoryTypes';
 
 type ModifyMatchUpFormatTimingArgs = {
   tournamentRecords?: TournamentRecords;
@@ -76,7 +81,16 @@ export function modifyMatchUpFormatTiming(params: ModifyMatchUpFormatTimingArgs)
   return { ...SUCCESS };
 }
 
-function modifyTiming({ tournamentRecord, recoveryTimes, matchUpFormat, averageTimes, event }) {
+function modifyTiming({
+  tournamentRecord,
+  recoveryTimes,
+  matchUpFormat,
+  averageTimes,
+  event,
+}: Pick<ModifyMatchUpFormatTimingArgs, 'averageTimes' | 'matchUpFormat' | 'recoveryTimes'> & {
+  event?: Event;
+  tournamentRecord: Tournament;
+}) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (averageTimes && !Array.isArray(averageTimes)) return { error: INVALID_VALUES };
   if (recoveryTimes && !Array.isArray(recoveryTimes)) return { error: INVALID_VALUES };
@@ -123,7 +137,17 @@ function modifyTiming({ tournamentRecord, recoveryTimes, matchUpFormat, averageT
   return { ...SUCCESS };
 }
 
-export function modifyScheduling(params) {
+type RecoveryRule = Omit<SchedulingFormatRecoveryTimes, 'matchUpFormatCodes'> & {
+  matchUpFormatCodes?: string[];
+  averageTimes?: { greaterThan?: number; lessThan?: number };
+};
+
+export function modifyScheduling<T extends RecoveryRule>(
+  params: Omit<TournamentScheduleTiming, 'matchUpRecoveryTimes'> & { matchUpRecoveryTimes?: T[] } & Pick<
+      ModifyMatchUpFormatTimingArgs,
+      'averageTimes' | 'matchUpFormat' | 'recoveryTimes'
+    >,
+) {
   const { matchUpRecoveryTimes = [], matchUpAverageTimes = [], matchUpFormat } = params;
 
   let { averageTimes: formatAverageTimes, recoveryTimes: formatRecoveryTimes } = params;
@@ -160,25 +184,30 @@ export function modifyScheduling(params) {
   const updatedMatchUpRecoveryTimes =
     formatRecoveryTimes?.length &&
     matchUpRecoveryTimes
-      .map((definition) =>
+      .map<T | SchedulingFormatRecoveryTimes>((definition) =>
         // filter out any existing definitions for this matchUpFormat
-        definition?.matchUpFormatCodes.includes(matchUpFormat)
+        // TODO(B10): Editing recovery throws on an existing minutes-range rule that omits matchUpFormatCodes.
+        definition?.matchUpFormatCodes!.includes(matchUpFormat)
           ? {
               ...definition,
-              matchUpFormatCodes: definition.matchUpFormatCodes?.filter((code) => code !== matchUpFormat),
+              matchUpFormatCodes: definition.matchUpFormatCodes?.filter((code) => code !== matchUpFormat) as string[],
             }
           : definition,
       )
       // filter out any definitions that no longer have matchUpFormatCodes OR averageTimes
       // recoveryTimes can be keyed to averageTimes instead of matchUpFormats...
-      .filter(({ matchUpFormatCodes, averageTimes }) => matchUpFormatCodes?.length || averageTimes)
+      .filter(({ matchUpFormatCodes, averageTimes }: RecoveryRule) => matchUpFormatCodes?.length || averageTimes)
       .concat({
         matchUpFormatCodes: [matchUpFormat],
         recoveryTimes: formatRecoveryTimes,
       });
 
   return {
-    matchUpAverageTimes: (updatedMatchUpAverageTimes?.length && updatedMatchUpAverageTimes) || matchUpAverageTimes,
-    matchUpRecoveryTimes: (updatedMatchUpRecoveryTimes?.length && updatedMatchUpRecoveryTimes) || matchUpRecoveryTimes,
+    matchUpAverageTimes:
+      ((updatedMatchUpAverageTimes as { length?: number })?.length && updatedMatchUpAverageTimes) ||
+      matchUpAverageTimes,
+    matchUpRecoveryTimes:
+      ((updatedMatchUpRecoveryTimes as { length?: number })?.length && updatedMatchUpRecoveryTimes) ||
+      matchUpRecoveryTimes,
   };
 }

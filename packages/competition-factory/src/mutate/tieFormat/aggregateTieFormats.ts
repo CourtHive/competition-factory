@@ -86,7 +86,8 @@ export function aggregateTieFormats({
       }
     };
     const addNewTieFormat = (inContextMatchUp) => {
-      // TODO(B10): A match-up without an inline tie format can reach this copy when the event registry is empty.
+      // a TEAM matchUp in a record with no tieFormat anywhere (an import) has no format to register
+      if (!inContextMatchUp.tieFormat) return;
       const newTieFormat = makeDeepCopy(inContextMatchUp.tieFormat, undefined, true);
       newTieFormat.tieFormatId ??= UUID();
       tieFormats.push(newTieFormat);
