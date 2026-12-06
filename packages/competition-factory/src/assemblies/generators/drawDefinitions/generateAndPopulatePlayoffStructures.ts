@@ -703,6 +703,6 @@ function playoffRequestRefusal({
   }
   const unavailablePosition = playoffPositions?.find((position) => !playoffPositionsReturned?.includes(position));
   if (unavailablePosition !== undefined)
-    return { result: { error: INVALID_VALUES }, context: { playoffPosition: unavailablePosition } };
+    return { result: { error: INVALID_VALUES }, context: { finishingPosition: unavailablePosition } };
   return undefined;
 }

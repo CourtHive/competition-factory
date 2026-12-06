@@ -23,7 +23,7 @@ describe('playoff requests', () => {
     const before = structuresCount(drawId);
     const result: any = tournamentEngine.addPlayoffStructures({ drawId, structureId, playoffPositions: [3, 99] });
     expect(result.error).toEqual(INVALID_VALUES);
-    expect(result.context).toEqual({ playoffPosition: 99 });
+    expect(result.context).toEqual({ finishingPosition: 99 });
     expect(structuresCount(drawId)).toEqual(before);
   });
 
