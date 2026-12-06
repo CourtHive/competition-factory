@@ -1,12 +1,12 @@
 import { publishEventRecorded, scheduleProfileRoundsRecorded, setSchedulingProfileRecorded } from './recordedWrites';
 import { checkProfileKeys, ENGINE_SUPPLIED_KEYS, MODIFY_TOURNAMENT_RECORD_KEYS } from './profileKeys';
-import { getStageParticipantsCount } from '@Query/drawDefinition/getStageParticipantsCount';
 import { startRecording, stopRecording, RecordedMethod } from '@Mutate/simulation/scenarioRecorder';
+import { getStageParticipantsCount } from '@Query/drawDefinition/getStageParticipantsCount';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { getStageParticipants } from '@Query/drawDefinition/getStageParticipants';
 import { generateFlightDrawDefinitions } from './generateFlightDrawDefinitions';
-import { addTournamentParticipants } from './addTournamentParticipants';
 import { eventGeneratesOwnParticipants } from './eventGeneratesOwnParticipants';
+import { addTournamentParticipants } from './addTournamentParticipants';
 import { generateEventParticipants } from './generateEventParticipants';
 import { generateEventWithFlights } from './generateEventWithFlights';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
@@ -21,16 +21,16 @@ import { isObject } from '@Tools/objects';
 
 // constants and types
 import { EXISTING_POLICY_TYPE, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { ScheduledProfile } from '@Mutate/matchUps/schedule/pipeline/scheduleProfile';
 import type { MockEventProfile, ModifyTournamentRecordArgs } from '@Types/mocksTypes';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import type { generateScheduledRounds } from './generateScheduledRounds';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import type { Event, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { ResultType } from '@Types/factoryTypes';
-import type { generateScheduledRounds } from './generateScheduledRounds';
-import type { ScheduledProfile } from '@Mutate/matchUps/schedule/pipeline/scheduleProfile';
+import { SUCCESS } from '@Constants/resultConstants';
 
 const COMPLETED_STATUSES = new Set<string | undefined>(completedMatchUpStatuses);
 
@@ -557,8 +557,8 @@ function applyModifications(params) {
 
   const { scheduledRounds, schedulerResult } = schedulingResult;
 
-  // TODO(B10): A zero-participant request can succeed without creating the array counted here.
-  const totalParticipantsCount = tournamentRecord.participants.length;
+  // a record that has never held a participant may have no participants array
+  const totalParticipantsCount = tournamentRecord.participants?.length ?? 0;
 
   return {
     totalParticipantsCount,

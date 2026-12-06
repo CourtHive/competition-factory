@@ -26,12 +26,13 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants and types
+import type { DrawDefinition, DrawLink, Event, ItemStructure, Structure, Tournament } from '@Types/tournamentTypes';
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { CONTAINER, LOSER, PLAY_OFF, TOP_DOWN } from '@Constants/drawDefinitionConstants';
 import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
-import { ResultType } from '@Types/factoryTypes';
+import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
@@ -139,11 +140,13 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
   const roundProfile = roundProfiles?.length && Object.assign({}, ...roundProfiles);
 
   const targetRoundNumbers =
-    roundNumbers || (typeof roundProfiles === 'object' && roundProfiles.flatMap((p) => Object.keys(p)));
+    roundNumbers ||
+    (typeof roundProfiles === 'object' &&
+      roundProfiles.flatMap((p: NonNullable<GenerateAndPopulateArgs['roundProfiles']>[number]) => Object.keys(p)));
 
   const validRoundNumbers =
     Array.isArray(targetRoundNumbers) &&
-    targetRoundNumbers.map((p) => !Number.isNaN(Number(p)) && ensureInt(p)).filter(Boolean);
+    (targetRoundNumbers.map((p) => !Number.isNaN(Number(p)) && ensureInt(p)).filter(Boolean) as number[]);
 
   if (validRoundNumbers) {
     if (!Array.isArray(validRoundNumbers))
@@ -166,7 +169,8 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
   }
 
   if (playoffPositions) {
-    playoffPositions.forEach((playoffPosition) => {
+    // TODO(B10): An unavailable finishing position is ignored when another requested position generates a playoff.
+    playoffPositions.forEach((playoffPosition: number) => {
       if (!playoffPositionsReturned?.includes(playoffPosition)) {
         return decorateResult({
           result: { error: INVALID_VALUES },
@@ -186,8 +190,11 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
 
   const isLuckyDraw = isLuckyBasedDraw(drawDefinition.drawType);
 
+  // TODO(B10): Repeating a source round builds duplicate playoff structures and links for the same losers.
   for (const roundNumber of sourceRounds ?? []) {
-    const roundInfo = roundsRanges?.find((roundInfo) => roundInfo.roundNumber === roundNumber);
+    const roundInfo = roundsRanges?.find(
+      (roundInfo: NonNullable<typeof playoffRoundsRanges>[number]) => roundInfo.roundNumber === roundNumber,
+    );
     if (!roundInfo)
       return decorateResult({
         result: { error: INVALID_VALUES },
@@ -260,6 +267,7 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
     });
 
   drawDefinition.structures.push(...newStructures);
+  // TODO(B10): A valid draw with no links array fails when its first playoff link is appended.
   drawDefinition.links.push(...newLinks);
 
   const { matchUps: inContextDrawMatchUps, matchUpsMap } = getAllDrawMatchUps({
@@ -431,6 +439,15 @@ function resolvePlayoffParams(params: GenerateAndPopulateArgs, stack: string): a
   };
 }
 
+type PlayoffContext = {
+  sourceStructureId: string;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  event?: Event;
+};
+
+type PlayoffMatchUps = PlayoffContext & { inContextDrawMatchUps?: HydratedMatchUp[] };
+
 function generatePositionBasedPlayoffs({
   sourceStructureId,
   tournamentRecord,
@@ -442,7 +459,12 @@ function generatePositionBasedPlayoffs({
   event,
   uuids,
   stack,
-}) {
+}: PlayoffContext &
+  Pick<GenerateAndPopulateArgs, 'uuids' | 'isMock' | 'idPrefix'> & {
+    playoffGroups: PlayoffGroupConfig[];
+    structure: Structure;
+    stack: string;
+  }) {
   const result = processPlayoffGroups({
     requireSequential: false,
     matchUpType: event?.eventType,
@@ -465,8 +487,8 @@ function generatePositionBasedPlayoffs({
     });
   }
 
-  drawDefinition.structures.push(...playoffStructures);
-  if (playoffLinks?.length) drawDefinition.links.push(...playoffLinks);
+  drawDefinition.structures!.push(...playoffStructures);
+  if (playoffLinks?.length) drawDefinition.links!.push(...playoffLinks);
 
   const { matchUps: inContextDrawMatchUps, matchUpsMap } = getAllDrawMatchUps({
     inContext: true,
@@ -502,7 +524,17 @@ function generatePositionBasedPlayoffs({
   };
 }
 
-function computePlayoffDrawSize({ finishingPositionsCount, isLuckyDraw, roundNumber, structure }) {
+function computePlayoffDrawSize({
+  finishingPositionsCount,
+  isLuckyDraw,
+  roundNumber,
+  structure,
+}: {
+  finishingPositionsCount: number;
+  isLuckyDraw: boolean;
+  roundNumber: number;
+  structure: ItemStructure;
+}) {
   let drawSize = finishingPositionsCount;
 
   if (isLuckyDraw && structure) {
@@ -516,7 +548,7 @@ function computePlayoffDrawSize({ finishingPositionsCount, isLuckyDraw, roundNum
       while (p < adjusted) p *= 2;
       drawSize = p;
     } else {
-      drawSize = nextPowerOf2(drawSize);
+      drawSize = nextPowerOf2(drawSize) as number;
     }
   }
 
@@ -531,7 +563,7 @@ function advanceCompletedMatchUps({
   matchUpsMap,
   structure,
   event,
-}) {
+}: PlayoffMatchUps & { matchUpsMap?: MatchUpsMap; structure: Structure }) {
   const completedMatchUps = inContextDrawMatchUps?.filter(
     (matchUp) => matchUpCompletion(matchUp) && matchUp.structureId === sourceStructureId,
   );
@@ -569,7 +601,7 @@ export function advanceByeMatchUps({
   tournamentRecord,
   drawDefinition,
   event,
-}) {
+}: PlayoffMatchUps) {
   const byeMatchUps = inContextDrawMatchUps?.filter(
     (matchUp) => matchUp.matchUpStatus === BYE && matchUp.structureId === sourceStructureId,
   );
@@ -620,7 +652,7 @@ function buildMatchUpModifications({
   matchUpsMap,
   params,
   stack,
-}) {
+}: Omit<PlayoffMatchUps, 'event'> & { matchUpsMap?: MatchUpsMap; params: GenerateAndPopulateArgs; stack: string }) {
   const matchUpModifications: PlayoffMatchUpModification[] = [];
   const goesTo = addGoesTo({
     inContextDrawMatchUps,

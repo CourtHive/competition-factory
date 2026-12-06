@@ -2,6 +2,19 @@ import { findMatchupFormatAverageTimes } from '@Acquire/findMatchUpFormatTimes';
 import { findCategoryTiming } from '@Acquire/findCategoryTiming';
 import { eventOverrideMinutes } from './eventOverrideMinutes';
 
+import type { SchedulingDefaultTimes, SchedulingPolicy } from '@Types/factoryTypes';
+import type { TournamentScheduleTiming } from '@Types/tournamentTypes';
+
+export type FormatTimingArgs = {
+  tournamentScheduling?: TournamentScheduleTiming;
+  eventScheduling?: TournamentScheduleTiming;
+  defaultTiming?: SchedulingDefaultTimes;
+  matchUpFormat?: string;
+  categoryName?: string;
+  categoryType?: string;
+  policy?: SchedulingPolicy;
+};
+
 export function getMatchUpFormatAverageTimes({
   matchUpFormat,
   categoryName,
@@ -11,7 +24,8 @@ export function getMatchUpFormatAverageTimes({
   tournamentScheduling,
   eventScheduling,
   policy,
-}) {
+}: FormatTimingArgs) {
+  // TODO(B10): A flat minutes block returned by lookup throws here when treated as a list.
   const eventAverageTimes =
     eventScheduling?.matchUpAverageTimes &&
     findMatchupFormatAverageTimes({

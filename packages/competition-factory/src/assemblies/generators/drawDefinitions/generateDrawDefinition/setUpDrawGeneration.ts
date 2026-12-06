@@ -7,12 +7,26 @@ import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
-import { DrawDefinition, DrawTypeUnion } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawTypeUnion } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type { GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
 
-export function setUpDrawGeneration(params): ResultType & {
-  existingQualifyingPlaceholderStructureId?: string | boolean;
+type DrawSetupArgs = Pick<
+  GenerateDrawDefinitionArgs,
+  | 'tournamentRecord'
+  | 'event'
+  | 'drawId'
+  | 'drawType'
+  | 'matchUpType'
+  | 'matchUpFormat'
+  | 'tieFormat'
+  | 'processCodes'
+  | 'policyDefinitions'
+  | 'appliedPolicies'
+> & { stack?: string };
+
+export function setUpDrawGeneration(params: DrawSetupArgs): ResultType & {
+  existingQualifyingPlaceholderStructureId?: string | false;
   existingDrawDefinition?: DrawDefinition;
   drawDefinition?: DrawDefinition;
   structureId?: string;

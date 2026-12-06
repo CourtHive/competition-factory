@@ -7,14 +7,23 @@ import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 import { getRangeString } from './getRangeString';
 
-import type { DrawLink } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink } from '@Types/tournamentTypes';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 
 // constants
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
 import { BOTTOM_UP, CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_STAGE } from '@Constants/errorConditionConstants';
 
-export function getSourceDrawPositionRanges({ drawDefinition, structureId, matchUpsMap }): any {
+export function getSourceDrawPositionRanges({
+  drawDefinition,
+  structureId,
+  matchUpsMap,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+}): any {
   const paramsCheck = requireParams({ drawDefinition, structureId }, [DRAW_DEFINITION, STRUCTURE_ID]);
   if (paramsCheck.error) return paramsCheck;
 
@@ -66,7 +75,7 @@ export function getSourceDrawPositionRanges({ drawDefinition, structureId, match
     if (!Number.isSafeInteger(targetRoundNumber) || targetRoundNumber < 1) return;
     const sourceStructureProfile = sourceStructureProfiles[sourceStructureId];
     const firstRoundDrawPositions = sourceStructureProfile[1]?.drawPositions;
-    const sourceRoundProfile = sourceStructureProfile[sourceRoundNumber];
+    const sourceRoundProfile = sourceStructureProfile[sourceRoundNumber as number];
     const sourceRoundMatchUpsCount = sourceRoundProfile?.matchUpsCount;
     if (!sourceRoundMatchUpsCount) return;
 

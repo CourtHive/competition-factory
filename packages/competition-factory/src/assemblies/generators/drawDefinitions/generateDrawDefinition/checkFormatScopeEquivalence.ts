@@ -3,6 +3,8 @@ import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
+import type { DrawDefinition, Event, EventTypeUnion, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
+
 export function checkFormatScopeEquivalence({
   existingQualifyingStructures,
   tournamentRecord,
@@ -11,6 +13,14 @@ export function checkFormatScopeEquivalence({
   matchUpType,
   tieFormat,
   event,
+}: {
+  existingQualifyingStructures?: Structure[];
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpFormat?: string;
+  matchUpType?: EventTypeUnion;
+  tieFormat?: TieFormat;
+  event?: Event;
 }) {
   // if there is a defined matchUpFormat/tieFormat only attach to drawDefinition...
   // ...when there is not an equivalent definition on the parent event
@@ -28,6 +38,7 @@ export function checkFormatScopeEquivalence({
 
     // if an equivalent matchUpFormat or tieFormat is attached to the event
     // there is no need to attach to the drawDefinition
+    // TODO(B10): Matching the event format also discards an explicit, different match-up type for the draw.
     if (!equivalentInScope) {
       if (tieFormat) {
         // on a COPY: checkTieFormat mints missing collectionIds IN PLACE, and `tieFormat` here is the

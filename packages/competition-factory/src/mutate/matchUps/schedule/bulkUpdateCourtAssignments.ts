@@ -19,6 +19,8 @@ type BulkUpdateCourtAssignmentsParams = {
   courtDayDate: string;
 };
 
+type AssignmentGroups = Record<string, BulkUpdateCourtAssignmentsParams['courtAssignments']>;
+
 export function bulkUpdateCourtAssignments(params: BulkUpdateCourtAssignmentsParams): ResultType {
   const { courtDayDate } = params;
   const paramsCheck = checkRequiredParameters(params, [
@@ -27,7 +29,7 @@ export function bulkUpdateCourtAssignments(params: BulkUpdateCourtAssignmentsPar
   ]);
   if (paramsCheck.error) return paramsCheck;
 
-  const tournamentMap = params.courtAssignments.reduce((tournamentMap, assignment) => {
+  const tournamentMap = params.courtAssignments.reduce<AssignmentGroups>((tournamentMap, assignment) => {
     const { tournamentId } = assignment;
     if (!tournamentMap[tournamentId]) tournamentMap[tournamentId] = [];
     tournamentMap[tournamentId].push(assignment);
@@ -36,13 +38,14 @@ export function bulkUpdateCourtAssignments(params: BulkUpdateCourtAssignmentsPar
 
   let error;
   const tournamentIds = Object.keys(tournamentMap);
+  // TODO(B10): A successful batch returns after the first tournament, leaving later courts unassigned.
   tournamentIds.every((tournamentId) => {
     const tournamentRecord = params[TOURNAMENT_RECORDS][tournamentId];
     if (!tournamentRecord) {
       error = { error: MISSING_TOURNAMENT_RECORD };
       return false;
     }
-    const drawMap = tournamentMap[tournamentId].reduce((drawMap, assignment) => {
+    const drawMap = tournamentMap[tournamentId].reduce<AssignmentGroups>((drawMap, assignment) => {
       const { drawId } = assignment;
       if (!drawMap[drawId]) drawMap[drawId] = [];
       drawMap[drawId].push(assignment);

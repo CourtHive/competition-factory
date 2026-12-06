@@ -16,10 +16,10 @@ import { ensureSideLineUps } from './ensureSideLineUps';
 // constants and types
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Side, Tournament } from '@Types/tournamentTypes';
 import { LineUp, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
-import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -56,6 +56,7 @@ function removeSubstitutionProcessCodes({
   const otherSide = inContextTieMatchUp?.sides?.find((s) => s.sideNumber !== side.sideNumber);
   if (!otherSide?.substitutions?.length && tieMatchUp?.processCodes?.length) {
     for (const substitutionProcessCode of substitutionProcessCodes ?? []) {
+      // TODO(B10): Removing a substitute can drop an unrelated code when a substitution code is absent.
       const codeIndex = tieMatchUp.processCodes.lastIndexOf(substitutionProcessCode);
       tieMatchUp.processCodes.splice(codeIndex, 1);
     }
@@ -77,6 +78,13 @@ function handleDoublesPairModification({
   tournamentRecord,
   participantId,
   stack,
+}: {
+  inContextTieMatchUp?: HydratedMatchUp;
+  previousParticipantIds?: string[];
+  dualMatchUpSide: Side;
+  tournamentRecord: Tournament;
+  participantId: string;
+  stack: string;
 }) {
   const tieMatchUpSide = inContextTieMatchUp?.sides?.find((side) => side.sideNumber === dualMatchUpSide?.sideNumber);
   const { participantId: pairParticipantId } = tieMatchUpSide ?? {};
@@ -135,6 +143,12 @@ function modifyOrDeleteUnattachedPair({
   tournamentRecord,
   pairParticipant,
   stack,
+}: {
+  individualParticipantIds: string[];
+  pairParticipantId: string;
+  tournamentRecord: Tournament;
+  pairParticipant: HydratedParticipant;
+  stack: string;
 }) {
   if (individualParticipantIds.length) {
     pairParticipant.individualParticipantIds = individualParticipantIds;
@@ -154,7 +168,15 @@ function modifyOrDeleteUnattachedPair({
   return undefined;
 }
 
-function createReplacementPairIfNeeded({ individualParticipantIds, tournamentRecord, stack }) {
+function createReplacementPairIfNeeded({
+  individualParticipantIds,
+  tournamentRecord,
+  stack,
+}: {
+  individualParticipantIds: string[];
+  tournamentRecord: Tournament;
+  stack: string;
+}) {
   const { participant: existingParticipant } = getPairedParticipant({
     participantIds: individualParticipantIds,
     tournamentRecord,

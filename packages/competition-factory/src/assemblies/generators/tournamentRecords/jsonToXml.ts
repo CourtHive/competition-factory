@@ -1,4 +1,4 @@
-export function jsonToXml({ json, tagName }) {
+export function jsonToXml({ json, tagName }): string {
   const childArrays = Object.keys(json)
     .filter((key) => Array.isArray(json[key]))
     .map((key) => ({ key, value: json[key].filter((v) => typeof v === 'object' && Object.keys(v).length === 1) }));
@@ -12,11 +12,19 @@ export function jsonToXml({ json, tagName }) {
   return generateTag({ tagName, attributes, childArrays, childObjects });
 }
 
-function generateTag(params) {
+type XmlElement = { [key: string]: unknown };
+type TagChild = { key: string; value: unknown };
+
+function generateTag(params: {
+  tagName: string;
+  attributes?: { key: string; value: string | number }[];
+  childArrays?: { key: string; value: XmlElement[] }[];
+  childObjects: TagChild[];
+}): string {
   const { tagName, attributes = [], childArrays = [], childObjects } = params;
   const carriageReturn = '\r\n';
 
-  const arrayChild = (v) => {
+  const arrayChild = (v: XmlElement) => {
     const key = Object.keys(v)[0];
     const value = v[key];
     return { key, value };

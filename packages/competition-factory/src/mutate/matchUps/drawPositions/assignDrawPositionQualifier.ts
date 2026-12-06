@@ -12,8 +12,8 @@ import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
+import type { MatchUpsMap, PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { MatchUpsMap } from '@Types/factoryTypes';
 import {
   DRAW_POSITION_ACTIVE,
   INVALID_DRAW_POSITION,
@@ -135,6 +135,14 @@ function successNotice({
   drawPosition,
   structureId,
   stack,
+}: {
+  assignedParticipantId?: string;
+  isPositionAction?: boolean;
+  appliedPolicies: PolicyDefinitions;
+  drawDefinition: DrawDefinition;
+  drawPosition: number;
+  structureId: string;
+  stack: string;
 }) {
   if (isPositionAction) {
     const positionAction = {

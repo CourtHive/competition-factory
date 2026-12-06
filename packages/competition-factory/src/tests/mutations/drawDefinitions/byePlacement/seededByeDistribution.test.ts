@@ -59,3 +59,19 @@ it.each(scenarios)('properly distributes byes to seeds', (scenario) => {
 
   expect(result.every(Boolean)).toEqual(true);
 });
+
+it('leaves out seeds which have not been placed', () => {
+  const {
+    tournamentRecord,
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 16, participantsCount: 13, seedsCount: 4, automated: false }],
+  });
+  tournamentEngine.setState(tournamentRecord);
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const { seedAssignments, positionAssignments } = drawDefinition.structures[0];
+  expect(seedAssignments.filter(({ participantId }) => participantId).length).toEqual(4);
+  expect(positionAssignments.some(({ participantId }) => participantId)).toEqual(false);
+
+  expect(getSeededDrawPositions({ drawDefinition }).seededDrawPositions).toEqual([]);
+});

@@ -15,6 +15,7 @@ export function getTieFormatDesc(tieFormat): {
     ?.map((def) => {
       const { matchUpType, matchUpFormat, matchUpCount, category, gender, matchUpTypeOptions } = def;
 
+      // TODO(B10): A collection without a match format puts undefined into the declared string list.
       if (!matchUpFormats.includes(matchUpFormat)) matchUpFormats.push(matchUpFormat);
 
       const ageCategoryCode = category?.ageCategoryCode;

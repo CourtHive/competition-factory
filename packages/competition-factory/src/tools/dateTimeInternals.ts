@@ -9,6 +9,7 @@
 
 /** Left-pad a single-character value to two characters. */
 export function zeroPad(number): string {
+  // TODO(B10): A two-digit numeric input returns a number despite the string return type.
   return number.toString()[1] ? number : '0' + number;
 }
 
@@ -18,12 +19,13 @@ export function isDate(dateArg: unknown): boolean;
 export function isDate(dateArg) {
   if (typeof dateArg == 'boolean') return false;
   // ignore warnings here as Number.isNaN causes the function to behave differently
+  // TODO(B10): null is accepted as a date through numeric coercion.
   const t = (dateArg instanceof Date && dateArg) || (!Number.isNaN(Number(dateArg)) && new Date(dateArg)) || false;
   return t && !Number.isNaN(Number(t.valueOf()));
 }
 
 /** True only for an actual `Date` instance (not a parseable string or number). */
-export function isDateObject(value) {
+export function isDateObject(value: unknown) {
   if (typeof value !== 'object' || Array.isArray(value)) {
     return false;
   } else {

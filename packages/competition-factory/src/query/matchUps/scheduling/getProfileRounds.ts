@@ -64,6 +64,7 @@ export function getProfileRounds({
 
   const profileRounds = schedulingProfile
     // a validated profile (and a stored one, validated when set) has venues, and rounds on each
+    // TODO(B10): A record imported with a profile date without venues throws when listing its rounds.
     .map(({ venues, scheduleDate }) =>
       venues!.map(({ rounds }) =>
         rounds!.map((round) => {
@@ -72,6 +73,7 @@ export function getProfileRounds({
             segmentedRounds[roundRef.id] = roundRef.roundSegment.segmentsCount;
           }
           return definedAttributes({
+            // TODO(B10): roundRef overwrites this choice, so withRoundId false still returns the ID.
             id: withRoundId ? roundRef.id : undefined,
             scheduleDate,
             ...roundRef,

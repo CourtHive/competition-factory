@@ -1,9 +1,9 @@
 import { isLinkObject } from '@Query/drawDefinition/malformedLinks';
 
 // constants
-import type { Structure } from '@Types/tournamentTypes';
 import { INVALID_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { CONSOLATION, PLAY_OFF } from '@Constants/drawDefinitionConstants';
+import type { Structure } from '@Types/tournamentTypes';
 
 export function getExitProfiles({ drawDefinition }) {
   if (typeof drawDefinition !== 'object') return { error: INVALID_DRAW_DEFINITION };
@@ -84,8 +84,9 @@ export function getExitProfiles({ drawDefinition }) {
       if (!stage) continue;
 
       const fp = [stage, targetStructureId, targetRound, exitRound].join('|');
-      // TODO(B10): Revisiting a link returns before later sibling links can contribute their profiles.
-      if (aggregator[fp]) return;
+      // a link already followed (a structure fed from more than one source) is skipped, not the rest of this structure's
+      // links: returning here left every later sibling link, and the structures it leads to, without an exit profile
+      if (aggregator[fp]) continue;
       aggregator[fp] = true;
 
       addExitProfiles({

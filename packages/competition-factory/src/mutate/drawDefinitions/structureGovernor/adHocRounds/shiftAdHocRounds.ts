@@ -38,7 +38,7 @@ export function shiftAdHocRounds(params: ShiftRoundsArgs) {
     ? generateRange(roundNumber + 1, targetRoundNumber + 1)
     : generateRange(targetRoundNumber, roundNumber);
 
-  const modMap = {};
+  const modMap: Record<string, number> = {};
   collateralShifts.forEach((roundNumber) =>
     (roundMatchUps?.[roundNumber] ?? []).forEach(({ matchUpId }) => {
       modMap[matchUpId] = roundNumber - (downShift ? 1 : -1);

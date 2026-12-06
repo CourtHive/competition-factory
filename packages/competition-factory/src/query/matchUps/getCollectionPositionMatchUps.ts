@@ -1,6 +1,8 @@
-export function getCollectionPositionMatchUps({ matchUps }) {
+import type { MatchUp } from '@Types/tournamentTypes';
+
+export function getCollectionPositionMatchUps<M extends MatchUp>({ matchUps }: { matchUps: M[] }) {
   const collectionPositionMatchUpsArray = matchUps
-    .reduce((collectionPositions, matchUp) => {
+    .reduce<number[]>((collectionPositions, matchUp) => {
       return !matchUp.collectionPosition || collectionPositions.includes(matchUp.collectionPosition)
         ? collectionPositions
         : collectionPositions.concat(matchUp.collectionPosition);
@@ -11,6 +13,6 @@ export function getCollectionPositionMatchUps({ matchUps }) {
       };
     });
 
-  const collectionPositionMatchUps = Object.assign({}, ...collectionPositionMatchUpsArray);
+  const collectionPositionMatchUps: Record<number, M[]> = Object.assign({}, ...collectionPositionMatchUpsArray);
   return { collectionPositionMatchUps };
 }

@@ -39,12 +39,13 @@ import {
 } from '@Constants/entryStatusConstants';
 
 // types
-import {
+import type {
   DrawDefinition,
   Entry,
   EntryStatusUnion,
   Event,
   Extension,
+  Participant,
   StageTypeUnion,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -349,7 +350,7 @@ function validateModifyParams({
   return undefined;
 }
 
-function buildAssignedParticipantIds({ event, stage }) {
+function buildAssignedParticipantIds({ event, stage }: Pick<ModifyEntriesStatusArgs, 'event' | 'stage'>) {
   const assignedParticipantIds: string[] = [];
   event?.drawDefinitions?.forEach((dd) => {
     const ids =
@@ -359,7 +360,15 @@ function buildAssignedParticipantIds({ event, stage }) {
   return assignedParticipantIds;
 }
 
-function isValidEntryStatusForParticipants({ participantIds, tournamentParticipants, entryStatus, event }) {
+function isValidEntryStatusForParticipants({
+  participantIds,
+  tournamentParticipants,
+  entryStatus,
+  event,
+}: Pick<ModifyEntriesStatusArgs, 'event' | 'entryStatus'> & {
+  participantIds: string[];
+  tournamentParticipants: Participant[];
+}) {
   return participantIds.every((participantId) => {
     const participantType = findParticipant({ tournamentParticipants, participantId })?.participantType;
     return (
@@ -383,17 +392,21 @@ function buildUpdateEntryStatus({
   entryStage,
   extension,
   stage,
+}: Pick<ModifyEntriesStatusArgs, 'ignoreAssignment' | 'entryStatus' | 'entryStage' | 'extension' | 'stage'> & {
+  assignedParticipantIds: string[];
+  participantIds: string[];
 }) {
   const filterEntries = (entries?: Entry[]) =>
     (entries ?? [])
       .filter((entry: Entry) => !stage || stage === (entry.entryStage ?? MAIN))
       .filter(({ participantId }) => participantIds.includes(participantId));
 
-  const isAssigned = (entry) =>
+  const isAssigned = (entry: Entry) =>
     entryStatus &&
     assignedParticipantIds.includes(entry.participantId) &&
     !(
-      EQUIVALENT_ACCEPTANCE_STATUSES.includes(entry.entryStatus) && EQUIVALENT_ACCEPTANCE_STATUSES.includes(entryStatus)
+      (EQUIVALENT_ACCEPTANCE_STATUSES as readonly Entry['entryStatus'][]).includes(entry.entryStatus) &&
+      EQUIVALENT_ACCEPTANCE_STATUSES.includes(entryStatus)
     );
 
   // pure: true when any targeted entry in the list is assigned a draw position and may not change
@@ -410,6 +423,7 @@ function buildUpdateEntryStatus({
     targeted.forEach((entry: Entry) => {
       if (entryStatus || entryStage) moveEntryToGroup({ entries: list, entry, entryStatus, entryStage });
       if (extension) {
+        // TODO(B10): Writing a zero or false extension value removes the existing entry extension.
         if (extension.value) {
           addExtension({ element: entry, extension });
         } else {
@@ -480,17 +494,27 @@ function getTargetEntryLists({
   return lists;
 }
 
-function withdrawFromAllFlightsAndDraws({ updateEntryStatus, participantIds, flightProfile, event }) {
+function withdrawFromAllFlightsAndDraws({
+  updateEntryStatus,
+  participantIds,
+  flightProfile,
+  event,
+}: {
+  updateEntryStatus: ReturnType<typeof buildUpdateEntryStatus>['updateEntryStatus'];
+  participantIds: string[];
+  flightProfile?: GetTargetEntryListsArgs['flightProfile'];
+  event?: Event;
+}) {
   const participantIdSet = new Set(participantIds);
 
   for (const flight of flightProfile?.flights ?? []) {
-    const result: any = updateEntryStatus(flight.drawEntries);
+    const result = updateEntryStatus(flight.drawEntries);
     if (result.error) return result.error;
     flight.drawEntries = flight.drawEntries.filter(({ participantId }) => !participantIdSet.has(participantId));
   }
 
   for (const drawDef of event?.drawDefinitions ?? []) {
-    const result: any = updateEntryStatus(drawDef.entries);
+    const result = updateEntryStatus(drawDef.entries);
     if (result.error) return result.error;
     drawDef.entries = drawDef.entries?.filter(({ participantId }) => !participantIdSet.has(participantId));
   }

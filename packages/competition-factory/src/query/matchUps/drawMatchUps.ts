@@ -43,6 +43,7 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultTyp
   matchUpsMap?: MatchUpsMap;
 } {
   const stack = 'getAllDrawMatchUps';
+  // TODO(B10): Reading all matches adds requireParticipants to the request object supplied by the caller.
   Object.assign(params, { requireParticipants: false });
 
   const result = getDrawMatchUps(params);
@@ -84,6 +85,7 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
     event,
   } = params;
 
+  // TODO(B10): A raw read omits the parent ids declared on each HydratedMatchUp in the grouped result.
   let allAbandonedMatchUps: HydratedMatchUp[] = [];
   let allCompletedMatchUps: HydratedMatchUp[] = [];
   let allUpcomingMatchUps: HydratedMatchUp[] = [];
@@ -218,6 +220,7 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
             bye: true,
           };
     const { abandoned, completed, upcoming, pending, bye } = nextFilter;
+    // TODO(B10): An explicit false in a next-match group selector is spread as an iterable and throws.
     const matchUps = [].concat(
       ...((abandoned && allAbandonedMatchUps) ?? []),
       ...((completed && allCompletedMatchUps) ?? []),

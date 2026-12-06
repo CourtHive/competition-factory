@@ -4,11 +4,21 @@ import { getParticipantId } from '@Functions/global/extractors';
 // constants and types
 import { INVALID_PARTICIPANT_ID, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
+import type { EntryStatusUnion, Entry, StageTypeUnion } from '@Types/tournamentTypes';
 import { MAIN } from '@Constants/drawDefinitionConstants';
-import { EntryStatusUnion } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
-export function getParticipantIds(params): ResultType & { participantIds?: string[] } {
+type ParticipantSelectionArgs = {
+  drawDefinition?: { entries?: (Pick<Entry, 'participantId' | 'entryStage'> & { entryStatus?: string })[] };
+  participantIds?: string[];
+  restrictEntryStatus?: boolean;
+  targetStage?: StageTypeUnion;
+  roundsCount?: number;
+  restrictRoundsCount?: boolean;
+  enableDoubleRobin?: boolean;
+};
+
+export function getParticipantIds(params: ParticipantSelectionArgs): ResultType & { participantIds?: string[] } {
   let { participantIds } = params;
   // When a targetStage is provided (e.g., the structure being generated), only include
   // entries for that stage. Entries without an entryStage default to MAIN.

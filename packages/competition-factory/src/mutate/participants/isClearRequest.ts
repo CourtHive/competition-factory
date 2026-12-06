@@ -10,6 +10,6 @@
  * `participantOtherName`, and for a while they disagreed about what '' meant — one cleared, the
  * other stored an empty string. One definition is the point.
  */
-export function isClearRequest(value) {
+export function isClearRequest(value: unknown) {
   return value === '';
 }
