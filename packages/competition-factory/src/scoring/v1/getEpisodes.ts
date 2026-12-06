@@ -181,7 +181,7 @@ function resolveSetWinner(setComplete: boolean, matchUp: MatchUp, pointSet: numb
   return undefined;
 }
 
-function buildNeeded(point): EpisodeNeeded {
+function buildNeeded(point: Point): EpisodeNeeded {
   const needed: EpisodeNeeded = {};
   if (point.pointsToGame) needed.pointsToGame = point.pointsToGame;
   if (point.pointsToSet) needed.pointsToSet = point.pointsToSet;
