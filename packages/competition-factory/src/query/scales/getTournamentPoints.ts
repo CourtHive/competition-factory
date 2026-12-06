@@ -27,10 +27,7 @@ type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
 type Participation = NonNullable<ParticipantDraw['structureParticipation']>[number] & {
   participantGroupOrder?: number;
 };
-type RawAward = Omit<Partial<PointAward>, 'rangeAccessor'> &
-  Pick<PointAward, 'drawId'> & {
-    rangeAccessor?: PointAward['rangeAccessor'] | false;
-  };
+type RawAward = Partial<PointAward> & Pick<PointAward, 'drawId'>;
 type DrawAward = RawAward &
   Pick<PointAward, 'points' | 'positionPoints' | 'perWinPoints' | 'bonusPoints'> & {
     qualityWins?: ReturnType<typeof getQualityWinPoints>['qualityWins'];
@@ -425,6 +422,16 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   return { awardPoints, winRequired, accessor };
 }
 
+/** `pointsPerWin` is a flat number or level-keyed, like `maxCountableMatches`; a level it does not name earns nothing */
+function resolvePointsPerWin(pointsPerWin: AwardProfile['pointsPerWin'], level: number | undefined): number {
+  if (typeof pointsPerWin === 'number') return pointsPerWin;
+  if (pointsPerWin && typeof pointsPerWin === 'object') {
+    const resolved = getTargetElement(level, pointsPerWin.level ?? pointsPerWin);
+    if (typeof resolved === 'number') return resolved;
+  }
+  return 0;
+}
+
 function accumulatePerWinPoints({ awardProfile, participation, level, maxCountable, countedWins }) {
   const { participationOrder, winCount } = participation;
   const { pointsPerWin } = awardProfile;
@@ -440,9 +447,9 @@ function accumulatePerWinPoints({ awardProfile, participation, level, maxCountab
   let counted = 0;
   let rangeAccessor;
 
-  if (pointsPerWin && effectiveWinCount) {
-    // TODO(B10): A level-keyed pointsPerWin object is multiplied directly and makes the points total NaN.
-    perWin += effectiveWinCount * pointsPerWin;
+  const flatPerWin = resolvePointsPerWin(pointsPerWin, level);
+  if (flatPerWin && effectiveWinCount) {
+    perWin += effectiveWinCount * flatPerWin;
     counted += effectiveWinCount;
     rangeAccessor = dashRange;
   }
@@ -592,8 +599,8 @@ function processParticipation({
 
     if (awardPoints > accum.positionPoints && (!accum.requireWin || winCount)) {
       accum.positionPoints = awardPoints;
-      // TODO(B10): Group-order points without a finishing range can store false as the award range.
-      accum.rangeAccessor = accessor;
+      // group-order points can be earned without a finishing range, and then there is no range to record
+      accum.rangeAccessor = accessor || undefined;
       accum.primaryAwardProfile = awardProfile;
       accum.rankingStage = rankingStage;
     }

@@ -11,6 +11,7 @@ import { PolicyDefinitions, SeedBlock, SeedingProfile, MatchUpsMap, IdCollection
 import { ErrorType, MISSING_DRAW_POSITION } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import type { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -28,7 +29,7 @@ type PositionSeedBlocksArgs = {
   structure?: Structure;
   groupsCount?: number;
   structureId?: string;
-  seedBlockInfo?: any;
+  seedBlockInfo?: SeedBlockInfo;
   event?: Event;
 };
 export function positionSeedBlocks({
@@ -115,7 +116,7 @@ function positionSeedBlock({
   matchUpsMap,
   random,
   event,
-}): { success?: boolean; error?: ErrorType; seedPositions?: number[] } {
+}: PositionSeedBlocksArgs): { success?: boolean; error?: ErrorType; seedPositions?: number[] } {
   const { appliedPolicies } = getAppliedPolicies({ drawDefinition });
   // seedingProfile.nonRandom (argument, else the attached seeding policy) places each seed block in order:
   // the lowest seed value takes the block's lowest drawPosition
@@ -167,7 +168,7 @@ function positionSeedBlock({
       matchUpsMap,
       structureId,
       event,
-    });
+    } as Parameters<typeof assignDrawPosition>[0]);
 
     if (!result.success) return result;
   }

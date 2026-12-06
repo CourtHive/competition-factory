@@ -85,7 +85,8 @@ export function getByesData({
       return drawPositions?.reduce((noBye, drawPosition) => !placedByePositions?.includes(drawPosition) && noBye, true);
     })
     .flat(Infinity)
-    .filter((drawPosition) => unassignedDrawPositions?.includes(drawPosition));
+    // Missing arrays were filtered out, and fully flattening the remaining position lists yields numbers.
+    .filter((drawPosition) => unassignedDrawPositions?.includes(drawPosition as number));
 
   const drawSize = positionAssignments?.length;
   let byesCount = drawSize ? drawSize - entriesCount : 0;

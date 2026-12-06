@@ -2,6 +2,8 @@ import { setMatchUpFirstClassOrTimeItem } from '@Mutate/timeItems/matchUps/setMa
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { resolveFromParameters } from '@Acquire/resolveFromParameters';
 
+import type { Side } from '@Types/tournamentTypes';
+
 // constants and types
 import { INVALID_PARTICIPANT_ID, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { AddScheduleAttributeArgs, ResultType } from '@Types/factoryTypes';
@@ -28,7 +30,7 @@ export function setMatchUpHomeParticipantId(
   const resolutions = resolveFromParameters(params, [{ [PARAM]: MATCHUP, attr: { [IN_CONTEXT]: true } }]);
   if (resolutions.error) return resolutions;
 
-  const participantIds = resolutions?.matchUp?.matchUp?.sides?.map((side) => side?.participantId);
+  const participantIds = resolutions?.matchUp?.matchUp?.sides?.map((side: Side) => side?.participantId);
   if (params.homeParticipantId && !participantIds?.includes(params.homeParticipantId))
     return { error: INVALID_PARTICIPANT_ID };
 

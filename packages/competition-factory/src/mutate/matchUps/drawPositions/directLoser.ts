@@ -15,11 +15,15 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import type { DrawDefinition, MatchUp, Side, Structure, Tournament } from '@Types/tournamentTypes';
-import { DRAW_POSITION_OCCUPIED, INVALID_DRAW_POSITION } from '@Constants/errorConditionConstants';
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
+import {
+  DRAW_POSITION_OCCUPIED,
+  INVALID_DRAW_POSITION,
+  MISSING_DRAW_POSITION,
+} from '@Constants/errorConditionConstants';
 
 /*
   FIRST_MATCH_LOSER_CONSOLATION linkCondition... check whether it is a participant's first 
@@ -47,11 +51,13 @@ export function directLoser(params): ResultType {
   const loserLinkCondition = loserTargetLink.linkCondition;
   const targetMatchUpDrawPositions = loserMatchUp.drawPositions ?? [];
 
-  // TODO(B10): A round-two FIRST_MATCHUP target with no positions selects Infinity as its fed seat.
-  const fedDrawPositionFMLC =
-    loserLinkCondition === FIRST_MATCHUP &&
-    loserMatchUp.roundNumber === 2 &&
-    Math.min(...targetMatchUpDrawPositions.filter(Boolean));
+  const fedFMLC = loserLinkCondition === FIRST_MATCHUP && loserMatchUp.roundNumber === 2;
+  const presentTargetDrawPositions: number[] = targetMatchUpDrawPositions.filter(Boolean);
+  // a round-two FIRST_MATCHUP target holds its fed seat from generation; without one there is no seat to fill, and the
+  // smallest of no positions would be Infinity
+  if (fedFMLC && !presentTargetDrawPositions.length)
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack, context: { loserDrawPosition } });
+  const fedDrawPositionFMLC = fedFMLC && Math.min(...presentTargetDrawPositions);
 
   // the target's sides, read structurally: index 0 is side 1, and a lone position's side is not its index
   const targetSide = (sideNumber: number) =>
@@ -403,7 +409,7 @@ function propagateLoserSeed({
   }
 }
 
-function propagateLoserLineUp({
+export function propagateLoserLineUp({
   sharesWinnerTarget,
   projectedWinningSide,
   tournamentRecord,
@@ -424,7 +430,8 @@ function propagateLoserLineUp({
   // IN A DECIDER THE LOSER SITS SECOND. The first-round reckoning below is a consolation feed's, where each source
   // matchUp owns one side; a final sends BOTH its sides to its Decider, and reckoned so its loser's line-up landed on
   // side 1, over the winner's (rendered, Team 3 stood on side 1 holding Team 8's line-up).
-  // TODO(B10): A first-round dual without a roundPosition computes NaN and skips the loser line-up.
+  // a first-round consolation side is reckoned from the dual's roundPosition: without one it is unknown
+  if (roundNumber === 1 && !sharesWinnerTarget && typeof roundPosition !== 'number') return;
   const consolationSide = roundNumber === 1 ? 2 - (roundPosition % 2) : 1;
   const targetSideNumber = sharesWinnerTarget ? 2 : consolationSide;
 
@@ -432,7 +439,8 @@ function propagateLoserLineUp({
     ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
   );
 
-  // TODO(B10): A missing stored loser matchUp throws while the two destination sides are built.
+  if (!targetMatchUp) return;
+
   const updatedSides = [1, 2].map((sideNumber) => {
     const existingSide = targetMatchUp.sides?.find((s: Side) => s.sideNumber === sideNumber) ?? {};
     return { ...existingSide, sideNumber };

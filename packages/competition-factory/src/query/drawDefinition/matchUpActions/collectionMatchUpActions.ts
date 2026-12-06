@@ -16,7 +16,7 @@ import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
 import { ASSIGN_PARTICIPANT } from '@Constants/positionActionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
-import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import { MatchUp } from '@Types/tournamentTypes';
 import {
   ASSIGN_TEAM_POSITION_METHOD,
@@ -87,7 +87,7 @@ export function collectionMatchUpActions({
   );
   const availableIndividualParticipants = inContextDualMatchUp?.sides?.map((side: any) =>
     side?.participant?.individualParticipants?.filter(
-      ({ participantId, person }) =>
+      ({ participantId, person }: HydratedParticipant) =>
         !existingParticipantIds?.includes(participantId) &&
         (!gender ||
           isAny(gender) ||
@@ -123,6 +123,7 @@ export function collectionMatchUpActions({
 
   // extra step to avoid edge case where individual participant is part of both teams
   const availableIds = availableParticipantIds?.filter((id) => !allParticipantIds?.includes(id));
+  // TODO(B10): Without a side number, available participants are grouped and this filter drops both groups.
   const available = availableParticipants?.filter(({ participantId }) => availableIds.includes(participantId));
 
   if (isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) && assignmentAvailable && availableIds?.length) {

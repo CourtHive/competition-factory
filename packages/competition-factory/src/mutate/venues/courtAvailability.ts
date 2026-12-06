@@ -199,16 +199,16 @@ function sortAndMergeDateAvailability(dateAvailability: Availability[]) {
   return { updatedDateAvailability, totalMergeCount };
 }
 
-function getMergedAvailability(dateDetails) {
-  let lastStartTime,
-    lastEndTime,
-    lastBookings,
+function getMergedAvailability(dateDetails: Availability[]) {
+  let lastStartTime: Availability['startTime'],
+    lastEndTime: Availability['endTime'],
+    lastBookings: Availability['bookings'],
     safety = dateDetails.length,
     mergeCount = 0;
   const mergedAvailability: Availability[] = [];
 
   while (dateDetails.length && safety) {
-    const details = dateDetails.shift();
+    const details = dateDetails.shift()!;
     const { startTime, endTime, bookings } = details;
     safety -= 1;
 

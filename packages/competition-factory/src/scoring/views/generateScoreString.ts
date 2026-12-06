@@ -6,7 +6,7 @@ import { isNumeric } from '@Tools/numeric';
 
 // constants and types
 import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
 import {
   ABANDONED,
   DEAD_RUBBER,
@@ -54,6 +54,7 @@ export function generateScoreString(
 
   const outcomeString = addOutcomeString ? getOutcomeString({ matchUpStatus }) : '';
 
+  // TODO(B10): Formatting the score sorts the caller's sets in place.
   const setScores =
     sets
       ?.sort(setSort)
@@ -70,8 +71,10 @@ export function generateScoreString(
     const currentSet = withoutZeroZeroTiebreak(set);
     const isFinalSet = finalSetGoverns(parsedFormat, currentSet.setNumber, !!bestOf && currentSet.setNumber === bestOf);
     const format = governingSetFormat(parsedFormat, currentSet.setNumber, isFinalSet);
-    const hasGameScores = (set) => isNumeric(set?.side1Score) || isNumeric(set?.side2Score);
-    const hasTiebreakScores = (set) => isNumeric(set?.side1TiebreakScore) || isNumeric(set?.side2TiebreakScore);
+    const hasGameScores = (set: Pick<ScoreSet, 'side1Score' | 'side2Score'>) =>
+      isNumeric(set?.side1Score) || isNumeric(set?.side2Score);
+    const hasTiebreakScores = (set: Pick<ScoreSet, 'side1TiebreakScore' | 'side2TiebreakScore'>) =>
+      isNumeric(set?.side1TiebreakScore) || isNumeric(set?.side2TiebreakScore);
 
     const tbscores = hasTiebreakScores(currentSet);
     const isTiebreakSet = format?.tiebreakSet || (!hasGameScores(currentSet) && tbscores);
@@ -91,6 +94,7 @@ export function generateScoreString(
       return `[${tiebreakScore.join('-')}]`;
     }
 
+    // TODO(B10): A missing tiebreak side prints as zero even with autoComplete disabled.
     const lowTiebreakScore = tbscores ? Math.min(t1, t2) : '';
     const lowTiebreakSide = lowTiebreakScore === t1 ? 1 : 2;
     const tiebreak = isNumeric(lowTiebreakScore) ? `(${lowTiebreakScore})` : '';
@@ -98,7 +102,7 @@ export function generateScoreString(
     const s1 = side1Score || (isNumeric(side1Score) || autoComplete ? 0 : '');
     const s2 = side2Score || (isNumeric(side2Score) || autoComplete ? 0 : '');
 
-    const includeTiebreak = (sideNumber) => (!setTBlast && lowTiebreakSide === sideNumber ? tiebreak : '');
+    const includeTiebreak = (sideNumber: 1 | 2) => (!setTBlast && lowTiebreakSide === sideNumber ? tiebreak : '');
     const ss1 = `${s1}${includeTiebreak(1)}`;
     const ss2 = `${s2}${includeTiebreak(2)}`;
 
@@ -110,8 +114,8 @@ export function generateScoreString(
   }
 }
 
-function getOutcomeString({ matchUpStatus }) {
-  const outcomeStrings = {
+function getOutcomeString({ matchUpStatus }: { matchUpStatus?: MatchUpStatusUnion }) {
+  const outcomeStrings: Partial<Record<MatchUpStatusUnion, string>> = {
     [RETIRED]: 'RET',
     [WALKOVER]: 'WO',
     [DOUBLE_DEFAULT]: 'DF/DF',
@@ -126,5 +130,6 @@ function getOutcomeString({ matchUpStatus }) {
 }
 
 function setSort(a, b) {
+  // TODO(B10): An unnumbered set between sets 2 and 1 can leave both numbered sets out of order.
   return a.setNumber - b.setNumber;
 }

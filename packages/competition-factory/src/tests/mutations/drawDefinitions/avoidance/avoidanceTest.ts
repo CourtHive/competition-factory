@@ -5,11 +5,15 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect } from 'vitest';
 
 // constants and fixtures
+import type { EventTypeUnion, Participant, Person } from '@Types/tournamentTypes';
+import type { AvoidancePolicy, PolicyAttribute } from '@Types/policyShapes';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { POLICY_TYPE_AVOIDANCE } from '@Constants/policyConstants';
+import type { MockParticipantsProfile } from '@Types/mocksTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { RANKING } from '@Constants/scaleConstants';
+import type { HydratedSide } from '@Types/hydrated';
 
 /**
  *
@@ -23,11 +27,22 @@ import { RANKING } from '@Constants/scaleConstants';
  *
  */
 
-export function avoidanceTest(params) {
+export function avoidanceTest(
+  params: Pick<MockParticipantsProfile, 'participantType' | 'sex' | 'participantsCount' | 'valuesInstanceLimit'> & {
+    avoidance: Omit<AvoidancePolicy, 'policyAttributes'> & {
+      policyAttributes?: (Omit<PolicyAttribute, 'directive'> & { directive?: string })[];
+    };
+    eventType: EventTypeUnion;
+    valuesCount?: number;
+    drawType?: string;
+    seedsCount?: number;
+  },
+) {
   const { avoidance, eventType, participantType, sex } = params;
   const { valuesCount = 10, valuesInstanceLimit, participantsCount = 32, drawType = SINGLE_ELIMINATION } = params;
 
   let { seedsCount } = params;
+  // TODO(B10): A fixture requesting zero seeds creates eight seed assignments for 32 entrants.
   if (!seedsCount) seedsCount = participantsCount / 4;
 
   // inContext participants carry their hydrated individualParticipants
@@ -61,10 +76,10 @@ export function avoidanceTest(params) {
   const eventParticipantType = (eventType === SINGLES && INDIVIDUAL) || (DOUBLES && PAIR);
 
   const relevantParticipants = defined(participants, 'participants')
-    .filter((participant) => participant.participantType === eventParticipantType)
+    .filter((participant: Participant) => participant.participantType === eventParticipantType)
     .slice(0, seedsCount);
 
-  relevantParticipants.forEach((participant, index) => {
+  relevantParticipants.forEach((participant: Participant, index: number) => {
     const scaleItem = {
       scaleValue: index + 1,
       scaleName: category.categoryName,
@@ -88,9 +103,9 @@ export function avoidanceTest(params) {
   expect(success).toEqual(true);
 
   const eventParticipants = defined(participants, 'participants').filter(
-    (participant) => participant.participantType === eventParticipantType,
+    (participant: Participant) => participant.participantType === eventParticipantType,
   );
-  const participantIds = eventParticipants.map((p) => p.participantId);
+  const participantIds = eventParticipants.map((p: Participant) => p.participantId);
   result = tournamentEngine.addEventEntries({ eventId, participantIds });
   expect(result.success).toEqual(true);
 
@@ -114,11 +129,11 @@ export function avoidanceTest(params) {
   }).upcomingMatchUps;
   const report = upcomingMatchUps.map((m) => ({
     drawPositions: m.drawPositions,
-    seeds: m.sides.map((s) => s.seedValue || ''),
+    seeds: m.sides.map((s: HydratedSide) => s.seedValue || ''),
     names: m.sides.map((s) => s.participant.name || s.participant.participantName),
     ioc: m.sides.map((s) => {
       if (eventType === DOUBLES) {
-        return s.participant.individualParticipants.map((i) => i.person.nationalityCode);
+        return s.participant.individualParticipants.map((i: { person: Person }) => i.person.nationalityCode);
       } else {
         return s.participant.person.nationalityCode;
       }

@@ -12,10 +12,10 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { CONTAINER, FIRST_MATCHUP, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, DrawLink, DrawLinkSource, Structure } from '@Types/tournamentTypes';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Structure } from '@Types/tournamentTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
 import type { ResultType } from '@Types/factoryTypes';
+import { HydratedMatchUp } from '@Types/hydrated';
 
 type PlayoffProfileArgs = {
   drawDefinition: DrawDefinition;
@@ -76,6 +76,7 @@ export function getAvailablePlayoffProfiles({ drawDefinition, structureId }: Pla
   }
 
   if (structureId) {
+    // TODO(B10): Looking up an unknown structure ID returns draw-wide positions with no error.
     return { positionsPlayedOff: scopedPositions[structureId] ?? positionsPlayedOff, ...available[structureId] };
   } else {
     return {
@@ -125,13 +126,14 @@ function availablePlayoffProfiles({
 
     const groupCount = childStructures?.length ?? 0;
     const groupSize = (positionsCount ?? 0) / groupCount;
-    const finishingPositionsPlayedOff = links.source?.flatMap(({ source }) => source?.finishingPositions ?? []) ?? [];
+    const finishingPositionsPlayedOff =
+      links.source?.flatMap(({ source }: { source: DrawLinkSource }) => source?.finishingPositions ?? []) ?? [];
     const finishingPositionsAvailable = generateRange(1, groupSize + 1).filter(
       (n) => !finishingPositionsPlayedOff.includes(n),
     );
     const positionRange = matchUps.find((m) => m.containerStructureId === structureId && m.finishingPositionRange)
       ?.finishingPositionRange?.winner ?? [0, 1];
-    const targetStructureIds = links?.source.map(({ target }) => target.structureId);
+    const targetStructureIds = links?.source.map(({ target }: DrawLink) => target.structureId);
     const { positionsPlayedOff = [], positionsNotPlayedOff = [] } = getPositionsPlayedOff({
       structureIds: targetStructureIds,
       drawDefinition,
@@ -174,9 +176,13 @@ function availablePlayoffProfiles({
   }
 
   const linkSourceRoundNumbers =
-    links?.source?.filter((link) => link.linkCondition !== FIRST_MATCHUP).map((link) => link.source?.roundNumber) ?? [];
+    links?.source
+      ?.filter((link: DrawLink) => link.linkCondition !== FIRST_MATCHUP)
+      .map((link: DrawLink) => link.source?.roundNumber) ?? [];
   const potentialFirstMatchUpRounds =
-    links?.source?.filter((link) => link.linkCondition === FIRST_MATCHUP).map((link) => link.source?.roundNumber) ?? [];
+    links?.source
+      ?.filter((link: DrawLink) => link.linkCondition === FIRST_MATCHUP)
+      .map((link: DrawLink) => link.source?.roundNumber) ?? [];
 
   const sourceRoundsResult = getSourceRounds({
     excludeRoundNumbers: linkSourceRoundNumbers,
@@ -195,7 +201,7 @@ function availablePlayoffProfiles({
     // sourceRounds will only include roundNumbers in the case of FMLC
     // because it should still be possible to generate 3-4 playoffs even if 2nd round losers lost in the 1st round
     // but 3-4 playoffs should not be possible to generate if there are not at least 2 matchUps where players COULD progress
-    const link = links?.source.find((link) => link.source.roundNumber === roundNumber);
+    const link = links?.source.find((link: DrawLink) => link.source.roundNumber === roundNumber);
     const targetRoundNumber = link?.target.roundNumber;
     const targetStructureId = link?.target.structureId;
     // a TEAM matchUp's tieMatchUps share its round; only the TEAM matchUp says whether its fed side is open

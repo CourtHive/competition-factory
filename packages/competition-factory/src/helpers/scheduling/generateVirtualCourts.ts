@@ -78,9 +78,13 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
     }
   }
 
-  const { courtBookings, unassignedBookings } = bookings.reduce(
-    (accumulator: any, booking) => {
+  const { courtBookings, unassignedBookings } = bookings.reduce<{
+    courtBookings: Record<string, VirtualCourtBooking[]>;
+    unassignedBookings: VirtualCourtBooking[];
+  }>(
+    (accumulator, booking) => {
       const { courtId } = booking;
+      // TODO(B10): A booking naming an unknown court is omitted from both the courts and unbookedMatchUpIds.
       if (courtId) {
         if (accumulator.courtBookings[courtId]) {
           accumulator.courtBookings[courtId].push(booking);
@@ -111,7 +115,7 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
       allocatedTimeBooking,
       ...makeDeepCopy(existingBookings, false, true),
       ...bookingsThisCourt,
-    ].filter(Boolean);
+    ].filter(Boolean) as VirtualCourtAvailability['bookings'];
 
     return {
       courtId,

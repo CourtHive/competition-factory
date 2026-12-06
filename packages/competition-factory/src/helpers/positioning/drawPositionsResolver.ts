@@ -7,6 +7,17 @@ import { ensureInt } from '@Tools/ensureInt';
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import type { PositionAssignment } from '@Types/tournamentTypes';
 
+type DrawPreferenceArgs = {
+  positionAssignments: PositionAssignment[];
+  participantFactors: Record<string, { preferences: number[] }>;
+  random?: () => number;
+};
+type PositionPreferenceResult = {
+  drawPositionResolutions: Record<string, string>;
+  report: { chunkResolution: Record<number, number>; randomAssignment?: number };
+  error?: undefined;
+};
+
 /**
  *
  * Provides an algorithmic approach to assigning drawPositions based on participant nomination of an arbitrary number of preferred positions.
@@ -27,18 +38,12 @@ import type { PositionAssignment } from '@Types/tournamentTypes';
  * ACKNOWLEDGEMENT: Inspired by commentary from Shannon Wrege relating to the ITA Kickoff Weekend draft
  */
 
-export function resolveDrawPositions({
-  positionAssignments,
-  participantFactors,
-  random,
-}: {
-  positionAssignments: PositionAssignment[];
-  participantFactors: Record<string, { preferences: number[] }>;
-  random?: () => number;
-}) {
+export function resolveDrawPositions(params: DrawPreferenceArgs): PositionPreferenceResult;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function resolveDrawPositions({ positionAssignments, participantFactors, random }: DrawPreferenceArgs) {
   if (!participantFactors || !positionAssignments) return { error: MISSING_VALUE };
   // make a copy so that the original can be referenced
-  let participantPreferences = makeDeepCopy(participantFactors, false, true);
+  let participantPreferences: Record<string, { preferences: number[] }> = makeDeepCopy(participantFactors, false, true);
 
   // create an array of all drawPositions in the target structure
   const drawPositions = positionAssignments.map(({ drawPosition }) => drawPosition);
@@ -46,8 +51,8 @@ export function resolveDrawPositions({
     .filter((assignment) => !assignment.participantId && !assignment.bye && !assignment.qualifier)
     .map(getDrawPosition);
 
-  let drawPositionResolutions;
-  let remainingPreferences = true;
+  let drawPositionResolutions: Record<string, string> | undefined;
+  let remainingPreferences: boolean | undefined = true;
   // first attempt to resolve prioritized preferred drawPositions, e.g. first, second, third preference
   while (remainingPreferences) {
     ({ drawPositionResolutions, remainingPreferences, participantPreferences } = resolvePreferences({
@@ -57,7 +62,8 @@ export function resolveDrawPositions({
     }));
   }
 
-  const resolvedDrawPositions = new Set(Object.keys(drawPositionResolutions).map((dp) => ensureInt(dp)));
+  // The first pass always runs and returns its resolution map, even when no one has a preference.
+  const resolvedDrawPositions = new Set(Object.keys(drawPositionResolutions!).map((dp) => ensureInt(dp)));
   let remainingDrawPositions = unassignedDrawPositions.filter(
     (drawPosition) => !resolvedDrawPositions.has(drawPosition),
   );
@@ -67,13 +73,13 @@ export function resolveDrawPositions({
   // then see if any of the remaining drawPositions are in groups of 4, 8, 16 & etc.
   // so that the original preferences influence placement as much as possible
 
-  const getBaseLog = (x, y) => Math.log(y) / Math.log(x);
+  const getBaseLog = (x: number, y: number) => Math.log(y) / Math.log(x);
   const chunkSizes = generateRange(1, getBaseLog(2, drawPositions?.length || 0) + 1).map((i) => Math.pow(2, i));
 
-  const chunkResolution = {};
+  const chunkResolution: Record<number, number> = {};
   for (const chunkSize of chunkSizes) {
     const targetChunks = chunkArray(drawPositions, chunkSize).filter((chunk) => overlap(chunk, remainingDrawPositions));
-    const chunkMap = {};
+    const chunkMap: Record<string, string[]> = {};
     unresolvedParticipantIds.forEach((participantId) => {
       targetChunks.forEach((chunk) => {
         const chunkSignature = chunk.join('|');
@@ -90,7 +96,7 @@ export function resolveDrawPositions({
         unresolvedParticipantIds.includes(participantId),
       );
       while (candidates.length) {
-        const participantId = randomPop(candidates, random);
+        const participantId = randomPop(candidates, random)!;
         const drawPositions = chunkSignature
           .split('|')
           .map((dp) => ensureInt(dp))
@@ -99,7 +105,7 @@ export function resolveDrawPositions({
           const drawPosition = randomPop(drawPositions, random)!;
           remainingDrawPositions = remainingDrawPositions.filter((dp) => dp !== drawPosition);
           unresolvedParticipantIds = unresolvedParticipantIds.filter((id) => id !== participantId);
-          drawPositionResolutions[drawPosition] = participantId;
+          drawPositionResolutions![drawPosition] = participantId;
           const chunkSize = chunkSignature.split('|').length;
           if (!chunkResolution[chunkSize]) chunkResolution[chunkSize] = 0;
           chunkResolution[chunkSize] += 1;
@@ -109,7 +115,7 @@ export function resolveDrawPositions({
     if (!remainingDrawPositions.length) break;
   }
 
-  const report: any = {
+  const report: PositionPreferenceResult['report'] = {
     chunkResolution,
   };
 
@@ -117,15 +123,24 @@ export function resolveDrawPositions({
   if (unresolvedParticipantIds.length) {
     unresolvedParticipantIds.forEach((participantId) => {
       const drawPosition = randomPop(remainingDrawPositions, random);
-      if (drawPosition) drawPositionResolutions[drawPosition] = participantId;
+      if (drawPosition) drawPositionResolutions![drawPosition] = participantId;
     });
+    // TODO(B10): Two entrants competing for one free seat count as two random assignments.
     report.randomAssignment = unresolvedParticipantIds.length;
   }
 
-  return { drawPositionResolutions, report };
+  return { drawPositionResolutions, report } as PositionPreferenceResult;
 }
 
-function resolvePreferences({ participantPreferences, drawPositionResolutions = {}, random }) {
+function resolvePreferences({
+  participantPreferences,
+  drawPositionResolutions = {},
+  random,
+}: {
+  participantPreferences: Record<string, { preferences: number[] }>;
+  drawPositionResolutions?: Record<string, string>;
+  random?: () => number;
+}) {
   // for all participantPreferences create a map of drawPositions to arrays of participantIds which have the drawPosition as first preference
   const drawPositionsMap = Object.keys(participantPreferences).reduce<Record<string, string[]>>(
     (dpm, participantId) => {
@@ -159,6 +174,7 @@ function resolvePreferences({ participantPreferences, drawPositionResolutions = 
   minimumContentionPositions.forEach((position) => {
     const candidates = drawPositionsMap[position];
     const selectedParticipantId = randomPop(candidates, random)!;
+    // TODO(B10): A first preference can win an occupied seat or a position outside the draw.
     drawPositionResolutions[position] = selectedParticipantId;
     // remove resolved participantIds from preferences
     delete participantPreferences[selectedParticipantId];
@@ -166,8 +182,8 @@ function resolvePreferences({ participantPreferences, drawPositionResolutions = 
 
   // now filter resolved positions from every participant's preferences
   // this has the effect of promoting preferences if first preferences are no longer available
-  let remainingPreferences;
-  Object.values(participantPreferences).forEach((pd: any) => {
+  let remainingPreferences: true | undefined;
+  Object.values(participantPreferences).forEach((pd) => {
     pd.preferences = pd.preferences.filter((dp) => {
       const notResolved = !minimumContentionPositions.includes(dp.toString());
       if (notResolved) remainingPreferences = true;

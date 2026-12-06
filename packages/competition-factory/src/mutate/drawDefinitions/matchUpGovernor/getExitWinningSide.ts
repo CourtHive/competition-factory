@@ -1,22 +1,29 @@
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+
 export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchUpId }) {
   // determine which sideNumber { drawPosition } will be and assign winningSide
   // NOTE: at present this is dependent on presence of .winnerMatchUpId and .loserMatchUpId
 
   const sourceMatchUps = inContextDrawMatchUps
-    .filter(({ winnerMatchUpId, loserMatchUpId }) => loserMatchUpId === matchUpId || winnerMatchUpId === matchUpId)
+    .filter(
+      ({ winnerMatchUpId, loserMatchUpId }: HydratedMatchUp) =>
+        loserMatchUpId === matchUpId || winnerMatchUpId === matchUpId,
+    )
     // sourceMatchUps MUST be sorted by roundPosition
+    // TODO(B10): With roundPosition absent, reversing the feeder list changes which side wins the same seat.
     .sort((a, b) => a.roundPosition - b.roundPosition);
 
-  const matchUp = inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+  const matchUp = inContextDrawMatchUps.find((matchUp: HydratedMatchUp) => matchUp.matchUpId === matchUpId);
 
   // A BYE draw position can never be the winning side. Callers currently strip
   // BYE positions before calling, so this guard is a no-op for them today — it
   // exists so a future caller that forgets to filter cannot resurrect the
   // "advance the empty/BYE side" bug class (see the progressExitStatus
   // single-participant fix).
-  const targetSide = matchUp?.sides?.find((side) => side.drawPosition === drawPosition);
+  const targetSide = matchUp?.sides?.find((side: HydratedSide) => side.drawPosition === drawPosition);
   if (targetSide?.bye) return undefined;
 
+  // TODO(B10): An unknown target ID reaches this read and throws.
   const feedRound = matchUp.feedRound;
 
   // On a fed round the matchUp's OWN derived sides are the authority on which side a drawPosition
@@ -34,7 +41,7 @@ export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchU
   // numbering, so it is matched by the participant now occupying the position. Matched by number, a
   // COMPASS West r1p1 fed by East r1p1 and r1p2 placed West 2 on side 1 because East r1p1 "contains 2".
   const participantId = targetSide?.participantId;
-  return sourceMatchUps.reduce((sideNumber, sourceMatchUp, index) => {
+  return sourceMatchUps.reduce((sideNumber: number | undefined, sourceMatchUp: HydratedMatchUp, index: number) => {
     const fedFromHere =
       sourceMatchUp.structureId === matchUp?.structureId
         ? sourceMatchUp.drawPositions?.includes(drawPosition)

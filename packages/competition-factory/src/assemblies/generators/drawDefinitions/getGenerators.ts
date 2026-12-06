@@ -44,6 +44,7 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
   };
   const structureId = params.structureId || getPrefixedStructureId() || uuids?.pop();
 
+  // TODO(B10): Looking up an attached feed-from-final policy skips a round that the same explicit policy keeps.
   const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params);
   const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] || appliedPolicies?.[POLICY_TYPE_FEED_IN];
 

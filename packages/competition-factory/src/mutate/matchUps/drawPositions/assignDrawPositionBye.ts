@@ -1654,8 +1654,10 @@ function assignByeToLoserTarget({
   }
 
   const sourceStructureRoundPosition = matchUp.roundPosition;
+  // the loser seat is reckoned from the source's roundPosition: without one there is no seat to name
+  if (typeof sourceStructureRoundPosition !== 'number')
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
   // loser drawPosition in target structure is determined bye even/odd
-  // TODO(B10): A missing source roundPosition produces NaN for this loser seat.
   const targetDrawPositionIndex = 1 - (sourceStructureRoundPosition % 2);
   const targetDrawPosition = getSideDrawPosition({
     structureId: loserTargetLink.target.structureId,

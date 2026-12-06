@@ -8,7 +8,7 @@ import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import namesData from '../../../fixtures/data/names.json';
 import { FEMALE, MALE } from '@Constants/genderConstants';
 
-export function generatePersonData(params?): {
+export function generatePersonData(params?: { count?: number; random?: () => number; sex?: string }): {
   personData?: any[];
   error?: ErrorType;
 } {
@@ -38,7 +38,8 @@ export function generatePersonData(params?): {
     return generateRange(0, firstMale.length).map(() => randomPop(n, random));
   });
 
-  const candidates = {};
+  const candidates: Record<string, { firstName?: string; lastName?: string; nationalityCode?: string; sex?: string }> =
+    {};
   for (let i = 0; i < buffer; i++) {
     const lastName = lastNameDupes.pop();
     const personSex = sex || randomMember([MALE, FEMALE], random);

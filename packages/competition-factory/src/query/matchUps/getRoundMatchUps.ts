@@ -65,20 +65,23 @@ export function getRoundMatchUps({
     }, [])
     .sort(numericSort)
     .map((roundNumber) => {
+      // TODO(B10): A stored numeric-string round is counted above but its matchUps fail this numeric comparison.
       const roundMatchUps = matchUps.filter((matchUp) => matchUp.roundNumber === roundNumber);
       const hasTeamMatchUps = roundMatchUps.find(({ matchUpType }) => matchUpType === TEAM);
       // if there are TEAM matchUps then all other matchUpTypes must be removed
       const consideredMatchUps = hasTeamMatchUps
         ? roundMatchUps.filter(({ matchUpType }) => matchUpType === TEAM)
         : roundMatchUps;
-      const getSorted = (items) => items.toSorted((a, b) => numericSort(a.roundPosition, b.roundPosition));
+      const getSorted = (items: MatchUp[]) => items.toSorted((a, b) => numericSort(a.roundPosition, b.roundPosition));
       return {
         [roundNumber]: getSorted(consideredMatchUps),
       };
     });
 
   // calculate the finishing Round for each roundNumber
-  const finishingRoundMap = matchUps.reduce((mapping, matchUp) => {
+  const finishingRoundMap = matchUps.reduce<
+    Record<number, Pick<HydratedMatchUp, 'abbreviatedRoundName' | 'finishingRound' | 'roundName'>>
+  >((mapping, matchUp) => {
     const roundNumber =
       typeof matchUp.roundNumber === 'string' ? ensureInt(matchUp.roundNumber) : (matchUp.roundNumber as number);
     if (!mapping[roundNumber])
@@ -107,6 +110,7 @@ export function getRoundMatchUps({
     // and if the last provided round has power-of-two matchUpsCount, add details for the matchUps which are "missing"
     if (maxRoundMatchUpsCount > 1 && isPowerOf2(maxRoundMatchUpsCount)) {
       const nextRound = maxRoundNumber + 1;
+      // TODO(B10): Interpolating from eight matchUps yields two one-match finals.
       const lastRound = nextRound + maxRoundMatchUpsCount / 2;
       const roundsToInterpolate = generateRange(nextRound, lastRound);
       roundsToInterpolate.forEach((roundNumber, i) => {
@@ -134,7 +138,9 @@ export function getRoundMatchUps({
     ...Object.keys(roundMatchUps).map((roundNumber) => {
       const matchUpsCount = roundMatchUps[roundNumber]?.length;
       const inactiveCount = roundMatchUps[roundNumber]?.filter(
-        (matchUp) => !completedMatchUpStatuses.includes(matchUp.matchUpStatus) && !matchUp.score?.scoreStringSide1,
+        (matchUp: Partial<MatchUp>) =>
+          !(completedMatchUpStatuses as readonly MatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus) &&
+          !matchUp.score?.scoreStringSide1,
       )?.length;
       const inactiveRound = matchUpsCount && matchUpsCount === inactiveCount;
 
@@ -149,8 +155,13 @@ export function getRoundMatchUps({
     .map((key) => ensureInt(key))
     .filter((f) => !Number.isNaN(f));
   roundNumbers.forEach((roundNumber) => {
-    const currentRoundMatchUps = roundMatchUps[roundNumber].sort((a, b) => a.roundPosition - b.roundPosition);
-    const currentRoundDrawPositions = currentRoundMatchUps.flatMap((matchUp) => matchUp?.drawPositions ?? []);
+    // Missing positions in interpolated matchUps compare as NaN.
+    const currentRoundMatchUps = roundMatchUps[roundNumber].sort(
+      (a: Partial<MatchUp>, b: Partial<MatchUp>) => (a.roundPosition as number) - (b.roundPosition as number),
+    );
+    const currentRoundDrawPositions = currentRoundMatchUps.flatMap(
+      (matchUp: Partial<MatchUp>) => matchUp?.drawPositions ?? [],
+    );
 
     roundProfile[roundNumber].roundNumber = roundNumber; // convenience
 
@@ -177,7 +188,7 @@ export function getRoundMatchUps({
       const priorRoundDrawPositionChunks = chunkArray(priorRoundDrawPositions, chunkFactor);
 
       // ensures that drawPositions are returned in top to bottom order
-      const roundDrawPositions = currentRoundMatchUps.map((matchUp) => {
+      const roundDrawPositions = currentRoundMatchUps.map((matchUp: Partial<MatchUp>) => {
         const { roundPosition } = matchUp;
         const drawPositions = [...(matchUp.drawPositions ?? []), undefined, undefined].slice(0, 2); // accounts for empty array, should always have length 2
 

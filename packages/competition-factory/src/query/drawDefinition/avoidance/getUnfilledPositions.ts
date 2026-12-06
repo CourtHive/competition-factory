@@ -24,7 +24,6 @@ export function getUnfilledPositions({
 
   return drawPositionGroups
     .map((drawPositions) => {
-      // TODO(B10): A qualifier placeholder is included among the available positions.
       return drawPositions
         .filter(Boolean)
         .map((drawPosition) => assignmentMap[drawPosition])

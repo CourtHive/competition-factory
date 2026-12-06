@@ -130,7 +130,7 @@ export function planBulkScheduleTournamentMatchUps({
   const skippedMatchUpIds: string[] = [];
 
   // first organize matchUpIds by drawId
-  const drawIdMap = inContextMatchUps.reduce((drawIdMap, matchUp) => {
+  const drawIdMap = inContextMatchUps.reduce<Record<string, string[]>>((drawIdMap, matchUp) => {
     const { matchUpId, drawId, matchUpStatus } = matchUp;
     if (
       (scheduleByeMatchUps || matchUpStatus !== BYE) &&

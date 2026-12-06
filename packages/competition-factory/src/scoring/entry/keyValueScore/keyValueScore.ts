@@ -14,7 +14,7 @@ import { arrayIndices } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
 
 // Constants
-import { INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { IN_PROGRESS, INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, Set as SetType } from '@Types/tournamentTypes';
 import {
   SET_TIEBREAK_BRACKETS,
@@ -31,9 +31,11 @@ import {
   CLOSERS,
   SPACE_KEY,
   STATUS_SUSPENDED,
-  STATUS_INTERRUPTED,
+  STATUS_IN_PROGRESS,
   STATUS_ABANDONED,
 } from '@Constants/keyValueConstants';
+
+const VALID_VALUE_KEY_LIST = VALID_VALUE_KEYS.split(',');
 
 export function keyValueMatchUpScore(params) {
   const { auto, checkFormat, shiftFirst, lowSide, value, matchUp } = params;
@@ -250,7 +252,7 @@ function finalizeUpdatedScore({
     matchUpFormat,
   });
   winningSide = matchUpWinningSide;
-  if (matchUpWinningSide && (!matchUpStatus || [TO_BE_PLAYED, INCOMPLETE].includes(matchUpStatus))) {
+  if (matchUpWinningSide && (!matchUpStatus || [TO_BE_PLAYED, INCOMPLETE, IN_PROGRESS].includes(matchUpStatus))) {
     matchUpStatus = OUTCOME_COMPLETE;
     // drops the empty placeholder after the last set; a closed 0-0 timed period is played, not empty
     sets = sets.filter((set) => {
@@ -260,7 +262,7 @@ function finalizeUpdatedScore({
   } else if (
     scoreString &&
     !winningSide &&
-    !([STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_INTERRUPTED] as readonly (string | undefined)[]).includes(
+    !([STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_IN_PROGRESS] as readonly (string | undefined)[]).includes(
       matchUpStatus,
     )
   ) {
@@ -288,7 +290,7 @@ type KeyValueScoreArgs = {
 
 export type KeyedSet = SetType & { segmentComplete?: boolean };
 export type ScoreEntryState = Pick<KeyValueScoreArgs, 'scoreString' | 'winningSide' | 'matchUpFormat' | 'auto'> & {
-  matchUpStatus?: KeyValueScoreArgs['matchUpStatus'] | 'INTERRUPTED';
+  matchUpStatus?: KeyValueScoreArgs['matchUpStatus'];
   analysis: Omit<ReturnType<typeof getScoreAnalysis>, 'matchUpScoringFormat'> & {
     matchUpScoringFormat?: ReturnType<typeof parse>;
   };
@@ -311,11 +313,11 @@ export function keyValueScore(params: KeyValueScoreArgs): KeyValueScoreResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function keyValueScore(params) {
   let { lowSide = 1, value } = params;
-  let { scoreString, sets, winningSide, matchUpStatus } = params;
+  let { scoreString, sets = [], winningSide, matchUpStatus } = params;
   const { matchUpFormat, shiftFirst, auto = true } = params;
 
-  // TODO(B10): Checking the joined string admits substrings such as "hift" as valid score keys.
-  if (!VALID_VALUE_KEYS.includes(value)) {
+  // a key must be one of the listed keys: testing the joined list as a string accepted fragments such as "hift"
+  if (!VALID_VALUE_KEY_LIST.includes(String(value))) {
     return { updated: false, info: 'invalid key' };
   }
   // overtime and a shootout are entered in the dialog only: keyed entry has no phase for a period

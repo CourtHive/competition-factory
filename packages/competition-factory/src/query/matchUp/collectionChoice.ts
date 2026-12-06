@@ -1,5 +1,5 @@
+import type { CollectionDefinition, DrawDefinition, Event, MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { matchUpTypeOptionsErrors, unresolvedCollectionChoice } from '@Helpers/matchUpTypeOptions';
-import type { DrawDefinition, Event, MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { START_TIME, STOP_TIME, RESUME_TIME, END_TIME } from '@Constants/timeItemConstants';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -36,7 +36,7 @@ export function collectionChoiceRefusal({
   const { structure } = findDrawMatchUp({ drawDefinition, matchUpId: parent.matchUpId, matchUpsMap: map });
   const tieFormat = resolveTieFormat({ matchUp: parent, drawDefinition, structure, event }).tieFormat;
   const collection = tieFormat?.collectionDefinitions.find(
-    (definition) => definition.collectionId === child.collectionId,
+    (definition: CollectionDefinition) => definition.collectionId === child.collectionId,
   );
   if (collection?.matchUpTypeOptions === undefined) return undefined;
   if (

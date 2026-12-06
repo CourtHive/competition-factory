@@ -4,28 +4,28 @@
     "gzip": 155
   },
   "tods-competition-factory.d.ts": {
-    "raw": 1238974,
-    "gzip": 188717
+    "raw": 1274207,
+    "gzip": 196895
   },
   "tods-competition-factory.d.mts": {
-    "raw": 1238974,
-    "gzip": 188717
+    "raw": 1274207,
+    "gzip": 196895
   },
   "tods-competition-factory.d.cts": {
-    "raw": 1238974,
-    "gzip": 188717
+    "raw": 1274207,
+    "gzip": 196895
   },
   "tods-competition-factory.development.cjs.js": {
-    "raw": 5887069,
-    "gzip": 1062659
+    "raw": 6381409,
+    "gzip": 1168886
   },
   "tods-competition-factory.production.cjs.min.js": {
-    "raw": 2727566,
-    "gzip": 731592
+    "raw": 2948421,
+    "gzip": 798045
   },
   "esm/** (aggregate)": {
-    "raw": 6802760,
-    "gzip": 1709070,
-    "files": 1703
+    "raw": 7434355,
+    "gzip": 1869970,
+    "files": 1803
   }
 }

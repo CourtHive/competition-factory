@@ -15,7 +15,7 @@ import { ensureInt } from '@Tools/ensureInt';
 import { isPowerOf2 } from '@Tools/math';
 
 // constants and types
-import { DrawDefinition, DrawLink, Structure, TieFormat } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, DrawLinkSource, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
 import { PlayoffAttributes, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -196,7 +196,7 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     links.push(...generatedLinks);
   }
 
-  const mainStructure = generatorResult.structures.find(
+  const mainStructure = (generatorResult.structures as Structure[]).find(
     ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
   );
 
@@ -239,9 +239,14 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
   };
 }
 
-function getQualifiersCount(link, structure) {
+type QualifyingStructure = Structure & { matchUps?: MatchUp[]; structures?: Structure[] };
+
+function getQualifiersCount(
+  link: DrawLink & { source: DrawLinkSource },
+  structure: QualifyingStructure | undefined,
+): number | void {
   // a link out of a round robin carries its groups' finishers, labelled POSITION or WINNER (linkTraversal.ts)
-  if (traversesByFinishingPosition(link, { structures: [structure] }) && structure?.structures) {
+  if (traversesByFinishingPosition(link, { structures: [structure!] }) && structure?.structures) {
     const finishingPositions = link.source.finishingPositions ?? [];
     return structure.structures.length * finishingPositions.length;
   } else if (link.linkType === WINNER && structure?.matchUps?.length) {
@@ -251,15 +256,22 @@ function getQualifiersCount(link, structure) {
   }
 }
 
-function analyzeExistingQualifying({ drawDefinition, structures }) {
+function analyzeExistingQualifying({
+  drawDefinition,
+  structures,
+}: {
+  drawDefinition: DrawDefinition;
+  structures: Structure[];
+}) {
   const existingQualifyingStructures = drawDefinition?.structures?.filter(({ stage }) => stage === QUALIFYING);
   if (existingQualifyingStructures) {
     structures.push(...existingQualifyingStructures);
   }
   const existingQualifyingStructureIds = existingQualifyingStructures?.map(({ structureId }) => structureId);
-  const existingMainStructure = drawDefinition?.structures?.find(
+  const existingMainStructure: QualifyingStructure | undefined = drawDefinition?.structures?.find(
     ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
   );
+  // TODO(B10): Rebuilding MAIN drops the link between qualifying stages when they feed each other.
   const existingQualifyingLinks = drawDefinition?.links?.filter(
     (link) =>
       link.target.structureId === existingMainStructure?.structureId &&
@@ -291,8 +303,9 @@ function analyzeExistingQualifying({ drawDefinition, structures }) {
       return getQualifiersCount(link, structure);
     })
     .filter(Boolean)
-    .reduce((a, b) => a + b, 0);
+    .reduce<number>((a, b) => a + (b as number), 0);
 
+  // TODO(B10): A populated round-robin MAIN has its matchUps on its groups and is treated as a placeholder.
   const mainStructureIsPlaceholder = !!(existingMainStructure && !existingMainStructure?.matchUps?.length);
 
   return {
@@ -304,7 +317,15 @@ function analyzeExistingQualifying({ drawDefinition, structures }) {
   };
 }
 
-function isInvalidDrawSize({ drawType, drawSize, staggeredEntry }): boolean {
+function isInvalidDrawSize({
+  drawType,
+  drawSize,
+  staggeredEntry,
+}: {
+  drawType: string;
+  drawSize: number;
+  staggeredEntry?: boolean;
+}): boolean {
   return !!(
     !isAdHocType(drawType) &&
     (!drawSize ||
@@ -324,6 +345,13 @@ function reconcileMainStructureIds({
   overwriteExisting,
   generatedLinks,
   structures,
+}: {
+  mainStructureIsPlaceholder: boolean;
+  existingMainStructure?: Structure;
+  generatedStructures: Structure[];
+  overwriteExisting?: boolean;
+  generatedLinks?: DrawLink[];
+  structures: Structure[];
 }): { error?: ErrorType } | undefined {
   const generatedMainStructure = generatedStructures.find(
     ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
@@ -341,7 +369,11 @@ function reconcileMainStructureIds({
   return undefined;
 }
 
-function remapStructureId(generatedMainStructure, targetStructureId, generatedLinks) {
+function remapStructureId(
+  generatedMainStructure: Structure,
+  targetStructureId: string,
+  generatedLinks: DrawLink[] | undefined,
+) {
   const originalId = generatedMainStructure.structureId;
   generatedMainStructure.structureId = targetStructureId;
 

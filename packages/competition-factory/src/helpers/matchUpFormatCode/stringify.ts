@@ -5,7 +5,7 @@ import { stringifyOvertimeFormat } from './overtimeFormat';
 import { isObject } from '@Tools/objects';
 
 // types
-import type { ParsedFormat } from './parse';
+import type { ParsedFormat, SetFormat } from './parse';
 
 /** The matchUpFormat code of a parsed format; undefined for anything else. */
 export function stringify(matchUpFormatObject: ParsedFormat, preserveRedundant?: boolean): string | undefined;
@@ -20,11 +20,12 @@ export function stringify(matchUpFormatObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-function getNumber(formatstring) {
+function getNumber(formatstring: unknown) {
   return !Number.isNaN(Number(formatstring)) && Number(formatstring);
 }
 
-function timedSetFormat(matchUpFormatObject) {
+function timedSetFormat(matchUpFormatObject: SetFormat) {
+  // TODO(B10): A timed set with no minutes emits Tundefined, which parse rejects.
   let value = `T${matchUpFormatObject.minutes}`;
 
   // Add scoring method suffix (P only, omit G since it's default)
@@ -47,10 +48,11 @@ function timedSetFormat(matchUpFormatObject) {
   return value;
 }
 
-export function stringifyGameFormat(gameFormat) {
+export function stringifyGameFormat(gameFormat: ParsedFormat['gameFormat']) {
   const deuceSuffix = gameFormat?.deuceAfter ? `${gameFormat.deuceAfter}D` : '';
 
   if (gameFormat?.type === TRADITIONAL) return `TN${deuceSuffix}`;
+  // TODO(B10): A consecutive count of zero emits 0C, which parse rejects.
   if (gameFormat?.type === CONSECUTIVE && Number.isInteger(gameFormat.count))
     return `${gameFormat.count}C${deuceSuffix}`;
 
@@ -106,6 +108,7 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
       (matchUpFormatObject.matchRoot && matchUpFormatObject.matchRoot !== SET))
   )
     return undefined;
+  // TODO(B10): Negative and fractional bestOf counts produce codes that parse rejects.
   const bestOfValue = getNumber(matchUpFormatObject.bestOf) || undefined;
   const exactly = getNumber(matchUpFormatObject.exactly) || undefined;
   const setLimit = bestOfValue || exactly;
@@ -175,7 +178,8 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-export function stringifySet(setObject, preserveRedundant?: boolean) {
+export function stringifySet(setObject: SetFormat | undefined, preserveRedundant?: boolean) {
+  // TODO(B10): A null finalSetFormat throws here through the public unknown-input overload.
   if (typeof setObject === 'object' && Object.keys(setObject).length) {
     if (setObject.combinedPointTotal) return stringifyCombinedPointFormat(setObject);
     if (setObject.timed) return timedSetFormat(setObject);
@@ -208,7 +212,7 @@ export function stringifySet(setObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-function tiebreakFormat(tieobject) {
+function tiebreakFormat(tieobject: SetFormat['tiebreakFormat']) {
   if (tieobject) {
     if (typeof tieobject === 'object' && !tieobject.tiebreakTo) {
       return '';

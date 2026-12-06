@@ -186,6 +186,17 @@ function withoutRuledChanges(policyDefinitions?: any) {
   return { ...policyDefinitions, [POLICY_TYPE_ROUND_ROBIN_TALLY]: rest };
 }
 
+/**
+ * The readable report's note on excluded directives: v1 counted the characters of their joined names and closed the
+ * note with a stray brace; the live report counts the directives. The note is set aside on both sides, so the rest of
+ * the report, including the excluded directives' names, is still compared.
+ */
+const EXCLUDED_DIRECTIVES_NOTE = /^\d+ directives? (?:was|were) excluded due to participants limit}?$/gm;
+function withoutExcludedDirectivesCount(result: any) {
+  if (!result.readableReport) return result;
+  return { ...result, readableReport: result.readableReport.replaceAll(EXCLUDED_DIRECTIVES_NOTE, 'excluded') };
+}
+
 /** keys the standings engine added to a participant (S3c differences, S4a drawnWith): v1 has none to compare */
 function withoutV2Measures(result: any) {
   if (!result.participantResults) return result;
@@ -247,7 +258,7 @@ describe('standings: live engine against the frozen v1', () => {
       });
       const { result, k2 } = asV1Completion(withoutV2Measures(live), reference);
       if (k2) completed += 1;
-      expect(result, `seed ${seed}`).toEqual(reference);
+      expect(withoutExcludedDirectivesCount(result), `seed ${seed}`).toEqual(withoutExcludedDirectivesCount(reference));
     }
     // the exclusions must not hollow the comparison out
     expect(compared).toBeGreaterThan(CASES * 0.7);

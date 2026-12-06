@@ -2,8 +2,11 @@ import { generateTimeSlots } from '@Helpers/scheduling/generateTimeSlots';
 import { minutesDifference, timeToDate } from '@Tools/dateTime';
 import { now } from '@Tools/clock';
 
+import type { Availability } from '@Types/tournamentTypes';
+
 export function getEnoughTime({ averageMatchUpMinutes, includeBookingTypes, periodStartTime, periodEndTime }) {
-  const enoughTime = (courtDate) => {
+  // TODO(B10): The period-start caller accepts a boolean booking filter, which throws with a typed booking.
+  const enoughTime = (courtDate: Availability) => {
     const { timeSlots } = generateTimeSlots({
       includeBookingTypes,
       courtDate,
@@ -12,7 +15,7 @@ export function getEnoughTime({ averageMatchUpMinutes, includeBookingTypes, peri
     return !!availableTimeSlots?.length;
   };
 
-  function validTimeSlot(timeSlot) {
+  function validTimeSlot(timeSlot: Pick<Availability, 'startTime' | 'endTime'>) {
     const slotStartTime = timeToDate(timeSlot.startTime, now());
     const slotEndTime = timeToDate(timeSlot.endTime, now());
     if (slotStartTime > periodStartTime) return false;

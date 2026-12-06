@@ -7,13 +7,29 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
-import { TieFormat } from '@Types/tournamentTypes';
+import type { DrawDefinition, EventTypeUnion, TieFormat } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/eventConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type { GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
 
 const NOT_HELD = 'tieFormatName names no tieFormat the event holds: pass a tieFormat';
 
-export function getDrawFormat(params): ResultType & { tieFormat?: TieFormat; matchUpFormat?: string } {
+type DrawFormatArgs = Partial<
+  Pick<
+    GenerateDrawDefinitionArgs,
+    | 'event'
+    | 'tieFormat'
+    | 'tieFormatName'
+    | 'matchUpType'
+    | 'matchUpFormat'
+    | 'appliedPolicies'
+    | 'policyDefinitions'
+    | 'hydrateCollections'
+    | 'enforceGender'
+    | 'isMock'
+  >
+> & { existingDrawDefinition?: DrawDefinition; eventType?: EventTypeUnion; tieFormatId?: string };
+
+export function getDrawFormat(params: DrawFormatArgs): ResultType & { tieFormat?: TieFormat; matchUpFormat?: string } {
   const {
     existingDrawDefinition,
     hydrateCollections,
@@ -30,6 +46,7 @@ export function getDrawFormat(params): ResultType & { tieFormat?: TieFormat; mat
   // drawDefinition cannot have both tieFormat and matchUpFormat
   let { tieFormat, matchUpFormat } = params;
 
+  // TODO(B10): Supplying both formats for singles returns both the match format and the team collections.
   if (matchUpType === TEAM && eventType === TEAM) {
     // if there is an existingDrawDefinition which has a tieFormat on MAIN structure
     // use this tieFormat ONLY when no tieFormat is specified in params
@@ -44,9 +61,11 @@ export function getDrawFormat(params): ResultType & { tieFormat?: TieFormat; mat
     // a tieFormatName selects, by its label, one of the tieFormats the event holds: event.tieFormats[], then event.tieFormat
     const eventNamedTieFormat =
       tieFormatName &&
+      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a missing named format falls through to the inline event format
       (event?.tieFormats?.find((tf) => tf.tieFormatName === tieFormatName) ||
         (eventTieFormat?.tieFormatName === tieFormatName && eventTieFormat));
 
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty referenced format ID falls through to the other format sources
     tieFormat = tieFormat || referencedTieFormat || existingMainTieFormat || eventNamedTieFormat;
 
     // The core holds no named formats, so a name the event does not carry selects nothing. It is refused, not
@@ -54,6 +73,7 @@ export function getDrawFormat(params): ResultType & { tieFormat?: TieFormat; mat
     if (!tieFormat && tieFormatName) return { context: { tieFormatName }, error: INVALID_VALUES, info: NOT_HELD };
 
     // if no tieFormat is found on event then will use default
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a failed name match can be false and must fall back to the event default
     tieFormat ||= eventTieFormat || tieFormatDefaults({ event, isMock, hydrateCollections });
 
     matchUpFormat = undefined;

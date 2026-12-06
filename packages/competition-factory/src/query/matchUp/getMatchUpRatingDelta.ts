@@ -1,5 +1,5 @@
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
-import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
+import ratingsParameters, { type RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { signedRatingDelta } from './resolveDeltaBand';
 
 // constants
@@ -47,12 +47,12 @@ function scaleValueForParticipant({
   valueAccessor?: string;
   participant?: HydratedParticipant;
   scaleName?: string;
-  type: string;
+  type: NonNullable<MatchUp['matchUpType']>;
 }): number | undefined {
   // Mirrors getPredictiveAccuracy's resolution order: a rating wins over a
   // ranking of the same scaleName.
-  const rating = participant?.ratings?.[type]?.find((entry: any) => entry.scaleName === scaleName);
-  const ranking = participant?.rankings?.[type]?.find((entry: any) => entry.scaleName === scaleName);
+  const rating = participant?.ratings?.[type]?.find((entry) => entry.scaleName === scaleName);
+  const ranking = participant?.rankings?.[type]?.find((entry) => entry.scaleName === scaleName);
   const scaleValue = (rating ?? ranking)?.scaleValue;
   // A `typeof === 'number'` gate here rejected every ingested rating, which are
   // stored as strings, and the caller treats `undefined` as "missing data, not a
@@ -80,7 +80,7 @@ function sideRating({
   valueAccessor?: string;
   scaleName?: string;
   side?: HydratedSide;
-  type: string;
+  type: NonNullable<MatchUp['matchUpType']>;
 }): number | undefined {
   const participant = side?.participant;
   const individuals = participant?.individualParticipants;
@@ -140,7 +140,8 @@ export function getMatchUpRatingDelta({
   if (index === undefined) return {};
 
   const type = singlesForDoubles ? SINGLES : (matchUp.matchUpType ?? SINGLES);
-  const valueAccessor = scaleAccessor ?? (scaleName ? ratingsParameters[scaleName]?.accessor : undefined);
+  const valueAccessor =
+    scaleAccessor ?? (scaleName ? (ratingsParameters as RatingScaleProfiles)[scaleName]?.accessor : undefined);
 
   const ownRating = sideRating({ side: sides[index], valueAccessor, scaleName, type });
   const oppRating = sideRating({ side: sides[1 - index], valueAccessor, scaleName, type });

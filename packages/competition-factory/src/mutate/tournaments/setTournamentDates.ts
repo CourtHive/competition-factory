@@ -70,13 +70,13 @@ export function setTournamentDates(params: SetTournamentDatesArgs): ResultType &
   const paramsCheck = checkRequiredParameters(params, [
     { tournamentRecord: true },
     {
-      [VALIDATE]: (value) => !!canonicalDate(value),
+      [VALIDATE]: (value: unknown) => !!canonicalDate(value),
       [INVALID]: INVALID_DATE,
       startDate: false,
       endDate: false,
     },
     {
-      [VALIDATE]: (value) => value.filter(Boolean).every((d) => !!canonicalDate(d)),
+      [VALIDATE]: (value: unknown[]) => value.filter(Boolean).every((d) => !!canonicalDate(d)),
       [INVALID]: INVALID_DATE,
       activeDates: false,
     },
@@ -371,7 +371,7 @@ export function setTournamentEndDate({ tournamentRecord, endDate, force }: Tourn
 // they cannot be unscheduled to make room for a date change — a match played on a date
 // forces that date into the tournament range. Non-completed matchUps remain in
 // scheduledDates/matchUpIds and stay clearable via `force`.
-export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate, endDate }) {
+export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate, endDate }: TournamentDateBounds) {
   const matchUps = allTournamentMatchUps({ tournamentRecord }).matchUps ?? [];
 
   const start = startDate && new Date(startDate);
@@ -384,6 +384,7 @@ export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate,
   for (const matchUp of matchUps) {
     const scheduledDate = matchUp.schedule?.scheduledDate;
     if (!scheduledDate) continue;
+    // TODO(B10): A midday start bound rejects a match on the same calendar day that a date-only bound accepts.
     const date = new Date(scheduledDate);
     if ((start && date < start) || (end && date > end)) {
       if (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) {
