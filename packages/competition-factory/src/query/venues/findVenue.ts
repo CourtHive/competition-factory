@@ -24,7 +24,7 @@ export function findVenue({ tournamentRecords, tournamentRecord, venueId }: Find
   if (paramsCheck.error) return paramsCheck;
 
   const venues = tournamentRecord!.venues ?? [];
-  const venue = venues.reduce((venue: any, venueRecord) => {
+  const venue = venues.reduce<Venue | undefined>((venue, venueRecord) => {
     return venueRecord.venueId === venueId ? venueRecord : venue;
   }, undefined);
 
@@ -34,6 +34,7 @@ export function findVenue({ tournamentRecords, tournamentRecord, venueId }: Find
         tournamentRecords,
       }).linkedTournamentIds ?? [];
 
+    // TODO(B10): The query returns a map typed as an array. A record absent from that map throws below.
     const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId];
 
     // if there are linked tournaments search for the venue in all linked tournaments. A QUERY: it used to add a

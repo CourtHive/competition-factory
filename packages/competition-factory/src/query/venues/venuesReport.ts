@@ -5,6 +5,7 @@ import { getVenuesAndCourts } from './venuesAndCourtsGetter';
 
 // constants and types
 import { INVALID_DATE, INVALID_VALUES, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp, HydratedVenue } from '@Types/hydrated';
 import { TournamentRecords } from '@Types/factoryTypes';
 
 /** one date of a venue's report: its courts' available minutes and the minutes its scheduled matchUps take */
@@ -47,6 +48,7 @@ export function getVenuesReport({
   const validDates = dates.every(isValidDateString);
   if (!validDates) return { error: INVALID_DATE };
 
+  // TODO(B10): A report restricted to one tournament includes venues from the other tournaments.
   const result = getVenuesAndCourts({
     tournamentRecords,
     ignoreDisabled,
@@ -56,6 +58,7 @@ export function getVenuesReport({
 
   const venues = result?.venues?.filter(({ venueId }) => !venueIds?.length || venueIds.includes(venueId));
 
+  // TODO(B10): With only default court hours, a requested calendar date gets no report entry.
   const courtDates = result.courts
     ?.reduce((dates: string[], court) => {
       court.dateAvailability?.forEach((availability: any) => {
@@ -77,18 +80,24 @@ export function getVenuesReport({
   return { venuesReport };
 }
 
-function getVenueReport(dates, venue, matchUps): VenueReport {
+function getVenueReport(
+  dates: string[] | undefined,
+  venue: HydratedVenue,
+  matchUps: HydratedMatchUp[] | undefined,
+): VenueReport {
   const { venueId, courts, venueName } = venue;
 
   const venueReport: VenueReport['venueReport'] = {};
 
-  dates.forEach((date) => {
+  dates!.forEach((date) => {
     // for each venue court calculate the available minutes on specified date
     let availableMinutes = 0,
       scheduledMinutes = 0,
       availableCourts = 0;
-    for (const court of courts) {
-      const courtDate = court.dateAvailability.find((availability) => availability.date === date);
+    // TODO(B10): The report counts disabled courts even with ignoreDisabled. A venue omitting courts throws here.
+    for (const court of courts!) {
+      // TODO(B10): A court with no dateAvailability throws when another court has hours on the requested date.
+      const courtDate = court.dateAvailability!.find((availability) => availability.date === date);
       const timeSlots = courtDate && generateTimeSlots({ courtDate }).timeSlots;
       const courtAvailableMinutes = timeSlots?.reduce((minutes, timeSlot) => {
         const { startTime, endTime } = timeSlot;
@@ -96,14 +105,15 @@ function getVenueReport(dates, venue, matchUps): VenueReport {
         return minutes + timeSlotMinutes;
       }, 0);
       if (courtAvailableMinutes) availableCourts += 1;
-      availableMinutes += courtAvailableMinutes;
+      // TODO(B10): One court missing this date changes the available minutes to NaN, even if another court is open.
+      availableMinutes += courtAvailableMinutes!;
     }
-    const venueMatchUps = matchUps.filter(
-      ({ schedule }) => schedule.venueId === venueId && sameDay(date, schedule.scheduledDate),
+    const venueMatchUps = matchUps!.filter(
+      ({ schedule }) => schedule!.venueId === venueId && sameDay(date, schedule!.scheduledDate),
     );
     venueMatchUps.forEach(({ schedule }) => {
-      const startTime = extractTime(schedule.scheduledTime);
-      const endTime = addMinutesToTimeString(startTime, schedule.averageMinutes);
+      const startTime = extractTime(schedule!.scheduledTime);
+      const endTime = addMinutesToTimeString(startTime, schedule!.averageMinutes);
       const matchUpScheduledMinutes = timeStringMinutes(endTime) - timeStringMinutes(startTime);
       scheduledMinutes += matchUpScheduledMinutes;
     });

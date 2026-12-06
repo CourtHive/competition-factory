@@ -50,12 +50,12 @@ export function deleteParticipants(params: DeleteParticipantsArgs): {
   if ('error' in selection) return selection;
   const { entryParticipantIds } = selection;
 
-  const eventParticipantIdsRemoved = {};
+  const eventParticipantIdsRemoved: Record<string, string[]> = {};
   // what the notices announce: every participant removed (a PAIR goes with its deleted individual,
   // though only the individual was requested) and every grouping whose ids were pruned
   const removedParticipantIds: string[] = [];
   const prunedGroupings: Participant[] = [];
-  const mappedIndividualParticipantIdsToAdd = {};
+  const mappedIndividualParticipantIdsToAdd: Record<string, string[]> = {};
 
   // If not active in draws, remove the entries of every participant being deleted, derived PAIRs included
   for (const event of tournamentRecord.events ?? []) {
@@ -64,7 +64,7 @@ export function deleteParticipants(params: DeleteParticipantsArgs): {
       event,
     });
     if (result.error) return result;
-    eventParticipantIdsRemoved[event.eventId] = result.participantIdsRemoved;
+    eventParticipantIdsRemoved[event.eventId] = result.participantIdsRemoved!;
   }
 
   tournamentRecord.participants = (tournamentRecord.participants ?? []).filter((participant) => {

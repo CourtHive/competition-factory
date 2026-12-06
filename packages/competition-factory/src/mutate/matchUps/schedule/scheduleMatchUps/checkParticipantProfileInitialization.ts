@@ -27,7 +27,13 @@ export type ParticipantProfile = {
 
 export type IndividualParticipantProfiles = { [participantId: string]: ParticipantProfile };
 
-export function checkParticipantProfileInitialization({ individualParticipantProfiles, participantId }) {
+export function checkParticipantProfileInitialization({
+  individualParticipantProfiles,
+  participantId,
+}: {
+  individualParticipantProfiles: IndividualParticipantProfiles;
+  participantId: string;
+}) {
   if (!individualParticipantProfiles[participantId]) {
     individualParticipantProfiles[participantId] = {
       timeAfterRecovery: undefined,
@@ -40,7 +46,17 @@ export function checkParticipantProfileInitialization({ individualParticipantPro
   }
 }
 
-export function addParticipantPotentialRecovery({ individualParticipantProfiles, participantId, booking, drawId }) {
+export function addParticipantPotentialRecovery({
+  individualParticipantProfiles,
+  participantId,
+  booking,
+  drawId,
+}: {
+  individualParticipantProfiles: IndividualParticipantProfiles;
+  participantId: string;
+  booking: ParticipantBooking;
+  drawId: string;
+}) {
   const profile = individualParticipantProfiles[participantId];
   if (!profile.potentialRecovery[drawId]) profile.potentialRecovery[drawId] = [];
   profile.potentialRecovery[drawId].push(booking.timeAfterRecovery);

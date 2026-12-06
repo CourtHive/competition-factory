@@ -44,11 +44,10 @@ export function getParticipantSchedules({
 
   const scheduledMatchUps = matchUps.filter(({ schedule }) => schedule && Object.keys(schedule).length);
 
-  const sourceMatchUpIds =
-    getMatchUpDependencies({
-      tournamentRecord,
-      matchUps,
-    }).sourceMatchUpIds ?? [];
+  const sourceMatchUpIds = (getMatchUpDependencies({
+    tournamentRecord,
+    matchUps,
+  }).sourceMatchUpIds ?? []) as Partial<Record<string, string[]>>;
 
   const participantAggregator: { [participantId: string]: ParticipantSchedule } = {};
   for (const matchUp of scheduledMatchUps) {

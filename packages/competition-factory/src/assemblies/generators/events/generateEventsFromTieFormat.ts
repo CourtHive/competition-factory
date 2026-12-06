@@ -8,7 +8,7 @@ import { isMixed } from '@Validators/isMixed';
 import { takeUUID } from '@Tools/UUID';
 
 // Constants
-import { EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
+import type { CollectionDefinition, EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { ONE_OF, TIE_FORMAT, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { DIRECT_ACCEPTANCE, UNGROUPED } from '@Constants/entryStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -62,7 +62,7 @@ export function generateEventsFromTieFormat(
     if (params.addEntriesFromTeams) {
       // the event is a draft until addEvent attaches it, and attaching announces it, entries and all: what adding
       // entries to the draft announces is discarded with it
-      const result: any = withDraftWrites(() =>
+      const result = withDraftWrites(() =>
         addTeamEntriesToEvent({
           genderedParticipants,
           collectionDefinition,
@@ -79,7 +79,7 @@ export function generateEventsFromTieFormat(
   return { ...SUCCESS, events };
 }
 
-function buildGenderedParticipants(tournamentRecord) {
+function buildGenderedParticipants(tournamentRecord: Tournament) {
   const genderedParticipants = { [MALE]: [] as string[], [FEMALE]: [] as string[] };
   const teamParticipants = tournamentRecord.participants?.filter((p) => p.participantType === TEAM_PARTICIPANT);
   const individualParticipantIdSet = new Set(
@@ -91,7 +91,7 @@ function buildGenderedParticipants(tournamentRecord) {
       const gender = participant.person?.sex;
       if (gender && isGendered(gender)) {
         const coerced = coercedGender(gender);
-        if (coerced) genderedParticipants[coerced].push(participant.participantId);
+        if (coerced) genderedParticipants[coerced as typeof MALE | typeof FEMALE].push(participant.participantId);
       }
     }
   }
@@ -99,10 +99,21 @@ function buildGenderedParticipants(tournamentRecord) {
   return genderedParticipants;
 }
 
-function addTeamEntriesToEvent({ genderedParticipants, collectionDefinition, entryStatus, event }) {
+function addTeamEntriesToEvent({
+  genderedParticipants,
+  collectionDefinition,
+  entryStatus,
+  event,
+}: {
+  genderedParticipants: ReturnType<typeof buildGenderedParticipants> & Partial<Record<string, string[]>>;
+  collectionDefinition: CollectionDefinition;
+  entryStatus?: EntryStatusUnion;
+  event: Event;
+}) {
   const eventType = collectionDefinition.matchUpType;
   const eventGender = collectionDefinition.gender;
   const resolvedEntryStatus = eventType === DOUBLES_EVENT ? UNGROUPED : entryStatus || DIRECT_ACCEPTANCE;
+  // TODO(B10): An open or unclassified singles collection receives none of the eligible team members.
   const participantIds = isMixed(eventGender)
     ? [...genderedParticipants[MALE], ...genderedParticipants[FEMALE]]
     : (genderedParticipants[coercedGender(eventGender) || OTHER] ?? []);

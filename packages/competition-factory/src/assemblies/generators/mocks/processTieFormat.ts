@@ -19,7 +19,7 @@ export function processTieFormat(params) {
   let singlesMatchUpTotal = 0,
     doublesMatchUpTotal = 0;
 
-  const categories = {};
+  const categories: Record<string, unknown> = {};
   const genders = { [MALE]: 0, [FEMALE]: 0, [MIXED]: 0, [OTHER]: 0, [ANY]: 0 };
 
   const tieFormat = isObject(params.tieFormat) ? params.tieFormat : tieFormatDefaults();
@@ -28,7 +28,7 @@ export function processTieFormat(params) {
     const { category, collectionId, matchUpType, matchUpCount, gender } = collectionDefinition;
 
     if (isGendered(gender)) {
-      const coerced = coercedGender(gender);
+      const coerced = coercedGender(gender) as keyof typeof genders | undefined;
       const required = matchUpCount * (matchUpType === DOUBLES ? 2 : 1);
       if (coerced && genders[coerced] < required) genders[coerced] = required;
     } else if (isMixed(gender)) {
@@ -57,6 +57,7 @@ export function processTieFormat(params) {
     }
   });
 
+  // TODO(B10): Two male and two female singles places generate two players per team, too few to contest both collections.
   const teamSize = Object.keys(categories).length
     ? Math.max(singlesMatchUpTotal, doublesMatchUpTotal * 2)
     : Math.max(maxSinglesCount, maxDoublesCount * 2);

@@ -1387,6 +1387,10 @@ A BYE a result placed (marked `byeFromPropagation`) goes with its result: a cons
 first-round feeders of a `FIRST_MATCH_LOSER_CONSOLATION` matchUp were won, or the seat a double exit's loser feeds, is
 emptied, and replaying the results places it again.
 
+Every `VOLUNTARY_CONSOLATION` entry is removed, and the voluntary consolation returns to the empty structure the draw
+was generated with: its matchUps are deleted (announced as deleted matchUpIds), and a round robin consolation's groups
+are removed with them. The structure keeps its `structureId`, and the consolation can be entered and generated again.
+
 ```js
 engine.resetDrawDefinition({
   drawId, // required — resolved to drawDefinition by engine

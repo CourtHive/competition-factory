@@ -37,6 +37,7 @@ export function addPersons({ participantRole = COMPETITOR, tournamentRecord, per
 
   const newPersonIds: string[] = [];
 
+  // TODO(B10): Duplicate new person IDs in one request create two individual participants.
   const personsToAdd = persons
     .filter(
       (person) =>
@@ -52,7 +53,7 @@ export function addPersons({ participantRole = COMPETITOR, tournamentRecord, per
     });
 
   // remove top level attributes which are used for participant generation
-  const excludeAttributes = (element, attributes) => {
+  const excludeAttributes = (element: PersonsArgs['persons'][number], attributes: string[]) => {
     return Object.assign(
       {},
       ...Object.keys(element)

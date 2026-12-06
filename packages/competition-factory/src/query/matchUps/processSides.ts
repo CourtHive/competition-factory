@@ -77,9 +77,11 @@ export function processSides(params) {
     const participantWon = winningSide === sideNumber;
 
     const getOpponentInfo = (opponentParticipantId) => {
+      // an undecided opponent (the opposite side not yet assigned) is no opponent: it has no info to report
+      if (!opponentParticipantId) return [];
+
       const opponent = participantMap[opponentParticipantId]?.participant;
       const participantType = opponent?.participantType;
-      // TODO(B10): An unassigned opposite side emits an opponent with an undefined participantId.
       const info = [
         {
           participantId: opponentParticipantId,
@@ -268,8 +270,8 @@ function processTieMatchUpData({
         sideNumber,
       });
     addTeamMatchUp(participantId);
-    // TODO(B10): An individual absent from the participant map makes the team matchUp write throw.
-    individualParticipantIds.forEach(addTeamMatchUp);
+    // an individual missing from the record has no entry in the participant map to write to
+    individualParticipantIds.forEach((id: string) => participantMap[id] && addTeamMatchUp(id));
   }
 
   if (withDraws && !participantMap[participantId].draws[drawId]) {
@@ -284,7 +286,7 @@ function processTieMatchUpData({
         drawId,
       });
     addDrawData(participantId);
-    individualParticipantIds.forEach(addDrawData);
+    individualParticipantIds.forEach((id: string) => participantMap[id] && addDrawData(id));
   }
 }
 
@@ -335,10 +337,10 @@ function processPairParticipants({
   }
 
   individualParticipantIds.forEach((id, i) => {
-    // TODO(B10): A pair with a missing partner can append undefined to partnerParticipantIds.
+    // a pair with fewer than two individuals has no partner to record
     const partnerParticipantId = individualParticipantIds[1 - i];
     const participant = participantMap[id];
-    if (participant) addPartner({ participant, partnerParticipantId });
+    if (participant && partnerParticipantId) addPartner({ participant, partnerParticipantId });
   });
 }
 
@@ -351,8 +353,9 @@ function updateWinLossCounters({
   matchUpType,
 }) {
   const processParticipantId = (id: string) => {
-    // TODO(B10): A missing individual in a pair has no counters, and recording its result throws.
-    const counters = participantMap[id].counters;
+    // an individual missing from the record has no counters to record its result on
+    const counters = participantMap[id]?.counters;
+    if (!counters) return;
     // matchUpType comes from the record: only a type the counters hold is counted, never an inherited key such as
     // "__proto__" or "constructor", whose counts would land on Object.prototype or the Object built-in
     const typeCounters = Object.hasOwn(counters, matchUpType) ? counters[matchUpType] : undefined;

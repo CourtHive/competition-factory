@@ -22,7 +22,7 @@ export function removePersonRequests(params: RemovePersonRequests) {
   if (paramsCheck.error) return paramsCheck;
 
   const { personRequests } = getPersonRequests({ tournamentRecords });
-  const filterRequests = (personId) => {
+  const filterRequests = (personId: string) => {
     if (personRequests) {
       personRequests[personId] = personRequests[personId].filter((request) => {
         return (

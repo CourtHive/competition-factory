@@ -9,14 +9,16 @@ import { AUDIT } from '@Constants/topicConstants';
 export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }) {
   addNotice({ topic: AUDIT, payload: autoSchedulingAudit });
 
-  const getCount = (obj) => {
+  const getCount = (obj?: Record<string, { length?: number } | null | undefined> | null) => {
     if (!obj) return 0;
-    const values: any[] = Object.values(obj);
+    const values = Object.values(obj);
     return values.reduce((count, value) => count + (value?.length || 0), 0);
   };
 
+  // TODO(B10): A date without venues or a venue without rounds throws while counting the audit.
   const profileRoundsCount = (autoSchedulingAudit?.schedulingProfile ?? []).reduce(
-    (count, dateProfile) => count + dateProfile.venues.reduce((vc, venue) => vc + venue.rounds.length, 0),
+    (count: number, dateProfile) =>
+      count + dateProfile.venues.reduce((vc: number, venue) => vc + venue.rounds.length, 0),
     0,
   );
 

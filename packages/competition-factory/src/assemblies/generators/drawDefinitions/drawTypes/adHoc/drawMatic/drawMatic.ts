@@ -72,16 +72,19 @@ export function drawMatic(
   return { ...SUCCESS, matchUps, roundResults };
 }
 
-function getAdHocStructure(params): ResultType & { structure?: Structure } {
+function getAdHocStructure(params: DrawMaticArgs): ResultType & { structure?: Structure } {
   const drawDefinition = params.drawDefinition;
   // if no structureId is specified find the latest AD_HOC stage which has matchUps
   const targetStructure = drawDefinition?.structures
     ?.filter((structure) => structure.stageSequence === 1)
-    ?.reduce((targetStructure: any, structure: any) => {
+    ?.reduce<Structure | undefined>((targetStructure, structure) => {
       const orderNumber = structure.stage && stageOrder[structure.stage];
       const structureIsAdHoc = isAdHoc({ structure });
 
-      return structureIsAdHoc && orderNumber > (stageOrder[targetStructure?.stage] || 1) ? structure : targetStructure;
+      // TODO(B10): The default order of 1 skips a sole qualifying structure unless its ID is given.
+      return structureIsAdHoc && orderNumber! > (stageOrder[targetStructure?.stage as keyof typeof stageOrder] || 1)
+        ? structure
+        : targetStructure;
     }, undefined);
 
   const structure = drawDefinition?.structures?.find(
@@ -96,7 +99,7 @@ function getAdHocStructure(params): ResultType & { structure?: Structure } {
   return { structure };
 }
 
-function checkParams(params) {
+function checkParams(params: DrawMaticArgs) {
   if (params.roundsCount && typeof params.roundsCount !== 'number') {
     return { error: INVALID_VALUES, info: 'roundsCount must be a number' };
   }
@@ -108,6 +111,7 @@ function checkParams(params) {
   // When structureId is provided, skip drawType check — the target structure
   // will be validated as ad-hoc later. This supports AD_HOC voluntary consolation
   // structures within non-AD_HOC draws (e.g., ROUND_ROBIN main + AD_HOC consolation).
+  // TODO(B10): A null draw passes the object check and throws here when no structure ID was supplied.
   if (!params.structureId && params.drawDefinition.drawType && !isAdHocType(params.drawDefinition.drawType)) {
     return { error: INVALID_DRAW_DEFINITION };
   }

@@ -80,8 +80,8 @@ function handleOutcomeKey({
   let updated;
   const lastSet = sets.at(-1) ?? {};
   const { side1Score, side2Score } = lastSet;
-  // TODO(B10): A recorded second-side score of zero is treated as a missing score for an outcome key.
-  if (side1Score && !side2Score) {
+  // a score of zero is a score: only an absent side 2 score is missing
+  if (side1Score !== undefined && side2Score === undefined) {
     info = 'missing side2Score';
   } else if (analysis.finalSetIsComplete || winningSide) {
     info = 'final set is already complete';

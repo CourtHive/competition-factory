@@ -19,7 +19,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { unique } from '@Tools/arrays';
 
 // constants and types
-import { CollectionAssignment, DrawDefinition, Event, TeamCompetitor, Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { LineUp, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
@@ -27,6 +27,14 @@ import { coercedGender } from '@Helpers/coercedGender';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isGendered } from '@Validators/isGendered';
 import { DOUBLES } from '@Constants/matchUpTypes';
+import type {
+  CollectionAssignment,
+  DrawDefinition,
+  Event,
+  MatchUp,
+  TeamCompetitor,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   EXISTING_PARTICIPANT,
   INVALID_PARTICIPANT,
@@ -245,7 +253,10 @@ function validateParticipantsAndGender({
   params,
   event,
   stack,
-}) {
+}: Pick<
+  ReplaceTieMatchUpParticipantIdArgs,
+  'existingParticipantId' | 'newParticipantId' | 'tournamentRecord' | 'drawDefinition' | 'event'
+> & { inContextTieMatchUp?: HydratedMatchUp; params: ReplaceTieMatchUpParticipantIdArgs; stack: string }) {
   const targetParticipants =
     getParticipants({
       tournamentRecord,
@@ -294,7 +305,9 @@ function buildModifiedLineUp({
   collectionId,
   teamLineUp,
 }) {
-  const newParticipantIdInLineUp = teamLineUp?.find(({ participantId }) => newParticipantId === participantId);
+  const newParticipantIdInLineUp = teamLineUp?.find(
+    ({ participantId }: TeamCompetitor) => newParticipantId === participantId,
+  );
 
   const substitutionOrder = teamLineUp?.reduce(
     (order: number, teamCompetitor: TeamCompetitor) =>
@@ -306,7 +319,7 @@ function buildModifiedLineUp({
   );
 
   const modifiedLineUp =
-    teamLineUp?.map((teamCompetitor) => {
+    teamLineUp?.map((teamCompetitor: TeamCompetitor) => {
       const copy = makeDeepCopy(teamCompetitor, false, true);
       const modifiedCompetitor = copy === teamCompetitor ? { ...copy } : copy;
 
@@ -373,7 +386,13 @@ function planProcessCodes({
   stack,
   side,
   event,
-}) {
+}: Pick<ReplaceTieMatchUpParticipantIdArgs, 'tournamentRecord' | 'drawDefinition' | 'substitution' | 'event'> &
+  Pick<ReturnType<typeof replacementEffects>, 'effects' | 'writes'> & {
+    substitutionProcessCodes?: string[];
+    tieMatchUp?: MatchUp;
+    stack: string;
+    side: HydratedSide;
+  }) {
   if (substitution || side.substitutions?.length === 1) {
     if (substitution) {
       if (substitutionProcessCodes && tieMatchUp) {
@@ -389,6 +408,7 @@ function planProcessCodes({
       const codes = tieMatchUp.processCodes;
       const remaining = [...codes];
       for (const code of substitutionProcessCodes ?? []) {
+        // TODO(B10): A missing substitution code removes the last unrelated process code.
         const index = remaining.lastIndexOf(code);
         remaining.splice(index, 1);
         writes.push(() => {
