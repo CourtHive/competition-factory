@@ -134,11 +134,12 @@ type ValidationResult = {
   info?: string;
 };
 
-function validateRoundProfile(roundProfile, drawSize): ValidationResult {
+function validateRoundProfile(roundProfile: unknown, drawSize: number): ValidationResult {
   if (!Array.isArray(roundProfile) || !roundProfile.length) {
     return { error: INVALID_VALUES, info: 'roundProfile must be a non-empty array' };
   }
 
+  // TODO(B10): Fractional match counts are truncated before validation.
   const profile = roundProfile.map((n) => ensureInt(n));
 
   if (profile.some((n) => !Number.isInteger(n) || n < 1)) {
