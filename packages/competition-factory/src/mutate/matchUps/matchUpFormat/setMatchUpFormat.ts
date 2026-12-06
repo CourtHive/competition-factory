@@ -11,7 +11,7 @@ import { getMatchUpId } from '@Functions/global/extractors';
 import { applyMatchUpFormat } from './applyMatchUpFormat';
 
 // constants and types
-import { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { INVALID, VALIDATE } from '@Constants/attributeConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -23,6 +23,7 @@ import {
   INVALID_VALUES,
   MISSING_DRAW_DEFINITION,
   NO_MODIFICATIONS_APPLIED,
+  STRUCTURE_NOT_FOUND,
   UNRECOGNIZED_MATCHUP_FORMAT,
 } from '@Constants/errorConditionConstants';
 
@@ -107,6 +108,17 @@ export function setMatchUpFormat(params: SetMatchUpStatusArgs) {
       stack,
     });
   }
+
+  // a named structure the draw does not hold is refused, not skipped
+  const unknownStructureId = structureIds.find(
+    (id) => !drawDefinition?.structures?.some((structure) => structure.structureId === id),
+  );
+  if (unknownStructureId)
+    return decorateResult({
+      result: { error: STRUCTURE_NOT_FOUND },
+      context: { structureId: unknownStructureId },
+      stack,
+    });
 
   const compatibility = checkSelectedDrawFormats(params, { structureIds, eventIds, drawIds });
   if (compatibility.error) return compatibility;
@@ -210,8 +222,8 @@ function applyFormatToEvents({
         }
       }
     }
-    // TODO(B10): A date selection with no matching matches can still rewrite both the event and draw format.
-    if (!scoped && evt.matchUpFormat !== matchUpFormat) {
+    // only a whole-event selection changes the event's format: a date selection changes only the matchUps it finds
+    if (!scoped && !scheduledDates && evt.matchUpFormat !== matchUpFormat) {
       evt.matchUpFormat = matchUpFormat;
       count += 1;
       // event.matchUpFormat is a first-class event attribute — cover the change.
@@ -234,15 +246,12 @@ function applyFormatToStructures({
   stages,
 }: SetMatchUpStatusArgs & { drawDefinition: DrawDefinition; structureIds: string[]; stack: string; event: Event }) {
   const modifiedStructureIds: string[] = [];
+  let matchedStructuresCount = 0;
   let modificationsCount = 0;
 
   for (const structure of drawDefinition.structures ?? []) {
-    if (
-      (Array.isArray(stages) && !stages.includes(structure.stage!)) ||
-      (Array.isArray(stageSequences) && !stageSequences.includes(structure.stageSequence!)) ||
-      (structureIds?.length && !structureIds.includes(structure.structureId))
-    )
-      continue;
+    if (!isSelectedStructure({ structure, stages, stageSequences, structureIds })) continue;
+    matchedStructuresCount += 1;
 
     if (structureIds?.length && structure.matchUpFormat !== matchUpFormat) {
       structure.matchUpFormat = matchUpFormat;
@@ -291,13 +300,32 @@ function applyFormatToStructures({
     }
   }
 
-  // TODO(B10): A missing structure or unmatched stage still changes the draw format.
-  if (!modifiedStructureIds.length && drawDefinition.matchUpFormat !== matchUpFormat) {
+  // the draw's own format changes for the whole draw or a stage selection that matched a structure: never for named
+  // structures (they carry their own format) or a date selection (it changes only the matchUps it finds)
+  const stageSelection = Array.isArray(stages) || Array.isArray(stageSequences);
+  const drawSelected = !structureIds?.length && !scheduledDates && (!stageSelection || matchedStructuresCount > 0);
+  if (drawSelected && drawDefinition.matchUpFormat !== matchUpFormat) {
     drawDefinition.matchUpFormat = matchUpFormat;
     modificationsCount += 1;
   }
 
   return { modifiedStructureIds, modificationsCount };
+}
+
+function isSelectedStructure({
+  stageSequences,
+  structureIds,
+  structure,
+  stages,
+}: {
+  stageSequences?: number[];
+  structureIds?: string[];
+  structure: Structure;
+  stages?: string[];
+}): boolean {
+  if (Array.isArray(stages) && !stages.includes(structure.stage!)) return false;
+  if (Array.isArray(stageSequences) && !stageSequences.includes(structure.stageSequence!)) return false;
+  return !(structureIds?.length && !structureIds.includes(structure.structureId));
 }
 
 function checkSelectedDrawFormats(
