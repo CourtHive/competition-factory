@@ -87,7 +87,7 @@ export function updateTieFormat({
   let modifiedCount = 0;
 
   const countCollectionMatchUps = (format?: TieFormat): Record<string, number> =>
-    (format?.collectionDefinitions ?? []).reduce((instanceMap, def) => {
+    (format?.collectionDefinitions ?? []).reduce<Record<string, number>>((instanceMap, def) => {
       instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + (def.matchUpCount ?? 0);
       return instanceMap;
     }, {});

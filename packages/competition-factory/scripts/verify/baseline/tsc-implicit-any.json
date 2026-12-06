@@ -36,7 +36,7 @@
   "src/mutate/publishing": 1,
   "src/mutate/score/staticScoreChange": 1,
   "src/mutate/structures": 8,
-  "src/mutate/tieFormat": 5,
+  "src/mutate/tieFormat": 2,
   "src/mutate/tournaments/mutationLocks": 1,
   "src/query/base": 3,
   "src/query/drawDefinition": 34,
