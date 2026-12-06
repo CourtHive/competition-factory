@@ -1,8 +1,8 @@
 import { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
 
 // constants and types
+import type { CollectionAssignment, DrawDefinition, Side } from '@Types/tournamentTypes';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { CollectionAssignment } from '@Types/tournamentTypes';
 import type { LineUp } from '@Types/factoryTypes';
 
 export function removeCollectionAssignments({
@@ -12,6 +12,13 @@ export function removeCollectionAssignments({
   drawDefinition,
   participantIds,
   collectionId,
+}: {
+  collectionPosition?: number;
+  teamParticipantId?: string;
+  dualMatchUpSide?: Side;
+  drawDefinition?: DrawDefinition;
+  participantIds?: string[];
+  collectionId?: string;
 }) {
   if (!collectionId || !collectionPosition || !Array.isArray(participantIds))
     return {
@@ -20,6 +27,7 @@ export function removeCollectionAssignments({
     };
 
   const lineUp: LineUp | undefined =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy stored line-up falls back to the draw
     dualMatchUpSide?.lineUp ||
     getTeamLineUp({
       participantId: teamParticipantId,
