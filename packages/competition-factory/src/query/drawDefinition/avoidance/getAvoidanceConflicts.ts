@@ -9,8 +9,10 @@ type Group = (Positioned | undefined)[] & { conflict?: boolean };
 export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
   const avoidanceConflicts: any[] = [];
   if (isRoundRobin) {
-    groupedParticipants.forEach((participantGroup) => {
-      // TODO(B10): A round-robin swap with an unassigned opponent reads drawPosition from undefined.
+    groupedParticipants.forEach((group: Group) => {
+      // a seat with no positioned entry (a qualifier placeholder, or a swap candidate with no opponent) has nothing to
+      // conflict with; reading its drawPosition threw
+      const participantGroup = group.filter((participant): participant is Positioned => !!participant);
       const drawPositions = participantGroup.map((participant) => participant.drawPosition);
       const uniqueMatchUpGroupings =
         getRoundRobinGroupMatchUps({
@@ -30,7 +32,7 @@ export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
 
         if (avoidanceConflict) {
           avoidanceConflicts.push(grouping);
-          participantGroup.conflict = true;
+          group.conflict = true;
         }
       });
     });

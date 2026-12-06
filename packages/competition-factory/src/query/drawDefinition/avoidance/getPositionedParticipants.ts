@@ -16,8 +16,9 @@ export function getPositionedParticipants({
   );
 
   return candidatePositionAssignments.map((assignment) => {
-    // TODO(B10): An empty seat looks up the literal participant ID "undefined" in this object.
-    const participant = mappedParticipants[assignment.participantId];
+    // an empty seat has no participant: looking it up by key would read `mappedParticipants['undefined']`, which a
+    // participant without a participantId occupies, and give the empty seat that participant's values
+    const participant = assignment.participantId ? mappedParticipants[assignment.participantId] : undefined;
     const { values } = extractAttributeValues({
       participants: participantsWithGroupings,
       policyAttributes,
