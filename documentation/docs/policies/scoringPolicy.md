@@ -38,6 +38,9 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
     requireParticipantsForScoring?: boolean;           // Both participants must be present (default: false)
     requireAllPositionsAssigned?: boolean;             // Every structure fully positioned before scoring (default: not required)
 
+    // The values a game or tiebreak score may take (default: { min: 0, integer: true })
+    scoreDomain?: { min?: number; max?: number; integer?: boolean };
+
     // Change propagation: a value set here (true or false) overrides the setMatchUpStatus call;
     // left out, the call decides (see Exit-Status Propagation below)
     allowChangePropagation?: boolean;                  // Propagate winningSide changes downstream (absent policy and call: undefined, no propagation)
@@ -227,6 +230,22 @@ tournamentEngine.attachPolicies({
 ```
 
 ---
+
+## Score Domain
+
+`scoreDomain` sets the values a game or tiebreak score may take. The default is whole numbers from 0,
+`{ min: 0, integer: true }`, which is what tennis and most racket sports record. A sport that scores otherwise declares
+its own domain, and a draw's `competitionProfile.scoreDomain` takes precedence over the policy's for that draw.
+
+`setMatchUpStatus` refuses an outcome with any score outside the domain with `INVALID_SCORE`, before it writes
+anything, and its `context` names the set, the field and the value. Set analysis (`analyzeMatchUp`) reports a completed
+set whose game scores are outside the domain as an invalid outcome.
+
+```js
+engine.attachPolicies({
+  policyDefinitions: { [POLICY_TYPE_SCORING]: { scoreDomain: { min: 0, integer: false } } }, // allow fractional scores
+});
+```
 
 ## Deletion Protection
 

@@ -487,8 +487,8 @@ function updateTallyIfNeeded({
   const tallyStructure = (
     isRoundRobin
       ? structure.structures.find((itemStructure) => {
-          // TODO(B10): Retallying a group throws if an earlier group lacks its optional matchUps array.
-          return (itemStructure as ItemStructure)?.matchUps!.find((m) => m.matchUpId === matchUpId);
+          // a group's matchUps array is optional
+          return (itemStructure as ItemStructure)?.matchUps?.find((m) => m.matchUpId === matchUpId);
         }) || structure // eslint-disable-line @typescript-eslint/prefer-nullish-coalescing -- preserve the stored group fallback
       : structure
   ) as Structure & Pick<ItemStructure, 'positionAssignments'>;
@@ -574,9 +574,9 @@ function applyDefaultedProcessCodes({
     matchUp.processCodes = unique([...(matchUp.processCodes ?? []), ...defaultedProcessCodes]);
   } else {
     for (const processCode of defaultedProcessCodes ?? []) {
-      const codeIndex = processCode && matchUp?.processCodes?.lastIndexOf(processCode);
-      // TODO(B10): Reopening an imported default removes the last unrelated code when the policy code is missing.
-      matchUp?.processCodes?.splice(codeIndex as number, 1);
+      // an imported default may lack the code: never splice(-1), which removes an unrelated last code
+      const codeIndex = processCode ? (matchUp?.processCodes?.lastIndexOf(processCode) ?? -1) : -1;
+      if (codeIndex >= 0) matchUp?.processCodes?.splice(codeIndex, 1);
     }
   }
 }

@@ -102,8 +102,8 @@ function computeDrawPositionsRanges(roundProfile: RoundProfile) {
 
       const currentRoundDrawPositionChunks = roundNumbers
         .map((value) => {
-          // TODO(B10): String ordering includes round 10 in round 2 and omits rounds 2–9 from round 10.
-          if (value > roundNumber) return undefined;
+          // round keys are strings: compared as numbers, or '10' sorts before '2'
+          if (Number(value) > Number(roundNumber)) return undefined;
           const drawPositions = roundProfile?.[value]?.drawPositions ?? [];
           return chunkArray(drawPositions, drawPositions.length / matchUpsCount);
         })

@@ -1,3 +1,4 @@
+import type { ScoreDomain } from '@Types/policyShapes';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { missingDrawPositionsRefusal, isUndirectedDrawnOutcome } from '@Query/matchUp/missingDrawPositionsRefusal';
 import { addMatchUpScheduleItems, scheduleRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
@@ -143,6 +144,8 @@ type SetMatchUpStateArgs = {
   matchUpStatus?: MatchUpStatusUnion;
   allowChangePropagation?: boolean;
   disableScoreValidation?: boolean;
+  /** the values a score may take, resolved by setMatchUpStatus */
+  scoreDomain?: ScoreDomain;
   projectedWinningSide?: number;
   /** set from the tie context (`resolveTieMatchUpContext`) for a line: the tally's own projection, its score, the dual */
   talliedWinningSide?: number;
@@ -413,6 +416,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     });
 
     const result = validateScore({
+      scoreDomain: params.scoreDomain,
       existingMatchUpStatus: matchUp.matchUpStatus,
       matchUpFormat,
       matchUpStatus,
