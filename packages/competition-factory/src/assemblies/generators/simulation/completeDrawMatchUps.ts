@@ -223,8 +223,8 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const matchUpFormat = params.matchUpFormat || drawDefinition.matchUpFormat || event?.matchUpFormat;
-  // TODO(B10): A draw definition may omit structures, which makes slice() throw.
-  const sortedStructures: (Structure & { structures?: Structure[] })[] = drawDefinition.structures
+  // a draw definition without structures has nothing to complete
+  const sortedStructures: (Structure & { structures?: Structure[] })[] = (drawDefinition.structures ?? [])
     .slice()
     .sort(structureSort);
   const completedCount = { value: 0 };

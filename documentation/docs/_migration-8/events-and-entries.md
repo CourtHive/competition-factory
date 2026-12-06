@@ -20,6 +20,7 @@
 - To store populated events together, generate with `addEntriesFromTeams: true` and pass the returned batch to `addGeneratedEvents({ events })`. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
 - Replace `tournamentEngine.generateTournamentRecord` with `modifyTournamentRecord` when extending a loaded tournament. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
 - Use `mocksEngine.generateTournamentRecord({ setState: true })` to load a generated fixture. [#6801](https://github.com/CourtHive/competition-factory/pull/6801)
+- Give `mocksEngine` event and draw profiles a gender from the gender vocabulary (`MALE`, `FEMALE`, `MIXED`, `ANY` or their codes): any other value, including `OTHER`, is refused with `INVALID_VALUES` and `context: { gender }`. It was silently counted under its own key or copied onto default TEAM collections. [#6947](https://github.com/CourtHive/competition-factory/pull/6947)
 - Omit `attachFlightProfile` from `generateFlightProfile` even when false. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - Store or replace a generated flight profile with `attachFlightProfile({ eventId, flightProfile, deleteExisting })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - To extend a profile, generate with `appendFlights: true` and pass the returned `newFlights` to `appendGeneratedFlights({ eventId, flights: newFlights })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)

@@ -19,16 +19,16 @@ export function getValidModifyAssignedPairAction({
       ?.filter(({ entryStatus }: Entry) => ([UNGROUPED, UNPAIRED] as Entry['entryStatus'][]).includes(entryStatus))
       .map(({ participantId }: Entry) => participantId) ?? [];
 
-  if (availableIndividualParticipantIds.length) {
-    const existingIndividualParticipantIds = participant.individualParticipantIds;
+  // a pair with no individuals has no member to replace, so there is nothing to offer
+  const existingIndividualParticipantIds = participant.individualParticipantIds;
 
+  if (availableIndividualParticipantIds.length && existingIndividualParticipantIds?.length) {
     const availableIndividualParticipants = returnParticipants
       ? tournamentParticipants.filter(({ participantId }: Pick<Participant, 'participantId'>) =>
           availableIndividualParticipantIds.includes(participantId),
         )
       : undefined;
 
-    // TODO(B10): A pair without individualParticipantIds cannot supply this member lookup.
     const existingIndividualParticipants = returnParticipants
       ? tournamentParticipants.filter(({ participantId }: Pick<Participant, 'participantId'>) =>
           existingIndividualParticipantIds.includes(participantId),

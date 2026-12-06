@@ -114,9 +114,9 @@ type PositionActionsArgs = {
  */
 // Helper functions to reduce complexity
 function getUnassignedParticipantIds(stageEntries: Entry[], stageAssignedParticipantIds: (string | undefined)[]) {
-  // TODO(B10): A stage entry without participantId can add undefined to the available participant IDs.
+  // an entry without a participantId has no one to assign, so it is never offered
   return stageEntries
-    .filter((entry) => !stageAssignedParticipantIds.includes(entry.participantId))
+    .filter((entry) => entry.participantId && !stageAssignedParticipantIds.includes(entry.participantId))
     .map((entry) => entry.participantId);
 }
 

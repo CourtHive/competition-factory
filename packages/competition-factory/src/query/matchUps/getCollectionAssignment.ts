@@ -109,7 +109,6 @@ export function getCollectionAssignment({
   };
 
   if (!drawPositions?.length) {
-    // TODO(B10): With no draw positions or side lineUps the fallback object cannot be spread as arguments.
     const sideNumberCollectionAssignment =
       sideLineUps
         ?.map((side) => {
@@ -120,7 +119,7 @@ export function getCollectionAssignment({
 
           return getAssignment({ attribute: sideNumber, lineUp, teamParticipant });
         })
-        .filter(Boolean) ?? {};
+        .filter(Boolean) ?? [];
     return { sideNumberCollectionAssignment: Object.assign({}, ...sideNumberCollectionAssignment) };
   }
 
@@ -146,7 +145,7 @@ export function getCollectionAssignment({
           })?.lineUp;
         return getAssignment({ attribute: drawPosition, lineUp, teamParticipant });
       })
-      .filter(Boolean) ?? {};
+      .filter(Boolean) ?? [];
 
   return { drawPositionCollectionAssignment: Object.assign({}, ...drawPositionCollectionAssignment) };
 }

@@ -135,11 +135,11 @@ function collectEliminationQualifiers({
 
     if (requireCompletedStructures && !structureCompleted) continue;
 
-    const qualifyingRoundNumber = structure.qualifyingRoundNumber;
+    // a structure that does not state its qualifying round qualifies the winners of the round its link names
+    const qualifyingRoundNumber = structure.qualifyingRoundNumber ?? sourceLink.source.roundNumber;
     const { matchUps } = getAllStructureMatchUps({
       matchUpFilters: {
-        // TODO(B10): A qualifying structure without a round supplies an undefined round filter.
-        roundNumbers: [qualifyingRoundNumber],
+        ...(qualifyingRoundNumber && { roundNumbers: [qualifyingRoundNumber] }),
         // not hasWinningSide: a BYE in the qualifying round has no winningSide and still sends its participant on
         isCollectionMatchUp: false,
       },
@@ -222,13 +222,13 @@ function collectRoundRobinQualifiers({
         })
         .filter(
           ({ groupOrder, participantId }) =>
+            participantId &&
             finishingPositions.includes(groupOrder) &&
             !assignedParticipantIds.has(participantId) &&
             !qualifyingParticipantIds.includes(participantId),
         )
         .map(({ participantId }) => participantId) ?? [];
 
-    // TODO(B10): A qualifying tally without a participantId can append undefined to the action.
     if (relevantParticipantIds) qualifyingParticipantIds.push(...relevantParticipantIds);
 
     if (returnParticipants) {

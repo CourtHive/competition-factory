@@ -75,8 +75,8 @@ export function getMappedStructureMatchUps({
   inContext,
 }: GetMappedStructureMatchUpsArgs) {
   mappedMatchUps = matchUpsMap?.mappedMatchUps ?? mappedMatchUps;
-  // TODO(B10): Both map inputs are optional, but omitting both throws on the structure lookup.
-  const structureMatchUpsMap = mappedMatchUps[structureId];
+  // with neither map there are no matchUps to return
+  const structureMatchUpsMap = mappedMatchUps?.[structureId];
   const itemStructureMatchUps = (structureMatchUpsMap?.itemStructureIds ?? [])
     .map((itemStructureId: string) => {
       const { matchUps, structureName } = mappedMatchUps[itemStructureId];
