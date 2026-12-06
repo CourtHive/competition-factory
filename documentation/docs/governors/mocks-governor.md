@@ -160,12 +160,17 @@ mocksGovernor.anonymizeTournamentRecord({
 Generates a complete event with participants and a populated draw. See [mocksEngine documentation](../testing/mocks-engine-getting-started.md) for comprehensive details.
 
 ```js
-const { event, participants, drawDefinition } = mocksGovernor.generateEventWithDraw({
-  drawSize: 32,
-  eventType: 'SINGLES', // or 'DOUBLES'
-  drawType: 'SINGLE_ELIMINATION',
+const { event, drawDefinition, targetParticipants } = mocksGovernor.generateEventWithDraw({
+  drawProfile: {
+    drawSize: 32,
+    eventType: 'SINGLES', // or 'DOUBLES', 'TEAM'
+    drawType: 'SINGLE_ELIMINATION',
+  },
 });
 ```
+
+Without a `tournamentRecord` the call is standalone: the participants it generates are returned as
+`targetParticipants` and written nowhere. Pass a `tournamentRecord` to add them, and the event, to it.
 
 **Quick Reference:**
 
