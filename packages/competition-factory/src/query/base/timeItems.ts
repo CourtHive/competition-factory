@@ -46,11 +46,13 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
   if (!Array.isArray(element.timeItems)) return { error: MISSING_TIME_ITEMS };
 
   const filteredSorted = element.timeItems
-    .filter((timeItem) => timeItem?.itemType === itemType)
+    .filter((timeItem: TimeItem | null | undefined) => timeItem?.itemType === itemType)
     .filter(
-      (timeItem) => !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
+      (timeItem: TimeItem) =>
+        !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
     )
     .sort((a, b) => {
+      // TODO(B10): An undated item compares as NaN and can become the latest value solely by its array position.
       const aDate = new Date(a.createdAt || undefined).getTime();
       const bDate = new Date(b.createdAt || undefined).getTime();
       return aDate - bDate;
@@ -60,6 +62,7 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
 
   if (timeItem) {
     const result = { timeItem, ...SUCCESS };
+    // TODO(B10): Previous items still reference stored records, while the current one is copied.
     if (returnPreviousValues) Object.assign(result, { previousItems: filteredSorted });
     return result;
   } else {
@@ -133,6 +136,8 @@ export function getTournamentTimeItem({
 }: GetTournamentTimeItemArgs): ElementTimeItemResult {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!tournamentRecord.timeItems) return { info: NOT_FOUND };
+
+  // TODO(B10): A malformed timeItems collection loses the underlying query error in this wrapper.
 
   const { timeItem, previousItems, info } = getTimeItem({
     element: tournamentRecord,
