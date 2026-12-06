@@ -24,9 +24,10 @@ type ReverseScoreResult = {
 // the declared request; a score with no sets reverses to the empty score
 export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): ReverseScoreResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function reverseScore(params?): ReverseScoreResult {
+export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): ReverseScoreResult {
   if (!params?.score) return { error: MISSING_VALUE };
   const sets: Set[] = params.score.sets ?? [];
+  // TODO(B10): Reversing a set twice loses its notes, duration and game records.
   const reversedSets: Set[] = sets.map((set) => {
     const {
       side1TiebreakScore,

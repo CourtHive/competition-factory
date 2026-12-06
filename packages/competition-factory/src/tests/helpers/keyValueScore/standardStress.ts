@@ -10,7 +10,7 @@ import {
   STATUS_DEFAULT,
   STATUS_RETIREMENT,
   STATUS_SUSPENDED,
-  STATUS_INTERRUPTED,
+  STATUS_IN_PROGRESS,
 } from '@Constants/keyValueConstants';
 
 export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
@@ -147,14 +147,14 @@ export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
 
     ({ matchUp } = enterValues({ values, matchUp }));
     expect(matchUp?.scoreString.trim()).toEqual(`INT ${setTo}-1`);
-    expect(matchUp?.matchUpStatus).toEqual(STATUS_INTERRUPTED);
+    expect(matchUp?.matchUpStatus).toEqual(STATUS_IN_PROGRESS);
     expect(matchUp?.winningSide).toEqual(undefined);
 
     values = [{ value: 'backspace' }, { lowSide: 2, value: 'i' }];
 
     ({ matchUp } = enterValues({ values, matchUp }));
     expect(matchUp?.scoreString).toEqual(`${setTo}-1 INT`);
-    expect(matchUp?.matchUpStatus).toEqual(STATUS_INTERRUPTED);
+    expect(matchUp?.matchUpStatus).toEqual(STATUS_IN_PROGRESS);
     expect(matchUp?.winningSide).toEqual(undefined);
   });
 
@@ -345,14 +345,14 @@ export function singleSetStressTests({ matchUpFormat, setTo }) {
 
     ({ matchUp } = enterValues({ values, matchUp }));
     expect(matchUp?.scoreString.trim()).toEqual(`INT 1-1`);
-    expect(matchUp?.matchUpStatus).toEqual(STATUS_INTERRUPTED);
+    expect(matchUp?.matchUpStatus).toEqual(STATUS_IN_PROGRESS);
     expect(matchUp?.winningSide).toEqual(undefined);
 
     values = [{ value: 'backspace' }, { lowSide: 2, value: 'i' }];
 
     ({ matchUp } = enterValues({ values, matchUp }));
     expect(matchUp?.scoreString).toEqual(`1-1 INT`);
-    expect(matchUp?.matchUpStatus).toEqual(STATUS_INTERRUPTED);
+    expect(matchUp?.matchUpStatus).toEqual(STATUS_IN_PROGRESS);
     expect(matchUp?.winningSide).toEqual(undefined);
   });
 }

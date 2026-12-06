@@ -11,10 +11,11 @@ export function getAllPositionedParticipantIds({ drawDefinition }): ResultType &
   stagePositionedParticipantIds?: { [key: string]: string[] };
 } {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  const stagePositionedParticipantIds = {};
+  const stagePositionedParticipantIds: Record<string, string[]> = {};
 
   const allPositionedParticipantIds = (drawDefinition.structures ?? [])
     .map((structure) => {
+      // TODO(B10): A stored structure without a stage groups its entrants under the text key 'undefined'.
       const stage = structure.stage;
       if (!stagePositionedParticipantIds[stage]) stagePositionedParticipantIds[stage] = [];
       const { positionAssignments } = getPositionAssignments({ structure });
@@ -48,7 +49,7 @@ export function getPositionAssignments({ drawDefinition, structureId, structure 
 
   if (structure.structures) {
     positionAssignments = [].concat(
-      ...structure.structures.map((structure) => {
+      ...structure.structures.map((structure: Structure) => {
         return getPositionAssignments({ structure }).positionAssignments;
       }),
     );
@@ -73,10 +74,10 @@ export function structureAssignedDrawPositions({
 }: StructureAssignedDrawPositionsArgs): {
   positionAssignments: PositionAssignment[];
   allPositionsAssigned?: boolean;
-  unassignedPositions;
+  unassignedPositions: PositionAssignment[];
   assignedPositions;
-  qualifierPositions;
-  byePositions;
+  qualifierPositions: (PositionAssignment & { qualifier: true })[];
+  byePositions: PositionAssignment[];
 } {
   const positionAssignments =
     getPositionAssignments({
@@ -85,8 +86,10 @@ export function structureAssignedDrawPositions({
       structure,
     })?.positionAssignments ?? [];
   const assignedPositions = positionAssignments?.filter((assignment) => {
+    // TODO(B10): An unfilled qualifier with bye false is counted as neither assigned nor unassigned.
     return assignment.participantId ?? assignment.bye ?? assignment.qualifier;
   });
+  // TODO(B10): A missing structure returns no positions and is reported fully assigned.
   const allPositionsAssigned = positionAssignments && positionAssignments?.length === assignedPositions?.length;
   const unassignedPositions = positionAssignments?.filter((assignment) => {
     return !assignment.participantId && !assignment.bye && !assignment.qualifier;
@@ -96,7 +99,7 @@ export function structureAssignedDrawPositions({
   });
   const qualifierPositions = positionAssignments?.filter((assignment) => {
     return !assignment.participantId && assignment.qualifier;
-  });
+  }) as (PositionAssignment & { qualifier: true })[];
 
   return {
     allPositionsAssigned,

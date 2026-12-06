@@ -35,9 +35,11 @@ export function participantHeadToHead({ mappedMatchUps, participants }: Particip
   participants.forEach((participant, i) => {
     participant.matchUps!.forEach((matchUpStub) => {
       const matchUpId = matchUpStub.matchUpId;
-      const opponentId = matchUpStub.opponentParticipantInfo![0].participantId;
-      opponentIds[i].push(opponentId);
       matchUpIds[i].push(matchUpId);
+      // a matchUp whose opponent is not yet decided has no opponent to compare
+      const opponentId = matchUpStub.opponentParticipantInfo?.[0]?.participantId;
+      if (!opponentId) return;
+      opponentIds[i].push(opponentId);
       const { score, winningSide, matchUpFormat, matchUpStatus } = mappedMatchUps[matchUpId];
       if (!opponentOutcomes[i][opponentId]) {
         opponentOutcomes[i][opponentId] = { lost: [], won: [] };

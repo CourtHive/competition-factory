@@ -65,6 +65,7 @@ export function getScheduleTimes(params): ResultType & {
   // accumulated time periods when a court was available for scheduling
   let cumulativePeriods = 0;
 
+  // TODO(B10): The required courts check refuses a count-only request before this generator can run.
   if (!courts && courtsCount) {
     courts = courtGenerator({ startTime, endTime, count: courtsCount, date });
   }
@@ -123,6 +124,7 @@ export function getScheduleTimes(params): ResultType & {
     // which should be possible given a number of periods and an average number of courts
     // available over the accumulated time
     const accumulatedTime = periodLength * averageCourts;
+    // TODO(B10): A four-hour court window returns zero slots when the optional match duration is omitted.
     const matchesCalculation = accumulatedTime / averageMatchUpMinutes;
     const calculatedTotal = period ? matchesCalculation * (period - 1) + averageCourts : averageCourts;
 

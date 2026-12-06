@@ -1,12 +1,16 @@
 import { eligibleEntryStage } from '@Query/drawDefinition/positionActions/getValidAlternatesAction';
 import { getParticipantId } from '@Functions/global/extractors';
 
-// constants
+// constants and types
 import { ALTERNATE } from '@Constants/entryStatusConstants';
+import type { Entry } from '@Types/tournamentTypes';
 
 export function getEventAlternateParticipantIds({ eventEntries, structure }) {
-  const eligibleAlternate = (entry) => entry.entryStatus === ALTERNATE && eligibleEntryStage({ structure, entry });
-  const entryPositionSort = (a, b) => (a.entryPosition || Infinity) - (b.entryPosition || Infinity);
+  // TODO(B10): An alternate entry with no structure reaches the stage lookup and throws.
+  const eligibleAlternate = (entry: Entry) =>
+    entry.entryStatus === ALTERNATE && eligibleEntryStage({ structure, entry });
+  const entryPositionSort = (a: Pick<Entry, 'entryPosition'>, b: Pick<Entry, 'entryPosition'>) =>
+    (a.entryPosition || Infinity) - (b.entryPosition || Infinity);
 
   return eventEntries.filter(eligibleAlternate).sort(entryPositionSort).map(getParticipantId);
 }

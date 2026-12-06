@@ -8,7 +8,9 @@ import { MAIN, CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DrawDefinition } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
-export function feedInChampionship(params): ResultType & {
+export function feedInChampionship(
+  params: Pick<Parameters<typeof populateDrawTopology>[0], 'drawType' | 'drawSize' | 'feedPolicy' | 'drawTypeCoercion'>,
+): ResultType & {
   consolationStructure?: any;
   consolationMatchUps?: any;
   mainDrawMatchUps?: any;

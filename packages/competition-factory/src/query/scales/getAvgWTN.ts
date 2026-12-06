@@ -39,8 +39,10 @@ export function getAvgWTN({ eventType, matchUps, eventId, drawId }: GetAvgWTNArg
     .map((participant) => getDetailsWTN({ participant, eventType }))
     .filter(({ wtnRating }) => hasScaleValueNumber(wtnRating, { scaleName: WTN }));
 
-  // TODO(B10): An empty participant set divides by zero and reports NaN for pctNoRating.
-  const pctNoRating = ((eventParticipants.length - wtnRatings.length) / eventParticipants.length) * 100;
+  // a draw with no placed participants has nobody without a rating
+  const pctNoRating = eventParticipants.length
+    ? ((eventParticipants.length - wtnRatings.length) / eventParticipants.length) * 100
+    : 0;
 
   const wtnTotals = wtnRatings.reduce(
     (totals, wtnDetails) => {

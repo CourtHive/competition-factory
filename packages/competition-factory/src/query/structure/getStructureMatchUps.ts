@@ -5,7 +5,6 @@ import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, MatchUp, Participant, Structure, Tournament } from '@Types/tournamentTypes';
 import { ABANDONED, upcomingMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -21,6 +20,15 @@ import {
   ScheduleTiming,
   ScheduleVisibilityFilters,
 } from '@Types/factoryTypes';
+import type {
+  DrawDefinition,
+  Event,
+  MatchUp,
+  Participant,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 /*
   completedMatchUps are those matchUps where a winningSide is defined
@@ -168,7 +176,9 @@ export function bucketStructureMatchUps<M extends MatchUp>({
   const pendingMatchUps: M[] = [];
   const byeMatchUps: M[] = [];
 
-  const { assignedPositions } = structureAssignedDrawPositions({ structure });
+  const { assignedPositions }: { assignedPositions?: PositionAssignment[] } = structureAssignedDrawPositions({
+    structure,
+  });
   const participantAssignedDrawPositions = assignedPositions
     ?.filter((assignment) => assignment.participantId)
     .map((assignment) => assignment.drawPosition);

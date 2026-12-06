@@ -5,7 +5,7 @@ import { getStructureLinks } from '@Query/drawDefinition/linkGetter';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, MatchUp, Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLinkSource, MatchUp, Structure } from '@Types/tournamentTypes';
 import { TALLY } from '@Constants/extensionConstants';
 
 /**
@@ -36,7 +36,7 @@ export function getAffectedTargetStructureIds({ drawDefinition, structure, match
   const { containerStructures } = getContainedStructures({ drawDefinition });
   const structureId = containerStructures[structure.structureId];
 
-  const links = getStructureLinks({
+  const links: { source: DrawLinkSource }[] | undefined = getStructureLinks({
     drawDefinition,
     structureId,
   })?.links?.source;
@@ -45,6 +45,7 @@ export function getAffectedTargetStructureIds({ drawDefinition, structure, match
     ?.filter((link) => {
       return overlap(finishingPositions, link.source?.finishingPositions ?? []);
     })
+    // TODO(B10): A completed round robin feeding a playoff reports the source container as the affected structure.
     .map((link) => link.source.structureId);
 
   return { structureIds };

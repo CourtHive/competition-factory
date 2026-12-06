@@ -9,10 +9,27 @@ import { expect } from 'vitest';
 
 // constants and fixtures
 import { MAIN, PLAY_OFF, POSITION, WATERFALL, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
+import type { DrawLink, ItemStructure, MatchUp, PositionAssignment, Structure } from '@Types/tournamentTypes';
+import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function roundRobinWithPlayoffsTest(params) {
+type RoundRobinGroupFixture = ItemStructure & { positionAssignments: PositionAssignment[]; matchUps: MatchUp[] };
+type PlayoffGroupExpectation = PlayoffGroupConfig & {
+  positionAssignmentsCount: number;
+  participantIdsCount: number;
+  byesCount: number;
+};
+
+export function roundRobinWithPlayoffsTest(params: {
+  groupsCount?: number;
+  groupSize: number;
+  drawSize: number;
+  participantsCount?: number;
+  finishingGroupSizes: number[];
+  playoffGroups: PlayoffGroupExpectation[];
+}) {
   let groupsCount = params.groupsCount;
   const { finishingGroupSizes, participantsCount, playoffGroups, groupSize, drawSize } = params;
   groupsCount = groupsCount || drawSize / groupSize;
@@ -58,19 +75,19 @@ export function roundRobinWithPlayoffsTest(params) {
   result = tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
   expect(result.success).toEqual(true);
 
-  const mainStructure = drawDefinition.structures.find((structure) => structure.stage === MAIN);
+  const mainStructure = drawDefinition.structures.find((structure: Structure) => structure.stage === MAIN);
 
   // the number of structureType: ITEM structures in the MAIN structureType: CONTAINER
   // should equal the number of groups
   expect(mainStructure.structures.length).toEqual(groupsCount);
 
   // the groupSize for each ITEM structure should be the same
-  mainStructure.structures.forEach((structure) => {
+  mainStructure.structures.forEach((structure: RoundRobinGroupFixture) => {
     expect(structure.positionAssignments.length).toEqual(groupSize);
   });
 
   // itemdify all playoff structures by stage: PLAY_OFF
-  const playoffStructures = drawDefinition.structures.reduce((structures, structure) => {
+  const playoffStructures = drawDefinition.structures.reduce((structures: Structure[], structure: Structure) => {
     return structure.stage === PLAY_OFF ? structures.concat(structure) : structures;
   }, []);
 
@@ -78,15 +95,16 @@ export function roundRobinWithPlayoffsTest(params) {
   expect(playoffStructures.length).toEqual(playoffGroups.length);
 
   // check that each group has the expected number of possition asignments
-  playoffStructures.forEach((structure, index) => {
+  playoffStructures.forEach((structure, index: number) => {
+    // TODO(B10): A round-robin playoff has its seats in groups. Reading them on its container throws.
     expect(structure.positionAssignments.length).toEqual(playoffGroups[index].positionAssignmentsCount);
   });
 
-  const playoffStructureIds = playoffStructures.map((structure) => structure.structureId);
+  const playoffStructureIds = playoffStructures.map((structure: Structure) => structure.structureId);
 
-  const positioningLinks = drawDefinition.links.filter((link) => link.linkType === POSITION);
+  const positioningLinks = drawDefinition.links.filter((link: DrawLink) => link.linkType === POSITION);
 
-  positioningLinks.forEach((link) => {
+  positioningLinks.forEach((link: DrawLink) => {
     expect(link.source.structureId).toEqual(mainStructure.structureId);
     const targetIsPlayoffStructure = playoffStructureIds.includes(link.target.structureId);
     expect(targetIsPlayoffStructure).toEqual(true);
@@ -95,7 +113,7 @@ export function roundRobinWithPlayoffsTest(params) {
   const { drawId } = drawDefinition;
 
   // now complete all matchUps in the Round Robin (MAIN) structure
-  mainStructure.structures.forEach((structure) => {
+  mainStructure.structures.forEach((structure: RoundRobinGroupFixture) => {
     const structureMatchUps = structure.matchUps;
     structureMatchUps.forEach((matchUp) => {
       const { matchUpId } = matchUp;
@@ -123,13 +141,13 @@ export function roundRobinWithPlayoffsTest(params) {
     eventId,
   });
 
-  const finishingPositionGroups = {};
+  const finishingPositionGroups: Record<string, string[]> = {};
 
   const orderValues = generateRange(1, groupSize + 1);
-  mainStructure.structures.forEach((structure) => {
+  mainStructure.structures.forEach((structure: RoundRobinGroupFixture) => {
     const { structureId } = structure;
 
-    const structureMatchUps = eventMatchUps.filter((matchUp) => matchUp.structureId === structureId);
+    const structureMatchUps = eventMatchUps.filter((matchUp: HydratedMatchUp) => matchUp.structureId === structureId);
 
     const { participantResults } = tallyParticipantResults({
       matchUps: structureMatchUps,
@@ -146,6 +164,7 @@ export function roundRobinWithPlayoffsTest(params) {
     });
   });
 
+  // TODO(B10): A fifth expected finishing group passes when the draw produces only four.
   Object.keys(finishingPositionGroups).forEach((key, index) => {
     expect(finishingPositionGroups[key].length).toEqual(finishingGroupSizes[index]);
   });
@@ -158,14 +177,19 @@ export function roundRobinWithPlayoffsTest(params) {
 
   let { drawDefinition: updatedDrawDefinition } = tournamentEngine.findDrawDefinition({ drawId });
 
-  const updatedPlayoffStructures = updatedDrawDefinition.structures.reduce((structures, structure) => {
-    return structure.stage === PLAY_OFF ? structures.concat(structure) : structures;
-  }, []);
+  const updatedPlayoffStructures = updatedDrawDefinition.structures.reduce(
+    (structures: Structure[], structure: Structure) => {
+      return structure.stage === PLAY_OFF ? structures.concat(structure) : structures;
+    },
+    [],
+  );
 
-  updatedPlayoffStructures.forEach((structure, index) => {
-    const participantIds = structure.positionAssignments.map((assignment) => assignment.participantId).filter(Boolean);
+  updatedPlayoffStructures.forEach((structure, index: number) => {
+    const participantIds = structure.positionAssignments
+      .map((assignment: PositionAssignment) => assignment.participantId)
+      .filter(Boolean);
     expect(participantIds.length).toEqual(playoffGroups[index].participantIdsCount);
-    const byes = structure.positionAssignments.map((assignment) => assignment.bye).filter(Boolean);
+    const byes = structure.positionAssignments.map((assignment: PositionAssignment) => assignment.bye).filter(Boolean);
     expect(byes.length).toEqual(playoffGroups[index].byesCount);
   });
 

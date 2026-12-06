@@ -3,11 +3,11 @@ import { checkSetIsComplete, getLeadingSide } from '@Helpers/matchUpFormatCode/s
 import { timedSetWinningSide } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 
 // types
-import type { ParsedFormat } from '@Helpers/matchUpFormatCode/parse';
+import type { FormatStructure } from '@Types/scoring/types';
 import type { Set as SetType } from '@Types/tournamentTypes';
 
 type GetSetWinningSideArgs = {
-  matchUpScoringFormat: ParsedFormat | undefined;
+  matchUpScoringFormat: FormatStructure | undefined;
   isTiebreakSet?: boolean;
   isDecidingSet?: boolean;
   isTimedSet?: boolean;

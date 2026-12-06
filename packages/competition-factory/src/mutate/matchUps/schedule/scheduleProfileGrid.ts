@@ -169,7 +169,8 @@ export function scheduleProfileGrid(params: ScheduleProfileGridArgs) {
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORDS]: true },
     {
-      [VALIDATE]: (value) => !value || (Array.isArray(value) && value.every((element) => isValidDateString(element))),
+      [VALIDATE]: (value: unknown) =>
+        !value || (Array.isArray(value) && value.every((element) => isValidDateString(element))),
       [SCHEDULE_DATES]: false,
       [OF_TYPE]: ARRAY,
     },

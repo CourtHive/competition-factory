@@ -70,8 +70,14 @@ export function getSwapOptions({
   drawPositionGroups,
   avoidanceConflicts,
   isRoundRobin,
+}: {
+  positionedParticipants: (PositionAssignment & { values?: string[] })[];
+  potentialDrawPositions: number[];
+  drawPositionGroups: number[][];
+  avoidanceConflicts: (number | PositionAssignment | undefined)[][];
+  isRoundRobin: boolean;
 }) {
-  return avoidanceConflicts.flatMap((avoidanceConflict: (number | PositionAssignment)[]) => {
+  return avoidanceConflicts.flatMap((avoidanceConflict) => {
     // An elimination conflict is a pair of positioned participants; a round robin conflict is a
     // pair of drawPositions (getAvoidanceConflicts), so resolve those to their participants.
     const conflict = avoidanceConflict

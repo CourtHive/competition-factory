@@ -7,6 +7,7 @@ import { TOURNAMENT_RECORDS, VENUE_IDS } from '@Constants/attributeConstants';
 import { DISABLED } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
 type DisableVenuesArgs = {
   tournamentRecords: TournamentRecords;
@@ -32,7 +33,10 @@ export function disableVenues(params: DisableVenuesArgs) {
   return { ...SUCCESS };
 }
 
-function venuesDisable({ tournamentRecord, venueIds }) {
+function venuesDisable({
+  tournamentRecord,
+  venueIds,
+}: Pick<DisableVenuesArgs, 'venueIds'> & { tournamentRecord: Tournament }) {
   for (const venue of tournamentRecord.venues ?? []) {
     if (venueIds?.includes(venue.venueId)) {
       const result = setFirstClassOrExtension({

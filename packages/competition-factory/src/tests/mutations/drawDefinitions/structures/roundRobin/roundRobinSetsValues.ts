@@ -278,7 +278,7 @@ export const valueProfiles = [
   },
 ];
 
-function getSetValues({ groupOrder }) {
+function getSetValues({ groupOrder }: { groupOrder: number[] }) {
   const valueProfile = valueProfiles.find((valueProfile) => {
     return groupOrder.join('-') === valueProfile.groupOrder.join('-');
   });

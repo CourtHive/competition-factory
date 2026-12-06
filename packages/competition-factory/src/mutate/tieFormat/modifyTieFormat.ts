@@ -110,7 +110,9 @@ export function modifyTieFormat({
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
 
   const modifications: TieFormatModification[] = [];
-  let processedTieFormat;
+  // starts as the existing tieFormat: when no collection call changes anything (an equal copy of a collection's
+  // values is not a change), there is no later tieFormat to take from a result
+  let processedTieFormat: TieFormat = tieFormat;
 
   const tieFormatName = modifiedTieFormat.tieFormatName;
   for (const collectionDefinition of modifiedTieFormat.collectionDefinitions) {

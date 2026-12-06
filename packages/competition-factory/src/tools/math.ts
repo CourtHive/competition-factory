@@ -7,6 +7,7 @@ export function isPowerOf2(n?: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function isPowerOf2(n?) {
   if (Number.isNaN(Number(n))) return false;
+  // TODO(B10): Bitwise truncation classifies fractional values such as 4.25 as powers of two.
   return n > 0 && (n & (n - 1)) === 0;
 }
 
@@ -17,7 +18,7 @@ export function median(arr: number[]): number | undefined {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-export function deriveExponent(n) {
+export function deriveExponent(n: number) {
   if (n === 1) return false; // Special case - infinite loop avoided
   if (Number.isNaN(Number(n))) return false;
   if (!isPowerOf2(n)) return false;
@@ -30,8 +31,10 @@ export function deriveExponent(n) {
   return i;
 }
 
-export function coerceEven(n) {
-  return Number.isNaN(Number(n)) ? 0 : (n % 2 && n + 1) || n;
+export function coerceEven(n: number | undefined): number {
+  // TODO(B10): For -1 the computed even value is zero, so the fallback returns the original odd value.
+  // An absent count takes the NaN branch.
+  return Number.isNaN(Number(n)) ? 0 : (n! % 2 && n! + 1) || n!;
 }
 
 export function nearestPowerOf2(val: number): number {
@@ -61,7 +64,7 @@ export function nextPowerOf2(n?) {
   return n;
 }
 
-export function randomInt(min, max, random?: () => number) {
+export function randomInt(min: number, max, random?: () => number) {
   min = Math.ceil(min);
   max = Math.floor(max);
 
@@ -81,7 +84,7 @@ export function weightedRandom(max = 1, weight = 3, round = true, random?: () =>
 }
 
 // round to nearest step, e.g. 0.25
-function stepRound(value, step) {
+function stepRound(value: number, step: number) {
   step || (step = 1);
   const inv = 1 / step;
   return Math.round(value * inv) / inv;
@@ -91,7 +94,7 @@ export function skewedDistribution(
   min: number,
   max: number,
   skew: number,
-  step?,
+  step?: number,
   significantDecimals = 2,
   random?: () => number,
 ) {
@@ -116,23 +119,34 @@ export function skewedDistribution(
   return Number.parseFloat(num.toFixed(significantDecimals));
 }
 
-export function safePct(numerator, denominator, round = true) {
+export function safePct(numerator: number, denominator: number, round = true) {
+  // TODO(B10): A percentage that rounds to zero falls back to the unrounded ratio.
   return denominator && isNumeric(numerator) && isNumeric(denominator)
     ? (round && Math.round((numerator / denominator) * 100)) || numerator / denominator
     : 0;
 }
 
 export function fixedDecimals(value: number, to = 2) {
+  // TODO(B10): Rounding to three places first can change the second decimal and discard the fourth.
   return Number.parseFloat(Number(Math.round(value * 1000) / 1000).toFixed(to));
 }
 
 /** Maps `value` linearly from `sourceRange` onto `targetRange`, each `[a, b]` in either order; 0 without a source range. */
-export function convertRange({ value, sourceRange, targetRange }) {
+export function convertRange({
+  value,
+  sourceRange,
+  targetRange,
+}: {
+  value: number;
+  sourceRange?: number[];
+  targetRange;
+}) {
   if (!Array.isArray(sourceRange) || sourceRange.length !== 2) {
     return 0;
   }
   const minSourceRange = Math.min(...sourceRange);
   const maxSourceRange = Math.max(...sourceRange);
+  // TODO(B10): A missing target range throws, and a zero-width source range can produce NaN.
   const minTargetRange = Math.min(...targetRange);
   const maxTargetRange = Math.max(...targetRange);
   return (

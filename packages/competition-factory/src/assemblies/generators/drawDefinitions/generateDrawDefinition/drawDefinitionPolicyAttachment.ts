@@ -5,9 +5,17 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { EXISTING_POLICY_TYPE, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_AVOIDANCE, POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import POLICY_SEEDING_DEFAULT from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
-import { ResultType } from '@Types/factoryTypes';
+import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { DrawDefinition } from '@Types/tournamentTypes';
 
-export function policyAttachment({ appliedPolicies, policyDefinitions, drawDefinition, stack }) {
+type DrawPolicies = {
+  appliedPolicies?: PolicyDefinitions;
+  policyDefinitions?: unknown;
+  drawDefinition: DrawDefinition;
+  stack?: string;
+};
+
+export function policyAttachment({ appliedPolicies, policyDefinitions, drawDefinition, stack }: DrawPolicies) {
   // ---------------------------------------------------------------------------
   // Attach policies to the drawDefinition
   // if there is an avoidance policy on the event, it must be preserved in the drawDefinition
@@ -21,19 +29,28 @@ export function policyAttachment({ appliedPolicies, policyDefinitions, drawDefin
       stack,
     });
 
-  const policiesToAttach = {
+  const policiesToAttach: PolicyDefinitions & Record<string, unknown> = {
     [POLICY_TYPE_AVOIDANCE]: appliedPolicies?.[POLICY_TYPE_AVOIDANCE],
   };
 
   if (policyDefinitions) {
-    const result = existingPolicyDefinitions({ policyDefinitions, appliedPolicies, policiesToAttach, drawDefinition });
+    const result = existingPolicyDefinitions({
+      policyDefinitions,
+      appliedPolicies,
+      policiesToAttach,
+      drawDefinition,
+    });
     if (result?.error) return decorateResult({ result, stack });
   } else if (policiesToAttach.avoidance) {
     const result = attached(attachPolicies({ drawDefinition, policyDefinitions: policiesToAttach }));
     if (result?.error) return decorateResult({ result, stack });
   }
 
-  if (!appliedPolicies?.[POLICY_TYPE_SEEDING] && !policyDefinitions?.[POLICY_TYPE_SEEDING]) {
+  // Truthy non-objects returned above; a falsy primitive has no seeding property.
+  if (
+    !appliedPolicies?.[POLICY_TYPE_SEEDING] &&
+    !(policyDefinitions as { seeding?: unknown } | undefined)?.[POLICY_TYPE_SEEDING]
+  ) {
     const result = attached(attachPolicies({ policyDefinitions: POLICY_SEEDING_DEFAULT, drawDefinition }));
     if (result?.error) return decorateResult({ result, stack });
     if (appliedPolicies) Object.assign(appliedPolicies, POLICY_SEEDING_DEFAULT);
@@ -50,10 +67,22 @@ function attached(result: ResultType): ResultType | undefined {
   return result.error && result.error !== EXISTING_POLICY_TYPE ? result : undefined;
 }
 
-function existingPolicyDefinitions({ policyDefinitions, appliedPolicies, policiesToAttach, drawDefinition }) {
+function existingPolicyDefinitions({
+  policyDefinitions,
+  appliedPolicies,
+  policiesToAttach,
+  drawDefinition,
+}: {
+  policyDefinitions: object;
+  appliedPolicies?: Record<string, unknown>;
+  policiesToAttach: PolicyDefinitions & Record<string, unknown>;
+  drawDefinition: DrawDefinition;
+}) {
   for (const key of Object.keys(policyDefinitions)) {
-    if (JSON.stringify(appliedPolicies?.[key]) !== JSON.stringify(policyDefinitions[key])) {
-      policiesToAttach[key] = policyDefinitions[key];
+    if (
+      JSON.stringify(appliedPolicies?.[key]) !== JSON.stringify((policyDefinitions as Record<string, unknown>)[key])
+    ) {
+      policiesToAttach[key] = (policyDefinitions as Record<string, unknown>)[key];
     }
   }
 

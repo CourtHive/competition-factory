@@ -44,10 +44,11 @@ export function setEntryPosition({
 
   // if there are other entries with equivalent entryPosition, incremnt to differentiate
   // decimal values will be replaced with whole numbers by refreshEntryPositions()
-  const differentiateDuplicates = (obj) => {
-    obj.entries.forEach((entry) => {
+  const differentiateDuplicates = (obj: Pick<Event, 'entries'>) => {
+    obj.entries!.forEach((entry) => {
       if (entry.entryPosition === entryPosition && entry.participantId !== participantId) {
-        entry.entryPosition += 0.1;
+        // Two omitted positions also compare equal; their increment becomes NaN before the refresh.
+        entry.entryPosition! += 0.1;
       }
     });
   };
@@ -83,6 +84,7 @@ export function setEntryPositions({ tournamentRecord, entryPositions, drawDefini
   if (paramsCheck.error) return paramsCheck;
   if (!Array.isArray(entryPositions)) return { error: INVALID_VALUES };
 
+  // TODO(B10): A later invalid position returns an error after earlier changes were already applied.
   for (const positioning of entryPositions) {
     const { participantId, entryPosition } = positioning;
     const result = setEntryPosition({
