@@ -10,7 +10,8 @@ import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 // types
-import type { Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { Event, Tournament } from '@Types/tournamentTypes';
 
 /**
  * Predicate: is this in-context matchUp one we should abandon?
@@ -22,15 +23,27 @@ import type { Tournament } from '@Types/tournamentTypes';
  * scope for v1. When `requireNoScore` is true (the default) matchUps that
  * already carry a partial score are left untouched.
  */
-function isAbandonable({ matchUp, eventIdSet, drawIdSet, requireNoScore }) {
+function isAbandonable({
+  matchUp,
+  eventIdSet,
+  drawIdSet,
+  requireNoScore,
+}: {
+  matchUp: HydratedMatchUp;
+  eventIdSet?: ReadonlySet<string>;
+  drawIdSet?: ReadonlySet<string>;
+  requireNoScore: boolean;
+}) {
   if (!matchUp.readyToScore) return false;
   // readyToScore stays true for an ABANDONED matchUp (no winner, still has
   // participants), so exclude already-terminal statuses to stay idempotent and
   // to never re-touch CANCELLED/ABANDONED/etc.
-  if (completedMatchUpStatuses.includes(matchUp.matchUpStatus)) return false;
+  if ((completedMatchUpStatuses as readonly HydratedMatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus))
+    return false;
   if (matchUp.matchUpType === TEAM || matchUp.collectionId) return false;
   if (eventIdSet && !eventIdSet.has(matchUp.eventId)) return false;
   if (drawIdSet && !drawIdSet.has(matchUp.drawId)) return false;
+  // TODO(B10): A match with live points on its score can still be abandoned when requireNoScore is true.
   if (requireNoScore && checkScoreHasValue({ matchUp })) return false;
   return true;
 }
@@ -69,6 +82,7 @@ export function abandonTournamentMatchUps(params?: AbandonTournamentMatchUpsArgs
   const { tournamentRecord, eventIds, drawIds, requireNoScore = true } = params ?? {};
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
+  // TODO(B10): Empty event or draw selections abandon matches across the tournament.
   const eventIdSet = Array.isArray(eventIds) && eventIds.length ? new Set(eventIds) : undefined;
   const drawIdSet = Array.isArray(drawIds) && drawIds.length ? new Set(drawIds) : undefined;
 
@@ -77,7 +91,7 @@ export function abandonTournamentMatchUps(params?: AbandonTournamentMatchUpsArgs
 
   const candidates = matchUps.filter((matchUp) => isAbandonable({ matchUp, eventIdSet, drawIdSet, requireNoScore }));
 
-  const eventCache = {};
+  const eventCache: Record<string, Event | undefined> = {};
   const matchUpIds: string[] = [];
 
   for (const candidate of candidates) {
