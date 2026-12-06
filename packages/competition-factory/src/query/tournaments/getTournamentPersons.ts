@@ -2,7 +2,7 @@ import { filterParticipants } from '@Query/participants/filterParticipants';
 
 // constants
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import type { Tournament } from '@Types/tournamentTypes';
+import type { Participant, Person, Tournament } from '@Types/tournamentTypes';
 import type { ParticipantFilters } from '@Types/factoryTypes';
 
 type GetTournamentPersonsArgs = {
@@ -20,11 +20,12 @@ export function getTournamentPersons({ tournamentRecord, participantFilters }: G
       tournamentRecord,
     });
 
-  const tournamentPersons = {};
+  const tournamentPersons: Record<string, Person & { participantIds: string[] }> = {};
 
-  const extractPerson = (participant) => {
+  const extractPerson = (participant: Participant) => {
     if (participant.person) {
       const { personId } = participant.person;
+      // TODO(B10): Roster rows without personId merge into one person with the first row’s details.
       if (tournamentPersons[personId]) {
         // case where personId is used for multiple participants, e.g. COMPETITOR as well as OFFICIAL
         tournamentPersons[personId].participantIds.push(participant.participantId);
@@ -41,5 +42,5 @@ export function getTournamentPersons({ tournamentRecord, participantFilters }: G
     if (participant.person) extractPerson(participant);
   });
 
-  return { tournamentPersons: Object.values(tournamentPersons) };
+  return { tournamentPersons: Object.values<unknown>(tournamentPersons) };
 }

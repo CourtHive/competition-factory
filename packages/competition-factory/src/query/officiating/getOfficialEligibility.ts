@@ -8,6 +8,12 @@ import { SUCCESS } from '@Constants/resultConstants';
 // types
 import type { OfficialRecord, CertificationRequirement } from '@Types/officiatingTypes';
 
+type EvaluationCheck = {
+  officialRecord: OfficialRecord;
+  requirement: CertificationRequirement & { minimumEvaluationScore: number };
+  reasons: string[];
+};
+
 type GetOfficialEligibilityArgs = {
   officialRecord: OfficialRecord;
   certificationFamily: string;
@@ -119,7 +125,7 @@ function checkRequirementConstraints({
   }
 
   if (requirement.minimumEvaluationScore !== undefined) {
-    checkMinimumEvaluationScore({ officialRecord, requirement, reasons });
+    checkMinimumEvaluationScore({ officialRecord, requirement, reasons } as EvaluationCheck);
   }
 
   if (requirement.prerequisiteLevels?.length) {
@@ -137,7 +143,7 @@ function checkRequirementConstraints({
   }
 }
 
-function checkMinimumEvaluationScore({ officialRecord, requirement, reasons }) {
+function checkMinimumEvaluationScore({ officialRecord, requirement, reasons }: EvaluationCheck) {
   const approvedEvals = officialRecord.evaluations.filter((e) => e.status === 'APPROVED');
   if (approvedEvals.length === 0) {
     reasons.push('No approved evaluations');
