@@ -1,3 +1,4 @@
+import type { RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 
 // constants
@@ -33,7 +34,7 @@ type SignedRatingDeltaArgs = OrientationArgs & {
 const invalidPolicy = (info: string) => ({ error: INVALID_POLICY_DEFINITION, info });
 
 function scaleRangeMagnitude(scaleName?: string): number | undefined {
-  const range = scaleName ? ratingsParameters[scaleName]?.range : undefined;
+  const range = scaleName ? (ratingsParameters as RatingScaleProfiles)[scaleName]?.range : undefined;
   return Array.isArray(range) && range.length === 2 ? Math.abs(range[1] - range[0]) : undefined;
 }
 
@@ -122,6 +123,7 @@ export function resolveDeltaBoundaries(
       );
     }
 
+    // TODO(B10): Duplicate keys make different intervals indistinguishable in the resolved band.
     boundaries.push(max === undefined ? { key: deltaBands[index].key } : { key: deltaBands[index].key, max });
   }
 
@@ -171,7 +173,7 @@ export function resolveDeltaBand(
 export function resolveScaleOrientation({ ascending, scaleName }: OrientationArgs): OrientationResult {
   if (typeof ascending === 'boolean') return { ascending };
 
-  const scaleAscending = scaleName ? ratingsParameters[scaleName]?.ascending : undefined;
+  const scaleAscending = scaleName ? (ratingsParameters as RatingScaleProfiles)[scaleName]?.ascending : undefined;
   if (typeof scaleAscending === 'boolean') return { ascending: scaleAscending };
 
   return {
