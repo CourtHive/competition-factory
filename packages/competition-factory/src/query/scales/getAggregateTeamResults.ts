@@ -46,10 +46,10 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
     const individualTeams = participant?.individualParticipants?.map(
       (i: HydratedParticipant) => i.teams?.length === 1 && i.teams[0],
     );
-    // TODO(B10): A grouping with fewer than two individual entries can read participantId from a missing entry.
+    // a grouping with fewer than two individuals compares a missing entry, which matches nothing
     return (
       (participant?.teams?.length === 1 && participant?.teams?.[0]) ||
-      (individualTeams?.[0].participantId === individualTeams?.[1].participantId && individualTeams?.[0])
+      (individualTeams?.[0]?.participantId === individualTeams?.[1]?.participantId && individualTeams?.[0])
     );
   };
 
