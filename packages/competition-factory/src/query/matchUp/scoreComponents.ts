@@ -27,9 +27,12 @@ export function getScoreComponents({ score }: { score?: Score }) {
   for (const set of sets) {
     const tiebreakOnly = !set.side1Score && !set.side2Score && (set.side1TiebreakScore || set.side2TiebreakScore);
     if (!tiebreakOnly) continue;
-    // TODO(B10): A retirement during a level, unfinished match tiebreak counts a game for side two.
-    const tiebreakWinner = set.winningSide ?? ((set.side1TiebreakScore || 0) > (set.side2TiebreakScore || 0) ? 1 : 2);
-    games[tiebreakWinner - 1] += 1;
+    // with no recorded winner the leader is credited; a level tiebreak (left unfinished, as at a retirement) has none
+    const side1 = set.side1TiebreakScore || 0;
+    const side2 = set.side2TiebreakScore || 0;
+    let tiebreakWinner = set.winningSide;
+    if (!tiebreakWinner && side1 !== side2) tiebreakWinner = side1 > side2 ? 1 : 2;
+    if (tiebreakWinner) games[tiebreakWinner - 1] += 1;
   }
 
   return { sets, games, score };

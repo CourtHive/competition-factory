@@ -2,6 +2,7 @@ import { formatForSet, withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCod
 import { decidedResultRefusal, isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
 import { isTiebreakGamesScore } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 import { checkScoreCompleteness } from '@Scoring/analysis/scoreCompleteness';
+import { isInScoreDomain } from '@Scoring/analysis/scoreDomain';
 import { analyzeScore } from '@Scoring/analysis/analyzeScore';
 import { isMatchUpStatus } from '@Constants/isMatchUpStatus';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
@@ -11,6 +12,7 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import { TIEBREAK_POINTS_NOT_RECORDED } from '@Constants/scoreWarningConstants';
+import type { ScoreDomain } from '@Types/policyShapes';
 import type { Score, Set as SetType } from '@Types/tournamentTypes';
 import { ResultType, ResultWarning } from '@Types/factoryTypes';
 import {
@@ -21,6 +23,8 @@ import {
 } from '@Constants/errorConditionConstants';
 
 type validateScoreTypes = {
+  /** with a domain, a score is a number in it; without one, a whole number as before */
+  scoreDomain?: ScoreDomain;
   existingMatchUpStatus?: string;
   matchUpStatus?: string;
   matchUpFormat?: string;
@@ -64,7 +68,7 @@ function acceptedWithWarnings(sets: SetType[], matchUpFormat?: string): ResultTy
 }
 
 /** The shape of one set: numeric pairs on both sides or neither, point scores in pairs, a side for a winner. */
-function checkSetValues(set: SetType): ResultType | undefined {
+function checkSetValues(set: SetType, scoreDomain?: ScoreDomain): ResultType | undefined {
   const {
     side1Score,
     side2Score,
@@ -82,7 +86,11 @@ function checkSetValues(set: SetType): ResultType | undefined {
     [side1TiebreakScore, side2TiebreakScore],
   ]
     .filter((pair) => pair.some((value: any) => ![undefined, null].includes(value)))
-    .every((pair) => pair.every((numericValue) => isConvertableInteger(numericValue)));
+    .every((pair) =>
+      pair.every((numericValue) =>
+        scoreDomain ? isInScoreDomain(numericValue, scoreDomain) : isConvertableInteger(numericValue),
+      ),
+    );
 
   if (!numericValuePairs) {
     return { error: INVALID_VALUES, info: 'non-numeric values' };
@@ -110,6 +118,7 @@ function checkSetValues(set: SetType): ResultType | undefined {
 
 export function validateScore({
   existingMatchUpStatus,
+  scoreDomain,
   matchUpFormat,
   matchUpStatus,
   winningSide,
@@ -142,7 +151,7 @@ export function validateScore({
       return { error: INVALID_VALUES, info: 'setNumbers not unique' };
 
     for (const set of sets) {
-      const setError = checkSetValues(set);
+      const setError = checkSetValues(set, scoreDomain);
       if (setError) return setError;
     }
 
