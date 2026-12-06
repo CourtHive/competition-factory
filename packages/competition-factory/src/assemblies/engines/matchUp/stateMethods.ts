@@ -21,6 +21,7 @@ export function setState(value: MatchUpArg, deepCopyOption = true) {
     matchUpId = value.matchUpId;
     keyedMatchUps[matchUpId] = deepCopyOption ? makeDeepCopy(value) : value;
   } else {
+    // TODO(B10): On a fresh engine an array selects its last match, while the same matches in an ID map select the first.
     const items: MatchUpArg[] = Array.isArray(value) ? [...value].reverse() : (Object.values(value) as MatchUpArg[]);
     storeMatchUpItems(items, deepCopyOption);
   }
@@ -30,6 +31,7 @@ export function setState(value: MatchUpArg, deepCopyOption = true) {
 
 function storeMatchUpItems(items: MatchUpArg[], deepCopyOption: boolean) {
   for (const m of items) {
+    // TODO(B10): A null match in a list throws after an earlier iteration has already stored another match.
     if (m.matchUpId) {
       keyedMatchUps[m.matchUpId] = deepCopyOption ? makeDeepCopy(m) : m;
       if (!matchUpId) matchUpId = m.matchUpId;
@@ -50,6 +52,6 @@ export function reset() {
   keyedMatchUps = {};
 }
 
-export function getState(params?) {
+export function getState(params?: { convertExtensions?: boolean; removeExtensions?: boolean } | null) {
   return makeDeepCopy(keyedMatchUps[matchUpId], params?.convertExtensions, false, params?.removeExtensions);
 }

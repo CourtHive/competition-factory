@@ -69,7 +69,13 @@ export function removeOnlineResource(params: RemoveOnlineResourceArgs) {
 }
 
 // true when a resource was removed
-function removeResource({ element, onlineResource }): boolean {
+function removeResource({
+  element,
+  onlineResource,
+}: {
+  element: { onlineResources?: OnlineResource[] };
+  onlineResource: OnlineResource;
+}): boolean {
   const count = element.onlineResources?.length ?? 0;
   const onlineResources = (element.onlineResources ?? []).filter(
     (resource) =>
@@ -79,6 +85,7 @@ function removeResource({ element, onlineResource }): boolean {
         resource?.[IDENTIFIER] === onlineResource[IDENTIFIER]
       ),
   );
+  // TODO(B10): Removing from a record with no resources installs an empty array even though the count did not change.
   element.onlineResources = onlineResources;
   return onlineResources.length !== count;
 }

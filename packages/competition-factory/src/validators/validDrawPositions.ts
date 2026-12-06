@@ -4,7 +4,9 @@ import { getDevContext } from '@Global/state/globalState';
 // constants
 import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 
-export function validDrawPositions({ matchUps }) {
+type DrawPositionArgs = { matchUps?: { drawPositions?: unknown }[] | null };
+
+export function validDrawPositions({ matchUps }: DrawPositionArgs) {
   if (!matchUps) return { error: MISSING_MATCHUPS };
   const drawPositions = matchUps.map((matchUp) => matchUp.drawPositions).flat();
 
@@ -29,6 +31,7 @@ export function validDrawPositions({ matchUps }) {
   return allPositionsValid && !matchUpDrawPositionsNotArray;
 }
 
+// TODO(B10): An empty draw position stored as null fails here while validMatchUp accepts that same slot.
 function validDrawPosition(drawPosition) {
   return drawPosition !== null && (drawPosition === undefined || !isNaN(drawPosition));
 }

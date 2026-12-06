@@ -73,11 +73,19 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
 }
 
 // true when the element's resources changed: re-adding a resource it already holds changes nothing
-function mergeResource({ element, onlineResource }: { element: any; onlineResource: OnlineResource }): boolean {
+function mergeResource({
+  element,
+  onlineResource,
+}: {
+  element: { onlineResources?: OnlineResource[] };
+  onlineResource: OnlineResource;
+}): boolean {
   const before = JSON.stringify(element.onlineResources ?? []);
+  // TODO(B10): Adding an unnamed link removes earlier unnamed links with different identifiers.
   const onlineResources = (element.onlineResources ?? []).filter(
     (resource) => resource?.[NAME] !== onlineResource[NAME] && resource?.[IDENTIFIER] !== onlineResource[IDENTIFIER],
   );
+  // TODO(B10): The stored resource aliases the input, so later caller edits also change the tournament.
   onlineResources.push(onlineResource);
 
   element.onlineResources = onlineResources;

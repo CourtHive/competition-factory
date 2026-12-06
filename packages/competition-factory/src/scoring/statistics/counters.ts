@@ -79,7 +79,14 @@ export function buildCounters(points: PointWithMetadata[], options?: StatisticsO
   return plainCounters(counters);
 }
 
-function pushToCategory(container, side: number, category: string, item) {
+type CounterItem = PointWithMetadata | { point: PointWithMetadata; index: number };
+
+function pushToCategory(
+  container: Record<number, Record<string, CounterItem[]>>,
+  side: number,
+  category: string,
+  item: CounterItem,
+) {
   // Select a side explicitly. Both buckets are null-prototype category maps.
   if (side !== 0 && side !== 1) return;
   const categories = side === 0 ? container[0] : container[1];
@@ -107,6 +114,7 @@ function trackServeStats(counters: StatCounters, point: PointWithMetadata) {
 
 function trackHandBreakdown(counters: StatCounters, point: PointWithMetadata, winner: number, index: number) {
   if (point.hand) {
+    // TODO(B10): Hand categories store an indexed wrapper, while StatCounters declares raw points.
     pushToCategory(counters.teams, winner, point.hand, { point, index });
   }
 }

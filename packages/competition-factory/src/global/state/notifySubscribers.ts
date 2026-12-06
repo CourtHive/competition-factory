@@ -44,6 +44,7 @@ export function notifySubscribers(params?: NotifySubscribersArgs) {
     if (payloads?.length) callListener({ topic, payloads });
   }
 
+  // TODO(B10): A mutation at epoch millisecond zero does not reach the mutation subscriber.
   if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     callListener({
@@ -74,7 +75,7 @@ export async function notifySubscribersAsync(params?: NotifySubscribersArgs) {
   }
 }
 
-const topicValues = {
+const topicValues: Partial<Record<string, number>> = {
   [UNPUBLISH_EVENT_SEEDING]: 5,
   [UNPUBLISH_EVENT]: 5,
   [UNPUBLISH_ORDER_OF_PLAY]: 5,
@@ -99,6 +100,6 @@ const topicValues = {
   [ADD_DRAW_DEFINITION]: 2,
 };
 
-export function topicSort(a, b) {
+export function topicSort(a: string, b: string) {
   return (topicValues[b] || 0) - (topicValues[a] || 0);
 }

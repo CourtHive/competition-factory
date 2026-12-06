@@ -35,7 +35,7 @@ export function unPublishOrderOfPlay(params: UnPublishOrderOfPlayArgs) {
   return { ...SUCCESS };
 }
 
-function unPublishOOP({ removePriorValues = true, tournamentRecord, status = PUBLIC }) {
+function unPublishOOP({ removePriorValues = true, tournamentRecord, status = PUBLIC }: UnPublishOrderOfPlayArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const itemType = `${PUBLISH}.${STATUS}`;

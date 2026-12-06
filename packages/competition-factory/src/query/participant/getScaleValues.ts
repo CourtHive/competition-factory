@@ -76,7 +76,8 @@ export function getScaleValues(params: { participant: Partial<Participant> }): R
   const scales: ScaleTypes = { ratings: {}, rankings: {}, seedings: {} };
 
   if (scaleItems?.length) {
-    const latestScaleItem = (scaleType) =>
+    // TODO(B10): An undated legacy item after a dated item wins here but loses in participantScaleItem.
+    const latestScaleItem = (scaleType: string | undefined) =>
       scaleItems
         .filter((timeItem) => timeItem?.itemType === scaleType)
         .sort((a, b) => new Date(a.createdAt || undefined!).getTime() - new Date(b.createdAt || undefined!).getTime())
@@ -89,6 +90,7 @@ export function getScaleValues(params: { participant: Partial<Participant> }): R
       if (scaleItem) {
         const [, type, format, scaleName, modifier] = scaleItem.itemType!.split('.'); // filtered by its SCALE prefix
 
+        // TODO(B10): club.east.A and club.east.B both come back as club.east.
         const namedScale = modifier ? `${scaleName}.${modifier}` : scaleName;
 
         const scaleType = (type === SEEDING && 'seedings') || (type === RANKING && 'rankings') || 'ratings';

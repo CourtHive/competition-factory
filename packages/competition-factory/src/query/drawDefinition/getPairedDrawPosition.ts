@@ -24,8 +24,12 @@ export function getPairedDrawPosition({ drawPosition, roundNumber, matchUps }: G
 
   const roundIndex = roundNumber || initialRoundNumber;
   const targetRoundProfile: any = roundIndex && roundProfile?.[roundIndex];
-  const pairedDrawPositions = targetRoundProfile?.pairedDrawPositions?.find((pair) => pair.includes(drawPosition));
-  const pairedDrawPosition = pairedDrawPositions?.find((currentPosition) => currentPosition !== drawPosition);
+  const pairedDrawPositions = targetRoundProfile?.pairedDrawPositions?.find((pair: (number | undefined)[]) =>
+    pair.includes(drawPosition),
+  );
+  const pairedDrawPosition = pairedDrawPositions?.find(
+    (currentPosition: number | undefined) => currentPosition !== drawPosition,
+  );
 
   return { pairedDrawPosition };
 }

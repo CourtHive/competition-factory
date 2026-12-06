@@ -35,7 +35,7 @@ export function generateAdaptiveStructures(params: GenerateAdaptiveStructuresArg
 } {
   const {
     finishingPositionOffset = 0,
-    playoffAttributes = ADAPTIVE_ATTRIBUTES,
+    playoffAttributes = ADAPTIVE_ATTRIBUTES as NamingEntry,
     stageSequence = 1,
     exitProfile = '0',
     roundOffsetLimit = 3,

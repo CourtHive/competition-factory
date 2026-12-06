@@ -16,7 +16,7 @@ import {
 } from '@Global/state/globalState';
 
 // types
-import { FactoryEngine } from '@Types/factoryTypes';
+import type { FactoryEngine, ContextProfile, TournamentRecords } from '@Types/factoryTypes';
 import { Tournament } from '@Types/tournamentTypes';
 
 let directiveReentry = false;
@@ -74,6 +74,20 @@ export function executeFunction(
 // A preview supplies its private records directly, below live dispatch logging and observers.
 export { resolve as resolveEngineMethod };
 
+type EngineMethodParams = Record<string, unknown> & {
+  contextProfile?: ContextProfile;
+  tournamentRecord?: Tournament;
+  tournamentRecords: TournamentRecords;
+};
+
+type InvokeMethodArgs<R> = {
+  method: (params: EngineMethodParams) => R;
+  params?: Record<string, unknown>;
+  methodName: string;
+  tournamentRecords: TournamentRecords;
+  tournamentRecord?: Tournament;
+};
+
 function resolve({ method, params, methodName, tournamentRecords, tournamentId }) {
   // a public call takes ids, not the state or checks the factory's own callers hand a method (internalParams.ts)
   const internal = internalParamsRefusal(methodName, params);
@@ -92,7 +106,7 @@ function resolve({ method, params, methodName, tournamentRecords, tournamentId }
   return invoke({ params: augmentedParams, tournamentRecords, tournamentRecord, methodName, method });
 }
 
-function invoke({ tournamentRecords, tournamentRecord, params, methodName, method }) {
+function invoke<R>({ tournamentRecords, tournamentRecord, params, methodName, method }: InvokeMethodArgs<R>) {
   // every method is entered here, so this is the one boundary at which an engine caller's exclusion is applied
   const run = () => withContextExclusion({ tournamentRecords, tournamentRecord, ...params }, method);
   if (getDevContext()) {

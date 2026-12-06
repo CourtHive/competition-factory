@@ -29,11 +29,12 @@ import { MISSING_TOURNAMENT_RECORD, SCORES_PRESENT } from '@Constants/errorCondi
 import { DrawDefinition, Event, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { DRAW_DELETIONS, FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
+import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import { AUDIT, UNPUBLISH_TOURNAMENT } from '@Constants/topicConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DELETE_DRAW_DEFINITIONS } from '@Constants/auditConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { PolicyDefinitions } from '@Types/factoryTypes';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type DrawDeletionAudit = {
@@ -237,8 +238,9 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
   checkAndUpdateSchedulingProfile({ tournamentRecord });
 
   if (publishedDrawsDeleted) {
-    const drawDetails = {};
+    const drawDetails: Record<string, DrawPublishingDetails | { published: true }> = {};
     for (const drawId of updatedDrawIds) {
+      // TODO(B10): The fallback puts published directly on the draw, while DrawPublishingDetails declares it in publishingDetail.
       drawDetails[drawId] = publishStatus.drawDetails?.[drawId] ?? {
         published: true,
       };

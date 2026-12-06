@@ -16,6 +16,8 @@ import type {
   PresenceRules,
 } from '@Types/presencePolicyTypes';
 
+type RulesByRole = Partial<Record<string, PresenceRoleRules>>;
+
 /**
  * The presence rules in force, resolved through the ordinary policy hierarchy
  * (structure → draw → event → tournament), exactly as `getLadderPolicy` resolves its own.
@@ -68,7 +70,7 @@ export function getPresenceExpectation(params: {
 }): { expectation?: PresenceExpectation; declared: boolean; role: string } {
   const { fact, participant, ...resolution } = params;
   const role = presenceRoleOf(participant);
-  const rules = getPresenceRules(resolution);
+  const rules: RulesByRole | undefined = getPresenceRules(resolution);
 
   if (!rules) return { declared: false, role };
 
@@ -126,7 +128,7 @@ export function validatePresenceAttribution(params: {
 }): AttributionValidation {
   const { attributedTo, category, fact, participant, ...resolution } = params;
 
-  const rules = getPresenceRules(resolution);
+  const rules: RulesByRole | undefined = getPresenceRules(resolution);
   const rule = rules?.[presenceRoleOf(participant)]?.[fact]?.attribution;
   const onInvalid: OnInvalidAttribution = rule?.onInvalid ?? 'record';
 

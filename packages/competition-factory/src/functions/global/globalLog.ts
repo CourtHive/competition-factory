@@ -8,7 +8,7 @@ const globalLog: any[] = [];
 installDevLog(pushGlobalLog);
 finishingRoundRuntime.logger = () => (getDevContext({ finishingRound: true }) ? pushGlobalLog : undefined);
 
-export function pushGlobalLog(value: any, devContextOverride?) {
+export function pushGlobalLog(value: any, devContextOverride?: boolean) {
   if (isString(value)) value = { method: value };
   if (devContextOverride || getDevContext()) globalLog.push(value);
 }
@@ -17,7 +17,8 @@ export function popGlobalLog() {
   return globalLog.pop();
 }
 
-export function getGlobalLog(purge) {
+export function getGlobalLog(purge?: boolean) {
+  // TODO(B10): Changing an object in the returned array also changes the entry retained in the log.
   const globalLogCopy = globalLog.slice();
   if (purge) {
     globalLog.length = 0;
@@ -25,17 +26,21 @@ export function getGlobalLog(purge) {
   return globalLogCopy;
 }
 
-export function printGlobalLog(purge?) {
+export function printGlobalLog(purge?: boolean) {
   const globalLogCopy = getGlobalLog(purge);
   const modifiedText = globalLogCopy.map((line) => {
     const { color, keyColors, method, newline } = line;
-    const methodColor = Object.keys(logColors).includes(color) ? logColors[color] : logColors.cyan;
+    const methodColor = Object.keys(logColors).includes(color)
+      ? logColors[color as keyof typeof logColors]
+      : logColors.cyan;
     const bodyKeys = Object.keys(line).filter((key) => !['color', 'keyColors', 'method', 'newline'].includes(key));
     const body = bodyKeys
       .map((key) => {
         const keyColor =
-          keyColors && Object.keys(keyColors).includes(key) && logColors[keyColors[key]]
-            ? logColors[keyColors[key]]
+          keyColors &&
+          Object.keys(keyColors).includes(key) &&
+          (logColors as Partial<Record<string, string>>)[keyColors[key]]
+            ? (logColors as Partial<Record<string, string>>)[keyColors[key]]
             : logColors.brightwhite;
         return `${logColors.white}${key}: ${keyColor}${line[key]}`;
       })
