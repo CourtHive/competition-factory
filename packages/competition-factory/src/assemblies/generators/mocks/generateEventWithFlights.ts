@@ -21,11 +21,11 @@ import { UUID } from '@Tools/UUID';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
-import type { GenderUnion } from '@Types/tournamentTypes';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { OTHER } from '@Constants/genderConstants';
 
-// only a recognised gender is copied onto the default collections; OTHER is a sex, not a gender
-const recognisedGender = (gender?: GenderUnion) => (gender && coercedGender(gender) !== OTHER ? gender : undefined);
+// a gender outside the gender vocabulary (MALE, FEMALE, MIXED, ANY) is refused; OTHER is a sex, not a gender
+const isUnrecognisedGender = (gender?: string) => !!gender && coercedGender(gender) === OTHER;
 
 export function generateEventWithFlights(params) {
   const {
@@ -69,6 +69,7 @@ export function generateEventWithFlights(params) {
   for (const profile of [eventProfile, ...drawProfiles]) {
     const tieFormatRefusal = nonTeamTieFormatRefusal(profile, eventType);
     if (tieFormatRefusal) return tieFormatRefusal;
+    if (isUnrecognisedGender(profile.gender)) return { error: INVALID_VALUES, context: { gender: profile.gender } };
   }
 
   const eventId = eventProfile.eventId || UUID(undefined, random);
@@ -76,7 +77,7 @@ export function generateEventWithFlights(params) {
     (eventProfile.tieFormat && withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock })) ||
     (eventType === TEAM
       ? tieFormatDefaults({
-          event: { eventId, category, gender: recognisedGender(gender) },
+          event: { eventId, category, gender },
           hydrateCollections,
           isMock,
         })
