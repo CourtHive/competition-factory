@@ -27,6 +27,7 @@
 - Pass declared ID, flag and profile types to engine methods, including a stage-keyed `seedingScaleNames` for `publishEventSeeding`. [#6713](https://github.com/CourtHive/competition-factory/pull/6713)
 - Match validating inputs to their request types, including numeric `orderMap` values and `HydratedMatchUp[]` for `getMatchUpsToSchedule`. [#6714](https://github.com/CourtHive/competition-factory/pull/6714)
 - Read a category age refusal from `result.error.code`, including when `modifyEvent` rejects the category. [#6730](https://github.com/CourtHive/competition-factory/pull/6730)
+- Read `MappedParticipant.potentialMatchUps` as a map keyed by `matchUpId`, which it always was at runtime; 7.x declared an array. `getParticipants` still returns each participant's `potentialMatchUps` as an array. [#6942](https://github.com/CourtHive/competition-factory/pull/6942)
 
 #### Records and policies
 
