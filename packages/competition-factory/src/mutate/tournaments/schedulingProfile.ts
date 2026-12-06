@@ -137,15 +137,17 @@ export function planSchedulingProfile({
   return { result, commit };
 }
 
-export function checkAndUpdateSchedulingProfile(params) {
+export function checkAndUpdateSchedulingProfile(params: Partial<SetSchedulingProfileArgs>) {
   const { tournamentRecord } = params;
 
+  /* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- preserve the record, single-tournament and empty-map fallbacks for falsy inputs */
   const tournamentRecords =
     params.tournamentRecords ||
     (tournamentRecord && {
       [tournamentRecord.tournamentId]: tournamentRecord,
     }) ||
     {};
+  /* eslint-enable @typescript-eslint/prefer-nullish-coalescing */
 
   if (!params.schedulingProfile) {
     const { schedulingProfile, modifications, issues, error } = getSchedulingProfile({

@@ -62,7 +62,10 @@ function validateScaledTeamArgs({
   scaledParticipants,
   scaleAttributes,
   individualParticipantIds,
-}) {
+}: Pick<
+  ScaledTeamAssignmentArgs,
+  'teamParticipantIds' | 'teamsCount' | 'eventId' | 'initialTeamIndex' | 'scaleAttributes' | 'individualParticipantIds'
+> & { scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']> }) {
   if (
     (!Array.isArray(teamParticipantIds) && !isConvertableInteger(teamsCount) && !eventId) ||
     !isConvertableInteger(initialTeamIndex) ||
@@ -80,7 +83,11 @@ function validateScaledTeamArgs({
   return undefined;
 }
 
-function resolveTeamParticipantIds({ eventId, event, teamParticipantIds }) {
+function resolveTeamParticipantIds({
+  eventId,
+  event,
+  teamParticipantIds,
+}: Pick<ScaledTeamAssignmentArgs, 'teamParticipantIds' | 'eventId' | 'event'>) {
   if (eventId && !teamParticipantIds) {
     if (event?.eventType !== TEAM_EVENT) return { error: INVALID_EVENT_TYPE };
     return {
@@ -100,6 +107,7 @@ function collectRelevantTeams({
   orderedTeamParticipantIds: string[];
 }) {
   const relevantTeams: Participant[] = [];
+  // TODO(B10): Record order overrides the requested team order and the initial team index.
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!orderedTeamParticipantIds.includes(participantId)) continue;
@@ -109,7 +117,14 @@ function collectRelevantTeams({
   return { relevantTeams };
 }
 
-function ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentRecord }) {
+function ensureTeamsCount({
+  teamsCount,
+  relevantTeams,
+  teamNameBase,
+  tournamentRecord,
+}: Pick<ScaledTeamAssignmentArgs, 'teamNameBase' | 'teamsCount' | 'tournamentRecord'> & {
+  relevantTeams: Participant[];
+}) {
   if (teamsCount && relevantTeams.length < teamsCount) {
     const addCount = teamsCount - (relevantTeams?.length || 0);
     const nameBase = teamNameBase ?? 'Team';
@@ -152,6 +167,7 @@ function buildScaledParticipants({
       participant,
     })?.scaleItem;
 
+    // TODO(B10): Reapplying the accessor to an already extracted rating drops its numeric value.
     const scaleValue = scaleAttributes?.accessor
       ? scaleItem?.scaleValue?.[scaleAttributes?.accessor]
       : scaleItem?.scaleValue;
@@ -163,13 +179,20 @@ function buildScaledParticipants({
   return undefined;
 }
 
-function distributeParticipantsToTeams({ scaledParticipants, relevantTeams }) {
+function distributeParticipantsToTeams({
+  scaledParticipants,
+  relevantTeams,
+}: {
+  scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']>;
+  relevantTeams: Participant[];
+}) {
   let index = 0;
   while (index < scaledParticipants.length) {
     for (const relevantTeam of relevantTeams) {
       if (index + 1 > scaledParticipants.length) break;
       const scaledParticipant = scaledParticipants[index];
-      relevantTeam.individualParticipantIds.push(scaledParticipant.participantId);
+      // TODO(B10): Preserving memberships throws if an existing team has no individual ID list.
+      relevantTeam.individualParticipantIds!.push(scaledParticipant.participantId);
       index++;
     }
     relevantTeams.reverse();
@@ -277,6 +300,7 @@ export function scaledTeamAssignment({
 
   if (!relevantTeams.length) return { error: TEAM_NOT_FOUND };
 
+  // TODO(B10): An invalid blank entrant ID can leave all previous team assignments cleared.
   if (clearExistingAssignments) {
     for (const relevantTeam of relevantTeams) {
       relevantTeam.individualParticipantIds = [];
@@ -311,6 +335,7 @@ export function scaledTeamAssignment({
     if (buildError) return buildError;
   }
 
+  // TODO(B10): In ascending order zero ranks after positive scale values.
   scaledParticipants.sort((a, b) =>
     scaleAttributes?.sortOrder
       ? (b?.scaleValue || 0) - (a?.scaleValue || 0)
@@ -318,6 +343,7 @@ export function scaledTeamAssignment({
   );
 
   for (const scaledParticipant of scaledParticipants) {
+    // TODO(B10): An explicit nonempty ID outside the tournament can be stored on a team.
     if (!scaledParticipant.participantId) return { error: INVALID_VALUES, scaledParticipant };
   }
 

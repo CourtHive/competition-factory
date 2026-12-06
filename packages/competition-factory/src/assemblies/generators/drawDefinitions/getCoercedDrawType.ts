@@ -6,7 +6,6 @@ import { nextPowerOf2 } from '@Tools/math';
 // constants and types
 import { MULTI_STRUCTURE_DRAWS, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_DRAW_SIZE } from '@Constants/errorConditionConstants';
-import { DrawTypeUnion } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
 /**
@@ -16,10 +15,16 @@ import { ResultType } from '@Types/factoryTypes';
  *
  * A coerced drawSize is rounded up to a power of 2; the positions added are filled by BYEs.
  */
-export function getCoercedDrawType(params): ResultType & { drawType: DrawTypeUnion; drawSize?: number } {
+export function getCoercedDrawType<T extends string>(params: {
+  drawTypeCoercion?: boolean | number;
+  enforceMinimumDrawSize?: boolean;
+  drawSize?: unknown;
+  drawType?: T;
+}): ResultType & { drawType: T | typeof SINGLE_ELIMINATION; drawSize?: number } {
   const { drawTypeCoercion, enforceMinimumDrawSize } = params;
   const drawSize = ensureInt(params.drawSize);
-  const requestedDrawType: DrawTypeUnion = params.drawType || SINGLE_ELIMINATION;
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty requested type falls back to single elimination
+  const requestedDrawType = params.drawType || SINGLE_ELIMINATION;
 
   const coercible = !!drawTypeCoercion && !!drawSize && !isAdHocType(params.drawType);
   const sizeLimit = typeof drawTypeCoercion === 'number' ? drawTypeCoercion : undefined;

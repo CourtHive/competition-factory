@@ -1,11 +1,26 @@
 import { getConvertedRating } from '@Query/participant/getConvertedRating';
+import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { fixedDecimals } from '@Tools/math';
 
 // constants and types
+import type { HydratedParticipant } from '@Types/hydrated';
 import type { Score, Side } from '@Types/tournamentTypes';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { ELO } from '@Constants/ratingConstants';
+
+/**
+ * A side's SINGLES rating on the ELO scale. `getConvertedRating` returns a rating already held on ELO as it is, with
+ * no `convertedRating`, so that value is read from the rating itself.
+ */
+function eloRating(ratings: HydratedParticipant['ratings']): number | undefined {
+  const result = getConvertedRating({ ratings, targetRatingType: ELO });
+  const rating =
+    'convertedRating' in result
+      ? result.convertedRating
+      : result.scaleName === ELO && resolveScaleValueNumber(result.scaleValue, { scaleName: ELO });
+  return typeof rating === 'number' && Number.isFinite(rating) ? rating : undefined;
+}
 
 export function calculatePressureRatings({ participantResults, sides, score }) {
   // calculate gamesWon times opponent rating
@@ -13,20 +28,23 @@ export function calculatePressureRatings({ participantResults, sides, score }) {
   const side2 = sides?.find(({ sideNumber }: Side) => sideNumber === 2);
   const side1ratings = side1?.participant?.ratings;
   const side2ratings = side2?.participant?.ratings;
-  // TODO(B10): A direct ELO rating has no convertedRating, so ratingVariation can receive NaN.
-  if (side1ratings?.[SINGLES] && side2ratings?.[SINGLES]) {
-    const targetRatingType = ELO;
-    const { convertedRating: side1ConvertedRating } = getConvertedRating({ ratings: side1ratings, targetRatingType });
-    const { convertedRating: side2ConvertedRating } = getConvertedRating({ ratings: side2ratings, targetRatingType });
+  // a side's results are recorded on its participant's ledger entry: a side without one has nowhere to record them
+  const side1Results = participantResults[side1?.participantId];
+  const side2Results = participantResults[side2?.participantId];
+  if (side1ratings?.[SINGLES] && side2ratings?.[SINGLES] && side1Results && side2Results) {
+    const side1ConvertedRating = eloRating(side1ratings);
+    const side2ConvertedRating = eloRating(side2ratings);
+    // a rating that cannot be read on the ELO scale gives no pressure and no variation, rather than NaN
+    if (side1ConvertedRating === undefined || side2ConvertedRating === undefined) return;
+
     const { side1pressure, side2pressure } = getSideValues({ side1ConvertedRating, side2ConvertedRating, score });
-    // TODO(B10): Ratings can exist without a side participantId, leaving no ledger entry for these writes.
-    side1pressure && participantResults[side1?.participantId].pressureScores.push(side1pressure);
-    side2pressure && participantResults[side2?.participantId].pressureScores.push(side2pressure);
+    side1pressure && side1Results.pressureScores.push(side1pressure);
+    side2pressure && side2Results.pressureScores.push(side2pressure);
     const highRange = Math.max(...ratingsParameters[ELO].range);
     const side1Variation = fixedDecimals((side2ConvertedRating - side1ConvertedRating) / highRange);
     const side2Variation = fixedDecimals((side1ConvertedRating - side2ConvertedRating) / highRange);
-    participantResults[side1?.participantId].ratingVariation.push(side1Variation);
-    participantResults[side2?.participantId].ratingVariation.push(side2Variation);
+    side1Results.ratingVariation.push(side1Variation);
+    side2Results.ratingVariation.push(side2Variation);
   }
 }
 

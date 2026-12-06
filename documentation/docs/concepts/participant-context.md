@@ -113,7 +113,8 @@ expect(participants.every((p) => p.matchUps.every(({ matchUpId }) => matchUpsByI
 
 - `matchUpId`, `eventId`, `drawId`, `structureId`, `stage` and `matchUpType`
 - `sideNumber`, and `participantWon`: whether the participant won it
-- `collectionId` for a TEAM line; with `withOpponents`, `opponentParticipantInfo`
+- `collectionId` for a TEAM line; with `withOpponents`, `opponentParticipantInfo`: the opponent and, for a PAIR, its
+  individuals. It is empty while the opponent is undecided
 
 An entry carries no score, status, round or schedule: read those from the matchUp, by its `matchUpId`, or the
 schedule from the participant's `scheduleItems` (`withScheduleItems: true`).

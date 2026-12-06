@@ -45,7 +45,7 @@ export function getMatchUpDailyLimits({ tournamentRecords, tournamentId }: GetMa
   return { matchUpDailyLimits: dailyLimits, dailyLimitOverrides: { tournaments, participants } };
 }
 
-export function getDailyLimit(params): ResultType & {
+export function getDailyLimit(params: { tournamentRecord?: Tournament }): ResultType & {
   participantDailyLimits?: { [participantId: string]: DailyLimits };
   matchUpDailyLimits?: DailyLimits;
 } {

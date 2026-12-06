@@ -9,7 +9,7 @@ import {
   STATUS_RETIREMENT,
   STATUS_WALKOVER,
   STATUS_ABANDONED,
-  STATUS_INTERRUPTED,
+  STATUS_IN_PROGRESS,
   STATUS_SUSPENDED,
   RETIRE,
   DEFAULT,
@@ -92,8 +92,7 @@ export function processOutcome({
       lowSide,
       outcome: OUTCOME_INTERRUPTED,
     });
-    // TODO(B10): The interrupt key emits INTERRUPTED, which is absent from the published matchUp status union.
-    matchUpStatus = STATUS_INTERRUPTED;
+    matchUpStatus = STATUS_IN_PROGRESS;
     winningSide = undefined;
   }
 

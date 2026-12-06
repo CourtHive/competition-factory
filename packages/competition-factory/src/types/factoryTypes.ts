@@ -590,12 +590,10 @@ type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
 
 export type MappedParticipant = {
   structureParticipation: { [key: string]: StructureParticipation } | StructureParticipation[];
+  /** keyed by matchUpId for the aggregation step, and returned as an array */
   potentialMatchUps: {
-    tournamentId: string;
-    matchUpId: string;
-    eventId: string;
-    drawId: string;
-  }[];
+    [matchUpId: string]: { tournamentId?: string; matchUpId: string; eventId?: string; drawId?: string };
+  };
   scheduleConflicts: { [key: string]: ScheduleConflict };
   scheduleItems: NonNullable<HydratedParticipant['scheduleItems']>;
   /** the participant, with its groupings always present */

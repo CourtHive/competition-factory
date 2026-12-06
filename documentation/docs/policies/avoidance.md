@@ -451,6 +451,8 @@ if (conflicts?.unseededConflicts) {
 }
 ```
 
+A conflict is counted only between participants who meet: the two sides of a first-round matchUp in an elimination structure, or members of the same round robin group. A fed position (no first-round opponent) and a qualifier placeholder take part in no conflict.
+
 An absent `conflicts.unseededConflicts` means the arrangement satisfied the policy. A same-group opening match previously shipped as `{ success: true, conflicts: {} }` with no way for a caller to notice, which left an intermittent test failure as the only available symptom.
 
 ## Related Documentation

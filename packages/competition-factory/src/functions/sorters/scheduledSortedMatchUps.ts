@@ -1,6 +1,7 @@
 import { extractDate, extractTime } from '@Tools/dateTime';
 
 // types
+import type { ScheduleProfileDate } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
 /** What the sort reads: the schedule, and the coordinates of the round for the scheduling-profile order. */
@@ -20,15 +21,19 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
   schedulingProfile,
   matchUps = [],
 }: ScheduledSortedMatchUpsArgs<T>): T[] {
-  const profileHash = {};
+  const profileHash: Record<string, number> = {};
 
   // hash is used to store a sort order value for scheduled rounds
-  const getHash = ({ eventId, drawId, structureId, roundNumber }) => {
+  const getHash = ({ eventId, drawId, structureId, roundNumber }: Omit<ScheduleSortable, 'schedule'>) => {
+    // TODO(B10): Structure S1 round 2 and structure S round 12 get the same sort key.
     return `${eventId}|${drawId}|${structureId}${roundNumber}`;
   };
 
   if (schedulingProfile?.length) {
-    const roundsGroupings = schedulingProfile.flatMap(({ venues }) => venues.map(({ rounds }) => rounds));
+    // TODO(B10): A stored profile date without venues makes competitionScheduleMatchUps throw here.
+    const roundsGroupings = schedulingProfile.flatMap(({ venues }: ScheduleProfileDate) =>
+      venues!.map(({ rounds }) => rounds!),
+    );
 
     roundsGroupings.forEach((grouping) => {
       const sortedRounds = grouping.toSorted((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
@@ -40,7 +45,7 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
   }
 
   const sortedMatchUps: T[] = [];
-  const dateGroups = { noScheduledDate: [] };
+  const dateGroups: Record<string, T[]> = { noScheduledDate: [] };
 
   // 1. Segregate matchUps by date (date can come from schedule.scheduledDate or schedule.scheduledTime)
   for (const matchUp of matchUps) {
@@ -61,7 +66,7 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
   for (const scheduledDate of sortedDateKeys) {
     const dateGroup = dateGroups[scheduledDate];
 
-    const timeGroups = { noScheduledTime: [] };
+    const timeGroups: Record<string, T[]> = { noScheduledTime: [] };
 
     for (const matchUp of dateGroup) {
       const schedule = matchUp.schedule ?? {};

@@ -6,13 +6,17 @@ import { competitionNowMs } from '@Tools/clock';
 import { START_TIME, STOP_TIME, RESUME_TIME, END_TIME, END_DATE, SCHEDULED_DATE } from '@Constants/timeItemConstants';
 import { MISSING_MATCHUP, MISSING_TIME_ITEMS } from '@Constants/errorConditionConstants';
 
+import type { MatchUp, TimeItem } from '@Types/tournamentTypes';
+
+type Elapsed = { milliseconds: number; lastType?: string; lastValue?: TimeItem['itemValue'] };
+
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
-function daysBetween(fromDate, toDate) {
+function daysBetween(fromDate: string, toDate: string) {
   return Math.round((new Date(toDate).getTime() - new Date(fromDate).getTime()) / MS_PER_DAY);
 }
 
-export function matchUpDuration({ matchUp }) {
+export function matchUpDuration({ matchUp }: { matchUp?: Pick<MatchUp, 'schedule' | 'timeItems'> }) {
   if (!matchUp) return { error: MISSING_MATCHUP };
   if (!matchUp.timeItems) return { error: MISSING_TIME_ITEMS };
 
@@ -31,30 +35,32 @@ export function matchUpDuration({ matchUp }) {
   // even when record timestamps are configured on a different clock.
   const competitionTime = competitionNowMs();
   const refDate = getUTCdateString(new Date(competitionTime));
-  const endOffsetDays = endDate && scheduledDate ? daysBetween(scheduledDate, endDate) : 0;
+  // TODO(B10): After a midnight pause, bare resume times sort before the start and undercount play.
+  const endOffsetDays = endDate && scheduledDate ? daysBetween(scheduledDate as string, endDate as string) : 0;
   const endRefDate = endOffsetDays ? dateStringDaysChange(refDate, endOffsetDays) : refDate;
-  const timeDate = (value, itemType) => {
-    if (!validTimeString.test(value)) return new Date(value);
+  const timeDate = (value: TimeItem['itemValue'], itemType: TimeItem['itemType']) => {
+    // TODO(B10): An invalid recorded start returns NaN milliseconds and NaN:NaN:NaN.
+    if (!validTimeString.test(value as string)) return new Date(value as string);
     const dateString = itemType === END_TIME ? endRefDate : refDate;
     return new Date(`${dateString}T${value}`);
   };
 
   const relevantTimeItems = matchUp.timeItems
-    .filter((timeItem) => [START_TIME, STOP_TIME, RESUME_TIME, END_TIME].includes(timeItem?.itemType))
+    .filter((timeItem) => [START_TIME, STOP_TIME, RESUME_TIME, END_TIME].includes(timeItem?.itemType as string))
     .sort((a, b) => timeDate(a.itemValue, a.itemType).getTime() - timeDate(b.itemValue, b.itemType).getTime());
 
-  const elapsed = relevantTimeItems.reduce(
+  const elapsed = relevantTimeItems.reduce<Elapsed>(
     (elapsed, timeItem) => {
       let milliseconds;
       const itemTypeComponents = timeItem?.itemType?.split('.');
-      const timeType = timeItem?.itemType?.startsWith('SCHEDULE.TIME') && itemTypeComponents[2];
+      const timeType = timeItem?.itemType?.startsWith('SCHEDULE.TIME') && itemTypeComponents![2];
       const scheduleType = `SCHEDULE.TIME.${timeType}`;
       switch (scheduleType) {
         case START_TIME:
           milliseconds = 0;
           break;
         case END_TIME:
-          if (elapsed.lastValue && [START_TIME, RESUME_TIME].includes(elapsed.lastType)) {
+          if (elapsed.lastValue && [START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
             const interval =
               timeDate(timeItem.itemValue, timeItem.itemType).getTime() -
               timeDate(elapsed.lastValue, elapsed.lastType).getTime();
@@ -64,7 +70,7 @@ export function matchUpDuration({ matchUp }) {
           }
           break;
         case STOP_TIME:
-          if ([START_TIME, RESUME_TIME].includes(elapsed.lastType)) {
+          if ([START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
             const interval =
               timeDate(timeItem.itemValue, timeItem.itemType).getTime() -
               timeDate(elapsed.lastValue, elapsed.lastType).getTime();
@@ -86,7 +92,7 @@ export function matchUpDuration({ matchUp }) {
     { milliseconds: 0, lastType: undefined, lastValue: undefined },
   );
 
-  if ([START_TIME, RESUME_TIME].includes(elapsed.lastType)) {
+  if ([START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
     const interval = competitionTime - timeDate(elapsed.lastValue, elapsed.lastType).getTime();
     elapsed.milliseconds += interval;
   }

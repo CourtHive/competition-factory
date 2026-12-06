@@ -6,7 +6,7 @@ import { CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstant
 
 it('can add and update entryPositions', () => {
   const entries = [{}, {}, {}, {}, {}, {}];
-  let positionedEntries = refreshEntryPositions({ entries });
+  let positionedEntries: { entryPosition?: number }[] = refreshEntryPositions({ entries });
   expect(positionedEntries).toEqual([
     { entryPosition: 1 },
     { entryPosition: 2 },

@@ -254,7 +254,15 @@ function getTargetMatchUpIds(matchUp: HydratedMatchUp): string[] {
 }
 
 // Kahn's algorithm over winner/loser edges; a matchUp caught in a cycle (malformed links) is appended last
-function topologicalOrder({ matchUps, targets, sources }) {
+function topologicalOrder({
+  matchUps,
+  targets,
+  sources,
+}: {
+  matchUps: HydratedMatchUp[];
+  targets: Map<string, string[]>;
+  sources: Map<string, string[]>;
+}) {
   const inDegree = new Map<string, number>(
     matchUps.map((matchUp) => [matchUp.matchUpId, (sources.get(matchUp.matchUpId) ?? []).length]),
   );

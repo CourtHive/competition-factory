@@ -3,18 +3,32 @@ import { intersection } from '@Tools/arrays';
 import { isObject } from '@Tools/objects';
 
 // constants
+import type { Event, TimeItem } from '@Types/tournamentTypes';
 import { SCALE, SEEDING } from '@Constants/scaleConstants';
 
-export function getEventSeedAssignments({ publishedSeeding, usePublishState, withSeeding, participant, event }) {
+export function getEventSeedAssignments({
+  publishedSeeding,
+  usePublishState,
+  withSeeding,
+  participant,
+  event,
+}: {
+  publishedSeeding;
+  usePublishState?: boolean;
+  withSeeding?: boolean | Record<string, string>;
+  participant;
+  event: Event;
+}) {
   const eventSeedAssignments: any = {};
 
-  const getScaleAccessor = (scaleName) => [SCALE, SEEDING, event.eventType, scaleName].join('.');
+  const getScaleAccessor = (scaleName: string) => [SCALE, SEEDING, event.eventType, scaleName].join('.');
 
   const seedingScales = Object.assign(
     {},
     ...(participant.timeItems ?? [])
+      // TODO(B10): An unrelated time item without its optional type throws during seed lookup.
       .filter(({ itemType }) => itemType.split('.')[1] === SEEDING)
-      .map(({ itemType: seedingScaleName, itemValue: seedValue }) => ({
+      .map(({ itemType: seedingScaleName, itemValue: seedValue }: TimeItem & { itemType: string }) => ({
         [seedingScaleName]: seedValue,
       })),
   );
@@ -41,7 +55,7 @@ export function getEventSeedAssignments({ publishedSeeding, usePublishState, wit
         .map((key) => {
           const accessor = getScaleAccessor(publishedSeeding.stageSeedingScaleNames[key]);
           const scaleValue = seedingScales[accessor];
-          return [key, scaleValue];
+          return [key, scaleValue] as const;
         })
         .filter((pair) => pair[1])
         .map((pair) => ({ [pair[0]]: { seedValue: pair[1] } }));
@@ -57,7 +71,7 @@ export function getEventSeedAssignments({ publishedSeeding, usePublishState, wit
       .map((key) => {
         const accessor = getScaleAccessor(withSeeding[key]);
         const scaleValue = seedingScales[accessor];
-        return [key, scaleValue];
+        return [key, scaleValue] as const;
       })
       .filter((pair) => pair[1])
       .map((pair) => ({ [pair[0]]: { seedValue: pair[1] } }));

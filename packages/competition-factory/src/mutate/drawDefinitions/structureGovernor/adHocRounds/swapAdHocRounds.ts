@@ -28,7 +28,7 @@ export function swapAdHocRounds(params: SwapRoundsArgs) {
     {
       roundNumbers: true,
       [OF_TYPE]: ARRAY,
-      [VALIDATE]: (value) => value.length === 2 && value.every(isNumeric),
+      [VALIDATE]: (value: unknown[]) => value.length === 2 && value.every(isNumeric),
     },
   ]);
   if (check.error) return check;
@@ -38,7 +38,7 @@ export function swapAdHocRounds(params: SwapRoundsArgs) {
     return decorateResult({ result: { error: INVALID_VALUES, message: 'roundNumbers must be valid rounds' } });
   }
 
-  const modMap = {};
+  const modMap: Record<string, number> = {};
   params.roundNumbers.forEach((roundNumber, i) =>
     (roundMatchUps?.[roundNumber] ?? []).forEach(({ matchUpId }) => {
       modMap[matchUpId] = params.roundNumbers[1 - i];

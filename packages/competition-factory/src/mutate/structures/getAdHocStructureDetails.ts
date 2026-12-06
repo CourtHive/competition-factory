@@ -2,7 +2,18 @@ import { INVALID_STRUCTURE, STRUCTURE_NOT_FOUND } from '@Constants/errorConditio
 import { ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { getMatchUpId } from '@Functions/global/extractors';
 
-export function getAdHocStructureDetails(params) {
+import type { ItemStructure, Structure } from '@Types/tournamentTypes';
+
+type StoredStructure = Structure &
+  Pick<ItemStructure, 'matchUps' | 'positionAssignments'> & { structures?: Structure[] };
+type AdHocSelectionArgs = {
+  drawDefinition: { structures?: StoredStructure[] };
+  structureId?: string;
+  matchUpIds?: string[];
+  roundNumbers?: number[];
+};
+
+export function getAdHocStructureDetails(params: AdHocSelectionArgs) {
   let matchUpIds = params.matchUpIds ?? [];
   const { drawDefinition } = params;
 
@@ -15,7 +26,7 @@ export function getAdHocStructureDetails(params) {
 
   if (!structureId) return { error: STRUCTURE_NOT_FOUND };
 
-  const structure: any = drawDefinition.structures?.find((structure) => structure.structureId === structureId);
+  const structure = drawDefinition.structures?.find((structure) => structure.structureId === structureId);
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
   const existingMatchUps = structure?.matchUps;
@@ -25,8 +36,9 @@ export function getAdHocStructureDetails(params) {
     return { error: INVALID_STRUCTURE };
   }
 
-  const existingRoundMatchUpIds = existingMatchUps
-    .filter(({ roundNumber }) => params.roundNumbers?.includes(roundNumber))
+  // TODO(B10): Deleting by round throws when matchUps is omitted, but succeeds with an empty list.
+  const existingRoundMatchUpIds = existingMatchUps!
+    .filter(({ roundNumber }) => params.roundNumbers?.includes(roundNumber!))
     .map(getMatchUpId);
 
   // filter out any erroneous matchUpIds

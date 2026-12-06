@@ -88,7 +88,7 @@ export function getScheduledRoundsDetails(params: GetScheduledRoundsDetailsArgs)
     {};
   if (typeof tournamentRecords !== 'object') return { error: MISSING_TOURNAMENT_RECORDS };
 
-  const matchUpFormatCohorts = {};
+  const matchUpFormatCohorts: Record<string, HydratedMatchUp[]> = {};
   const hashes: string[] = [];
   const orderedMatchUpIds: string[] = [];
   const roundErrors: RoundError[] = [];
@@ -110,9 +110,9 @@ export function getScheduledRoundsDetails(params: GetScheduledRoundsDetailsArgs)
   // ---------------------------------------------------------
 
   let greatestAverageMinutes = 0;
-  const recoveryMinutesMap = {};
-  const averageMinutesMap = {};
-  const minutesMap = {};
+  const recoveryMinutesMap: Record<string, number> = {};
+  const averageMinutesMap: Record<string, number | undefined> = {};
+  const minutesMap: Record<string, ScheduledMatchUpMinutes> = {};
 
   const scheduledRoundsDetails = rounds.flatMap((round) => {
     const roundPeriodLength = round.periodLength || periodLength;

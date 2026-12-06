@@ -1,7 +1,7 @@
 import { getParticipantReachability } from '@Mutate/matchUps/schedule/scheduleMatchUps/getParticipantReachability';
 import { getParticipantClashes } from '@Mutate/matchUps/schedule/scheduleMatchUps/participantClashes';
 import { bulkScheduleMatchUps } from '@Mutate/matchUps/schedule/bulkScheduleMatchUps';
-import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
+import { getMatchUpDependencies, type ResolvedMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { ensureInt } from '@Tools/ensureInt';
 import { unique } from '@Tools/arrays';
@@ -73,11 +73,12 @@ export function proColumnResolve({ tournamentRecords, matchUps, scheduledDate, c
   );
   if (!onGrid.length) return { success: true, resolved: [], unresolvable: [] };
 
+  // The dependency query receives a draw ID array and its default empty matchUp array.
   const deps = getMatchUpDependencies({
     drawIds: unique(matchUps.map((m) => m.drawId)),
     includeParticipantDependencies: true,
     tournamentRecords,
-  }).matchUpDependencies;
+  }).matchUpDependencies!;
   const reachability = getParticipantReachability({ matchUpDependencies: deps, matchUps });
   const drawIds = new Map(matchUps.map(({ matchUpId, drawId }) => [matchUpId, drawId]));
   const clashes = { reachability, drawIdOf: (matchUpId: string) => drawIds.get(matchUpId) };
@@ -131,18 +132,27 @@ function columnComparator(a: HydratedMatchUp, b: HydratedMatchUp): number {
   return ensureInt(a.schedule?.courtOrder ?? 0) - ensureInt(b.schedule?.courtOrder ?? 0);
 }
 
+type ClashContext = Pick<Parameters<typeof getParticipantClashes>[0], 'reachability' | 'drawIdOf'>;
+type ColumnGrid = {
+  columns: Record<string, HydratedMatchUp[]>;
+  courtIdList: string[];
+  deps: ResolvedMatchUpDependencies;
+  gridIds: Set<string>;
+  unresolvable: { matchUpId: string; reason: string; sourceMatchUpIds: string[] }[];
+};
+
 function sourcesSatisfied(
   matchUp: HydratedMatchUp,
   row: number,
   rowOf: Record<string, number>,
-  deps,
-  gridIds,
+  deps: ResolvedMatchUpDependencies,
+  gridIds: Set<string>,
 ): boolean {
   const sources = deps[matchUp.matchUpId]?.matchUpIds ?? [];
   return sources.every((id: string) => !gridIds.has(id) || (rowOf[id] !== undefined && rowOf[id] < row));
 }
 
-function participantsClash(matchUp: HydratedMatchUp, rowMatchUpIds: string[], clashes): boolean {
+function participantsClash(matchUp: HydratedMatchUp, rowMatchUpIds: string[], clashes: ClashContext): boolean {
   if (!rowMatchUpIds.length) return false;
   const { clashingMatchUpIds } = getParticipantClashes({
     otherMatchUpIds: rowMatchUpIds,
@@ -157,8 +167,8 @@ function blockingSources(
   matchUp: HydratedMatchUp,
   row: number,
   rowOf: Record<string, number>,
-  deps,
-  gridIds,
+  deps: ResolvedMatchUpDependencies,
+  gridIds: Set<string>,
 ): string[] {
   const sources = deps[matchUp.matchUpId]?.matchUpIds ?? [];
   return sources.filter((id: string) => gridIds.has(id) && !(rowOf[id] !== undefined && rowOf[id] < row));
@@ -167,7 +177,14 @@ function blockingSources(
 // Greedy court-locked row sweep. Blank cells (gaps) are the "spacing". A row
 // that places nothing is a deadlock (a hand-made ordering cycle); break it by
 // force-placing the earliest stalled head and recording it as unresolvable.
-function assignRows({ columns, courtIdList, deps, clashes, gridIds, unresolvable }): Record<string, number> {
+function assignRows({
+  columns,
+  courtIdList,
+  deps,
+  clashes,
+  gridIds,
+  unresolvable,
+}: ColumnGrid & { clashes: ClashContext }): Record<string, number> {
   const ptr: Record<string, number> = Object.fromEntries(courtIdList.map((c: string) => [c, 0]));
   const rowOf: Record<string, number> = {};
   const remaining = () => courtIdList.some((c: string) => ptr[c] < columns[c].length);
@@ -195,7 +212,16 @@ function assignRows({ columns, courtIdList, deps, clashes, gridIds, unresolvable
   return rowOf;
 }
 
-function forcePlaceStalledHead({ columns, courtIdList, ptr, rowOf, deps, gridIds, row, unresolvable }): void {
+function forcePlaceStalledHead({
+  columns,
+  courtIdList,
+  ptr,
+  rowOf,
+  deps,
+  gridIds,
+  row,
+  unresolvable,
+}: ColumnGrid & { ptr: Record<string, number>; rowOf: Record<string, number>; row: number }): void {
   let chosen: { courtId: string; matchUp: HydratedMatchUp } | undefined;
   for (const courtId of courtIdList) {
     const matchUp = columns[courtId][ptr[courtId]];
@@ -216,7 +242,16 @@ function forcePlaceStalledHead({ columns, courtIdList, ptr, rowOf, deps, gridIds
 
 // A director-made impossibility: a feeder scheduled at a later clock time than
 // the match it feeds. Reported even when the sweep happens to place it.
-function addChronologyIssues({ onGrid, deps, gridIds, byId, unresolvable }): void {
+function addChronologyIssues({
+  onGrid,
+  deps,
+  gridIds,
+  byId,
+  unresolvable,
+}: Pick<ColumnGrid, 'deps' | 'gridIds' | 'unresolvable'> & {
+  onGrid: HydratedMatchUp[];
+  byId: Record<string, HydratedMatchUp>;
+}): void {
   const flagged = new Set(unresolvable.map((u) => u.matchUpId));
   for (const matchUp of onGrid) {
     const time = matchUp.schedule?.scheduledTime;
@@ -232,7 +267,15 @@ function addChronologyIssues({ onGrid, deps, gridIds, byId, unresolvable }): voi
   }
 }
 
-function buildDetails({ rowOf, byId, scheduledDate }) {
+function buildDetails({
+  rowOf,
+  byId,
+  scheduledDate,
+}: {
+  rowOf: Record<string, number>;
+  byId: Record<string, HydratedMatchUp>;
+  scheduledDate: string;
+}) {
   const matchUpDetails: any[] = [];
   const resolved: { matchUpId: string; courtId: string; from: number; to: number }[] = [];
   for (const [matchUpId, courtOrder] of Object.entries(rowOf) as [string, number][]) {

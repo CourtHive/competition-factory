@@ -76,7 +76,7 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
 
   const structures = generateRange(1, groupCount + 1).map((structureOrder) => {
     const matchUps: MatchUp[] = roundRobinMatchUps({
-      groupSize: groupSize,
+      groupSize: groupSize!,
       structureOrder,
       matchUpType,
       drawSize,
@@ -132,7 +132,15 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
   };
 }
 
-function deriveGroups({ appliedPolicies, structureOptions, drawSize }) {
+function deriveGroups({
+  appliedPolicies,
+  structureOptions,
+  drawSize,
+}: {
+  appliedPolicies?: PolicyDefinitions;
+  structureOptions?: { groupSize?: number; groupSizeLimit?: number };
+  drawSize: number;
+}) {
   if (appliedPolicies) {
     // check for applied policies
   }
@@ -147,6 +155,7 @@ function deriveGroups({ appliedPolicies, structureOptions, drawSize }) {
     groupSizeLimit,
     drawSize,
   });
+  // TODO(B10): For drawSize 1 or 2 the generator reports success with groupSize -Infinity and zero groups.
   const maxValidGroupSize = validGroupSizes && Math.max(...validGroupSizes);
 
   const validGroupSize = groupSize && validGroupSizes?.includes(groupSize);
@@ -160,7 +169,7 @@ function deriveGroups({ appliedPolicies, structureOptions, drawSize }) {
     }
   }
 
-  const groupCount = Math.ceil(drawSize / groupSize);
+  const groupCount = Math.ceil(drawSize / groupSize!);
   return { groupSize, groupCount };
 }
 
@@ -190,7 +199,7 @@ function roundRobinMatchUps({
     getRoundRobinGroupMatchUps({
       drawPositions,
     }).uniqueMatchUpGroupings ?? [];
-  const rounds: any[] = groupRounds({ groupSize, drawPositionOffset });
+  const rounds: string[][] = groupRounds({ groupSize, drawPositionOffset });
 
   const matchUps = uniqueMatchUpGroupings
     .map(positionMatchUp)
@@ -198,8 +207,8 @@ function roundRobinMatchUps({
 
   return matchUps;
 
-  function determineRoundNumber(hash) {
-    return rounds.reduce((p, round, i) => (round.includes(hash) ? i + 1 : p), undefined);
+  function determineRoundNumber(hash: string) {
+    return rounds.reduce<number | undefined>((p, round, i) => (round.includes(hash) ? i + 1 : p), undefined);
   }
 
   // returns a range for array of possible finishing drawPositions
@@ -230,7 +239,16 @@ function roundRobinMatchUps({
   }
 }
 
-function roundRobinMatchUpId({ structureOrder, drawPositions, roundNumber, idPrefix, uuids }) {
+function roundRobinMatchUpId({
+  structureOrder,
+  drawPositions,
+  roundNumber,
+  idPrefix,
+  uuids,
+}: Pick<RoundRobinMatchUpsArgs, 'structureOrder' | 'idPrefix' | 'uuids'> & {
+  drawPositions: number[];
+  roundNumber?: number;
+}) {
   return idPrefix
     ? `${idPrefix}-${structureOrder}-${roundNumber}-DP-${drawPositions.join('-')}`
     : uuids?.pop() || UUID();

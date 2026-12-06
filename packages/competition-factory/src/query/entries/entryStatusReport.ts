@@ -13,8 +13,8 @@ import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 import { ParticipantMap } from '@Types/factoryTypes';
-import { Tournament } from '@Types/tournamentTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { Entry, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 
 type GetEntryStatusReportsArgs = {
   tournamentRecord: Tournament;
@@ -30,6 +30,26 @@ type BuildEntryStatusReportsArgs = GetEntryStatusReportsArgs & {
   /** all of the record's hydrated matchUps, as a report context's are; built here when absent */
   matchUps?: HydratedMatchUp[];
 };
+
+type ReportEntry = Pick<Entry, 'participantId' | 'entryStatus' | 'entryStage'> & {
+  drawId: string;
+  qualifyingSeeding?: number | string;
+  mainSeeding?: number | string;
+};
+type EntryCounts = Record<string, { count: number; pct?: number }>;
+type EventDetailsMap = Exclude<ParticipantMap[string]['events'], unknown[]>;
+type DrawDetailsMap = Exclude<ParticipantMap[string]['draws'], unknown[]>;
+type EventStatusReport = { tournamentId: string; eventId: string } & {
+  [key: `${string}_count` | `${string}_pct`]: number | undefined;
+};
+type ParticipantEntryReport = ReportEntry &
+  ReturnType<typeof getDetailsWTN> & {
+    participantType?: HydratedParticipant['participantType'];
+    eventType?: Event['eventType'];
+    tournamentId: string;
+    eventId: string;
+    ranking?: unknown;
+  };
 
 /** `getEntryStatusReports` from a participantMap and hydrated matchUps already built, as a report context carries them */
 export function buildEntryStatusReports({ tournamentRecord, participantMap, matchUps }: BuildEntryStatusReportsArgs) {
@@ -63,22 +83,36 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
     .filter(Boolean);
 
   const withDrawnParticipantIds: string[] = [];
-  const participantEntryReports = {};
-  const entryStatusReports = {};
-  const eventReports = {};
+  const participantEntryReports: Record<string, ParticipantEntryReport[]> = {};
+  const entryStatusReports: Record<string, EventStatusReport> = {};
+  const eventReports: Record<
+    string,
+    { tournamentId: string; eventId: string; entries: (ReportEntry | undefined)[]; entryStatuses: EntryCounts }
+  > = {};
 
   let drawDefinitionsCount = 0;
 
-  const pushEntryReport = ({ id, entry, eventId, eventType }) => {
-    const { qualifyingSeeding, mainSeeding, entryStatus, entryStage, drawId } = entry;
+  const pushEntryReport = ({
+    id,
+    entry,
+    eventId,
+    eventType,
+  }: {
+    id: string;
+    entry: ReportEntry | undefined;
+    eventId: string;
+    eventType?: Event['eventType'];
+  }) => {
+    const { qualifyingSeeding, mainSeeding, entryStatus, entryStage, drawId } = entry!;
 
     if (!participantEntryReports[id]) participantEntryReports[id] = [];
 
     const { participant, events } = participantMap?.[id] ?? {};
     const entryDetailsWTN = getDetailsWTN({ participant, eventType });
-    const ranking = events?.[eventId]?.ranking;
+    const ranking = (events as EventDetailsMap | undefined)?.[eventId]?.ranking;
 
-    if (entryStatus === WITHDRAW_PARTICIPANT) withDrawnParticipantIds.push(id);
+    // TODO(B10): Withdrawn entrants count toward WITHDRAWN but never match the WITHDRAW action below.
+    if ((entryStatus as string | undefined) === WITHDRAW_PARTICIPANT) withDrawnParticipantIds.push(id);
 
     participantEntryReports[id].push({
       participantType: participant?.participantType,
@@ -98,10 +132,11 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
 
   // Who was in a draw and how they got there...
   for (const event of tournamentRecord.events ?? []) {
-    const entryStatuses: { [key: string]: { count: number; pct?: number } } = {};
-    const countEntryStatus = (entryStatus) => {
-      if (!entryStatuses[entryStatus]) entryStatuses[entryStatus] = { count: 0 };
-      entryStatuses[entryStatus].count += 1;
+    const entryStatuses: EntryCounts = {};
+    // TODO(B10): An absent entry status is counted under the literal key "undefined".
+    const countEntryStatus = (entryStatus: Entry['entryStatus']) => {
+      if (!entryStatuses[entryStatus as string]) entryStatuses[entryStatus as string] = { count: 0 };
+      entryStatuses[entryStatus as string].count += 1;
     };
 
     const { drawDefinitions = [], eventType, eventId } = event;
@@ -111,7 +146,9 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
 
       // build up assignedParticipantIds array
       // to ensure that only assignedParticipants are included
-      const stageFilter = ({ stage, stageSequence }) => (stage === MAIN && stageSequence === 1) || stage === QUALIFYING;
+      const stageFilter = ({ stage, stageSequence }: Structure) =>
+        (stage === MAIN && stageSequence === 1) || stage === QUALIFYING;
+      // TODO(B10): Round-robin assignments live on the groups. All group entrants are missed here.
       const structures: any[] = params.structures ?? [];
       const assignedParticipantIds = structures
         .filter(stageFilter)
@@ -119,13 +156,14 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
         .filter(Boolean)
         .map(({ participantId }) => participantId);
 
-      const entryFilter = ({ participantId }) => assignedParticipantIds.includes(participantId);
+      const entryFilter = ({ participantId }: Entry) => assignedParticipantIds.includes(participantId);
 
-      const createEntryProfile = (params) => {
+      const createEntryProfile = (params: Entry) => {
         const { participantId, entryStatus, entryStage } = params;
         countEntryStatus(entryStatus);
 
-        const seedAssignments = participantMap?.[participantId]?.draws?.[drawId]?.seedAssignments;
+        const seedAssignments = (participantMap?.[participantId]?.draws as DrawDetailsMap | undefined)?.[drawId]
+          ?.seedAssignments;
         const mainSeeding = seedAssignments?.[MAIN]?.seedValue ?? seedAssignments?.[MAIN]?.seedNumber;
         const qualifyingSeeding = seedAssignments?.[QUALIFYING]?.seedValue ?? seedAssignments?.[QUALIFYING]?.seedNumber;
 
@@ -139,11 +177,12 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
         };
       };
 
+      // TODO(B10): An omitted entries list produces an undefined entry, then both singles and doubles reports throw.
       return entries?.filter(entryFilter).map(createEntryProfile);
     });
 
-    const createEntryMap = (entry) => {
-      const participantId = entry.participantId;
+    const createEntryMap = (entry: ReportEntry | undefined) => {
+      const participantId = entry!.participantId;
       const individualParticipantIds = participantMap?.[participantId].participant.individualParticipantIds?.filter(
         // ensure that for TEAM events individuals who did not compete are not included
         (id) => nonTeamEnteredParticipantIds.includes(id),
@@ -154,15 +193,17 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
     const processDoublesEvent = () => {
       const participantEntriesMap = Object.assign({}, ...entries.map(createEntryMap).filter(Boolean));
 
-      const processIndividuals = (entry) => {
-        participantEntriesMap[entry.participantId].individualParticipantIds.forEach((individualParticipantId) => {
-          pushEntryReport({
-            id: individualParticipantId,
-            eventType,
-            eventId,
-            entry,
-          });
-        });
+      const processIndividuals = (entry: ReportEntry | undefined) => {
+        participantEntriesMap[entry!.participantId].individualParticipantIds.forEach(
+          (individualParticipantId: string) => {
+            pushEntryReport({
+              id: individualParticipantId,
+              eventType,
+              eventId,
+              entry,
+            });
+          },
+        );
       };
 
       // add entry details into participantEntryReports
@@ -175,7 +216,7 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
       // add entry details into participantEntryReports
       entries.forEach((entry) => {
         pushEntryReport({
-          id: entry?.participantId,
+          id: entry?.participantId as string,
           eventType,
           eventId,
           entry,
@@ -183,7 +224,7 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
       });
     }
 
-    const totalEntries: number = Object.values(entryStatuses).reduce((p, c: any) => p + c.count, 0);
+    const totalEntries: number = Object.values(entryStatuses).reduce((p, c) => p + c.count, 0);
     Object.keys(entryStatuses).forEach((key) => {
       entryStatuses[key].pct = (entryStatuses[key].count / totalEntries) * 100;
     });
@@ -227,10 +268,11 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
     tournamentId,
   };
 
+  // The public report exposes these three collections as unknown arrays.
   return {
-    entryStatusReports: Object.values(entryStatusReports).flat(),
-    participantEntryReports: Object.values(participantEntryReports).flat(),
-    eventReports: Object.values(eventReports).flat(),
+    entryStatusReports: Object.values<unknown>(entryStatusReports).flat(),
+    participantEntryReports: Object.values<unknown>(participantEntryReports).flat(),
+    eventReports: Object.values<unknown>(eventReports).flat(),
     withDrawnParticipantIds,
     tournamentEntryReport,
   };

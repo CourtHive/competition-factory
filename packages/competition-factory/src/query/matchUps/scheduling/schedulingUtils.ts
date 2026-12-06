@@ -3,10 +3,13 @@ import { timingCategoryName } from '@Query/event/timingCategoryName';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { instanceCount } from '@Tools/arrays';
 
-// constants
+// constants and types
 import { BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Event } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function getRoundId(obj) {
+export function getRoundId(obj: ProfileRound) {
   const { containerStructureId, roundSegment, isRoundRobin, tournamentId, roundNumber, structureId, eventId, drawId } =
     obj;
   const relevantStructureId = isRoundRobin ? containerStructureId : structureId;
@@ -51,7 +54,17 @@ export function getProfileRoundKey(round?: ProfileRound): string {
   return [getRoundId(round ?? {}).id, segment].join('|');
 }
 
-export function getRoundTiming({ round, matchUps, events, tournamentRecords }) {
+export function getRoundTiming({
+  round,
+  matchUps,
+  events,
+  tournamentRecords,
+}: {
+  round: Pick<HydratedMatchUp, 'eventId' | 'drawId' | 'tournamentId'>;
+  matchUps: HydratedMatchUp[];
+  events: (Event & { categoryType?: string })[];
+  tournamentRecords?: TournamentRecords;
+}) {
   const event = events.find((event) => event.eventId === round.eventId);
   const { eventType, categoryType } = event ?? {};
   const formatCounts = instanceCount(matchUps.map(({ matchUpFormat }) => matchUpFormat));
@@ -68,10 +81,11 @@ export function getRoundTiming({ round, matchUps, events, tournamentRecords }) {
       eventId: round.eventId,
       drawId: round.drawId,
       eventType: typeOf(matchUpFormat),
+      // TODO(B10): getRounds with only in-context matchUps passes no records to the timing lookup.
       tournamentRecords,
       matchUpFormat,
       categoryType,
-    });
+    } as Parameters<typeof findMatchUpFormatTiming>[0]);
     if (result.error) return result;
     // no timing policy and no default leaves averageMinutes undefined, and the round's minutes NaN
     const formatMinutes = result.averageMinutes! * formatCount;
@@ -82,7 +96,7 @@ export function getRoundTiming({ round, matchUps, events, tournamentRecords }) {
   return { roundMinutes };
 }
 
-export function getFinishingPositionDetails(matchUps) {
+export function getFinishingPositionDetails(matchUps: HydratedMatchUp[] | undefined) {
   return (matchUps ?? []).reduce(
     (best, matchUp) => {
       const sum = (matchUp.finishingPositionRange?.winner ?? []).reduce((a, b) => a + b, 0);
@@ -95,12 +109,14 @@ export function getFinishingPositionDetails(matchUps) {
   );
 }
 
-export function getRoundProfile(matchUps) {
+export function getRoundProfile(matchUps: HydratedMatchUp[]) {
   const matchUpsCount = matchUps.length;
   const byeCount = matchUps.filter(({ sides }) => sides?.some(({ bye }) => bye)).length || 0;
   const completedCount =
-    matchUps.filter(({ winningSide, matchUpStatus }) => winningSide || completedMatchUpStatuses.includes(matchUpStatus))
-      .length || 0;
+    matchUps.filter(
+      ({ winningSide, matchUpStatus }) =>
+        winningSide || (completedMatchUpStatuses as readonly (typeof matchUpStatus)[]).includes(matchUpStatus),
+    ).length || 0;
   const scheduledCount =
     matchUps.filter(
       ({ schedule, matchUpStatus }) => schedule?.scheduledDate && schedule?.scheduledTime && matchUpStatus !== BYE,
@@ -108,6 +124,7 @@ export function getRoundProfile(matchUps) {
   const consideredCount = matchUpsCount - byeCount;
   const isComplete = consideredCount === completedCount;
   const unscheduledCount = consideredCount - scheduledCount;
+  // TODO(B10): Scheduling an unplayed round takes its incomplete count to zero.
   const incompleteCount = consideredCount - scheduledCount;
   const isScheduled = consideredCount === scheduledCount;
   return {

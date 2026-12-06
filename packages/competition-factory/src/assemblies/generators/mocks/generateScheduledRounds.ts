@@ -31,7 +31,7 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
   // an object that is not an array passed this check and threw in the loop below (M15, 2026-10-17)
   if (!Array.isArray(schedulingProfile)) return { error: INVALID_VALUES };
 
-  const containedStructures = getContainedStructures({
+  const containedStructures: Record<string, string[]> = getContainedStructures({
     tournamentRecord,
   }).containedStructures;
   const matchUps = allTournamentMatchUps({ tournamentRecord }).matchUps ?? [];
@@ -50,12 +50,14 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
 
         const targetMatchUps = matchUps.filter((matchUp) => {
           const targetRange =
-            winnerFinishingPositionRange?.indexOf('-') > 0 && winnerFinishingPositionRange.split('-').map((x) => +x);
+            winnerFinishingPositionRange?.indexOf('-') > 0 &&
+            winnerFinishingPositionRange.split('-').map((x: string) => +x);
           const range = matchUp.finishingPositionRange?.winner;
 
           return (
             matchUp.drawId === drawId &&
             (!round.roundNumber || matchUp.roundNumber === round.roundNumber) &&
+            // TODO(B10): A matchUp with no winner range is scheduled even when the requested endpoints do not occur in the draw.
             (!range ||
               !targetRange ||
               intersection(range, targetRange).length === 2 ||

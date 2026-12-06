@@ -1,6 +1,6 @@
 import type { FinishingPosition } from '@Query/standings/standingsTypes';
-import type { Side, TallyResult } from '@Types/tournamentTypes';
 import type { TallyReportEntry } from './tallyParticipantResults';
+import type { Side, TallyResult } from '@Types/tournamentTypes';
 
 type ParticipantNames = Record<string, string | undefined>;
 type ReportStep = TallyReportEntry & {
@@ -28,8 +28,8 @@ function addExplanation(
 function processReportStep(step: ReportStep, i: number, participants: ParticipantNames, readable: string[]) {
   if (step.excludedDirectives?.length) {
     const attributes = step.excludedDirectives.map(({ attribute }) => attribute).join(', ');
-    // TODO(B10): A single excluded directive named "wins" is reported as four because this counts characters.
-    const note = `${attributes.length} directives were excluded due to participants limit}`;
+    const count = step.excludedDirectives.length;
+    const note = `${count} ${count === 1 ? 'directive was' : 'directives were'} excluded due to participants limit`;
     readable.push(note);
     const excluded = `Excluded: ${attributes}`;
     readable.push(excluded);
@@ -62,8 +62,8 @@ export function getTallyReport({ matchUps, order, report }) {
   const participants: ParticipantNames = {};
 
   matchUps.forEach(({ sides }) => {
-    // TODO(B10): An unplayed stored matchUp may omit sides and throw while the readable report is built.
-    sides.forEach((side: Side) => {
+    // a stored matchUp that has not been played may carry no sides
+    (sides ?? []).forEach((side: Side) => {
       if (side.participantId && side.participant) {
         participants[side.participantId] = side.participant.participantName;
       }

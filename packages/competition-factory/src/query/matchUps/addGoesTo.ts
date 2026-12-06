@@ -248,7 +248,8 @@ export function holdGoesTo({
         else delete target[key];
       }
       if (range) {
-        for (const key of Object.keys(range.object)) if (!(key in range.values)) delete range.object[key];
+        for (const key of Object.keys(range.object))
+          if (!(key in range.values)) delete (range.object as typeof range.object & Record<string, unknown>)[key];
         Object.assign(range.object, range.values);
         matchUp.finishingPositionRange = range.object;
       } else {
