@@ -275,13 +275,13 @@ function collectRoundRobinQualifiers({
         })
         .filter(
           ({ groupOrder, participantId }) =>
+            !!participantId &&
             finishingPositions.includes(groupOrder) &&
             !assignedParticipantIds.includes(participantId) &&
             !qualifyingParticipantIds.includes(participantId),
         )
         .map(({ participantId }) => participantId) ?? [];
 
-    // TODO(B10): A finishing position with tally data but no participantId can append undefined.
     if (relevantParticipantIds) qualifyingParticipantIds.push(...relevantParticipantIds);
   }
 }

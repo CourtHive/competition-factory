@@ -20,13 +20,13 @@ import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
 import { IdCollections, MatchUpsMap } from '@Types/factoryTypes';
 import { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
+import type { AvoidancePolicy } from '@Types/policyShapes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INSUFFICIENT_DRAW_POSITIONS,
   MISSING_AVOIDANCE_POLICY,
   NO_CANDIDATES,
 } from '@Constants/errorConditionConstants';
-import type { AvoidancePolicy } from '@Types/policyShapes';
 
 export type { AvoidancePolicy, PolicyAttribute } from '@Types/policyShapes';
 
@@ -260,9 +260,9 @@ function roundRobinParticipantGroups(params) {
   const {
     structure: { structures },
   } = params;
-  // TODO(B10): A child structure can omit positionAssignments, which this group mapping reads directly.
-  const drawPositionGroups = structures.map((structure) =>
-    structure.positionAssignments.map((assignment: PositionAssignment) => assignment.drawPosition),
+  const drawPositionGroups = structures.map(
+    (structure) =>
+      structure.positionAssignments?.map((assignment: PositionAssignment) => assignment.drawPosition) ?? [],
   );
   return { drawPositionGroups, drawPositionChunks: [drawPositionGroups] };
 }

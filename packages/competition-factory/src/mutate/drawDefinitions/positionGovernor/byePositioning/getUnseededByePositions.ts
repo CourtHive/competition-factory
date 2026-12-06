@@ -148,15 +148,17 @@ export function getUnseededByePositions({
     // need to know how many qualifying blocks so that unseededByePositions can be shuffled
     // (after removing blocks.length time blocks which had seeds placed)
     // console.log(validBlockDrawPositions.length, unseededByePositions.length);
-    // TODO(B10): An omitted seedLimit makes the qualifying seeding overhang NaN.
-    const seedingOverhang = seedLimit % 4;
+    const seedingOverhang = (seedLimit ?? 0) % 4;
     const overhangDrawPositions = unseededByePositions.slice(0, seedingOverhang);
-    // TODO(B10): Qualifying structures can omit roundLimit, leaving the shuffle chunk size undefined.
-    const qualifierBlocksCount = roundMatchUps[structure.roundLimit]?.length;
-    const shuffledRemainder = chunkArray(unseededByePositions.slice(seedingOverhang), qualifierBlocksCount).flatMap(
-      (chunk) => shuffleArray(chunk, random),
-    );
-    unseededByePositions = overhangDrawPositions.concat(shuffledRemainder);
+    const qualifierBlocksCount = roundMatchUps?.[structure.roundLimit]?.length;
+    // without a roundLimit there are no qualifier blocks to shuffle within, and a chunk size of undefined would drop
+    // every BYE position, so the order stands as it is
+    if (qualifierBlocksCount) {
+      const shuffledRemainder = chunkArray(unseededByePositions.slice(seedingOverhang), qualifierBlocksCount).flatMap(
+        (chunk) => shuffleArray(chunk, random),
+      );
+      unseededByePositions = overhangDrawPositions.concat(shuffledRemainder);
+    }
   }
 
   return { unseededByePositions };

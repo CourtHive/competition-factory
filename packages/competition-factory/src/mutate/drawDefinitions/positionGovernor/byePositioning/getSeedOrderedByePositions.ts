@@ -30,7 +30,8 @@ export function getSeedOrderByePositions({
   }
 
   const { isFeedIn, isLuckyStructure, isContainer } = seedBlockInfo;
-  let { validSeedBlocks } = seedBlockInfo;
+  // a hand-supplied seedBlockInfo can omit the blocks: none are then valid
+  let validSeedBlocks: SeedBlock[] = seedBlockInfo.validSeedBlocks ?? [];
   // a round robin (container) setting: an elimination structure still gives its BYEs to seeds in seed order
   if (isContainer && appliedPolicies?.seeding?.containerByesIgnoreSeeding) validSeedBlocks = [];
 
@@ -55,7 +56,6 @@ export function getSeedOrderByePositions({
   // 3rd seed must get 3rd Bye, and 4th seed placed in the 3-4 seed block must get 4th bye
   const seedValueSort = (a: PositionedSeed, b: PositionedSeed) =>
     getNumericSeedValue(a.seedValue) - getNumericSeedValue(b.seedValue);
-  // TODO(B10): A supplied seed-block result can omit validSeedBlocks, which is reduced unconditionally.
   const valueOrderedBlockSortedPositionedSeeds: PositionedSeed[] = validSeedBlocks.reduce(
     (result: PositionedSeed[], seedBlock: SeedBlock) => {
       const positionedSeedsInBlock = relevantPositionedSeeds

@@ -23,7 +23,7 @@
   "src/helpers/scheduling": 5,
   "src/helpers/seeding": 1,
   "src/mutate/base": 6,
-  "src/mutate/drawDefinitions": 29,
+  "src/mutate/drawDefinitions": 28,
   "src/mutate/drawDefinitions/entryGovernor": 2,
   "src/mutate/drawDefinitions/matchUpGovernor": 25,
   "src/mutate/drawDefinitions/positionGovernor": 55,
