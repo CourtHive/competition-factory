@@ -271,11 +271,16 @@ function analyzeExistingQualifying({
   const existingMainStructure: QualifyingStructure | undefined = drawDefinition?.structures?.find(
     ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
   );
-  // TODO(B10): Rebuilding MAIN drops the link between qualifying stages when they feed each other.
+  // the links a qualifying structure sends: into MAIN, or into the next qualifying stage. Both are kept when MAIN is
+  // rebuilt; only those into MAIN carry qualifiers to it
   const existingQualifyingLinks = drawDefinition?.links?.filter(
     (link) =>
-      link.target.structureId === existingMainStructure?.structureId &&
-      existingQualifyingStructureIds?.includes(link.source.structureId),
+      existingQualifyingStructureIds?.includes(link.source.structureId) &&
+      (link.target.structureId === existingMainStructure?.structureId ||
+        existingQualifyingStructureIds?.includes(link.target.structureId)),
+  );
+  const existingLinksIntoMain = existingQualifyingLinks?.filter(
+    (link) => link.target.structureId === existingMainStructure?.structureId,
   );
 
   const existingQualifyingDrawPositionsCount = existingQualifyingStructures
@@ -294,7 +299,7 @@ function analyzeExistingQualifying({
     .filter(Boolean)
     .reduce((a, b) => a + b, 0);
 
-  const existingQualifiersCount = existingQualifyingLinks
+  const existingQualifiersCount = existingLinksIntoMain
     ?.map((link) => {
       const qualifyingStructureId = link.source.structureId;
       const structure = existingQualifyingStructures?.find(
@@ -305,8 +310,14 @@ function analyzeExistingQualifying({
     .filter(Boolean)
     .reduce<number>((a, b) => a + (b as number), 0);
 
-  // TODO(B10): A populated round-robin MAIN has its matchUps on its groups and is treated as a placeholder.
-  const mainStructureIsPlaceholder = !!(existingMainStructure && !existingMainStructure?.matchUps?.length);
+  // a round-robin MAIN keeps its matchUps on its groups: it is a placeholder only when neither it nor a group holds any
+  const mainMatchUpsCount =
+    (existingMainStructure?.matchUps?.length ?? 0) +
+    (existingMainStructure?.structures ?? []).reduce(
+      (count, group) => count + ((group as QualifyingStructure).matchUps?.length ?? 0),
+      0,
+    );
+  const mainStructureIsPlaceholder = !!(existingMainStructure && !mainMatchUpsCount);
 
   return {
     existingQualifyingDrawPositionsCount,
