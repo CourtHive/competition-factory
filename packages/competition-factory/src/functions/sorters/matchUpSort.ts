@@ -21,6 +21,7 @@ export function matchUpSort(a: MatchUpSortKeys, b: MatchUpSortKeys): number {
   return (
     stageDifference(a, b) ||
     (a?.stageSequence || 0) - (b?.stageSequence || 0) ||
+    // TODO(B10): An absent round with position 6 sorts after round one at position 1 despite the zero default.
     (a?.roundNumber && b?.roundNumber && a.roundNumber - b.roundNumber) ||
     (a?.roundPosition ?? 0) - (b?.roundPosition ?? 0)
   );

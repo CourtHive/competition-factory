@@ -1,7 +1,7 @@
 import { generateRange, intersection, overlap, unique } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
 import { StructureProfile } from '@Types/factoryTypes';
 import {
   BOTTOM_UP,
@@ -31,7 +31,7 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
 
   const structureProfiles = new Map<string, StructureProfile>();
 
-  const initStructureProfile = (structureId) => {
+  const initStructureProfile = (structureId: string) => {
     const profile =
       structureProfiles.get(structureId) ??
       (structureProfiles.set(structureId, {
@@ -51,8 +51,8 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
     return profile;
   };
 
-  const sourceStructureIds = {};
-  const hasDrawFeedProfile = {};
+  const sourceStructureIds: Record<string, string[]> = {};
+  const hasDrawFeedProfile: Record<string, boolean> = {};
   let linkedStructureIds = processLinks({ links, initStructureProfile, sourceStructureIds, hasDrawFeedProfile });
 
   enrichProfilesWithRootStageAndProgeny(structureProfiles);
@@ -65,7 +65,7 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
     linkedStructureIds = generateRange(0, iterations).map((index) => {
       const structureIds = linkedStructureIds[index];
       const mergedWithOverlappingIds =
-        linkedStructureIds.reduce((biggest, ids) => {
+        linkedStructureIds.reduce<string[]>((biggest, ids) => {
           const hasOverlap = overlap(structureIds, ids);
           return hasOverlap ? biggest.concat(...ids) : biggest;
         }, []) ?? [];
@@ -75,10 +75,11 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
 
   // at this point all linkedStructureIds arrays should be equivalent
   // use the first of these as the identity array
+  // TODO(B10): With two disconnected linked pairs, the second pair is returned as two singletons.
   const groupedStructureIds = linkedStructureIds[0];
 
   // utility method to recognize equivalent arrays of structureIds
-  const identityLink = (a, b) => intersection(a, b).length === a.length;
+  const identityLink = (a: string[], b: string[]) => intersection(a, b).length === a.length;
 
   // check that all arrays of linkedStructureIds are equivalent to identity array
   const allLinkStructuresLinked = linkedStructureIds.slice(1).reduce((allLinkStructuresLinked, ids) => {
@@ -111,7 +112,17 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
   };
 }
 
-function processLinks({ links, initStructureProfile, sourceStructureIds, hasDrawFeedProfile }) {
+function processLinks({
+  links,
+  initStructureProfile,
+  sourceStructureIds,
+  hasDrawFeedProfile,
+}: {
+  links: DrawLink[];
+  initStructureProfile: (structureId: string) => StructureProfile | undefined;
+  sourceStructureIds: Record<string, string[]>;
+  hasDrawFeedProfile: Record<string, boolean>;
+}) {
   return links.map((link) => {
     const sourceId = link.source.structureId;
     const targetId = link.target.structureId;
@@ -144,6 +155,7 @@ function enrichProfilesWithRootStageAndProgeny(structureProfiles: Map<string, St
 }
 
 function resolveRootStage(profile: StructureProfile, structureProfiles: Map<string, StructureProfile>) {
+  // TODO(B10): Popping empties the returned targets. Bracket access on the Map misses the linked MAIN root stage.
   const sourceIds = profile.targets ?? [];
   while (sourceIds.length) {
     const sourceId = sourceIds.pop();
@@ -159,6 +171,7 @@ function resolveRootStage(profile: StructureProfile, structureProfiles: Map<stri
 
 function resolveProgeny(profile: StructureProfile, structureProfiles: Map<string, StructureProfile>) {
   if (profile.targets?.length) return;
+  // TODO(B10): Popping empties the returned sources and the Map lookup misses their progeny.
   const targetIds = profile.sources ?? [];
   while (targetIds.length) {
     const targetId = targetIds.pop();

@@ -11,7 +11,15 @@ import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { isString } from '@Tools/objects';
 
 // constants and types
-import { DrawDefinition, Event, PositionAssignment, Structure, Participant, Tournament } from '@Types/tournamentTypes';
+import {
+  DrawDefinition,
+  type Entry,
+  Event,
+  PositionAssignment,
+  Structure,
+  Participant,
+  Tournament,
+} from '@Types/tournamentTypes';
 import { ERROR, EVENT, TOURNAMENT_RECORD, UUIDS, VALIDATE } from '@Constants/attributeConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
@@ -52,7 +60,7 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     { [EVENT]: true, [TOURNAMENT_RECORD]: true, [UUIDS]: false },
     {
       replacementIndividualParticipantId: true,
-      [VALIDATE]: (value) => isString(value),
+      [VALIDATE]: (value: unknown) => isString(value),
       existingIndividualParticipantId: true,
       [ERROR]: MISSING_PARTICIPANT_ID,
       participantId: true,
@@ -74,23 +82,24 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   // ensure that replacementIndividualPartiicpant is UNPAIRED
   const availableIndividualParticipantIds =
     event?.entries
-      ?.filter(({ entryStatus }) => [UNGROUPED, UNPAIRED].includes(entryStatus))
-      .map(({ participantId }) => participantId) ?? [];
+      ?.filter(({ entryStatus }: Entry) => ([UNGROUPED, UNPAIRED] as Entry['entryStatus'][]).includes(entryStatus))
+      .map(({ participantId }: Entry) => participantId) ?? [];
   if (!availableIndividualParticipantIds.includes(replacementIndividualParticipantId)) {
     return { error: INVALID_PARTICIPANT_ID };
   }
 
   const participant = (tournamentRecord.participants ?? []).find(
-    (participant) => participant.participantId === participantId,
+    (participant: Participant) => participant.participantId === participantId,
   );
 
   if (participant?.participantType !== PAIR) return { error: INVALID_PARTICIPANT, participant };
 
+  // TODO(B10): A stored PAIR with no member list throws before the replacement can be validated.
   const existingIndividualParticipantIds = participant.individualParticipantIds;
   const individualParticipantIds: string[] = [
     replacementIndividualParticipantId,
     ...existingIndividualParticipantIds.filter(
-      (individualParticipantId) => individualParticipantId !== existingIndividualParticipantId,
+      (individualParticipantId: string) => individualParticipantId !== existingIndividualParticipantId,
     ),
   ];
 
@@ -125,7 +134,7 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     const flight = flightProfile?.flights?.find(({ drawId }) => drawId === drawDefinition.drawId);
     if (flight) {
       const before = entriesKey(flight.drawEntries);
-      flight.drawEntries = flight.drawEntries.map((entry) =>
+      flight.drawEntries = flight.drawEntries.map((entry: Entry) =>
         entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
       );
       // a flight's drawEntries live in the event's flight profile: changing them modifies the event
@@ -133,7 +142,8 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     }
 
     const drawEntriesBefore = entriesKey(drawDefinition.entries);
-    drawDefinition.entries = drawDefinition.entries.map((entry) =>
+    // TODO(B10): An absent draw entries array throws after the replacement pair has been added.
+    drawDefinition.entries = drawDefinition.entries.map((entry: Entry) =>
       entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
     );
     if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
@@ -145,7 +155,7 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
 
   const eventEntriesBefore = entriesKey(event.entries);
   event.entries = event.entries.map(
-    (entry) =>
+    (entry: Entry) =>
       // replace previous pair participantId with newPairParticipantid
       // remove replacmentIndividualParticipantId from event.entries
       (entry.participantId === participantId && {
@@ -162,15 +172,17 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   if (entriesKey(event.entries) !== eventEntriesBefore) modifyEventEntriesNotice({ tournamentId, event });
 
   // if participant has no other entries then the pair can be destroyed
-  const participantOtherEntries = (tournamentRecord.events ?? []).some(({ entries, eventId, drawDefinitions }) => {
-    if (event.eventId === eventId) {
-      return (drawDefinitions ?? []).some(({ drawId, entries }) =>
-        drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
-      );
-    } else {
-      return entries?.find((entry) => entry.participantId === participantId);
-    }
-  });
+  const participantOtherEntries = (tournamentRecord.events ?? []).some(
+    ({ entries, eventId, drawDefinitions }: Event) => {
+      if (event.eventId === eventId) {
+        return (drawDefinitions ?? []).some(({ drawId, entries }: DrawDefinition) =>
+          drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
+        );
+      } else {
+        return entries?.find((entry) => entry.participantId === participantId);
+      }
+    },
+  );
 
   if (!participantOtherEntries) {
     const result = deleteParticipants({

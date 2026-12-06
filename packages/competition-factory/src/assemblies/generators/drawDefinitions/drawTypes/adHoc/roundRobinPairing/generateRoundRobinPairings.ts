@@ -57,7 +57,8 @@ export function generateRoundRobinPairings(
     };
   }
 
-  const positionRounds = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
+  // TODO(B10): A repeated entrant ID can meet itself or play twice within a round.
+  const positionRounds: string[][] = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
   // n - 1 rounds for an even count, n for an odd count (each entrant sits out one round)
   const roundsPerEncounter = positionRounds.length;
   const availableRounds = roundsPerEncounter * encounters;

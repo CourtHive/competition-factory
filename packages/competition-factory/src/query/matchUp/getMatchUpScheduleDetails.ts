@@ -1,6 +1,6 @@
 import { matchUpFormatTimes, resolveTimingDetails } from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
 import { addMinutesToTimeString, extractDate, extractTime, getIsoDateString, timeStringMinutes } from '@Tools/dateTime';
-import { getCachedVenueData, HydrationCache } from '@Query/matchUps/hydrationCache';
+import { getCachedVenueData, HydrationCache, type VenueData } from '@Query/matchUps/hydrationCache';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { scheduledMatchUpTime } from '@Query/matchUp/scheduledMatchUpTime';
@@ -80,7 +80,7 @@ export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs)
   error?: ErrorType;
 } {
   let event = params.event;
-  let matchUpType: any = params.matchUpType;
+  let matchUpType: EventTypeUnion | false | undefined = params.matchUpType;
   const {
     scheduleVisibilityFilters,
     afterRecoveryTimes,
@@ -203,8 +203,18 @@ function buildFullSchedule({
   startTime,
   milliseconds,
   time,
+}: Pick<
+  GetMatchUpScheduleDetailsArgs,
+  'tournamentRecord' | 'hydrationCache' | 'scheduleTiming' | 'afterRecoveryTimes' | 'matchUpFormat' | 'matchUp'
+> & {
+  matchUpType?: EventTypeUnion | false;
+  endTime?: string;
+  startTime?: string;
+  milliseconds?: number;
+  time?: string;
 }) {
-  const getTimeStamp = (item) => (item.createdAt ? new Date(item.createdAt).getTime() : 0);
+  const getTimeStamp = (item: NonNullable<HydratedMatchUp['timeItems']>[number]) =>
+    item.createdAt ? new Date(item.createdAt).getTime() : 0;
 
   const timeItemMap = new Map();
   const sortedTimeItems = matchUp.timeItems?.toSorted((a, b) => getTimeStamp(a) - getTimeStamp(b)) ?? [];
@@ -378,7 +388,7 @@ type ComputeRecoveryTimesArgs = {
   afterRecoveryTimes?: boolean;
   matchUpFormat?: string;
   scheduledDate?: string;
-  matchUpType?: EventTypeUnion;
+  matchUpType?: EventTypeUnion | false;
   matchUp: { matchUpType?: EventTypeUnion; matchUpFormat?: string; collectionId?: string };
   endTime?: string;
   scheduledTime?: string;
@@ -441,16 +451,29 @@ function computeRecoveryTimes({
 
 type AllocatedCourt = { venueId?: string; courtId?: string; [key: string]: unknown };
 
-function resolveVenueAndCourt({ tournamentRecord, hydrationCache, allocatedCourts, venueId, courtId }) {
-  const venueDataMap = {};
-  const venueData =
-    (tournamentRecord && venueId && getCachedVenueData({ hydrationCache, tournamentRecord, venueId })) ?? {};
+function resolveVenueAndCourt({
+  tournamentRecord,
+  hydrationCache,
+  allocatedCourts,
+  venueId,
+  courtId,
+}: Pick<GetMatchUpScheduleDetailsArgs, 'tournamentRecord' | 'hydrationCache'> & {
+  allocatedCourts?: AllocatedCourt[];
+  venueId?: string;
+  courtId?: string;
+}) {
+  const venueDataMap: Record<string, VenueData | undefined> = {};
+  // An empty venue ID also has none of the optional venue details read below.
+  const venueData = ((tournamentRecord &&
+    venueId &&
+    getCachedVenueData({ hydrationCache, tournamentRecord, venueId })) ??
+    {}) as VenueData;
 
   if (venueId) venueDataMap[venueId] = venueData;
   const { venueName, venueAbbreviation, courtsInfo } = venueData;
 
   const courtInfo = courtId && courtsInfo?.find((courtInfo) => courtInfo.courtId === courtId);
-  const courtName = courtInfo?.courtName;
+  const courtName = (courtInfo as NonNullable<VenueData['courtsInfo']>[number] | undefined)?.courtName;
 
   // The allocatedCourts handed in are the STORED ones: the names go on new objects, never onto those.
   const hydratedAllocatedCourts = allocatedCourts?.map((allocatedCourt: AllocatedCourt) => {

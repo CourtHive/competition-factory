@@ -8,7 +8,17 @@ import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function generateAdHoc(params) {
+import type { GenerateDrawDefinitionArgs } from '@Types/factoryTypes';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+
+type AdHocGenerationArgs = GenerateDrawDefinitionArgs & {
+  drawDefinition: DrawDefinition;
+  structureId?: string;
+  scaleAccessor?: string;
+  scaleName?: string;
+};
+
+export function generateAdHoc(params: AdHocGenerationArgs) {
   const { tournamentRecord, drawDefinition, structureId, idPrefix, isMock, event } = params;
 
   const entries = event?.entries?.filter(
@@ -53,7 +63,7 @@ export function generateAdHoc(params) {
   return { ...SUCCESS };
 }
 
-function automateAdHoc(params) {
+function automateAdHoc(params: AdHocGenerationArgs & { participantIds: string[] }) {
   const {
     restrictEntryStatus,
     generateMatchUps,

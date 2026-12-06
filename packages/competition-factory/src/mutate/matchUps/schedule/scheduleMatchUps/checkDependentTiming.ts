@@ -1,3 +1,5 @@
+import type { VenueRoundDetails } from '../pipeline/placeVenueRounds';
+import type { MatchUpDependencies } from '@Types/factoryTypes';
 import { addMinutesWithinDay } from './timeWithinDay';
 import { timeStringMinutes } from '@Tools/dateTime';
 
@@ -7,6 +9,12 @@ export function checkDependendantTiming({
   scheduleTime,
   matchUpId,
   details,
+}: {
+  matchUpScheduleTimes: Partial<Record<string, string>>;
+  matchUpDependencies?: MatchUpDependencies;
+  scheduleTime: string;
+  matchUpId: string;
+  details: Pick<VenueRoundDetails, 'minutesMap'>;
 }) {
   let scheduledDependent;
 
@@ -18,20 +26,23 @@ export function checkDependendantTiming({
   const matchUpIdDependents = matchUpDependencies?.[matchUpId]?.dependentMatchUpIds ?? [];
 
   if (matchUpIdDependents.length) {
-    const earliestDependent = matchUpIdDependents.reduce((dependent, candidateId) => {
-      const candidateScheduleTime = matchUpScheduleTimes[candidateId];
-      if (!candidateScheduleTime) return dependent;
+    const earliestDependent = matchUpIdDependents.reduce<{ matchUpId?: string; scheduleTime?: string }>(
+      (dependent, candidateId) => {
+        const candidateScheduleTime = matchUpScheduleTimes[candidateId];
+        if (!candidateScheduleTime) return dependent;
 
-      const candidateDependent = {
-        scheduleTime: candidateScheduleTime,
-        matchUpId: candidateId,
-      };
-      if (candidateScheduleTime && !dependent.matchUpId) return candidateDependent;
+        const candidateDependent = {
+          scheduleTime: candidateScheduleTime,
+          matchUpId: candidateId,
+        };
+        if (candidateScheduleTime && !dependent.matchUpId) return candidateDependent;
 
-      return timeStringMinutes(candidateScheduleTime) < timeStringMinutes(dependent.scheduleTime)
-        ? candidateDependent
-        : dependent;
-    }, {});
+        return timeStringMinutes(candidateScheduleTime) < timeStringMinutes(dependent.scheduleTime)
+          ? candidateDependent
+          : dependent;
+      },
+      {},
+    );
     if (
       earliestDependent.scheduleTime &&
       timeStringMinutes(dependentNotBeforeTime) > timeStringMinutes(earliestDependent.scheduleTime)

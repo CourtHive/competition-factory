@@ -1,3 +1,5 @@
+import type { TieFormat } from '@Types/tournamentTypes';
+
 export function getItemTieFormat({ item, drawDefinition, structure, event }) {
   if (!item) return;
   if (item.tieFormat) return item.tieFormat;
@@ -15,13 +17,16 @@ export function getItemTieFormat({ item, drawDefinition, structure, event }) {
   // tieFormat was returned before the reference was looked up)
   if (item.tieFormatId) {
     const referenced =
-      drawDefinition?.tieFormats?.find((tf) => item.tieFormatId === tf.tieFormatId) ??
-      event?.tieFormats?.find((tf) => item.tieFormatId === tf.tieFormatId);
+      drawDefinition?.tieFormats?.find((tf: Pick<TieFormat, 'tieFormatId'>) => item.tieFormatId === tf.tieFormatId) ??
+      event?.tieFormats?.find((tf: Pick<TieFormat, 'tieFormatId'>) => item.tieFormatId === tf.tieFormatId);
     return referenced ?? drawDefinition?.tieFormat ?? event?.tieFormat;
   }
   if (structure?.tieFormat) return structure.tieFormat;
   if (structure?.tieFormatId) {
-    const structureTieFormat = drawDefinition.tieFormats?.find((tf) => structure.tieFormatId === tf.tieFormatId);
+    // TODO(B10): Resolving an event-held structure format throws when the optional draw is absent.
+    const structureTieFormat = drawDefinition.tieFormats?.find(
+      (tf: Pick<TieFormat, 'tieFormatId'>) => structure.tieFormatId === tf.tieFormatId,
+    );
     if (structureTieFormat) return structureTieFormat;
   }
 }

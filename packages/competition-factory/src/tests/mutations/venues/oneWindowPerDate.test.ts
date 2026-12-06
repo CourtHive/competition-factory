@@ -128,7 +128,7 @@ describe('one availability window per date', () => {
     const courtRef = { tournamentId: tournamentRecord.tournamentId, venueId, courtId };
 
     for (const day of [date, '2024-03-22']) {
-      const { startTime, endTime } = getCourtDateAvailability({ court, date: day });
+      const { startTime, endTime } = getCourtDateAvailability({ court, date: day })!;
       expect(engine.getCourtAvailability(courtRef, day)).toEqual({ startTime, endTime });
     }
     expect(engine.getCourtAvailability(courtRef, date)).toEqual({ startTime: '08:00', endTime: '21:00' });

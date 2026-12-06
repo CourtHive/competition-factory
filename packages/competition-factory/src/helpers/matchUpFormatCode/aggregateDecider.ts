@@ -59,7 +59,7 @@ export function finalSetGoverns(parsed: any, setNumber: number | undefined, othe
  * past N under unlimited overtime). The decider after a finite ceiling is not one; `finalSetGoverns` names it.
  */
 export function overtimePeriodGoverns(
-  parsed: Readonly<ParsedFormat> | undefined,
+  parsed: Readonly<Pick<ParsedFormat, 'bestOf' | 'exactly' | 'overtimeFormat'>> | undefined,
   setNumber: number | undefined,
 ): boolean {
   const overtime = parsed?.overtimeFormat;

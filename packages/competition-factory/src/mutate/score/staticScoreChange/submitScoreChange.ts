@@ -1,9 +1,11 @@
+import type { AnalyzeMatchUpArgs } from '@Query/matchUp/analyzeMatchUp';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { analyzeSet } from '@Query/matchUp/analyzeSet';
 
-// constants
+// constants and types
+import type { Set as ScoreSet } from '@Types/tournamentTypes';
 import {
   MISSING_MATCHUP,
   MISSING_SET_NUMBER,
@@ -16,7 +18,7 @@ import {
 /**
  * Work in progress: utility for scoring dialogs to submit score change
  */
-export function submitScoreChange(params?) {
+export function submitScoreChange(params?: AnalyzeMatchUpArgs & { value?: number | string; isGameValue?: boolean }) {
   const { matchUp, sideNumber, setNumber, value } = params ?? {};
 
   if (!matchUp) {
@@ -28,6 +30,7 @@ export function submitScoreChange(params?) {
   if (!setNumber) {
     return { result: false, error: MISSING_SET_NUMBER };
   }
+  // TODO(B10): Submitting a score of zero is refused as a missing value.
   if (!value) {
     return { result: false, error: MISSING_VALUE };
   }
@@ -56,7 +59,9 @@ function getModifiedSet(params) {
   let { matchUpFormat } = params ?? {};
   const analysis = analyzeMatchUp(params);
 
-  const setObject = matchUp?.score?.sets.find((set) => set.setNumber === setNumber);
+  // TODO(B10): A score record without its optional sets throws during lookup.
+  const setObject = matchUp?.score?.sets.find((set: ScoreSet) => set.setNumber === setNumber);
+  // TODO(B10): Refusing a score change can leave the supplied set modified.
   const modifiedSet = setObject ?? { setNumber };
 
   if (isTiebreakValue) {

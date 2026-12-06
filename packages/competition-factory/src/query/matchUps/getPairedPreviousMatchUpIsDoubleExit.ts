@@ -2,6 +2,8 @@ import { getMappedStructureMatchUps } from '@Query/matchUps/getMatchUpsMap';
 import { findPairedFeeder } from '@Query/matchUps/getPairedPreviousMatchup';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
+import type { MatchUp } from '@Types/tournamentTypes';
+
 // constants
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
@@ -11,7 +13,7 @@ export function getPairedPreviousMatchUpIsDoubleExit(params) {
 
   const previousRoundNumber = targetMatchUp.roundNumber > 1 && targetMatchUp.roundNumber - 1;
 
-  const structureMatchUps = getMappedStructureMatchUps({
+  const structureMatchUps: MatchUp[] = getMappedStructureMatchUps({
     structureId: structure.structureId,
     matchUpsMap,
   });
@@ -81,7 +83,9 @@ export function getPairedPreviousMatchUpIsDoubleExit(params) {
   });
 
   const pairedPreviousMatchUpStatus = pairedPreviousMatchUp?.matchUpStatus;
-  const pairedPreviousMatchUpIsDoubleExit = [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(pairedPreviousMatchUpStatus);
+  const pairedPreviousMatchUpIsDoubleExit = ([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as (string | undefined)[]).includes(
+    pairedPreviousMatchUpStatus,
+  );
 
   pushGlobalLog({
     method: 'getPairedPreviousMatchUpIsDoubleExit',

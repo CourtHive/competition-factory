@@ -225,6 +225,16 @@ export function announceGoesTo({
   modifyDrawNotice({ drawDefinition, tournamentId: tournamentRecord?.tournamentId, eventId: event?.eventId });
 }
 
+type OutcomeContext = SetMatchUpStateArgs & {
+  inContextMatchUp?: HydratedMatchUp;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  targetData?: Parameters<typeof declaredWinnerPlayedOn>[3];
+  dualWinningSideChange?: boolean;
+  matchUpsMap: MatchUpsMap;
+  structure?: Structure;
+  matchUp: MatchUp;
+} & ({ isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false });
+
 type TeamPlan = { apply: () => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
 
 function writeMatchUpState(params: SetMatchUpStateArgs) {
@@ -646,6 +656,12 @@ function checkImpliedCompletionGuard({
   structure,
   drawDefinition,
   event,
+}: Pick<SetMatchUpStateArgs, 'matchUpStatus' | 'winningSide' | 'score' | 'drawDefinition' | 'event'> & {
+  incomingMatchUpFormat?: string;
+  inContextMatchUp?: HydratedMatchUp;
+  isTeam: boolean;
+  matchUp: MatchUp;
+  structure?: Structure;
 }) {
   if (isTeam || !matchUpStatus || !REVERT_GUARDED_STATUSES.has(matchUpStatus)) return undefined;
   if (!winningSide && !checkScoreHasValue({ score })) return undefined;
@@ -684,7 +700,11 @@ function checkImpliedCompletionGuard({
   });
 }
 
-function validateMatchUpStateInputs({ drawDefinition, matchUpStatus, winningSide }) {
+function validateMatchUpStateInputs({
+  drawDefinition,
+  matchUpStatus,
+  winningSide,
+}: Pick<SetMatchUpStateArgs, 'drawDefinition' | 'matchUpStatus' | 'winningSide'>) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   if (matchUpStatus && [CANCELLED, INCOMPLETE, ABANDONED, TO_BE_PLAYED].includes(matchUpStatus) && winningSide)
@@ -854,7 +874,16 @@ function downstreamOf({
   return malformed ? { ...malformed, targetData: undefined, activeDownstream: undefined } : targets;
 }
 
-function checkDownstreamCompatibility({ matchUpTieId, activeDownstream, matchUpStatus, winningSide, matchUp }) {
+function checkDownstreamCompatibility({
+  matchUpTieId,
+  activeDownstream,
+  matchUpStatus,
+  winningSide,
+  matchUp,
+}: Pick<SetMatchUpStateArgs, 'matchUpTieId' | 'matchUpStatus' | 'winningSide'> & {
+  activeDownstream?: boolean;
+  matchUp: MatchUp;
+}) {
   const directingMatchUpStatus = isDirectingMatchUpStatus({ matchUpStatus });
 
   if (!matchUpTieId) {
@@ -1079,7 +1108,7 @@ function applyScoredTimes(
 ): void {
   if (entersOwnDualResult(matchUp, heldOwnBefore) && matchUp.schedule) delete matchUp.schedule.scoredTime;
   applyScoredTime(matchUp);
-  const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpTieId);
+  const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m: MatchUp) => m.matchUpId === matchUpTieId);
   if (dual?.schedule?.scoredTime) applyScoredTime(dual, 'retain');
 }
 
@@ -1135,6 +1164,16 @@ function handleTeamAutoCalc({
   matchUp,
   params,
   event,
+}: Pick<
+  SetMatchUpStateArgs,
+  'tournamentRecord' | 'disableAutoCalc' | 'enableAutoCalc' | 'drawDefinition' | 'winningSide' | 'event'
+> & {
+  inContextMatchUp?: HydratedMatchUp;
+  activeDownstream?: boolean;
+  matchUpsMap: MatchUpsMap;
+  structure?: Structure;
+  matchUp: MatchUp;
+  params: SetMatchUpStateArgs;
 }) {
   let dualWinningSideChange;
   let unprojectedExit = false;
@@ -1163,7 +1202,10 @@ function handleTeamAutoCalc({
   } else if (enableAutoCalc) {
     const existingDualMatchUpWinningSide = matchUp.winningSide;
 
-    const projection = projectTeamOutcome({ drawDefinition, matchUpsMap, structure, matchUp, event }, params);
+    const projection = projectTeamOutcome(
+      { drawDefinition, matchUpsMap, structure, matchUp, event } as Parameters<typeof projectTeamOutcome>[0],
+      params,
+    );
 
     const { projectedWinningSide, score } = projection;
     missingTeams = projection.missingTeams;
@@ -1214,7 +1256,17 @@ function handleTeamAutoCalc({
   return { dualWinningSideChange, unprojectedExit, refusal, apply };
 }
 
-function resolveQualifyingContext({ inContextMatchUp, winningSide, matchUp, params }) {
+function resolveQualifyingContext({
+  inContextMatchUp,
+  winningSide,
+  matchUp,
+  params,
+}: {
+  inContextMatchUp?: HydratedMatchUp;
+  winningSide?: number;
+  matchUp: MatchUp;
+  params: SetMatchUpStateArgs;
+}) {
   const qualifyingMatch = inContextMatchUp?.stage === QUALIFYING && inContextMatchUp.finishingRound === 1;
   const qualifierAdvancing = qualifyingMatch && winningSide;
   // A score on the call does not keep the qualifier's win: a status that keeps a score (IN_PROGRESS, SUSPENDED, ...)
@@ -1247,6 +1299,11 @@ function resolveTieMatchUpContext({
   matchUp,
   event,
   score,
+}: Pick<SetMatchUpStateArgs, 'drawDefinition' | 'matchUpStatus' | 'winningSide' | 'event' | 'score'> & {
+  matchUpTieId: string;
+  matchUpsMap: MatchUpsMap;
+  structure?: Structure;
+  matchUp: MatchUp;
 }) {
   const { matchUp: dualMatchUp } = findDrawMatchUp({
     matchUpId: matchUpTieId,
@@ -1325,12 +1382,18 @@ function resolveTieMatchUpContext({
  * The dual's own re-score is refused in exactly this state by `winningSideWithDownstreamDependencies`;
  * its lines get the same answer.
  */
-function lineDualRefusal(params, activeDownstream: boolean, winningSide?: number, matchUp?: MatchUp, stack?: string) {
+function lineDualRefusal(
+  params: OutcomeContext,
+  activeDownstream: boolean,
+  winningSide?: number,
+  matchUp?: MatchUp,
+  stack?: string,
+) {
   if (params.isCollectionMatchUp && isDoubleExit(params.dualMatchUp?.matchUpStatus) && activeDownstream) {
     return decorateResult({
       result: { error: CANNOT_CHANGE_OUTCOME },
       info: 'the dual holds a double exit whose produced result has been played on',
-      context: { dualMatchUpId: params.dualMatchUp.matchUpId, dualMatchUpStatus: params.dualMatchUp.matchUpStatus },
+      context: { dualMatchUpId: params.dualMatchUp!.matchUpId, dualMatchUpStatus: params.dualMatchUp!.matchUpStatus },
       stack,
     });
   }
@@ -1342,7 +1405,12 @@ function lineDualRefusal(params, activeDownstream: boolean, winningSide?: number
  * lines gave the dual, sent on to a played-on downstream. Asked of the dual before anything is written, whether or not
  * the line itself has propagated
  */
-function lineTakesDualWinnerRefusal(params, activeDownstream: boolean, winningSide?: number, matchUp?: MatchUp) {
+function lineTakesDualWinnerRefusal(
+  params: OutcomeContext,
+  activeDownstream: boolean,
+  winningSide?: number,
+  matchUp?: MatchUp,
+) {
   const refused = lineTakesPlayedOnDualWinner({
     dualWinningSide: params.isCollectionMatchUp ? params.dualMatchUp?.winningSide : undefined,
     autoCalcDisabled: params.autoCalcDisabled && params.disableAutoCalc !== false,
@@ -1371,7 +1439,7 @@ function lineTakesDualWinnerRefusal(params, activeDownstream: boolean, winningSi
 }
 
 /** rows 13 and 14: a winner named beneath a played-on downstream that is not the winner standing there */
-function changedWinnerRefusal(params) {
+function changedWinnerRefusal(params: OutcomeContext) {
   const { matchUp, winningSide, matchUpTieId, dualWinningSideChange, autoCalcDisabled } = params;
   // A LINE WHOSE OWN WINNER STANDS CAN STILL CHANGE ITS DUAL'S: a dual decided by its own call holds a winner its lines
   // need not project, and a line entered again (its winner unchanged, a score or an exit relabelled) tallies the dual
@@ -1391,7 +1459,7 @@ function changedWinnerRefusal(params) {
   });
 }
 
-function winningSideWithDownstreamDependencies(params) {
+function winningSideWithDownstreamDependencies(params: OutcomeContext) {
   const { matchUp, winningSide } = params;
   const refusal = changedWinnerRefusal(params);
   if (!refusal) {
@@ -1403,7 +1471,7 @@ function winningSideWithDownstreamDependencies(params) {
     // carries (or no longer carries) is settled on its own
     const relabelled = relabelWithoutDirection({
       matchUpId: params.matchUpId ?? matchUp.matchUpId,
-      ...params,
+      ...(params as Partial<Pick<OutcomeContext, 'matchUpId'>> & Omit<OutcomeContext, 'matchUpId'>),
     });
     if (relabelled.error) return relabelled;
     const { context } = relabelled;
@@ -1412,7 +1480,7 @@ function winningSideWithDownstreamDependencies(params) {
   return refusal;
 }
 
-function applyMatchUpValues(params) {
+function applyMatchUpValues(params: OutcomeContext) {
   const { tournamentRecord, matchUp, event } = params;
   const combinedPointCorrection =
     !!parse(resolveScoringFormat({ ...params, incoming: params.matchUpFormat }) ?? '')?.setFormat?.combinedPointTotal &&
@@ -1437,7 +1505,7 @@ function applyMatchUpValues(params) {
     removeWinningSide,
     context: 'sms',
     removeScore,
-  });
+  } as Parameters<typeof modifyMatchUpScore>[0]);
   if (result.error) return result;
 
   // recalculate dualMatchUp score if isCollectionMatchUp
@@ -1470,7 +1538,10 @@ function checkParticipants({
   winningSide,
   structure,
   matchUp,
-}) {
+}: Pick<
+  SetMatchUpStateArgs,
+  'appliedPolicies' | 'propagatingExit' | 'drawDefinition' | 'matchUpStatus' | 'winningSide'
+> & { assignedDrawPositions?: number[]; inContextMatchUp?: HydratedMatchUp; structure?: Structure; matchUp: MatchUp }) {
   if (appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring === false) return { ...SUCCESS };
 
   const participantsCount = inContextMatchUp?.sides?.map((side) => side.participantId).filter(Boolean).length;

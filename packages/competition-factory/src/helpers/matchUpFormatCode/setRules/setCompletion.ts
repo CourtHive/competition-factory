@@ -1,7 +1,7 @@
 import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
-import { parse } from '@Helpers/matchUpFormatCode/parse';
+import { parse, type SetFormat } from '@Helpers/matchUpFormatCode/parse';
 import {
   isTiebreakGamesScore,
   isTiebreakWon,
@@ -16,6 +16,8 @@ import {
 
 // constants
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
+
+import type { Set as ScoreSet } from '@Types/tournamentTypes';
 
 type CheckSetIsCompleteArgs = {
   matchUpScoringFormat?: any;
@@ -136,7 +138,7 @@ export function checkSetIsComplete({
  * previous behaviour exactly. A target of ONE — the sudden-death point a `F:TB1` decider is — cannot be
  * won by two, so the margin is capped at the target: `1-0` wins it.
  */
-function tiebreakReachesTarget(set, setFormat, isTiebreakSet?: boolean): boolean {
+function tiebreakReachesTarget(set: ScoreSet, setFormat: SetFormat | undefined, isTiebreakSet?: boolean): boolean {
   const tiebreakFormat = isTiebreakSet ? setFormat?.tiebreakSet : setFormat?.tiebreakFormat;
   const tiebreakTo = tiebreakFormat?.tiebreakTo;
   if (typeof tiebreakTo !== 'number') return true;
@@ -148,13 +150,17 @@ function tiebreakReachesTarget(set, setFormat, isTiebreakSet?: boolean): boolean
   return isTiebreakWon(high, low, tiebreakFormat);
 }
 
-export function getLeadingSide({ set }) {
+export function getLeadingSide({
+  set,
+}: {
+  set: Pick<ScoreSet, 'side1Score' | 'side2Score' | 'side1TiebreakScore' | 'side2TiebreakScore'>;
+}) {
   if (set.side1Score || set.side2Score) {
-    if (set.side1Score > set.side2Score) return 1;
-    if (set.side2Score > set.side1Score) return 2;
+    if (set.side1Score! > set.side2Score!) return 1;
+    if (set.side2Score! > set.side1Score!) return 2;
   } else if (set.side1TiebreakScore || set.side2TiebreakScore) {
-    if (set.side1TiebreakScore > set.side2TiebreakScore) return 1;
-    if (set.side2TiebreakScore > set.side1TiebreakScore) return 2;
+    if (set.side1TiebreakScore! > set.side2TiebreakScore!) return 1;
+    if (set.side2TiebreakScore! > set.side1TiebreakScore!) return 2;
   }
   return undefined;
 }

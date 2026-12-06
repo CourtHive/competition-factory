@@ -2,19 +2,28 @@ import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notif
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 
 // constants
+import type { Entry, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/eventConstants';
 
 /**
  * function called internally to cleanup event entries when individuals have been added to team events
  */
-export function updateTeamEventEntries({ individualParticipantIds, groupingParticipantId, tournamentRecord }) {
+export function updateTeamEventEntries({
+  individualParticipantIds,
+  groupingParticipantId,
+  tournamentRecord,
+}: {
+  individualParticipantIds: string[];
+  groupingParticipantId: string;
+  tournamentRecord: Tournament;
+}) {
   const relevantEvents = (tournamentRecord.events ?? []).filter(
     (event) =>
       event?.eventType === TEAM && event?.entries?.some((entry) => entry.participantId === groupingParticipantId),
   );
 
-  const filterEntry = (entry) => !individualParticipantIds.includes(entry.participantId);
+  const filterEntry = (entry: Entry) => !individualParticipantIds.includes(entry.participantId);
   const tournamentId = tournamentRecord.tournamentId;
 
   for (const event of relevantEvents) {

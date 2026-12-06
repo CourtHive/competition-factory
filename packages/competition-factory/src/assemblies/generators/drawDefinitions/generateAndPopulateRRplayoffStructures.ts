@@ -8,13 +8,23 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpId } from '@Functions/global/extractors';
 
+import type { AvailablePlayoffProfile } from '@Query/drawDefinition/getAvailablePlayoffProfiles';
+import type { GenerateAndPopulateArgs } from './generateAndPopulatePlayoffStructures';
+
 // constants
 import { INCOMPLETE_SOURCE_STRUCTURE, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TALLY } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function generateAndPopulateRRplayoffStructures(params) {
+type RRPlayoffArgs = GenerateAndPopulateArgs &
+  Pick<AvailablePlayoffProfile, 'groupCount' | 'groupSize'> & {
+    sourceStructureId: string;
+    requireSequential?: boolean;
+    provisionalPositioning?: boolean;
+  };
+
+export function generateAndPopulateRRplayoffStructures(params: RRPlayoffArgs) {
   const stack = 'generateAndPopulateRRplayoffStructures';
   if (!params.playoffGroups) {
     return decorateResult({
@@ -40,7 +50,7 @@ export function generateAndPopulateRRplayoffStructures(params) {
     playoffGroups,
     groupCount,
     groupSize,
-    ...params,
+    ...(params as Partial<typeof params>),
   });
 
   if (processResult.error) return decorateResult({ result: processResult, stack });
@@ -50,14 +60,19 @@ export function generateAndPopulateRRplayoffStructures(params) {
     links: playoffLinks = [],
     finishingPositionTargets,
     positionRangeMap,
+  }: {
+    structures?: typeof processResult.structures;
+    links?: typeof processResult.links;
+    finishingPositionTargets?: { finishingPositions: number[] }[];
+    positionRangeMap?: Record<number, NonNullable<AvailablePlayoffProfile['playoffFinishingPositionRanges']>[number]>;
   } = processResult;
 
   const positionsPlayedOff = finishingPositionTargets
     ?.flatMap(({ finishingPositions }) => finishingPositions)
-    .flatMap((finishingPosition) => positionRangeMap[finishingPosition].finishingPositions);
+    .flatMap((finishingPosition) => positionRangeMap![finishingPosition].finishingPositions);
 
-  drawDefinition.structures.push(...playoffStructures);
-  drawDefinition.links.push(...playoffLinks);
+  drawDefinition.structures!.push(...playoffStructures);
+  drawDefinition.links!.push(...playoffLinks);
 
   const { matchUps: inContextDrawMatchUps, matchUpsMap } = getAllDrawMatchUps({
     inContext: true,
@@ -88,14 +103,14 @@ export function generateAndPopulateRRplayoffStructures(params) {
     structureId: sourceStructureId,
     drawDefinition,
   });
-  const finishingPositionParticipantIds = {};
+  const finishingPositionParticipantIds: Record<number, (string | undefined)[]> = {};
   positionAssignments?.forEach((assignment) => {
     const participantResult = firstClassOrExtension({
       element: assignment,
       attribute: 'tally',
       name: TALLY,
     });
-    const groupOrder = participantResult?.groupOrder;
+    const groupOrder: number | undefined = participantResult?.groupOrder;
     if (groupOrder) {
       if (!finishingPositionParticipantIds[groupOrder]) finishingPositionParticipantIds[groupOrder] = [];
       finishingPositionParticipantIds[groupOrder].push(assignment.participantId);

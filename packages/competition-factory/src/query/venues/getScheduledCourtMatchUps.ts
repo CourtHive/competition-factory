@@ -26,6 +26,7 @@ export function getScheduledCourtMatchUps(
 
   const { scheduleVisibilityFilters, tournamentRecord, matchUpFilters, venueMatchUps, courtId } = params;
 
+  // TODO(B10): The profile lookup requires tournamentRecords, so the stored round order is ignored.
   const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
 
   if (Array.isArray(venueMatchUps)) return { matchUps: getCourtMatchUps({ matchUps: venueMatchUps, courtId }) };
@@ -35,11 +36,11 @@ export function getScheduledCourtMatchUps(
     tournamentRecord,
     matchUpFilters,
   });
-  const matchUps = getCourtMatchUps({ matchUps: tournamentMatchUps, courtId });
+  const matchUps = getCourtMatchUps({ matchUps: tournamentMatchUps!, courtId });
 
   return { matchUps };
 
-  function getCourtMatchUps({ matchUps, courtId }) {
+  function getCourtMatchUps({ matchUps, courtId }: { matchUps: HydratedMatchUp[]; courtId: string }) {
     const courtMatchUps = matchUps.filter((matchUp) => {
       // allocatedCourtIds only applies to TEAM matchUps
       const allocatedCourtIds = matchUp.schedule?.allocatedCourts?.map(({ courtId }) => courtId);
@@ -67,6 +68,7 @@ export function getScheduledVenueMatchUps({
   const paramsCheck = requireParams({ tournamentRecord, venueId }, [TOURNAMENT_RECORD, VENUE_ID]);
   if (paramsCheck.error) return paramsCheck;
 
+  // TODO(B10): The profile lookup requires tournamentRecords, so the stored round order is ignored.
   const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
 
   const { matchUps: tournamentMatchUps } = allTournamentMatchUps({
@@ -74,11 +76,11 @@ export function getScheduledVenueMatchUps({
     tournamentRecord,
     matchUpFilters,
   });
-  const matchUps = getVenueMatchUps({ matchUps: tournamentMatchUps, venueId });
+  const matchUps = getVenueMatchUps({ matchUps: tournamentMatchUps!, venueId });
 
   return { matchUps };
 
-  function getVenueMatchUps({ matchUps, venueId }) {
+  function getVenueMatchUps({ matchUps, venueId }: { matchUps: HydratedMatchUp[]; venueId: string }) {
     const venueMatchUps = matchUps.filter((matchUp) => {
       // allocatedCourtIds only applies to TEAM matchUps
       const allocatedVenueIds = matchUp.schedule?.allocatedCourts?.map(({ venueId }) => venueId);

@@ -8,6 +8,7 @@ import { withContextExclusion } from './contextExclusion';
 // Constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { GetMatchUpsArgs, GroupsMatchUpsResult } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { eventMatchUps } from './getEventMatchUps';
 
 export function tournamentMatchUps(params: GetMatchUpsArgs) {
@@ -52,6 +53,7 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
   const { appliedPolicies: tournamentAppliedPolicies } = getAppliedPolicies({
     tournamentRecord,
   });
+  // TODO(B10): Requesting one event by id removes that event before its matchUps can be filtered.
   const filteredEventIds = contextFilters?.eventIds ?? [];
   const eventsDrawsMatchUps = events
     .filter((event) => !filteredEventIds.includes(event.eventId))
@@ -85,14 +87,20 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
       });
     });
 
-  const eventsDrawMatchUpsResult = eventsDrawsMatchUps.reduce(
-    (matchUps, eventMatchUps) => {
+  const eventsDrawMatchUpsResult = eventsDrawsMatchUps.reduce<{
+    [key: string]: MatchUp[] | number;
+    matchUpsCount: number;
+  }>(
+    (matchUps, eventMatchUps: Omit<GroupsMatchUpsResult, 'participants' | 'matchUpsCount' | 'matchUpsMap'>) => {
       const keys =
-        eventMatchUps && Object.keys(eventMatchUps).filter((key) => !['success', 'matchUpsMap'].includes(key));
+        eventMatchUps &&
+        (Object.keys(eventMatchUps) as (keyof typeof eventMatchUps)[]).filter(
+          (key) => !['success', 'matchUpsMap'].includes(key),
+        );
       keys?.forEach((key) => {
         if (Array.isArray(eventMatchUps[key])) {
           if (!matchUps[key]) matchUps[key] = [];
-          matchUps[key] = matchUps[key].concat(eventMatchUps[key]);
+          matchUps[key] = (matchUps[key] as MatchUp[]).concat(eventMatchUps[key]);
           if (matchUps.matchUpsCount !== undefined) {
             matchUps.matchUpsCount += eventMatchUps[key].length;
           } else {
