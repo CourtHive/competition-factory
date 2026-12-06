@@ -97,16 +97,26 @@ function writeTimeItem(params: AddTimeItemArgs) {
     timeItem.createdAt ??= nowIso();
   }
 
-  if (removePriorValues) element.timeItems = element.timeItems.filter(({ itemType }) => timeItem.itemType !== itemType);
+  if (removePriorValues)
+    element.timeItems = element.timeItems.filter(({ itemType }: TimeItem) => timeItem.itemType !== itemType);
 
   // if priorValues are being remvoed and there is no new itemValue, do not add by pushing
+  // TODO(B10): Replacing a previous value with false or zero removes the history without storing the replacement.
   const doNotAdd = removePriorValues && !timeItem.itemValue;
   if (!doNotAdd) element.timeItems.push(timeItem);
 
   return { ...SUCCESS };
 }
 
-function hasEquivalentTimeItem({ element, duplicateValues, timeItem }) {
+function hasEquivalentTimeItem({
+  element,
+  duplicateValues,
+  timeItem,
+}: {
+  element: { timeItems?: TimeItem[] };
+  duplicateValues: boolean;
+  timeItem: TimeItem;
+}) {
   // check if timeItem with equivalent value already exists
   const { itemType, itemSubTypes, itemValue } = timeItem;
   const existingTimeItem =
@@ -118,6 +128,7 @@ function hasEquivalentTimeItem({ element, duplicateValues, timeItem }) {
     })?.timeItem;
 
   return (
+    // TODO(B10): Object-valued items with the same fields in a different order both survive duplicate suppression.
     existingTimeItem && JSON.stringify(existingTimeItem?.itemValue) === JSON.stringify(itemValue) && !duplicateValues
   );
 }
@@ -252,7 +263,7 @@ export function addEventTimeItem(params: AddTimeItemArgs & { disableNotice?: boo
   return tournamentRecord && !disableNotice ? withEventChangeNotice({ tournamentRecord, event }, write) : write();
 }
 
-export function resetTimeItems({ element }) {
+export function resetTimeItems({ element }: { element?: { timeItems?: TimeItem[] } | null }) {
   if (!element) return { error: MISSING_VALUE };
   element.timeItems = [];
   return { ...SUCCESS };

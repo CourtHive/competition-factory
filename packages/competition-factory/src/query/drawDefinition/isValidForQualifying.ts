@@ -5,8 +5,8 @@ import { isString } from '@Tools/objects';
 // constants
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { BOTTOM_UP, RANDOM, TOP_DOWN, WATERFALL } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, DrawLink } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 
 type IsValidForQualifyingArgs = {
@@ -23,7 +23,8 @@ export function isValidForQualifying({ structureId, drawDefinition }: IsValidFor
   });
   if (result.error) return result;
 
-  const targetFeedProfiles = result.links.target.flatMap((t) => t.target.feedProfile).filter(Boolean);
+  // TODO(B10): An unknown structure ID in a populated draw returns valid for qualifying.
+  const targetFeedProfiles = result.links.target.flatMap((t: DrawLink) => t.target.feedProfile).filter(Boolean);
 
   const valid = !intersection([BOTTOM_UP, TOP_DOWN, RANDOM, WATERFALL], targetFeedProfiles).length;
 

@@ -10,9 +10,9 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { INVALID_STRUCTURE, MISSING_VALUE, NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
+import type { DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, DRAW_DEFINITION } from '@Constants/attributeConstants';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -50,6 +50,7 @@ export function removeRoundMatchUps({
   // cannot be a round robin structure
   if (structuresOf(structure)) return { error: INVALID_STRUCTURE };
 
+  // TODO(B10): A legacy item structure with no match list throws while deciding whether its rounds are ad hoc.
   const isAdHocStructure = isAdHoc({ structure });
 
   if (isAdHocStructure) {
@@ -89,17 +90,18 @@ function removeAdHocRound({
   let roundRemoved = false;
 
   const roundNumbers: number[] = matchUps
-    .reduce((nums: number[], matchUp) => {
+    .reduce((nums: number[], matchUp: MatchUp) => {
       const roundNumber = matchUp?.roundNumber;
       if (!roundNumber) return nums;
       return nums.includes(roundNumber) ? nums : nums.concat(roundNumber);
     }, [])
     .sort(numericSort);
   if (roundNumbers.includes(roundNumber)) {
-    const updatedMatchUps = matchUps.filter((matchUp) => {
+    const updatedMatchUps = matchUps.filter((matchUp: MatchUp) => {
       const target =
         matchUp.roundNumber === roundNumber &&
-        (!completedMatchUpStatuses.includes(matchUp.matchUpStatus) || removeCompletedMatchUps);
+        (!(completedMatchUpStatuses as readonly MatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus) ||
+          removeCompletedMatchUps);
       if (target) {
         deletedMatchUpIds.push(matchUp.matchUpId);
         if (matchUp.tieMatchUps) {
@@ -118,11 +120,12 @@ function removeAdHocRound({
         eventId,
       });
 
-      const stillContainsRoundNumber = updatedMatchUps.some((matchUp) => matchUp.roundNumber === roundNumber);
+      const stillContainsRoundNumber = updatedMatchUps.some((matchUp: MatchUp) => matchUp.roundNumber === roundNumber);
 
       if (!stillContainsRoundNumber) {
         updatedMatchUps.forEach((matchUp) => {
           if (matchUp.roundNumber > roundNumber) {
+            // TODO(B10): Removing the first team round renumbers the dual but leaves its rubbers on the old round.
             matchUp.roundNumber -= 1;
 
             modifyMatchUpNotice({

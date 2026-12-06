@@ -56,6 +56,9 @@ Profiles are scored by counting their populated scope fields. A profile that spe
 | `dateRanges`         | `startDate`/`endDate` within range               |
 | `category.*`         | Each populated CategoryScope field               |
 
+`dateRanges` are matched against the draw's `startDate` and `endDate` where the draw has them, else the event's,
+else the tournament's, so an event or draw shorter than the tournament is dated by its own days.
+
 **Priority override:** If any matching profile has an explicit `priority` number, the highest priority wins regardless of specificity score.
 
 **An absent value never matches.** A profile that declares a filter does **not** match an event lacking that field at all — a profile scoped to `ratingTypes: ['WTN']` does not match an event with no `ratingType`, rather than matching it vacuously. This applies to every array-valued scope field above, and is long-standing behaviour rather than a new rule.

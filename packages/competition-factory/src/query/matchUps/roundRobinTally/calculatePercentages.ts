@@ -28,6 +28,7 @@ export function calculatePercentages({
       tallyPolicy?.groupTotalSetsPlayed || groupingTotal === 'setsPct'
         ? totalSets
         : perPlayer * (bracketSetsToWin || 0) || setsWon + setsLost;
+    // TODO(B10): A straight-sets best-of-five win tallied under a best-of-three group format gives a sets share of 1.5.
     const setsPct = percentage(setsWon, setsTotal);
 
     const tieMatchUpsWon = participantResults[participantId].tieMatchUpsWon;

@@ -40,7 +40,7 @@ export function unPublishTournamentInfo(params: UnPublishTournamentInfoArgs) {
   return { ...SUCCESS };
 }
 
-function unpublish({ removePriorValues = true, tournamentRecord, status = PUBLIC }) {
+function unpublish({ removePriorValues = true, tournamentRecord, status = PUBLIC }: UnPublishTournamentInfoArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const itemType = `${PUBLISH}.${STATUS}`;

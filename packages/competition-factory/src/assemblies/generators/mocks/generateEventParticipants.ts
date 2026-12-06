@@ -49,6 +49,7 @@ export function generateEventParticipants(params): ResultType & {
   const isMixedDoubles = eventParticipantType === PAIR && coercedGender(gender) === MIXED;
   const gendersCount = isMixedDoubles ? { [MALE]: participantsCount, [FEMALE]: participantsCount } : undefined;
 
+  // TODO(B10): Omitting the event index writes the literal "undefined" into generated participant IDs.
   const idPrefix = participantsProfile.idPrefix ? `E-${eventIndex}-${participantsProfile.idPrefix}` : undefined;
   const generated = generateParticipants({
     ...participantsProfile,

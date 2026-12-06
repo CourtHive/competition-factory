@@ -26,7 +26,6 @@ import { isObject } from '@Tools/objects';
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
-import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import type { EventPublishStateEntry } from '@Types/viewTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { getParticipants } from './getParticipants';
@@ -66,6 +65,8 @@ export type DerivedEventInfo = {
     category?: Category;
     gender?: GenderUnion;
     wheelchairClass?: WheelchairClassUnion;
+    startDate?: string;
+    endDate?: string;
     [extension: `_${string}`]: unknown;
   };
 };
@@ -92,19 +93,14 @@ export type DerivedDrawInfo = {
     drawSize: number;
     drawId: string;
     stages: StageTypeUnion[];
+    startDate?: string;
+    endDate?: string;
   };
 };
 
 /** an event's publish state as `getPublishState({ event })` answers it, keyed by eventId */
 export type EventsPublishStatuses = {
-  [eventId: string]: {
-    status: {
-      published: boolean;
-      publishedDrawIds?: string[];
-      publishedSeeding?: { published?: boolean; seedingScaleNames?: unknown; drawIds?: string[] };
-      drawDetails?: { [drawId: string]: DrawPublishingDetails };
-    };
-  };
+  [eventId: string]: EventPublishStateEntry;
 };
 
 type RRContainerInfo = {
@@ -318,10 +314,7 @@ function processEvent({
   withDraws,
   matchUps,
 }: ParticipantEntryArgs & {
-  eventsPublishStatuses: Record<
-    string,
-    (EventPublishStateEntry | EventsPublishStatuses[string]) & { publishedSeeding?: never }
-  >;
+  eventsPublishStatuses: EventsPublishStatuses;
   derivedEventInfo: DerivedEventInfo;
   derivedDrawInfo: DerivedDrawInfo;
   getRanking: RankingLookup;
@@ -341,6 +334,8 @@ function processEvent({
     eventName,
     category,
     entries = [],
+    startDate,
+    endDate,
     eventId,
     gender,
   } = event;
@@ -349,7 +344,6 @@ function processEvent({
   const flights = flightProfile?.flights ?? [];
 
   const publishStatuses = getPublishState({ event }).publishState;
-  // TODO(B10): getPublishState permits partial draw details, while the participant query promises complete details.
   if (publishStatuses) eventsPublishStatuses[eventId] = publishStatuses;
   const publishedSeeding = publishStatuses?.status?.publishedSeeding;
 
@@ -363,7 +357,9 @@ function processEvent({
       wheelchairClass,
       eventName,
       eventType,
+      startDate,
       category,
+      endDate,
       eventId,
       gender,
     };
@@ -408,8 +404,7 @@ function processEvent({
       individualParticipantIds.forEach(addEventEntry);
     }
   }
-  // TODO(B10): The published seeding lives under status; this top-level read misses it.
-  const eventPublishedSeeding = eventsPublishStatuses?.[eventId]?.publishedSeeding;
+  const eventPublishedSeeding = eventsPublishStatuses?.[eventId]?.status?.publishedSeeding;
 
   // Draw entries are read with each draw's structures in `structureSort` order, and everything after them reads that
   // order too. It was the STORED array, sorted in place: a query that reordered the record. Sorted here on a
@@ -505,14 +500,16 @@ function processEvent({
   }
 }
 
-function getSeedingMap(assignments): SeedingMap | undefined {
-  // TODO(B10): An unassigned seed contributes a key for an absent participantId.
+function getSeedingMap(assignments?: SeedAssignment[]): SeedingMap | undefined {
+  // a seed not yet assigned to a participant has nobody to map
   return assignments
     ? Object.assign(
         {},
-        ...assignments.map(({ participantId, seedValue, seedNumber }) => ({
-          [participantId]: { seedValue, seedNumber },
-        })),
+        ...assignments
+          .filter(({ participantId }) => participantId)
+          .map(({ participantId, seedValue, seedNumber }) => ({
+            [participantId as string]: { seedValue, seedNumber },
+          })),
       )
     : undefined;
 }
@@ -592,7 +589,7 @@ function processDrawEntries({
 }) {
   const drawDefinition = drawDefinitions.find((drawDefinition: DrawDefinition) => drawDefinition.drawId === drawId);
   const scaleNames = [category?.categoryName, category?.ageCategoryCode].filter(Boolean);
-  const { structures = [], drawOrder, drawName, drawType } = drawDefinition ?? {};
+  const { structures = [], drawOrder, drawName, drawType, startDate, endDate } = drawDefinition ?? {};
   const flight = flights?.find((flight: Flight) => flight.drawId === drawId);
   const entries = drawDefinition?.entries || flight?.drawEntries || [];
   const flightNumber = flight?.flightNumber;
@@ -696,9 +693,9 @@ function processDrawEntries({
     }
   }
 
-  // TODO(B10): A structure with no stage adds undefined to the published list of stages.
+  // `stage` is required, but an imported structure may omit it: there is then no stage to list
   const stages = (drawDefinition?.structures ?? []).reduce((stages: Structure['stage'][], structure: Structure) => {
-    if (!stages.includes(structure.stage)) stages.push(structure.stage);
+    if (structure.stage && !stages.includes(structure.stage)) stages.push(structure.stage);
     return stages;
   }, []);
 
@@ -717,7 +714,9 @@ function processDrawEntries({
     drawOrder,
     drawName,
     drawType,
+    startDate,
     drawSize,
+    endDate,
     drawId,
     stages,
   };
@@ -918,7 +917,6 @@ function processPotentialParticipants({
       if (!participantMap[relevantParticipantId]) {
         return;
       }
-      // TODO(B10): This accumulator is keyed by matchUpId; MappedParticipant declares an array.
       participantMap[relevantParticipantId].potentialMatchUps[matchUpId] = definedAttributes({
         tournamentId: tournamentRecord?.tournamentId,
         matchUpId,

@@ -72,7 +72,7 @@ const STORED_MATCHUP_KEYS = new Set([
 ]);
 
 // Stored attributes that hydration also writes; dropped only from a matchUp that says it is hydrated.
-const HYDRATED_VALUE_KEYS = ['roundName', 'endDate'];
+const HYDRATED_VALUE_KEYS = ['roundName', 'endDate'] as const;
 
 // The attributes a stored (native) schedule holds — what migrateTournamentRecord promotes out of timeItems, plus
 // what scoring and calling stamp. Hydration adds names, timing estimates and recovery times to these.
@@ -103,7 +103,7 @@ const TIE_DERIVED_KEYS = [
   'roundNumber',
   'roundPosition',
   'winnerMatchUpId',
-];
+] as const;
 
 // Every attribute of a stored Side, plus the two a stored TEAM tie side carries for its draw position.
 const STORED_SIDE_KEYS = new Set([
@@ -212,7 +212,7 @@ export function dehydrateMatchUp(storedOrHydrated: MatchUp, context: DehydrateCo
   const hydrated = context.hydrated || !!matchUp.hasContext;
 
   for (const key of Object.keys(matchUp)) {
-    if (!STORED_MATCHUP_KEYS.has(key)) delete matchUp[key];
+    if (!STORED_MATCHUP_KEYS.has(key)) delete (matchUp as HydratedMatchUp & Record<string, unknown>)[key];
   }
   if (tieMatchUp) for (const key of TIE_DERIVED_KEYS) delete matchUp[key];
   if (hydrated) dropHydratedValues(matchUp, context);
@@ -244,7 +244,7 @@ function dropHydratedValues(matchUp: HydratedMatchUp, context: DehydrateContext)
   }
   if (matchUp.schedule && typeof matchUp.schedule === 'object') {
     const schedule = pick(matchUp.schedule, STORED_SCHEDULE_KEYS);
-    for (const key of Object.keys(schedule))
+    for (const key of Object.keys(schedule) as (keyof typeof schedule)[])
       if (schedule[key] === undefined || schedule[key] === null) delete schedule[key];
     if (Object.keys(schedule).length) matchUp.schedule = schedule;
     else delete matchUp.schedule;
@@ -377,6 +377,7 @@ function pick<T extends object>(source: T | undefined, keys: Set<string>): Parti
 }
 
 export function getMatchUpFormatMap({ tournamentRecord }: { tournamentRecord: Tournament }) {
+  // TODO(B10): An event and draw sharing an ID overwrite each other’s format in this map.
   const matchUpFormatMap: Record<string, string> = {};
 
   for (const event of tournamentRecord.events ?? []) {

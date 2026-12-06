@@ -1,6 +1,7 @@
 import { setParticipantScaleItem } from '@Mutate/participants/scaleItems/addScaleItems';
 import { getLadderOrdering, getLadderPolicy } from '@Query/ladder/getLadderPolicy';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import type { RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 
@@ -54,7 +55,7 @@ export function refreshLadderRatings(params: RefreshArgs): ResultType & { update
 
   const policy = getLadderPolicy({ ...params, structure });
   const ratingType = policy.ratingType;
-  if (!ratingType || !ratingsParameters[ratingType]) {
+  if (!ratingType || !(ratingsParameters as RatingScaleProfiles)[ratingType]) {
     return { error: INVALID_VALUES, info: `policy.ratingType is missing or unknown: ${ratingType}` };
   }
 
@@ -84,7 +85,9 @@ export function refreshLadderRatings(params: RefreshArgs): ResultType & { update
       participantId,
       tournamentRecord,
     });
+    // TODO(B10): A missing seated participant leaves earlier ratings in this refresh already written.
     if (result.error) return result;
+    // TODO(B10): Repeating a refresh of the same value counts the participant again.
     updated += 1;
   }
 

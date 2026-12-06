@@ -1,6 +1,7 @@
 import { getLadderPolicy, getLadderOrdering } from '@Query/ladder/getLadderPolicy';
 import { participantScaleItem } from '@Query/participant/participantScaleItem';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import type { RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { resolveLadderStructure } from '@Query/ladder/resolveLadderContext';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { isObject } from '@Tools/objects';
@@ -80,7 +81,7 @@ export function getLadderStanding(params: StandingArgs): LadderStanding {
 
   const policy = getLadderPolicy(params);
   const ratingType = policy.ratingType;
-  const parameters = ratingType ? ratingsParameters[ratingType] : undefined;
+  const parameters = ratingType ? (ratingsParameters as RatingScaleProfiles)[ratingType] : undefined;
   // An unknown rating type cannot be ordered. Falling back to stored positions would present a
   // misconfiguration as a working ladder, so the stored order is returned unchanged and the caller
   // sees no ratingValue — the tell that nothing was derived.

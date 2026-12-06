@@ -40,6 +40,7 @@ export function getAwardPoints({
   };
 
   let awardPoints = 0;
+  let awardDefined = false;
   let requireWin: boolean | undefined;
   let s, t, d;
 
@@ -68,6 +69,7 @@ export function getAwardPoints({
     d = getValue(defaultDef, flightNumber).value;
     // the most specific definition that sets a value decides, even when that value is 0
     awardPoints = s ?? t ?? d ?? 0;
+    awardDefined = [s, t, d].some((value) => value !== undefined);
 
     requireWin =
       (s !== undefined && sizeDefined.requireWin) ||
@@ -83,16 +85,19 @@ export function getAwardPoints({
     s = getValue(sizeDefined, flightNumber).value;
     d = getValue(defaultDef, flightNumber).value;
     awardPoints = s ?? d ?? 0;
+    awardDefined = [s, d].some((value) => value !== undefined);
 
     requireWin = s === undefined ? defaultDef?.requireWin : sizeDefined.requireWin;
   } else if (isConvertableInteger(valueObj) && winAccessor === undefined) {
     // when using participantWon non-objects are not valid
     awardPoints = valueObj;
+    awardDefined = true;
   }
 
   if (flightNumber && flights?.pct?.[flightNumber]) {
     awardPoints = Math.round(awardPoints * flights.pct[flightNumber]);
   }
 
-  return { awardPoints, requireWin };
+  // awardDefined tells an explicit 0 ("no points") from no award at all
+  return { awardPoints, awardDefined, requireWin };
 }

@@ -1,6 +1,6 @@
-import { TimeItem } from '@Types/tournamentTypes';
+import type { TimeItem } from '@Types/tournamentTypes';
 
-function getTimeStamp(item) {
+function getTimeStamp(item: TimeItem) {
   return !item.createdAt ? 0 : new Date(item.createdAt).getTime();
 }
 

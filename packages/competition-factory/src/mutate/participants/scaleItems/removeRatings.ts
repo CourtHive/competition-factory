@@ -4,6 +4,7 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 // constants and fixtures
 import { EVENT_TYPE, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
 import { EventTypeUnion, Participant, Tournament } from '@Types/tournamentTypes';
+import type { RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DYNAMIC, RATING, SCALE } from '@Constants/scaleConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -16,7 +17,7 @@ export function removeRatings(params: {
 }) {
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true, [EVENT_TYPE]: true },
-    { ratingType: false, [VALIDATE]: (value) => ratingsParameters[value] },
+    { ratingType: false, [VALIDATE]: (value: string) => (ratingsParameters as RatingScaleProfiles)[value] },
   ]);
   if (paramsCheck.error) return paramsCheck;
 

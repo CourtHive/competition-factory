@@ -19,7 +19,7 @@ import { DrawDefinition, Event, MatchUp, PositionAssignment, Structure, Tourname
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { CONTAINER, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   DOUBLE_WALKOVER,
@@ -297,8 +297,8 @@ function getByeAdvancementInconsistency(
   const { sides, winnerMatchUpId, matchUpId } = matchUp;
   if (!sides || !winnerMatchUpId) return undefined;
 
-  const byeSides = sides.filter((side) => side.bye);
-  const participantSides = sides.filter((side) => side.participantId && !side.bye);
+  const byeSides = sides.filter((side: HydratedSide) => side.bye);
+  const participantSides = sides.filter((side: HydratedSide) => side.participantId && !side.bye);
   if (byeSides.length !== 1 || participantSides.length !== 1) return undefined;
 
   const winnerMatchUp = matchUpById.get(winnerMatchUpId);
@@ -306,7 +306,8 @@ function getByeAdvancementInconsistency(
   if (!winnerMatchUp || winnerMatchUp.structureId !== matchUp.structureId) return undefined;
 
   const advancingParticipantId = participantSides[0].participantId;
-  if ((winnerMatchUp.sides ?? []).some((side) => side.participantId === advancingParticipantId)) return undefined;
+  if ((winnerMatchUp.sides ?? []).some((side: HydratedSide) => side.participantId === advancingParticipantId))
+    return undefined;
 
   return {
     matchUpId,
@@ -476,7 +477,7 @@ function getWinnerAdvancementInconsistency(
   if (!winnerSide?.participantId || !winnerMatchUp) return undefined;
 
   const advancedParticipantIds = (winnerMatchUp.sides ?? [])
-    .map((side) => side.participantId)
+    .map((side: HydratedSide) => side.participantId)
     .filter(Boolean) as string[];
   const winnerAdvanced = advancedParticipantIds.includes(winnerSide.participantId);
   const loserAdvanced = !!loserSide?.participantId && advancedParticipantIds.includes(loserSide.participantId);

@@ -418,13 +418,20 @@ export function deferInContextMatchUp(
   return { ...SUCCESS };
 }
 
-export function updateInContextMatchUp({ tournamentId, inContextMatchUp }) {
+export function updateInContextMatchUp({
+  tournamentId,
+  inContextMatchUp,
+}: {
+  tournamentId?: string;
+  inContextMatchUp?: Partial<HydratedMatchUp> | null;
+}) {
   if (!inContextMatchUp) {
     return { error: MISSING_MATCHUP };
   }
   addNotice({
     payload: { inContextMatchUp, tournamentId },
     topic: UPDATE_INCONTEXT_MATCHUP,
+    // TODO(B10): Two tournaments sharing a match ID overwrite each other’s pending update.
     key: inContextMatchUp.matchUpId,
   });
 
@@ -478,7 +485,7 @@ export function deleteDrawNotice({ tournamentId, eventId, drawId }: DeleteDrawNo
 }
 
 type ModifyDrawNoticeArgs = {
-  drawDefinition: DrawDefinition;
+  drawDefinition?: DrawDefinition;
   structureIds?: string[];
   structureId?: string;
   tournamentId?: string;
@@ -505,18 +512,31 @@ export function modifyDrawNotice(
   return { ...SUCCESS };
 }
 
-export function modifySeedAssignmentsNotice({ drawDefinition, tournamentId, structure, eventId }) {
+type AssignmentNoticeArgs = {
+  drawDefinition?: DrawDefinition;
+  structure?: Structure;
+  tournamentId?: string;
+};
+
+export function modifySeedAssignmentsNotice({
+  drawDefinition,
+  tournamentId,
+  structure,
+  eventId,
+}: AssignmentNoticeArgs & { eventId?: string }) {
   const paramsCheck = requireParams({ drawDefinition, structure }, [DRAW_DEFINITION, STRUCTURE]);
   if (paramsCheck.error) return paramsCheck;
 
-  const seedAssignments = structure.seedAssignments;
-  const structureId = structure.structureId;
-  const drawId = drawDefinition.drawId;
+  // requireParams checked both objects before any notice reads them.
+  const seedAssignments = structure!.seedAssignments;
+  const structureId = structure!.structureId;
+  const drawId = drawDefinition!.drawId;
 
   addNotice({
     payload: { tournamentId, eventId, drawId, structureId, seedAssignments },
     topic: MODIFY_SEED_ASSIGNMENTS,
-    key: drawDefinition.drawId,
+    // TODO(B10): Two structures seeded before dispatch share this key and only the last reaches the subscriber.
+    key: drawDefinition!.drawId,
   });
   modifyDrawNotice({
     structureIds: [structureId],
@@ -535,18 +555,18 @@ export function modifyPositionAssignmentsNotice({
   structure,
   event,
   stampOwner = false,
-}) {
+}: AssignmentNoticeArgs & { event?: Pick<Event, 'eventId'>; stampOwner?: boolean }) {
   const paramsCheck = requireParams({ drawDefinition, structure }, [DRAW_DEFINITION, STRUCTURE]);
   if (paramsCheck.error) return paramsCheck;
 
   // the getter returns `{ positionAssignments }`: the notice carries the array, which every consumer iterates
   const { positionAssignments } = getPositionAssignments({ structure });
-  const structureId = structure.structureId;
-  const drawId = drawDefinition.drawId;
+  const structureId = structure!.structureId;
+  const drawId = drawDefinition!.drawId;
   const owner = outcomeWriterIdentity(drawDefinition);
-  const observed = recordAssignmentNotice(drawDefinition, structureId);
+  const observed = recordAssignmentNotice(drawDefinition!, structureId);
   // A group owns its assignments. modifyDrawNotice stamps the draw and its top-level structures.
-  if ((stampOwner || observed) && !drawDefinition.structures?.includes(structure)) stampUpdatedAt(structure);
+  if ((stampOwner || observed) && !drawDefinition!.structures?.includes(structure!)) stampUpdatedAt(structure);
   tournamentId ??= owner?.tournamentId;
   const eventId = event?.eventId ?? owner?.event?.eventId;
 

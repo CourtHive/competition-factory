@@ -169,8 +169,8 @@ function completeStructureMatchUps({
       [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(targetMatchUp.matchUpStatus);
 
     if (targetMatchUp?.readyToScore && !isDoubleExit) {
-      // TODO(B10): Random completion passes false as winningSide to a generator that declares a number.
-      const winningSide = !randomWinningSide && 1;
+      // a random completion forces no winner: winningSide is left undefined rather than false
+      const winningSide = randomWinningSide ? undefined : 1;
       const result = smartComplete({
         matchUpStatusProfile,
         tournamentRecord,

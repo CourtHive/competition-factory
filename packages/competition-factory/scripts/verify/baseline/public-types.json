@@ -1104,7 +1104,7 @@
       "type:index": 1
     },
     "MappedParticipant": {
-      "type:index": 10
+      "type:index": 11
     },
     "MatchUp": {
       "type:index": 3

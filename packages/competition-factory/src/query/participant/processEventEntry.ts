@@ -1,6 +1,12 @@
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 
+import type { HydratedParticipant } from '@Types/hydrated';
+import type { Entry } from '@Types/tournamentTypes';
+
+type EventEntry = NonNullable<HydratedParticipant['events']>[number];
+type EventEntryMap = Record<string, EventEntry>;
+
 export function processEventEntry({
   convertExtensions,
   seedAssignments,
@@ -10,6 +16,15 @@ export function processEventEntry({
   eventId,
   ranking,
   entry,
+}: {
+  convertExtensions?: boolean;
+  seedAssignments?: EventEntry['seedAssignments'];
+  participant: { events: EventEntryMap | EventEntry[] };
+  withSeeding?: boolean;
+  seedValue?: EventEntry['seedValue'];
+  eventId: string;
+  ranking?: EventEntry['ranking'];
+  entry: Entry;
 }) {
   const { entryStatus, entryStage, entryPosition, extensions } = entry;
 
@@ -23,10 +38,12 @@ export function processEventEntry({
     ranking,
     eventId,
   });
-  participant.events[eventId] = definedAttributes(attributes, false, false, true);
+  // Entries are keyed by event ID during aggregation and converted to arrays after this step.
+  (participant.events as EventEntryMap)[eventId] = definedAttributes(attributes, false, false, true);
 
   if (withSeeding) {
-    if (seedAssignments) participant.events[eventId].seedAssignments = seedAssignments;
-    if (seedValue) participant.events[eventId].seedValue = seedValue;
+    if (seedAssignments) (participant.events as EventEntryMap)[eventId].seedAssignments = seedAssignments;
+    // TODO(B10): A numeric zero seed is dropped even when the same entry retains a zero ranking.
+    if (seedValue) (participant.events as EventEntryMap)[eventId].seedValue = seedValue;
   }
 }

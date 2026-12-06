@@ -1,3 +1,4 @@
+import { findSharedRoundTarget, resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -11,9 +12,9 @@ import { treeMatchUps } from './eliminationTree';
 
 // constants and types
 import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/drawDefinitionConstants';
+import { INVALID_VALUES, MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
 import { DrawLink, type MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
-import { MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { MockQualifyingProfile } from '@Types/mocksTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
@@ -53,18 +54,25 @@ export function generateQualifyingStructures({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  // TODO(B10): Subtracting an omitted stageSequence or roundTarget yields NaN and preserves input order.
-  const sequenceSort = (a, b) => a.stageSequence - b.stageSequence;
-  const roundTargetSort = (a, b) => a.roundTarget - b.roundTarget;
+  // an absent roundTarget is round 1; two profiles feeding the same MAIN round would build overlapping structures
+  const sharedRoundTarget = findSharedRoundTarget(qualifyingProfiles);
+  if (sharedRoundTarget !== undefined)
+    return decorateResult({
+      info: 'each qualifying profile needs a distinct roundTarget',
+      context: { roundTarget: sharedRoundTarget },
+      result: { error: INVALID_VALUES },
+      stack,
+    });
+
+  const sequenceSort = (a, b) => (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
 
   let qualifyingDrawPositionsCount = 0,
     totalQualifiersCount = 0,
-    finishingPositions,
-    roundTarget: number = 1;
+    finishingPositions;
 
-  for (const roundTargetProfile of qualifyingProfiles.sort(roundTargetSort)) {
+  for (const roundTargetProfile of sortByRoundTarget(qualifyingProfiles)) {
     const structureProfiles = roundTargetProfile.structureProfiles ?? [];
-    roundTarget = roundTargetProfile.roundTarget || roundTarget;
+    const roundTarget = resolveRoundTarget(roundTargetProfile);
 
     let stageSequence = 1,
       targetRoundQualifiersCount = 0,
@@ -72,7 +80,7 @@ export function generateQualifyingStructures({
       finalQualifyingStructureId,
       linkType;
 
-    for (const structureProfile of (structureProfiles ?? []).sort(sequenceSort)) {
+    for (const structureProfile of structureProfiles.toSorted(sequenceSort)) {
       const profileResult: any = processStructureProfile({
         structureProfile,
         qualifyingProfiles,
@@ -119,8 +127,6 @@ export function generateQualifyingStructures({
       roundTarget,
       linkType,
     });
-
-    roundTarget += 1;
   }
 
   return {
