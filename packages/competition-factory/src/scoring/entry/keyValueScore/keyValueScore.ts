@@ -14,7 +14,7 @@ import { arrayIndices } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
 
 // Constants
-import { INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { IN_PROGRESS, INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, Set as SetType } from '@Types/tournamentTypes';
 import {
   SET_TIEBREAK_BRACKETS,
@@ -31,7 +31,7 @@ import {
   CLOSERS,
   SPACE_KEY,
   STATUS_SUSPENDED,
-  STATUS_INTERRUPTED,
+  STATUS_IN_PROGRESS,
   STATUS_ABANDONED,
 } from '@Constants/keyValueConstants';
 
@@ -252,7 +252,7 @@ function finalizeUpdatedScore({
     matchUpFormat,
   });
   winningSide = matchUpWinningSide;
-  if (matchUpWinningSide && (!matchUpStatus || [TO_BE_PLAYED, INCOMPLETE].includes(matchUpStatus))) {
+  if (matchUpWinningSide && (!matchUpStatus || [TO_BE_PLAYED, INCOMPLETE, IN_PROGRESS].includes(matchUpStatus))) {
     matchUpStatus = OUTCOME_COMPLETE;
     // drops the empty placeholder after the last set; a closed 0-0 timed period is played, not empty
     sets = sets.filter((set) => {
@@ -262,7 +262,7 @@ function finalizeUpdatedScore({
   } else if (
     scoreString &&
     !winningSide &&
-    !([STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_INTERRUPTED] as readonly (string | undefined)[]).includes(
+    !([STATUS_SUSPENDED, STATUS_ABANDONED, STATUS_IN_PROGRESS] as readonly (string | undefined)[]).includes(
       matchUpStatus,
     )
   ) {
@@ -290,7 +290,7 @@ type KeyValueScoreArgs = {
 
 export type KeyedSet = SetType & { segmentComplete?: boolean };
 export type ScoreEntryState = Pick<KeyValueScoreArgs, 'scoreString' | 'winningSide' | 'matchUpFormat' | 'auto'> & {
-  matchUpStatus?: KeyValueScoreArgs['matchUpStatus'] | 'INTERRUPTED';
+  matchUpStatus?: KeyValueScoreArgs['matchUpStatus'];
   analysis: Omit<ReturnType<typeof getScoreAnalysis>, 'matchUpScoringFormat'> & {
     matchUpScoringFormat?: ReturnType<typeof parse>;
   };

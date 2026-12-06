@@ -342,6 +342,19 @@ const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });
 
 Utility for generating score strings based on key entry. Please see `keyValueScore.test.js` in the source for more detail.
 
+The outcome keys (`OUTCOMEKEYS` in `keyValueConstants`) set the returned `matchUpStatus`:
+
+| Key | Marker | `matchUpStatus`                       | Needs a score |
+| --- | ------ | ------------------------------------- | ------------- |
+| `r` | `RET`  | `RETIRED` (`DEFAULTED` with no score) | no            |
+| `d` | `DEF`  | `DEFAULTED`                           | no            |
+| `w` | `WO`   | `WALKOVER`                            | no            |
+| `a` | `ABN`  | `ABANDONED`                           | no            |
+| `s` | `SUS`  | `SUSPENDED`                           | yes           |
+| `i` | `INT`  | `IN_PROGRESS`                         | yes           |
+
+`i` marks a match that was interrupted and is still in progress. A backspace removes the marker and its status.
+
 ---
 
 ## parseScoreString
