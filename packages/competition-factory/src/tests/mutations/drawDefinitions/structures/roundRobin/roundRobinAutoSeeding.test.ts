@@ -157,9 +157,12 @@ it('can autoSeed by Rankings and then generate Round Robin', () => {
   expect(seededParticipants.length).toEqual(seedsCount);
 
   seedsCount = 8; // without seedsCount seedValue will disappear
+  // regenerating a draw that is already in the event replaces its MAIN: an elimination draw was always refused without
+  // overwriteExisting, and a round robin was let through only because its matchUps (on its groups) went uncounted
   result = tournamentEngine.generateDrawDefinition({
     drawSize: participantsCount,
     drawType: ROUND_ROBIN,
+    overwriteExisting: true,
     drawId: 'drawId',
     automated: true,
     seedsCount,
