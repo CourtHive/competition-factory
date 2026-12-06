@@ -121,7 +121,7 @@ function calculateSideTieValues(tieFormat: TieFormat, matchUp: HydratedMatchUp) 
 }
 
 function resolveGroupWinningSide(group) {
-  const { allGroupMatchUpsCompleted, matchUpCount, winCriteria, sideWins, values } = group;
+  const { allGroupMatchUpsCompleted, matchUpsCount, winCriteria, sideWins, values } = group;
 
   if (winCriteria?.aggregateValue) {
     if (allGroupMatchUpsCompleted && values[0] !== values[1]) {
@@ -136,8 +136,8 @@ function resolveGroupWinningSide(group) {
     }, undefined);
   }
 
-  // TODO(B10): The group accumulates matchUpsCount, so its default majority never awards a point.
-  const winGoal = Math.floor(matchUpCount / 2) + 1;
+  // the default is a majority of the group's matchUps, counted across its collections as matchUpsCount
+  const winGoal = Math.floor(matchUpsCount / 2) + 1;
   return sideWins.reduce((winningSide: number | undefined, side: number, i: number) => {
     return side >= winGoal ? i + 1 : winningSide;
   }, undefined);
@@ -204,16 +204,17 @@ function resolveTallyWinner({
   matchUp,
 }: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'>) {
   const matchUpId = matchUp.matchUpId;
-  // TODO(B10): drawMatchUps is an array. A map-only tally misses a match with a nonnumeric ID.
+  // a tally needs the matchUp in context (its sides' participants). matchUpsMap.drawMatchUps is an array of stored
+  // matchUps, so indexing it by matchUpId found nothing, or another matchUp for a numeric id; the draw resolves it
   const inContextMatchUp = matchUp.hasContext
     ? matchUp
-    : matchUpsMap?.drawMatchUps?.[matchUpId] ||
-      (drawDefinition &&
-        findDrawMatchUp({
-          inContext: true,
-          drawDefinition,
-          matchUpId,
-        })?.matchUp);
+    : drawDefinition &&
+      findDrawMatchUp({
+        inContext: true,
+        drawDefinition,
+        matchUpsMap,
+        matchUpId,
+      })?.matchUp;
 
   if (!inContextMatchUp) return undefined;
 
@@ -224,6 +225,6 @@ function resolveTallyWinner({
   if (!completedTieMatchUps || !order?.length) return undefined;
 
   const winningParticipantId = order[0].participantId;
-  return inContextMatchUp.sides.find(({ participantId }: HydratedSide) => participantId === winningParticipantId)
+  return inContextMatchUp.sides?.find(({ participantId }: HydratedSide) => participantId === winningParticipantId)
     ?.sideNumber;
 }
