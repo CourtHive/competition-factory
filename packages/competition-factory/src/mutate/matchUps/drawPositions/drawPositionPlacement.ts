@@ -1247,7 +1247,8 @@ export function directWinner({
   matchUpsMap,
   event,
 }): ResultType {
-  // TODO(B10): Some callers can supply an absent winner target or winning position. Placement reads both.
+  // a caller may supply no winnerTargetLink (the winner stays in this structure) and no winningDrawPosition:
+  // the link is only followed when present, and winningDrawPosition is only compared, never dereferenced
   const stack = 'directWinner';
 
   if (winnerTargetLink) {
