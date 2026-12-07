@@ -199,3 +199,32 @@ describe('buildFromSources: a single object where a collection is expected is re
     expect(result.info).toContain('participants');
   });
 });
+
+describe('buildFromSources: every stored schedule attribute', () => {
+  it('keeps the stored schedule attributes and leaves the hydrated names behind', () => {
+    const schedule = {
+      scheduledDate: '2026-06-12',
+      courtAnnotation: 'show court',
+      homeParticipantId: 'p1',
+      scorekeeper: 'scorer-1',
+      timekeeper: 'timer-1',
+      timeModifiers: ['NOT_BEFORE'],
+      lock: { lockedAt: '2026-06-11T09:00:00Z' },
+      allocatedCourts: [{ courtId: 'c1', venueId: 'v1', courtName: 'Court 1', venueName: 'Venue' }],
+      venueName: 'Venue',
+    };
+    let result: any = buildFromSources([{ tournamentMatchUps: { dateMatchUps: [scheduleMatchUp({ schedule })] } }]);
+    const [matchUp] = rebuiltMatchUps(result.record);
+    expect(matchUp.schedule).toEqual({
+      scheduledDate: '2026-06-12',
+      courtAnnotation: 'show court',
+      homeParticipantId: 'p1',
+      scorekeeper: 'scorer-1',
+      timekeeper: 'timer-1',
+      timeModifiers: ['NOT_BEFORE'],
+      lock: { lockedAt: '2026-06-11T09:00:00Z' },
+      allocatedCourts: [{ courtId: 'c1', venueId: 'v1' }],
+    });
+    expect(schedule.allocatedCourts[0].courtName).toBe('Court 1');
+  });
+});

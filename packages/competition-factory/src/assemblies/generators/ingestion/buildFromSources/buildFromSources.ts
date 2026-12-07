@@ -338,7 +338,8 @@ const MATCHUP_CONTEXT_KEYS = new Set([
 ]);
 
 // What a stored schedule holds and the published schedule carries: placement, court order, when the match was called
-// and scored, and the assigned official. Display names (courtName, venueName) are hydration and are left behind.
+// and scored, the assigned officials, annotations and a director's lock. Display names (courtName, venueName) and
+// timing estimates are hydration and are left behind.
 const SCHEDULE_KEYS = [
   'scheduledDate',
   'scheduledTime',
@@ -348,6 +349,12 @@ const SCHEDULE_KEYS = [
   'calledAt',
   'scoredTime',
   'official',
+  'scorekeeper',
+  'timekeeper',
+  'courtAnnotation',
+  'homeParticipantId',
+  'timeModifiers',
+  'lock',
   'endTime',
 ];
 
@@ -357,6 +364,12 @@ function cleanSchedule(sch: Record<string, unknown>) {
     // a stated 0 (a court order) is a value; only an absent attribute is left out
     if (sch[k] != null) next[k] = sch[k];
   }
+  // allocated courts are published with their venue and court names; the record keeps only their ids
+  if (Array.isArray(sch.allocatedCourts))
+    next.allocatedCourts = sch.allocatedCourts.map((court: { courtId?: string; venueId?: string }) => ({
+      courtId: court?.courtId,
+      ...(court?.venueId == null ? {} : { venueId: court.venueId }),
+    }));
   return next;
 }
 
