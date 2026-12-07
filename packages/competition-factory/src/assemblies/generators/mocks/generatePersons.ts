@@ -34,6 +34,10 @@ export function generatePersons(params?) {
   if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
     return { error: INVALID_VALUES };
 
+  // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
+  const requestedCount = count;
+  if (count === 0) count = 1;
+
   // A sex outside the sex vocabulary (an event gender such as ANY or MIXED) asks for ungendered
   // persons: they are generated with no sex at all, since `addParticipants` refuses ANY or MIXED.
   const ungendered = !!sex && !coercedSex(sex);
@@ -168,7 +172,7 @@ export function generatePersons(params?) {
   });
 
   return {
-    persons,
+    persons: persons.slice(0, requestedCount),
     nationalityCodes,
   };
 }
