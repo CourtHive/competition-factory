@@ -3,7 +3,7 @@
   "src/assemblies/engines/matchUp": 15,
   "src/assemblies/engines/mock": 6,
   "src/assemblies/engines/parts": 13,
-  "src/assemblies/generators/drawDefinitions": 11,
+  "src/assemblies/generators/drawDefinitions": 9,
   "src/assemblies/generators/drawDefinitions/drawTypes": 48,
   "src/assemblies/generators/drawDefinitions/drawTypes/roundRobin": 1,
   "src/assemblies/generators/drawDefinitions/generateDrawDefinition": 31,
