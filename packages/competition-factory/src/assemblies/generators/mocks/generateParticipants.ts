@@ -467,8 +467,10 @@ function genRatings(params): GeneratedScales {
       return generatedAttributes;
     };
 
-    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused
-    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumeric);
+    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused.
+    // Bounds must be numbers: a numeric string compares as text ('10' < '9') and concatenates in the draw
+    const isBound = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isBound);
     const generatedAttributes = Object.values(attributes ?? {}).filter(
       (value) => isObject(value) && (value as { generator?: unknown }).generator,
     );

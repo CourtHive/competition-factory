@@ -202,3 +202,14 @@ describe('isPowerOf2', () => {
     expect(isPowerOf2(0)).toEqual(false);
   });
 });
+
+describe('genRatings', () => {
+  it('refuses a rating range bound that is not a number', () => {
+    const result: any = mocksEngine.generateParticipants({
+      category: { ratingType: WTN, ratingAttributes: { range: ['40', '1'] } } as any,
+      scaledParticipantsCount: 4,
+      participantsCount: 4,
+    });
+    expect(result.error).toEqual(INVALID_VALUES);
+  });
+});
