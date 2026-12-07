@@ -1,3 +1,6 @@
+import { playTimeValue } from '@Query/matchUp/playTimeValue';
+
+// constants and types
 import { END_TIME } from '@Constants/timeItemConstants';
 import type { TimeItem } from '@Types/tournamentTypes';
 
@@ -7,7 +10,8 @@ import type { TimeItem } from '@Types/tournamentTypes';
  */
 export function matchUpEndTime({ matchUp }) {
   const firstClass = matchUp?.schedule?.endTime;
-  if (firstClass !== undefined && firstClass !== null && firstClass !== '') return { endTime: firstClass };
+  if (firstClass !== undefined && firstClass !== null && firstClass !== '')
+    return { endTime: playTimeValue(firstClass) };
   const timeItems = matchUp?.timeItems ?? [];
   const getTimeStamp = (item: TimeItem) => (!item.createdAt ? 0 : new Date(item.createdAt).getTime());
   const endTimeItem = timeItems.reduce((endTimeItem: TimeItem | undefined, timeItem: TimeItem) => {
@@ -17,8 +21,8 @@ export function matchUpEndTime({ matchUp }) {
     return laterOrSame ? endTimeCandidate : endTimeItem;
   }, undefined);
 
-  // TODO(B10): A non-string time item reaches the schedule details field declared as a string.
-  const endTime = endTimeItem?.itemValue;
+  // the schedule declares a string: a numeric or Date value is given in that form, anything else is not a time
+  const endTime = playTimeValue(endTimeItem?.itemValue);
 
   return { endTime };
 }

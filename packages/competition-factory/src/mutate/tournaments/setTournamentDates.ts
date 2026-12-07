@@ -374,8 +374,10 @@ export function setTournamentEndDate({ tournamentRecord, endDate, force }: Tourn
 export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate, endDate }: TournamentDateBounds) {
   const matchUps = allTournamentMatchUps({ tournamentRecord }).matchUps ?? [];
 
-  const start = startDate && new Date(startDate);
-  const end = endDate && new Date(endDate);
+  // bounds and scheduled dates compare as calendar days: a start or end carrying a time of day still includes the
+  // whole of its day
+  const start = startDate ? extractDate(startDate) : undefined;
+  const end = endDate ? extractDate(endDate) : undefined;
 
   const scheduledDates: string[] = [];
   const matchUpIds: string[] = [];
@@ -384,9 +386,8 @@ export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate,
   for (const matchUp of matchUps) {
     const scheduledDate = matchUp.schedule?.scheduledDate;
     if (!scheduledDate) continue;
-    // TODO(B10): A midday start bound rejects a match on the same calendar day that a date-only bound accepts.
-    const date = new Date(scheduledDate);
-    if ((start && date < start) || (end && date > end)) {
+    const date = extractDate(scheduledDate);
+    if (date && ((start && date < start) || (end && date > end))) {
       if (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) {
         completedMatchUpIds.push(matchUp.matchUpId);
         if (!completedDates.includes(scheduledDate)) completedDates.push(scheduledDate);

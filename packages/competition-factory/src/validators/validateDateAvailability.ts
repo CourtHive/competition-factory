@@ -1,4 +1,4 @@
-import { canonicalDate, canonicalTime } from '@Tools/canonicalClock';
+import { canonicalDate, canonicalTime, isClearingValue } from '@Tools/canonicalClock';
 import { validTimePeriod } from './time';
 
 // constants and types
@@ -32,8 +32,8 @@ export function validDateAvailability({
   if (!Array.isArray(dateAvailability)) return { error: INVALID_DATE_AVAILABILITY };
 
   for (const availability of dateAvailability) {
-    // TODO(B10): A null availability passes this check and throws during destructuring.
-    if (typeof availability !== 'object') {
+    // null is an object to typeof, and is no availability window
+    if (typeof availability !== 'object' || availability === null) {
       return { error: INVALID_DATE_AVAILABILITY };
     }
 
@@ -100,8 +100,9 @@ const DATE_NOTE = 'Dates must be formated => YYYY-MM-DD';
 const TIME_NOTE = 'Times must be 24 hour => 00:00';
 
 function validateDate(date: unknown) {
-  // TODO(B10): A date of zero or false survives validation in the canonical availability.
-  if (date && !canonicalDate(date)) {
+  // an absent date (undefined, null or '') is an undated window; any other value must be a calendar day, so 0 and
+  // false are refused rather than read as absent
+  if (!isClearingValue(date) && !canonicalDate(date)) {
     return {
       error: INVALID_DATE,
       dateAvailability: { date },
@@ -149,8 +150,8 @@ function validateBookings(bookings: unknown) {
   }
 
   for (const booking of bookings) {
-    // TODO(B10): A null booking passes this check and throws during destructuring.
-    if (typeof booking !== 'object') {
+    // null is an object to typeof, and is no booking
+    if (typeof booking !== 'object' || booking === null) {
       return { error: INVALID_BOOKINGS };
     }
     const { startTime, endTime } = booking;
