@@ -156,9 +156,9 @@ function buildEventScaleValues({
     eventsMap[eventId].ratingsStats = computeRatingsStats(eventsMap[eventId].ratings);
 
     const processedDrawIds: string[] = [];
-    // TODO(B10): Requested draw IDs are skipped, so the scale report contains the other draws.
+    // with a draw selection only the selected draws are reported; each draw is reported once
     const ignoreDrawId = (drawId: string) =>
-      (drawIds?.length && drawIds.includes(drawId)) || processedDrawIds.includes(drawId);
+      (!!drawIds?.length && !drawIds.includes(drawId)) || processedDrawIds.includes(drawId);
 
     for (const drawDefinition of event.drawDefinitions ?? []) {
       const drawId: string = drawDefinition.drawId;
@@ -218,8 +218,10 @@ export function getEvents({
     .map((event) => {
       const eventDrawIds = event.drawDefinitions?.map(getDrawId);
       if (drawIds?.length && !intersection(drawIds, eventDrawIds).length) return undefined;
-      // TODO(B10): Selecting a draw retains every draw definition on its event.
       const eventCopy = makeDeepCopy(event);
+      // a draw selection also narrows the event's drawDefinitions to the selected draws
+      if (drawIds?.length && eventCopy.drawDefinitions)
+        eventCopy.drawDefinitions = eventCopy.drawDefinitions.filter(({ drawId }) => drawIds.includes(drawId));
       if (inContext) Object.assign(eventCopy, { tournamentId });
       if (context) Object.assign(eventCopy, context);
       return eventCopy;

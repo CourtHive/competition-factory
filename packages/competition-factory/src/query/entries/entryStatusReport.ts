@@ -1,14 +1,14 @@
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { isCompetitorRole } from '@Helpers/participants/participantRoleOf';
 import { getParticipants } from '@Query/participants/getParticipants';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getDetailsWTN } from '@Query/scales/getDetailsWTN';
 import { filterMatchUps } from '@Query/filterMatchUps';
 
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
+import { STRUCTURE_SELECTED_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { DOUBLES_MATCHUP, SINGLES_MATCHUP } from '@Constants/matchUpTypes';
-import { WITHDRAW_PARTICIPANT } from '@Constants/positionActionConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
@@ -111,8 +111,8 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
     const entryDetailsWTN = getDetailsWTN({ participant, eventType });
     const ranking = (events as EventDetailsMap | undefined)?.[eventId]?.ranking;
 
-    // TODO(B10): Withdrawn entrants count toward WITHDRAWN but never match the WITHDRAW action below.
-    if ((entryStatus as string | undefined) === WITHDRAW_PARTICIPANT) withDrawnParticipantIds.push(id);
+    // matched on the WITHDRAWN entry status, the same status the entryStatuses counts use
+    if (entryStatus === WITHDRAWN) withDrawnParticipantIds.push(id);
 
     participantEntryReports[id].push({
       participantType: participant?.participantType,
@@ -133,10 +133,11 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
   // Who was in a draw and how they got there...
   for (const event of tournamentRecord.events ?? []) {
     const entryStatuses: EntryCounts = {};
-    // TODO(B10): An absent entry status is counted under the literal key "undefined".
+    // an entry without a status has no status to count: it is listed with the entries but adds no status column
     const countEntryStatus = (entryStatus: Entry['entryStatus']) => {
-      if (!entryStatuses[entryStatus as string]) entryStatuses[entryStatus as string] = { count: 0 };
-      entryStatuses[entryStatus as string].count += 1;
+      if (entryStatus == null) return;
+      entryStatuses[entryStatus] ??= { count: 0 };
+      entryStatuses[entryStatus].count += 1;
     };
 
     const { drawDefinitions = [], eventType, eventId } = event;
@@ -148,11 +149,11 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
       // to ensure that only assignedParticipants are included
       const stageFilter = ({ stage, stageSequence }: Structure) =>
         (stage === MAIN && stageSequence === 1) || stage === QUALIFYING;
-      // TODO(B10): Round-robin assignments live on the groups. All group entrants are missed here.
-      const structures: any[] = params.structures ?? [];
+      // a round-robin container holds its assignments on its groups; getPositionAssignments reads both shapes
+      const structures: Structure[] = params.structures ?? [];
       const assignedParticipantIds = structures
         .filter(stageFilter)
-        .flatMap(({ positionAssignments }) => positionAssignments)
+        .flatMap((structure) => getPositionAssignments({ structure }).positionAssignments)
         .filter(Boolean)
         .map(({ participantId }) => participantId);
 
@@ -177,8 +178,8 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
         };
       };
 
-      // TODO(B10): An omitted entries list produces an undefined entry, then both singles and doubles reports throw.
-      return entries?.filter(entryFilter).map(createEntryProfile);
+      // a draw without an entries list contributes no entries
+      return (entries ?? []).filter(entryFilter).map(createEntryProfile);
     });
 
     const createEntryMap = (entry: ReportEntry | undefined) => {
