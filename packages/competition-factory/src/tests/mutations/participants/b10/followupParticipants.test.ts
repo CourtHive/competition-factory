@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DOUBLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
-import { PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 
 function individualsTournament(participantsCount = 6) {
   const result: any = mocksEngine.generateTournamentRecord({
@@ -168,5 +168,18 @@ describe('an unknown participant in a lookup is PARTICIPANT_NOT_FOUND', () => {
     });
     expect(assignResult.error).toEqual(PARTICIPANT_NOT_FOUND);
     expect(TEAM_PARTICIPANT).toEqual(team.participantType);
+  });
+});
+
+describe('addPersons', () => {
+  it('refuses a null or non-object person before adding anyone', () => {
+    for (const element of [null, 'x', 3, ['y']]) {
+      individualsTournament(0);
+      const result: any = tournamentEngine.addPersons({
+        persons: [{ standardGivenName: 'Valid', standardFamilyName: 'Person' }, element],
+      });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(allParticipants().length).toEqual(0);
+    }
   });
 });

@@ -3,6 +3,7 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { findParticipant } from '@Acquire/findParticipant';
 import { addParticipants } from './addParticipants';
+import { isObject } from '@Tools/objects';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
@@ -66,6 +67,10 @@ function validatePersons(persons: PersonsArgs['persons'], existingPersonIds: Set
 export function addPersons({ participantRole = COMPETITOR, tournamentRecord, persons }: PersonsArgs): AddPersonsResult {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!Array.isArray(persons)) return { error: INVALID_VALUES };
+  // every element must be a person: a null or non-object element is refused before anything is added, not skipped
+  const invalidIndex = persons.findIndex((person) => !isObject(person));
+  if (invalidIndex >= 0)
+    return { error: INVALID_VALUES, info: 'persons must be objects', context: { index: invalidIndex } };
   if (!Object.keys(participantRoles).includes(participantRole)) return { error: INVALID_PARTICIPANT_ROLE };
 
   const existingPersonIds = new Set(
@@ -76,9 +81,10 @@ export function addPersons({ participantRole = COMPETITOR, tournamentRecord, per
   if (refusal) return refusal;
 
   // copies, so a minted personId is never written onto the caller's person; pairing below reads the copies
-  const requestedPersons = persons
-    .filter(Boolean)
-    .map((person): RequestedPerson & { personId: string } => ({ ...person, personId: person.personId ?? UUID() }));
+  const requestedPersons = persons.map((person): RequestedPerson & { personId: string } => ({
+    ...person,
+    personId: person.personId ?? UUID(),
+  }));
 
   // don't add a person if their personId is present in tournament.participants
   const personsToAdd = requestedPersons.filter((person) => !existingPersonIds.has(person.personId));
