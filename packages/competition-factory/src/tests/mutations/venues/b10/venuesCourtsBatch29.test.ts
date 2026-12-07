@@ -102,6 +102,16 @@ describe('addCourt', () => {
   });
 });
 
+describe('addCourt attribute values', () => {
+  it('stores an explicit 0 or false', () => {
+    venueTournament(1);
+    const court = { courtName: 'Z', altitude: 0, latitude: 0, longitude: 0, floodlit: false };
+    const result: any = tournamentEngine.addCourt({ venueId: 'v1', court });
+    expect(result.success).toEqual(true);
+    expect(result.court).toMatchObject({ altitude: 0, latitude: 0, longitude: 0, floodlit: false });
+  });
+});
+
 describe('getVenuesAndCourts with ignoreDisabled', () => {
   it('does not restore venue hours on a court disabled for every date it has', () => {
     venueTournament(1);

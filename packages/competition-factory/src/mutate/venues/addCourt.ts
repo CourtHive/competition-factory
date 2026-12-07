@@ -101,7 +101,8 @@ export function buildCourt({
   for (const attribute of attributes) {
     // the ID and venue are settled above
     if (attribute === 'courtId' || attribute === ('venueId' as keyof Court)) continue;
-    if (court?.[attribute]) {
+    // an explicit 0 or false (an altitude, a coordinate, floodlit) is a value; only an absent attribute is skipped
+    if (court?.[attribute] != null) {
       if (attribute === 'dateAvailability') {
         const result: any = validDateAvailability({ dateAvailability });
         if (!result.valid && result.error) return result;
