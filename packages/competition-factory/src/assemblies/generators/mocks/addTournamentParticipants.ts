@@ -3,7 +3,7 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { generateParticipants } from './generateParticipants';
 import { countedGenders } from './generatePersons';
 import { getParticipantsCount } from './getParticipantsCount';
-import { addParticipantsRecorded } from './recordedWrites';
+import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
@@ -56,11 +56,13 @@ export function addTournamentParticipants({
     random,
   });
   if (generated.error) return generated;
-  const participants = generated.participants as Participant[];
+  const generatedParticipants = generated.participants as Participant[];
 
   let addedCount = 0;
-  let result = addParticipantsRecorded({ tournamentRecord, participants });
+  let result = addParticipantsRecorded({ tournamentRecord, participants: generatedParticipants });
   if (result.error) return result;
+  // the participants as stored (addParticipants stores normalized copies): teams are dealt by their normalized sex
+  const participants = storedParticipants(tournamentRecord, generatedParticipants);
   addedCount += result.addedCount!;
 
   if (teamKey) {

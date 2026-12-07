@@ -2,7 +2,7 @@ import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventTyp
 import { getParticipantId } from '@Functions/global/extractors';
 import { generateParticipants } from './generateParticipants';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
-import { addParticipantsRecorded } from './recordedWrites';
+import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
 import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
 
@@ -81,7 +81,9 @@ export function generateEventParticipants(params): ResultType & {
   });
   if (result.error) return result;
 
-  const uniqueDrawParticipants = uniqueFlightParticipants?.filter(
+  // the participants as stored (addParticipants stores normalized copies), as later generation reads and writes them
+  const storedFlightParticipants = storedParticipants(tournamentRecord, uniqueFlightParticipants ?? []);
+  const uniqueDrawParticipants = storedFlightParticipants.filter(
     ({ participantType }) => participantType === eventParticipantType,
   );
   const uniqueParticipantIds = uniqueFlightParticipants?.map(getParticipantId);

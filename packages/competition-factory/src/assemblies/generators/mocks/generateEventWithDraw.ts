@@ -35,6 +35,7 @@ import {
   addEventRecorded,
   addFlightRecorded,
   addParticipantsRecorded,
+  storedParticipants,
   automatedPlayoffPositioningRecorded,
   publishEventRecorded,
   setParticipantScaleItemRecorded,
@@ -210,7 +211,7 @@ function generateEventParticipants({
     random,
   });
   if (result.error) return result;
-  const unique = result.participants as Participant[];
+  let unique = result.participants as Participant[];
 
   // update categoryName **after** generating participants: on the profile's category, which later generation
   // reads. The event has its own copy, named when it was built, since it is on the record by now
@@ -226,6 +227,9 @@ function generateEventParticipants({
       tournamentRecord,
     });
     if (result.error) return result;
+    // addParticipants stores normalized copies: what follows (team dealing by sex, jersey details) reads and writes
+    // the participants as stored
+    unique = storedParticipants(tournamentRecord, unique);
   }
 
   const uniqueParticipantIds: string[] = [];
