@@ -346,6 +346,10 @@ function setIndividualParticipantIds({
   const individualIds = new Set(individualParticipants.map(({ participantId }) => participantId));
   const heldIds = existingParticipant.individualParticipantIds ?? [];
   const unknown = individualParticipantIds.filter((id) => !individualIds.has(id) && !heldIds.includes(id));
+  // an id that names no participant at all is not found; one naming a participant that is not an individual is invalid
+  const participantIds = new Set((tournamentRecord.participants ?? []).map(({ participantId }) => participantId));
+  const notFound = unknown.find((id) => !participantIds.has(id));
+  if (notFound) return { error: PARTICIPANT_NOT_FOUND, participantId: notFound };
   if (unknown.length)
     return { error: INVALID_PARTICIPANT_IDS, info: 'not individual participants of this tournament', invalid: unknown };
 
