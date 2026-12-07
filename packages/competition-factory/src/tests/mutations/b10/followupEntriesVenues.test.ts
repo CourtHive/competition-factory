@@ -3,8 +3,10 @@ import { getTournamentRecords } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
+import { globalState } from '../../..';
 
 // constants
+import { MODIFY_MATCHUP, MODIFY_TOURNAMENT_DETAIL } from '@Constants/topicConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
@@ -319,5 +321,41 @@ describe('addCollectionGroup', () => {
     const result: any = tournamentEngine.addCollectionGroup({ groupDefinition, collectionIds, drawId });
     expect(result.success).toEqual(true);
     expect(groupDefinition.groupNumber).toBeUndefined();
+  });
+});
+
+describe('addOnlineResource notifies only on change', () => {
+  const link = { identifier: 'https://a.example', resourceType: 'URL', resourceSubType: 'WEBSITE', name: 'n' };
+  const subscribe = (topic: string) => {
+    const notices: any[] = [];
+    globalState.setSubscriptions({ subscriptions: { [topic]: (payload: any) => notices.push(...payload) } });
+    return notices;
+  };
+
+  it('re-adding an identical tournament resource sends no notice', () => {
+    mocksEngine.generateTournamentRecord({ setState: true });
+    const notices = subscribe(MODIFY_TOURNAMENT_DETAIL);
+    let result: any = tournamentEngine.addOnlineResource({ onlineResource: link });
+    expect(result.success).toEqual(true);
+    expect(notices.length).toEqual(1);
+    result = tournamentEngine.addOnlineResource({ onlineResource: link });
+    expect(result.success).toEqual(true);
+    expect(notices.length).toEqual(1);
+    globalState.setSubscriptions({ subscriptions: { [MODIFY_TOURNAMENT_DETAIL]: () => undefined } });
+  });
+
+  it('re-adding an identical matchUp resource sends no notice', () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
+    const notices = subscribe(MODIFY_MATCHUP);
+    let result: any = tournamentEngine.addOnlineResource({ onlineResource: link, matchUpId, drawId });
+    expect(result.success).toEqual(true);
+    expect(notices.length).toEqual(1);
+    result = tournamentEngine.addOnlineResource({ onlineResource: link, matchUpId, drawId });
+    expect(result.success).toEqual(true);
+    expect(notices.length).toEqual(1);
+    globalState.setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => undefined } });
   });
 });
