@@ -10,6 +10,16 @@ export function getTimeItemValues({ element }: { element?: { timeItems?: unknown
     a[i[key]] = i[value];
     return a;
   };
-  // TODO(B10): Values follow storage order, so an older entry appended later replaces the newer value.
-  return element.timeItems.reduce(mapItem('itemType', 'itemValue'), {});
+  // applied in chronological order (an undated item as the oldest), so the latest value wins whatever the storage
+  // order; the same order the time-item lookup uses
+  return [...element.timeItems].sort(byCreatedAt).reduce(mapItem('itemType', 'itemValue'), {});
+}
+
+function byCreatedAt(a: TimeItem, b: TimeItem) {
+  const time = (item: TimeItem) => {
+    const value = item?.createdAt ? new Date(item.createdAt).getTime() : Number.NaN;
+    return Number.isNaN(value) ? -Infinity : value;
+  };
+  const [aTime, bTime] = [time(a), time(b)];
+  return aTime === bTime ? 0 : aTime - bTime;
 }

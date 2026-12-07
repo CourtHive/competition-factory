@@ -100,9 +100,8 @@ function writeTimeItem(params: AddTimeItemArgs) {
   if (removePriorValues)
     element.timeItems = element.timeItems.filter(({ itemType }: TimeItem) => timeItem.itemType !== itemType);
 
-  // if priorValues are being remvoed and there is no new itemValue, do not add by pushing
-  // TODO(B10): Replacing a previous value with false or zero removes the history without storing the replacement.
-  const doNotAdd = removePriorValues && !timeItem.itemValue;
+  // removing prior values with no new value clears the item; false and 0 are values and are stored
+  const doNotAdd = removePriorValues && (timeItem.itemValue === undefined || timeItem.itemValue === null);
   if (!doNotAdd) element.timeItems.push(timeItem);
 
   return { ...SUCCESS };
@@ -128,8 +127,8 @@ function hasEquivalentTimeItem({
     })?.timeItem;
 
   return (
-    // TODO(B10): Object-valued items with the same fields in a different order both survive duplicate suppression.
-    existingTimeItem && JSON.stringify(existingTimeItem?.itemValue) === JSON.stringify(itemValue) && !duplicateValues
+    // compared with object keys in a fixed order, so the same fields in another order are the same value
+    existingTimeItem && canonical(existingTimeItem?.itemValue) === canonical(itemValue) && !duplicateValues
   );
 }
 
@@ -332,4 +331,16 @@ export function appendFirstClassOrTimeItem(params?: AppendFirstClassOrTimeItemAr
   }
 
   return { ...SUCCESS, attestation };
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.keys(inner)
+            .sort()
+            .map((key) => [key, inner[key]]),
+        )
+      : inner,
+  );
 }
