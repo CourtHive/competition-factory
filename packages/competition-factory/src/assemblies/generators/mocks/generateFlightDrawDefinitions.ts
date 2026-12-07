@@ -161,10 +161,10 @@ function applySeeding({
   if (!tournamentRecord || seedsCount == null) return undefined;
   // a count that is not a whole number is refused rather than read as no seeds
   if (!Number.isInteger(seedsCount) || seedsCount < 0) return { error: INVALID_VALUES };
-  // TODO(B10): More seeds than the flight has participants records no seeding while the draw clamps its seed limit.
-  if (seedsCount > drawParticipantIds.length) return undefined;
+  // more seeds than the flight has participants seeds every participant, as the draw caps its seed limit at its entries
+  const seededCount = Math.min(seedsCount, drawParticipantIds.length);
 
-  for (const [index, scaleValue] of generateRange(1, seedsCount + 1).entries()) {
+  for (const [index, scaleValue] of generateRange(1, seededCount + 1).entries()) {
     const scaleItem = {
       scaleValue,
       scaleName: seedingScaleName,
