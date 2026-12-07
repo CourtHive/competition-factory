@@ -151,6 +151,25 @@ export function findDrawMatchUp(params: FindDrawMatchUpArgs): FindDrawMatchUpRes
   return { error: MATCHUP_NOT_FOUND };
 }
 
+/**
+ * The draw's top-level structure that holds the matchUp, or the dual it is a line of: a round robin's container, not
+ * the group, which a matchUp's own `structureId` names. Read from the stored structures, so a matchUp with no context
+ * is placed as well as a hydrated one.
+ */
+export function findMatchUpStructure({
+  drawDefinition,
+  matchUpId,
+  matchUpsMap = getMatchUpsMap({ drawDefinition }),
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpsMap?: MatchUpsMap;
+  matchUpId: string;
+}): Structure | undefined {
+  return getDrawStructures({ drawDefinition }).structures?.find((structure) =>
+    structureHoldsMatchUp({ structureId: structure.structureId, matchUpsMap, matchUpId }),
+  );
+}
+
 /** The matchUp itself, or the dual it is a line of, among the structure's own and its groups' matchUps. */
 function structureHoldsMatchUp({
   matchUpsMap,

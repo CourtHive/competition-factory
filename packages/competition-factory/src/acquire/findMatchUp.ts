@@ -2,9 +2,9 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getReferencedParticipants } from '@Query/participants/getReferencedParticipants';
 import { hydrateParticipants } from '@Query/participants/hydrateParticipants';
 import { getContextContent } from '@Query/hierarchical/getContextContent';
+import { findDrawMatchUp, findMatchUpStructure } from './findDrawMatchUp';
 import { withContextExclusion } from '@Query/matchUps/contextExclusion';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
-import { findDrawMatchUp } from './findDrawMatchUp';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { locateMatchUp } from './locateMatchUp';
 import { findEvent } from './findEvent';
@@ -128,12 +128,11 @@ function findMatchUpUnredacted({
         inContext,
         event,
       }).matchUps ?? [];
-    const inContextMatchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
-    if (!inContextMatchUp) return { error: MATCHUP_NOT_FOUND };
-    const structure = drawDefinition?.structures?.find(
-      (structure) => structure.structureId === inContextMatchUp.structureId,
-    );
-    return { drawDefinition, structure, matchUp: inContextMatchUp };
+    const matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+    if (!matchUp) return { error: MATCHUP_NOT_FOUND };
+    // the top-level structure: a round robin matchUp's own structureId names its group
+    const structure = findMatchUpStructure({ drawDefinition, matchUpId });
+    return { drawDefinition, structure, matchUp };
   } else {
     const { matchUp, structure } = findDrawMatchUp({
       context: inContext ? additionalContext : undefined,
