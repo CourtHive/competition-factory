@@ -1,5 +1,6 @@
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
-import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { assignSeed, assignSeedRefusal } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { uniqueValues } from '@Tools/arrays';
 
@@ -12,6 +13,7 @@ import {
   MISSING_ASSIGNMENTS,
   NO_MODIFICATIONS_APPLIED,
   INVALID_PARTICIPANT_SEEDING,
+  PARTICIPANT_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 /*
@@ -86,6 +88,24 @@ export function assignSeedPositions(
     return {
       error: INVALID_PARTICIPANT_SEEDING,
     };
+  }
+
+  // Every assignment is checked before any is written: an unknown participant (even one whose seedNumber is beyond
+  // the seed limit, and so would not be stored) is refused, and so is any assignment assignSeed would refuse part way
+  // through the batch.
+  const tournamentParticipantIds = new Set((tournamentRecord.participants ?? []).map((p) => p?.participantId));
+  const unknownParticipantIds = assignments
+    .map((assignment) => assignment?.participantId)
+    .filter((participantId) => participantId && !tournamentParticipantIds.has(participantId));
+  if (unknownParticipantIds.length)
+    return decorateResult({
+      result: { error: PARTICIPANT_NOT_FOUND },
+      context: { participantIds: unknownParticipantIds },
+      stack: 'assignSeedPositions',
+    });
+  for (const assignment of updatedAssignments) {
+    const refusal = assignSeedRefusal({ ...assignment, drawDefinition, structureId });
+    if (refusal) return refusal;
   }
 
   for (const assignment of updatedAssignments) {

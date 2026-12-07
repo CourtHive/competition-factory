@@ -801,6 +801,34 @@ const courtCases: AuditCase[] = [
   },
 ];
 
+// late refusals of a seeding batch, a tieFormat batch, a dual's tally and an outcome's cascade
+const followUpCases: AuditCase[] = [
+  {
+    method: 'assignSeedPositions',
+    late: 'a valid seed, then a seed for a participant the tournament does not hold',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 8, seedsCount: 2, automated: false }],
+        setState: true,
+      });
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      const structureId = drawDefinition.structures[0].structureId;
+      return { drawId, structureId, participantId: drawDefinition.entries[0].participantId };
+    },
+    call: ({ drawId, structureId, participantId }) =>
+      tournamentEngine.assignSeedPositions({
+        assignments: [
+          { seedNumber: 1, participantId },
+          { seedNumber: 2, participantId: 'unknown' },
+        ],
+        structureId,
+        drawId,
+      }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
   const cases = [
     ...knownCases,
@@ -811,6 +839,7 @@ describe('a public mutation that refuses leaves the stored state as it was', () 
     ...venueCases,
     ...entryPairCases,
     ...courtCases,
+    ...followUpCases,
   ];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
