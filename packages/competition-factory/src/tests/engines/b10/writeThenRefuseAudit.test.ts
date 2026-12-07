@@ -6,9 +6,10 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
-import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { UNGROUPED } from '@Constants/entryStatusConstants';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { BLOCKED } from '@Constants/scheduleConstants';
@@ -61,6 +62,19 @@ function individuals(participantsCount: number): string[] {
   return tournamentEngine
     .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
     .participants.map(({ participantId }) => participantId);
+}
+
+function addIndividual(participantRole = COMPETITOR): string {
+  const result: any = tournamentEngine.addParticipant({
+    participant: {
+      person: { standardFamilyName: 'Added', standardGivenName: participantRole },
+      participantType: INDIVIDUAL,
+      participantRole,
+    },
+    returnParticipant: true,
+  });
+  expect(result.success).toEqual(true);
+  return result.participant.participantId;
 }
 
 function addTeams(rosters: string[][]): string[] {
@@ -616,8 +630,40 @@ const tieFormatCases: AuditCase[] = [
   },
 ];
 
+// the pair being replaced also plays in a team lineup, so it cannot be deleted once replaced
+const pairCases: AuditCase[] = [
+  {
+    method: 'modifyPairAssignment',
+    late: 'a replacement pair to add, for a pair that still plays in a team lineup',
+    setup: () => {
+      const { teamMatchUp } = teamDraw(true);
+      const doubles = teamMatchUp.tieMatchUps.find(({ collectionId }) => collectionId === 'c2');
+      const [pairId, otherPairId] = doubles.sides.map(({ participantId }) => participantId);
+      const replacementId = addIndividual();
+      const { event } = tournamentEngine.addEvent({ event: { eventName: 'Doubles', eventType: DOUBLES_EVENT } });
+      const { eventId } = event;
+      expect(tournamentEngine.addEventEntries({ eventId, participantIds: [pairId, otherPairId] }).success).toEqual(
+        true,
+      );
+      expect(
+        tournamentEngine.addEventEntries({ eventId, participantIds: [replacementId], entryStatus: UNGROUPED }).success,
+      ).toEqual(true);
+      const [, existingId] = tournamentEngine.findParticipant({ participantId: pairId }).participant
+        .individualParticipantIds;
+      return { eventId, pairId, existingId, replacementId };
+    },
+    call: ({ eventId, pairId, existingId, replacementId }) =>
+      tournamentEngine.modifyPairAssignment({
+        replacementIndividualParticipantId: replacementId,
+        existingIndividualParticipantId: existingId,
+        participantId: pairId,
+        eventId,
+      }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
-  const cases = [...knownCases, ...examinedCases, ...tieFormatCases];
+  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
       const context = setup();
