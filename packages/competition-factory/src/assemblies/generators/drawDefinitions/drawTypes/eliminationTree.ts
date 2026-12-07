@@ -4,6 +4,7 @@ import { generateRange } from '@Tools/arrays';
 import { isPowerOf2 } from '@Tools/math';
 
 // types
+import { ErrorType } from '@Constants/errorConditionConstants';
 import { MatchUp } from '@Types/tournamentTypes';
 
 type TreeMatchUpsArgs = {
@@ -20,6 +21,8 @@ type TreeMatchUpsArgs = {
 };
 
 type TreeMatchUpsReturn = {
+  error?: ErrorType;
+  info?: unknown;
   matchUps: MatchUp[];
   roundsCount: number;
   roundLimit?: number;
@@ -101,14 +104,17 @@ export function treeMatchUps({
 
   const roundsCount = roundNumber - 1; // because roundNumber was incremented at the end of the while loop
 
-  // mutates `matchUps` in place and returns the same reference; the assignment was a no-op
-  addFinishingRounds({
+  // mutates `matchUps` in place and returns the same reference, or refuses a finishingPositionLimit below a round
+  const finishing = addFinishingRounds({
     finishingPositionOffset,
     finishingPositionLimit,
     roundsCount,
     roundLimit,
     matchUps,
   });
+  if ('error' in finishing && finishing.error) {
+    return { error: finishing.error, info: finishing.info, matchUps: [], roundsCount: 0 };
+  }
 
   if (!roundLimit) {
     // this is the case { qualifyingPositions : 1 }

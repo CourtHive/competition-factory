@@ -7,7 +7,8 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
 
 describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
@@ -65,5 +66,33 @@ describe('published types describe the runtime (types asserted in typeAssertions
     const raw = [...(result.upcomingMatchUps ?? []), ...(result.pendingMatchUps ?? [])];
     expect(raw.length).toBeGreaterThan(0);
     expect(raw.every((matchUp) => matchUp.drawId === undefined && matchUp.structureId === undefined)).toEqual(true);
+  });
+});
+
+describe('finishingPositionLimit', () => {
+  it('a limit below a round lowest position is refused at generation', () => {
+    const {
+      tournamentRecord,
+      eventIds: [eventId],
+    } = mocksEngine.generateTournamentRecord({ eventProfiles: [{ participantsProfile: { participantsCount: 4 } }] });
+    tournamentEngine.setState(tournamentRecord);
+    let result: any = tournamentEngine.generateDrawDefinition({
+      drawType: SINGLE_ELIMINATION,
+      finishingPositionLimit: 2,
+      drawSize: 4,
+      eventId,
+    });
+    expect(result.error).toEqual(INVALID_VALUES);
+
+    // a limit no round falls below caps the ranges as before
+    result = tournamentEngine.generateDrawDefinition({
+      drawType: SINGLE_ELIMINATION,
+      finishingPositionLimit: 3,
+      drawSize: 4,
+      eventId,
+    });
+    expect(result.success).toEqual(true);
+    const firstRound = result.drawDefinition.structures[0].matchUps.find((m) => m.roundNumber === 1);
+    expect(firstRound.finishingPositionRange.loser).toEqual([3, 3]);
   });
 });
