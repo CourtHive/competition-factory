@@ -42,7 +42,12 @@ import {
 // constants and types
 import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { Participant, DrawDefinition, Event, Tournament, Extension, TieFormat } from '@Types/tournamentTypes';
-import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import {
+  DRAW_DEFINITION_NOT_FOUND,
+  ErrorType,
+  INVALID_VALUES,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
@@ -662,21 +667,33 @@ function addMockEntries({
   return undefined;
 }
 
-function applySeedingScales({ tournamentRecord, participantIds, seedingScaleName, seedsCount, startDate, eventType }) {
-  if (tournamentRecord && seedsCount && seedsCount <= participantIds.length) {
-    const scaleValues = generateRange(1, seedsCount + 1);
-    scaleValues.forEach((scaleValue, index) => {
-      const scaleItem = {
-        scaleName: seedingScaleName,
-        scaleDate: startDate,
-        scaleType: SEEDING,
-        scaleValue,
-        eventType,
-      };
-      const participantId = participantIds[index];
-      setParticipantScaleItemRecorded({ tournamentRecord, participantId, scaleItem });
-    });
+function applySeedingScales({
+  tournamentRecord,
+  participantIds,
+  seedingScaleName,
+  seedsCount,
+  startDate,
+  eventType,
+}): { error?: ErrorType } | undefined {
+  if (!tournamentRecord || seedsCount == null) return undefined;
+  // a count that is not a whole number is refused rather than read as no seeds
+  if (!Number.isInteger(seedsCount) || seedsCount < 0) return { error: INVALID_VALUES };
+  // TODO(B10): More seeds than the draw has participants records no seeding while the draw clamps its seed limit.
+  if (seedsCount > participantIds.length) return undefined;
+
+  for (const [index, scaleValue] of generateRange(1, seedsCount + 1).entries()) {
+    const scaleItem = {
+      scaleName: seedingScaleName,
+      scaleDate: startDate,
+      scaleType: SEEDING,
+      scaleValue,
+      eventType,
+    };
+    const participantId = participantIds[index];
+    const result = setParticipantScaleItemRecorded({ tournamentRecord, participantId, scaleItem });
+    if (result.error) return { error: result.error };
   }
+  return undefined;
 }
 
 function generateAndAttachDraw({
@@ -1040,7 +1057,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   if (entriesResult?.error) return entriesResult;
 
   const seedingScaleName = categoryName || eventName;
-  applySeedingScales({
+  const seedingResult = applySeedingScales({
     tournamentRecord,
     participantIds,
     seedingScaleName,
@@ -1048,6 +1065,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
     startDate,
     eventType,
   });
+  if (seedingResult?.error) return seedingResult as GenerateEventWithDrawResult;
 
   const iterativeAdHoc =
     isAdHocType(drawType) &&

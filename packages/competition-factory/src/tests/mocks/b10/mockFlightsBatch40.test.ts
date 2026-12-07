@@ -4,6 +4,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { AD_HOC } from '@Constants/drawDefinitionConstants';
 import { FEMALE, MALE } from '@Constants/genderConstants';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
@@ -110,5 +111,66 @@ describe('scheduling profile winner finishing position range', () => {
     const result: any = schedule({ drawType: AD_HOC, roundsCount: 1, automated: true }, undefined);
     expect(result.error).toBeUndefined();
     expect(result.scheduledRounds.length).toEqual(1);
+  });
+});
+
+describe('malformed winner finishing position ranges', () => {
+  const startDate = '2022-01-01';
+  const venueId = 'venueId';
+
+  it.each([['7'], ['7-'], ['-7'], ['a-b'], ['1-x'], [7], [['1', '2']]])(
+    'refuses %j',
+    (winnerFinishingPositionRange) => {
+      const result: any = mocksEngine.generateTournamentRecord({
+        venueProfiles: [{ venueId, courtsCount: 4 }],
+        drawProfiles: [{ drawId: 'draw', drawSize: 4 }],
+        schedulingProfile: [
+          {
+            scheduleDate: startDate,
+            venues: [
+              {
+                venueId,
+                rounds: [
+                  { drawId: 'draw', winnerFinishingPositionRange: '1-2' },
+                  { drawId: 'draw', winnerFinishingPositionRange: winnerFinishingPositionRange as unknown as string },
+                ],
+              },
+            ],
+          },
+        ],
+        startDate,
+      });
+      expect(result.error).toEqual(INVALID_VALUES);
+    },
+  );
+});
+
+describe('seeds counts requested of mock draws', () => {
+  const seededCount = (tournamentRecord) =>
+    (tournamentRecord?.participants ?? []).filter((participant) =>
+      participant.timeItems?.some(({ itemType }) => itemType.startsWith(`SCALE.${SEEDING}.`)),
+    ).length;
+
+  it.each([
+    ['a draw profile', (drawProfile) => ({ drawProfiles: [drawProfile] })],
+    ['a flight', (drawProfile) => ({ eventProfiles: [{ drawProfiles: [drawProfile] }] })],
+  ])('%s refuses a seeds count that is not a non-negative integer', (_, profileOf) => {
+    for (const seedsCount of ['x', '2', -2, 1.5]) {
+      const result: any = mocksEngine.generateTournamentRecord(profileOf({ drawSize: 8, seedsCount }));
+      expect(result.error).toEqual(INVALID_VALUES);
+    }
+  });
+
+  it.each([
+    ['a draw profile', (drawProfile) => ({ drawProfiles: [drawProfile] })],
+    ['a flight', (drawProfile) => ({ eventProfiles: [{ drawProfiles: [drawProfile] }] })],
+  ])('%s seeds every participant when as many seeds as participants are requested, and none for 0', (_, profileOf) => {
+    let result: any = mocksEngine.generateTournamentRecord(profileOf({ drawSize: 4, seedsCount: 4 }));
+    expect(result.error).toBeUndefined();
+    expect(seededCount(result.tournamentRecord)).toEqual(4);
+
+    result = mocksEngine.generateTournamentRecord(profileOf({ drawSize: 4, seedsCount: 0 }));
+    expect(result.error).toBeUndefined();
+    expect(seededCount(result.tournamentRecord)).toEqual(0);
   });
 });
