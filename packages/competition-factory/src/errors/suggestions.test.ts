@@ -63,8 +63,11 @@ describe('getSuggestions — unknown codes + custom registrations', () => {
   });
 
   it('registerSuggestions overrides an existing entry', () => {
-    registerSuggestions('ERR_MISSING_TOURNAMENT', () => ['overridden']);
-    expect(getSuggestions('ERR_MISSING_TOURNAMENT')).toEqual(['overridden']);
+    // a code this test registers itself: overriding a built-in code would leak into every later test file that
+    // shares this module state (the registry is module-level)
+    registerSuggestions('OVERRIDE_ME', () => ['original']);
+    registerSuggestions('OVERRIDE_ME', () => ['overridden']);
+    expect(getSuggestions('OVERRIDE_ME')).toEqual(['overridden']);
   });
 
   it('factory throwing inside getSuggestions returns [] (never propagates)', () => {
