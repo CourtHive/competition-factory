@@ -101,9 +101,10 @@ export function addEventEntryPairs(params: AddEventEntryPairsArgs): ResultType &
 
   if (invalidParticipantIdPairs.length) return { error: INVALID_PARTICIPANT_IDS, invalidParticipantIdPairs };
 
-  // create provisional participant objects
+  // create provisional participant objects; ids are taken from the end of a copy, so the caller's uuids are not consumed
+  const uuidPool = [...(uuids ?? [])];
   const provisionalParticipants: any[] = participantIdPairs.map((individualParticipantIds) => ({
-    participantId: uuids?.pop() ?? UUID(),
+    participantId: uuidPool.pop() ?? UUID(),
     participantRole: COMPETITOR,
     individualParticipantIds,
     participantType: PAIR,

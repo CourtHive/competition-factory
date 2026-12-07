@@ -305,3 +305,25 @@ describe('handleCaughtError', () => {
     expect(surfaced).toEqual('original');
   });
 });
+
+describe('addEventEntryPairs uuids', () => {
+  it('takes the new pair ids from a copy of the caller uuids', () => {
+    const result: any = mocksEngine.generateTournamentRecord({
+      eventProfiles: [{ eventType: DOUBLES_EVENT }],
+      participantsProfile: { participantsCount: 8 },
+      setState: true,
+    });
+    const [a, b] = tournamentEngine
+      .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+      .participants.map((participant: any) => participant.participantId);
+    const uuids = ['first-uuid', 'last-uuid'];
+    const entryResult: any = tournamentEngine.addEventEntryPairs({
+      eventId: result.eventIds[0],
+      participantIdPairs: [[a, b]],
+      uuids,
+    });
+    expect(entryResult.success).toEqual(true);
+    expect(entryResult.newParticipantIds).toEqual(['last-uuid']);
+    expect(uuids).toEqual(['first-uuid', 'last-uuid']);
+  });
+});
