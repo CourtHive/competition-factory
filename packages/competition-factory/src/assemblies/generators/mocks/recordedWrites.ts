@@ -20,12 +20,25 @@ import { addFlight } from '@Mutate/events/addFlight';
 import { addEvent } from '@Mutate/events/addEvent';
 import { UUID } from '@Tools/UUID';
 
+// types
+import type { Participant, Tournament } from '@Types/tournamentTypes';
+
 /**
  * Scenario generation's writes, each logged as the engine call a client makes for it (see `scenarioRecorder`) and
  * then made. The logged params are the engine's: the record implicit, an event or draw named by its id, and an
  * object passed only where it is the payload (`addEvent`'s event, `addDrawDefinition`'s draw).
  */
 export const addParticipantsRecorded = recorded('addParticipants', addParticipants);
+/**
+ * The record's own objects for participants just added: addParticipants stores copies and never writes to the objects
+ * it is given, so generation that goes on to read normalized values, or to write to the added participants, uses these
+ */
+export function storedParticipants<T extends Participant>(tournamentRecord: Tournament, participants: T[]): T[] {
+  const stored = new Map(
+    (tournamentRecord.participants ?? []).map((participant) => [participant.participantId, participant as T]),
+  );
+  return participants.map((participant) => stored.get(participant.participantId) ?? participant);
+}
 export const setParticipantScaleItemRecorded = recorded('setParticipantScaleItem', setParticipantScaleItem);
 export const addEventRecorded = recorded('addEvent', addEvent, 'event');
 const addFlightLogged = recorded('addFlight', addFlight);
