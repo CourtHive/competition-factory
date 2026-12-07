@@ -1,5 +1,6 @@
 import { getFirstTimeSlotStartTime } from '@Helpers/scheduling/getFirstTimeSlotStartTime';
 import { generateCourts } from '@Assemblies/generators/venues/generateCourts';
+import { getTournamentVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
 import { getCourtTimeBoundary } from '@Helpers/scheduling/getTimeBoundary';
 import garman from '@Assemblies/generators/scheduling/garman/garman';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -309,5 +310,54 @@ describe('findVenue and findCourt across linked records', () => {
     expect(result.error).toEqual(VENUE_NOT_FOUND);
     result = findCourt({ tournamentRecords, tournamentRecord: tA, courtId: 'missing' });
     expect(result.error).toEqual(COURT_NOT_FOUND);
+  });
+});
+
+describe('disabled courts across requested dates', () => {
+  function dateDisabledCourt() {
+    venueTournament(2);
+    rewriteRecord((record) => {
+      for (const court of record.venues[0].courts) {
+        court.dateAvailability = [
+          { date: D1, startTime: '08:00', endTime: '20:00' },
+          { date: D2, startTime: '08:00', endTime: '20:00' },
+        ];
+      }
+      record.venues[0].courts[0].disabled = { dates: [D1] };
+    });
+  }
+
+  it('keeps a court available on one of the requested dates', () => {
+    dateDisabledCourt();
+    let result: any = tournamentEngine.getVenuesAndCourts({ ignoreDisabled: true, dates: [D1, D2] });
+    expect(result.courts.length).toEqual(2);
+    const court = result.courts.find((c: any) => c.courtId === 'c-1');
+    expect(court.dateAvailability).toEqual([{ date: D2, startTime: '08:00', endTime: '20:00' }]);
+
+    result = tournamentEngine.getVenuesAndCourts({ ignoreDisabled: true, dates: [D1] });
+    expect(result.courts.map((c: any) => c.courtId)).toEqual(['c-2']);
+  });
+
+  it('keeps the courts that are not disabled for a tournament', () => {
+    dateDisabledCourt();
+    rewriteRecord((record) => {
+      record.venues[0].courts[1].disabled = true;
+    });
+    const tournamentRecord = tournamentEngine.getTournament().tournamentRecord;
+    let result: any = getTournamentVenuesAndCourts({ tournamentRecord, ignoreDisabled: true, dates: [D1] });
+    expect(result.courts.map((c: any) => c.courtId)).toEqual([]);
+    result = getTournamentVenuesAndCourts({ tournamentRecord, ignoreDisabled: true, dates: [D2] });
+    expect(result.courts.map((c: any) => c.courtId)).toEqual(['c-1']);
+    result = getTournamentVenuesAndCourts({ tournamentRecord, ignoreDisabled: true });
+    expect(result.courts.map((c: any) => c.courtId)).toEqual(['c-1']);
+  });
+});
+
+describe('generateCourts with an empty idPrefix', () => {
+  it('reads an empty prefix as no prefix', () => {
+    const result: any = tournamentEngine.generateCourts({ count: 2, idPrefix: '' });
+    expect(result.success).toEqual(true);
+    for (const court of result.courts) expect(court.courtId).toBeTruthy();
+    expect(result.courts[0].courtId).not.toEqual(result.courts[1].courtId);
   });
 });

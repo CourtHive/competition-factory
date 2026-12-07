@@ -47,7 +47,8 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   // names and IDs are positional: the caller's first belongs to the first court; the caller's arrays are only read
   const courts: Court[] = generateRange(1, params.count + 1).map((courtNumber) =>
     definedAttributes({
-      courtId: params.uuids?.[courtNumber - 1] ?? (params.idPrefix && `${params.idPrefix}-${courtNumber}`) ?? UUID(),
+      // an empty idPrefix is no prefix: it would give every court the same empty ID
+      courtId: params.uuids?.[courtNumber - 1] ?? (params.idPrefix ? `${params.idPrefix}-${courtNumber}` : UUID()),
       courtName: params.courtNames?.[courtNumber - 1] ?? (params.namePrefix && `${params.namePrefix} ${courtNumber}`),
       dateAvailability: dates.map((date) => ({
         startTime: params.startTime ?? '08:00',
