@@ -5,6 +5,8 @@
  */
 export function playTimeValue(value: unknown): string | undefined {
   if (typeof value === 'string') return value;
-  const date = typeof value === 'number' ? new Date(value) : value instanceof Date ? value : undefined;
+  let date: Date | undefined;
+  if (typeof value === 'number') date = new Date(value);
+  else if (value instanceof Date) date = value;
   return date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined;
 }

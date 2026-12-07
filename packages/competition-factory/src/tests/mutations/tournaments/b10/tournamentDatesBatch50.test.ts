@@ -34,6 +34,16 @@ function oneMatchOnTheSixth() {
   return matchUpId;
 }
 
+function courtWithVenue() {
+  mocksEngine.generateTournamentRecord({
+    venueProfiles: [{ venueId: 'v', courtsCount: 1, startTime: '08:00', endTime: '20:00' }],
+    setState: true,
+    startDate,
+    endDate,
+  });
+  return tournamentEngine.getVenuesAndCourts().courts[0];
+}
+
 describe('a new start date is compared with matches by calendar day', () => {
   it('control: the date alone accepts the match on that day', () => {
     oneMatchOnTheSixth();
@@ -98,18 +108,8 @@ describe('start and end of play read alike', () => {
 });
 
 describe('court availability refuses what is not a date or a window', () => {
-  function court() {
-    mocksEngine.generateTournamentRecord({
-      venueProfiles: [{ venueId: 'v', courtsCount: 1, startTime: '08:00', endTime: '20:00' }],
-      setState: true,
-      startDate,
-      endDate,
-    });
-    return tournamentEngine.getVenuesAndCourts().courts[0];
-  }
-
   it.each([0, false])('an availability date of %s is refused', (date) => {
-    const { courtId, dateAvailability } = court();
+    const { courtId, dateAvailability } = courtWithVenue();
     const result: any = tournamentEngine.modifyCourtAvailability({
       dateAvailability: [{ date, startTime: '08:00', endTime: '20:00' }],
       courtId,
@@ -119,7 +119,7 @@ describe('court availability refuses what is not a date or a window', () => {
   });
 
   it('control: an undated window is accepted', () => {
-    const { courtId } = court();
+    const { courtId } = courtWithVenue();
     const result: any = tournamentEngine.modifyCourtAvailability({
       dateAvailability: [{ startTime: '08:00', endTime: '20:00' }],
       courtId,
@@ -140,7 +140,7 @@ describe('court availability refuses what is not a date or a window', () => {
   });
 
   it('a null availability through the engine is refused', () => {
-    const { courtId } = court();
+    const { courtId } = courtWithVenue();
     const result: any = tournamentEngine.modifyCourtAvailability({ dateAvailability: [null], courtId });
     expect(result.error).toBeDefined();
   });
@@ -188,18 +188,8 @@ describe('every tournament date bound is a calendar day', () => {
 });
 
 describe('an undated availability window has one form', () => {
-  function courtAndVenue() {
-    mocksEngine.generateTournamentRecord({
-      venueProfiles: [{ venueId: 'v', courtsCount: 1, startTime: '08:00', endTime: '20:00' }],
-      setState: true,
-      startDate,
-      endDate,
-    });
-    return tournamentEngine.getVenuesAndCourts().courts[0];
-  }
-
   it.each([null, ''])('a court refuses a second undated window written as %j', (date) => {
-    const { courtId, dateAvailability } = courtAndVenue();
+    const { courtId, dateAvailability } = courtWithVenue();
     const result: any = tournamentEngine.modifyCourtAvailability({
       dateAvailability: [
         { startTime: '08:00', endTime: '12:00' },
@@ -212,7 +202,7 @@ describe('an undated availability window has one form', () => {
   });
 
   it.each([null, ''])('a venue refuses a second undated window written as %j', (date) => {
-    courtAndVenue();
+    courtWithVenue();
     const result: any = tournamentEngine.modifyVenue({
       venueId: 'v',
       modifications: {
@@ -226,7 +216,7 @@ describe('an undated availability window has one form', () => {
   });
 
   it.each([null, ''])('a single undated window written as %j is stored without a date', (date) => {
-    const { courtId } = courtAndVenue();
+    const { courtId } = courtWithVenue();
     const result: any = tournamentEngine.modifyCourtAvailability({
       dateAvailability: [{ date, startTime: '08:00', endTime: '20:00' }],
       courtId,
