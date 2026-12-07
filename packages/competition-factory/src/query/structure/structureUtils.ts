@@ -34,8 +34,8 @@ export function getFinishingPositionSourceRoundsMap({
 
 export function positionIsInRange({ position, rangeDefinition }: { position: number; rangeDefinition: unknown }) {
   if (!Array.isArray(rangeDefinition)) return false;
-  // TODO(B10): Fractional finishing positions pass the integer check, including 1.5 in [1.5, 3.5].
-  if (rangeDefinition.reduce((includesNonInteger, i) => includesNonInteger || isNaN(i), false)) return false;
+  // finishing positions are whole numbers: a range with a fractional or non-numeric bound covers none
+  if (!rangeDefinition.every((i) => Number.isInteger(i))) return false;
   const [min, max] = rangeDefinition;
   const positionsInRange = generateRange(min, (max || min) + 1);
   return positionsInRange.includes(position);

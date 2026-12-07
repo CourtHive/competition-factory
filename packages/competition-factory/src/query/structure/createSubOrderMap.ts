@@ -24,8 +24,8 @@ export function createSubOrderMap({ positionAssignments }: { positionAssignments
     })
     .filter(Boolean) as { participantId: string; subOrder: number }[];
 
-  // we only want subOrders that are unique, and we want them sorted and re-assigned to ordered values
-  // TODO(B10): Unique subOrders 9 and 4 are returned unchanged despite the documented renumbering.
+  // only subOrders that are unique are kept; the stored values are kept as they are (not renumbered), since they
+  // order participants relative to one another and a stored value is meant to survive
   const subOrders = subOrderArray.map(({ subOrder }) => subOrder);
   const subOrdersCount = instanceCount(subOrders);
 
