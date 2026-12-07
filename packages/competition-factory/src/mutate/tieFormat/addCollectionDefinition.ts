@@ -13,7 +13,9 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { writeTieFormat } from '@Mutate/tieFormat/writeTieFormat';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { validUpdate } from '@Validators/validUpdate';
+import { isObject } from '@Tools/objects';
 import { takeUUID } from '@Tools/UUID';
 
 // constants and types
@@ -84,7 +86,12 @@ export function addCollectionDefinition(params: AddCollectionDefinitionArgs) {
   const targetRefusal = nonTeamTieFormatTargetRefusal(params);
   if (targetRefusal)
     return { ...targetRefusal, stack: ['addCollectionDefinition'] } as ReturnType<typeof addDefinition>;
-  return withEventChangeNotice(params, () => addDefinition(params));
+  // the definition is worked on as a copy: its minted collectionId and its collectionOrder are written to the copy
+  // that is stored, never to the caller's object (or, through modifyTieFormat, the caller's modifiedTieFormat)
+  const collectionDefinition = isObject(params.collectionDefinition)
+    ? makeDeepCopy(params.collectionDefinition, false, true)
+    : params.collectionDefinition;
+  return withEventChangeNotice(params, () => addDefinition({ ...params, collectionDefinition }));
 }
 
 function addDefinition({

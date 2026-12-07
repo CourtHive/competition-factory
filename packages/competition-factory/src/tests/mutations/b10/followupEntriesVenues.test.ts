@@ -487,3 +487,43 @@ describe('setMatchUpStatus refuses a positioned matchUp without a roundNumber be
     },
   );
 });
+
+describe('collection additions leave the caller objects unchanged', () => {
+  const setup = () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat: twoCollections }],
+      setState: true,
+    });
+    return drawId;
+  };
+
+  it('addCollectionDefinition neither mints an id on nor reorders the caller collectionDefinition', () => {
+    const drawId = setup();
+    const collectionDefinition: any = { collectionName: 'X', matchUpType: 'SINGLES', matchUpCount: 1, matchUpValue: 1 };
+    const snapshot = structuredClone(collectionDefinition);
+    const result: any = tournamentEngine.addCollectionDefinition({ collectionDefinition, drawId });
+    expect(result.success).toEqual(true);
+    expect(collectionDefinition).toEqual(snapshot);
+    const { tieFormat } = tournamentEngine.getTieFormat({ drawId });
+    const added = tieFormat.collectionDefinitions.find(({ collectionName }) => collectionName === 'X');
+    expect(added.collectionId).toBeDefined();
+    expect(added.collectionOrder).toEqual(3);
+  });
+
+  it('modifyTieFormat leaves the caller modifiedTieFormat unchanged', () => {
+    const drawId = setup();
+    const modifiedTieFormat: any = {
+      winCriteria: { valueGoal: 3 },
+      collectionDefinitions: [
+        ...twoCollections.collectionDefinitions,
+        { collectionId: 'c3', collectionName: 'X', matchUpType: 'SINGLES', matchUpCount: 1, matchUpValue: 1 },
+      ],
+    };
+    const snapshot = structuredClone(modifiedTieFormat);
+    const result: any = tournamentEngine.modifyTieFormat({ modifiedTieFormat, drawId });
+    expect(result.success).toEqual(true);
+    expect(modifiedTieFormat).toEqual(snapshot);
+  });
+});
