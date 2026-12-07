@@ -43,7 +43,7 @@
   "src/query/drawDefinition/matchUpActions": 32,
   "src/query/drawDefinition/positionActions": 15,
   "src/query/event": 8,
-  "src/query/hierarchical/tieFormats": 12,
+  "src/query/hierarchical/tieFormats": 11,
   "src/query/matchUp": 6,
   "src/query/matchUp/tieMatchUpScore": 1,
   "src/query/matchUps": 81,
@@ -75,5 +75,5 @@
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
   "src/tools": 27,
-  "src/validators": 7
+  "src/validators": 5
 }
