@@ -922,7 +922,7 @@ export type MatchUpFilters = {
   // only applies to inContext matchUps and only when processContext boolean is true
   processContext?: boolean;
 
-  stageSequences?: string[];
+  stageSequences?: (string | number)[];
   scheduledDates?: string[];
   participantIds?: string[];
   stages?: StageTypeUnion[];
