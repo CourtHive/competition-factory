@@ -13,7 +13,7 @@ import { isExit } from '@Validators/isExit';
 // constants and types
 import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUp, MatchUpStatusUnion, Score, Set as SetType, Side, TallyResult } from '@Types/tournamentTypes';
-import { INVALID_MATCHUP, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP, INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { ResultType } from '@Types/factoryTypes';
@@ -83,7 +83,27 @@ export function getParticipantResults(params: Parameters<typeof buildParticipant
 } {
   const outcome = buildParticipantResults(params);
   if (!outcome || 'error' in outcome) return outcome;
+  const refusal = perPlayerRefusal(outcome.participantResults, params.perPlayer);
+  if (refusal) return refusal;
   return { ...outcome, participantResults: plainRecord(outcome.participantResults) };
+}
+
+/**
+ * A caller's `perPlayer` is the matchUps each participant is expected to play. One below the matchUps a participant has
+ * counted is inconsistent with the matchUps given (its expected-set denominator would make a share exceed 1): refused.
+ */
+export function perPlayerRefusal(participantResults: TallyLedger, perPlayer?: number) {
+  if (!perPlayer) return undefined;
+  const exceeded = Object.keys(participantResults).find((participantId) => {
+    const { matchUpsWon, matchUpsLost, matchUpsDrawn } = participantResults[participantId];
+    return matchUpsWon + matchUpsLost + (matchUpsDrawn ?? 0) > perPlayer;
+  });
+  if (!exceeded) return undefined;
+  return {
+    error: INVALID_VALUES,
+    info: 'perPlayer is below the matchUps a participant has counted',
+    context: { participantId: exceeded, perPlayer },
+  };
 }
 
 export function buildParticipantResults({

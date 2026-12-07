@@ -53,7 +53,7 @@ export function applyLineUps(params: ApplyLineUps): ResultType & { lineUp?: unkn
   if (paramsCheck.error) return paramsCheck;
 
   const tournamentParticipants = tournamentRecord.participants ?? [];
-  let result = findDrawMatchUp({
+  const result = findDrawMatchUp({
     tournamentParticipants,
     inContext: true,
     drawDefinition,
@@ -120,11 +120,12 @@ export function applyLineUps(params: ApplyLineUps): ResultType & { lineUp?: unkn
 
   if (!Object.keys(sideAssignments).length) return { error: VALUE_UNCHANGED };
 
-  result = findDrawMatchUp({ drawDefinition, matchUpId });
-  if (result.error) return result;
-  if (!result.matchUp) return { error: MATCHUP_NOT_FOUND };
+  // the stored matchUp, to which the lineUps are written
+  const stored = findDrawMatchUp({ drawDefinition, matchUpId });
+  if (stored.error) return stored;
+  if (!stored.matchUp) return { error: MATCHUP_NOT_FOUND };
 
-  const { matchUp } = result;
+  const { matchUp } = stored;
   matchUp.sides ??= [];
 
   for (const sideNumber of [1, 2]) {

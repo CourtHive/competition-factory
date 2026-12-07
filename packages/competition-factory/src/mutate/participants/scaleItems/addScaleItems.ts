@@ -9,7 +9,10 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { isValidDateString } from '@Tools/dateTime';
 import { findEvent } from '@Acquire/findEvent';
 import { planAppend, planFieldWrite } from '@Mutate/planCommit';
+import ratingsParameters, { type RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { nowIso } from '@Tools/clock';
+import { isObject } from '@Tools/objects';
+import { isNumeric } from '@Tools/math';
 
 // constants and types
 import { ScaleItem, ResultType, ScaleAttributes } from '@Types/factoryTypes';
@@ -19,7 +22,7 @@ import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { SCALE } from '@Constants/scaleConstants';
+import { RATING, SCALE } from '@Constants/scaleConstants';
 import {
   INVALID_DATE,
   INVALID_SCALE_ITEM,
@@ -80,7 +83,8 @@ export function setParticipantScaleItem(params: SetParticipantScaleItemArgs): Re
     (equivalentValue && {
       ...SUCCESS,
       info: VALUE_UNCHANGED,
-      existingValue: scaleItem?.scaleValue,
+      // the stored value, which a numeric-string rating was written as
+      existingValue: committedValue,
     }) ||
     (participant && { ...SUCCESS, newValue: committedValue }) || {
       error: PARTICIPANT_NOT_FOUND,
@@ -177,17 +181,40 @@ export function addParticipantScaleItem(params: ScaleItemWriteArgs): ResultType 
   const plan = planParticipantScaleItem(params);
   if ('error' in plan) return plan;
   plan.commit?.();
-  const newValue = plan.valueChanged ? params.participant.timeItems?.at(-1)?.itemValue : params.scaleItem.scaleValue;
+  // unchanged, the value is the stored one, as the item is written (a numeric-string rating as its number)
+  const newValue = plan.valueChanged
+    ? params.participant.timeItems?.at(-1)?.itemValue
+    : withNumericRating(params.scaleItem).scaleValue;
   return { ...SUCCESS, valueChanged: plan.valueChanged, newValue };
 }
 
 type TimeItems = NonNullable<Participant['timeItems']>;
 type PlannedAppends = Map<TimeItems, TimeItems>;
 
+/**
+ * A rating is stored as a number: a numeric string, whole or in the scale's rating accessor field of an object value,
+ * is written as the number it reads as. Anything else is written as given. A copy: the caller's item is not changed.
+ */
+function withNumericRating<T extends ScaleItem>(scaleItem: T): T {
+  if (scaleItem?.scaleType !== RATING) return scaleItem;
+  const { scaleValue } = scaleItem;
+  const asNumber = (value: unknown) => (typeof value === 'string' && isNumeric(value) ? Number(value) : value);
+  if (typeof scaleValue === 'string') {
+    const converted = asNumber(scaleValue);
+    return converted === scaleValue ? scaleItem : { ...scaleItem, scaleValue: converted };
+  }
+  const accessor = (ratingsParameters as RatingScaleProfiles)[scaleItem.scaleName]?.accessor;
+  if (!accessor || !isObject(scaleValue) || typeof scaleValue[accessor] !== 'string') return scaleItem;
+  const converted = asNumber(scaleValue[accessor]);
+  if (converted === scaleValue[accessor]) return scaleItem;
+  return { ...scaleItem, scaleValue: { ...scaleValue, [accessor]: converted } };
+}
+
 function planParticipantScaleItem(
-  { removePriorValues, participant, scaleItem }: ScaleItemWriteArgs,
+  { removePriorValues, participant, scaleItem: requestedItem }: ScaleItemWriteArgs,
   appends?: PlannedAppends,
 ) {
+  const scaleItem = withNumericRating(requestedItem);
   if (!participant) {
     return { error: MISSING_PARTICIPANT };
   }

@@ -28,6 +28,31 @@ import { SUCCESS } from '@Constants/resultConstants';
 /** Extra 2,000-draw rounds for a narrow rating band before drawing within the band itself. */
 const MAX_TOP_UP_ROUNDS = 25;
 
+/** the persons each participant needs: one, two for a PAIR, a team's size for a TEAM, none for teams only */
+function sideParticipantsCountOf({
+  individualParticipants,
+  teamSize,
+  doubles,
+  team,
+}: {
+  individualParticipants?: boolean;
+  teamSize?: number;
+  doubles: boolean;
+  team: boolean;
+}) {
+  // a team-only competition enumerates no individuals at all, so no persons are generated for them
+  const teamsOnly = !!team && individualParticipants === false;
+  return teamsOnly ? 0 : (doubles && 2) || (team && (teamSize ?? 8)) || 1;
+}
+
+/** the persons a generation with these params draws */
+export function individualParticipantsCountOf(params: GenerateParticipantsArgs): number {
+  const { individualParticipants, participantsCount = 32, participantType, matchUpType, teamSize = 8 } = params;
+  const doubles = participantType === PAIR || matchUpType === DOUBLES_MATCHUP;
+  const team = participantType === TEAM || matchUpType === TEAM;
+  return participantsCount * sideParticipantsCountOf({ individualParticipants, teamSize, doubles, team });
+}
+
 export function generateParticipants(params: GenerateParticipantsArgs): {
   participants?: HydratedParticipant[];
   error?: ErrorType;
@@ -102,9 +127,12 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   // every reuse of the same profile: [1,2] -> [1,3] -> [1,4])
   rankingRange = rankingRange ? [rankingRange[0], rankingRange[1] + 1] : [1, rankingUpperBound + 1]; // upper bound exclusive below
 
-  // a team-only competition enumerates no individuals at all, so no persons are generated for them
-  const teamsOnly = !!team && enumerateIndividuals === false;
-  const sideParticipantsCount = teamsOnly ? 0 : (doubles && 2) || (team && (teamSize ?? 8)) || 1;
+  const sideParticipantsCount = sideParticipantsCountOf({
+    individualParticipants: enumerateIndividuals,
+    teamSize,
+    doubles,
+    team,
+  });
   const individualParticipantsCount = participantsCount * sideParticipantsCount;
 
   const result = generatePersons({
@@ -467,8 +495,10 @@ function genRatings(params): GeneratedScales {
       return generatedAttributes;
     };
 
-    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused
-    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumeric);
+    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused.
+    // Bounds must be numbers: a numeric string compares as text ('10' < '9') and concatenates in the draw
+    const isBound = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isBound);
     const generatedAttributes = Object.values(attributes ?? {}).filter(
       (value) => isObject(value) && (value as { generator?: unknown }).generator,
     );

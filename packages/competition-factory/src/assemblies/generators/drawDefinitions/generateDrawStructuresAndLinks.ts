@@ -42,7 +42,7 @@ type GenerateDrawStructuresAndLinksArgs = {
   enforceMinimumDrawSize?: boolean;
   drawDefinition: DrawDefinition;
   overwriteExisting?: boolean;
-  drawTypeCoercion?: boolean;
+  drawTypeCoercion?: boolean | number;
   staggeredEntry?: boolean;
   qualifyingOnly?: boolean;
   qualifyingProfiles?: any;

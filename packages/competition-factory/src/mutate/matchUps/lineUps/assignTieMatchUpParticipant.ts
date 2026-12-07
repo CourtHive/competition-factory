@@ -74,9 +74,8 @@ export function assignTieMatchUpParticipantId(
   let teamParticipantId = params.teamParticipantId;
   const { tournamentRecord, drawDefinition, participantId, event } = params;
 
-  if (!participantId) {
-    return decorateResult({ result: { error: MISSING_PARTICIPANT_ID }, stack });
-  }
+  const idRefusal = participantIdsRefusal({ tournamentRecord, participantId, teamParticipantId });
+  if (idRefusal) return decorateResult({ ...idRefusal, stack });
 
   const validSideNumbers = new Set([1, 2]);
   if (params.sideNumber && !validSideNumbers.has(params.sideNumber)) {
@@ -655,4 +654,23 @@ function updateLineUp({
     drawDefinition,
     tieFormat,
   });
+}
+
+/**
+ * The participant to assign must be named; a named team is looked up, and one the record does not hold is an unknown
+ * participant.
+ */
+function participantIdsRefusal({
+  tournamentRecord,
+  participantId,
+  teamParticipantId,
+}: {
+  tournamentRecord: Tournament;
+  participantId?: string;
+  teamParticipantId?: string;
+}) {
+  if (!participantId) return { result: { error: MISSING_PARTICIPANT_ID } };
+  if (teamParticipantId === undefined) return undefined;
+  const known = tournamentRecord.participants?.some((participant) => participant.participantId === teamParticipantId);
+  return known ? undefined : { result: { error: PARTICIPANT_NOT_FOUND }, context: { teamParticipantId } };
 }

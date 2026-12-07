@@ -101,12 +101,9 @@ describe('accumulate', () => {
     expect(accumulate([1, true as any, 3, false as any])).toBe(4);
   });
 
-  it('handles string numbers (parseFloat makes them numeric)', () => {
-    // isNumeric uses parseFloat, so '2' is considered numeric
-    // But + operator causes string concatenation, so result is '123'
+  it('adds numeric strings as numbers', () => {
     const result = accumulate([1, '2' as any, 3]);
-    expect(typeof result).toBe('string');
-    expect(result).toBe('123');
+    expect(result).toBe(6);
   });
 
   it('filters out objects', () => {

@@ -1,7 +1,6 @@
 import { getParticipants } from '@Query/participants/getParticipants';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { addParticipant } from './addParticipant';
 import { UUID } from '@Tools/UUID';
 
@@ -80,9 +79,11 @@ export function createGroupParticipant({
   // a group is a single addition, so there is nothing to batch and the callee's notice is already right.
   const result = addParticipant({
     participant: groupParticipant,
+    returnParticipant: true,
     tournamentRecord,
   });
   if (result.error) return result;
 
-  return { ...SUCCESS, participant: makeDeepCopy(groupParticipant) };
+  // the participant as stored (addParticipant stores a normalized copy, not groupParticipant itself)
+  return { ...SUCCESS, participant: result.participant };
 }

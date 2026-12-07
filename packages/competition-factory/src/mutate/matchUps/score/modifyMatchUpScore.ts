@@ -452,7 +452,26 @@ export function retallyDual({
   return { ...SUCCESS };
 }
 
+/**
+ * The refusal a dual's tally would return, asked before anything is written: a dual's score is written first and its
+ * round robin or ad hoc tally after it, and a tally that refuses (a stored group holding no positionAssignments, a
+ * matchUp hydration cannot validate) refused after the dual had changed. Reads only; undefined when the tally would
+ * succeed or there is none.
+ */
+export function dualTallyRefusal(args: RetallyDualArgs): ResultType | undefined {
+  const { matchUp } = args;
+  const result = updateTallyIfNeeded({
+    ...args,
+    matchUpId: matchUp.matchUpId,
+    matchUpFormat: undefined,
+    isDualMatchUp: true,
+    validateOnly: true,
+  });
+  return result && 'error' in result && result.error ? { error: result.error } : undefined;
+}
+
 function updateTallyIfNeeded({
+  validateOnly,
   isDualMatchUp,
   tournamentRecord,
   drawDefinition,
@@ -464,7 +483,7 @@ function updateTallyIfNeeded({
 }: Pick<
   ModifyMatchUpScoreArgs,
   'tournamentRecord' | 'drawDefinition' | 'matchUp' | 'matchUpId' | 'matchUpFormat' | 'event'
-> & { isDualMatchUp: boolean; structure?: Structure }) {
+> & { isDualMatchUp: boolean; structure?: Structure; validateOnly?: boolean }) {
   if (matchUp.collectionId) return undefined;
   // A LADDER's positionAssignments are its standing, not an AD_HOC roster: a score never rewrites or tallies them,
   // and the standing moves only through `applyLadderMovement`
@@ -514,6 +533,7 @@ function updateTallyIfNeeded({
 
   // A ROSTER STORED BEFORE 8.0.0 is brought into shape by its first score or clear: the roster write, which tallies it
   if (isAdHocStructure && rosterNeedsShaping({ drawDefinition, structure: tallyStructure })) {
+    if (validateOnly) return { matchUpFormat: resolvedFormat };
     writeAdHocRoster({ tournamentRecord, drawDefinition, structure: tallyStructure, event } as Parameters<
       typeof writeAdHocRoster
     >[0]);
@@ -530,6 +550,7 @@ function updateTallyIfNeeded({
     tallyEveryEntrant: isAdHocStructure,
     positionAssignments: tallyStructure.positionAssignments,
     matchUpFormat: resolvedFormat,
+    validateOnly,
     tournamentRecord,
     drawDefinition,
     matchUps,

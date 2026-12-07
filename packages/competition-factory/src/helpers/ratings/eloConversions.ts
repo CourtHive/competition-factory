@@ -4,6 +4,19 @@ import { convertRange } from '@Tools/math';
 import ratingsParameters, { type RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { ELO } from '@Constants/ratingConstants';
 
+/** the value held to the scale's range: a rating never leaves its scale */
+export function withinRange(value: number, range: number[]) {
+  return Math.min(Math.max(value, Math.min(...range)), Math.max(...range));
+}
+
+/**
+ * An inverted scale (WTN's [40, 1]: lower is better) is reflected about its midpoint, so each end maps to the other:
+ * min + max - rating, never the first bound minus the rating, which shifted the whole scale by one end.
+ */
+export function reflectInRange(value: number, range: number[]) {
+  return Math.min(...range) + Math.max(...range) - value;
+}
+
 export function getRatingConvertedToELO({
   sourceRatingType,
   sourceRating,
@@ -15,12 +28,13 @@ export function getRatingConvertedToELO({
   const invertedScale = (sourceRatingRange?.[0] as number) > (sourceRatingRange?.[1] as number);
   const eloRatingRange = ratingsParameters[ELO].range;
 
-  // convertRange holds the result at the floor of the ELO scale's declared range, so no conversion goes negative
-  return convertRange({
-    value: invertedScale ? sourceRatingRange![0] - sourceRating : sourceRating,
+  const converted = convertRange({
+    value: invertedScale ? reflectInRange(sourceRating, sourceRatingRange!) : sourceRating,
     sourceRange: sourceRatingRange,
     targetRange: eloRatingRange,
   });
+  // held to the ELO scale at both ends: a rating outside its own scale converts to the nearer end
+  return withinRange(converted, eloRatingRange);
 }
 
 export function getRatingConvertedFromELO({
@@ -33,14 +47,13 @@ export function getRatingConvertedFromELO({
   const decimalPlaces = (ratingsParameters as RatingScaleProfiles)[targetRatingType]?.decimalsCount || 0;
   const targetRatingRange = (ratingsParameters as RatingScaleProfiles)[targetRatingType]?.range;
   const invertedScale = (targetRatingRange?.[0] as number) > (targetRatingRange?.[1] as number);
-  const maxTargetRatingRange = Math.max(...targetRatingRange!);
   const eloRatingRange = ratingsParameters[ELO]?.range;
 
   const result = convertRange({
     targetRange: targetRatingRange,
     sourceRange: eloRatingRange,
-    value: sourceRating,
+    value: withinRange(sourceRating, eloRatingRange),
   });
   const convertedRating = Number.parseFloat(result?.toFixed(decimalPlaces)) || 0;
-  return invertedScale ? maxTargetRatingRange - convertedRating : convertedRating;
+  return invertedScale ? reflectInRange(convertedRating, targetRatingRange!) : convertedRating;
 }

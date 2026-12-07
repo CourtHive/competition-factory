@@ -149,7 +149,9 @@ function findMatchUpUnredacted({
       event,
     });
 
-    return { matchUp, structure, drawDefinition };
+    // The published result declares the hydrated shape; asked for no context, this is the stored matchUp, which has
+    // no parent ids
+    return { matchUp: matchUp as HydratedMatchUp | undefined, structure, drawDefinition };
   }
 }
 

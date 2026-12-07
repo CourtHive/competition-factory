@@ -17,6 +17,7 @@ import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScored
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
 import { withAssignmentWrites } from '@Mutate/matchUps/outcome/assignmentNotices';
@@ -225,6 +226,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     const refusal = unmigratedProvenanceRefusal(callMatchUp);
     if (refusal) return decorateResult({ result: { error: refusal.error }, info: refusal.info, stack });
   }
+  // the cascade's targets need every round-outcome matchUp's roundNumber; a record without one is refused unwritten
+  const roundNumberRefusal = missingRoundNumberRefusal(drawDefinition);
+  if (roundNumberRefusal) return roundNumberRefusal;
   // a result whose loser declined the consolation (their seat replaced with a BYE) lapses that decline when it is
   // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
   // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
@@ -368,6 +372,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   const instants = replayedInstants();
   let rehearsed = false;
   let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
+  // what this call's v1 run on a copy refused, if it did: the live run is handed the same draws and readings
+  let copyRunRefusal: ResultType | undefined;
   const v2 = decideOutcomeV2({
     force: params.force,
     request: {
@@ -425,9 +431,10 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   return withOutcomeWriterNotices(params, matchUpId, () => draws.replay(() => instants.replay(() => runV1(stored))));
 
   /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
-   * A route that made no recording still needs one check before its first live write. */
+   * A route that made no recording still needs one check before its first live write. The copy run's own refusal
+   * (any refusal, a settle pass's among them) is the call's: the live run would refuse the same way after writing. */
   function fallbackProvenanceRefusal() {
-    if (params.force === true || rehearsed) return rehearsalRefusal;
+    if (params.force === true || rehearsed) return rehearsalRefusal ?? copyRunRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
     try {
@@ -441,7 +448,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     } catch {
       // A scoring exception belongs to the live call, with the writes and readings up to its throw.
     }
-    return rehearsalRefusal;
+    return rehearsalRefusal ?? copyRunRefusal;
   }
 
   /**
@@ -468,6 +475,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     copies.set(copy.drawDefinition, target);
     rehearsed = true;
     const ran = runV1(target);
+    if (ran.error) copyRunRefusal = ran;
     if (ran.success && changed && params.force !== true) {
       const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
       rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());

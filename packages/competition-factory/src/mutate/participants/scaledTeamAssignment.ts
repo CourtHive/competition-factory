@@ -57,6 +57,9 @@ type ScaledTeamAssignmentArgs = {
   eventId?: string;
   event?: Event;
 };
+const validTeamIds = (teamParticipantIds: unknown) =>
+  Array.isArray(teamParticipantIds) && teamParticipantIds.every((id) => typeof id === 'string' && id.length > 0);
+
 function validateScaledTeamArgs({
   teamParticipantIds,
   teamsCount,
@@ -78,6 +81,10 @@ function validateScaledTeamArgs({
     (scaleAttributes && (typeof scaleAttributes !== 'object' || !Object.keys(scaleAttributes).length))
   ) {
     return { error: INVALID_VALUES };
+  }
+  // each requested team is named by a non-empty string id; an unknown one is refused later with TEAM_NOT_FOUND
+  if (teamParticipantIds !== undefined && !validTeamIds(teamParticipantIds)) {
+    return { error: INVALID_VALUES, info: 'teamParticipantIds must be an array of participantIds' };
   }
   if (
     (!scaleAttributes && !scaledParticipants.length) ||
@@ -119,8 +126,8 @@ function collectRelevantTeams({
     recordTeams.set(participant.participantId, participant);
   }
   // a requested team that is not in the record is refused, not skipped
-  const missingTeamId = orderedTeamParticipantIds.find((teamParticipantId) => !recordTeams.has(teamParticipantId));
-  if (missingTeamId !== undefined) return { error: TEAM_NOT_FOUND, teamParticipantId: missingTeamId };
+  const missingIndex = orderedTeamParticipantIds.findIndex((teamParticipantId) => !recordTeams.has(teamParticipantId));
+  if (missingIndex >= 0) return { error: TEAM_NOT_FOUND, teamParticipantId: orderedTeamParticipantIds[missingIndex] };
   const relevantTeams = [...new Set(orderedTeamParticipantIds)].map(
     (teamParticipantId) => recordTeams.get(teamParticipantId) as Participant,
   );

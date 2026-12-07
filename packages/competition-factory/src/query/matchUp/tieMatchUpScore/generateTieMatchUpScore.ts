@@ -7,7 +7,7 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
 import { INVALID_VALUES, MISSING_MATCHUP, MISSING_TIE_FORMAT } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure, TieFormat } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
@@ -29,7 +29,8 @@ type GenerateTieMatchUpScoreArgs = {
   sideAdjustments?: [number, number];
   drawDefinition?: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
-  matchUp: HydratedMatchUp;
+  // a stored or a hydrated matchUp: a tally hydrates a stored one from the draw
+  matchUp: MatchUp | HydratedMatchUp;
   structure?: Structure;
   tieFormat?: TieFormat;
   separator?: string;
@@ -93,7 +94,7 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   };
 }
 
-function calculateSideTieValues(tieFormat: TieFormat, matchUp: HydratedMatchUp) {
+function calculateSideTieValues(tieFormat: TieFormat, matchUp: MatchUp) {
   const collectionDefinitions = tieFormat?.collectionDefinitions ?? [];
   const tieMatchUps = matchUp?.tieMatchUps ?? [];
   const sideTieValues = [0, 0];
@@ -187,7 +188,7 @@ function resolveValueGoalWinner(sideScores: number[], valueGoal: number) {
   return sideThatWon?.sideNumber;
 }
 
-function resolveAggregateWinner(tieMatchUps: NonNullable<HydratedMatchUp['tieMatchUps']>, sideScores: number[]) {
+function resolveAggregateWinner(tieMatchUps: NonNullable<MatchUp['tieMatchUps']>, sideScores: number[]) {
   const allTieMatchUpsCompleted = tieMatchUps.every(
     (matchUp) =>
       (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) || matchUp.winningSide,
@@ -206,15 +207,16 @@ function resolveTallyWinner({
   const matchUpId = matchUp.matchUpId;
   // a tally needs the matchUp in context (its sides' participants). matchUpsMap.drawMatchUps is an array of stored
   // matchUps, so indexing it by matchUpId found nothing, or another matchUp for a numeric id; the draw resolves it
-  const inContextMatchUp = matchUp.hasContext
-    ? matchUp
-    : drawDefinition &&
-      findDrawMatchUp({
-        inContext: true,
-        drawDefinition,
-        matchUpsMap,
-        matchUpId,
-      })?.matchUp;
+  const inContextMatchUp =
+    'hasContext' in matchUp && matchUp.hasContext
+      ? matchUp
+      : drawDefinition &&
+        findDrawMatchUp({
+          inContext: true,
+          drawDefinition,
+          matchUpsMap,
+          matchUpId,
+        })?.matchUp;
 
   if (!inContextMatchUp) return undefined;
 

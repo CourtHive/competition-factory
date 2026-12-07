@@ -41,7 +41,7 @@
   "src/query/drawDefinition/avoidance": 17,
   "src/query/drawDefinition/matchUpActions": 32,
   "src/query/drawDefinition/positionActions": 15,
-  "src/query/event": 8,
+  "src/query/event": 3,
   "src/query/hierarchical/tieFormats": 11,
   "src/query/matchUp": 6,
   "src/query/matchUp/tieMatchUpScore": 1,

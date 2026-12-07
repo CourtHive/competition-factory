@@ -9,15 +9,15 @@ export function getRoundRobinGroupMatchUps({ drawPositions }) {
   const positionMatchUps = (position: number) => {
     return drawPositions.filter((p: number) => p !== position).map((o: number) => [position, o]);
   };
-  // TODO(B10): A three-player group returns six ordered pairs here, but the published result types them as never[].
-  const groupMatchUps = [].concat(...(drawPositions ?? []).map(positionMatchUps));
+  // every ordered pair of drawPositions: a three-player group has six
+  const groupMatchUps: number[][] = drawPositions.flatMap(positionMatchUps);
 
   const uniqueMatchUpGroupings = unique(groupMatchUps.map(drawPositionsHash)).map((h) => h.split('|').map((p) => +p));
 
   return { groupMatchUps, uniqueMatchUpGroupings };
 }
 
-export function drawPositionsHash(drawPositions = []) {
+export function drawPositionsHash(drawPositions: number[] = []) {
   if (!Array.isArray(drawPositions) || !drawPositions.length) return '';
   return [...drawPositions].sort(numericSort).join('|');
 }

@@ -21,7 +21,7 @@ import type { RotatingPartnerTallyPolicy } from './rotatingPartnerTally';
 import { SignedInStatusUnion } from '@Constants/participantConstants';
 import type { RoundRobinTallyPolicy } from './roundRobinTallyPolicy';
 import type { HydrationCache } from './hydrationCacheTypes';
-import { HydratedMatchUp, HydratedParticipant } from './hydrated';
+import { GroupedMatchUp, HydratedMatchUp, HydratedParticipant } from './hydrated';
 import { ErrorType } from '@Constants/errorConditionConstants';
 import type { RatingsPolicy } from './ratingsPolicyTypes';
 import type { Attribution } from './presenceTypes';
@@ -756,13 +756,13 @@ export type GroupInfo = {
   };
 };
 
-export type GroupsMatchUpsResult = {
-  abandonedMatchUps?: HydratedMatchUp[];
-  completedMatchUps?: HydratedMatchUp[];
-  upcomingMatchUps?: HydratedMatchUp[];
+export type GroupsMatchUpsResult<M extends GroupedMatchUp = GroupedMatchUp> = {
+  abandonedMatchUps?: M[];
+  completedMatchUps?: M[];
+  upcomingMatchUps?: M[];
   participants?: HydratedParticipant[];
-  pendingMatchUps?: HydratedMatchUp[];
-  byeMatchUps?: HydratedMatchUp[];
+  pendingMatchUps?: M[];
+  byeMatchUps?: M[];
   matchUpsMap?: MatchUpsMap;
   matchUpsCount?: number;
   groupInfo?: GroupInfo;
@@ -992,7 +992,8 @@ export type GenerateDrawDefinitionArgs = {
   enableDoubleRobin?: boolean;
   /** AD_HOC: apply a pairing shape to round generation (see {@link PairingProfile}) */
   pairingProfile?: PairingProfile;
-  drawTypeCoercion?: boolean;
+  /** true or false for every draw type, or the size below which this draw type is coerced */
+  drawTypeCoercion?: boolean | number;
   /** ADAPTIVE: how many levels of child structures are generated (default 3); other draw types ignore it */
   roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;

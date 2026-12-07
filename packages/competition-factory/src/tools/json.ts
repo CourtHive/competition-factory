@@ -180,12 +180,19 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
   if (onlyHeaderRow) return [mappedHeaderRow];
 
   // RFC 4180: a delimiter inside a quoted field is doubled, so `Robert "Bob"` stays one field
-  const withDelimiter = (value: unknown) =>
-    delimiter
-      ? `${delimiter}${String(value)
-          .split(delimiter)
-          .join(delimiter + delimiter)}${delimiter}`
-      : `${value}`;
+  const quoted = (text: string, quote: string) => `${quote}${text.split(quote).join(quote + quote)}${quote}`;
+  // without a delimiter, only a value that would split its field or row, or holds a quote, is quoted (RFC 4180)
+  const needsQuotes = (text: string) =>
+    (!!columnJoiner && text.includes(columnJoiner)) ||
+    (!!rowJoiner && text.includes(rowJoiner)) ||
+    text.includes('"') ||
+    text.includes('\n') ||
+    text.includes('\r');
+  const withDelimiter = (value: unknown) => {
+    const text = String(value);
+    if (delimiter) return quoted(text, delimiter);
+    return needsQuotes(text) ? quoted(text, '"') : text;
+  };
   const hasValue = (value: unknown) => value !== undefined && value !== null && value !== '';
 
   const columnValueCounts: number[] = [];

@@ -42,8 +42,8 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
   } else if (matchUpId) {
     const { matchUp, error } = findOnlineResourceMatchUp({ drawDefinition: params.drawDefinition, matchUpId });
     if (!matchUp) return decorateResult({ result: { error } });
-    mergeResource({ element: matchUp, onlineResource });
-    onlineResourceMatchUpNotice({ ...params, matchUp, context: 'addOnlineResource' });
+    if (mergeResource({ element: matchUp, onlineResource }))
+      onlineResourceMatchUpNotice({ ...params, matchUp, context: 'addOnlineResource' });
   } else if (participantId && personId && participantId !== personId) {
     return decorateResult({ result: { error: INVALID_PARTICIPANT } });
   } else if (participantId || personId) {
@@ -58,8 +58,8 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
     const venue = (tournamentRecord.venues ?? []).find((v) => v.venueId === venueId);
     if (!venue) return decorateResult({ result: { error: VENUE_NOT_FOUND } });
     if (mergeResource({ element: venue, onlineResource })) onlineResourceNotice({ tournamentRecord, venue });
-  } else {
-    mergeResource({ element: tournamentRecord, onlineResource });
+  } else if (mergeResource({ element: tournamentRecord, onlineResource })) {
+    // as for every other target, a re-added resource that changes nothing is not announced
     addNotice({
       payload: {
         parentOrganisation: tournamentRecord.parentOrganisation,

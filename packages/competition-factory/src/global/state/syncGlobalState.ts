@@ -107,8 +107,8 @@ export function getTournamentId(): string | undefined {
   return syncGlobalState.tournamentId;
 }
 
-// TODO(B10): Looking up a missing tournament returns undefined despite the declared Tournament result.
-export function getTournamentRecord(tournamentId): Tournament {
+// a tournamentId that is not loaded finds no record
+export function getTournamentRecord(tournamentId): Tournament | undefined {
   return syncGlobalState.tournamentRecords[tournamentId];
 }
 

@@ -55,7 +55,7 @@ export function buildCounters(points: PointWithMetadata[], options?: StatisticsO
   // Process each point
   let lastPoint: PointWithMetadata | undefined;
 
-  filteredPoints.forEach((point, index) => {
+  filteredPoints.forEach((point) => {
     // side 0 or 1 only: the winner indexes the counters, and points arrive from callers (CodeQL #197)
     if (point.winner !== 0 && point.winner !== 1) {
       devLog?.({ method: 'counters', issue: 'point missing winner', point });
@@ -69,7 +69,7 @@ export function buildCounters(points: PointWithMetadata[], options?: StatisticsO
     applyCategories(counters, winner, winnerCategories, point);
     applyCategories(counters, loser, loserCategories, point);
     trackServeStats(counters, point);
-    trackHandBreakdown(counters, point, winner, index);
+    trackHandBreakdown(counters, point, winner);
     trackGameCompletion(counters, point, lastPoint);
     trackBreakpoints(counters, point, winner);
 
@@ -79,13 +79,11 @@ export function buildCounters(points: PointWithMetadata[], options?: StatisticsO
   return plainCounters(counters);
 }
 
-type CounterItem = PointWithMetadata | { point: PointWithMetadata; index: number };
-
 function pushToCategory(
-  container: Record<number, Record<string, CounterItem[]>>,
+  container: Record<number, Record<string, PointWithMetadata[]>>,
   side: number,
   category: string,
-  item: CounterItem,
+  item: PointWithMetadata,
 ) {
   // Select a side explicitly. Both buckets are null-prototype category maps.
   if (side !== 0 && side !== 1) return;
@@ -112,11 +110,18 @@ function trackServeStats(counters: StatCounters, point: PointWithMetadata) {
   }
 }
 
-function trackHandBreakdown(counters: StatCounters, point: PointWithMetadata, winner: number, index: number) {
-  if (point.hand) {
-    // TODO(B10): Hand categories store an indexed wrapper, while StatCounters declares raw points.
-    pushToCategory(counters.teams, winner, point.hand, { point, index });
-  }
+// the results whose final shot was the point loser's: an error, a fault, a ball in the net or out
+const LOSER_SHOT_RESULTS = new Set(['Unforced Error', 'Forced Error', 'Double Fault', 'Net', 'Out']);
+
+/**
+ * The hand of the point's final shot is counted, as the raw point, for the side that hit it: `shotBy` when the point
+ * names it, else the loser for a result that ends on the loser's shot and the winner otherwise.
+ */
+function trackHandBreakdown(counters: StatCounters, point: PointWithMetadata, winner: 0 | 1) {
+  if (!point.hand) return;
+  const named = point.shotBy === 0 || point.shotBy === 1 ? point.shotBy : undefined;
+  const hitter = named ?? (point.result && LOSER_SHOT_RESULTS.has(point.result) ? 1 - winner : winner);
+  pushToCategory(counters.teams, hitter, point.hand, point);
 }
 
 function trackGameCompletion(

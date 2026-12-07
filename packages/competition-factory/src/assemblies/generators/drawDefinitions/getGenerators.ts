@@ -54,7 +54,8 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
   const structureName = params.structureName ?? playoffAttributes?.['0']?.name ?? constantToString(MAIN);
 
   const singleElimination = () => {
-    const { matchUps } = treeMatchUps(params);
+    const { matchUps, error, info } = treeMatchUps(params);
+    if (error) return { error, info };
     const structure = structureTemplate({
       stageSequence,
       structureName,
@@ -148,7 +149,9 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
         return { structures: [structure], links: [], ...SUCCESS };
       }
 
-      const { matchUps } = luckyDraw(params);
+      const lucky = luckyDraw(params);
+      if ('error' in lucky && lucky.error) return { error: lucky.error, info: lucky.info };
+      const { matchUps } = lucky;
       const structure = structureTemplate({
         stageSequence,
         structureName,

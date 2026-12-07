@@ -15,13 +15,26 @@ import { HydratedMatchUp } from '@Types/hydrated';
 
 /**
  * Public version of findDrawMatchUp: a copy of the matchUp, in context unless the caller asks otherwise, or the lookup's
- * error. The caller's params are not modified.
+ * error. The caller's params are not modified. Asked for no context, the copy is of the stored matchUp.
  */
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs & { inContext: false }): {
+  matchUp?: MatchUp;
+  error?: ErrorType;
+};
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs): {
   matchUp?: HydratedMatchUp;
   error?: ErrorType;
+};
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs): {
+  matchUp?: MatchUp;
+  error?: ErrorType;
 } {
-  const result = findDrawMatchUp({ ...params, inContext: params.inContext ?? true });
+  const result =
+    params.inContext === false
+      ? findDrawMatchUp({ ...params, inContext: false })
+      : findDrawMatchUp({ ...params, inContext: true });
   if (result.error) return { error: result.error };
   return { matchUp: makeDeepCopy(result.matchUp, false, true) };
 }
@@ -41,11 +54,20 @@ type FindDrawMatchUpArgs = {
   event?: Event;
 };
 
-export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
-  matchUp?: HydratedMatchUp;
+type FindDrawMatchUpResult<M extends MatchUp> = {
+  matchUp?: M;
   structure?: Structure;
   error?: ErrorType;
-} {
+};
+
+/** In context, the hydrated matchUp; otherwise the stored one, which carries none of the hydrated parent ids. */
+export function findDrawMatchUp(
+  params: FindDrawMatchUpArgs & { inContext: true },
+): FindDrawMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function findDrawMatchUp(params: FindDrawMatchUpArgs): FindDrawMatchUpResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function findDrawMatchUp(params: FindDrawMatchUpArgs): FindDrawMatchUpResult<MatchUp> {
   const paramsCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true, [MATCHUP_ID]: true }]);
   if (paramsCheck.error) return paramsCheck;
 
@@ -95,7 +117,7 @@ export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
     if (!inContext && !contextProfile) {
       const stored = getMappedStructureMatchUps({ matchUpsMap, structureId: structure.structureId });
       const { matchUp } = getMatchUp({ matchUps: withTieMatchUps(stored), matchUpId });
-      // TODO(B10): The stored match has no hydration IDs although the declared result requires all four.
+      // the stored matchUp, without the parent ids a hydrated one carries
       if (matchUp) return { matchUp, structure };
       continue;
     }

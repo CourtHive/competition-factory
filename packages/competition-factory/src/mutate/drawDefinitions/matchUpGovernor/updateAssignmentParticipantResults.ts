@@ -15,6 +15,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 export function updateAssignmentParticipantResults({
+  validateOnly,
   suppressNotice,
   tallyEveryEntrant,
   positionAssignments,
@@ -28,6 +29,8 @@ export function updateAssignmentParticipantResults({
   tallyEveryEntrant?: boolean;
   /** a roster writer announces its own write */
   suppressNotice?: boolean;
+  /** tally without writing: the refusal the write would return, or success */
+  validateOnly?: boolean;
   positionAssignments?: PositionAssignment[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -56,6 +59,7 @@ export function updateAssignmentParticipantResults({
     : undefined;
 
   if (result?.error) return result;
+  if (validateOnly) return { ...SUCCESS };
 
   const { participantResults: tallied = {}, bracketComplete, report } = result ?? {};
   const participantResults = tallyEveryEntrant

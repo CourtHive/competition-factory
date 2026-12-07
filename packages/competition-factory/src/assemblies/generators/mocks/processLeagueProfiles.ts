@@ -1,5 +1,6 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { generateVenues } from '@Mutate/venues/generateVenues';
+import { countedGenders } from './generatePersons';
 import { generateParticipants } from './generateParticipants';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { mockLeagueTieFormat } from './mockLeagueTieFormat';
@@ -108,7 +109,8 @@ export function processLeagueProfiles(params): ResultType | void {
           ...leagueProfile?.participantsProfile,
           participantsCount: teamSize,
           consideredDate,
-          gendersCount,
+          // a gender tallied at 0 was not requested; an explicit 0 would ask for none of it
+          gendersCount: countedGenders(gendersCount),
           category,
           // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
           // own name, which generateParticipants never reads (M14, 2026-10-17)

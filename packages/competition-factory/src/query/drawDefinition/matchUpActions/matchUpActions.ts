@@ -39,6 +39,7 @@ import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type {
   DrawDefinition,
   Event,
+  MatchUp,
   MatchUpStatusUnion,
   Participant,
   PositionAssignment,
@@ -309,7 +310,7 @@ function checkIsByeMatchUp({
   isCollectionMatchUp,
   assignedPositions,
 }: {
-  matchUp: HydratedMatchUp;
+  matchUp: MatchUp;
   isCollectionMatchUp: boolean;
   assignedPositions?: PositionAssignment[];
 }) {

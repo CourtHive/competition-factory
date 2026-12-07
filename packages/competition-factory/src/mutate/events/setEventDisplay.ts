@@ -49,10 +49,12 @@ export function setEventDisplay({
   if (!event) return decorateResult({ result: { error: MISSING_EVENT } });
   if (!isObject(displaySettings)) return decorateResult({ result: { error: MISSING_VALUE } });
 
-  // combine ScheduleDetails that are equivalent
+  // combine ScheduleDetails that are equivalent, into new objects: the caller's displaySettings are never changed
+  const combinedSettings: DisplaySettings = { ...displaySettings };
   if (isObject(displaySettings.draws)) {
+    combinedSettings.draws = { ...displaySettings.draws };
     for (const key of Object.keys(displaySettings.draws)) {
-      const details = displaySettings.draws[key].scheduleDetails ?? [];
+      const details = displaySettings.draws[key]?.scheduleDetails ?? [];
       if (details.length) {
         const scheduleDetails: ScheduleDetails[] = [];
         for (const detail of details) {
@@ -60,16 +62,16 @@ export function setEventDisplay({
           if (existingDetail?.dates && detail.dates) {
             existingDetail.dates.push(...detail.dates);
           } else {
-            scheduleDetails.push(detail);
+            scheduleDetails.push(Array.isArray(detail?.dates) ? { ...detail, dates: [...detail.dates] } : detail);
           }
         }
-        displaySettings.draws[key].scheduleDetails = scheduleDetails;
+        combinedSettings.draws[key] = { ...displaySettings.draws[key], scheduleDetails };
       }
     }
   }
 
   const result = modifyEventPublishStatus({
-    statusObject: { displaySettings },
+    statusObject: { displaySettings: combinedSettings },
     removePriorValues,
     status,
     event,

@@ -14,6 +14,11 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { MALE, FEMALE } from '@Constants/genderConstants';
 import { countries } from '@Fixtures/countryData';
 
+/** The counts a caller tallied, without the genders it counted none of: those are absent, not a request for none. */
+export function countedGenders(gendersCount: Record<string, number>) {
+  return Object.fromEntries(Object.entries(gendersCount).filter(([, count]) => count));
+}
+
 export function generatePersons(params?) {
   // zero is a count (no persons); only an absent count defaults to one
   let count = params?.count ?? 1;
@@ -33,6 +38,9 @@ export function generatePersons(params?) {
   if (!isCount(count)) return { error: INVALID_VALUES };
   if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
     return { error: INVALID_VALUES };
+  // a requested sex and a count of persons of the other sex cannot both be met: refused, not refilled to the sex
+  const contradicted = (isMale(sex) && gendersCount?.[FEMALE] > 0) || (isFemale(sex) && gendersCount?.[MALE] > 0);
+  if (contradicted) return { error: INVALID_VALUES, info: 'sex conflicts with gendersCount', context: { sex } };
 
   // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
   const requestedCount = count;
@@ -42,8 +50,9 @@ export function generatePersons(params?) {
   // persons: they are generated with no sex at all, since `addParticipants` refuses ANY or MIXED.
   const ungendered = !!sex && !coercedSex(sex);
 
-  const maleCount = gendersCount?.[MALE] || (isMale(sex) && count) || 0;
-  const femaleCount = gendersCount?.[FEMALE] || (isFemale(sex) && count) || 0;
+  // an explicit 0 is a count of none; only an absent count falls through to the requested sex
+  const maleCount = gendersCount?.[MALE] ?? ((isMale(sex) && count) || 0);
+  const femaleCount = gendersCount?.[FEMALE] ?? ((isFemale(sex) && count) || 0);
   count = Math.max(count, maleCount + femaleCount);
   const defaultCount = count - (maleCount + femaleCount);
 

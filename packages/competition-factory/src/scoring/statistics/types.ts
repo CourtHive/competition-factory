@@ -50,6 +50,8 @@ export interface PointWithMetadata {
 
   // Hand used for final shot
   hand?: 'Forehand' | 'Backhand' | 'Right' | 'Left';
+  // the side that hit the final shot; when absent, the loser for an error, fault, net or out, else the winner
+  shotBy?: 0 | 1;
 
   // Serve information
   serve?: 1 | 2; // 1st or 2nd serve
