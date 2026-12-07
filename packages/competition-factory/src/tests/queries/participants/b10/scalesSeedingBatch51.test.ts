@@ -236,3 +236,92 @@ describe('internal ladder rating refresh', () => {
     expect(params.tournamentRecord.participants[0].timeItems.length).toEqual(1);
   });
 });
+
+describe('ladder standing with a nonnumeric dynamic rating', () => {
+  it('ranks the participant by the published rating', () => {
+    const { tournamentRecord: generated } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawType: LADDER, drawSize: 4 }],
+      setState: true,
+    });
+    const drawId = defined(defined(generated.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].drawId;
+    const [low, high] = defined(generated.participants, 'participants').map((p: any) => p.participantId);
+    for (const participantId of [low, high]) {
+      const seated: any = tournamentEngine.addLadderParticipant({ participantId, addedAt: '2026-03-01', drawId });
+      expect(seated.success).toEqual(true);
+    }
+
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    // the draw carries the default ladder policy as an attribute, which outranks an extension
+    const drawDefinition: any = tournamentRecord.events[0].drawDefinitions[0];
+    drawDefinition.appliedPolicies = {
+      ...drawDefinition.appliedPolicies,
+      [POLICY_TYPE_LADDER]: { ordering: RATING_ORDERING, ratingType: ELO, dynamicRating: true },
+    };
+    for (const participant of tournamentRecord.participants) {
+      if (participant.participantId === low) participant.timeItems = [{ itemType: ratingType(ELO), itemValue: 1700 }];
+      if (participant.participantId === high) {
+        participant.timeItems = [
+          { itemType: ratingType(ELO), itemValue: 1900 },
+          { itemType: ratingType(`${ELO}.${DYNAMIC}`), itemValue: 'pending' },
+        ];
+      }
+    }
+    tournamentEngine.setState(tournamentRecord);
+
+    const standing: any = tournamentEngine.getLadderStanding({ drawId });
+    expect(standing.map((s: any) => s.participantId)).toEqual([high, low]);
+    expect(standing[0].ratingValue).toEqual(1900);
+  });
+});
+
+describe('zero seeds through participant hydration', () => {
+  it('keeps a zero event seed and a zero draw seed value', () => {
+    const { tournamentRecord: generated } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4, seedsCount: 2 }],
+      setState: true,
+    });
+    const event: any = defined(generated.events, 'events')[0];
+    const { eventId } = event;
+    const { drawId } = event.drawDefinitions[0];
+
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    const mainStructure: any = tournamentRecord.events[0].drawDefinitions[0].structures[0];
+    const seedAssignment = mainStructure.seedAssignments.find((s: any) => s.participantId);
+    seedAssignment.seedValue = 0;
+    const seededId = seedAssignment.participantId;
+    const unseededId = tournamentRecord.events[0].entries
+      .map((e: any) => e.participantId)
+      .find((id: string) => !mainStructure.seedAssignments.some((s: any) => s.participantId === id));
+    const unseeded = tournamentRecord.participants.find((p: any) => p.participantId === unseededId);
+    unseeded.timeItems = [{ itemType: `${SCALE}.${SEEDING}.${SINGLES_EVENT}.${eventId}`, itemValue: 0 }];
+    tournamentEngine.setState(tournamentRecord);
+
+    const { participants } = tournamentEngine.getParticipants({
+      withSeeding: true,
+      withEvents: true,
+      withDraws: true,
+    });
+    const byId = (id: string) => participants.find((p: any) => p.participantId === id);
+
+    const eventEntry = byId(unseededId).events.find((e: any) => e.eventId === eventId);
+    expect(eventEntry.seedValue).toEqual(0);
+
+    const drawEntry = byId(seededId).draws.find((d: any) => d.drawId === drawId);
+    expect(drawEntry.seedValue).toEqual(0);
+  });
+});
+
+describe('scale item accessor values', () => {
+  it('returns an accessor value of 0 as 0', () => {
+    const [participantId] = withStoredParticipant((participants) => {
+      participants[0].timeItems = [
+        { itemType: ratingType(WTN), itemValue: { wtnRating: 0, confidence: 50 }, createdAt: '2026-01-01' },
+      ];
+    });
+    const result: any = tournamentEngine.getParticipantScaleItem({
+      scaleAttributes: { scaleType: RATING, eventType: SINGLES_EVENT, scaleName: WTN, accessor: 'wtnRating' },
+      participantId,
+    });
+    expect(result.scaleItem.scaleValue).toEqual(0);
+  });
+});

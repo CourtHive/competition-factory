@@ -529,20 +529,21 @@ function addParticipantDrawEntrySeedings({
   const includeSeeding = withSeeding && seedingPublished;
 
   const seedAssignments: ParticipantEventEntry['seedAssignments'] = includeSeeding ? {} : undefined;
+  // a seed value of 0 is a value: only an absent seed value falls back to the seed number
   const mainSeeding = includeSeeding
-    ? mainSeedingMap?.[participantId]?.seedValue || mainSeedingMap?.[participantId]?.seedNumber
+    ? (mainSeedingMap?.[participantId]?.seedValue ?? mainSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const mainSeedingAssignments = mainSeeding ? mainSeedingMap?.[participantId] : undefined;
+  const mainSeedingAssignments = mainSeeding != null ? mainSeedingMap?.[participantId] : undefined;
   const qualifyingSeeding = includeSeeding
-    ? qualifyingSeedingMap?.[participantId]?.seedValue || qualifyingSeedingMap?.[participantId]?.seedNumber
+    ? (qualifyingSeedingMap?.[participantId]?.seedValue ?? qualifyingSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const qualifyingSeedingAssignments = qualifyingSeeding ? qualifyingSeedingMap?.[participantId] : undefined;
+  const qualifyingSeedingAssignments = qualifyingSeeding != null ? qualifyingSeedingMap?.[participantId] : undefined;
 
-  if (seedAssignments && mainSeeding) seedAssignments[MAIN] = mainSeedingAssignments;
-  if (seedAssignments && qualifyingSeeding) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
+  if (seedAssignments && mainSeeding != null) seedAssignments[MAIN] = mainSeedingAssignments;
+  if (seedAssignments && qualifyingSeeding != null) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
 
-  const seedValue = mainSeeding || qualifyingSeeding;
-  if (seedValue) {
+  const seedValue = mainSeeding ?? qualifyingSeeding;
+  if (seedValue != null) {
     // seedings is returned as built, so an event type is an own key of a plain object rather than an idRecord key
     const eventSeedings = ownArray(participantMap[id].participant.seedings, eventType);
 
