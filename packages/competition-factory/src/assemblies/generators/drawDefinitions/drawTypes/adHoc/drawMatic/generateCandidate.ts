@@ -140,10 +140,11 @@ function pairingsCount(candidate: DrawMaticCandidate) {
   return candidate.participantIdPairings.length;
 }
 
-// a candidate's identity is its set of pairs; serialized as nested lists, so no entrant ID can blur two candidates
+// a candidate's identity is its set of pairs; serialized as nested lists, so no entrant ID can blur two candidates.
+// Each pair is sorted as a copy: hashing must not reorder the candidate's own pairings.
 function candidateHash(candidate: DrawMaticCandidate) {
   return JSON.stringify(
-    candidate.participantIdPairings.map(({ participantIds }) => JSON.stringify(participantIds.sort())).sort(),
+    candidate.participantIdPairings.map(({ participantIds }) => JSON.stringify([...participantIds].sort())).sort(),
   );
 }
 
