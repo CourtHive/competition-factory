@@ -127,10 +127,9 @@ describe('penalty edge cases', () => {
     let result = competitionEngine.removePenalty({});
     expect(result.error).toEqual(MISSING_PENALTY_ID);
 
-    // nonexistent penaltyId — removePenalty at competition level returns success
-    // because it iterates all tournaments and none error fatally
+    // a penaltyId held by no tournament is refused
     result = competitionEngine.removePenalty({ penaltyId: 'nonexistent' });
-    expect(result.success).toEqual(true);
+    expect(result.error).toEqual(PENALTY_NOT_FOUND);
   });
 
   it('modifyPenalty can update multiple valid attributes', () => {

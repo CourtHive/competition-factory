@@ -7,13 +7,17 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DOUBLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import { penaltyConstants } from '@Constants/penaltyConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import {
   INVALID_PARTICIPANT_TYPE,
   INVALID_VALUES,
   MISSING_PARTICIPANT_ROLE,
   PARTICIPANT_NOT_FOUND,
+  PENALTY_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+
+const { BALL_ABUSE } = penaltyConstants;
 
 function individualsTournament(participantsCount = 6) {
   const result: any = mocksEngine.generateTournamentRecord({
@@ -261,5 +265,29 @@ describe('mergeParticipants', () => {
     expect(result.success).toEqual(true);
     expect(result.modifiedParticipantsCount).toEqual(1);
     expect(tournamentEngine.findParticipant({ participantId: a }).participant.participantOtherName).toEqual('Merged');
+  });
+});
+
+describe('removePenalty', () => {
+  it('refuses an unknown penaltyId and writes no empty penalties', () => {
+    individualsTournament(4);
+    const result: any = tournamentEngine.removePenalty({ penaltyId: 'no-such-penalty' });
+    expect(result.error).toEqual(PENALTY_NOT_FOUND);
+    expect(allParticipants().some((participant: any) => 'penalties' in participant)).toEqual(false);
+  });
+
+  it('removes a known penalty without writing penalties onto participants that had none', () => {
+    const [a] = individualsTournament(4);
+    let result: any = tournamentEngine.addPenalty({
+      participantIds: [a],
+      penaltyType: BALL_ABUSE,
+      createdAt: new Date().toISOString(),
+    });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.removePenalty({ penaltyId: result.penaltyId });
+    expect(result.success).toEqual(true);
+    const withPenalties = allParticipants().filter((participant: any) => 'penalties' in participant);
+    expect(withPenalties.map((participant: any) => participant.participantId)).toEqual([a]);
+    expect(withPenalties[0].penalties).toEqual([]);
   });
 });
