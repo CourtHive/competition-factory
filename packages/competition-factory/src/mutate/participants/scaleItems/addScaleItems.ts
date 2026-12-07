@@ -133,8 +133,8 @@ export function setParticipantScaleItems(
     });
   }
 
-  // TODO(B10): A batch with no ranking values still appends its context to the tournament.
-  addContextTimeItem({ context, tournamentRecord });
+  // a batch with no scale items records no context
+  if (Object.keys(participantScaleItemsMap).length) addContextTimeItem({ context, tournamentRecord });
 
   if (auditData && topics.includes(AUDIT)) {
     addNotice({ topic: AUDIT, payload: auditData });
@@ -320,31 +320,50 @@ function applyScaleItemsToParticipants({
   let modificationsApplied = 0;
   const modifiedParticipants: Participant[] = [];
 
+  // every item is checked before the first write: a refusal leaves every participant as it was
+  const refusal = scaleItemsRefusal({ participants, participantScaleItemsMap });
+  if (refusal) return { error: refusal, modificationsApplied, modifiedParticipants };
+
   for (const participant of participants) {
     const { participantId } = participant ?? {};
     if (Array.isArray(participantScaleItemsMap[participantId])) {
       for (const scaleItem of participantScaleItemsMap[participantId]) {
-        // TODO(B10): A team refusal leaves earlier participants in this batch with their new scales.
-        if (participant.participantType === TEAM_PARTICIPANT && scaleItem?.eventType !== TEAM_EVENT) {
-          return {
-            error: decorateResult({
-              context: { participantId, scaleItem, participantType: participant.participantType },
-              info: 'Invalid participantType for eventType',
-              result: { error: INVALID_SCALE_ITEM },
-            }),
-            modificationsApplied,
-            modifiedParticipants,
-          };
-        }
-        // TODO(B10): An unchanged value or a refused scale date is counted as an applied modification.
-        addParticipantScaleItem({ participant, scaleItem, removePriorValues });
-        modifiedParticipants.push(participant);
+        // only a write that changed a value counts: a repeated or unchanged value is not a modification
+        const result = addParticipantScaleItem({ participant, scaleItem, removePriorValues });
+        if (!('valueChanged' in result) || !result.valueChanged) continue;
+        if (!modifiedParticipants.includes(participant)) modifiedParticipants.push(participant);
         modificationsApplied++;
       }
     }
   }
 
   return { modificationsApplied, modifiedParticipants, error: undefined };
+}
+
+function scaleItemsRefusal({
+  participants,
+  participantScaleItemsMap,
+}: {
+  participants: Participant[];
+  participantScaleItemsMap: ParticipantScaleMap;
+}) {
+  for (const participant of participants) {
+    const { participantId, participantType } = participant ?? {};
+    for (const scaleItem of participantScaleItemsMap[participantId] ?? []) {
+      if (participantType === TEAM_PARTICIPANT && scaleItem?.eventType !== TEAM_EVENT) {
+        return decorateResult({
+          context: { participantId, scaleItem, participantType },
+          info: 'Invalid participantType for eventType',
+          result: { error: INVALID_SCALE_ITEM },
+        });
+      }
+      const { scaleDate } = scaleItem ?? {};
+      if (typeof scaleDate === 'string' && scaleDate !== '' && !isValidDateString(scaleDate)) {
+        return decorateResult({ context: { participantId, scaleDate }, result: { error: INVALID_DATE } });
+      }
+    }
+  }
+  return undefined;
 }
 
 function addContextTimeItem({

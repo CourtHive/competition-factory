@@ -1,7 +1,7 @@
 import { deleteMatchUpsNotice, modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 
-import type { Entry, MatchUp, Structure } from '@Types/tournamentTypes';
+import type { Entry, ItemStructure, MatchUp, Structure } from '@Types/tournamentTypes';
 
 // constants
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -17,12 +17,20 @@ export function resetVoluntaryConsolationStructure({ tournamentRecord, drawDefin
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  // TODO(B10): Resetting a round-robin consolation leaves its group matches on the record.
-  const removedMatchUpIds = structure.matchUps?.map(({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId) ?? [];
+  // a round-robin consolation holds its matchUps and positions in its groups: those are cleared too
+  const groups: ItemStructure[] = structure.structures ?? [];
+  const removedMatchUpIds = [structure, ...groups].flatMap(
+    (item: ItemStructure) => item.matchUps?.map(({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId) ?? [],
+  );
 
   structure.positionAssignments = [];
   structure.seedAssignments = [];
   structure.matchUps = [];
+  for (const group of groups) {
+    group.positionAssignments = [];
+    group.seedAssignments = [];
+    group.matchUps = [];
+  }
 
   deleteMatchUpsNotice({
     tournamentId: tournamentRecord?.tournamentId,
@@ -32,12 +40,11 @@ export function resetVoluntaryConsolationStructure({ tournamentRecord, drawDefin
   });
 
   if (resetEntries) {
-    // TODO(B10): Reset with no entries list throws after clearing the structure.
-    const before = drawDefinition.entries.length;
-    drawDefinition.entries = drawDefinition.entries.filter(
-      (entry: Entry) => entry.entryStage !== VOLUNTARY_CONSOLATION,
-    );
-    if (drawDefinition.entries.length !== before) {
+    // a draw without an entries list has no consolation entries to reset
+    const entries: Entry[] = drawDefinition.entries ?? [];
+    const remaining = entries.filter((entry: Entry) => entry.entryStage !== VOLUNTARY_CONSOLATION);
+    if (remaining.length !== entries.length) {
+      drawDefinition.entries = remaining;
       modifyDrawEntriesNotice({
         tournamentId: tournamentRecord?.tournamentId,
         eventId: event?.eventId,

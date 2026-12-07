@@ -25,8 +25,8 @@ export function getTargetMatchUps({
     drawDefinition,
   })?.containedStructures;
 
-  // TODO(B10): Contained structures are ID strings. Reading .structureId skips all matches in the groups.
-  const targetStructureIds = containedStructures?.[structure.structureId]?.map(({ structureId }) => structureId) ?? [];
+  // a container's contained structures are listed by ID: its groups hold the matchUps
+  const targetStructureIds: string[] = [...(containedStructures?.[structure.structureId] ?? [])];
 
   targetStructureIds.push(structure?.structureId);
 

@@ -2,6 +2,7 @@ import { modifyTournamentDetailNotice } from '@Mutate/tournaments/tournamentDeta
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { writeAppliedPolicies } from './writeAppliedPolicies';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
@@ -53,7 +54,11 @@ export function removePolicy(params: RemovePolicyArgs) {
   } else if (params.tournamentRecords) {
     const tournamentIds = Object.keys(params.tournamentRecords);
     if (!tournamentIds.length) return { error: MISSING_TOURNAMENT_RECORD };
-    // TODO(B10): If a later tournament lacks the policy, removal returns an error after changing earlier tournaments.
+    // every tournament is checked before the first removal: a refusal leaves each one's policies as they were
+    const missing = tournamentIds.find(
+      (tournamentId) => !ownPolicies(params.tournamentRecords![tournamentId])?.[params.policyType],
+    );
+    if (missing) return decorateResult({ result: { error: POLICY_NOT_FOUND }, context: { tournamentId: missing } });
     for (const tournamentId of tournamentIds) {
       const tournamentRecord = params.tournamentRecords[tournamentId];
       const result = policyDeletion(tournamentRecord, params.policyType);
@@ -93,10 +98,15 @@ function announcePolicyRemoval(params: RemovePolicyArgs, element: DrawDefinition
  * record's into each of a competition's records), so removing one policy wrote the others onto
  * an element that never had them.
  */
+function ownPolicies(element: DrawDefinition | Event | Tournament): Record<string, unknown> | undefined {
+  return (element.appliedPolicies ??
+    element.extensions?.find((extension) => extension?.name === APPLIED_POLICIES)?.value) as
+    Record<string, unknown> | undefined;
+}
+
 function policyDeletion(element: DrawDefinition | Event | Tournament, policyType: string) {
-  const own =
-    element.appliedPolicies ?? element.extensions?.find((extension) => extension?.name === APPLIED_POLICIES)?.value;
-  const appliedPolicies = own ? makeDeepCopy(own as Record<string, unknown>, false, true) : {};
+  const own = ownPolicies(element);
+  const appliedPolicies = own ? makeDeepCopy(own, false, true) : {};
   if (appliedPolicies[policyType]) {
     delete appliedPolicies[policyType];
     const value = Object.keys(appliedPolicies).length ? appliedPolicies : undefined;

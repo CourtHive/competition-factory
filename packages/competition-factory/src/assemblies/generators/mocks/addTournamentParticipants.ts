@@ -35,12 +35,9 @@ export function addTournamentParticipants({
 }: AddTournamentParticipantsArgs): ResultType & { addedCount?: number } {
   if (participantsProfile?.participantsCount === 0) return { addedCount: 0, ...SUCCESS };
 
-  const { participantsCount, participantType, largestTeamDraw, largestTeamSize, gendersCount, teamGenders } =
-    getParticipantsCount({
-      participantsProfile,
-      eventProfiles,
-      drawProfiles,
-    });
+  const counted = getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles });
+  if (counted.error) return counted;
+  const { participantsCount, participantType, largestTeamDraw, largestTeamSize, gendersCount, teamGenders } = counted;
 
   const teamKey = participantsProfile?.teamKey;
   // the profile's own pool, then the call's (an undefined top-level `uuids` replaced the profile's)

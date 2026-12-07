@@ -184,8 +184,8 @@ export function getParticipantStats({
       teamParticipantId,
       opponentParticipantId,
     });
-    // TODO(B10): Filtering by team still includes matches played entirely by other teams in relevantMatchUps.
-    if (!sideParticipantIds.filter(Boolean).length) continue;
+    // both sides start as empty arrays, which are truthy: a matchUp is relevant when either side was assigned an id
+    if (!sideParticipantIds.some((ids) => ids.length)) continue;
 
     const competitiveness =
       withCompetitiveProfiles &&
@@ -234,8 +234,8 @@ export function getParticipantStats({
     result.teamStats = participantStats.get(teamParticipantId);
     if (opponentParticipantId) result.opponentStats = participantStats.get(opponentParticipantId);
   } else {
-    // TODO(B10): Enabling individual statistics adds the individual players to the count of participating teams.
-    result.participatingTeamsCount = participating.size;
+    // individual statistics also mark players as participating: only teams are counted
+    result.participatingTeamsCount = [...participating.keys()].filter((id) => teamMap.has(id)).length;
   }
   result.allParticipantStats = [...participantStats.values()];
 
@@ -301,8 +301,10 @@ function getSideParticipantIds({
       const competitorIds = getCompetitorIds({ individualParticipantIds: [], side });
       const sideNumber = side.sideNumber;
       if (!sideNumber) continue;
-      // TODO(B10): Without a side-level participantId, an individual with a nested participant can reach the tally as undefined.
-      sideParticipantIds[sideNumber - 1] = competitorIds as string[];
+      // an individual side with no side-level participantId is identified by its nested participant
+      sideParticipantIds[sideNumber - 1] = competitorIds?.length
+        ? competitorIds
+        : [side.participant.participantId].filter(Boolean);
     }
   }
 
@@ -349,8 +351,9 @@ function populateTeamSides({
       });
 
     if (processForTeam) {
-      // TODO(B10): With both teams specified only the selected team is tallied, leaving its opponent's record at 0-0.
       processSides(teamParticipantId, teamMap.get(teamParticipantId));
+      // the opponent's side is tallied too, or its record stays at 0-0
+      if (opponentParticipantId) processSides(opponentParticipantId, teamMap.get(opponentParticipantId));
     }
   } else {
     for (const [thisTeamId, individualParticipantIds] of teamMap) {

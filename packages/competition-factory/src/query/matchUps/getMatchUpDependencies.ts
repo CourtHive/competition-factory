@@ -79,7 +79,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
 
   const positionDependencies: Record<string, string[]> = {};
   const matchUpDependencies: ResolvedMatchUpDependencies = {};
-  const sourceStructureIdMap: Record<string, string> = {};
+  const sourceStructureIdMap: Record<string, string[]> = {};
   const sourceMatchUpIds: Record<string, string[]> = {};
 
   if (tournamentRecord && !Object.keys(tournamentRecords).length)
@@ -203,22 +203,29 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     }
   };
 
+  // where winner and loser paths converge (consolation draws) the same dependency arrives twice: each list keeps it once
+  const listed = new Map<string[], Set<string>>();
+  const pushOnce = (list: string[], id: string) => {
+    let seen = listed.get(list);
+    if (!seen) listed.set(list, (seen = new Set(list)));
+    if (seen.has(id)) return;
+    seen.add(id);
+    list.push(id);
+  };
+
   const propagateDependencies = (matchUpId: string, targetMatchUpId: string) => {
-    // TODO(B10): Converging winner and loser paths repeat match and participant IDs in consolation draws.
-    const propagatedMatchUpIds = matchUpDependencies[matchUpId].matchUpIds;
-
+    const target = matchUpDependencies[targetMatchUpId];
     // push all existing dependents onto target dependents
-    propagatedMatchUpIds.forEach((matchUpIdDependency) => {
-      matchUpDependencies[targetMatchUpId].matchUpIds.push(matchUpIdDependency);
-    });
-
-    matchUpDependencies[targetMatchUpId].matchUpIds.push(matchUpId);
-    matchUpDependencies[matchUpId].dependentMatchUpIds.push(targetMatchUpId);
+    for (const matchUpIdDependency of matchUpDependencies[matchUpId].matchUpIds) {
+      pushOnce(target.matchUpIds, matchUpIdDependency);
+    }
+    pushOnce(target.matchUpIds, matchUpId);
+    pushOnce(matchUpDependencies[matchUpId].dependentMatchUpIds, targetMatchUpId);
 
     if (includeParticipantDependencies) {
-      matchUpDependencies[matchUpId].participantIds.forEach((participantIdDependency) =>
-        matchUpDependencies[targetMatchUpId].participantIds.push(participantIdDependency),
-      );
+      for (const participantIdDependency of matchUpDependencies[matchUpId].participantIds) {
+        pushOnce(target.participantIds, participantIdDependency);
+      }
     }
   };
 
@@ -281,13 +288,13 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
         sourceMatchUpIds[matchUpId].push(...qualifyingMatchUpIds);
 
         if (processSourceStructures) {
-          const sourceStructureId = sourceStructureIdMap[structureOf(matchUp)];
-          if (positionDependencies[sourceStructureId]) {
-            for (const matchUpDependency of positionDependencies[sourceStructureId]) {
+          // every structure that feeds this one by position (two group containers can feed one playoff)
+          for (const sourceStructureId of sourceStructureIdMap[structureOf(matchUp)] ?? []) {
+            for (const matchUpDependency of positionDependencies[sourceStructureId] ?? []) {
               initializeMatchUpId(matchUpDependency);
               propagateDependencies(matchUpDependency, matchUpId);
-              // TODO(B10): The group is the playoff’s source. This records the playoff as the group’s source.
-              sourceMatchUpIds[matchUpDependency].push(matchUpId);
+              // the group's matchUp is a source of the playoff's
+              sourceMatchUpIds[matchUpId].push(matchUpDependency);
             }
           }
         }
@@ -377,7 +384,7 @@ function buildPositionDependencies({
   matchUps,
 }: {
   positionDependencies: { [structureId: string]: string[] };
-  sourceStructureIdMap: { [structureId: string]: string };
+  sourceStructureIdMap: { [structureId: string]: string[] };
   structureOf: (matchUp: HydratedMatchUp) => string;
   matchUps?: HydratedMatchUp[];
   positionLinks: DrawLink[];
@@ -385,8 +392,10 @@ function buildPositionDependencies({
   const sourceStructureIds = positionLinks.reduce((structureIds: string[], link) => {
     const sourceStructureId = link.source?.structureId;
     const targetStructureId = link.target?.structureId;
-    // TODO(B10): Two position links feeding one playoff leave only the last source in its dependency list.
-    if (sourceStructureId && targetStructureId) sourceStructureIdMap[targetStructureId] = sourceStructureId;
+    if (sourceStructureId && targetStructureId) {
+      const sources = (sourceStructureIdMap[targetStructureId] ??= []);
+      if (!sources.includes(sourceStructureId)) sources.push(sourceStructureId);
+    }
     if (sourceStructureId && !structureIds.includes(sourceStructureId)) structureIds.push(sourceStructureId);
     return structureIds;
   }, []);

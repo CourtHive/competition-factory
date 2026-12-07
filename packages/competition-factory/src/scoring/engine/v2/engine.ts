@@ -138,10 +138,11 @@ export class ScoringEngine {
   /** the match's initial server, set before anything was recorded; every replay starts from it */
   private initialServer?: Side;
 
-  readonly #clock: () => string;
+  // a TypeScript-private field, not a native #private one: the build target would downlevel #private to tslib helpers
+  private readonly clock: () => string;
 
   constructor(options: ScoringEngineOptions = {}) {
-    this.#clock = options.clock ?? nowIso;
+    this.clock = options.clock ?? nowIso;
     this.competitionFormat = options.competitionFormat;
     this.matchUpFormat = options.matchUpFormat || options.competitionFormat?.matchUpFormat || DEFAULT_MATCHUP_FORMAT;
     this.pointMultipliers = options.pointMultipliers ?? options.competitionFormat?.pointMultipliers ?? [];
@@ -152,7 +153,7 @@ export class ScoringEngine {
         matchUpId: options.matchUpId,
         isDoubles: options.isDoubles || false,
       },
-      this.#clock,
+      this.clock,
     );
     this.entries = [];
     if (this.context().match?.overtime) this.write([]);
@@ -191,11 +192,11 @@ export class ScoringEngine {
     const placedBefore = (index: number): ScoreEntry[] =>
       substitutions
         .filter((sub) => Math.min(sub.beforePointIndex ?? points.length, points.length) === index)
-        .map((sub) => ({ type: 'substitution', data: sub, timestamp: sub.timestamp ?? this.#clock() }));
+        .map((sub) => ({ type: 'substitution', data: sub, timestamp: sub.timestamp ?? this.clock() }));
     return [
       ...points.flatMap((point, pointIndex): ScoreEntry[] => [
         ...placedBefore(pointIndex),
-        { type: 'point', data: replayInput(point), timestamp: point.timestamp ?? this.#clock(), pointIndex },
+        { type: 'point', data: replayInput(point), timestamp: point.timestamp ?? this.clock(), pointIndex },
       ]),
       ...placedBefore(points.length),
     ];
@@ -364,7 +365,7 @@ export class ScoringEngine {
     const entry: ScoreEntry = {
       type: 'point',
       data: recordedInput(given),
-      timestamp: (given.timestamp as string | undefined) ?? this.#clock(),
+      timestamp: (given.timestamp as string | undefined) ?? this.clock(),
     };
     const result = this.offer(entry);
     if (result.recorded) this.pointEvents(before);
@@ -374,7 +375,7 @@ export class ScoringEngine {
   /** a game, a set total or a segment end: no point events, but `onMatchTie` when it ends the match level */
   private scoringInput(type: ScoreEntry['type'], data: unknown, timestamp?: string): ScoringActionResult {
     const before = this.state;
-    const result = this.offer({ type, data: { ...(data as object) }, timestamp: timestamp ?? this.#clock() });
+    const result = this.offer({ type, data: { ...(data as object) }, timestamp: timestamp ?? this.clock() });
     if (result.recorded && !this.state.winningSide) this.matchEvents(before);
     return result;
   }
@@ -399,11 +400,11 @@ export class ScoringEngine {
     const { timestamp, ...data } = options;
     const reason = readChallenge(data);
     if (reason) throw new Error(reason.message);
-    this.offer({ type: 'challenge', data, timestamp: timestamp ?? this.#clock() });
+    this.offer({ type: 'challenge', data, timestamp: timestamp ?? this.clock() });
   }
 
   addAnnotation(data: Record<string, unknown>, options?: { timestamp?: string }): void {
-    this.offer({ type: 'annotation', data: { ...data }, timestamp: options?.timestamp ?? this.#clock() });
+    this.offer({ type: 'annotation', data: { ...data }, timestamp: options?.timestamp ?? this.clock() });
   }
 
   /**
@@ -423,7 +424,7 @@ export class ScoringEngine {
     // it, so a server supplied on the first point no longer flips the derivation (§ 10.6)
     if (JSON.stringify(corrected.service) === JSON.stringify(this.state.service)) return;
     if (options?.recordEntry !== false) {
-      this.offer({ type: 'setServer', data: { side }, timestamp: this.#clock() });
+      this.offer({ type: 'setServer', data: { side }, timestamp: this.clock() });
       return;
     }
     const entries = this.entries as ScoreEntry[];
@@ -581,7 +582,7 @@ export class ScoringEngine {
 
   reset(): void {
     const { matchUpId, matchUpType } = this.record;
-    this.record = createMatchUpWithClock({ matchUpFormat: this.matchUpFormat, matchUpId, matchUpType }, this.#clock);
+    this.record = createMatchUpWithClock({ matchUpFormat: this.matchUpFormat, matchUpId, matchUpType }, this.clock);
     this.entries = [];
     this.redoStack = [];
     this.initialLineUps = undefined;
@@ -602,7 +603,7 @@ export class ScoringEngine {
   setState(matchUp: MatchUp): void {
     const loaded = copy(matchUp);
     const overtime = !!parse(loaded.matchUpFormat)?.overtimeFormat;
-    const overtimeTimeline = overtime ? readOvertimeTimeline(loaded, this.#clock) : undefined;
+    const overtimeTimeline = overtime ? readOvertimeTimeline(loaded, this.clock) : undefined;
     this.record = loaded;
     this.matchUpFormat = loaded.matchUpFormat;
     this.redoStack = [];
@@ -810,7 +811,7 @@ export class ScoringEngine {
     const error = substitutionError(this.lineUps, event);
     if (error) return { success: false, error };
     this.lineUps = substituted(this.lineUps as LineUps, event);
-    this.offer({ type: 'substitution', data: event, timestamp: timestamp ?? this.#clock() });
+    this.offer({ type: 'substitution', data: event, timestamp: timestamp ?? this.clock() });
     return { success: true };
   }
 

@@ -195,6 +195,17 @@ export type ScoringStagePolicies = Partial<
 >;
 
 /**
+ * The values a game or tiebreak score may take. The default is whole numbers from 0 (`{ min: 0, integer: true }`);
+ * a sport that scores otherwise declares its own. `direction` is reserved: it is not read in 8.0.0.
+ */
+export type ScoreDomain = {
+  min?: number;
+  max?: number;
+  integer?: boolean;
+  direction?: 'ASCENDING' | 'DESCENDING';
+};
+
+/**
  * The scoring policy (`POLICY_TYPE_SCORING`). A propagation flag set here, `true` or `false`, overrides the call's;
  * absent, the call decides.
  */
@@ -215,6 +226,8 @@ export type ScoringPolicy = {
   propagateExitStatus?: boolean;
   propagateRetirementAsExit?: boolean;
   rotatingPartners?: RotatingPartnerScoringPolicies;
+  /** the values a game or tiebreak score may take; a draw's competitionProfile scoreDomain takes precedence */
+  scoreDomain?: ScoreDomain;
   policyName?: string;
 };
 

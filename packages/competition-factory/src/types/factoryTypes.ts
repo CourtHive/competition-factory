@@ -750,7 +750,8 @@ export type GetMatchUpsArgs = {
 export type GroupInfo = {
   [participantId: string]: {
     participantName?: string;
-    participantId: string;
+    /** absent when the participant privacy policy does not permit it; the entry's key is the participantId */
+    participantId?: string;
   };
 };
 

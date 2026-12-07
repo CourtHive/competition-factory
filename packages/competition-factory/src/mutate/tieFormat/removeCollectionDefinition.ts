@@ -94,15 +94,15 @@ function removeDefinition({
   error?: ErrorType;
 } {
   const stack = 'removeCollectionDefinition';
-  let result = matchUp
-    ? undefined
-    : getTieFormat({
-        drawDefinition,
-        structureId,
-        matchUpId,
-        eventId,
-        event,
-      });
+  // resolved even when the caller passes the matchUp: skipping it left no tieFormat to remove from, so a matchUp-level
+  // removal always refused (after modifyTieFormat had already added the replacement collection)
+  let result = getTieFormat({
+    drawDefinition,
+    structureId,
+    matchUpId,
+    eventId,
+    event,
+  });
 
   if (result?.error) return decorateResult({ result, stack });
 
