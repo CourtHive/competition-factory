@@ -70,6 +70,7 @@ export function buildCounters(points: PointWithMetadata[], options?: StatisticsO
     applyCategories(counters, loser, loserCategories, point);
     trackServeStats(counters, point);
     trackHandBreakdown(counters, point, winner);
+    trackShotHands(counters, point);
     trackGameCompletion(counters, point, lastPoint);
     trackBreakpoints(counters, point, winner);
 
@@ -122,6 +123,21 @@ function trackHandBreakdown(counters: StatCounters, point: PointWithMetadata, wi
   const named = point.shotBy === 0 || point.shotBy === 1 ? point.shotBy : undefined;
   const hitter = named ?? (point.result && LOSER_SHOT_RESULTS.has(point.result) ? 1 - winner : winner);
   pushToCategory(counters.teams, hitter, point.hand, point);
+}
+
+/**
+ * Every recorded shot of the rally, counted by hand for the player who hit it: `forehandShots` and `backhandShots`
+ * count shots, where the hand categories above count each point once, by its final shot. A stroke that names no hand
+ * (an overhead smash, a trick shot) is not counted.
+ */
+function trackShotHands(counters: StatCounters, point: PointWithMetadata) {
+  for (const shot of point.shots ?? []) {
+    const stroke = shot?.stroke ?? '';
+    let category: string | undefined;
+    if (stroke.startsWith('Forehand')) category = 'forehandShots';
+    else if (stroke.startsWith('Backhand')) category = 'backhandShots';
+    if (category) pushToCategory(counters.teams, shot.player, category, point);
+  }
 }
 
 function trackGameCompletion(
