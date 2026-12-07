@@ -83,7 +83,8 @@ export function setParticipantScaleItem(params: SetParticipantScaleItemArgs): Re
     (equivalentValue && {
       ...SUCCESS,
       info: VALUE_UNCHANGED,
-      existingValue: scaleItem?.scaleValue,
+      // the stored value, which a numeric-string rating was written as
+      existingValue: committedValue,
     }) ||
     (participant && { ...SUCCESS, newValue: committedValue }) || {
       error: PARTICIPANT_NOT_FOUND,
@@ -180,7 +181,10 @@ export function addParticipantScaleItem(params: ScaleItemWriteArgs): ResultType 
   const plan = planParticipantScaleItem(params);
   if ('error' in plan) return plan;
   plan.commit?.();
-  const newValue = plan.valueChanged ? params.participant.timeItems?.at(-1)?.itemValue : params.scaleItem.scaleValue;
+  // unchanged, the value is the stored one, as the item is written (a numeric-string rating as its number)
+  const newValue = plan.valueChanged
+    ? params.participant.timeItems?.at(-1)?.itemValue
+    : withNumericRating(params.scaleItem).scaleValue;
   return { ...SUCCESS, valueChanged: plan.valueChanged, newValue };
 }
 

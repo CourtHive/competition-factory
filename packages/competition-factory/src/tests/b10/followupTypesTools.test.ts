@@ -17,7 +17,7 @@ import { JSON2CSV } from '@Tools/json';
 
 // constants
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, VALUE_UNCHANGED } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
 import { ELO, WTN } from '@Constants/ratingConstants';
 import { MALE } from '@Constants/genderConstants';
@@ -264,6 +264,11 @@ describe('ratings are stored as numbers', () => {
     expect(scaleItem.scaleValue).toEqual('70');
     let stored = readScaleItem(participantId, ELO);
     expect(stored.scaleValue).toBe(70);
+
+    // the same value again is unchanged, and the result reports the stored number
+    result = tournamentEngine.setParticipantScaleItem({ participantId, scaleItem });
+    expect(result.info).toEqual(VALUE_UNCHANGED);
+    expect(result.existingValue).toBe(70);
 
     const objectItem = {
       scaleValue: { wtnRating: '10.5', confidence: 80 },
