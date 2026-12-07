@@ -53,7 +53,14 @@ export function planPairParticipant({
       stack,
     });
 
-  // TODO(B10): Naming the same individual twice adds a doubles pair with only one player.
+  // a pair names each of its individuals once: the same individual twice is a pair of one, refused
+  if (new Set(participant.individualParticipantIds).size !== participant.individualParticipantIds.length)
+    return decorateResult({
+      info: 'PAIR individualParticipantIds must be distinct',
+      result: { error: INVALID_PARTICIPANT_IDS },
+      stack,
+    });
+
   const validPairParticipants = participant.individualParticipantIds.reduce(
     (valid, participantId) => individualParticipantIds.has(participantId) && valid,
     true,

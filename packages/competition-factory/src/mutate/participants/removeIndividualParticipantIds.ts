@@ -175,7 +175,8 @@ function removeParticipantIdsFromGroupingParticipant({
     },
   );
 
-  groupingParticipant.individualParticipantIds = updatedIndividualParticipantIds;
+  // a grouping that lost no member is left exactly as stored
+  if (removed.length) groupingParticipant.individualParticipantIds = updatedIndividualParticipantIds;
 
   const result = {
     groupingParticipantId: groupingParticipant.participantId,
@@ -317,9 +318,11 @@ export function removeParticipantIdsFromAllTeams({
         mappedMatchUps,
         participants,
       });
-      // TODO(B10): An empty removal counts as a modification and reports success for a non-member.
-      if (removed) modifications++;
-      if (removed?.length) modified.push(grouping);
+      // only a team that actually lost a member is modified; a non-member of every team is refused below
+      if (removed?.length) {
+        modifications++;
+        modified.push(grouping);
+      }
     });
 
   modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: modified });

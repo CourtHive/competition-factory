@@ -251,13 +251,16 @@ function planParticipantDetails({ params, tournamentParticipants, participant, n
       allowDuplicateParticipantIdPairs,
     });
     if (pair && 'existing' in pair) {
-      // TODO(B10): A duplicate pair with returnParticipant false returns participant: false.
       const existing = pair.existing;
       const result = { ...SUCCESS, existingParticipant: true, participant: existing };
+      // as for a new participant, the existing pair is returned only when asked for
       return {
         writes,
         result,
-        committedResult: () => ({ ...result, participant: returnParticipant && makeDeepCopy(existing) }),
+        committedResult: () =>
+          returnParticipant
+            ? { ...result, participant: makeDeepCopy(existing) }
+            : { ...SUCCESS, existingParticipant: true },
       };
     }
     if (pair && 'error' in pair) return { result: pair };

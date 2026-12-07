@@ -44,84 +44,84 @@ export function createTeamsFromParticipantAttributes({
 }: GenerateTeamsArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
-  const teams: Record<string, Participant & { individualParticipantIds: string[] }> = {};
+  // in the order the values are first met (an object would put integer-like keys first)
+  const teams = new Map<string, Participant & { individualParticipantIds: string[] }>();
   const individualParticipants = (tournamentRecord.participants ?? []).filter(
     (participant) => participant.participantType === INDIVIDUAL && isCompetitorRole(participant),
   );
 
-  let teamIndex = 0;
+  // the value a participant is grouped by, as a key: 0 is a value; only a missing or empty value forms no team
+  const groupingValueOf = (individualParticipant: Participant): string | undefined => {
+    const accessorValue = accessor ? getAccessorValue({ element: individualParticipant, accessor })?.value : undefined;
+    const personValue = personAttribute
+      ? individualParticipant.person?.[personAttribute as keyof NonNullable<Participant['person']>]
+      : undefined;
+    const participantValue = participantAttribute
+      ? individualParticipant[participantAttribute as keyof Participant]
+      : undefined;
+    const value = [accessorValue, personValue, participantValue].find(
+      (candidate) => candidate != null && candidate !== '',
+    );
+    return value === undefined ? undefined : String(value);
+  };
 
-  for (const individualParticipant of individualParticipants) {
-    const accessorValue =
-      accessor &&
-      getAccessorValue({
-        element: individualParticipant,
-        accessor,
-      })?.value;
-
-    const attributeValue =
-      accessorValue ||
-      (personAttribute &&
-        individualParticipant.person?.[personAttribute as keyof NonNullable<Participant['person']>]) ||
-      (participantAttribute && individualParticipant[participantAttribute as keyof Participant]);
-
-    // TODO(B10): A numeric zero forms no team. Repeated numeric values overwrite earlier members.
-    if (attributeValue) {
-      if (!Object.keys(teams).includes(attributeValue)) {
-        teams[attributeValue] = {
-          participantName: teamNames?.[teamIndex] ?? attributeValue,
-          participantId: uuids?.pop() ?? UUID(),
-          individualParticipantIds: [],
-          participantRole: COMPETITOR,
-          participantType: TEAM,
-        };
-
-        const extension = {
-          value: personAttribute ?? participantAttribute,
-          name: GROUPING_ATTRIBUTE,
-        };
-        addExtension({ element: teams[attributeValue], extension });
-
-        teamIndex += 1;
-      }
-
-      teams[attributeValue].individualParticipantIds.push(individualParticipant.participantId);
+  // a team already generated for the same attribute is found by the value its members share; that value forms no
+  // second team when the teams are generated again
+  const groupingName = personAttribute ?? participantAttribute;
+  const individualsById = new Map(
+    individualParticipants.map((participant) => [participant.participantId, participant]),
+  );
+  const existingGroupingValues = new Set<string>();
+  for (const participant of tournamentRecord.participants ?? []) {
+    if (participant.participantType !== TEAM || !isCompetitorRole(participant) || !groupingName) continue;
+    const { extension } = findExtension({ name: GROUPING_ATTRIBUTE, element: participant });
+    if (extension?.value !== groupingName) continue;
+    for (const memberId of participant.individualParticipantIds ?? []) {
+      const member = individualsById.get(memberId);
+      const memberValue = member && groupingValueOf(member);
+      if (memberValue !== undefined) existingGroupingValues.add(memberValue);
     }
   }
 
-  // TODO(B10): Regenerating teams by nationality adds another team for each existing country.
-  const groupingAttributes = Object.keys(teams);
+  const uuidPool = [...(uuids ?? [])]; // the caller's list is not consumed
+  let teamIndex = 0;
 
-  const overlappingTeamParticipantIds = (tournamentRecord.participants ?? [])
-    .map((participant) => {
-      if (participant.participantType !== TEAM) return undefined;
-      if (!isCompetitorRole(participant)) return undefined;
+  for (const individualParticipant of individualParticipants) {
+    const attributeValue = groupingValueOf(individualParticipant);
+    if (attributeValue === undefined || existingGroupingValues.has(attributeValue)) continue;
 
-      const { extension } = findExtension({
+    let team = teams.get(attributeValue);
+    if (!team) {
+      team = {
+        participantName: teamNames?.[teamIndex] ?? attributeValue,
+        participantId: uuidPool.pop() ?? UUID(),
+        individualParticipantIds: [],
+        participantRole: COMPETITOR,
+        participantType: TEAM,
+      };
+
+      const extension = {
+        value: groupingName,
         name: GROUPING_ATTRIBUTE,
-        element: participant,
-      });
-      const groupingAttribute = extension?.value as string;
+      };
+      addExtension({ element: team, extension });
+      teams.set(attributeValue, team);
 
-      if (groupingAttributes.includes(groupingAttribute)) {
-        return participant.participantId;
-      }
-      return undefined;
-    })
-    .filter(Boolean);
+      teamIndex += 1;
+    }
+
+    team.individualParticipantIds.push(individualParticipant.participantId);
+  }
 
   let participantsAdded = 0;
-  const newParticipants: Participant[] = [];
-  Object.keys(teams).forEach((attributeValue) => {
-    const participant = teams[attributeValue];
-    const { participantId } = participant;
-    if (!overlappingTeamParticipantIds.includes(participantId)) {
+  const newParticipants: Participant[] = [...teams.values()];
+  if (addParticipants) {
+    for (const participant of newParticipants) {
       tournamentRecord.participants ??= [];
-      if (addParticipants) tournamentRecord.participants.push(participant);
-      newParticipants.push(participant);
+      tournamentRecord.participants.push(participant);
       participantsAdded++;
     }
-  });
+  }
 
   if (addParticipants && participantsAdded) {
     addNotice({
