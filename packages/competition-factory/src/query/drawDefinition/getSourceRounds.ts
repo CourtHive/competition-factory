@@ -9,7 +9,7 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
-import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { DrawDefinition } from '@Types/tournamentTypes';
 import { RoundProfile } from '@Types/factoryTypes';
 
@@ -108,10 +108,9 @@ export function getSourceRounds({
     .flat()
     .sort(numericSort);
 
-  const { playoffRoundsRanges } = getPlayoffRoundsRanges({
-    playoffSourceRounds,
-    roundProfile,
-  });
+  const rangesResult = getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile });
+  if (rangesResult.error) return rangesResult;
+  const { playoffRoundsRanges } = rangesResult;
 
   const sourceRounds = [...playoffSourceRounds, ...playedOffSourceRounds];
 
@@ -125,8 +124,16 @@ export function getSourceRounds({
   };
 }
 
-export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }) {
-  // TODO(B10): A requested round missing from the profile or lacking its loser range throws instead of returning ranges.
+export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }): {
+  playoffRoundsRanges?: { finishingPositionRange: string; finishingPositions: number[]; roundNumber: number }[];
+  error?: ErrorType;
+  info?: string;
+} {
+  // a round with no loser range in the profile has no positions to play off
+  const missing = playoffSourceRounds.filter(
+    (roundNumber: number) => !roundProfile?.[roundNumber]?.finishingPositionRange?.loser,
+  );
+  if (missing.length) return { error: INVALID_VALUES, info: `No loser range for rounds ${missing.join(', ')}` };
   const playoffRoundsRanges = playoffSourceRounds.map((roundNumber: number) => {
     const rangeDefinition = roundProfile[roundNumber].finishingPositionRange.loser;
     const [min, max] = rangeDefinition;

@@ -17,8 +17,9 @@ export const matchUpEngine = (() => {
     getState: (params?: Parameters<typeof getState>[0]) => getState(params),
     version: () => factoryVersion(),
     reset: () => {
-      // TODO(B10): Reset clears the stored matches but leaves the old drawId on the engine.
+      // the drawId belongs to the cleared matches
       reset();
+      engine.drawId = undefined;
       return { ...SUCCESS };
     },
     validateTieFormat: () => methodRemoved('validateTieFormat', undefined, ENGINE_ROUTE_REMOVED),

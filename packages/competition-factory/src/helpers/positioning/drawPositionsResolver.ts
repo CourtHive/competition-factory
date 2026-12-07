@@ -1,6 +1,5 @@
 import { chunkArray, generateRange, overlap, randomPop, shuffleArray } from '@Tools/arrays';
 import { getDrawPosition } from '@Functions/global/extractors';
-import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants and types
@@ -14,7 +13,7 @@ type DrawPreferenceArgs = {
 };
 type PositionPreferenceResult = {
   drawPositionResolutions: Record<string, string>;
-  report: { chunkResolution: Record<number, number>; randomAssignment?: number };
+  report: { chunkResolution: Record<number, number>; randomAssignment?: number; unplacedParticipantIds?: string[] };
   error?: undefined;
 };
 
@@ -42,14 +41,21 @@ export function resolveDrawPositions(params: DrawPreferenceArgs): PositionPrefer
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function resolveDrawPositions({ positionAssignments, participantFactors, random }: DrawPreferenceArgs) {
   if (!participantFactors || !positionAssignments) return { error: MISSING_VALUE };
-  // make a copy so that the original can be referenced
-  let participantPreferences: Record<string, { preferences: number[] }> = makeDeepCopy(participantFactors, false, true);
-
   // create an array of all drawPositions in the target structure
   const drawPositions = positionAssignments.map(({ drawPosition }) => drawPosition);
   const unassignedDrawPositions = positionAssignments
     .filter((assignment) => !assignment.participantId && !assignment.bye && !assignment.qualifier)
     .map(getDrawPosition);
+
+  // only unassigned positions can be awarded: a preference naming an occupied position, or one the structure does not
+  // have, is dropped before any preference is resolved
+  const available = new Set(unassignedDrawPositions);
+  let participantPreferences: Record<string, { preferences: number[] }> = Object.fromEntries(
+    Object.entries(participantFactors).map(([participantId, { preferences }]) => [
+      participantId,
+      { preferences: (preferences ?? []).filter((drawPosition) => available.has(drawPosition)) },
+    ]),
+  );
 
   let drawPositionResolutions: Record<string, string> | undefined;
   let remainingPreferences: boolean | undefined = true;
@@ -83,7 +89,7 @@ export function resolveDrawPositions({ positionAssignments, participantFactors, 
     unresolvedParticipantIds.forEach((participantId) => {
       targetChunks.forEach((chunk) => {
         const chunkSignature = chunk.join('|');
-        const hasOverlap = overlap(chunk, participantFactors[participantId].preferences);
+        const hasOverlap = overlap(chunk, participantFactors[participantId].preferences ?? []);
         if (hasOverlap) {
           if (!chunkMap[chunkSignature]) chunkMap[chunkSignature] = [];
           chunkMap[chunkSignature].push(participantId);
@@ -121,12 +127,20 @@ export function resolveDrawPositions({ positionAssignments, participantFactors, 
 
   // finally, if not all participantIds are resolved, assign at random
   if (unresolvedParticipantIds.length) {
+    // more entrants than free positions leaves some unplaced: they are named, and only actual placements are counted
+    const unplacedParticipantIds: string[] = [];
+    let randomAssignment = 0;
     unresolvedParticipantIds.forEach((participantId) => {
       const drawPosition = randomPop(remainingDrawPositions, random);
-      if (drawPosition) drawPositionResolutions![drawPosition] = participantId;
+      if (drawPosition) {
+        drawPositionResolutions![drawPosition] = participantId;
+        randomAssignment += 1;
+      } else {
+        unplacedParticipantIds.push(participantId);
+      }
     });
-    // TODO(B10): Two entrants competing for one free seat count as two random assignments.
-    report.randomAssignment = unresolvedParticipantIds.length;
+    report.randomAssignment = randomAssignment;
+    if (unplacedParticipantIds.length) report.unplacedParticipantIds = unplacedParticipantIds;
   }
 
   return { drawPositionResolutions, report } as PositionPreferenceResult;
@@ -174,7 +188,7 @@ function resolvePreferences({
   minimumContentionPositions.forEach((position) => {
     const candidates = drawPositionsMap[position];
     const selectedParticipantId = randomPop(candidates, random)!;
-    // TODO(B10): A first preference can win an occupied seat or a position outside the draw.
+    // preferences were filtered to unassigned positions on entry, so the awarded position is free and in the draw
     drawPositionResolutions[position] = selectedParticipantId;
     // remove resolved participantIds from preferences
     delete participantPreferences[selectedParticipantId];

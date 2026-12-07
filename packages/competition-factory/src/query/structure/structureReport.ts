@@ -349,9 +349,11 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
 }
 
 function getPositionManipulations({ extensions }: { extensions?: Extension[] }) {
-  // TODO(B10): A qualifying-only draw records no initial MAIN snapshot, so slice(1) omits the first actual action.
-  return (extensions?.find(({ name }) => name === POSITION_ACTIONS)?.value as unknown[] | undefined)?.slice(1) as
-    ReportedPositionAction[] | undefined;
+  // the first entry is a snapshot of the initial MAIN assignments only when the draw had a MAIN structure: it is
+  // dropped by name, so a draw without one keeps its first action
+  return (extensions?.find(({ name }) => name === POSITION_ACTIONS)?.value as { name?: string }[] | undefined)?.filter(
+    (action) => action?.name !== 'initialMainAssignments',
+  ) as ReportedPositionAction[] | undefined;
 }
 
 function findFinalMatchUp(matchUps: any[], structureId: string) {

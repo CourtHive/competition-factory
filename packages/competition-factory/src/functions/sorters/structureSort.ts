@@ -56,9 +56,10 @@ export function structureSort(a: Structure | undefined, b: Structure | undefined
 }
 
 export function getMinFinishingPositionRange(structure): number {
-  // TODO(B10): An empty list returns undefined. Mixing ranged and unranged matches makes the minimum depend on their order.
-  return (structure?.matchUps ?? []).reduce((rangeSum: number | undefined, matchUp: MatchUp) => {
-    const sum = (matchUp.finishingPositionRange?.winner ?? []).reduce((a, b) => a + b, 0);
-    return !rangeSum || sum < rangeSum ? sum : rangeSum;
-  }, undefined);
+  // only matchUps with a winner range count; a structure with none has a minimum of 0
+  const sums = (structure?.matchUps ?? [])
+    .map((matchUp: MatchUp) => matchUp.finishingPositionRange?.winner ?? [])
+    .filter((range: number[]) => range.length)
+    .map((range: number[]) => range.reduce((a, b) => a + b, 0));
+  return sums.length ? Math.min(...sums) : 0;
 }

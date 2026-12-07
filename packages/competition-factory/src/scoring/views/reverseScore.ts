@@ -27,7 +27,7 @@ export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): R
 export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): ReverseScoreResult {
   if (!params?.score) return { error: MISSING_VALUE };
   const sets: Set[] = params.score.sets ?? [];
-  // TODO(B10): Reversing a set twice loses its notes, duration and game records.
+  // every other attribute of the set (notes, duration, games) is carried forward, so two reversals restore the set
   const reversedSets: Set[] = sets.map((set) => {
     const {
       side1TiebreakScore,
@@ -40,6 +40,7 @@ export function reverseScore(params?: { score?: Score; setTBlast?: boolean }): R
       setNumber,
     } = set;
     return definedAttributes({
+      ...set,
       winningSide: winningSide ? 3 - winningSide : undefined,
       side1TiebreakScore: side2TiebreakScore,
       side2TiebreakScore: side1TiebreakScore,

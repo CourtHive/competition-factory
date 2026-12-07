@@ -26,8 +26,8 @@ export function getEventSeedAssignments({
   const seedingScales = Object.assign(
     {},
     ...(participant.timeItems ?? [])
-      // TODO(B10): An unrelated time item without its optional type throws during seed lookup.
-      .filter(({ itemType }) => itemType.split('.')[1] === SEEDING)
+      // itemType is optional on a time item: one without it is not a seeding item
+      .filter(({ itemType }) => itemType?.split('.')[1] === SEEDING)
       .map(({ itemType: seedingScaleName, itemValue: seedValue }: TimeItem & { itemType: string }) => ({
         [seedingScaleName]: seedValue,
       })),

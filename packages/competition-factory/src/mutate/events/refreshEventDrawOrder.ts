@@ -4,6 +4,7 @@ import { updateDrawIdsOrder } from './updateDrawIdsOrder';
 
 // constants
 import { TOURNAMENT_RECORD, EVENT } from '@Constants/attributeConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -28,18 +29,21 @@ export function refreshEventDrawOrder({ tournamentRecord, event }) {
   );
   const placement = (flight: Flight) => drawOrderOf.get(flight.drawId) ?? flight.drawOrder ?? flight.flightNumber;
   const orderedFlightDrawIds = [...(flightProfile?.flights ?? [])]
-    .sort((a, b) => placement(a) - placement(b))
+    .sort((a, b) => byOrder(placement(a), placement(b)))
     .map((f) => f.drawId)
     .filter(Boolean);
-  // TODO(B10): With an unordered draw between draw orders 3 and 1, refreshing assigns them orders 1 and 3.
+  // one draw in two flights would take two display positions and leave a gap: the profile is refused
+  if (new Set(orderedFlightDrawIds).size !== orderedFlightDrawIds.length) {
+    return { error: INVALID_VALUES, info: 'A draw is listed in more than one flight' };
+  }
+  // a copy, so the stored draws keep their order; a draw without a drawOrder follows those that have one
   const orderedDrawIds =
-    event.drawDefinitions
-      ?.sort((a, b) => a.drawOrder - b.drawOrder)
+    [...(event.drawDefinitions ?? [])]
+      .sort((a, b) => byOrder(a.drawOrder, b.drawOrder))
       .map((d: DrawDefinition) => d.drawId)
       .filter(Boolean)
       .filter((drawId: string) => !orderedFlightDrawIds.includes(drawId)) ?? [];
 
-  // TODO(B10): A draw listed twice among the flights receives the second position, leaving a gap in the display order.
   const orderedDrawIdsMap = Object.assign(
     {},
     ...[...orderedFlightDrawIds, ...orderedDrawIds].map((drawId, i) => ({ [drawId]: i + 1 })),
@@ -48,4 +52,11 @@ export function refreshEventDrawOrder({ tournamentRecord, event }) {
   // updateDrawIdsOrder dispatches MODIFY_EVENT; thread tournamentRecord through
   // so the notice carries the tournamentId.
   return orderedDrawIdsMap ? updateDrawIdsOrder({ event, tournamentRecord, orderedDrawIdsMap }) : { ...SUCCESS };
+}
+
+// numeric order with absent values last; comparing undefined directly gives NaN, which leaves the sort unordered
+function byOrder(a?: number, b?: number) {
+  if (a === undefined || a === null) return b === undefined || b === null ? 0 : 1;
+  if (b === undefined || b === null) return -1;
+  return a - b;
 }

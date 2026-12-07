@@ -137,7 +137,9 @@ export function generateOutcomeFromScoreString(
   params: GenerateOutcomeFromScoreStringArgs,
 ): GenerateOutcomeFromScoreStringResult {
   const { matchUpFormat, matchUpStatus, winningSide, scoreString, setTBlast, preserveSideOrder = false } = params;
-  // TODO(B10): An empty score accepts winningSide 0 or 3 before checking the allowed sides.
+  // a supplied winningSide is 1 or 2, with or without a score; 0 is not read as "infer it"
+  if (winningSide !== undefined && winningSide !== null && ![1, 2].includes(winningSide))
+    return { error: INVALID_VALUES, winningSide } as never;
   if (!scoreString)
     return {
       outcome: {
@@ -146,8 +148,6 @@ export function generateOutcomeFromScoreString(
         matchUpStatus,
       },
     };
-  // TODO(B10): With a score present, a supplied side of 0 is silently replaced by the inferred winner.
-  if (winningSide && ![1, 2, undefined].includes(winningSide)) return { error: INVALID_VALUES, winningSide } as never;
 
   const neutralParsedSets = scoreString && parseScoreString({ scoreString, matchUpFormat });
   // an overtime format's labelled scoreboard (`1-1 (Decider: 4-3)`) parses into NaN sets: refuse it rather than

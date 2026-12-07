@@ -51,19 +51,18 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
       (timeItem: TimeItem) =>
         !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
     )
+    // chronological; an undated item ranks as the oldest, so any dated item is later than it
     .sort((a, b) => {
-      // TODO(B10): An undated item compares as NaN and can become the latest value solely by its array position.
-      const aDate = new Date(a.createdAt || undefined).getTime();
-      const bDate = new Date(b.createdAt || undefined).getTime();
-      return aDate - bDate;
+      const [aTime, bTime] = [itemTime(a), itemTime(b)];
+      return aTime === bTime ? 0 : aTime - bTime;
     });
 
   const timeItem = makeDeepCopy(filteredSorted.pop(), false, true);
 
   if (timeItem) {
     const result = { timeItem, ...SUCCESS };
-    // TODO(B10): Previous items still reference stored records, while the current one is copied.
-    if (returnPreviousValues) Object.assign(result, { previousItems: filteredSorted });
+    // copies, like the current item, so editing them does not change the stored history
+    if (returnPreviousValues) Object.assign(result, { previousItems: makeDeepCopy(filteredSorted, false, true) });
     return result;
   } else {
     return { info: NOT_FOUND };
@@ -137,14 +136,14 @@ export function getTournamentTimeItem({
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!tournamentRecord.timeItems) return { info: NOT_FOUND };
 
-  // TODO(B10): A malformed timeItems collection loses the underlying query error in this wrapper.
-
-  const { timeItem, previousItems, info } = getTimeItem({
+  // the query's error (a malformed collection) is returned, not dropped
+  const { timeItem, previousItems, info, error } = getTimeItem({
     element: tournamentRecord,
     returnPreviousValues,
     itemSubTypes,
     itemType,
   });
+  if (error) return { error };
   return (timeItem && { timeItem, previousItems }) ?? { info };
 }
 
@@ -179,4 +178,9 @@ export function getParticipantTimeItem({
   });
 
   return (timeItem && { timeItem, previousItems }) ?? { info };
+}
+
+function itemTime(item: TimeItem): number {
+  const value = item?.createdAt ? new Date(item.createdAt).getTime() : Number.NaN;
+  return Number.isNaN(value) ? -Infinity : value;
 }

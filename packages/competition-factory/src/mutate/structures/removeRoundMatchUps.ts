@@ -50,8 +50,9 @@ export function removeRoundMatchUps({
   // cannot be a round robin structure
   if (structuresOf(structure)) return { error: INVALID_STRUCTURE };
 
-  // TODO(B10): A legacy item structure with no match list throws while deciding whether its rounds are ad hoc.
-  const isAdHocStructure = isAdHoc({ structure });
+  // a stored item structure can omit its match list: it has no rounds, and is probed as an empty list
+  const storedMatchUps = (structure as { matchUps?: MatchUp[] } | undefined)?.matchUps ?? [];
+  const isAdHocStructure = isAdHoc({ structure: structure && { ...structure, matchUps: storedMatchUps } });
 
   if (isAdHocStructure) {
     return removeAdHocRound({
@@ -125,8 +126,11 @@ function removeAdHocRound({
       if (!stillContainsRoundNumber) {
         updatedMatchUps.forEach((matchUp) => {
           if (matchUp.roundNumber > roundNumber) {
-            // TODO(B10): Removing the first team round renumbers the dual but leaves its rubbers on the old round.
             matchUp.roundNumber -= 1;
+            // a stored rubber that carries its round moves with its dual, so the two never disagree
+            for (const tieMatchUp of matchUp.tieMatchUps ?? []) {
+              if (tieMatchUp.roundNumber !== undefined) tieMatchUp.roundNumber = matchUp.roundNumber;
+            }
 
             modifyMatchUpNotice({
               drawDefinition,

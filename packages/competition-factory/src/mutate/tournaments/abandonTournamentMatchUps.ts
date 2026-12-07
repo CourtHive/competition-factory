@@ -5,7 +5,7 @@ import { findEvent } from '@Acquire/findEvent';
 
 // constants
 import { ABANDONED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
@@ -43,7 +43,6 @@ function isAbandonable({
   if (matchUp.matchUpType === TEAM || matchUp.collectionId) return false;
   if (eventIdSet && !eventIdSet.has(matchUp.eventId)) return false;
   if (drawIdSet && !drawIdSet.has(matchUp.drawId)) return false;
-  // TODO(B10): A match with live points on its score can still be abandoned when requireNoScore is true.
   if (requireNoScore && checkScoreHasValue({ matchUp })) return false;
   return true;
 }
@@ -82,9 +81,11 @@ export function abandonTournamentMatchUps(params?: AbandonTournamentMatchUpsArgs
   const { tournamentRecord, eventIds, drawIds, requireNoScore = true } = params ?? {};
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
-  // TODO(B10): Empty event or draw selections abandon matches across the tournament.
-  const eventIdSet = Array.isArray(eventIds) && eventIds.length ? new Set(eventIds) : undefined;
-  const drawIdSet = Array.isArray(drawIds) && drawIds.length ? new Set(drawIds) : undefined;
+  // an empty selection names nothing: it is refused, rather than read as "every match in the tournament"
+  if ((Array.isArray(eventIds) && !eventIds.length) || (Array.isArray(drawIds) && !drawIds.length))
+    return { error: INVALID_VALUES, info: 'eventIds and drawIds, when given, must name at least one' };
+  const eventIdSet = Array.isArray(eventIds) ? new Set(eventIds) : undefined;
+  const drawIdSet = Array.isArray(drawIds) ? new Set(drawIds) : undefined;
 
   const { matchUps = [], error } = allTournamentMatchUps({ tournamentRecord });
   if (error) return { error };
