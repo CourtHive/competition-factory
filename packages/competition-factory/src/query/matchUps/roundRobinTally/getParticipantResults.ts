@@ -4,7 +4,7 @@ import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { isDrawnResult, isCombinedPointFormat } from './drawnResults';
 import { calculatePressureRatings } from './calculatePressureRatings';
 import { countGames, countSets, countPoints } from './scoreCounters';
-import { calculatePercentages } from './calculatePercentages';
+import { calculatePercentages, setsToWinOf } from './calculatePercentages';
 import { plainRecord } from '@Tools/plainRecord';
 import { intersection } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
@@ -44,7 +44,7 @@ type InitialField =
   | 'tieMatchUpsWon'
   | 'victories'
   | 'walkovers';
-type TallyLedger = Record<string, TallyResult & Required<Pick<TallyResult, InitialField>>>;
+export type TallyLedger = Record<string, TallyResult & Required<Pick<TallyResult, InitialField>>>;
 
 type ResultSides = {
   winningParticipantId?: string | 0;
@@ -151,6 +151,7 @@ export function buildParticipantResults({
   }
 
   calculatePercentages({
+    setsToWinOffsets: setsToWinOffsetsOf(filteredMatchUps, matchUpFormat),
     participantResults,
     groupingTotal,
     matchUpFormat,
@@ -161,6 +162,26 @@ export function buildParticipantResults({
   });
 
   return { participantResults };
+}
+
+/**
+ * A matchUp played at its own format can be longer than the group's (a best-of-five in a best-of-three group): each
+ * side could win the difference in sets beyond what the group format allows, and the expected sets denominator counts
+ * it, so a straight-sets win at the longer format is a share of 1 and not more. TEAM duals count no expected sets.
+ */
+function setsToWinOffsetsOf(matchUps: MatchUp[], matchUpFormat?: string) {
+  // keyed by participantId, which arrives from records: a null prototype makes "__proto__" an ordinary key
+  const offsets: Record<string, number> = Object.create(null);
+  const groupSetsToWin = setsToWinOf(matchUpFormat);
+  for (const matchUp of matchUps) {
+    if (matchUp.tieMatchUps || !matchUp.matchUpFormat || matchUp.matchUpFormat === matchUpFormat) continue;
+    const offset = setsToWinOf(matchUp.matchUpFormat) - groupSetsToWin;
+    if (!offset) continue;
+    for (const side of matchUp.sides ?? []) {
+      if (side?.participantId) offsets[side.participantId] = (offsets[side.participantId] ?? 0) + offset;
+    }
+  }
+  return offsets;
 }
 
 function filterMatchUps({

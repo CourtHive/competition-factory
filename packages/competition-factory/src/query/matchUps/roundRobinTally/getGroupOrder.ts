@@ -137,6 +137,11 @@ function isComplete({ participantResults, participantsCount, expectedResults }: 
       r.results.matchUpsWon + r.results.matchUpsLost + (r.results.matchUpsDrawn ?? 0) + r.results.matchUpsCancelled;
     return results === (expectedResults ? expectedResults[r.participantId] : participantsCount - 1);
   });
-  // TODO(B10): An expected participant missing from the ledger is never counted as unfinished.
-  return (expectedResults ? resultsArray.length : participantsCount) === participantsFinished.length;
+  if (!expectedResults) return participantsCount === participantsFinished.length;
+  // a participant expected to have results but absent from the ledger has none yet: it is unfinished, so the group is
+  // not complete however many of the others have finished
+  const expectedAbsent = Object.keys(expectedResults).some(
+    (participantId) => expectedResults[participantId] && !participantResults[participantId],
+  );
+  return !expectedAbsent && resultsArray.length === participantsFinished.length;
 }
