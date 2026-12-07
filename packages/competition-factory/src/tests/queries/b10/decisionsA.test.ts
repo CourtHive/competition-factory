@@ -1,6 +1,7 @@
 import { getParticipantIds } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/getParticipantIds';
 import { participantScheduledMatchUps } from '@Query/matchUps/participantScheduledMatchUps';
 import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
+import { scheduledSortedMatchUps } from '@Functions/sorters/scheduledSortedMatchUps';
 import { dehydrateMatchUp } from '@Mutate/tournaments/dehydrate';
 import {
   buildFromSources,
@@ -125,5 +126,35 @@ describe('createTeamsFromParticipantAttributes', () => {
     expect(after.length).toEqual(2);
     const restored = after.find(({ participantId }) => participantId === before[0].participantId);
     expect(restored.individualParticipantIds.length).toEqual(before[0].individualParticipantIds.length);
+  });
+});
+
+describe('scheduledSortedMatchUps', () => {
+  it('sorts a round the scheduling profile does not list after every profiled round', () => {
+    const at = (matchUpId: string, structureId: string, roundNumber: number) => ({
+      schedule: { scheduledDate: '2026-12-07', scheduledTime: '10:00' },
+      eventId: 'e',
+      drawId: 'd',
+      structureId,
+      roundNumber,
+      matchUpId,
+    });
+    const schedulingProfile: any = [
+      {
+        scheduleDate: '2026-12-07',
+        venues: [
+          {
+            venueId: 'v',
+            rounds: [
+              { eventId: 'e', drawId: 'd', structureId: 's', roundNumber: 1, sortOrder: 1 },
+              { eventId: 'e', drawId: 'd', structureId: 's', roundNumber: 2, sortOrder: 2 },
+            ],
+          },
+        ],
+      },
+    ];
+    const matchUps: any[] = [at('unprofiled', 'other', 1), at('second', 's', 2), at('first', 's', 1)];
+    const sorted = scheduledSortedMatchUps({ schedulingProfile, matchUps });
+    expect(sorted.map(({ matchUpId }) => matchUpId)).toEqual(['first', 'second', 'unprofiled']);
   });
 });
