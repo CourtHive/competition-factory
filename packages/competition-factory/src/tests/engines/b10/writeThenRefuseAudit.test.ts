@@ -596,8 +596,28 @@ const examinedCases: AuditCase[] = [
   },
 ];
 
+// a collection replaced across a draw whose only TEAM matchUp is complete: no matchUp may lose the old collection
+const tieFormatCases: AuditCase[] = [
+  {
+    method: 'modifyTieFormat',
+    late: 'a draw collection added, then a collection removed that no matchUp in the draw may lose',
+    setup: () => teamDraw(true),
+    call: ({ drawId }) =>
+      tournamentEngine.modifyTieFormat({
+        modifiedTieFormat: {
+          ...tieFormat,
+          collectionDefinitions: [
+            { collectionId: 'c3', collectionName: 'More', matchUpType: 'SINGLES', matchUpCount: 2, matchUpValue: 1 },
+            tieFormat.collectionDefinitions[1],
+          ],
+        } as any,
+        drawId,
+      }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
-  const cases = [...knownCases, ...examinedCases];
+  const cases = [...knownCases, ...examinedCases, ...tieFormatCases];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
       const context = setup();

@@ -1,5 +1,8 @@
 import { modifyCollectionDefinition, type TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
-import { removeCollectionDefinition } from '@Mutate/tieFormat/removeCollectionDefinition';
+import {
+  removeCollectionDefinition,
+  removeCollectionDefinitionRefusal,
+} from '@Mutate/tieFormat/removeCollectionDefinition';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import { addCollectionDefinition } from '@Mutate/tieFormat/addCollectionDefinition';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
@@ -12,7 +15,7 @@ import { numericSortValue } from '@Tools/arrays';
 import { xa } from '@Tools/extractAttributes';
 
 // constants and types
-import { DrawDefinition, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -108,6 +111,23 @@ export function modifyTieFormat({
   );
 
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
+
+  // Every removal is checked before any collection is changed or added: a removal refused (when no matchUp in scope
+  // may still change, for instance) would otherwise follow the collections already changed or added.
+  const removalRefusal = removalsRefusal({
+    removedCollectionIds,
+    updateInProgressMatchUps,
+    tieFormatComparison,
+    modifiedTieFormat,
+    tournamentRecord,
+    drawDefinition,
+    structureId,
+    matchUpId,
+    eventId,
+    matchUp,
+    event,
+  });
+  if (removalRefusal) return decorateResult({ result: removalRefusal, stack });
 
   const modifications: TieFormatModification[] = [];
   // starts as the existing tieFormat: when no collection call changes anything (an equal copy of a collection's
@@ -209,4 +229,23 @@ function choiceEditRefusal(existing: TieFormat | undefined, modified: TieFormat)
         info: 'Use encounter-scoped modifyCollectionDefinition to select/reset a choice; declaration edits require a separate operation',
       }
     : undefined;
+}
+
+type RemovalsRefusalArgs = Omit<ModifyTieFormatArgs, 'considerations' | 'uuids'> & {
+  updateInProgressMatchUps: boolean;
+  removedCollectionIds: string[];
+  matchUp?: MatchUp;
+};
+
+/** The first refusal any of the removals would make, asked before anything is written. */
+function removalsRefusal({ removedCollectionIds, modifiedTieFormat, ...params }: RemovalsRefusalArgs) {
+  for (const collectionId of removedCollectionIds) {
+    const refusal = removeCollectionDefinitionRefusal({
+      ...params,
+      tieFormatName: modifiedTieFormat.tieFormatName,
+      collectionId,
+    });
+    if (refusal) return refusal;
+  }
+  return undefined;
 }

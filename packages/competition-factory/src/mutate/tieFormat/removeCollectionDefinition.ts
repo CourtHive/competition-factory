@@ -22,8 +22,8 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 // constants and types
 import type { DrawDefinition, Event, MatchUp, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { decorateResult } from '@Functions/global/decorateResult';
-import type { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
@@ -94,88 +94,23 @@ function removeDefinition({
   error?: ErrorType;
 } {
   const stack = 'removeCollectionDefinition';
-  // resolved even when the caller passes the matchUp: skipping it left no tieFormat to remove from, so a matchUp-level
-  // removal always refused (after modifyTieFormat had already added the replacement collection)
-  let result = getTieFormat({
+  const plan = planRemoval({
+    updateInProgressMatchUps,
+    tieFormatComparison,
     drawDefinition,
+    tieFormatName,
+    collectionId,
     structureId,
     matchUpId,
     eventId,
-    event,
-  });
-
-  if (result?.error) return decorateResult({ result, stack });
-
-  const structure = result?.structure;
-  matchUp = matchUp ?? result?.matchUp;
-  const existingTieFormat = result?.tieFormat;
-  const tieFormat = copyTieFormat(existingTieFormat)!;
-
-  result = validateTieFormat({ tieFormat });
-  if (result.error) return decorateResult({ result, stack });
-
-  const targetCollection = tieFormat?.collectionDefinitions?.find(
-    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
-  );
-  if (!targetCollection) return decorateResult({ result: { error: NOT_FOUND, collectionId } });
-
-  tieFormat.collectionDefinitions = tieFormat.collectionDefinitions.filter(
-    (collectionDefinition) => collectionDefinition.collectionId !== collectionId,
-  );
-
-  // if the collectionDefinition being removed contains a collectionGroupNumber,
-  // remove the collectionGroup and all references to it in other collectionDefinitions
-  if (targetCollection.collectionGroupNumber) {
-    tieFormat.collectionDefinitions = tieFormat.collectionDefinitions.map((collectionDefinition) => {
-      const { collectionGroupNumber, ...rest } = collectionDefinition;
-      if (collectionGroupNumber) {
-        // collectionGroupNumber removed
-      }
-      return rest;
-    });
-    tieFormat.collectionGroups = tieFormat.collectionGroups!.filter(
-      ({ groupNumber }) => groupNumber !== targetCollection.collectionGroupNumber,
-    );
-  }
-
-  // calculate new winCriteria for tieFormat
-  // if existing winCriteria is aggregateValue, retain
-  const { aggregateValue, valueGoal } = calculateWinCriteria(tieFormat);
-  tieFormat.winCriteria = definedAttributes({ aggregateValue, valueGoal });
-
-  // if valueGoal has changed, force renaming of the tieFormat
-  const originalValueGoal = existingTieFormat?.winCriteria.valueGoal;
-  const wasAggregateValue = existingTieFormat?.winCriteria.aggregateValue;
-  if ((originalValueGoal && originalValueGoal !== valueGoal) || (aggregateValue && !wasAggregateValue)) {
-    if (tieFormatName) {
-      tieFormat.tieFormatName = tieFormatName;
-    } else {
-      delete tieFormat.tieFormatName;
-    }
-  }
-
-  const { matchUps, matchUpDraws } = getScopedMatchUps({
-    matchUpId,
     matchUp,
-    structureId,
-    structure,
-    drawDefinition,
+    checkFormat: true,
+    tieFormatUuids,
     event,
   });
-
-  const targetMatchUps = filterTargetMatchUps({
-    updateInProgressMatchUps,
-    tieFormatComparison,
-    collectionId,
-    tieFormat,
-    matchUps,
-  });
-
-  // an event-scope edit with no TEAM matchUps in scope (an event with no draws yet) changes only the event's tieFormat
-  const eventOnly = !!(eventId && event && !drawDefinition && !matchUps.length);
-  if (!targetMatchUps.length && !eventOnly) {
-    return { error: NO_MODIFICATIONS_APPLIED };
-  }
+  if (!('targetMatchUps' in plan)) return plan;
+  const { structure, tieFormat, targetMatchUps, matchUpDraws } = plan;
+  matchUp = plan.matchUp;
 
   const { appliedPolicies } = getAppliedPolicies({ tournamentRecord });
 
@@ -191,27 +126,6 @@ function removeDefinition({
     });
     if (clearResult.error) return clearResult;
     matchUp = clearResult.matchUp;
-  }
-
-  // Validate the pool BEFORE mutating anything.
-  //
-  // Reporting an exhausted pool part-way is not enough: `processTargetMatchUp`
-  // splices a matchUp's tieMatchUps BEFORE writing its tieFormat, so a failure at
-  // the write leaves the splice behind. Measured: an empty pool took
-  // tieMatchUp counts from [9,9,9,9,9,9,9] to [6,9,9,9,9,9,9] and still returned
-  // an error. A method's error must leave the record unchanged on a direct call,
-  // without relying on `rollbackOnError`, so the mutation must not
-  // begin at all when it cannot finish.
-  const requiredIds = requiredForkIds({
-    targets: [...targetMatchUps, resolveWriteTarget({ eventId, event, matchUpId, matchUp, structure, drawDefinition })],
-    event,
-  });
-  if (tieFormatUuids !== undefined && tieFormatUuids.length < requiredIds) {
-    return decorateResult({
-      result: { error: INSUFFICIENT_UUIDS },
-      context: { required: requiredIds, supplied: tieFormatUuids.length },
-      stack,
-    });
   }
 
   // ONE fork cache for the whole operation. Every target here is written with the
@@ -251,8 +165,6 @@ function removeDefinition({
   }
 
   const prunedTieFormat = definedAttributes(tieFormat);
-  result = validateTieFormat({ tieFormat: prunedTieFormat, enforceValues: true });
-  if (result.error) return decorateResult({ result, stack });
 
   // Target selection extracted so this function keeps ONE write and ONE error
   // check. Inlining a write plus an error branch per candidate pushed cognitive
@@ -565,4 +477,162 @@ function filterTargetMatchUps({
       (matchUp.matchUpStatus !== IN_PROGRESS && !checkScoreHasValue(matchUp) && !tieFormatDifference)
     );
   });
+}
+
+type RemovalPlan = {
+  matchUpDraws: Map<string, DrawDefinition>;
+  targetMatchUps: MatchUp[];
+  structure?: Structure;
+  tieFormat: TieFormat;
+  matchUp?: MatchUp;
+};
+
+/**
+ * Everything a removal checks before it writes, and what it will write with: the pruned tieFormat, the matchUps it
+ * changes and the target that receives the tieFormat. Writes nothing, so a caller that removes collections after
+ * changing or adding others (modifyTieFormat) asks it of every removal first.
+ */
+function planRemoval({
+  updateInProgressMatchUps,
+  tieFormatComparison,
+  drawDefinition,
+  tieFormatName,
+  collectionId,
+  structureId,
+  matchUpId,
+  eventId,
+  matchUp,
+  tieFormatUuids,
+  checkFormat,
+  event,
+}: Omit<RemoveCollectionDefinitionArgs, 'tournamentRecord'> & {
+  updateInProgressMatchUps: boolean;
+  checkFormat: boolean;
+}): ResultType | RemovalPlan {
+  const stack = 'removeCollectionDefinition';
+  // resolved even when the caller passes the matchUp: skipping it left no tieFormat to remove from, so a matchUp-level
+  // removal always refused (after modifyTieFormat had already added the replacement collection)
+  let result = getTieFormat({
+    drawDefinition,
+    structureId,
+    matchUpId,
+    eventId,
+    event,
+  });
+
+  if (result?.error) return decorateResult({ result, stack });
+
+  const structure = result?.structure;
+  matchUp = matchUp ?? result?.matchUp;
+  const existingTieFormat = result?.tieFormat;
+  const tieFormat = copyTieFormat(existingTieFormat)!;
+
+  result = validateTieFormat({ tieFormat });
+  if (result.error) return decorateResult({ result, stack });
+
+  const targetCollection = tieFormat?.collectionDefinitions?.find(
+    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
+  );
+  if (!targetCollection) return decorateResult({ result: { error: NOT_FOUND, collectionId } });
+
+  tieFormat.collectionDefinitions = tieFormat.collectionDefinitions.filter(
+    (collectionDefinition) => collectionDefinition.collectionId !== collectionId,
+  );
+
+  // if the collectionDefinition being removed contains a collectionGroupNumber,
+  // remove the collectionGroup and all references to it in other collectionDefinitions
+  if (targetCollection.collectionGroupNumber) {
+    tieFormat.collectionDefinitions = tieFormat.collectionDefinitions.map((collectionDefinition) => {
+      const { collectionGroupNumber, ...rest } = collectionDefinition;
+      if (collectionGroupNumber) {
+        // collectionGroupNumber removed
+      }
+      return rest;
+    });
+    tieFormat.collectionGroups = tieFormat.collectionGroups!.filter(
+      ({ groupNumber }) => groupNumber !== targetCollection.collectionGroupNumber,
+    );
+  }
+
+  // calculate new winCriteria for tieFormat
+  // if existing winCriteria is aggregateValue, retain
+  const { aggregateValue, valueGoal } = calculateWinCriteria(tieFormat);
+  tieFormat.winCriteria = definedAttributes({ aggregateValue, valueGoal });
+
+  // if valueGoal has changed, force renaming of the tieFormat
+  const originalValueGoal = existingTieFormat?.winCriteria.valueGoal;
+  const wasAggregateValue = existingTieFormat?.winCriteria.aggregateValue;
+  if ((originalValueGoal && originalValueGoal !== valueGoal) || (aggregateValue && !wasAggregateValue)) {
+    if (tieFormatName) {
+      tieFormat.tieFormatName = tieFormatName;
+    } else {
+      delete tieFormat.tieFormatName;
+    }
+  }
+
+  // the tieFormat that will be written is validated before any matchUp loses the collection's tieMatchUps
+  if (checkFormat) {
+    result = validateTieFormat({ tieFormat: definedAttributes(tieFormat), enforceValues: true });
+    if (result.error) return decorateResult({ result, stack });
+  }
+
+  const { matchUps, matchUpDraws } = getScopedMatchUps({
+    matchUpId,
+    matchUp,
+    structureId,
+    structure,
+    drawDefinition,
+    event,
+  });
+
+  const targetMatchUps = filterTargetMatchUps({
+    updateInProgressMatchUps,
+    tieFormatComparison,
+    collectionId,
+    tieFormat,
+    matchUps,
+  });
+
+  // an event-scope edit with no TEAM matchUps in scope (an event with no draws yet) changes only the event's tieFormat
+  const eventOnly = !!(eventId && event && !drawDefinition && !matchUps.length);
+  if (!targetMatchUps.length && !eventOnly) {
+    return { error: NO_MODIFICATIONS_APPLIED };
+  }
+
+  // Validate the pool BEFORE mutating anything.
+  //
+  // Reporting an exhausted pool part-way is not enough: `processTargetMatchUp`
+  // splices a matchUp's tieMatchUps BEFORE writing its tieFormat, so a failure at
+  // the write leaves the splice behind. Measured: an empty pool took
+  // tieMatchUp counts from [9,9,9,9,9,9,9] to [6,9,9,9,9,9,9] and still returned
+  // an error. A method's error must leave the record unchanged on a direct call,
+  // without relying on `rollbackOnError`, so the mutation must not
+  // begin at all when it cannot finish.
+  const requiredIds = requiredForkIds({
+    targets: [...targetMatchUps, resolveWriteTarget({ eventId, event, matchUpId, matchUp, structure, drawDefinition })],
+    event,
+  });
+  if (tieFormatUuids !== undefined && tieFormatUuids.length < requiredIds) {
+    return decorateResult({
+      result: { error: INSUFFICIENT_UUIDS },
+      context: { required: requiredIds, supplied: tieFormatUuids.length },
+      stack,
+    });
+  }
+
+  return { structure, tieFormat, targetMatchUps, matchUpDraws, matchUp };
+}
+
+/**
+ * The refusal `removeCollectionDefinition` would return before its first write, or undefined when it would go ahead.
+ * Writes nothing. The resulting tieFormat is not checked: a caller that adds collections before removing others
+ * (modifyTieFormat) validates the whole resulting tieFormat itself, and the removal is checked against the tieFormat
+ * as it stands before those additions.
+ */
+export function removeCollectionDefinitionRefusal(params: RemoveCollectionDefinitionArgs) {
+  const targetRefusal = nonTeamTieFormatTargetRefusal(params);
+  if (targetRefusal) return targetRefusal;
+  const { tournamentRecord: _tournamentRecord, updateInProgressMatchUps = true, ...rest } = params;
+  const plan = planRemoval({ ...rest, updateInProgressMatchUps, checkFormat: false });
+  return 'targetMatchUps' in plan ? undefined : plan;
 }
