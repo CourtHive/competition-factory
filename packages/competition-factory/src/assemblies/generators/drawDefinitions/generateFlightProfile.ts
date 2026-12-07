@@ -188,7 +188,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
         if (entry && value !== undefined) entry.scaleValue = value;
         return entry;
       })
-      .sort((a, b) => a.scaleValue - b.scaleValue);
+      .sort(byScaleValue);
   }
 
   const flights = generateRange(0, flightsCount).map((index) => {
@@ -216,6 +216,17 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     ...(appendFlights && { newFlights: flights }),
     ...(getDevContext() && { splitEntries: cloneData(splitEntries) }),
   };
+}
+
+// ascending by rating (0 is a rating); unrated entries follow every rated one, and the stable sort keeps ties, the
+// unrated included, in their input order
+function byScaleValue(a: Entry, b: Entry): number {
+  const aValue = resolveScaleValueNumber(a.scaleValue);
+  const bValue = resolveScaleValueNumber(b.scaleValue);
+  if (aValue === undefined || bValue === undefined) {
+    return (aValue === undefined ? 1 : 0) - (bValue === undefined ? 1 : 0);
+  }
+  return aValue - bValue;
 }
 
 type InScaleRangeArgs = {

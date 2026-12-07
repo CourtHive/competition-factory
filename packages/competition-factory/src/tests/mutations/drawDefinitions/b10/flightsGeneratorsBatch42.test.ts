@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { INVALID_DRAW_SIZE, INVALID_PARTICIPANT_IDS, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { ROUND_ROBIN_WITH_PLAYOFF, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { NTRP, WTN } from '@Constants/ratingConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -93,6 +93,31 @@ describe('flight entry scale values', () => {
   });
 });
 
+describe('flight entry order', () => {
+  const scaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: NTRP };
+
+  it('places unrated entries after every rated entry, in input order', () => {
+    const { eventId, participantIds } = ratedEvent({ values: [1, 2, 3, 4] });
+    const [u1, r5, r0, u2] = participantIds;
+    const scaleValues = { [u1]: undefined, [r5]: 5, [r0]: 0, [u2]: undefined };
+    const cases = [
+      { order: [u1, r5, r0, u2], expected: [r0, r5, u1, u2] },
+      { order: [r5, u2, r0, u1], expected: [r0, r5, u2, u1] },
+    ];
+    for (const { order, expected } of cases) {
+      const scaledEntries = order.map((participantId) => ({ participantId, scaleValue: scaleValues[participantId] }));
+      let result: any = tournamentEngine.generateFlightProfile({
+        flightsCount: 1,
+        scaleAttributes,
+        scaledEntries,
+        eventId,
+      });
+      expect(result.success).toEqual(true);
+      expect(result.flightProfile.flights[0].drawEntries.map(getParticipantId)).toEqual(expected);
+    }
+  });
+});
+
 describe('level flight sizes', () => {
   it('splits six entrants across four flights as 2, 2, 2 and 0', () => {
     const { eventId } = ratedEvent({ values: [1, 2, 3, 4, 5, 6] });
@@ -137,6 +162,42 @@ describe('voluntary consolation options', () => {
     result = generateVoluntaryConsolation(options);
     expect(result.error).toBeDefined();
     expect(Object.keys(options).sort()).toEqual(keys);
+  });
+});
+
+describe('voluntary consolation nested options', () => {
+  it('leaves nested caller options untouched when a draw is generated', () => {
+    const {
+      tournamentRecord,
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 16 }], setState: true });
+    const participantIds = tournamentRecord.participants!.slice(0, 8).map(getParticipantId);
+    let result: any = tournamentEngine.addEventEntries({ participantIds, entryStage: VOLUNTARY_CONSOLATION, drawId });
+    expect(result.success).toEqual(true);
+    const { drawDefinition, event } = tournamentEngine.getEvent({ drawId });
+
+    const options: any = {
+      structureOptions: { groupSize: 4, playoffGroups: [{ finishingPositions: [1], structureName: 'Gold' }] },
+      playoffAttributes: { '0': { name: 'Consolation' } },
+      drawType: ROUND_ROBIN_WITH_PLAYOFF,
+      tournamentRecord,
+      drawDefinition,
+      event,
+    };
+    const nested = JSON.stringify({
+      structureOptions: options.structureOptions,
+      playoffAttributes: options.playoffAttributes,
+      drawDefinition: options.drawDefinition,
+    });
+    result = generateVoluntaryConsolation(options);
+    expect(result.success).toEqual(true);
+    expect(
+      JSON.stringify({
+        structureOptions: options.structureOptions,
+        playoffAttributes: options.playoffAttributes,
+        drawDefinition: options.drawDefinition,
+      }),
+    ).toEqual(nested);
   });
 });
 
