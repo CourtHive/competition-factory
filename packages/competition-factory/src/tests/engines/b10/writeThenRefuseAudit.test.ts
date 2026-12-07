@@ -116,6 +116,34 @@ function scheduledTournaments(tournamentsCount = 1) {
   });
 }
 
+// two loaded tournaments that both hold venue `v`, built by `edit`
+function linkedVenueRecords(edit: (records: any[]) => void) {
+  const records = [1, 2].map(
+    () =>
+      mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], startDate: courtDayDate })
+        .tournamentRecord,
+  );
+  edit(records);
+  expect(tournamentEngine.setState(records).success).toEqual(true);
+  return records;
+}
+
+// two loaded tournaments that both hold venue `v` with court `court`, assigned in the records at `assignedIndices`
+function sharedVenueAssigned(assignedIndices: number[]) {
+  const records = linkedVenueRecords((records) => {
+    for (const record of records) {
+      record.venues = [{ venueId: 'v', venueName: 'Venue', courts: [{ courtId: 'court', courtName: 'Court' }] }];
+    }
+  });
+  for (const index of assignedIndices) {
+    tournamentEngine.setTournamentId(records[index].tournamentId);
+    const { drawId, matchUpId } = tournamentEngine.allTournamentMatchUps().matchUps[0];
+    const result = tournamentEngine.assignMatchUpCourt({ drawId, matchUpId, courtId: 'court', courtDayDate });
+    expect(result.success).toEqual(true);
+  }
+  return records.map(({ tournamentId }) => tournamentId);
+}
+
 const ranking = (eventType: string, scaleValue: number) => ({
   scaleType: RANKING,
   scaleName: 'WTN',
@@ -694,8 +722,48 @@ const signInCases: AuditCase[] = [
   },
 ];
 
+// a venue held by more than one loaded tournament, or more than one venue in a call
+const venueCases: AuditCase[] = [
+  {
+    method: 'addVenue',
+    late: 'two loaded tournaments, the second already holding the venueId',
+    setup: () =>
+      linkedVenueRecords(([, second]) => {
+        second.venues = [{ venueId: 'v', venueName: 'Venue' }];
+      }),
+    call: () => tournamentEngine.addVenue({ venue: { venueId: 'v', venueName: 'Venue' } }),
+  },
+  {
+    method: 'deleteVenues',
+    late: 'a venue with nothing scheduled, then one with a scheduled matchUp',
+    setup: () => {
+      const {
+        tournamentRecord,
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        venueProfiles: [{ courtsCount: 1 }, { courtsCount: 1 }],
+        drawProfiles: [{ drawSize: 4 }],
+        startDate: courtDayDate,
+        setState: true,
+      });
+      const [free, busy] = tournamentRecord.venues!;
+      const { matchUpId } = tournamentEngine.allTournamentMatchUps().matchUps[0];
+      const courtId = busy.courts![0].courtId;
+      expect(tournamentEngine.assignMatchUpCourt({ drawId, matchUpId, courtId, courtDayDate }).success).toEqual(true);
+      return { venueIds: [free.venueId, busy.venueId] };
+    },
+    call: ({ venueIds }) => tournamentEngine.deleteVenues({ venueIds }),
+  },
+  {
+    method: 'deleteVenue',
+    late: 'two loaded tournaments holding the venue, a court assigned in the second only',
+    setup: () => sharedVenueAssigned([1]),
+    call: () => tournamentEngine.deleteVenue({ venueId: 'v' }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
-  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases, ...signInCases];
+  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases, ...signInCases, ...venueCases];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
       const context = setup();
@@ -705,4 +773,16 @@ describe('a public mutation that refuses leaves the stored state as it was', () 
       expect(frozen(state())).toEqual(before);
     });
   }
+});
+
+describe('a venue that linked tournaments share', () => {
+  it('is deleted with force from every record, each unscheduling its own matchUps', () => {
+    const tournamentIds = sharedVenueAssigned([0, 1]);
+    const result: any = tournamentEngine.deleteVenue({ venueId: 'v', force: true });
+    expect(result.success).toEqual(true);
+    const records: any = getTournamentRecords();
+    for (const tournamentId of tournamentIds) expect(records[tournamentId].venues).toEqual([]);
+    const courtIds = tournamentEngine.allCompetitionMatchUps().matchUps.map(({ schedule }) => schedule?.courtId);
+    expect(courtIds.filter(Boolean)).toEqual([]);
+  });
 });
