@@ -190,6 +190,14 @@ function getXml({
   const visid = awayTeams?.[0]?.participantId;
 
   const uniValues: Record<string, Record<string, number>> = {};
+  // a tieMatchUp's side is played by the team on the same side of the team matchUp
+  const sideTeams: Record<number, SideTeam | undefined> = Object.fromEntries(
+    (teamMatchUp?.sides ?? []).map((side: HydratedSide) => {
+      const participantId = side.participant?.participantId;
+      const teamId = teamParticipants?.find((team) => team?.participantId === participantId)?.teamId;
+      return [side.sideNumber, participantId ? { participantId, teamId } : undefined];
+    }),
+  );
   const teams = teamParticipants.map((teamParticipant) => ({
     team: { ...getTeam({ teamParticipant, teamMatchUp, uniValues, participantMap, mappedMatchUps, homeid }) },
   }));
@@ -210,14 +218,28 @@ function getXml({
       date,
     },
     childArray: teams,
-    singles_matches: singles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
-    doubles_matches: doubles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues })),
+    singles_matches: singles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues, sideTeams })),
+    doubles_matches: doubles?.map((matchUp: HydratedMatchUp) => mapMatchUp({ matchUp, homeid, uniValues, sideTeams })),
   });
 
   return { json, xml: jsonToXml({ json, tagName: 'tngame' }) };
 }
 
-function getParticipantAttibutes({ homeid, uniValues, participant }) {
+/**
+ * A player's team is read from their team membership; one who is no longer on a team roster (or a pair whose
+ * players are on different teams) is reported for the team that played the side in this match, and has no roster
+ * uniform number.
+ */
+type SideTeam = { participantId: string; teamId?: string };
+
+type ParticipantAttributesArgs = {
+  uniValues: Record<string, Record<string, number>>;
+  participant?: HydratedParticipant;
+  sideTeam?: SideTeam;
+  homeid?: string;
+};
+
+function getParticipantAttibutes({ homeid, uniValues, participant, sideTeam }: ParticipantAttributesArgs) {
   if (!participant) return {};
 
   const pair = participant.individualParticipants?.length === 2;
@@ -230,17 +252,22 @@ function getParticipantAttibutes({ homeid, uniValues, participant }) {
   const teamParticipantId =
     (!pair && participant.teams?.[0]?.participantId) ||
     (pairTeamParticipantIds?.length === 1 && pairTeamParticipantIds[0]) ||
+    sideTeam?.participantId ||
     undefined;
   const team =
-    (!pair && participant.teams?.[0]?.teamId) || (pairTeamIds?.length === 1 && pairTeamIds[0]) || teamParticipantId;
+    (!pair && participant.teams?.[0]?.teamId) ||
+    (pairTeamIds?.length === 1 && pairTeamIds[0]) ||
+    (teamParticipantId === sideTeam?.participantId && sideTeam?.teamId) ||
+    teamParticipantId;
   const name = !pair ? participant.participantName : undefined;
   const name_1 = participant.individualParticipants?.[0]?.participantName;
   const name_2 = participant.individualParticipants?.[1]?.participantName;
-  const vh = (homeid && (teamParticipantId === homeid ? 'H' : 'V')) || '';
-  // TODO(B10): A player without a team in the uniform-number lookup throws during score export.
-  const uni = !pair ? uniValues[teamParticipantId][participant.participantId] : undefined;
-  const uni_1 = uniValues[teamParticipantId][participant.individualParticipants?.[0]?.participantId];
-  const uni_2 = uniValues[teamParticipantId][participant.individualParticipants?.[1]?.participantId];
+  const vh = (homeid && teamParticipantId && (teamParticipantId === homeid ? 'H' : 'V')) || '';
+  const teamUniValues: Record<string, number> = (teamParticipantId && uniValues[teamParticipantId]) || {};
+  const uniOf = (participantId?: string) => (participantId ? teamUniValues[participantId] : undefined);
+  const uni = !pair ? uniOf(participant.participantId) : undefined;
+  const uni_1 = uniOf(participant.individualParticipants?.[0]?.participantId);
+  const uni_2 = uniOf(participant.individualParticipants?.[1]?.participantId);
   return definedAttributes({ vh, uni, uni_1, uni_2, team, name, name_1, name_2 });
 }
 
@@ -347,10 +374,12 @@ function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps,
 }
 
 function mapMatchUp({
+  sideTeams,
   matchUp,
   homeid,
   uniValues,
 }: {
+  sideTeams: Record<number, SideTeam | undefined>;
   matchUp: HydratedMatchUp;
   homeid?: string;
   uniValues: Record<string, Record<string, number>>;
@@ -360,7 +389,9 @@ function mapMatchUp({
     const { sideNumber, participant } = side;
     const scoreAttributes = getScoreAttributes({ sets: matchUp.score?.sets, sideNumber });
     const scoreType = matchUpType === SINGLES ? 'singles_score' : 'doubles_score';
-    return { [scoreType]: { ...getParticipantAttibutes({ homeid, uniValues, participant }), ...scoreAttributes } };
+    const sideTeam = sideNumber ? sideTeams[sideNumber] : undefined;
+    const participantAttributes = getParticipantAttibutes({ homeid, uniValues, participant, sideTeam });
+    return { [scoreType]: { ...participantAttributes, ...scoreAttributes } };
   });
 
   const matchType = matchUpType === SINGLES ? 'singles_match' : 'doubles_match';
