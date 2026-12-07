@@ -65,6 +65,9 @@ export function getRoundTiming({
   events: (Event & { categoryType?: string })[];
   tournamentRecords?: TournamentRecords;
 }) {
+  // timing is read from the records' policies: in-context matchUps alone carry no timing to report
+  if (!tournamentRecords) return undefined;
+
   const event = events.find((event) => event.eventId === round.eventId);
   const { eventType, categoryType } = event ?? {};
   const formatCounts = instanceCount(matchUps.map(({ matchUpFormat }) => matchUpFormat));
@@ -81,7 +84,6 @@ export function getRoundTiming({
       eventId: round.eventId,
       drawId: round.drawId,
       eventType: typeOf(matchUpFormat),
-      // TODO(B10): getRounds with only in-context matchUps passes no records to the timing lookup.
       tournamentRecords,
       matchUpFormat,
       categoryType,
@@ -124,8 +126,8 @@ export function getRoundProfile(matchUps: HydratedMatchUp[]) {
   const consideredCount = matchUpsCount - byeCount;
   const isComplete = consideredCount === completedCount;
   const unscheduledCount = consideredCount - scheduledCount;
-  // TODO(B10): Scheduling an unplayed round takes its incomplete count to zero.
-  const incompleteCount = consideredCount - scheduledCount;
+  // incomplete is not yet played: scheduling a matchUp does not complete it
+  const incompleteCount = consideredCount - completedCount;
   const isScheduled = consideredCount === scheduledCount;
   return {
     unscheduledCount,

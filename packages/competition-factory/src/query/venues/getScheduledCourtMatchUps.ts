@@ -26,8 +26,8 @@ export function getScheduledCourtMatchUps(
 
   const { scheduleVisibilityFilters, tournamentRecord, matchUpFilters, venueMatchUps, courtId } = params;
 
-  // TODO(B10): The profile lookup requires tournamentRecords, so the stored round order is ignored.
-  const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
+  // the stored profile orders matchUps that share a time
+  const { schedulingProfile } = storedSchedulingProfile(tournamentRecord);
 
   if (Array.isArray(venueMatchUps)) return { matchUps: getCourtMatchUps({ matchUps: venueMatchUps, courtId }) };
 
@@ -68,8 +68,8 @@ export function getScheduledVenueMatchUps({
   const paramsCheck = requireParams({ tournamentRecord, venueId }, [TOURNAMENT_RECORD, VENUE_ID]);
   if (paramsCheck.error) return paramsCheck;
 
-  // TODO(B10): The profile lookup requires tournamentRecords, so the stored round order is ignored.
-  const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
+  // the stored profile orders matchUps that share a time
+  const { schedulingProfile } = storedSchedulingProfile(tournamentRecord);
 
   const { matchUps: tournamentMatchUps } = allTournamentMatchUps({
     scheduleVisibilityFilters,
@@ -91,4 +91,13 @@ export function getScheduledVenueMatchUps({
       schedulingProfile,
     });
   }
+}
+
+// the profile reader takes the records by tournamentId; without a record there is no stored profile
+function storedSchedulingProfile(tournamentRecord?: Tournament) {
+  if (!tournamentRecord) return {};
+  return getSchedulingProfile({
+    tournamentRecords: { [tournamentRecord.tournamentId]: tournamentRecord },
+    tournamentRecord,
+  });
 }

@@ -10,7 +10,7 @@ export function getUpdatedSchedulingProfile({
   eventIds,
   drawIds,
 }: {
-  schedulingProfile: (ScheduleProfileDate & { scheduledDate?: string })[];
+  schedulingProfile: ScheduleProfileDate[];
   venueIds?: readonly string[];
   eventIds?: readonly (string | undefined)[];
   drawIds?: readonly (string | undefined)[];
@@ -20,8 +20,8 @@ export function getUpdatedSchedulingProfile({
     ?.map((dateSchedulingProfile) => {
       const date = extractDate(dateSchedulingProfile?.scheduleDate);
       if (!date) {
-        // TODO(B10): The diagnostic reads scheduledDate and loses the invalid scheduleDate.
-        issues.push(`Invalid date: ${dateSchedulingProfile?.scheduledDate}`);
+        // the issue names the stored value that failed to read as a date
+        issues.push(`Invalid date: ${dateSchedulingProfile?.scheduleDate}`);
         return undefined;
       }
 
@@ -34,8 +34,8 @@ export function getUpdatedSchedulingProfile({
             return undefined;
           }
 
-          // TODO(B10): An imported profile venue without its optional rounds array throws here.
-          const filteredRounds = rounds!.filter((round) => {
+          // a venue without rounds (an imported record's) profiles nothing, as an empty rounds array does
+          const filteredRounds = (rounds ?? []).filter((round) => {
             const validEventIdAndDrawId = eventIds!.includes(round.eventId) && drawIds!.includes(round.drawId);
             if (!validEventIdAndDrawId) issues.push(`Invalid eventId: ${round.eventId} or drawId: ${round.drawId}`);
             return validEventIdAndDrawId;
