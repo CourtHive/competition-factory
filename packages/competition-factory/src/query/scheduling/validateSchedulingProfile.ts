@@ -8,7 +8,7 @@ import { isValidDateString } from '@Tools/dateTime';
 // constants and types
 import { INVALID_VALUES, VENUE_NOT_FOUND, ErrorType } from '@Constants/errorConditionConstants';
 import type { TournamentRecords } from '@Types/factoryTypes';
-import type { Tournament } from '@Types/tournamentTypes';
+import type { Structure, Tournament } from '@Types/tournamentTypes';
 
 /** The round numbers of each structure, keyed tournamentId → eventId → drawId → structureId. */
 type SchedulingRoundsMap = {
@@ -77,10 +77,13 @@ export function validateSchedulingProfile({ tournamentRecords, schedulingProfile
         if (!validRound) info = 'Invalid rounds';
 
         const { segmentNumber, segmentsCount } = roundSegment ?? {};
-        // TODO(B10): Segment 0 and negative segments validate in a two-segment round.
+        // segments are numbered from 1 to the count
         const validSegment =
           !roundSegment ||
-          (isConvertableInteger(segmentNumber) && isPowerOf2(segmentsCount) && segmentNumber <= segmentsCount);
+          (isConvertableInteger(segmentNumber) &&
+            isPowerOf2(segmentsCount) &&
+            Number(segmentNumber) >= 1 &&
+            Number(segmentNumber) <= segmentsCount);
 
         if (!validSegment) info = 'Invalid segment';
         return validRound && validSegment;
@@ -121,6 +124,11 @@ export function tournamentRelevantSchedulingIds(params: {
       eventIds.push(eventId);
       tournamentMap[tournamentId][eventId] = {};
       const mapParsedInt = (roundNumber: string) => parseInt(roundNumber);
+      const roundsOf = (structure: Structure) => {
+        const { matchUps } = getAllStructureMatchUps({ structure });
+        const { roundMatchUps } = getRoundMatchUps({ matchUps });
+        return roundMatchUps && Object.keys(roundMatchUps).map(mapParsedInt);
+      };
       for (const drawDefinition of event.drawDefinitions ?? []) {
         const drawId = drawDefinition.drawId;
         drawIds.push(drawId);
@@ -128,17 +136,14 @@ export function tournamentRelevantSchedulingIds(params: {
         const { structures } = getDrawStructures({ drawDefinition });
         for (const structure of structures ?? []) {
           const structureId = structure.structureId;
-          const { matchUps } = getAllStructureMatchUps({ structure });
-          const { roundMatchUps } = getRoundMatchUps({ matchUps });
-          const rounds = roundMatchUps && Object.keys(roundMatchUps).map(mapParsedInt);
-          tournamentMap[tournamentId][eventId][drawId][structureId] = rounds;
+          tournamentMap[tournamentId][eventId][drawId][structureId] = roundsOf(structure);
           structureIds.push(structureId);
           const itemStructures = structuresOf(structure);
           if (itemStructures?.length) {
             for (const itemStructure of itemStructures) {
               structureIds.push(itemStructure.structureId);
-              // TODO(B10): Each group gets the parent rounds, including rounds played only by another group.
-              tournamentMap[tournamentId][eventId][drawId][itemStructure.structureId] = rounds;
+              // a group plays its own rounds: the container's are every group's together
+              tournamentMap[tournamentId][eventId][drawId][itemStructure.structureId] = roundsOf(itemStructure);
             }
           }
         }

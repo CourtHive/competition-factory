@@ -1,6 +1,6 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPersonRequests } from '@Query/matchUps/scheduling/getPersonRequests';
-import { mergePersonRequests } from './mergePersonRequests';
+import { checkNewPersonRequests, mergePersonRequests } from './mergePersonRequests';
 import { savePersonRequests } from './savePersonRequests';
 
 // constants and types
@@ -21,6 +21,10 @@ export function addPersonRequests(params: AddPersonRequestsArgs) {
     { requests: true, [OF_TYPE]: ARRAY, [INVALID]: INVALID_VALUES },
   ]);
   if (paramsCheck.error) return paramsCheck;
+
+  // a refused request refuses the call, with its reason, before anything is stored
+  const checked = checkNewPersonRequests({ personId, requests });
+  if (checked.error) return { error: checked.error, info: checked.info };
 
   const { personRequests } = getPersonRequests({ tournamentRecords });
 
