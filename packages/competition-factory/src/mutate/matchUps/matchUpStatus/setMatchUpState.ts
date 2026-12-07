@@ -6,6 +6,11 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
+import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
+import {
+  qualifierPlacementRefusal,
+  type QualifierOutcome,
+} from '@Mutate/drawDefinitions/matchUpGovernor/placeQualifier';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
@@ -511,7 +516,8 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
       inContextDrawMatchUps,
       drawDefinition,
       structure,
-    });
+    }) ??
+    qualifierRefusal({ ...params, inContextMatchUp, targetData, winningSide, matchUpTieId });
   if (preWriteRefusal) return preWriteRefusal;
 
   const downstreamError = checkDownstreamCompatibility({
@@ -1642,6 +1648,26 @@ function outcomePolicies(params: SetMatchUpStateArgs): PolicyDefinitions {
  * played result, or the reverse, is refused above every mutation when the loser's path holds one. The cascade's own
  * writes are not corrections and are not asked.
  */
+/**
+ * A qualifier placed into, or swapped in, a MAIN seat must be an identified participant: asked here, before the outcome
+ * is written, so the refusal cannot follow a written result. A dual's line is left to the placement itself.
+ */
+function qualifierRefusal(
+  params: QualifierOutcome & {
+    appliedPolicies?: PolicyDefinitions;
+    qualifierAdvancing?: unknown;
+    qualifierChanging?: unknown;
+    matchUpTieId?: string;
+  },
+) {
+  if (params.matchUpTieId) return undefined;
+  const progression = params.appliedPolicies?.[POLICY_TYPE_PROGRESSION];
+  const replacement =
+    params.qualifierChanging && progression?.autoReplaceQualifiers ? qualifierReplacementRefusal(params) : undefined;
+  if (replacement) return replacement;
+  return params.qualifierAdvancing && progression?.autoPlaceQualifiers ? qualifierPlacementRefusal(params) : undefined;
+}
+
 function correctionKindRefusal({
   inContextDrawMatchUps,
   inContextMatchUp,

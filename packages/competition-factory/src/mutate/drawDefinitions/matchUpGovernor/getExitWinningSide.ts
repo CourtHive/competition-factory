@@ -4,26 +4,26 @@ export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchU
   // determine which sideNumber { drawPosition } will be and assign winningSide
   // NOTE: at present this is dependent on presence of .winnerMatchUpId and .loserMatchUpId
 
-  const sourceMatchUps = inContextDrawMatchUps
-    .filter(
+  const matchUp = inContextDrawMatchUps.find((matchUp: HydratedMatchUp) => matchUp.matchUpId === matchUpId);
+  // an unknown target has no sides to name
+  if (!matchUp) return undefined;
+
+  const sourceMatchUps = orderedFeeders(
+    inContextDrawMatchUps.filter(
       ({ winnerMatchUpId, loserMatchUpId }: HydratedMatchUp) =>
         loserMatchUpId === matchUpId || winnerMatchUpId === matchUpId,
-    )
-    // sourceMatchUps MUST be sorted by roundPosition
-    // TODO(B10): With roundPosition absent, reversing the feeder list changes which side wins the same seat.
-    .sort((a, b) => a.roundPosition - b.roundPosition);
-
-  const matchUp = inContextDrawMatchUps.find((matchUp: HydratedMatchUp) => matchUp.matchUpId === matchUpId);
+    ),
+    matchUp.structureId,
+  );
 
   // A BYE draw position can never be the winning side. Callers currently strip
   // BYE positions before calling, so this guard is a no-op for them today — it
   // exists so a future caller that forgets to filter cannot resurrect the
   // "advance the empty/BYE side" bug class (see the progressExitStatus
   // single-participant fix).
-  const targetSide = matchUp?.sides?.find((side: HydratedSide) => side.drawPosition === drawPosition);
+  const targetSide = matchUp.sides?.find((side: HydratedSide) => side.drawPosition === drawPosition);
   if (targetSide?.bye) return undefined;
 
-  // TODO(B10): An unknown target ID reaches this read and throws.
   const feedRound = matchUp.feedRound;
 
   // On a fed round the matchUp's OWN derived sides are the authority on which side a drawPosition
@@ -35,6 +35,7 @@ export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchU
   // the empty fed slot is side 1, so the proxy handed the walkover to a side holding nobody.
   // The proxy is kept as a fallback for a matchUp whose sides do not yet carry the drawPosition.
   if (feedRound) return targetSide?.sideNumber ?? 1;
+  if (!sourceMatchUps) return undefined;
 
   // A drawPosition is a number in ONE structure, and `winnerMatchUpId`/`loserMatchUpId` point across
   // links. A feeder in the SAME structure is matched by number; one in ANOTHER structure holds its own
@@ -43,9 +44,27 @@ export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchU
   const participantId = targetSide?.participantId;
   return sourceMatchUps.reduce((sideNumber: number | undefined, sourceMatchUp: HydratedMatchUp, index: number) => {
     const fedFromHere =
-      sourceMatchUp.structureId === matchUp?.structureId
+      sourceMatchUp.structureId === matchUp.structureId
         ? sourceMatchUp.drawPositions?.includes(drawPosition)
         : !!participantId && sourceMatchUp.sides?.some((side) => side.participantId === participantId);
     return fedFromHere ? index + 1 : sideNumber;
   }, undefined);
+}
+
+/**
+ * Feeders in side order: by roundPosition. Without one on every feeder, feeders in the target's own structure
+ * follow their drawPositions (bracket order); feeders from another structure have no order to read, and the
+ * side is not named (`undefined`) rather than taken from the order the list happens to arrive in.
+ */
+function orderedFeeders(feeders: HydratedMatchUp[], structureId?: string): HydratedMatchUp[] | undefined {
+  if (feeders.length < 2) return feeders;
+  const byNumber = (a?: number, b?: number) => (a ?? 0) - (b ?? 0);
+  if (feeders.every(({ roundPosition }) => typeof roundPosition === 'number'))
+    return [...feeders].sort((a, b) => byNumber(a.roundPosition, b.roundPosition));
+  const lowestPosition = (feeder: HydratedMatchUp) => Math.min(...(feeder.drawPositions ?? []).filter(Boolean));
+  const positioned = feeders.every(
+    (feeder) => feeder.structureId === structureId && Number.isFinite(lowestPosition(feeder)),
+  );
+  if (!positioned) return undefined;
+  return [...feeders].sort((a, b) => lowestPosition(a) - lowestPosition(b));
 }

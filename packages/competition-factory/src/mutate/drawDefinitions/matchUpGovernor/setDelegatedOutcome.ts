@@ -100,8 +100,10 @@ function withDerivedSideStrings(outcome: DelegatedOutcome, matchUp?: MatchUp) {
     winningSide: outcome.winningSide,
     matchUpStatus: outcome.matchUpStatus,
     matchUpFormat: outcome.matchUpFormat ?? matchUp?.matchUpFormat,
+    // each side's string reads from that side's perspective, whoever won (winner-first would print the
+    // winner's score on both sides when side two wins)
+    winnerFirst: false,
   };
-  // TODO(B10): When side two wins, both derived score strings show side two’s winning score.
   const side1 = generateScoreString(params);
   const side2 = generateScoreString({ ...params, reversed: true });
   return {

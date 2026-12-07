@@ -76,7 +76,8 @@ function drawPositionsAssignedParticipantIds({ structure, matchUp, inContextMatc
   const assignedParticipantIds = positionAssignments?.filter((assignment) => {
     return drawPositions?.includes(assignment.drawPosition) && assignment.participantId;
   });
-  // TODO(B10): With no assigned positions, an empty sides array or a single occupied side passes the two-player scoring check.
-  const bothSidesPresent = inContextMatchUp?.sides?.every((side) => side.participantId);
+  // both sides must hold a participant: an empty sides array, or a single occupied side, is not two players
+  const occupiedSides = inContextMatchUp?.sides?.filter((side) => side.participantId).length ?? 0;
+  const bothSidesPresent = occupiedSides >= 2;
   return assignedParticipantIds?.length === 2 || bothSidesPresent;
 }

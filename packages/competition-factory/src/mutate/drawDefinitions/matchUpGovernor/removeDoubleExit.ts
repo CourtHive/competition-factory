@@ -27,6 +27,7 @@ import {
 
 // constants and types
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -96,6 +97,19 @@ export function removeDoubleExit(params): ResultType {
     targetMatchUps: { loserMatchUp, winnerMatchUp, loserTargetDrawPosition },
     targetLinks: { loserTargetLink },
   } = targetData;
+
+  // the loser target is read from the hydrated draw below; one missing there is refused before anything is written
+  const inContextLoserMatchUp =
+    loserMatchUp &&
+    inContextDrawMatchUps?.find(({ matchUpId }: HydratedMatchUp) => matchUpId === loserMatchUp.matchUpId);
+  if (loserMatchUp && !params.winnerOnly && !inContextLoserMatchUp) {
+    return decorateResult({
+      info: 'loser target matchUp is not in the hydrated draw',
+      context: { matchUpId: loserMatchUp.matchUpId },
+      result: { error: MATCHUP_NOT_FOUND },
+      stack,
+    });
+  }
 
   // A BYE WINNER TARGET IS VISITED, and that is new. It used to be skipped outright, which was
   // sound only while the forward cascade never wrote to it. It does now: a converged double exit
@@ -172,10 +186,6 @@ export function removeDoubleExit(params): ResultType {
    * Marshall Yeats should have been left as the sole participant in a TO_BE_PLAYED matchUp."*
    */
   if (loserMatchUp && (loserMatchUp.matchUpStatus !== BYE || byePropagatedToLoserMatchUp)) {
-    // TODO(B10): A loser target missing from the hydrated draw throws during the double-exit unwind.
-    const inContextLoserMatchUp = inContextDrawMatchUps.find(
-      ({ matchUpId }: HydratedMatchUp) => matchUpId === loserMatchUp.matchUpId,
-    );
     const { structure: loserStructure } = findStructure({
       drawDefinition,
       structureId: inContextLoserMatchUp.structureId,
