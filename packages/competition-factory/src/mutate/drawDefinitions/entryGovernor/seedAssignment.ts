@@ -15,6 +15,7 @@ import {
   INVALID_DRAW_POSITION_FOR_SEEDING,
   INVALID_PARTICIPANT_ID,
   INVALID_SEED_NUMBER,
+  STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 type PendingSeedAssignment = Omit<SeedAssignment, 'seedValue'> & { seedValue?: SeedAssignment['seedValue'] };
@@ -50,8 +51,10 @@ export function assignSeed({
 }: AssignSeedArgs) {
   const stack = 'assignSeed';
   const { structure } = findStructure({ drawDefinition, structureId });
+  // without a structure the seed list below would be a detached empty list, and an assignment would report success
+  // without writing anything
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, context: { structureId }, stack });
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
-  // TODO(B10): A missing structure supplies a detached empty list, so assigning a seed can succeed without a write.
   const seedAssignments = getStructureSeedAssignments({
     provisionalPositioning,
     drawDefinition,
