@@ -95,6 +95,27 @@ describe('clearScheduledMatchUps', () => {
   });
 });
 
+describe('clearScheduledMatchUps with a courtOrder of 0', () => {
+  it('clears a matchUp whose only placement is courtOrder 0', () => {
+    const { firstRound, drawId } = fixture();
+    const [matchUp] = firstRound;
+    let result: any = tournamentEngine.addMatchUpScheduleItems({
+      matchUpId: matchUp.matchUpId,
+      schedule: { courtOrder: 0 },
+      drawId,
+    });
+    expect(result.success).toEqual(true);
+    let { matchUp: hydrated } = tournamentEngine.findMatchUp({ matchUpId: matchUp.matchUpId, inContext: true });
+    expect(hydrated.schedule.courtOrder).toEqual(0);
+
+    result = competitionEngine.clearScheduledMatchUps({ scheduleAttributes: ['courtOrder'] });
+    expect(result.success).toEqual(true);
+    expect(result.clearedScheduleCount).toEqual(1);
+    ({ matchUp: hydrated } = tournamentEngine.findMatchUp({ matchUpId: matchUp.matchUpId, inContext: true }));
+    expect(hydrated.schedule?.courtOrder).toBeUndefined();
+  });
+});
+
 describe('visualizeScheduledMatchUps', () => {
   afterEach(() => purgeGlobalLog());
 
