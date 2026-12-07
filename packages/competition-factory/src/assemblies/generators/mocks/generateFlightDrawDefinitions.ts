@@ -72,7 +72,9 @@ export function generateFlightDrawDefinitions({
 
     if (!generate) continue;
 
-    const seedingScaleName = categoryName || eventName;
+    // an event with neither category nor name (one added without them, then modified) is still seeded: its id names
+    // the scale, which the seeding scale items and the draw's seedingScaleName then share
+    const seedingScaleName = categoryName || eventName || event.eventId;
 
     applySeeding({
       drawParticipantIds: drawEntries.filter(xa(PARTICIPANT_ID)).map(xa(PARTICIPANT_ID)),
@@ -156,7 +158,6 @@ function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, 
     };
 
     const participantId = drawParticipantIds[index];
-    // TODO(B10): With no event or category name, a request for two seeds succeeds with no seeded participants.
     setParticipantScaleItemRecorded({
       tournamentRecord,
       participantId,

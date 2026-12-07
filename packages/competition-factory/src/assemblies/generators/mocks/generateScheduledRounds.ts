@@ -57,12 +57,13 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
           return (
             matchUp.drawId === drawId &&
             (!round.roundNumber || matchUp.roundNumber === round.roundNumber) &&
-            // TODO(B10): A matchUp with no winner range is scheduled even when the requested endpoints do not occur in the draw.
-            (!range ||
-              !targetRange ||
-              intersection(range, targetRange).length === 2 ||
-              (unique(range).length === unique(targetRange).length &&
-                intersection(range, targetRange).length === unique(range).length))
+            // a finishing-range filter selects only matchUps that have a range matching it: a matchUp without one
+            // (an ad hoc round) is selected only when no range is requested
+            (!targetRange ||
+              (!!range &&
+                (intersection(range, targetRange).length === 2 ||
+                  (unique(range).length === unique(targetRange).length &&
+                    intersection(range, targetRange).length === unique(range).length))))
           );
         });
 

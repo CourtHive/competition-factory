@@ -57,10 +57,14 @@ export function processTieFormat(params) {
     }
   });
 
-  // TODO(B10): Two male and two female singles places generate two players per team, too few to contest both collections.
-  const teamSize = Object.keys(categories).length
-    ? Math.max(singlesMatchUpTotal, doublesMatchUpTotal * 2)
-    : Math.max(maxSinglesCount, maxDoublesCount * 2);
+  // gendered lines are filled by different players, so a team needs at least the male and female places together
+  // (two male and two female singles need four players, not the two the largest collection alone would give)
+  const teamSize = Math.max(
+    Object.keys(categories).length
+      ? Math.max(singlesMatchUpTotal, doublesMatchUpTotal * 2)
+      : Math.max(maxSinglesCount, maxDoublesCount * 2),
+    genders[MALE] + genders[FEMALE],
+  );
   const maxDoublesDraw = maxDoublesCount * (drawSize + alternatesCount);
   const maxSinglesDraw = maxSinglesCount * (drawSize + alternatesCount);
 
