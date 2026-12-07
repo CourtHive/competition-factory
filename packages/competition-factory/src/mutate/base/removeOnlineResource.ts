@@ -39,8 +39,8 @@ export function removeOnlineResource(params: RemoveOnlineResourceArgs) {
   } else if (matchUpId) {
     const { matchUp, error } = findOnlineResourceMatchUp({ drawDefinition: params.drawDefinition, matchUpId });
     if (!matchUp) return decorateResult({ result: { error } });
-    removeResource({ element: matchUp, onlineResource });
-    onlineResourceMatchUpNotice({ ...params, matchUp, context: 'removeOnlineResource' });
+    if (removeResource({ element: matchUp, onlineResource }))
+      onlineResourceMatchUpNotice({ ...params, matchUp, context: 'removeOnlineResource' });
   } else if (participantId || personId) {
     const { participant, element, error } = findResourceParticipant({ tournamentRecord, participantId, personId });
     if (error) return decorateResult({ result: { error } });
@@ -53,8 +53,7 @@ export function removeOnlineResource(params: RemoveOnlineResourceArgs) {
     const venue = (tournamentRecord.venues ?? []).find((v) => v.venueId === venueId);
     if (!venue) return decorateResult({ result: { error: VENUE_NOT_FOUND } });
     if (removeResource({ element: venue, onlineResource })) onlineResourceNotice({ tournamentRecord, venue });
-  } else {
-    removeResource({ element: tournamentRecord, onlineResource });
+  } else if (removeResource({ element: tournamentRecord, onlineResource })) {
     addNotice({
       payload: {
         parentOrganisation: tournamentRecord.parentOrganisation,
@@ -68,7 +67,8 @@ export function removeOnlineResource(params: RemoveOnlineResourceArgs) {
   return { ...SUCCESS };
 }
 
-// true when a resource was removed
+// true when a resource was removed; a removal that matches nothing leaves the element untouched and is announced
+// nowhere, so removing what is not there succeeds as a no-op
 function removeResource({
   element,
   onlineResource,
@@ -85,7 +85,7 @@ function removeResource({
         resource?.[IDENTIFIER] === onlineResource[IDENTIFIER]
       ),
   );
-  // TODO(B10): Removing from a record with no resources installs an empty array even though the count did not change.
+  if (onlineResources.length === count) return false;
   element.onlineResources = onlineResources;
-  return onlineResources.length !== count;
+  return true;
 }

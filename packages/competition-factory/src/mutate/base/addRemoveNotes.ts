@@ -29,8 +29,8 @@ export function addNotes(params?: NotesArgs | null) {
 export function removeNotes(params?: Pick<NotesArgs, 'element'> | null) {
   if (!isObject(params)) return { error: MISSING_VALUE };
   if (!isObject(params.element)) return { error: INVALID_VALUES };
-  // TODO(B10): Removing an empty note reports success but keeps the notes property on the record.
-  if (params.element.notes) delete params.element.notes;
+  // any notes value is removed, an empty one included: after success the element holds no notes property
+  delete params.element.notes;
 
   return { ...SUCCESS };
 }

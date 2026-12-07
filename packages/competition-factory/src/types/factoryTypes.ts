@@ -395,7 +395,8 @@ export type PolicyDefinitions = {
 
 /** A directive `getExtensionUpdate` returns, to replay an extension on another engine through `executionQueue`. */
 export type QueueMethod =
-  | { method: 'addExtension'; params: { extension: Extension; discover: boolean } }
+  // `tournamentId` names the one tournament the extension is replayed to; without it every tournament receives it
+  | { method: 'addExtension'; params: { extension: Extension; discover: boolean; tournamentId?: string } }
   | { method: 'addEventExtension'; params: { eventId: string; extension: Extension } };
 
 export type RoundProfile = {

@@ -377,19 +377,31 @@ function pick<T extends object>(source: T | undefined, keys: Set<string>): Parti
 }
 
 export function getMatchUpFormatMap({ tournamentRecord }: { tournamentRecord: Tournament }) {
-  // TODO(B10): An event and draw sharing an ID overwrite each other’s format in this map.
+  // events, draws and structures share one map keyed by ID. An ID held by two elements with different formats
+  // cannot say which one a matchUp inherits, so it is left out: a matchUp then keeps its own format rather than
+  // losing it to the wrong element's
   const matchUpFormatMap: Record<string, string> = {};
+  const ambiguous = new Set<string>();
+  const set = (id: string, matchUpFormat?: string) => {
+    if (!matchUpFormat || ambiguous.has(id)) return;
+    if (matchUpFormatMap[id] !== undefined && matchUpFormatMap[id] !== matchUpFormat) {
+      ambiguous.add(id);
+      delete matchUpFormatMap[id];
+      return;
+    }
+    matchUpFormatMap[id] = matchUpFormat;
+  };
 
   for (const event of tournamentRecord.events ?? []) {
-    if (event.matchUpFormat) matchUpFormatMap[event.eventId] = event.matchUpFormat;
+    set(event.eventId, event.matchUpFormat);
 
     for (const drawDefinition of event.drawDefinitions ?? []) {
-      if (drawDefinition.matchUpFormat) matchUpFormatMap[drawDefinition.drawId] = drawDefinition.matchUpFormat;
+      set(drawDefinition.drawId, drawDefinition.matchUpFormat);
 
       for (const structure of drawDefinition.structures ?? []) {
-        if (structure.matchUpFormat) matchUpFormatMap[structure.structureId] = structure.matchUpFormat;
+        set(structure.structureId, structure.matchUpFormat);
         for (const childStructure of structuresOf(structure) ?? []) {
-          if (childStructure.matchUpFormat) matchUpFormatMap[childStructure.structureId] = childStructure.matchUpFormat;
+          set(childStructure.structureId, childStructure.matchUpFormat);
         }
       }
     }

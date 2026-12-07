@@ -3,6 +3,7 @@ import { findExtension } from '@Helpers/extensions/findExtension';
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { QueueMethod, TournamentRecords } from '@Types/factoryTypes';
+import { Extension } from '@Types/tournamentTypes';
 
 /**
  * Specific to deployments where both client and server are running competitionEngine.
@@ -30,32 +31,12 @@ export function getExtensionUpdate({
     return { error: MISSING_TOURNAMENT_RECORDS };
 
   const methods: QueueMethod[] = [];
-  let tournamentExtensionAdded;
+  const tournamentExtensions: { tournamentId: string; extension?: Extension }[] = [];
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const { extension } = findExtension({
-      element: tournamentRecord,
-      name: extensionName,
+    tournamentExtensions.push({
+      extension: currentExtension({ tournamentRecord, extensionName, firstClass }),
+      tournamentId: tournamentRecord.tournamentId,
     });
-
-    // In NATIVE writeMode the promoted value lives first-class with no extension mirror;
-    // synthesize the extension shape so the replay method is emitted in every writeMode.
-    const firstClassValue =
-      firstClass &&
-      (tournamentRecord as typeof tournamentRecord & Record<string, Record<string, unknown> | undefined>)?.[
-        firstClass.groupAttribute
-      ]?.[firstClass.leafAttribute];
-    // TODO(B10): A stale extension takes precedence over the current native daily limits during replay.
-    const tournamentExtension =
-      extension ?? (firstClassValue !== undefined ? { name: extensionName, value: firstClassValue } : undefined);
-
-    // TODO(B10): When tournaments have different daily limits, replay sends only the first tournament’s value.
-    if (tournamentExtension && !tournamentExtensionAdded) {
-      methods.push({
-        params: { extension: tournamentExtension, discover: true },
-        method: 'addExtension',
-      });
-      tournamentExtensionAdded = true;
-    }
     const tournamentEvents = tournamentRecord.events ?? [];
 
     for (const event of tournamentEvents) {
@@ -73,5 +54,40 @@ export function getExtensionUpdate({
     }
   }
 
+  // one method for every tournament when they all hold the same value; otherwise each tournament that holds a
+  // value replays its own, so no tournament receives another's value
+  const [{ extension: firstExtension }] = tournamentExtensions;
+  const shared =
+    firstExtension &&
+    tournamentExtensions.every(({ extension }) => JSON.stringify(extension) === JSON.stringify(firstExtension));
+  const tournamentMethods: QueueMethod[] = shared
+    ? [{ params: { extension: firstExtension, discover: true }, method: 'addExtension' }]
+    : tournamentExtensions.flatMap(({ tournamentId, extension }): QueueMethod[] =>
+        extension ? [{ params: { extension, discover: true, tournamentId }, method: 'addExtension' }] : [],
+      );
+
+  methods.unshift(...tournamentMethods);
+
   return { methods };
+}
+
+// the value the tournament holds: in NATIVE writeMode the promoted value lives first-class with no extension mirror,
+// so the extension shape is synthesized to emit the replay method in every writeMode; the first-class value is the
+// current one, so it wins over a legacy extension left on the record
+function currentExtension({
+  tournamentRecord,
+  extensionName,
+  firstClass,
+}: {
+  tournamentRecord: TournamentRecords[string];
+  extensionName: string;
+  firstClass?: GetExtensionUpdateArgs['firstClass'];
+}): Extension | undefined {
+  const firstClassValue =
+    firstClass &&
+    (tournamentRecord as typeof tournamentRecord & Record<string, Record<string, unknown> | undefined>)?.[
+      firstClass.groupAttribute
+    ]?.[firstClass.leafAttribute];
+  if (firstClassValue !== undefined) return { name: extensionName, value: firstClassValue };
+  return findExtension({ element: tournamentRecord, name: extensionName }).extension;
 }
