@@ -21,6 +21,7 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
 import { WTN } from '@Constants/ratingConstants';
 import { MALE } from '@Constants/genderConstants';
+import { SINGLES } from '@Constants/eventConstants';
 
 describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
   it('a per-draw-type coercion threshold is returned as the number the policy holds', () => {
@@ -221,5 +222,29 @@ describe('rgbToHex', () => {
     expect(rgbToHex([-1, 0, 0])).toBeUndefined();
     expect(rgbToHex([1.5, 0, 0])).toBeUndefined();
     expect(rgbToHex([255, 0, 16])).toEqual('ff0010');
+  });
+});
+
+describe('tally perPlayer', () => {
+  it('refuses a perPlayer below the matchUps a participant has counted', () => {
+    const {
+      tournamentRecord,
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 3, drawType: ROUND_ROBIN, eventType: SINGLES }],
+      completeAllMatchUps: true,
+    });
+    tournamentEngine.setState(tournamentRecord);
+    const { matchUps } = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { drawIds: [drawId] } });
+
+    let result: any = tournamentEngine.tallyParticipantResults({ matchUps, perPlayer: 1 });
+    expect(result.error).toEqual(INVALID_VALUES);
+    result = tournamentEngine.getParticipantResults({ matchUps, perPlayer: 1 });
+    expect(result.error).toEqual(INVALID_VALUES);
+
+    result = tournamentEngine.tallyParticipantResults({ matchUps, perPlayer: 2 });
+    expect(result.error).toBeUndefined();
+    const shares = Object.values(result.participantResults).map((r: any) => r.setsPct);
+    expect(shares.every((share) => share <= 1)).toEqual(true);
   });
 });

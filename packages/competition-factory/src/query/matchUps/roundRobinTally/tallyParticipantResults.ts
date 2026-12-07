@@ -1,4 +1,4 @@
-import { buildParticipantResults, countsLines } from './getParticipantResults';
+import { buildParticipantResults, countsLines, perPlayerRefusal } from './getParticipantResults';
 import { matchUpCompletion } from '@Query/matchUp/checkMatchUpIsComplete';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { pushGlobalLog } from '@Functions/global/globalLog';
@@ -102,6 +102,8 @@ export function tallyParticipantResults({
   const bracketComplete =
     relevantMatchUps.filter((matchUp) => matchUpCompletion(matchUp)).length === relevantMatchUps.length;
   const tallyPolicy = policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY];
+  // the caller's own value is checked against the tally; one derived here from the group is consistent with it
+  const callerPerPlayer = bracketComplete ? perPlayer : undefined;
   // denominator EXPECTED (K9): the expected meetings per participant come from the group itself, not only a caller
   if (tallyPolicy?.denominator === 'EXPECTED' && perPlayer === undefined && participantsCount) {
     perPlayer = (2 * relevantMatchUps.length) / participantsCount;
@@ -129,6 +131,8 @@ export function tallyParticipantResults({
   // as an empty tally.
   if (participantResultsOutcome.error) return participantResultsOutcome;
   const { participantResults } = participantResultsOutcome;
+  const refusal = perPlayerRefusal(participantResults, callerPerPlayer);
+  if (refusal) return refusal;
 
   let report, order;
 
