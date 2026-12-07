@@ -202,3 +202,33 @@ describe('addParticipants', () => {
     expect(allParticipants().map((p: any) => p.participantId)).toEqual([mintedId]);
   });
 });
+
+describe('createTeamsFromParticipantAttributes', () => {
+  it('moves an individual whose grouping value changed to the team for the new value only', () => {
+    const ids = individualsTournament(6);
+    const setValues = (values: string[]) => {
+      const tournamentRecord = tournamentEngine.getTournament().tournamentRecord;
+      for (const participant of tournamentRecord.participants) {
+        const index = ids.indexOf(participant.participantId);
+        if (index >= 0) participant.person.nationalityCode = values[index];
+      }
+      tournamentEngine.setState(tournamentRecord);
+    };
+    setValues(['AAA', 'AAA', 'AAA', 'BBB', 'BBB', 'BBB']);
+    let result: any = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+
+    setValues(['AAA', 'AAA', 'BBB', 'BBB', '', 'CCC']);
+    result = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+
+    const teams = allParticipants().filter((participant: any) => participant.participantType === TEAM_PARTICIPANT);
+    const teamsOf = (participantId: string) =>
+      teams.filter((team: any) => team.individualParticipantIds.includes(participantId)).map((t) => t.participantName);
+    expect(teamsOf(ids[0])).toEqual(['AAA']);
+    expect(teamsOf(ids[2])).toEqual(['BBB']);
+    expect(teamsOf(ids[3])).toEqual(['BBB']);
+    expect(teamsOf(ids[4])).toEqual([]);
+    expect(teamsOf(ids[5])).toEqual(['CCC']);
+  });
+});
