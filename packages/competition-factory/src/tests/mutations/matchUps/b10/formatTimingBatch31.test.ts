@@ -261,3 +261,40 @@ describe('stringify refuses what parse rejects', () => {
     }
   });
 });
+
+describe('findMatchUpFormatTiming keeps an explicit 0', () => {
+  it('returns a policy recovery of 0 minutes rather than the caller default', () => {
+    mocksEngine.generateTournamentRecord({
+      policyDefinitions: {
+        [POLICY_TYPE_SCHEDULING]: {
+          matchUpRecoveryTimes: [
+            { matchUpFormatCodes: [MATCHUP_FORMAT], recoveryTimes: [{ minutes: { default: 0 } }] },
+          ],
+        },
+      },
+      setState: true,
+    });
+    let result: any = tournamentEngine.findMatchUpFormatTiming({
+      matchUpFormat: MATCHUP_FORMAT,
+      defaultRecoveryMinutes: 15,
+    });
+    expect(result.recoveryMinutes).toEqual(0);
+    expect(result.typeChangeRecoveryMinutes).toEqual(0);
+  });
+
+  it('returns a policy average of 0 minutes rather than the caller default', () => {
+    mocksEngine.generateTournamentRecord({
+      policyDefinitions: {
+        [POLICY_TYPE_SCHEDULING]: {
+          matchUpAverageTimes: [{ matchUpFormatCodes: [MATCHUP_FORMAT], averageTimes: [{ minutes: { default: 0 } }] }],
+        },
+      },
+      setState: true,
+    });
+    let result: any = tournamentEngine.findMatchUpFormatTiming({
+      matchUpFormat: MATCHUP_FORMAT,
+      defaultAverageMinutes: 80,
+    });
+    expect(result.averageMinutes).toEqual(0);
+  });
+});
