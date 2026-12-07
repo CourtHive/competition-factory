@@ -121,8 +121,8 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
   const flattened = arrayOfJSON.filter(Boolean).map((obj) => flattenJSON(obj, keyJoiner));
 
   const transformColumns = Object.values(columnTransform).flat();
-  // TODO(B10): Reusing this export configuration appends the same transform fields again.
-  if (includeTransformAccessors) columnAccessors.push(...transformColumns);
+  // a local list: the caller's options are reused across exports and must not grow
+  const accessors: string[] = includeTransformAccessors ? [...columnAccessors, ...transformColumns] : columnAccessors;
 
   const headerRow = flattened
     .reduce(
@@ -132,7 +132,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
         (Object.keys(row).every((key) => (!aggregator.includes(key) && aggregator.push(key)) || true) as true) && aggregator,
       [],
     )
-    .filter((key) => !columnAccessors?.length || columnAccessors.includes(key));
+    .filter((key) => !accessors.length || accessors.includes(key));
 
   const accessorMap = Object.assign(
     {},
@@ -179,24 +179,30 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
 
   if (onlyHeaderRow) return [mappedHeaderRow];
 
-  // TODO(B10): A quote in a player name is emitted as a bare quote inside the quoted CSV field.
-  const withDelimiter = (value: unknown) => `${delimiter}${value}${delimiter}`;
+  // RFC 4180: a delimiter inside a quoted field is doubled, so `Robert "Bob"` stays one field
+  const withDelimiter = (value: unknown) =>
+    delimiter
+      ? `${delimiter}${String(value)
+          .split(delimiter)
+          .join(delimiter + delimiter)}${delimiter}`
+      : `${value}`;
+  const hasValue = (value: unknown) => value !== undefined && value !== null && value !== '';
 
   const columnValueCounts: number[] = [];
   const processRow = (row) => {
     return Object.values(
       tranformedHeaderRow.reduce<Record<string, string>>((columnsMap, columnName, columnIndex) => {
         const accessors = columnTransform[columnName];
-        // TODO(B10): A score of zero is exported as an empty cell.
-        const value =
-          (accessors?.length ? row[accessors.find((accessor: string) => row[accessor])] : row[columnName]) ||
-          context?.[columnName] ||
-          '';
+        // 0 and false are values: only a missing (or empty) cell falls through to the next accessor or context
+        const own = accessors?.length
+          ? row[accessors.find((accessor: string) => hasValue(row[accessor]))]
+          : row[columnName];
+        const value = hasValue(own) ? own : (context?.[columnName] ?? '');
 
-        const mappedValue = valuesMap[columnName]?.[value] || value;
+        const mappedValue = valuesMap[columnName]?.[value] ?? value;
         const fxValue = isFunction(functionMap[columnName]) ? functionMap[columnName](mappedValue) : mappedValue;
-        columnsMap[columnName] = withDelimiter(fxValue);
-        if (fxValue) {
+        columnsMap[columnName] = withDelimiter(fxValue ?? '');
+        if (hasValue(fxValue)) {
           columnValueCounts[columnIndex] = (columnValueCounts[columnIndex] || 0) + 1;
         }
         return columnsMap;
@@ -206,11 +212,11 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
 
   let flattenedRows = flattened.map(processRow);
 
-  // TODO(B10): A final empty column survives removeEmptyColumns.
+  // every header index is checked: a column never counted has no entry at the end of the sparse counts
   const indicesToRemove =
     removeEmptyColumns &&
-    [...columnValueCounts]
-      .map((count, index) => !count && index)
+    tranformedHeaderRow
+      .map((_, index) => !columnValueCounts[index] && index)
       .filter(isNumeric)
       .reverse();
 
@@ -220,15 +226,12 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
     mappedHeaderRow = purge(mappedHeaderRow);
   }
 
-  const rows = flattenedRows.map((row) => row.join(columnJoiner));
-
+  // built from the cells, not by splitting the joined row: a value may contain the column joiner
   if (returnTransformedJSON) {
-    return rows.map((row) => {
-      // TODO(B10): A comma in a venue name shifts the following values into the wrong fields.
-      const columnValues = row.split(columnJoiner);
-      return Object.assign({}, ...columnValues.map((v, i) => ({ [mappedHeaderRow[i]]: v })));
-    });
+    return flattenedRows.map((row) => Object.assign({}, ...row.map((v, i) => ({ [mappedHeaderRow[i]]: v }))));
   }
+
+  const rows = flattenedRows.map((row) => row.join(columnJoiner));
 
   return includeHeaderRow
     ? [mappedHeaderRow.map(withDelimiter).join(columnJoiner), ...rows].join(rowJoiner)
@@ -242,14 +245,16 @@ export function flattenJSON(
   path: string[] = [],
 ): Record<string, unknown> | false {
   return (
-    // TODO(B10): A nested null such as a missing venue reaches Object.keys and throws.
+    // null is an object to typeof but has no keys: a nested null (a missing venue) is kept as a leaf value
     typeof obj === 'object' &&
-    Object.keys(obj as object).reduce((result: Record<string, unknown>, key: string) => {
-      if (typeof (obj as Record<string, unknown>)[key] !== 'object') {
-        result[path.concat(key).join(keyJoiner)] = (obj as Record<string, unknown>)[key];
+    obj !== null &&
+    Object.keys(obj).reduce((result: Record<string, unknown>, key: string) => {
+      const value = (obj as Record<string, unknown>)[key];
+      if (value === null || typeof value !== 'object') {
+        result[path.concat(key).join(keyJoiner)] = value;
         return result;
       }
-      return Object.assign(result, flattenJSON((obj as Record<string, unknown>)[key], keyJoiner, path.concat(key)));
+      return Object.assign(result, flattenJSON(value, keyJoiner, path.concat(key)));
     }, {})
   );
 }
