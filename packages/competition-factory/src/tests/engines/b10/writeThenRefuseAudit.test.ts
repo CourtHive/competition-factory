@@ -901,6 +901,27 @@ const followUpCases: AuditCase[] = [
     },
     call: ({ drawId, matchUpId }) => tournamentEngine.updateTieMatchUpScore({ drawId, matchUpId }),
   },
+  {
+    method: 'setMatchUpStatus',
+    late: 'a first-round result whose winner goes on to a stored second round holding no roundNumber',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+      editRecord((tournamentRecord) => {
+        for (const matchUp of firstDraw(tournamentRecord).structures[0].matchUps)
+          if (matchUp.roundNumber === 2) delete matchUp.roundNumber;
+      });
+      const first = tournamentEngine.allTournamentMatchUps().matchUps.find(({ roundNumber }) => roundNumber === 1);
+      return { drawId, matchUpId: first.matchUpId };
+    },
+    call: ({ drawId, matchUpId }) =>
+      tournamentEngine.setMatchUpStatus({
+        outcome: mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome,
+        matchUpId,
+        drawId,
+      }),
+  },
 ];
 
 describe('a public mutation that refuses leaves the stored state as it was', () => {

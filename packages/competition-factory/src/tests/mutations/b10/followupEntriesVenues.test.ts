@@ -19,6 +19,7 @@ import {
   INVALID_GENDER,
   INVALID_TIE_FORMAT,
   INVALID_VALUES,
+  MISSING_ROUND_NUMBER,
   PARTICIPANT_NOT_FOUND,
   STRUCTURE_NOT_FOUND,
   VENUE_NOT_FOUND,
@@ -464,4 +465,25 @@ describe('modifyTieFormat checks every collection before changing any', () => {
     expect(result.error).toEqual(INVALID_GENDER);
     expect(recordsState()).toEqual(before);
   });
+});
+
+describe('setMatchUpStatus refuses a positioned matchUp without a roundNumber before writing', () => {
+  it.each(['SINGLE_ELIMINATION', 'FIRST_MATCH_LOSER_CONSOLATION'])(
+    '%s: second round stored without one',
+    (drawType) => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawType, drawSize: 8 }], setState: true });
+      editRecord((tournamentRecord) => {
+        for (const matchUp of tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps)
+          if (matchUp.roundNumber === 2) delete matchUp.roundNumber;
+      });
+      const first = tournamentEngine.allTournamentMatchUps().matchUps.find(({ roundNumber }) => roundNumber === 1);
+      const before = recordsState();
+      const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
+      const result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: first.matchUpId, outcome });
+      expect(result.error).toEqual(MISSING_ROUND_NUMBER);
+      expect(recordsState()).toEqual(before);
+    },
+  );
 });
