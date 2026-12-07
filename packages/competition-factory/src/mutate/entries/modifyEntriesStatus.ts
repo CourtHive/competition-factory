@@ -547,7 +547,7 @@ function eventScopeRefusal({
   drawDefinition,
   flight,
   event,
-}: Pick<ParticipantsNotInScopeArgs, 'participantIds' | 'drawDefinition' | 'flight' | 'event'> & {
+}: Omit<ParticipantsNotInScopeArgs, 'updateEventEntries'> & {
   tournamentParticipants: Participant[];
 }) {
   if (flight || drawDefinition || !event) return undefined;
