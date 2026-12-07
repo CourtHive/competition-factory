@@ -292,3 +292,34 @@ describe('drawMatic roundsCount', () => {
     expect(result.matchUps).toEqual([]);
   });
 });
+
+describe('caller pairings and participantIds', () => {
+  it('returns the pairs it paired by, unpadded', () => {
+    adHocDraw({ count: 4 });
+    const result: any = tournamentEngine.drawMatic({ drawId: DRAW_ID, roundsCount: 2 });
+    expect(result.error).toBeUndefined();
+    for (const roundResult of result.roundResults) {
+      const pairings = [...roundResult.participantIdPairings, ...roundResult.deltaCandidate.participantIdPairings].map(
+        (pairing: any) => pairing.participantIds,
+      );
+      for (const participantIds of pairings) expect(participantIds.length).toEqual(2);
+    }
+  });
+
+  it('refuses a repeated participantId for drawMatic and writes nothing', () => {
+    const { participantIds } = adHocDraw({ count: 4 });
+    const [a, b, c] = participantIds;
+    const requested = [a, b, a, c];
+    const result: any = tournamentEngine.drawMatic({ drawId: DRAW_ID, participantIds: requested });
+    expect(result.error).toEqual(DUPLICATE_VALUE);
+    expect(requested).toEqual([a, b, a, c]);
+    expect(storedDraw().structure.matchUps ?? []).toEqual([]);
+  });
+
+  it('refuses a repeated participantId for ad hoc rounds without a pairing shape', () => {
+    const { participantIds } = adHocDraw({ count: 4 });
+    const [a, b, c] = participantIds;
+    const result: any = tournamentEngine.generateAdHocRounds({ drawId: DRAW_ID, participantIds: [a, b, a, c] });
+    expect(result.error).toEqual(DUPLICATE_VALUE);
+  });
+});
