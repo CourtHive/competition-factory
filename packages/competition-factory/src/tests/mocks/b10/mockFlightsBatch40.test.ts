@@ -173,4 +173,21 @@ describe('seeds counts requested of mock draws', () => {
     expect(result.error).toBeUndefined();
     expect(seededCount(result.tournamentRecord)).toEqual(0);
   });
+
+  it.each([
+    ['a draw profile', (drawProfile) => ({ drawProfiles: [drawProfile] })],
+    ['a flight', (drawProfile) => ({ eventProfiles: [{ drawProfiles: [drawProfile] }] })],
+  ])('%s seeds every participant when more seeds than participants are requested', (_, profileOf) => {
+    const result: any = mocksEngine.generateTournamentRecord(
+      // the seeding policy's threshold (two seeds at eight) is not what is tested here: the draw's own cap is
+      profileOf({ drawSize: 8, participantsCount: 4, seedsCount: 8, enforcePolicyLimits: false }),
+    );
+    expect(result.error).toBeUndefined();
+    expect(seededCount(result.tournamentRecord)).toEqual(4);
+
+    const drawDefinition = result.tournamentRecord.events[0].drawDefinitions[0];
+    expect(drawDefinition.structures[0].seedLimit).toEqual(4);
+    const seeded = drawDefinition.structures[0].seedAssignments.filter(({ participantId }) => participantId);
+    expect(seeded.length).toEqual(4);
+  });
 });
