@@ -139,8 +139,8 @@ function validateRoundProfile(roundProfile: unknown, drawSize: number): Validati
     return { error: INVALID_VALUES, info: 'roundProfile must be a non-empty array' };
   }
 
-  // TODO(B10): Fractional match counts are truncated before validation.
-  const profile = roundProfile.map((n) => ensureInt(n));
+  // integer strings are accepted; a fractional count is refused below, never truncated
+  const profile = roundProfile.map((n) => (typeof n === 'string' && n.trim() !== '' ? Number(n) : n));
 
   if (profile.some((n) => !Number.isInteger(n) || n < 1)) {
     return { error: INVALID_VALUES, info: 'roundProfile entries must be positive integers' };

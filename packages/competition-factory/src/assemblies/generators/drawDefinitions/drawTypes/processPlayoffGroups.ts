@@ -303,10 +303,12 @@ export function processPlayoffGroups({
       });
       finishingPositionOffset += participantsInDraw;
     } else if (playoffDrawType === ROUND_ROBIN) {
-      const { structures: playoffStructures, links: playoffLinks } = generateRoundRobin({
+      const playoffResult = generateRoundRobin({
         ...params,
         structureOptions: playoffGroup.structureOptions || { groupSize: 4 },
       });
+      if (playoffResult.error) return decorateResult({ result: playoffResult, stack });
+      const { structures: playoffStructures, links: playoffLinks } = playoffResult;
       updateStructureAndLinks({ playoffStructures, playoffLinks });
     } else if (playoffDrawType === FIRST_ROUND_LOSER_CONSOLATION) {
       const { structures: playoffStructures, links: playoffLinks } = firstRoundLoserConsolation(params);
