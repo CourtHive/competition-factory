@@ -68,38 +68,55 @@ export function createTeamsFromParticipantAttributes({
 
   // The grouping (the attribute, or else the accessor) is stored on each generated team, so a team generated earlier
   // by the same grouping is found again by the value its members share: that value forms no second team, and an
-  // individual with that value who is not yet a member joins the existing team.
+  // individual with that value who is not yet a member joins the existing team. On regeneration an individual belongs
+  // only to the team for its current value: one whose value changed (or was removed) leaves the team it was on.
   const groupingName = personAttribute ?? participantAttribute ?? accessor;
   const individualsById = new Map(
     individualParticipants.map((participant) => [participant.participantId, participant]),
   );
+  const groupedTeams = (tournamentRecord.participants ?? []).filter((participant) => {
+    if (participant.participantType !== TEAM || !isCompetitorRole(participant) || !groupingName) return false;
+    return findExtension({ name: GROUPING_ATTRIBUTE, element: participant }).extension?.value === groupingName;
+  });
+  const teamValues = new Map<Participant, string>();
   const existingTeams = new Map<string, Participant>();
-  for (const participant of tournamentRecord.participants ?? []) {
-    if (participant.participantType !== TEAM || !isCompetitorRole(participant) || !groupingName) continue;
-    const { extension } = findExtension({ name: GROUPING_ATTRIBUTE, element: participant });
-    if (extension?.value !== groupingName) continue;
-    for (const memberId of participant.individualParticipantIds ?? []) {
+  for (const team of groupedTeams) {
+    const memberValues = (team.individualParticipantIds ?? []).map((memberId) => {
       const member = individualsById.get(memberId);
-      const memberValue = member && groupingValueOf(member);
-      if (memberValue !== undefined && !existingTeams.has(memberValue)) existingTeams.set(memberValue, participant);
-    }
+      return member && groupingValueOf(member);
+    });
+    const value = teamValueOf(team, memberValues);
+    if (value === undefined) continue;
+    teamValues.set(team, value);
+    if (!existingTeams.has(value)) existingTeams.set(value, team);
   }
 
   const uuidPool = [...(uuids ?? [])]; // the caller's list is not consumed
   const joiningMembers = new Map<Participant, string[]>();
+  const leavingMembers = new Map<Participant, Set<string>>();
   let groupedCount = 0;
   let teamIndex = 0;
 
   for (const individualParticipant of individualParticipants) {
+    const { participantId } = individualParticipant;
     const attributeValue = groupingValueOf(individualParticipant);
+    for (const team of groupedTeams) {
+      if (teamValues.get(team) === attributeValue || !team.individualParticipantIds?.includes(participantId)) continue;
+      const leaving = leavingMembers.get(team) ?? new Set<string>();
+      leaving.add(participantId);
+      leavingMembers.set(team, leaving);
+    }
     if (attributeValue === undefined) continue;
     groupedCount += 1;
 
     const existingTeam = existingTeams.get(attributeValue);
     if (existingTeam) {
-      if (!existingTeam.individualParticipantIds?.includes(individualParticipant.participantId)) {
+      const placed = groupedTeams.some(
+        (team) => teamValues.get(team) === attributeValue && team.individualParticipantIds?.includes(participantId),
+      );
+      if (!placed) {
         const joining = joiningMembers.get(existingTeam) ?? [];
-        joining.push(individualParticipant.participantId);
+        joining.push(participantId);
         joiningMembers.set(existingTeam, joining);
       }
       continue;
@@ -125,7 +142,7 @@ export function createTeamsFromParticipantAttributes({
       teamIndex += 1;
     }
 
-    team.individualParticipantIds.push(individualParticipant.participantId);
+    team.individualParticipantIds.push(participantId);
   }
 
   // nothing could be grouped: no participant has a value for the grouping
@@ -146,11 +163,31 @@ export function createTeamsFromParticipantAttributes({
     });
   }
 
+  for (const [existingTeam, memberIds] of leavingMembers) {
+    existingTeam.individualParticipantIds = (existingTeam.individualParticipantIds ?? []).filter(
+      (memberId) => !memberIds.has(memberId),
+    );
+  }
   for (const [existingTeam, memberIds] of joiningMembers) {
     existingTeam.individualParticipantIds = [...(existingTeam.individualParticipantIds ?? []), ...memberIds];
   }
-  modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: [...joiningMembers.keys()] });
+  const modifiedTeams = groupedTeams.filter((team) => leavingMembers.has(team) || joiningMembers.has(team));
+  modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: modifiedTeams });
 
   // regenerating teams that already cover every value is a no-op, not a refusal
   return { ...SUCCESS, participantsAdded: newParticipants.length };
+}
+
+/**
+ * The grouping value a generated team stands for, read from its members' current values (the value itself is not
+ * stored on the team): its name when that is one of them (a team is named by its value unless given a name), else the
+ * value most of its members hold, the first met on a tie. A team none of whose members has a value stands for none.
+ */
+function teamValueOf(team: Participant, memberValues: (string | undefined)[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const value of memberValues) if (value !== undefined) counts.set(value, (counts.get(value) ?? 0) + 1);
+  if (team.participantName !== undefined && counts.has(team.participantName)) return team.participantName;
+  let teamValue: string | undefined;
+  for (const [value, count] of counts) if (teamValue === undefined || count > counts.get(teamValue)!) teamValue = value;
+  return teamValue;
 }

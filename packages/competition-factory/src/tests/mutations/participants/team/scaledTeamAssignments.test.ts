@@ -61,10 +61,13 @@ it('can automatically assign participants to teams using individualParticipantId
     participantRole: COMPETITOR,
   }));
 
+  // the minted participantIds are read from the returned participants: the caller's objects are not written to
   result = tournamentEngine.addParticipants({
     participants: teamParticipants,
+    returnParticipants: true,
   });
   expect(result.success).toEqual(true);
+  teamParticipants = result.participants;
 
   const teamParticipantIds = teamParticipants.map(getParticipantId);
 
@@ -162,10 +165,13 @@ it('can automatically assign participants to teams using scaledParticipants', ()
     participantRole: COMPETITOR,
   }));
 
+  // the minted participantIds are read from the returned participants: the caller's objects are not written to
   result = tournamentEngine.addParticipants({
     participants: teamParticipants,
+    returnParticipants: true,
   });
   expect(result.success).toEqual(true);
+  teamParticipants = result.participants;
 
   const scaleAttributes: ScaleAttributes = {
     eventType: SINGLES_EVENT,
@@ -253,10 +259,13 @@ it('will cleanup UNGROUPED participant entries if TEAM entry is added AFTER team
     participantRole: COMPETITOR,
   }));
 
+  // the minted participantIds are read from the returned participants: the caller's objects are not written to
   result = tournamentEngine.addParticipants({
     participants: teamParticipants,
+    returnParticipants: true,
   });
   expect(result.success).toEqual(true);
+  teamParticipants = result.participants;
 
   const scaleAttributes: ScaleAttributes = {
     eventType: SINGLES_EVENT,
@@ -422,10 +431,13 @@ it('can determine teams from DIRECT_ACCEPTANCE entries of a TEAM event', () => {
     participantRole: COMPETITOR,
   }));
 
+  // the minted participantIds are read from the returned participants: the caller's objects are not written to
   result = tournamentEngine.addParticipants({
     participants: teamParticipants,
+    returnParticipants: true,
   });
   expect(result.success).toEqual(true);
+  teamParticipants = result.participants;
 
   const teamParticipantIds = teamParticipants.map(getParticipantId);
 

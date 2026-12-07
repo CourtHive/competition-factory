@@ -138,7 +138,10 @@ export function addParticipant(params: AddParticipantType): AddParticipantResult
 export function planAddParticipant(params: AddParticipantType): ParticipantPlan {
   const stack = 'addParticipant';
 
-  const { participantsIndex, returnParticipant, disableNotice, participant } = params;
+  const { participantsIndex, returnParticipant, disableNotice } = params;
+  // the caller's participant is never written to: a copy takes the minted id and normalizations and is stored, and a
+  // further copy is what returnParticipant reports
+  const participant = params.participant && makeDeepCopy(params.participant, false, true);
 
   const tournamentRecord = params.tournamentId
     ? params.tournamentRecords?.[params.tournamentId]

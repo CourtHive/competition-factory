@@ -101,20 +101,25 @@ export function addEventEntryPairs(params: AddEventEntryPairsArgs): ResultType &
 
   if (invalidParticipantIdPairs.length) return { error: INVALID_PARTICIPANT_IDS, invalidParticipantIdPairs };
 
-  // create provisional participant objects
+  // create provisional participant objects; ids are taken from the end of a copy, so the caller's uuids are not consumed
+  const uuidPool = [...(uuids ?? [])];
   const provisionalParticipants: any[] = participantIdPairs.map((individualParticipantIds) => ({
-    participantId: uuids?.pop() ?? UUID(),
+    participantId: uuidPool.pop() ?? UUID(),
     participantRole: COMPETITOR,
     individualParticipantIds,
     participantType: PAIR,
   }));
 
-  // filter out existing participants unless allowDuplicateParticipantIdPairs is true
+  // filter out existing participants unless allowDuplicateParticipantIdPairs is true. A pair is the same pair whichever
+  // order its individuals are given in, so one named twice in the call (A+B and B+A) is created once.
+  const isSamePair = (a: string[], b: string[]) => intersection(a, b).length === 2;
   const newParticipants = allowDuplicateParticipantIdPairs
     ? provisionalParticipants
-    : provisionalParticipants.filter((participant) => {
-        return !existingParticipantIdPairs.some(
-          (existing) => intersection(existing, participant.individualParticipantIds).length === 2,
+    : provisionalParticipants.filter((participant, index) => {
+        const ids = participant.individualParticipantIds;
+        return (
+          !existingParticipantIdPairs.some((existing) => isSamePair(existing, ids)) &&
+          !provisionalParticipants.slice(0, index).some((earlier) => isSamePair(earlier.individualParticipantIds, ids))
         );
       });
 

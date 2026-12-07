@@ -72,7 +72,8 @@ function importGovernors(
           try {
             return invoke(engine, { params, governor, methodName });
           } catch (err) {
-            handleCaughtError({
+            // the caught error is the result, as in the other engines: a throw never returns undefined
+            return handleCaughtError({
               engineName: 'matchUpEngine',
               methodName,
               params,
