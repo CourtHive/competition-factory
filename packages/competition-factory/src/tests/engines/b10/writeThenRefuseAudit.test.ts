@@ -5,13 +5,15 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
-// constants
+// constants and types
+import { INDIVIDUAL, SIGNED_IN, TEAM_PARTICIPANT } from '@Constants/participantConstants';
+import { POLICY_TYPE_SANCTIONING, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DOUBLES_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
-import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { DECLARED_ATTRIBUTION } from '@Constants/presenceConstants';
+import { COMPETITOR, OFFICIAL } from '@Constants/participantRoles';
+import { ContactRelationshipEnum } from '@Types/tournamentTypes';
 import { UNGROUPED } from '@Constants/entryStatusConstants';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
-import { COMPETITOR } from '@Constants/participantRoles';
 import { BLOCKED } from '@Constants/scheduleConstants';
 import { RANKING } from '@Constants/scaleConstants';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -662,8 +664,38 @@ const pairCases: AuditCase[] = [
   },
 ];
 
+// whether an attester is accepted depends on each participant's role
+const signInCases: AuditCase[] = [
+  {
+    method: 'modifyParticipantsSignInStatus',
+    late: 'a competitor the attester may sign in, then an official it may not',
+    setup: () => {
+      const ids = individuals(4);
+      editRecord((record) => {
+        const attribution = { allowedRelationships: [ContactRelationshipEnum.SELF], onInvalid: 'reject' };
+        const presence = { OFFICIAL: { signIn: { expectation: 'advisory', attribution } } };
+        record.extensions = [
+          ...(record.extensions ?? []),
+          { name: 'appliedPolicies', value: { [POLICY_TYPE_SANCTIONING]: { policyName: 'audit', presence } } },
+        ];
+      });
+      return { participantIds: [ids[0], addIndividual(OFFICIAL)] };
+    },
+    call: ({ participantIds }) =>
+      tournamentEngine.modifyParticipantsSignInStatus({
+        attributedTo: {
+          relationship: ContactRelationshipEnum.PARENT,
+          attributionType: DECLARED_ATTRIBUTION,
+          name: 'A. Parent',
+        } as any,
+        signInState: SIGNED_IN,
+        participantIds,
+      }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
-  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases];
+  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases, ...signInCases];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
       const context = setup();
