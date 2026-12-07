@@ -9,7 +9,12 @@ import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { MODIFY_SEED_ASSIGNMENTS, MUTATIONS, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
+import {
+  MODIFY_POSITION_ASSIGNMENTS,
+  MODIFY_SEED_ASSIGNMENTS,
+  MUTATIONS,
+  UPDATE_INCONTEXT_MATCHUP,
+} from '@Constants/topicConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
@@ -134,6 +139,51 @@ describe('in-context notices across tournaments', () => {
     expect(sameMatchUp.map((payload) => payload.tournamentId).sort()).toEqual(
       [first.tournamentId, second.tournamentId].sort(),
     );
+  });
+});
+
+describe('assignment notices for a deleted draw', () => {
+  it('drops the queued position assignment notices of a draw deleted later in the queue', () => {
+    const {
+      drawIds: [drawId],
+      tournamentRecord,
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    const tournamentId = tournamentRecord.tournamentId;
+    const { structureId } = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0];
+
+    const delivered: any[] = [];
+    setSubscriptions({
+      subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: (payloads: any[]) => delivered.push(...payloads) },
+    });
+
+    const result: any = tournamentEngine.executionQueue([
+      {
+        method: 'swapDrawPositionAssignments',
+        params: { drawPositions: [1, 2], structureId, tournamentId, drawId },
+      },
+      { method: 'deleteDrawDefinitions', params: { drawIds: [drawId], tournamentId, force: true } },
+    ]);
+    expect(result.success).toEqual(true);
+    expect(delivered).toEqual([]);
+  });
+
+  it('delivers the position assignment notice when the draw is kept', () => {
+    const {
+      drawIds: [drawId],
+      tournamentRecord,
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    const tournamentId = tournamentRecord.tournamentId;
+    const { structureId } = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0];
+
+    const delivered: any[] = [];
+    setSubscriptions({
+      subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: (payloads: any[]) => delivered.push(...payloads) },
+    });
+    const result: any = tournamentEngine.executionQueue([
+      { method: 'swapDrawPositionAssignments', params: { drawPositions: [1, 2], structureId, tournamentId, drawId } },
+    ]);
+    expect(result.success).toEqual(true);
+    expect(delivered.map((payload) => payload.structureId)).toEqual([structureId]);
   });
 });
 

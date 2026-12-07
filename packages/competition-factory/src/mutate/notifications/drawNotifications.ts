@@ -503,6 +503,12 @@ export function deleteDrawNotice({ tournamentId, eventId, drawId }: DeleteDrawNo
       deleteNotice({ key: seedNoticeKey(drawId, payload.structureId), topic: MODIFY_SEED_ASSIGNMENTS });
     }
   }
+  // assignment notices are keyed by structure: purge those this tournament's draw queued
+  for (const payload of getPayloads({ topic: MODIFY_POSITION_ASSIGNMENTS }) ?? []) {
+    if (payload?.drawId === drawId && (!tournamentId || payload.tournamentId === tournamentId)) {
+      deleteNotice({ key: payload.structureId, topic: MODIFY_POSITION_ASSIGNMENTS });
+    }
+  }
 
   return { ...SUCCESS };
 }
