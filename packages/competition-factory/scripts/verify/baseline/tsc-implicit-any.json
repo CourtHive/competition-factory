@@ -56,7 +56,7 @@
   "src/query/venues": 2,
   "src/scoring/analysis": 1,
   "src/scoring/entry/keyValueScore": 28,
-  "src/scoring/views": 4,
+  "src/scoring/views": 2,
   "src/server": 1,
   "src/server/auth": 1,
   "src/server/auth/guards": 1,
