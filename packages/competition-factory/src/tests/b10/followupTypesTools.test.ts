@@ -5,6 +5,7 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
+import { JSON2CSV } from '@Tools/json';
 
 // constants
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
@@ -94,5 +95,17 @@ describe('finishingPositionLimit', () => {
     expect(result.success).toEqual(true);
     const firstRound = result.drawDefinition.structures[0].matchUps.find((m) => m.roundNumber === 1);
     expect(firstRound.finishingPositionRange.loser).toEqual([3, 3]);
+  });
+});
+
+describe('JSON2CSV without a delimiter', () => {
+  it('quotes only a value holding the column joiner, a quote or a newline', () => {
+    const csv = JSON2CSV([{ a: 'x,y', b: 'say "hi"', c: 'line\nbreak', d: 'plain', e: 0 }], { delimiter: '' });
+    expect(csv).toEqual('a,b,c,d,e\r\n"x,y","say ""hi""","line\nbreak",plain,0');
+  });
+
+  it('quotes a value holding a custom column joiner', () => {
+    const csv = JSON2CSV([{ a: 'x;y', b: 'x,y' }], { delimiter: '', columnJoiner: ';' });
+    expect(csv).toEqual('a;b\r\n"x;y";x,y');
   });
 });
