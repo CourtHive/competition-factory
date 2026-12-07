@@ -217,8 +217,8 @@ export function drawMaticRound(
 
   // if { dynamicRatings } then modifiedScaleValues will be used to modify valueObjects
   const adHocRatings = Object.values(modifiedScaleValues).length ? modifiedScaleValues : params.adHocRatings;
-  // TODO(B10): minimizeDelta never reaches getPairings, even when its candidate has a smaller gap.
   const paringParams = {
+    minimizeDelta: params.minimizeDelta,
     tournamentParticipants,
     individualIdsMap,
     possiblePairings,
@@ -260,7 +260,8 @@ export function drawMaticRound(
     matchUps = result.matchUps;
   }
 
-  const { maxDelta, maxDiff } = candidate;
+  // the round reports the gaps of the candidate it was paired by
+  const { maxDelta, maxDiff } = params.minimizeDelta ? deltaCandidate : candidate;
 
   return {
     roundNumber: generatedRoundNumber,

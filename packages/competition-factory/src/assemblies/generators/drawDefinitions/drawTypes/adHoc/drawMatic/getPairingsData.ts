@@ -28,7 +28,6 @@ export function getPairingsData({ participantIds, individualIdsMap }: GetPairing
   participantIds.forEach((participantId) => {
     possiblePairings[participantId] = participantIds.filter((id) => canMeet(participantId, id));
     possiblePairings[participantId].forEach((id) => {
-      // TODO(B10): Different pairs can share a hash when an entrant ID contains a pipe.
       const pairing = pairingHash(id, participantId);
       if (!uniquePairings.includes(pairing)) uniquePairings.push(pairing);
     });

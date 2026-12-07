@@ -1,4 +1,5 @@
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
+import { pairingIds } from './generateCandidate';
 
 // fixtures and constants
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
@@ -32,10 +33,10 @@ export function getSideRatings({
   const ratingOf = (participantId: string): number => {
     const rating = adHocRatings[participantId];
     const scaleValue = rating && typeof rating === 'object' && 'scaleValue' in rating ? rating.scaleValue : rating;
-    // TODO(B10): A valid zero ELO rating falls through to the default of 1500.
-    return resolveScaleValueNumber(scaleValue, { scaleName }) || defaultRating;
+    // a rating of 0 is a rating; only an unrated entrant takes the scale's default
+    return resolveScaleValueNumber(scaleValue, { scaleName }) ?? defaultRating;
   };
-  return pairing.split('|').map((participantId) => {
+  return pairingIds(pairing).map((participantId) => {
     if (eventType === DOUBLES) {
       const individualParticipantIds = tournamentParticipants?.find(
         (participant) => participant.participantId === participantId,

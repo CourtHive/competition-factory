@@ -50,8 +50,8 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
   const structure = drawDefinition.structures?.find((structure: Structure) => structure.structureId === structureId);
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  const existingMatchUps = structure?.matchUps;
-  // TODO(B10): Adding a match throws on a stored structure without matchUps. An empty array succeeds.
+  // a stored structure may omit matchUps; it holds none
+  const existingMatchUps: MatchUp[] = structure.matchUps ?? [];
   const structureHasRoundPositions = existingMatchUps.find((matchUp: MatchUp) => !!matchUp.roundPosition);
 
   if (structure.structures || structureHasRoundPositions || structure.finishingPosition === ROUND_OUTCOME) {
@@ -78,6 +78,7 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
     };
   }
 
+  structure.matchUps = existingMatchUps;
   structure.matchUps.push(...matchUps);
   // a participant the new matchUps put on a side joins the roster (`writeAdHocRoster`)
   writeAdHocRoster({ tournamentRecord, drawDefinition, structure, event });

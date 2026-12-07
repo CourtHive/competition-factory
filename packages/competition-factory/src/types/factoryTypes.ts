@@ -1046,6 +1046,8 @@ export type DrawMaticArgs = {
   dynamicRatings?: boolean;
   convertToELO?: boolean;
   refreshDynamic?: boolean;
+  /** pair each round by the candidate whose largest rating gap is smallest, rather than by overall pairing value */
+  minimizeDelta?: boolean;
   encounterValue?: number;
   sameTeamValue?: number; // only required if not present in ratingsParameters.ts
   scaleAccessor?: string;
