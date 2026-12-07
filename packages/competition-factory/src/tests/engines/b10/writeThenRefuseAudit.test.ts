@@ -787,6 +787,20 @@ const entryPairCases: AuditCase[] = [
   },
 ];
 
+// courts added to a venue that more than one loaded tournament holds
+const courtCases: AuditCase[] = [
+  {
+    method: 'addCourts',
+    late: 'two loaded tournaments, the second already holding the courtId',
+    setup: () =>
+      linkedVenueRecords(([first, second]) => {
+        first.venues = [{ venueId: 'v', venueName: 'Venue' }];
+        second.venues = [{ venueId: 'v', venueName: 'Venue', courts: [{ courtId: 'taken', courtName: 'Taken' }] }];
+      }),
+    call: () => tournamentEngine.addCourts({ venueId: 'v', courtsCount: 1, courtIds: ['taken'] }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
   const cases = [
     ...knownCases,
@@ -796,6 +810,7 @@ describe('a public mutation that refuses leaves the stored state as it was', () 
     ...signInCases,
     ...venueCases,
     ...entryPairCases,
+    ...courtCases,
   ];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
@@ -806,6 +821,22 @@ describe('a public mutation that refuses leaves the stored state as it was', () 
       expect(frozen(state())).toEqual(before);
     });
   }
+});
+
+describe('courts added to a venue that linked tournaments share', () => {
+  it("store the same courtIds in each record and leave the caller's list as given", () => {
+    linkedVenueRecords((records) => {
+      for (const record of records) record.venues = [{ venueId: 'v', venueName: 'Venue' }];
+    });
+    const courtIds = ['first', 'second'];
+    const result: any = tournamentEngine.addCourts({ venueId: 'v', courtsCount: 2, courtIds });
+    expect(result.success).toEqual(true);
+    expect(courtIds).toEqual(['first', 'second']);
+    const records: any = getTournamentRecords();
+    for (const record of Object.values(records) as any[]) {
+      expect(record.venues[0].courts.map(({ courtId }) => courtId)).toEqual(['first', 'second']);
+    }
+  });
 });
 
 describe('a venue that linked tournaments share', () => {

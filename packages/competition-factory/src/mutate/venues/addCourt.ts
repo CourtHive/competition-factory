@@ -136,18 +136,24 @@ export function addCourts(params: ACArgs) {
 
   const courtIds: string[] = [];
 
-  let success;
+  // Every record holding the venue is planned before any stores a court: a later record that refused (a courtId it
+  // already holds) would otherwise leave the courts stored in the records before it. Each record takes its own copy of
+  // the caller's courtIds, so linked records store the same ids and the caller's list is not consumed.
+  const commits: (() => ResultType & { courts?: Court[] })[] = [];
   for (const tournamentRecord of Object.values(tournamentRecords)) {
     const { venue } = findVenue({ tournamentRecord, venueId });
-    if (venue) {
-      const result = courtsAdd({ ...params, tournamentRecord });
-      for (const court of result?.courts ?? []) {
-        courtIds.push(court?.courtId);
-      }
-      if (result.error) return result;
-      success = true;
+    if (!venue) continue;
+    const plan = planCourts({ ...params, tournamentRecord, courtIds: params.courtIds && [...params.courtIds] });
+    if (!('commit' in plan)) return plan;
+    commits.push(plan.commit);
+  }
+
+  for (const commit of commits) {
+    for (const court of commit().courts ?? []) {
+      courtIds.push(court?.courtId);
     }
   }
+  const success = commits.length > 0;
 
   return success ? { ...SUCCESS, courtIds } : { error: VENUE_NOT_FOUND };
 }
@@ -169,7 +175,14 @@ export type AddCourtsArgs = {
   dates: string[];
 };
 
-export function courtsAdd({
+export function courtsAdd(params: AddCourtsArgs): ResultType & { courts?: Court[] } {
+  const plan = planCourts(params);
+  if (!('commit' in plan)) return plan;
+  return plan.commit();
+}
+
+// the courts a record would store, built and checked without storing them; the commit stores and announces them
+function planCourts({
   courtNameRoot = 'Court',
   dateAvailability = [],
   venueAbbreviationRoot,
@@ -183,7 +196,7 @@ export function courtsAdd({
   idPrefix,
   venueId,
   dates,
-}: AddCourtsArgs): ResultType & { courts?: Court[] } {
+}: AddCourtsArgs): ResultType | { commit: () => ResultType & { courts?: Court[] } } {
   if (!venueId) return { error: MISSING_VENUE_ID };
   const result = findVenue({ tournamentRecord, venueId });
   if (result.error) return result;
@@ -243,13 +256,15 @@ export function courtsAdd({
     });
   }
 
-  venue.courts ??= [];
-  venue.courts.push(...courtRecords);
-  addNotice({
-    payload: { venue, tournamentId: tournamentRecord.tournamentId },
-    topic: MODIFY_VENUE,
-    key: venue.venueId,
-  });
-
-  return { ...SUCCESS, courts: makeDeepCopy(courtRecords) };
+  const commit = () => {
+    venue.courts ??= [];
+    venue.courts.push(...courtRecords);
+    addNotice({
+      payload: { venue, tournamentId: tournamentRecord.tournamentId },
+      topic: MODIFY_VENUE,
+      key: venue.venueId,
+    });
+    return { ...SUCCESS, courts: makeDeepCopy(courtRecords) };
+  };
+  return { commit };
 }
