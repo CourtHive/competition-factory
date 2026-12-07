@@ -5,9 +5,10 @@ import { withEventChangeNotice } from '@Mutate/events/eventChangeNotice';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { collectionGroupUpdate } from './collectionGroupUpdate';
+import { isObject } from '@Tools/objects';
 
 // constants
-import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { INVALID_TIE_FORMAT, INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import type { CollectionGroup, DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 
 // A tieFormat written to the event, or to event.tieFormats (where a draw's, structure's or matchUp's
@@ -47,6 +48,17 @@ function addGroup({
 }: AddCollectionGroupArgs) {
   const stack = 'addCollectionGroup';
   if (!Array.isArray(collectionIds)) return decorateResult({ result: { error: MISSING_VALUE }, stack });
+  if (!isObject(groupDefinition)) return decorateResult({ result: { error: MISSING_VALUE }, stack });
+  // a saved tieFormat refuses negative values (validateTieFormat enforceValues); a group's value is held to the same,
+  // refused as an invalid tieFormat as a negative collection value is
+  const { groupValue } = groupDefinition;
+  if (groupValue != null && !(typeof groupValue === 'number' && Number.isFinite(groupValue) && groupValue >= 0))
+    return decorateResult({
+      info: 'groupValue must be a non-negative number',
+      result: { error: INVALID_TIE_FORMAT },
+      context: { groupValue },
+      stack,
+    });
 
   let result = !matchUp
     ? getTieFormat({
@@ -86,7 +98,6 @@ function addGroup({
     0,
   );
   const collectionGroupNumber = maxGroupNumber + 1;
-  groupDefinition.groupNumber = collectionGroupNumber;
 
   // add collectionGroupNumber to all targeted collectionDefinitions
   tieFormat.collectionDefinitions = tieFormat.collectionDefinitions.map((collectionDefinition) => {
@@ -97,7 +108,11 @@ function addGroup({
     }
   });
 
-  tieFormat.collectionGroups = [...(tieFormat.collectionGroups ?? []), groupDefinition];
+  // the group is stored as a new object carrying its groupNumber; the caller's groupDefinition is not changed
+  tieFormat.collectionGroups = [
+    ...(tieFormat.collectionGroups ?? []),
+    { ...groupDefinition, groupNumber: collectionGroupNumber },
+  ];
 
   return collectionGroupUpdate({
     originalTieFormat: existingTieFormat,

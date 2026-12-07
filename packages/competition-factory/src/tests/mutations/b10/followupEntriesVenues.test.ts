@@ -1,3 +1,4 @@
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -5,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
+import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
   COURT_NOT_FOUND,
   DRAW_DEFINITION_NOT_FOUND,
@@ -12,10 +14,13 @@ import {
   INVALID_DATE,
   INVALID_ENTRY_STATUS,
   INVALID_STAGE,
+  INVALID_TIE_FORMAT,
   PARTICIPANT_NOT_FOUND,
   STRUCTURE_NOT_FOUND,
   VENUE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+
+const { USTA_BREWER_CUP } = tieFormatConstants;
 
 // a copy that later in-place edits cannot reach
 const recordsState = () => structuredClone(getTournamentRecords());
@@ -277,5 +282,42 @@ describe('bulkRescheduleMatchUps', () => {
     expect(result.notRescheduled.map(({ matchUpId }) => matchUpId)).toEqual([matchUpId]);
     const stored = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpIds: [matchUpId] } }).matchUps[0];
     expect(stored.schedule.scheduledDate).toEqual(endDate);
+  });
+});
+
+describe('addCollectionGroup', () => {
+  const setup = () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat: resolveTieFormat(USTA_BREWER_CUP) }],
+      setState: true,
+    });
+    const { event } = tournamentEngine.getEvent({ drawId });
+    const collectionIds = event.tieFormat.collectionDefinitions
+      .filter(({ collectionGroupNumber }) => !collectionGroupNumber)
+      .map(({ collectionId }) => collectionId)
+      .slice(0, 2);
+    return { drawId, collectionIds };
+  };
+
+  it('refuses a negative groupValue', () => {
+    const { drawId, collectionIds } = setup();
+    const before = recordsState();
+    const result: any = tournamentEngine.addCollectionGroup({
+      groupDefinition: { groupName: 'G', groupValue: -1 },
+      collectionIds,
+      drawId,
+    });
+    expect(result.error).toEqual(INVALID_TIE_FORMAT);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('does not write groupNumber onto the caller groupDefinition', () => {
+    const { drawId, collectionIds } = setup();
+    const groupDefinition: any = { groupName: 'G', groupValue: 1 };
+    const result: any = tournamentEngine.addCollectionGroup({ groupDefinition, collectionIds, drawId });
+    expect(result.success).toEqual(true);
+    expect(groupDefinition.groupNumber).toBeUndefined();
   });
 });
