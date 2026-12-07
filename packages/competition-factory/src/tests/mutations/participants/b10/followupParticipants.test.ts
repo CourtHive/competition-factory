@@ -349,3 +349,24 @@ describe('addParticipant input', () => {
     expect(tournamentEngine.findParticipant({ participantId }).participant.participantName).toEqual('Given Family');
   });
 });
+
+describe('mergeParticipants input', () => {
+  it('stores copies, leaving the caller participants untouched', () => {
+    individualsTournament(0);
+    const participant: any = {
+      person: { standardGivenName: 'Given', standardFamilyName: 'Family', sex: 'M' },
+      participantName: 'Given Family',
+      participantType: INDIVIDUAL,
+      participantRole: COMPETITOR,
+      participantId: 'merged',
+    };
+    const snapshot = structuredClone(participant);
+    const result: any = tournamentEngine.mergeParticipants({ participants: [participant] });
+    expect(result.success).toEqual(true);
+    expect(participant).toEqual(snapshot);
+
+    participant.participantName = 'Changed Afterwards';
+    const stored = tournamentEngine.findParticipant({ participantId: 'merged' }).participant;
+    expect(stored.participantName).toEqual('Given Family');
+  });
+});

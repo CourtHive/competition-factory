@@ -3,6 +3,7 @@ import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotif
 import { retiredParticipantCheck } from '@Query/participants/individualMerge/aliases';
 import { addNotice } from '@Global/state/globalState';
 import { xa } from '@Tools/extractAttributes';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { deepMerge } from '@Tools/deepMerge';
 import { isObject } from '@Tools/objects';
 
@@ -38,7 +39,6 @@ export function mergeParticipants({
     incomingParticipants.map((p) => p.participantId).filter(Boolean),
   );
   if (retired) return retired;
-  tournamentRecord.participants ??= [];
 
   // Checked before anything is merged, so one bad person refuses the whole merge
   // rather than leaving the record half-written.
@@ -50,11 +50,13 @@ export function mergeParticipants({
       context: { participantId: unrecognizedSex.participantId, sex: unrecognizedSex.person?.sex },
     };
   }
-  incomingParticipants.forEach((p) => coercePersonSex(p?.person));
+  tournamentRecord.participants ??= [];
 
-  const mappedParticipants = incomingParticipants
-    .filter(xa(PARTICIPANT_ID))
-    .map((p: any) => ({ [p.participantId]: p }));
+  // the caller's participants are never written to or stored: copies are coerced, merged and stored
+  const participantCopies: Participant[] = incomingParticipants.map((p) => makeDeepCopy(p, false, true));
+  participantCopies.forEach((p) => coercePersonSex(p?.person));
+
+  const mappedParticipants = participantCopies.filter(xa(PARTICIPANT_ID)).map((p: any) => ({ [p.participantId]: p }));
   const incomingIdMap = Object.assign({}, ...mappedParticipants);
 
   // check for overlap with existing players, add any newly retrieved attributes to existing
@@ -69,7 +71,7 @@ export function mergeParticipants({
   });
 
   const existingParticipantIds = tournamentRecord.participants.map(xa(PARTICIPANT_ID)) ?? [];
-  const newParticipants = incomingParticipants.filter(
+  const newParticipants = participantCopies.filter(
     ({ participantId }) => !existingParticipantIds.includes(participantId),
   );
 
