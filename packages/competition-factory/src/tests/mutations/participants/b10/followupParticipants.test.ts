@@ -183,3 +183,22 @@ describe('addPersons', () => {
     }
   });
 });
+
+describe('addParticipants', () => {
+  it('never writes onto the caller participant objects, and still reports the minted ids', () => {
+    individualsTournament(0);
+    const participant: any = {
+      person: { standardGivenName: '  Given ', standardFamilyName: 'Family', sex: 'M' },
+      participantName: 'Given  Family',
+      participantType: INDIVIDUAL,
+      participantRole: COMPETITOR,
+    };
+    const snapshot = structuredClone(participant);
+    const result: any = tournamentEngine.addParticipants({ participants: [participant], returnParticipants: true });
+    expect(result.success).toEqual(true);
+    expect(participant).toEqual(snapshot);
+    const mintedId = result.participants[0].participantId;
+    expect(typeof mintedId).toEqual('string');
+    expect(allParticipants().map((p: any) => p.participantId)).toEqual([mintedId]);
+  });
+});
