@@ -31,7 +31,7 @@
   "src/mutate/matchUps/schedule/scheduleMatchUps": 7,
   "src/mutate/matchUps/schedule/scheduleMatchUps/personRequests": 3,
   "src/mutate/matchUps/schedule/schedulers": 4,
-  "src/mutate/participants": 7,
+  "src/mutate/participants": 6,
   "src/mutate/participants/scaleItems": 1,
   "src/mutate/publishing": 1,
   "src/mutate/score/staticScoreChange": 1,
