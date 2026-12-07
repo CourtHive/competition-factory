@@ -76,11 +76,13 @@ export function getScaleValues(params: { participant: Partial<Participant> }): R
   const scales: ScaleTypes = { ratings: {}, rankings: {}, seedings: {} };
 
   if (scaleItems?.length) {
-    // TODO(B10): An undated legacy item after a dated item wins here but loses in participantScaleItem.
+    // An item without createdAt ranks as the oldest, as in participantScaleItem: any dated item wins,
+    // and an undated item is current only when no dated one exists.
+    const createdTime = (createdAt?: string | Date) => (createdAt ? new Date(createdAt).getTime() : 0);
     const latestScaleItem = (scaleType: string | undefined) =>
       scaleItems
         .filter((timeItem) => timeItem?.itemType === scaleType)
-        .sort((a, b) => new Date(a.createdAt || undefined!).getTime() - new Date(b.createdAt || undefined!).getTime())
+        .sort((a, b) => createdTime(a.createdAt) - createdTime(b.createdAt))
         .pop();
 
     const itemTypes = unique(scaleItems.map(({ itemType }) => itemType));
@@ -88,10 +90,10 @@ export function getScaleValues(params: { participant: Partial<Participant> }): R
     for (const itemType of itemTypes) {
       const scaleItem = latestScaleItem(itemType);
       if (scaleItem) {
-        const [, type, format, scaleName, modifier] = scaleItem.itemType!.split('.'); // filtered by its SCALE prefix
+        const [, type, format, ...nameSegments] = scaleItem.itemType!.split('.'); // filtered by its SCALE prefix
 
-        // TODO(B10): club.east.A and club.east.B both come back as club.east.
-        const namedScale = modifier ? `${scaleName}.${modifier}` : scaleName;
+        // every segment after the format is part of the name: scales differing in a later segment stay distinct
+        const namedScale = nameSegments.join('.');
 
         const scaleType = (type === SEEDING && 'seedings') || (type === RANKING && 'rankings') || 'ratings';
 
