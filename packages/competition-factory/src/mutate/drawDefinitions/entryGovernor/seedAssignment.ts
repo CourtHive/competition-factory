@@ -50,11 +50,12 @@ export function assignSeed({
   event,
 }: AssignSeedArgs) {
   const stack = 'assignSeed';
+  const refusal = assignSeedRefusal({ drawDefinition, participantId, seedBlockInfo, structureId, seedNumber });
+  if (refusal) return refusal;
   const { structure } = findStructure({ drawDefinition, structureId });
   // without a structure the seed list below would be a detached empty list, and an assignment would report success
   // without writing anything
   if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, context: { structureId }, stack });
-  const { positionAssignments } = structureAssignedDrawPositions({ structure });
   const seedAssignments = getStructureSeedAssignments({
     provisionalPositioning,
     drawDefinition,
@@ -62,40 +63,8 @@ export function assignSeed({
   }).seedAssignments as PendingSeedAssignment[];
   const seedNumbers = seedAssignments.map((assignment) => assignment.seedNumber);
 
-  const validParticipantId = participantInEntries({
-    drawDefinition,
-    participantId,
-  });
-
-  if (participantId && !validParticipantId)
-    return decorateResult({
-      result: { error: INVALID_PARTICIPANT_ID },
-      context: { participantId },
-      stack,
-    });
-
   const flightsCount = event ? getFlightProfile({ event }).flightProfile?.flights?.length : 0;
   const flighted = flightsCount && flightsCount > 1;
-
-  const relevantAssignment = positionAssignments?.find((assignment) => assignment.participantId === participantId);
-  const assignedDrawPosition = relevantAssignment?.drawPosition;
-
-  if (assignedDrawPosition) {
-    const positionIsValid = isValidSeedPosition({
-      drawPosition: assignedDrawPosition,
-      drawDefinition,
-      seedBlockInfo,
-      structureId,
-      seedNumber,
-    });
-    if (!positionIsValid)
-      return decorateResult({
-        result: { error: INVALID_DRAW_POSITION_FOR_SEEDING },
-        context: { assignedDrawPosition },
-        info: 'invalid seed position',
-        stack,
-      });
-  }
 
   if (!seedNumbers.includes(seedNumber)) {
     seedAssignments.push({ seedNumber, seedValue, seedingBasis });
@@ -129,4 +98,51 @@ export function assignSeed({
   }
 
   return decorateResult({ result: { error: INVALID_SEED_NUMBER }, stack });
+}
+
+type AssignSeedRefusalArgs = Pick<
+  AssignSeedArgs,
+  'drawDefinition' | 'participantId' | 'seedBlockInfo' | 'structureId' | 'seedNumber'
+>;
+
+/**
+ * The refusal `assignSeed` would return for this assignment, decided without writing; undefined when it would
+ * proceed. What it checks depends only on the record and the one assignment, never on other assignments, so a
+ * batch can check every assignment before writing any.
+ */
+export function assignSeedRefusal({
+  drawDefinition,
+  participantId,
+  seedBlockInfo,
+  structureId,
+  seedNumber,
+}: AssignSeedRefusalArgs) {
+  const stack = 'assignSeed';
+  const { structure } = findStructure({ drawDefinition, structureId });
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, context: { structureId }, stack });
+
+  if (participantId && !participantInEntries({ drawDefinition, participantId }))
+    return decorateResult({
+      result: { error: INVALID_PARTICIPANT_ID },
+      context: { participantId },
+      stack,
+    });
+
+  const { positionAssignments } = structureAssignedDrawPositions({ structure });
+  const assignedDrawPosition = positionAssignments?.find(
+    (assignment) => assignment.participantId === participantId,
+  )?.drawPosition;
+
+  if (
+    assignedDrawPosition &&
+    !isValidSeedPosition({ drawPosition: assignedDrawPosition, drawDefinition, seedBlockInfo, structureId, seedNumber })
+  )
+    return decorateResult({
+      result: { error: INVALID_DRAW_POSITION_FOR_SEEDING },
+      context: { assignedDrawPosition },
+      info: 'invalid seed position',
+      stack,
+    });
+
+  return undefined;
 }

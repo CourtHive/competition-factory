@@ -1,10 +1,14 @@
-import { modifyCollectionDefinition, type TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
+import {
+  modifyCollectionDefinition,
+  modifyCollectionDefinitionRefusal,
+  type TieFormatModification,
+} from '@Mutate/tieFormat/modifyCollectionDefinition';
 import {
   removeCollectionDefinition,
   removeCollectionDefinitionRefusal,
 } from '@Mutate/tieFormat/removeCollectionDefinition';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
-import { addCollectionDefinition } from '@Mutate/tieFormat/addCollectionDefinition';
+import { addCollectionDefinition, addCollectionDefinitionRefusal } from '@Mutate/tieFormat/addCollectionDefinition';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
@@ -112,29 +116,26 @@ export function modifyTieFormat({
 
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
 
-  // Every removal is checked before any collection is changed or added: a removal refused (when no matchUp in scope
-  // may still change, for instance) would otherwise follow the collections already changed or added.
-  const removalRefusal = removalsRefusal({
-    removedCollectionIds,
+  // Every removal, change and addition is checked before the first of them is written: one refused (a removal when no
+  // matchUp in scope may still change, a gender the event does not admit) would otherwise follow the collections
+  // already changed or added.
+  const tieFormatName = modifiedTieFormat.tieFormatName;
+  const batchRefusal = batchEditRefusal({
+    scope: { tournamentRecord, drawDefinition, structureId, matchUpId, eventId, event },
     updateInProgressMatchUps,
+    removedCollectionIds,
     tieFormatComparison,
+    addedCollectionIds,
     modifiedTieFormat,
-    tournamentRecord,
-    drawDefinition,
-    structureId,
-    matchUpId,
-    eventId,
     matchUp,
-    event,
   });
-  if (removalRefusal) return decorateResult({ result: removalRefusal, stack });
+  if (batchRefusal) return decorateResult({ result: batchRefusal, stack });
 
   const modifications: TieFormatModification[] = [];
   // starts as the existing tieFormat: when no collection call changes anything (an equal copy of a collection's
   // values is not a change), there is no later tieFormat to take from a result
   let processedTieFormat: TieFormat = tieFormat;
 
-  const tieFormatName = modifiedTieFormat.tieFormatName;
   for (const collectionDefinition of modifiedTieFormat.collectionDefinitions) {
     if (addedCollectionIds.includes(collectionDefinition.collectionId)) continue;
 
@@ -245,6 +246,53 @@ function removalsRefusal({ removedCollectionIds, modifiedTieFormat, ...params }:
       tieFormatName: modifiedTieFormat.tieFormatName,
       collectionId,
     });
+    if (refusal) return refusal;
+  }
+  return undefined;
+}
+
+type BatchEditRefusalArgs = {
+  scope: Pick<
+    ModifyTieFormatArgs,
+    'tournamentRecord' | 'drawDefinition' | 'structureId' | 'matchUpId' | 'eventId' | 'event'
+  >;
+  updateInProgressMatchUps: boolean;
+  removedCollectionIds: string[];
+  tieFormatComparison?: boolean;
+  modifiedTieFormat: TieFormat;
+  addedCollectionIds: string[];
+  matchUp?: MatchUp;
+};
+
+/** The first refusal any removal, collection change or addition would make, asked before anything is written. */
+function batchEditRefusal({
+  updateInProgressMatchUps,
+  removedCollectionIds,
+  tieFormatComparison,
+  addedCollectionIds,
+  modifiedTieFormat,
+  matchUp,
+  scope,
+}: BatchEditRefusalArgs) {
+  const removal = removalsRefusal({
+    ...scope,
+    updateInProgressMatchUps,
+    removedCollectionIds,
+    tieFormatComparison,
+    modifiedTieFormat,
+    matchUp,
+  });
+  if (removal) return removal;
+  const tieFormatName = modifiedTieFormat.tieFormatName;
+  for (const collectionDefinition of modifiedTieFormat.collectionDefinitions) {
+    const refusal = addedCollectionIds.includes(collectionDefinition.collectionId)
+      ? addCollectionDefinitionRefusal({ ...scope, collectionDefinition, matchUp, tieFormatName })
+      : modifyCollectionDefinitionRefusal({
+          updateInProgressMatchUps,
+          ...collectionDefinition,
+          ...scope,
+          tieFormatName,
+        });
     if (refusal) return refusal;
   }
   return undefined;

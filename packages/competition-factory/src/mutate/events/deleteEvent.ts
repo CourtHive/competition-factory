@@ -5,11 +5,13 @@ import { isTournamentPublished } from '@Query/publishing/isTournamentPublished';
 import { deleteEventsNotice } from '@Mutate/notifications/eventNotifications';
 import { deleteDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { addTournamentTimeItem } from '@Mutate/timeItems/addTimeItem';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice, hasTopic } from '@Global/state/globalState';
 
 // constants and types
 import { AUDIT, DELETE_PARTICIPANTS, UNPUBLISH_TOURNAMENT } from '@Constants/topicConstants';
 import { ARRAY, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
+import { EVENT_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { UNGROUPED } from '@Constants/entryStatusConstants';
 import { Event, Tournament } from '@Types/tournamentTypes';
 import { DELETE_EVENTS } from '@Constants/auditConstants';
@@ -35,6 +37,12 @@ export function deleteEvents(params: DeleteEventsArgs) {
   if (paramCheck.error) return paramCheck;
 
   const { removePairParticipants, tournamentRecord, eventIds } = params;
+
+  // every eventId must name an event of the record before any event is deleted; an unknown id is refused, not skipped
+  const recordEventIds = new Set((tournamentRecord.events ?? []).map((event) => event?.eventId));
+  const unknownEventIds = eventIds.filter((eventId) => !recordEventIds.has(eventId));
+  if (unknownEventIds.length)
+    return decorateResult({ result: { error: EVENT_NOT_FOUND }, context: { eventIds: unknownEventIds } });
 
   // Deleting the last event with a published draw unpublishes the tournament without any unpublish
   // call, so capture the roll-up now and announce the transition below.

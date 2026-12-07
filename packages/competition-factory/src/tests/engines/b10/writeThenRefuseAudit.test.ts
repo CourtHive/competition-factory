@@ -801,6 +801,129 @@ const courtCases: AuditCase[] = [
   },
 ];
 
+// late refusals of a seeding batch, a tieFormat batch, a dual's tally and an outcome's cascade
+const followUpCases: AuditCase[] = [
+  {
+    method: 'assignSeedPositions',
+    late: 'a valid seed, then a seed for a participant the tournament does not hold',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 8, seedsCount: 2, automated: false }],
+        setState: true,
+      });
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      const structureId = drawDefinition.structures[0].structureId;
+      return { drawId, structureId, participantId: drawDefinition.entries[0].participantId };
+    },
+    call: ({ drawId, structureId, participantId }) =>
+      tournamentEngine.assignSeedPositions({
+        assignments: [
+          { seedNumber: 1, participantId },
+          { seedNumber: 2, participantId: 'unknown' },
+        ],
+        structureId,
+        drawId,
+      }),
+  },
+  {
+    method: 'modifyTieFormat',
+    late: "a collection renamed, then one given a gender the event's gender does not admit",
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat, gender: 'MALE' }],
+        setState: true,
+      });
+      return { drawId };
+    },
+    call: ({ drawId }) =>
+      tournamentEngine.modifyTieFormat({
+        modifiedTieFormat: {
+          ...tieFormat,
+          collectionDefinitions: [
+            { ...tieFormat.collectionDefinitions[0], collectionName: 'Renamed' },
+            { ...tieFormat.collectionDefinitions[1], gender: 'FEMALE' },
+          ],
+        } as any,
+        drawId,
+      }),
+  },
+  {
+    method: 'modifyTieFormat',
+    late: "a collection renamed, then a collection added with a gender the event's gender does not admit",
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat, gender: 'MALE' }],
+        setState: true,
+      });
+      return { drawId };
+    },
+    call: ({ drawId }) =>
+      tournamentEngine.modifyTieFormat({
+        modifiedTieFormat: {
+          winCriteria: { valueGoal: 3 },
+          collectionDefinitions: [
+            { ...tieFormat.collectionDefinitions[0], collectionName: 'Renamed' },
+            tieFormat.collectionDefinitions[1],
+            {
+              collectionId: 'c3',
+              collectionName: 'X',
+              matchUpType: 'SINGLES',
+              matchUpCount: 1,
+              matchUpValue: 1,
+              gender: 'FEMALE',
+            },
+          ],
+        } as any,
+        drawId,
+      }),
+  },
+  {
+    method: 'updateTieMatchUpScore',
+    late: 'a round robin dual whose stored group holds no positionAssignments, so its tally refuses',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, drawType: 'ROUND_ROBIN', tieFormat }],
+        setState: true,
+      });
+      editRecord((tournamentRecord) => {
+        for (const group of firstDraw(tournamentRecord).structures[0].structures) delete group.positionAssignments;
+      });
+      const dual = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: [TEAM] } }).matchUps[0];
+      return { drawId, matchUpId: dual.matchUpId };
+    },
+    call: ({ drawId, matchUpId }) => tournamentEngine.updateTieMatchUpScore({ drawId, matchUpId }),
+  },
+  {
+    method: 'setMatchUpStatus',
+    late: 'a first-round result whose winner goes on to a stored second round holding no roundNumber',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+      editRecord((tournamentRecord) => {
+        for (const matchUp of firstDraw(tournamentRecord).structures[0].matchUps)
+          if (matchUp.roundNumber === 2) delete matchUp.roundNumber;
+      });
+      const first = tournamentEngine.allTournamentMatchUps().matchUps.find(({ roundNumber }) => roundNumber === 1);
+      return { drawId, matchUpId: first.matchUpId };
+    },
+    call: ({ drawId, matchUpId }) =>
+      tournamentEngine.setMatchUpStatus({
+        outcome: mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome,
+        matchUpId,
+        drawId,
+      }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
   const cases = [
     ...knownCases,
@@ -811,6 +934,7 @@ describe('a public mutation that refuses leaves the stored state as it was', () 
     ...venueCases,
     ...entryPairCases,
     ...courtCases,
+    ...followUpCases,
   ];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {

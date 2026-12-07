@@ -13,7 +13,9 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { writeTieFormat } from '@Mutate/tieFormat/writeTieFormat';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { validUpdate } from '@Validators/validUpdate';
+import { isObject } from '@Tools/objects';
 import { takeUUID } from '@Tools/UUID';
 
 // constants and types
@@ -84,7 +86,12 @@ export function addCollectionDefinition(params: AddCollectionDefinitionArgs) {
   const targetRefusal = nonTeamTieFormatTargetRefusal(params);
   if (targetRefusal)
     return { ...targetRefusal, stack: ['addCollectionDefinition'] } as ReturnType<typeof addDefinition>;
-  return withEventChangeNotice(params, () => addDefinition(params));
+  // the definition is worked on as a copy: its minted collectionId and its collectionOrder are written to the copy
+  // that is stored, never to the caller's object (or, through modifyTieFormat, the caller's modifiedTieFormat)
+  const collectionDefinition = isObject(params.collectionDefinition)
+    ? makeDeepCopy(params.collectionDefinition, false, true)
+    : params.collectionDefinition;
+  return withEventChangeNotice(params, () => addDefinition({ ...params, collectionDefinition }));
 }
 
 function addDefinition({
@@ -113,36 +120,20 @@ function addDefinition({
   addedMatchUps?: MatchUp[];
 } {
   const stack = 'addCollectionDefinition';
-  const appliedPolicies =
-    getAppliedPolicies({
-      tournamentRecord,
-      drawDefinition,
-      event,
-    }).appliedPolicies ?? {};
-
-  const { checkCategory, checkGender } = resolveEnforcementFlags({
-    policyDefinitions,
-    appliedPolicies,
-    enforceCategory,
-    enforceGender,
-    referenceCategory,
-    referenceGender,
-    event,
-  });
-
-  const validationResult = validateCollectionDefinition({
-    referenceCategory: referenceCategory ?? event?.category,
+  const { appliedPolicies, refusal } = checkDefinition({
     collectionDefinition,
+    referenceCategory,
+    tournamentRecord,
+    policyDefinitions,
+    enforceCategory,
     referenceGender,
-    checkCategory,
-    checkGender,
-    newUse: true,
-    allowResolvedMatchUpTypeOptions: !!matchUpId && !eventId,
+    drawDefinition,
+    enforceGender,
+    matchUpId,
+    eventId,
     event,
   });
-  if (validationResult.error) {
-    return decorateResult({ result: validationResult, stack });
-  }
+  if (refusal) return refusal;
 
   let result = matchUp?.tieFormat
     ? undefined
@@ -546,4 +537,58 @@ function queueNoficiations({
     drawDefinition,
     eventId,
   });
+}
+
+/**
+ * The refusal `addCollectionDefinition` makes of the definition itself (its shape, gender and category against the
+ * event), made without writing. A batch of collection edits (`modifyTieFormat`) asks it before changing any.
+ */
+export function addCollectionDefinitionRefusal(params: AddCollectionDefinitionArgs): ResultType | undefined {
+  return checkDefinition(params).refusal;
+}
+
+function checkDefinition({
+  collectionDefinition,
+  referenceCategory,
+  tournamentRecord,
+  policyDefinitions,
+  enforceCategory,
+  referenceGender,
+  drawDefinition,
+  enforceGender,
+  matchUpId,
+  eventId,
+  event,
+}: AddCollectionDefinitionArgs) {
+  const appliedPolicies =
+    getAppliedPolicies({
+      tournamentRecord,
+      drawDefinition,
+      event,
+    }).appliedPolicies ?? {};
+
+  const { checkCategory, checkGender } = resolveEnforcementFlags({
+    policyDefinitions,
+    appliedPolicies,
+    enforceCategory,
+    enforceGender,
+    referenceCategory,
+    referenceGender,
+    event,
+  });
+
+  const validationResult = validateCollectionDefinition({
+    referenceCategory: referenceCategory ?? event?.category,
+    collectionDefinition,
+    referenceGender,
+    checkCategory,
+    checkGender,
+    newUse: true,
+    allowResolvedMatchUpTypeOptions: !!matchUpId && !eventId,
+    event,
+  });
+  const refusal: ResultType | undefined = validationResult.error
+    ? decorateResult({ result: validationResult, stack: 'addCollectionDefinition' })
+    : undefined;
+  return { appliedPolicies, refusal };
 }
