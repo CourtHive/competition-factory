@@ -8,6 +8,8 @@ import {
   extractMatchUps,
   extractParticipants,
 } from '@Generators/ingestion/buildFromSources/buildFromSources';
+import tournamentEngine from '@Engines/syncEngine';
+import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -74,5 +76,24 @@ describe('ingestion extractors', () => {
     const refused: any = buildFromSources([single]);
     expect(refused.error).toBeDefined();
     expect(refused.info).toContain('matchUps');
+  });
+});
+
+describe('entryStatusReport', () => {
+  it('counts an entry without a status apart, so the counts reconcile with the entries', () => {
+    mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8 }], setState: true });
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    const event = tournamentRecord.events[0];
+    delete event.drawDefinitions[0].entries[0].entryStatus;
+    tournamentEngine.setState(tournamentRecord);
+
+    const result: any = tournamentEngine.getEntryStatusReports();
+    const report = result.eventReports.find(({ eventId }) => eventId === event.eventId);
+    const statusReport = result.entryStatusReports.find(({ eventId }) => eventId === event.eventId);
+    expect(statusReport.withoutStatus_count).toEqual(1);
+    const counted = Object.values(report.entryStatuses).reduce((sum: number, { count }: any) => sum + count, 0);
+    expect(report.withoutStatusCount).toEqual(1);
+    expect(counted + report.withoutStatusCount).toEqual(report.entries.length);
+    expect(Object.keys(report.entryStatuses)).not.toContain('undefined');
   });
 });

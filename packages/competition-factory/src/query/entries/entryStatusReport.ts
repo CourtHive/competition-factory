@@ -87,7 +87,13 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
   const entryStatusReports: Record<string, EventStatusReport> = {};
   const eventReports: Record<
     string,
-    { tournamentId: string; eventId: string; entries: (ReportEntry | undefined)[]; entryStatuses: EntryCounts }
+    {
+      tournamentId: string;
+      eventId: string;
+      entries: (ReportEntry | undefined)[];
+      entryStatuses: EntryCounts;
+      withoutStatusCount: number;
+    }
   > = {};
 
   let drawDefinitionsCount = 0;
@@ -133,9 +139,14 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
   // Who was in a draw and how they got there...
   for (const event of tournamentRecord.events ?? []) {
     const entryStatuses: EntryCounts = {};
-    // an entry without a status has no status to count: it is listed with the entries but adds no status column
+    // an entry without a status (an imported record) adds no status column: it is counted apart, so the counts
+    // reconcile with the entries listed, and no status is invented for it
+    let withoutStatusCount = 0;
     const countEntryStatus = (entryStatus: Entry['entryStatus']) => {
-      if (entryStatus == null) return;
+      if (entryStatus == null) {
+        withoutStatusCount += 1;
+        return;
+      }
       entryStatuses[entryStatus] ??= { count: 0 };
       entryStatuses[entryStatus].count += 1;
     };
@@ -225,13 +236,14 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
       });
     }
 
+    // percentages are of the entries that carry a status; withoutStatusCount reconciles the counts with the entries
     const totalEntries: number = Object.values(entryStatuses).reduce((p, c) => p + c.count, 0);
     Object.keys(entryStatuses).forEach((key) => {
       entryStatuses[key].pct = (entryStatuses[key].count / totalEntries) * 100;
     });
 
     // for each entry of each event get their WTN and eventRanking
-    eventReports[eventId] = { tournamentId, eventId, entries, entryStatuses };
+    eventReports[eventId] = { tournamentId, eventId, entries, entryStatuses, withoutStatusCount };
 
     const selectedStatuses = Object.assign(
       {},
@@ -250,6 +262,8 @@ export function buildEntryStatusReports({ tournamentRecord, participantMap, matc
       tournamentId,
       eventId,
       ...selectedStatuses,
+      // only an event with status-less entries carries the column
+      ...(withoutStatusCount ? { withoutStatus_count: withoutStatusCount } : {}),
     };
   }
 
