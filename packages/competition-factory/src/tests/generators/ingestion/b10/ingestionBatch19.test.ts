@@ -228,3 +228,30 @@ describe('buildFromSources: every stored schedule attribute', () => {
     expect(schedule.allocatedCourts[0].courtName).toBe('Court 1');
   });
 });
+
+describe('buildFromSources: no draw is invented for a matchUp that names none', () => {
+  it('reports a schedule matchUp with an eventId and no drawId instead of building a draw for it', () => {
+    const orphan = scheduleMatchUp({ matchUpId: 'm2', drawId: undefined, roundPosition: 2 });
+    let result: any = buildFromSources([{ tournamentMatchUps: { dateMatchUps: [scheduleMatchUp(), orphan] } }]);
+    const drawIds = result.record.events.flatMap((e: any) => e.drawDefinitions.map((d: any) => d.drawId));
+    expect(drawIds).toEqual(['d1']);
+    expect(rebuiltMatchUps(result.record).map((m) => m.matchUpId)).toEqual(['m1']);
+    expect(result.unplacedMatchUps).toEqual([
+      { matchUpId: 'm2', eventId: 'e1', structureId: 's1', reason: 'no drawId' },
+    ]);
+  });
+});
+
+describe('buildFromSources: a single event object in tournamentInfo is refused', () => {
+  it('refuses a single object in place of tournamentInfo.eventInfo', () => {
+    const source = {
+      tournamentPublicEventData: {
+        eventData: { tournamentInfo: { tournamentId: 't1', eventInfo: { eventId: 'e1', eventName: 'Singles' } } },
+      },
+    };
+    let result: any = buildFromSources([source]);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.info).toContain('tournamentInfo.eventInfo');
+    expect(result.record).toEqual({});
+  });
+});

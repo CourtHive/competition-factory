@@ -112,12 +112,14 @@ export interface UnplacedMatchUp {
   drawId?: string;
   /** the structureId it named — which no structure in that draw carries */
   structureId?: string;
+  /** why it could not be placed, when its identity alone does not say (a matchUp that names no draw) */
+  reason?: string;
 }
 
 export interface BuildFromSourcesResult {
   /**
    * INVALID_VALUES when a source holds a single object where a collection is expected (`drawsData`, `participants`,
-   * `dateMatchUps`, `matchUps`). Nothing is assembled from a refused call: `record` is empty and `info` names the field
+   * `dateMatchUps`, `matchUps`, `tournamentInfo.eventInfo`). Nothing is assembled from a refused call: `record` is empty and `info` names the field
    * and the source's index.
    */
   error?: ErrorType;
@@ -1051,6 +1053,7 @@ function buildEvents({
 
 function seedEventsFromTournamentInfo(events: EventsById, eventDataDocs: ImportedEventData[]) {
   for (const ed of eventDataDocs) {
+    // buildFromSources refuses a single object here; the guard keeps a hand-assembled call from iterating one
     const eiArr = Array.isArray(ed.tournamentInfo?.eventInfo) ? ed.tournamentInfo.eventInfo : [];
     for (const info of eiArr) {
       if (info?.eventId && !events.has(info.eventId)) {
@@ -1076,12 +1079,15 @@ function ingestDrawsDataIntoEvents(events: EventsById, eventDataDocs: ImportedEv
 }
 
 function ingestMatchUpsIntoEvents(events: EventsById, matchUps: ImportedMatchUp[]): UnplacedMatchUp[] {
-  const { byEvent, eventless } = groupMatchUpsByEventAndDraw(matchUps);
+  const { byEvent, eventless, drawless } = groupMatchUpsByEventAndDraw(matchUps);
   const unplaced: UnplacedMatchUp[] = eventless.map((m) => ({
     matchUpId: m?.matchUpId,
     drawId: m?.drawId,
     structureId: m?.structureId,
   }));
+  for (const m of drawless) {
+    unplaced.push({ matchUpId: m?.matchUpId, eventId: m?.eventId, structureId: m?.structureId, reason: 'no drawId' });
+  }
   for (const [eventId, drawMap] of byEvent) {
     const event = ensureEvent(events, eventId, drawMap);
     for (const [drawId, mList] of drawMap) {
@@ -1100,22 +1106,27 @@ function ingestMatchUpsIntoEvents(events: EventsById, matchUps: ImportedMatchUp[
   return unplaced;
 }
 
-// A matchUp that names no event has no event to go in; it is returned in `eventless` to be reported as unplaced.
+// A matchUp that names no event, or no draw, has nowhere to go; it is returned in `eventless` or `drawless` to be
+// reported as unplaced. No draw id is invented for it: a draw built under a made-up id would be a fabrication.
 function groupMatchUpsByEventAndDraw(matchUps: ImportedMatchUp[]) {
   const byEvent = new Map<string, Map<string, ImportedMatchUp[]>>();
   const eventless: ImportedMatchUp[] = [];
+  const drawless: ImportedMatchUp[] = [];
   for (const m of matchUps) {
     if (!m.eventId) {
       eventless.push(m);
       continue;
     }
+    if (!m.drawId) {
+      drawless.push(m);
+      continue;
+    }
     if (!byEvent.has(m.eventId)) byEvent.set(m.eventId, new Map());
     const drawMap = byEvent.get(m.eventId)!;
-    const drawId = m.drawId ?? '__unknown__';
-    if (!drawMap.has(drawId)) drawMap.set(drawId, []);
-    drawMap.get(drawId)!.push(m);
+    if (!drawMap.has(m.drawId)) drawMap.set(m.drawId, []);
+    drawMap.get(m.drawId)!.push(m);
   }
-  return { byEvent, eventless };
+  return { byEvent, eventless, drawless };
 }
 
 function ensureEvent(events: EventsById, eventId: string, drawMap: Map<string, ImportedMatchUp[]>) {
@@ -1404,6 +1415,8 @@ function collectSource(kind: SourceKind, value: unknown, collected: CollectedSou
     const doc = extractEventData(value);
     if (!Array.isArray(doc.drawsData)) return 'drawsData';
     if (!Array.isArray(doc.participants)) return 'participants';
+    const tournamentEvents = (doc.tournamentInfo as { eventInfo?: unknown } | undefined)?.eventInfo;
+    if (tournamentEvents != null && !Array.isArray(tournamentEvents)) return 'tournamentInfo.eventInfo';
     collected.eventDataDocs.push(doc);
   } else if (kind === MATCHUPS) {
     const { values, field } = readMatchUps(value);
