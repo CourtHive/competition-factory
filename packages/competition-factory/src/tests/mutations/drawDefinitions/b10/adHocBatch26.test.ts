@@ -9,7 +9,7 @@ import { createSeededRandom } from '@Tools/prng';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { DUPLICATE_VALUE, INVALID_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import { DUPLICATE_VALUE, INVALID_DRAW_DEFINITION, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { AD_HOC, QUALIFYING, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { REMOVE_PARTICIPANT } from '@Constants/matchUpActionConstants';
 import { ELO } from '@Constants/ratingConstants';
@@ -277,5 +277,18 @@ describe('class B guards', () => {
     ).not.toThrow();
     expect(result.error).toBeUndefined();
     expect(result.validActions.map((action: any) => action.type)).toContain(REMOVE_PARTICIPANT);
+  });
+});
+
+describe('drawMatic roundsCount', () => {
+  it('refuses a negative, fractional or non-numeric roundsCount and generates zero rounds for 0', () => {
+    adHocDraw({ count: 4 });
+    for (const roundsCount of [-1, 1.5, '']) {
+      const result: any = tournamentEngine.drawMatic({ drawId: DRAW_ID, roundsCount });
+      expect(result.error).toEqual(INVALID_VALUES);
+    }
+    const result: any = tournamentEngine.drawMatic({ drawId: DRAW_ID, roundsCount: 0 });
+    expect(result.error).toBeUndefined();
+    expect(result.matchUps).toEqual([]);
   });
 });

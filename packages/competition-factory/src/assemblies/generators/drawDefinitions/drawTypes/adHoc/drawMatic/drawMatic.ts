@@ -100,8 +100,10 @@ function getAdHocStructure(params: DrawMaticArgs): ResultType & { structure?: St
 }
 
 function checkParams(params: DrawMaticArgs) {
-  if (params.roundsCount && typeof params.roundsCount !== 'number') {
-    return { error: INVALID_VALUES, info: 'roundsCount must be a number' };
+  // a count of rounds is a whole number; 0 asks for no rounds, and anything else malformed is refused
+  const { roundsCount } = params;
+  if (roundsCount != null && (!Number.isInteger(roundsCount) || roundsCount < 0)) {
+    return { error: INVALID_VALUES, info: 'roundsCount must be a whole number' };
   }
 
   // null is an object to typeof, and is no draw
