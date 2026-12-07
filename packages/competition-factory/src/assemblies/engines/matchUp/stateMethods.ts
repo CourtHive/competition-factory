@@ -21,8 +21,11 @@ export function setState(value: MatchUpArg, deepCopyOption = true) {
     matchUpId = value.matchUpId;
     keyedMatchUps[matchUpId] = deepCopyOption ? makeDeepCopy(value) : value;
   } else {
-    // TODO(B10): On a fresh engine an array selects its last match, while the same matches in an ID map select the first.
-    const items: MatchUpArg[] = Array.isArray(value) ? [...value].reverse() : (Object.values(value) as MatchUpArg[]);
+    // a collection, as a list or an ID map: every entry is checked before any is stored, a new collection replaces the
+    // stored one, and its first match (list order, or the map's insertion order) is selected. An entry without a
+    // matchUpId is skipped, as before; one that is not an object is refused
+    const items: MatchUpArg[] = Array.isArray(value) ? [...value] : (Object.values(value) as MatchUpArg[]);
+    if (items.some((item) => !item || typeof item !== 'object')) return { error: INVALID_OBJECT };
     storeMatchUpItems(items, deepCopyOption);
   }
 
@@ -30,13 +33,10 @@ export function setState(value: MatchUpArg, deepCopyOption = true) {
 }
 
 function storeMatchUpItems(items: MatchUpArg[], deepCopyOption: boolean) {
-  for (const m of items) {
-    // TODO(B10): A null match in a list throws after an earlier iteration has already stored another match.
-    if (m.matchUpId) {
-      keyedMatchUps[m.matchUpId] = deepCopyOption ? makeDeepCopy(m) : m;
-      if (!matchUpId) matchUpId = m.matchUpId;
-    }
-  }
+  const keyed = items.filter((m) => m.matchUpId);
+  keyedMatchUps = {};
+  matchUpId = keyed[0]?.matchUpId;
+  for (const m of keyed) keyedMatchUps[m.matchUpId] = deepCopyOption ? makeDeepCopy(m) : m;
 }
 
 export function getMatchUp() {

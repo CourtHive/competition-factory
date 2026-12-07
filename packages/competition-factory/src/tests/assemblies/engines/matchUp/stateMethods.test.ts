@@ -59,7 +59,7 @@ describe('stateMethods', () => {
       expect(allMatchUps.map((m: any) => m.matchUpId)).toContain('m3');
     });
 
-    it('sets current matchUpId to last processed in array', () => {
+    it('sets current matchUpId to the first in the array', () => {
       const matchUps = [
         { matchUpId: 'm1', roundNumber: 1 },
         { matchUpId: 'm2', roundNumber: 2 },
@@ -68,8 +68,8 @@ describe('stateMethods', () => {
 
       setState(matchUps as any);
 
-      // After processing reversed array, last matchUpId without existing id becomes current
-      expect(getMatchUp().matchUpId).toBe('m3');
+      // a list selects its first matchUp, as an ID map does
+      expect(getMatchUp().matchUpId).toBe('m1');
     });
 
     it('handles array with matchUps missing matchUpId', () => {
@@ -273,14 +273,14 @@ describe('stateMethods', () => {
       expect(matchUp.roundNumber).toBe(1);
     });
 
-    it('returns most recently set matchUp from array', () => {
+    it('returns the first matchUp set from an array', () => {
       setState([
         { matchUpId: 'm1', roundNumber: 1 },
         { matchUpId: 'm2', roundNumber: 2 },
       ] as any);
 
-      // After processing, last one without existing matchUpId becomes current
-      expect(getMatchUp().matchUpId).toBe('m2');
+      // a list selects its first matchUp
+      expect(getMatchUp().matchUpId).toBe('m1');
     });
 
     it('returns reference to matchUp (not deep copy)', () => {
@@ -448,16 +448,15 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
       expect(getMatchUp().matchUpId).toBe('m1');
 
-      // Add more matchUps (array processing sets current to last)
+      // a list replaces the stored matchUps and selects its first
       setState([
         { matchUpId: 'm2', roundNumber: 2 },
         { matchUpId: 'm3', roundNumber: 3 },
       ] as any);
-      expect(getMatchUps()).toHaveLength(3);
+      expect(getMatchUps()).toHaveLength(2);
 
-      // Get state - current should be from the array (not m1)
       const state = getState();
-      expect(state.matchUpId).toBe('m1'); // m1 was already set, so it stays current
+      expect(state.matchUpId).toBe('m2');
 
       // Reset
       reset();
