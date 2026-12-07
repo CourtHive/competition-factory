@@ -11,6 +11,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 import { createSeededRandom } from '@Tools/prng';
+import { isPowerOf2 } from '@Tools/math';
 import { JSON2CSV } from '@Tools/json';
 
 // constants
@@ -186,5 +187,18 @@ describe('inverted-scale rating conversion', () => {
     expect(even.newWinnerRating).toBeLessThan(20);
     expect(even.newLoserRating).toBeGreaterThan(20);
     expect(20 - even.newWinnerRating).toBeCloseTo(even.newLoserRating - 20, 1);
+  });
+});
+
+describe('isPowerOf2', () => {
+  it('is correct above 2^31', () => {
+    expect(isPowerOf2(2 ** 32 + 1)).toEqual(false);
+    expect(isPowerOf2(2 ** 32)).toEqual(true);
+    expect(isPowerOf2(2 ** 40)).toEqual(true);
+    expect(isPowerOf2(2 ** 40 + 2 ** 39)).toEqual(false);
+    expect(isPowerOf2(Number.MAX_SAFE_INTEGER)).toEqual(false);
+    expect(isPowerOf2(2 ** 31)).toEqual(true);
+    expect(isPowerOf2(6)).toEqual(false);
+    expect(isPowerOf2(0)).toEqual(false);
   });
 });

@@ -6,9 +6,11 @@ import { numericSort } from './sorting';
 export function isPowerOf2(n?: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function isPowerOf2(n?) {
-  // only whole numbers qualify: the bitwise test truncates, so a fractional value would otherwise pass
-  if (!Number.isInteger(Number(n))) return false;
-  return n > 0 && (n & (n - 1)) === 0;
+  // only positive safe integers qualify; halved arithmetically, since bitwise operators truncate to 32 bits
+  let value = Number(n);
+  if (!Number.isSafeInteger(value) || value <= 0) return false;
+  while (value % 2 === 0) value /= 2;
+  return value === 1;
 }
 
 export function median(arr: number[]): number | undefined {
