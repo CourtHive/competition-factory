@@ -2,6 +2,7 @@ import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/rou
 import { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
 import { getTournamentRecord, setTournamentRecord } from '@Global/state/syncGlobalState';
 import { buildCounters, filterCountersBySet } from '@Scoring/statistics/counters';
+import { accumulate } from '@Functions/reducers/accumulate';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -135,5 +136,11 @@ describe('statistics hand categories', () => {
     const second = point({ winner: 1, result: 'Winner', hand: 'Forehand', set: 1 });
     const filtered = filterCountersBySet(buildCounters([first, second] as any), 1);
     expect(filtered.teams[1].Forehand).toEqual([second]);
+  });
+});
+
+describe('accumulate', () => {
+  it('sums numeric strings as numbers', () => {
+    expect(accumulate([1, '2' as any, 3])).toEqual(6);
   });
 });
