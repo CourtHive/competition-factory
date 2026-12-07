@@ -169,6 +169,25 @@ describe('mock gender counts', () => {
     expect(explicitZero.every(({ sex }) => sex === MALE)).toEqual(true);
   });
 
+  it("a drawProfile's gender overrides the tournament-level sex (documented example)", () => {
+    const result: any = mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 100, sex: FEMALE },
+      drawProfiles: [{ drawSize: 32 }, { drawSize: 16, gender: MALE }],
+    });
+    expect(result.error).toBeUndefined();
+    tournamentEngine.setState(result.tournamentRecord);
+    const [femaleDrawId, maleDrawId] = result.drawIds;
+    const sexesOf = (drawId: string) => {
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      const ids = drawDefinition.entries.map(({ participantId }) => participantId);
+      const { participants } = tournamentEngine.getParticipants({ participantFilters: { participantIds: ids } });
+      return [...new Set(participants.map(({ person }) => person?.sex))];
+    };
+    expect(sexesOf(maleDrawId)).toEqual([MALE]);
+    // the shared pool holds the tournament's sex beside the persons counted for the MALE draw, as it always has
+    expect(sexesOf(femaleDrawId)).toContain(FEMALE);
+  });
+
   it('refuses a requested sex that a gender count contradicts', () => {
     let result: any = generatePersons({ count: 2, sex: MALE, gendersCount: { [FEMALE]: 2 } });
     expect(result.error).toEqual(INVALID_VALUES);
