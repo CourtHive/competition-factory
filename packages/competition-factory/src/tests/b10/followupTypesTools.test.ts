@@ -1,0 +1,69 @@
+import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
+import { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
+import { getTournamentRecord, setTournamentRecord } from '@Global/state/syncGlobalState';
+import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { describe, expect, it } from 'vitest';
+
+// constants
+import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
+
+describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
+  it('a per-draw-type coercion threshold is returned as the number the policy holds', () => {
+    const policyDefinitions: any = { [POLICY_TYPE_DRAWS]: { drawTypeCoercion: { [ROUND_ROBIN]: 5 } } };
+    expect(getDrawTypeCoercion({ policyDefinitions, drawType: ROUND_ROBIN })).toEqual(5);
+  });
+
+  it('the published-draws map holds each event with its drawIds', () => {
+    const {
+      tournamentRecord,
+      eventIds: [eventId],
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
+    tournamentEngine.setState(tournamentRecord);
+    tournamentEngine.publishEvent({ eventId });
+    let result: any = tournamentEngine.bulkUpdatePublishedEventIds({ outcomes: [{ eventId, drawId }] });
+    expect(result.eventIdPublishedDrawIdsMap).toEqual({ [eventId]: [drawId] });
+    result = tournamentEngine.bulkUpdatePublishedEventIds({ outcomes: [{ eventId: 'other', drawId: 'x' }] });
+    expect(result.eventIdPublishedDrawIdsMap).toEqual({ other: ['x'] });
+  });
+
+  it('a three-player group has six ordered drawPosition pairs', () => {
+    const result: any = getRoundRobinGroupMatchUps({ drawPositions: [1, 2, 3] });
+    expect(result.groupMatchUps).toEqual([
+      [1, 2],
+      [1, 3],
+      [2, 1],
+      [2, 3],
+      [3, 1],
+      [3, 2],
+    ]);
+  });
+
+  it('an unknown tournamentId finds no record', () => {
+    setTournamentRecord({ tournamentId: 'known' });
+    expect(getTournamentRecord('unknown')).toBeUndefined();
+  });
+
+  it('out of context, the draw lookup and the grouped draw query return stored matchUps without parent ids', () => {
+    const {
+      tournamentRecord,
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
+    tournamentEngine.setState(tournamentRecord);
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const matchUpId = drawDefinition.structures[0].matchUps[0].matchUpId;
+
+    const stored: any = findDrawMatchUp({ drawDefinition, matchUpId }).matchUp;
+    expect(stored.drawId).toBeUndefined();
+    const hydrated: any = findDrawMatchUp({ drawDefinition, matchUpId, inContext: true }).matchUp;
+    expect(hydrated.drawId).toEqual(drawId);
+
+    const result: any = tournamentEngine.drawMatchUps({ drawId, inContext: false });
+    const raw = [...(result.upcomingMatchUps ?? []), ...(result.pendingMatchUps ?? [])];
+    expect(raw.length).toBeGreaterThan(0);
+    expect(raw.every((matchUp) => matchUp.drawId === undefined && matchUp.structureId === undefined)).toEqual(true);
+  });
+});

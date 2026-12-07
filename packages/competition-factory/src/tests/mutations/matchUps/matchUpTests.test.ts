@@ -77,8 +77,10 @@ it('matchUps returned with context cannot modify original', () => {
     drawDefinition,
     matchUpId,
   });
-  expect(retrievedMatchUp?.drawId).toEqual(undefined);
-  expect(retrievedMatchUp?.structureId).toEqual(undefined);
+  expect(retrievedMatchUp && 'drawId' in retrievedMatchUp ? retrievedMatchUp.drawId : undefined).toEqual(undefined);
+  expect(retrievedMatchUp && 'structureId' in retrievedMatchUp ? retrievedMatchUp.structureId : undefined).toEqual(
+    undefined,
+  );
 
   // retrieve matchUp with context and add an attribute
   const { matchUp: contextMatchUp } = findDrawMatchUp({
@@ -99,8 +101,10 @@ it('matchUps returned with context cannot modify original', () => {
     matchUpId,
   }));
   expect(retrievedMatchUp?.notes).toEqual(undefined);
-  expect(retrievedMatchUp?.drawId).toEqual(undefined);
-  expect(retrievedMatchUp?.structureId).toEqual(undefined);
+  expect(retrievedMatchUp && 'drawId' in retrievedMatchUp ? retrievedMatchUp.drawId : undefined).toEqual(undefined);
+  expect(retrievedMatchUp && 'structureId' in retrievedMatchUp ? retrievedMatchUp.structureId : undefined).toEqual(
+    undefined,
+  );
 });
 
 it('can return matchUps from a ROUND_ROBIN structure', () => {

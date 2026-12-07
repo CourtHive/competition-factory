@@ -20,7 +20,7 @@ import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Participant } from '@Types/tournamentTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp, HydratedMatchUp } from '@Types/hydrated';
 
 /*
   return ALL matchUps within a drawDefinition, regardless of state
@@ -50,16 +50,24 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultTyp
 
   const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps, matchUpsMap } = result;
 
-  const matchUps: HydratedMatchUp[] = (abandonedMatchUps ?? []).concat(
+  // Declared hydrated for its callers; read without context, these are the stored matchUps, with no parent ids
+  const matchUps = (abandonedMatchUps ?? []).concat(
     ...(completedMatchUps ?? []),
     ...(upcomingMatchUps ?? []),
     ...(pendingMatchUps ?? []),
     ...(byeMatchUps ?? []),
-  );
+  ) as HydratedMatchUp[];
 
   return { matchUps, matchUpsMap };
 }
 
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function getDrawMatchUps(
+  params: GetAllDrawMatchUpsArgs & { inContext: true },
+): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
 export function getDrawMatchUps(params): GroupsMatchUpsResult {
   if (!params?.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   let { tournamentParticipants, contextContent, matchUpsMap, scheduleTiming, publishStatus } = params;
@@ -83,12 +91,12 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
     event,
   } = params;
 
-  // TODO(B10): A raw read omits the parent ids declared on each HydratedMatchUp in the grouped result.
-  let allAbandonedMatchUps: HydratedMatchUp[] = [];
-  let allCompletedMatchUps: HydratedMatchUp[] = [];
-  let allUpcomingMatchUps: HydratedMatchUp[] = [];
-  let allPendingMatchUps: HydratedMatchUp[] = [];
-  let allByeMatchUps: HydratedMatchUp[] = [];
+  // read without context, these are stored matchUps, which carry no parent ids
+  let allAbandonedMatchUps: GroupedMatchUp[] = [];
+  let allCompletedMatchUps: GroupedMatchUp[] = [];
+  let allUpcomingMatchUps: GroupedMatchUp[] = [];
+  let allPendingMatchUps: GroupedMatchUp[] = [];
+  let allByeMatchUps: GroupedMatchUp[] = [];
 
   // Every draw, event, tournament and competition query reaches here, and not all of them derive these first:
   // a recovery time needs the scheduling policy's timing, and the published view needs the event's publish status.
@@ -219,13 +227,14 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
           };
     const { abandoned, completed, upcoming, pending, bye } = nextFilter;
     // a group set to false contributes nothing; `false ?? []` would be spread as false and throw
-    const matchUps: HydratedMatchUp[] = [
+    // the matchUps as read: next matchUps are added to them whether or not they are in context
+    const matchUps = [
       ...(abandoned ? allAbandonedMatchUps : []),
       ...(completed ? allCompletedMatchUps : []),
       ...(upcoming ? allUpcomingMatchUps : []),
       ...(pending ? allPendingMatchUps : []),
       ...(bye ? allByeMatchUps : []),
-    ];
+    ] as HydratedMatchUp[];
     addUpcomingMatchUps({
       inContextDrawMatchUps: matchUps,
       drawDefinition,

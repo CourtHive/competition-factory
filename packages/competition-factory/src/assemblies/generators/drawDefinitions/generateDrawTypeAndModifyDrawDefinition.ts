@@ -41,7 +41,7 @@ type GenerateDrawTypeAndModify = {
   tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
   drawDefinition: DrawDefinition;
-  drawTypeCoercion?: boolean;
+  drawTypeCoercion?: boolean | number;
   qualifyingOnly?: boolean;
   qualifiersCount?: number;
   stageSequence?: number;

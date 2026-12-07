@@ -7,11 +7,9 @@ import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
-import type { HydratedMatchUp } from '@Types/hydrated';
-
 // constants and types
 import { completedMatchUpStatuses, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Event, ItemStructure, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, ItemStructure, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
@@ -152,7 +150,7 @@ function getOpposingSharedIndividual({
   sideNumber,
   matchUp,
 }: Pick<AssignMatchUpSideParticipantArgs, 'tournamentRecord' | 'participantId' | 'sideNumber'> & {
-  matchUp: HydratedMatchUp;
+  matchUp: MatchUp;
 }) {
   if (!participantId || !tournamentRecord) return undefined;
 
@@ -181,7 +179,7 @@ function getRoundConflict({
   matchUp,
 }: Pick<AssignMatchUpSideParticipantArgs, 'tournamentRecord' | 'participantId'> & {
   structure?: Structure & Pick<ItemStructure, 'matchUps'>;
-  matchUp: HydratedMatchUp;
+  matchUp: MatchUp;
 }) {
   if (!participantId) return undefined;
 

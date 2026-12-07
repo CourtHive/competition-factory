@@ -18,7 +18,8 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!outcomes?.length) return { error: MISSING_VALUE, info: 'Missing outcomes' };
 
-  const eventIdsMap = outcomes.reduce((eventIdsMap, outcome) => {
+  // each eventId among the outcomes, with the drawIds the outcomes name for it
+  const eventIdsMap = outcomes.reduce<Record<string, string[]>>((eventIdsMap, outcome) => {
     const { drawId, eventId } = outcome;
     if (eventId && drawId) {
       if (!eventIdsMap[eventId]) {
@@ -50,6 +51,5 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
     })
     .map((event) => event.eventId);
 
-  // TODO(B10): The published declaration describes one outcome, but this value maps event ids to draw-id arrays.
   return { publishedEventIds, eventIdPublishedDrawIdsMap: eventIdsMap };
 }
