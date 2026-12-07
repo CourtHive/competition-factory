@@ -5,6 +5,8 @@ import type {
   PositioningConflict,
 } from '@Mutate/drawDefinitions/automatedPositioning';
 import type { getParticipantMembership, ParticipantMembership } from '@Query/participants/getParticipantMembership';
+import type { getLinkedTournamentIds, LinkedTournamentIds } from '@Query/tournaments/getLinkedTournamentIds';
+import type { getCourtsAvailableAtPeriodStart } from '@Helpers/scheduling/getCourtsAvailableAtPeriodStart';
 import type { applyLineUps } from '@Mutate/matchUps/lineUps/applyLineUps';
 import type { HydratedParticipant } from '@Types/hydrated';
 import type { LineUp, ResultType } from '@Types/factoryTypes';
@@ -30,4 +32,8 @@ export type DeclarationCorrections = [
   // a membership list holds the grouping participants, not their ids
   Assert<Equal<ReturnType<typeof getParticipantMembership>, ResultType | ParticipantMembership>>,
   Assert<Equal<ParticipantMembership[string], HydratedParticipant[]>>,
+  // linked tournament ids are a map keyed by tournamentId, not an array
+  Assert<Equal<ReturnType<typeof getLinkedTournamentIds>['linkedTournamentIds'], LinkedTournamentIds | undefined>>,
+  // the period-start booking filter is a list of booking types, not a boolean
+  Assert<Equal<Parameters<typeof getCourtsAvailableAtPeriodStart>[0]['includeBookingTypes'], string[] | undefined>>,
 ];

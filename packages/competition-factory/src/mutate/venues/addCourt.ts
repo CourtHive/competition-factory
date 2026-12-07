@@ -71,12 +71,12 @@ export function buildCourt({
   court,
   pending = [],
 }: BuildCourtArgs): ResultType & { court?: Court } {
-  const courtRecord: any = { ...courtTemplate(), venueId, courtId };
-  if (!courtRecord.courtId) {
-    courtRecord.courtId = UUID();
-  }
+  // the ID checked for a duplicate is the one stored: the argument or the court's own, which must agree when both are
+  // given; it is never replaced by the court's attributes afterwards
+  if (courtId && court?.courtId && court.courtId !== courtId)
+    return { error: INVALID_VALUES, info: 'courtId differs from court.courtId' };
+  const courtRecord: any = { ...courtTemplate(), venueId, courtId: courtId || court?.courtId || UUID() };
 
-  // TODO(B10): A nested courtId can overwrite the ID checked here and create a duplicate in the venue.
   const courtExists = [...(venue.courts ?? []), ...pending].some(
     (candidate) => candidate.courtId === courtRecord.courtId,
   );
@@ -84,21 +84,23 @@ export function buildCourt({
 
   // build new dateAvailability object with date/time extraction
   // an entry without a date is the court's default availability: it gets no date, not `date: ''`
+  // a booking keeps every attribute it was given (its ID, capacity, notes...); only its times are normalized
   const dateAvailability = (court?.dateAvailability ?? []).map((availabilty) => ({
     ...availabilty,
     ...(availabilty.date && { date: extractDate(availabilty.date) }),
     startTime: extractTime(availabilty.startTime),
     endTime: extractTime(availabilty.endTime),
-    // TODO(B10): Adding a practice booking keeps its times and type but drops its ID, capacity and notes.
-    bookings: availabilty.bookings?.map(({ startTime, endTime, bookingType }) => ({
-      startTime: extractTime(startTime),
-      endTime: extractTime(endTime),
-      bookingType,
+    bookings: availabilty.bookings?.map((booking) => ({
+      ...booking,
+      startTime: extractTime(booking.startTime),
+      endTime: extractTime(booking.endTime),
     })),
   }));
 
   const attributes = Object.keys(courtRecord) as (keyof Court)[];
   for (const attribute of attributes) {
+    // the ID and venue are settled above
+    if (attribute === 'courtId' || attribute === ('venueId' as keyof Court)) continue;
     if (court?.[attribute]) {
       if (attribute === 'dateAvailability') {
         const result: any = validDateAvailability({ dateAvailability });

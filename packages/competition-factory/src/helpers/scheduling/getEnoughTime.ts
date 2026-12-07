@@ -4,8 +4,20 @@ import { now } from '@Tools/clock';
 
 import type { Availability } from '@Types/tournamentTypes';
 
-export function getEnoughTime({ averageMatchUpMinutes, includeBookingTypes, periodStartTime, periodEndTime }) {
-  // TODO(B10): The period-start caller accepts a boolean booking filter, which throws with a typed booking.
+type GetEnoughTimeArgs = {
+  averageMatchUpMinutes: number;
+  /** the booking types whose time counts as free */
+  includeBookingTypes?: string[];
+  periodStartTime: Date;
+  periodEndTime: Date;
+};
+
+export function getEnoughTime({
+  averageMatchUpMinutes,
+  includeBookingTypes,
+  periodStartTime,
+  periodEndTime,
+}: GetEnoughTimeArgs) {
   const enoughTime = (courtDate: Availability) => {
     const { timeSlots } = generateTimeSlots({
       includeBookingTypes,
