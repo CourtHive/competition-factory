@@ -372,6 +372,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   const instants = replayedInstants();
   let rehearsed = false;
   let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
+  // what this call's v1 run on a copy refused, if it did: the live run is handed the same draws and readings
+  let copyRunRefusal: ResultType | undefined;
   const v2 = decideOutcomeV2({
     force: params.force,
     request: {
@@ -429,9 +431,10 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   return withOutcomeWriterNotices(params, matchUpId, () => draws.replay(() => instants.replay(() => runV1(stored))));
 
   /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
-   * A route that made no recording still needs one check before its first live write. */
+   * A route that made no recording still needs one check before its first live write. The copy run's own refusal
+   * (any refusal, a settle pass's among them) is the call's: the live run would refuse the same way after writing. */
   function fallbackProvenanceRefusal() {
-    if (params.force === true || rehearsed) return rehearsalRefusal;
+    if (params.force === true || rehearsed) return rehearsalRefusal ?? copyRunRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
     try {
@@ -445,7 +448,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     } catch {
       // A scoring exception belongs to the live call, with the writes and readings up to its throw.
     }
-    return rehearsalRefusal;
+    return rehearsalRefusal ?? copyRunRefusal;
   }
 
   /**
@@ -472,6 +475,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     copies.set(copy.drawDefinition, target);
     rehearsed = true;
     const ran = runV1(target);
+    if (ran.error) copyRunRefusal = ran;
     if (ran.success && changed && params.force !== true) {
       const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
       rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
