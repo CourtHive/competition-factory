@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { DUPLICATE_VALUE } from '@Constants/errorConditionConstants';
+import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
 
 describe('participantScheduledMatchUps', () => {
   it('returns a matchUp scheduled by a bare time, with no date, in undatedMatchUps', () => {
@@ -95,5 +96,34 @@ describe('entryStatusReport', () => {
     expect(report.withoutStatusCount).toEqual(1);
     expect(counted + report.withoutStatusCount).toEqual(report.entries.length);
     expect(Object.keys(report.entryStatuses)).not.toContain('undefined');
+  });
+});
+
+describe('createTeamsFromParticipantAttributes', () => {
+  it('finds a generated team by its stored value when no member identifies it, forming no second team', () => {
+    mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 8, nationalityCodesCount: 2 },
+      setState: true,
+    });
+    let result: any = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+    const teams = () =>
+      tournamentEngine.getParticipants({ participantFilters: { participantTypes: [TEAM_PARTICIPANT] } }).participants;
+    const before = teams();
+    expect(before.length).toEqual(2);
+
+    // the first team loses every member (as a stored record or an edit could leave it)
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    tournamentRecord.participants.find(
+      ({ participantId }) => participantId === before[0].participantId,
+    ).individualParticipantIds = [];
+    tournamentEngine.setState(tournamentRecord);
+
+    result = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+    const after = teams();
+    expect(after.length).toEqual(2);
+    const restored = after.find(({ participantId }) => participantId === before[0].participantId);
+    expect(restored.individualParticipantIds.length).toEqual(before[0].individualParticipantIds.length);
   });
 });

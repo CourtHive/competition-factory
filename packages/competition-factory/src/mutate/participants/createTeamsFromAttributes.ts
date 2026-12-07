@@ -8,7 +8,7 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { MISSING_TOURNAMENT_RECORD, NO_PARTICIPANTS_GENERATED } from '@Constants/errorConditionConstants';
-import { GROUPING_ATTRIBUTE } from '@Constants/extensionConstants';
+import { GROUPING_ATTRIBUTE, GROUPING_VALUE } from '@Constants/extensionConstants';
 import { INDIVIDUAL, TEAM } from '@Constants/participantConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
 import { ADD_PARTICIPANTS } from '@Constants/topicConstants';
@@ -85,7 +85,10 @@ export function createTeamsFromParticipantAttributes({
       const member = individualsById.get(memberId);
       return member && groupingValueOf(member);
     });
-    const value = teamValueOf(team, memberValues);
+    // the members say which value a team stands for; a team none of whose members does (all left, or their values
+    // changed) is still found by the value stored when it was generated, so regeneration forms no second team for it
+    const storedValue = findExtension({ name: GROUPING_VALUE, element: team }).extension?.value;
+    const value = teamValueOf(team, memberValues) ?? (typeof storedValue === 'string' ? storedValue : undefined);
     if (value === undefined) continue;
     teamValues.set(team, value);
     if (!existingTeams.has(value)) existingTeams.set(value, team);
@@ -137,6 +140,7 @@ export function createTeamsFromParticipantAttributes({
         name: GROUPING_ATTRIBUTE,
       };
       addExtension({ element: team, extension });
+      addExtension({ element: team, extension: { name: GROUPING_VALUE, value: attributeValue } });
       teams.set(attributeValue, team);
 
       teamIndex += 1;
