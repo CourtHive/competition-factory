@@ -1,5 +1,6 @@
 import { planPairParticipant } from '@Mutate/participants/planPairParticipant';
 import { indexParticipants } from '@Mutate/participants/participantsIndex';
+import { handleCaughtError } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -289,5 +290,18 @@ describe('removePenalty', () => {
     const withPenalties = allParticipants().filter((participant: any) => 'penalties' in participant);
     expect(withPenalties.map((participant: any) => participant.participantId)).toEqual([a]);
     expect(withPenalties[0].penalties).toEqual([]);
+  });
+});
+
+describe('handleCaughtError', () => {
+  it('surfaces the original error when the method was called without params', () => {
+    // the test provider may rethrow what it is handed: either way it must be the method's own error
+    let surfaced: any;
+    try {
+      surfaced = handleCaughtError({ methodName: 'thrower', params: undefined, err: new Error('original') })?.error;
+    } catch (err: any) {
+      surfaced = err.message;
+    }
+    expect(surfaced).toEqual('original');
   });
 });
