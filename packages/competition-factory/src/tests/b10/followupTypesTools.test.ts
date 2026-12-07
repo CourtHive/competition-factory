@@ -20,7 +20,7 @@ import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConsta
 import { INVALID_VALUES, VALUE_UNCHANGED } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
 import { ELO, WTN } from '@Constants/ratingConstants';
-import { MALE } from '@Constants/genderConstants';
+import { FEMALE, MALE } from '@Constants/genderConstants';
 import { SINGLES } from '@Constants/eventConstants';
 import { RATING } from '@Constants/scaleConstants';
 
@@ -167,6 +167,19 @@ describe('mock gender counts', () => {
       absent.map(({ firstName, lastName }) => `${firstName} ${lastName}`),
     );
     expect(explicitZero.every(({ sex }) => sex === MALE)).toEqual(true);
+  });
+
+  it('refuses a requested sex that a gender count contradicts', () => {
+    let result: any = generatePersons({ count: 2, sex: MALE, gendersCount: { [FEMALE]: 2 } });
+    expect(result.error).toEqual(INVALID_VALUES);
+    result = generatePersons({ count: 2, sex: FEMALE, gendersCount: { [MALE]: 1, [FEMALE]: 1 } });
+    expect(result.error).toEqual(INVALID_VALUES);
+    result = mocksEngine.generateParticipants({ participantsCount: 2, sex: MALE, gendersCount: { [FEMALE]: 2 } });
+    expect(result.error).toEqual(INVALID_VALUES);
+
+    // a count of the requested sex, or of none of the other, is consistent
+    result = generatePersons({ count: 2, sex: MALE, gendersCount: { [MALE]: 2, [FEMALE]: 0 } });
+    expect(result.persons.map(({ sex }) => sex)).toEqual([MALE, MALE]);
   });
 });
 

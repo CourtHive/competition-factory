@@ -38,6 +38,9 @@ export function generatePersons(params?) {
   if (!isCount(count)) return { error: INVALID_VALUES };
   if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
     return { error: INVALID_VALUES };
+  // a requested sex and a count of persons of the other sex cannot both be met: refused, not refilled to the sex
+  const contradicted = (isMale(sex) && gendersCount?.[FEMALE] > 0) || (isFemale(sex) && gendersCount?.[MALE] > 0);
+  if (contradicted) return { error: INVALID_VALUES, info: 'sex conflicts with gendersCount', context: { sex } };
 
   // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
   const requestedCount = count;
