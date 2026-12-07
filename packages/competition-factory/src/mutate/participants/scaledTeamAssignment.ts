@@ -6,6 +6,7 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { addParticipants } from './addParticipants';
 import { isConvertableInteger } from '@Tools/math';
 import { generateRange } from '@Tools/arrays';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
@@ -72,6 +73,8 @@ function validateScaledTeamArgs({
     (!Array.isArray(teamParticipantIds) && !isConvertableInteger(teamsCount) && !eventId) ||
     !isConvertableInteger(initialTeamIndex) ||
     (scaledParticipants && !Array.isArray(scaledParticipants)) ||
+    // each scaled participant is an object, checked before any is read
+    (Array.isArray(scaledParticipants) && scaledParticipants.some((element) => !isObject(element))) ||
     (scaleAttributes && (typeof scaleAttributes !== 'object' || !Object.keys(scaleAttributes).length))
   ) {
     return { error: INVALID_VALUES };
@@ -115,9 +118,12 @@ function collectRelevantTeams({
     if (participant.participantType !== TEAM_PARTICIPANT) return { error: INVALID_PARTICIPANT_TYPE, participant };
     recordTeams.set(participant.participantId, participant);
   }
-  const relevantTeams = [...new Set(orderedTeamParticipantIds)]
-    .map((teamParticipantId) => recordTeams.get(teamParticipantId))
-    .filter((team): team is Participant => !!team);
+  // a requested team that is not in the record is refused, not skipped
+  const missingTeamId = orderedTeamParticipantIds.find((teamParticipantId) => !recordTeams.has(teamParticipantId));
+  if (missingTeamId !== undefined) return { error: TEAM_NOT_FOUND, teamParticipantId: missingTeamId };
+  const relevantTeams = [...new Set(orderedTeamParticipantIds)].map(
+    (teamParticipantId) => recordTeams.get(teamParticipantId) as Participant,
+  );
   return { relevantTeams };
 }
 

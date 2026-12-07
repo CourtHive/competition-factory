@@ -23,14 +23,16 @@ type AddPersonsResult = ResultType & { addedCount?: number; newPersonIds?: strin
 
 // add persons to a tournamentRecord and create participants in the process
 // include ability to specify a doubles partner by personId
+type RequestedPerson = Partial<Person> & { [attribute: string]: unknown };
 type PersonsArgs = {
   participantRole?: ParticipantRoleUnion;
   tournamentRecord: Tournament;
-  persons: (Partial<Person> & { [attribute: string]: unknown })[];
+  persons: RequestedPerson[];
 };
 /**
- * Refused before anything is added: a new personId named twice would create two participants for one person, and a
- * person paired with themselves would be a pair of one.
+ * Refused before anything is added: a new personId named twice would create two participants for one person, a
+ * person paired with themselves would be a pair of one, and a person naming the same partner twice names one pair
+ * twice. A pairing may still be described from both sides (each person naming the other): that is one pair.
  */
 function validatePersons(persons: PersonsArgs['persons'], existingPersonIds: Set<string | undefined>) {
   const requestedPersonIds = new Set<string>();
@@ -40,15 +42,23 @@ function validatePersons(persons: PersonsArgs['persons'], existingPersonIds: Set
     if (requestedPersonIds.has(personId)) return { error: DUPLICATE_VALUE, info: 'Duplicate personId', personId };
     requestedPersonIds.add(personId);
   }
+  const namedPairings = new Set<string>();
   for (const person of persons) {
     const pairedPersons = person?.pairedPersons;
     if (!person?.personId || !Array.isArray(pairedPersons)) continue;
-    if (pairedPersons.some((pairing) => pairing?.personId === person.personId))
-      return {
-        error: INVALID_PARTICIPANT_IDS,
-        info: 'A person cannot be paired with themselves',
-        personId: person.personId,
-      };
+    for (const pairing of pairedPersons) {
+      const partnerId: unknown = pairing?.personId;
+      if (partnerId === person.personId)
+        return {
+          error: INVALID_PARTICIPANT_IDS,
+          info: 'A person cannot be paired with themselves',
+          personId: person.personId,
+        };
+      const pairingKey = JSON.stringify([person.personId, partnerId]);
+      if (namedPairings.has(pairingKey))
+        return { error: DUPLICATE_VALUE, info: 'Pairing named twice', personId: person.personId };
+      namedPairings.add(pairingKey);
+    }
   }
   return undefined;
 }
@@ -65,21 +75,15 @@ export function addPersons({ participantRole = COMPETITOR, tournamentRecord, per
   const refusal = validatePersons(persons, existingPersonIds);
   if (refusal) return refusal;
 
-  const newPersonIds: string[] = [];
+  // copies, so a minted personId is never written onto the caller's person; pairing below reads the copies
+  const requestedPersons = persons
+    .filter(Boolean)
+    .map((person): RequestedPerson & { personId: string } => ({ ...person, personId: person.personId ?? UUID() }));
 
-  const personsToAdd = persons
-    .filter(
-      (person) =>
-        person &&
-        // don't add a person if their personId is present in tournament.participants
-        (!person.personId || !existingPersonIds.has(person.personId)),
-    )
-    .map((person) => {
-      person.personId ??= UUID();
-      // keep track of all incoming personIds for doubles creation
-      newPersonIds.push(person.personId);
-      return person;
-    });
+  // don't add a person if their personId is present in tournament.participants
+  const personsToAdd = requestedPersons.filter((person) => !existingPersonIds.has(person.personId));
+  // keep track of all incoming personIds for doubles creation
+  const newPersonIds: string[] = personsToAdd.map((person) => person.personId);
 
   // remove top level attributes which are used for participant generation
   const excludeAttributes = (element: PersonsArgs['persons'][number], attributes: string[]) => {
@@ -120,7 +124,7 @@ export function addPersons({ participantRole = COMPETITOR, tournamentRecord, per
     })?.participants ?? [];
 
   if (participantRole === COMPETITOR) {
-    persons
+    requestedPersons
       .filter(({ pairedPersons }) => pairedPersons)
       .forEach(({ personId, pairedPersons }) => {
         Array.isArray(pairedPersons) &&

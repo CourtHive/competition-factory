@@ -13,6 +13,7 @@ import {
   INVALID_VALUES,
   NO_PARTICIPANT_REMOVED,
   PARTICIPANT_NOT_FOUND,
+  TEAM_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 function individualsTournament(participantsCount = 6) {
@@ -267,8 +268,132 @@ describe('createTeamsFromParticipantAttributes', () => {
     expect(firstCount).toBeGreaterThan(0);
 
     result = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
-    expect(result.success).not.toEqual(true);
+    expect(result.success).toEqual(true);
+    expect(result.participantsAdded).toEqual(0);
     expect(teamCount()).toEqual(firstCount);
+  });
+
+  it('does not add another team when regenerating by accessor', () => {
+    individualsTournament(8);
+    const teamCount = () => allParticipants().filter((p: any) => p.participantType === TEAM_PARTICIPANT).length;
+    let result: any = tournamentEngine.createTeamsFromParticipantAttributes({ accessor: 'person.nationalityCode' });
+    expect(result.success).toEqual(true);
+    const firstCount = teamCount();
+    expect(firstCount).toBeGreaterThan(0);
+
+    result = tournamentEngine.createTeamsFromParticipantAttributes({ accessor: 'person.nationalityCode' });
+    expect(result.success).toEqual(true);
+    expect(teamCount()).toEqual(firstCount);
+  });
+
+  it('adds an individual whose value an existing team covers to that team', () => {
+    const ids = individualsTournament(4);
+    rewriteRecord((tournamentRecord) => {
+      tournamentRecord.participants.forEach((p: any) => {
+        if (ids.includes(p.participantId)) p.person.nationalityCode = 'USA';
+      });
+    });
+    let result: any = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+
+    result = tournamentEngine.addParticipant({
+      participant: {
+        person: { standardGivenName: 'Late', standardFamilyName: 'Entry', nationalityCode: 'USA' },
+        participantType: INDIVIDUAL,
+        participantRole: COMPETITOR,
+      },
+      returnParticipant: true,
+    });
+    const lateId = result.participant.participantId;
+
+    result = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+    const teams = allParticipants().filter((p: any) => p.participantType === TEAM_PARTICIPANT);
+    expect(teams.length).toEqual(1);
+    expect(teams[0].individualParticipantIds).toEqual([...ids, lateId]);
+  });
+
+  it('reports a no-op, not a refusal, when nothing new would be generated', () => {
+    individualsTournament(4);
+    let result: any = tournamentEngine.createTeamsFromParticipantAttributes({ personAttribute: 'nationalityCode' });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.createTeamsFromParticipantAttributes({
+      personAttribute: 'nationalityCode',
+      addParticipants: false,
+    });
+    expect(result.success).toEqual(true);
+    expect(result.newParticipants).toEqual([]);
+  });
+});
+
+describe('caller input and team lists', () => {
+  it("addPersons does not write person IDs onto the caller's persons", () => {
+    tournamentEngine.newTournamentRecord();
+    const persons: any[] = [
+      { standardFamilyName: 'One', standardGivenName: 'Person' },
+      { standardFamilyName: 'Two', standardGivenName: 'Person', personId: 'p2', pairedPersons: [{ personId: 'p3' }] },
+      { standardFamilyName: 'Three', standardGivenName: 'Person', personId: 'p3' },
+    ];
+    const result: any = tournamentEngine.addPersons({ persons });
+    expect(result.success).toEqual(true);
+    expect(result.addedCount).toEqual(4);
+    expect(persons[0].personId).toBeUndefined();
+  });
+
+  it('addPersons refuses a pair named twice by the same person', () => {
+    tournamentEngine.newTournamentRecord();
+    const result: any = tournamentEngine.addPersons({
+      persons: [
+        {
+          pairedPersons: [{ personId: 'b' }, { personId: 'b' }],
+          standardFamilyName: 'A',
+          standardGivenName: 'Person',
+          personId: 'a',
+        },
+        { standardFamilyName: 'B', standardGivenName: 'Person', personId: 'b' },
+      ],
+    });
+    expect(result.error).toEqual(DUPLICATE_VALUE);
+    expect(allParticipants() ?? []).toEqual([]);
+  });
+
+  it('addParticipants omits participants when returnParticipants is false', () => {
+    tournamentEngine.newTournamentRecord();
+    const result: any = tournamentEngine.addParticipants({
+      participants: [
+        {
+          person: { standardGivenName: 'Only', standardFamilyName: 'One' },
+          participantType: INDIVIDUAL,
+          participantRole: COMPETITOR,
+        },
+      ],
+      returnParticipants: false,
+    });
+    expect(result.success).toEqual(true);
+    expect('participants' in result).toEqual(false);
+  });
+
+  it('scaledTeamAssignment refuses a requested team that is not in the record', () => {
+    const ids = individualsTournament(3);
+    const teamIds = addTeams(['A'], [[ids[0]]]);
+    const result: any = tournamentEngine.scaledTeamAssignment({
+      scaledParticipants: [{ participantId: ids[1], scaleValue: 1 }],
+      teamParticipantIds: [teamIds[0], 'missing-team'],
+    });
+    expect(result.error).toEqual(TEAM_NOT_FOUND);
+    expect(rosterOf(teamIds[0])).toEqual([ids[0]]);
+  });
+
+  it('scaledTeamAssignment refuses a null or non-object scaled participant', () => {
+    const ids = individualsTournament(3);
+    const teamIds = addTeams(['A']);
+    for (const element of [null, 'x']) {
+      const result: any = tournamentEngine.scaledTeamAssignment({
+        scaledParticipants: [{ participantId: ids[0], scaleValue: 1 }, element as any],
+        teamParticipantIds: teamIds,
+      });
+      expect(result.error).toEqual(INVALID_VALUES);
+    }
   });
 });
 

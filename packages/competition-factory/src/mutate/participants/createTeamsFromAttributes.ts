@@ -2,6 +2,7 @@ import { isCompetitorRole } from '@Helpers/participants/participantRoleOf';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { getAccessorValue } from '@Tools/getAccessorValue';
+import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
 import { addNotice } from '@Global/state/globalState';
 import { UUID } from '@Tools/UUID';
 
@@ -65,13 +66,14 @@ export function createTeamsFromParticipantAttributes({
     return value === undefined ? undefined : String(value);
   };
 
-  // a team already generated for the same attribute is found by the value its members share; that value forms no
-  // second team when the teams are generated again
-  const groupingName = personAttribute ?? participantAttribute;
+  // The grouping (the attribute, or else the accessor) is stored on each generated team, so a team generated earlier
+  // by the same grouping is found again by the value its members share: that value forms no second team, and an
+  // individual with that value who is not yet a member joins the existing team.
+  const groupingName = personAttribute ?? participantAttribute ?? accessor;
   const individualsById = new Map(
     individualParticipants.map((participant) => [participant.participantId, participant]),
   );
-  const existingGroupingValues = new Set<string>();
+  const existingTeams = new Map<string, Participant>();
   for (const participant of tournamentRecord.participants ?? []) {
     if (participant.participantType !== TEAM || !isCompetitorRole(participant) || !groupingName) continue;
     const { extension } = findExtension({ name: GROUPING_ATTRIBUTE, element: participant });
@@ -79,16 +81,29 @@ export function createTeamsFromParticipantAttributes({
     for (const memberId of participant.individualParticipantIds ?? []) {
       const member = individualsById.get(memberId);
       const memberValue = member && groupingValueOf(member);
-      if (memberValue !== undefined) existingGroupingValues.add(memberValue);
+      if (memberValue !== undefined && !existingTeams.has(memberValue)) existingTeams.set(memberValue, participant);
     }
   }
 
   const uuidPool = [...(uuids ?? [])]; // the caller's list is not consumed
+  const joiningMembers = new Map<Participant, string[]>();
+  let groupedCount = 0;
   let teamIndex = 0;
 
   for (const individualParticipant of individualParticipants) {
     const attributeValue = groupingValueOf(individualParticipant);
-    if (attributeValue === undefined || existingGroupingValues.has(attributeValue)) continue;
+    if (attributeValue === undefined) continue;
+    groupedCount += 1;
+
+    const existingTeam = existingTeams.get(attributeValue);
+    if (existingTeam) {
+      if (!existingTeam.individualParticipantIds?.includes(individualParticipant.participantId)) {
+        const joining = joiningMembers.get(existingTeam) ?? [];
+        joining.push(individualParticipant.participantId);
+        joiningMembers.set(existingTeam, joining);
+      }
+      continue;
+    }
 
     let team = teams.get(attributeValue);
     if (!team) {
@@ -113,17 +128,15 @@ export function createTeamsFromParticipantAttributes({
     team.individualParticipantIds.push(individualParticipant.participantId);
   }
 
-  let participantsAdded = 0;
-  const newParticipants: Participant[] = [...teams.values()];
-  if (addParticipants) {
-    for (const participant of newParticipants) {
-      tournamentRecord.participants ??= [];
-      tournamentRecord.participants.push(participant);
-      participantsAdded++;
-    }
-  }
+  // nothing could be grouped: no participant has a value for the grouping
+  if (!groupedCount) return { error: NO_PARTICIPANTS_GENERATED };
 
-  if (addParticipants && participantsAdded) {
+  const newParticipants: Participant[] = [...teams.values()];
+  if (!addParticipants) return { ...SUCCESS, newParticipants };
+
+  if (newParticipants.length) {
+    tournamentRecord.participants ??= [];
+    tournamentRecord.participants.push(...newParticipants);
     addNotice({
       payload: {
         tournamentId: tournamentRecord.tournamentId,
@@ -131,10 +144,13 @@ export function createTeamsFromParticipantAttributes({
       },
       topic: ADD_PARTICIPANTS,
     });
-    return { ...SUCCESS, participantsAdded };
-  } else if (newParticipants.length) {
-    return { ...SUCCESS, newParticipants };
-  } else {
-    return { error: NO_PARTICIPANTS_GENERATED };
   }
+
+  for (const [existingTeam, memberIds] of joiningMembers) {
+    existingTeam.individualParticipantIds = [...(existingTeam.individualParticipantIds ?? []), ...memberIds];
+  }
+  modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: [...joiningMembers.keys()] });
+
+  // regenerating teams that already cover every value is a no-op, not a refusal
+  return { ...SUCCESS, participantsAdded: newParticipants.length };
 }
