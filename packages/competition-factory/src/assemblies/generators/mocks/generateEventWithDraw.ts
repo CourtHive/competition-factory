@@ -184,7 +184,8 @@ function generateEventParticipants({
 
   const result = generateParticipants({
     ...participantsProfile,
-    scaledParticipantsCount: drawProfile.scaledParticipantsCount || participantsProfile.scaledParticipantsCount,
+    // the draw's own count wins, zero included
+    scaledParticipantsCount: drawProfile.scaledParticipantsCount ?? participantsProfile.scaledParticipantsCount,
     participantsCount: individualParticipantCount,
     consideredDate: tournamentRecord?.startDate,
     consideredEndDate: tournamentRecord?.endDate,
