@@ -100,3 +100,32 @@ describe('finding a round robin group', () => {
     expect(result.containingStructure).toBeUndefined();
   });
 });
+
+describe('explicit zero filters', () => {
+  it('treats stageSequence 0 and roundTarget 0 as values when selecting structures', () => {
+    const { eventId } = compassTournament();
+    const drawDefinition: any = tournamentEngine.getEvent({ eventId }).event.drawDefinitions[0];
+    expect(getDrawStructures({ drawDefinition }).structures.length).toBeGreaterThan(0);
+
+    let result: any = getDrawStructures({ drawDefinition, stageSequence: 0 });
+    expect(result.structures).toEqual([]);
+    result = getDrawStructures({ drawDefinition, roundTarget: 0 });
+    expect(result.structures).toEqual([]);
+
+    result = tournamentEngine.getEventStructures({ eventId, stageSequence: 0 });
+    expect(result.structures).toEqual([]);
+    result = tournamentEngine.getTournamentStructures({ roundTarget: 0 });
+    expect(result.structures).toEqual([]);
+  });
+
+  it('treats roundNumber 0 and roundPosition 0 as values when filtering matchUps', () => {
+    const matchUps: any[] = [
+      { matchUpId: 'a', roundNumber: 1, roundPosition: 1 },
+      { matchUpId: 'b', roundNumber: 2, roundPosition: 2 },
+    ];
+    expect(filterMatchUps({ matchUps, roundNumbers: [2] }).map((m) => m.matchUpId)).toEqual(['b']);
+    expect(filterMatchUps({ matchUps, roundNumbers: [0] })).toEqual([]);
+    expect(filterMatchUps({ matchUps, roundPositions: [0] })).toEqual([]);
+    expect(filterMatchUps({ matchUps, roundPositions: [0, 1] }).map((m) => m.matchUpId)).toEqual(['a']);
+  });
+});

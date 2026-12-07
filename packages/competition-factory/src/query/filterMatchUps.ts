@@ -22,6 +22,11 @@ type FilterMatchUpsArgs = MatchUpFilters & {
   matchUps: HydratedMatchUp[];
 };
 
+// A requested 0 is a value (it matches nothing stored), not an absent filter
+function isRequested(value: unknown) {
+  return value != null && value !== '';
+}
+
 export function filterMatchUps(params: FilterMatchUpsArgs) {
   if (!Array.isArray(params.matchUps)) return [];
   const {
@@ -68,14 +73,11 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
     : [];
 
   const targetStages = Array.isArray(stages) ? stages.filter(Boolean) : [];
-  // a requested stage sequence of 0 is a value (it matches nothing stored), not an absent filter
-  const targetStageSequences = Array.isArray(stageSequences)
-    ? stageSequences.filter((sequence) => sequence != null && sequence !== '')
-    : [];
+  const targetStageSequences = Array.isArray(stageSequences) ? stageSequences.filter(isRequested) : [];
   const targetCollectionIds = Array.isArray(collectionIds) ? collectionIds.filter(Boolean) : [];
   const targetRoundNames = Array.isArray(roundNames) ? roundNames.filter(Boolean) : [];
-  const targetRoundNumbers = Array.isArray(roundNumbers) ? roundNumbers.filter(Boolean) : [];
-  const targetRoundPositions = Array.isArray(roundPositions) ? roundPositions.filter(Boolean) : [];
+  const targetRoundNumbers = Array.isArray(roundNumbers) ? roundNumbers.filter(isRequested) : [];
+  const targetRoundPositions = Array.isArray(roundPositions) ? roundPositions.filter(isRequested) : [];
 
   // Large pure-membership ID lists → Sets for O(1) per-matchUp lookups.
   const targetMatchUpIds = new Set(Array.isArray(matchUpIds) && filterMatchUpIds ? matchUpIds.filter(Boolean) : []);

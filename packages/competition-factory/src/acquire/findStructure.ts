@@ -76,7 +76,8 @@ export function getDrawStructures({
 
   const isRoundTarget = (structure: Structure) => {
     const value = firstClassOrExtension({ element: structure, attribute: 'roundTarget', name: ROUND_TARGET });
-    return !roundTarget || roundTarget === value;
+    // an explicit roundTarget of 0 is a value to match, not an absent filter
+    return roundTarget == null || roundTarget === value;
   };
 
   const structures =
@@ -107,11 +108,12 @@ export function getDrawStructures({
       (Array.isArray(stages) && (stages as readonly (string | undefined)[]).includes(structure.stage))
     );
   }
-  // Stored sequences are numbers while requested sequences may be strings: compare numerically
+  // Stored sequences are numbers while requested sequences may be strings: compare numerically.
+  // An explicit stageSequence of 0 is a value to match, not an absent filter
   function isStageSequence(structure: Structure) {
     return (
-      (!stageSequence && !Array.isArray(stageSequences)) ||
-      (stageSequence && structure.stageSequence === stageSequence) ||
+      (stageSequence == null && !Array.isArray(stageSequences)) ||
+      (stageSequence != null && structure.stageSequence === stageSequence) ||
       (Array.isArray(stageSequences) &&
         structure.stageSequence != null &&
         stageSequences.some((sequence) => sequence != null && Number(sequence) === structure.stageSequence))
