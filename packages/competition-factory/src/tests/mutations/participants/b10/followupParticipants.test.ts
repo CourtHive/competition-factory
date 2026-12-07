@@ -370,3 +370,31 @@ describe('mergeParticipants input', () => {
     expect(stored.participantName).toEqual('Given Family');
   });
 });
+
+describe('scaledTeamAssignment teamParticipantIds', () => {
+  it('refuses an undefined or non-string team id before writing', () => {
+    const [a, b] = individualsTournament(4);
+    const added: any = tournamentEngine.addParticipants({
+      participants: [
+        {
+          participantType: TEAM_PARTICIPANT,
+          participantRole: COMPETITOR,
+          participantName: 'T',
+          individualParticipantIds: [a],
+        },
+      ],
+      returnParticipants: true,
+    });
+    const teamId = added.participants[0].participantId;
+    for (const badId of [undefined, null, 3, '']) {
+      const result: any = tournamentEngine.scaledTeamAssignment({
+        scaledParticipants: [{ participantId: b, scaleValue: 1 }],
+        teamParticipantIds: [teamId, badId],
+      });
+      expect(result.error).toEqual(INVALID_VALUES);
+      expect(tournamentEngine.findParticipant({ participantId: teamId }).participant.individualParticipantIds).toEqual([
+        a,
+      ]);
+    }
+  });
+});
