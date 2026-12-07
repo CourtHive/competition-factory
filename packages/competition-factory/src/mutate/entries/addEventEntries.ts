@@ -6,6 +6,7 @@ import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isRotatingPartnerDraw } from '@Validators/rotatingPartnerDraw';
 import { addDrawEntries } from '@Mutate/drawDefinitions/addDrawEntries';
 import { entityIdMismatch } from '@Helpers/parameters/entityIdMismatch';
+import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { refreshEntryPositions } from './refreshEntryPositions';
 import { isValidExtension } from '@Validators/isValidExtension';
@@ -27,19 +28,22 @@ import {
 
 // constants and types
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
-import { DIRECT_ACCEPTANCE, UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
+import { DIRECT_ACCEPTANCE, UNGROUPED, UNPAIRED, VALID_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { DOUBLES_EVENT, HYBRID_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
-import { MAIN } from '@Constants/drawDefinitionConstants';
+import { MAIN, validStages } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { unique } from '@Tools/arrays';
 import {
+  DRAW_DEFINITION_NOT_FOUND,
   EVENT_NOT_FOUND,
+  INVALID_ENTRY_STATUS,
   INVALID_PARTICIPANT_IDS,
+  INVALID_STAGE,
   INVALID_VALUES,
   MISSING_EVENT,
   MISSING_PARTICIPANT_IDS,
@@ -459,7 +463,31 @@ function validateAddEventEntriesParams(params: AddEventEntriesArgs, stack: strin
 
   if (!params.event?.eventId) return { error: EVENT_NOT_FOUND };
 
+  // an unrecognised status or stage would be stored on every entry; refused rather than written. An empty entryStage
+  // is the documented way to add entries that carry no stage, so it is not refused.
+  if (params.entryStatus != null && !VALID_ENTRY_STATUSES.includes(params.entryStatus))
+    return decorateResult({
+      result: { error: INVALID_ENTRY_STATUS },
+      context: { entryStatus: params.entryStatus },
+      stack,
+    });
+  if (params.entryStage != null && (params.entryStage as string) !== '' && !validStages.includes(params.entryStage))
+    return decorateResult({ result: { error: INVALID_STAGE }, context: { entryStage: params.entryStage }, stack });
+
+  // a drawId names a generated draw or a flight of this event; one that names neither would add the event entries
+  // and then fail to add the draw entries it was given for
+  if (params.drawId != null && !eventHasDraw(params.event, params.drawId, params.drawDefinition))
+    return decorateResult({ result: { error: DRAW_DEFINITION_NOT_FOUND }, context: { drawId: params.drawId }, stack });
+
   return { participantIds };
+}
+
+function eventHasDraw(event: Event, drawId: string, drawDefinition?: DrawDefinition) {
+  return (
+    drawDefinition?.drawId === drawId ||
+    (event.drawDefinitions ?? []).some((draw) => draw?.drawId === drawId) ||
+    (getFlightProfile({ event }).flightProfile?.flights ?? []).some((flight) => flight?.drawId === drawId)
+  );
 }
 
 // Helper to resolve policies and gender enforcement
