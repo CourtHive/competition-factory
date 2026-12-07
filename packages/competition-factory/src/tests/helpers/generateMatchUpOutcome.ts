@@ -43,25 +43,16 @@ export function generateMatchUpOutcome({
     matchUp: { score: { sets }, matchUpFormat },
   });
   const { calculatedWinningSide: winningSide } = analysis;
-  let scoreStringSide1;
-  let scoreStringSide2;
   const outcome = {
     matchUpFormat,
     sets,
   };
-  const winnerPerspective = generateScoreString(outcome);
-  const loserPerspective = generateScoreString({
+  // without a winningSide the sets are written in side order, so each string already reads from its own side
+  const scoreStringSide1 = generateScoreString(outcome);
+  const scoreStringSide2 = generateScoreString({
     ...outcome,
     reversed: true,
   });
-  // TODO(B10): A side-two winner leaves the fixture score strings opposite their named sides.
-  if (winningSide) {
-    scoreStringSide1 = winningSide === 1 ? winnerPerspective : loserPerspective;
-    scoreStringSide2 = winningSide === 1 ? loserPerspective : winnerPerspective;
-  } else {
-    scoreStringSide1 = winnerPerspective;
-    scoreStringSide2 = loserPerspective;
-  }
   const score = {
     sets,
     scoreStringSide1,

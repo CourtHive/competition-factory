@@ -41,9 +41,8 @@ export function avoidanceTest(
   const { avoidance, eventType, participantType, sex } = params;
   const { valuesCount = 10, valuesInstanceLimit, participantsCount = 32, drawType = SINGLE_ELIMINATION } = params;
 
-  let { seedsCount } = params;
-  // TODO(B10): A fixture requesting zero seeds creates eight seed assignments for 32 entrants.
-  if (!seedsCount) seedsCount = participantsCount / 4;
+  // an explicit zero requests no seeds; only an omitted seedsCount takes the default of a quarter of the entrants
+  const seedsCount = params.seedsCount ?? participantsCount / 4;
 
   // inContext participants carry their hydrated individualParticipants
   const { tournamentRecord }: any = mocksEngine.generateTournamentRecord({
