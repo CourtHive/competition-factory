@@ -16,6 +16,7 @@ import {
   INVALID_DATE,
   INVALID_ENTRY_STATUS,
   INVALID_STAGE,
+  INVALID_GENDER,
   INVALID_TIE_FORMAT,
   INVALID_VALUES,
   PARTICIPANT_NOT_FOUND,
@@ -407,6 +408,60 @@ describe('updateTieMatchUpScore checks the dual tally before writing', () => {
     const before = recordsState();
     const result: any = tournamentEngine.updateTieMatchUpScore({ drawId, matchUpId: dual.matchUpId });
     expect(result.error).toEqual(INVALID_VALUES);
+    expect(recordsState()).toEqual(before);
+  });
+});
+
+describe('modifyTieFormat checks every collection before changing any', () => {
+  const setup = () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat: twoCollections, gender: 'MALE' }],
+      setState: true,
+    });
+    return drawId;
+  };
+
+  it('refuses a later collection changed to a gender the event does not admit', () => {
+    const drawId = setup();
+    const before = recordsState();
+    const result: any = tournamentEngine.modifyTieFormat({
+      modifiedTieFormat: {
+        ...twoCollections,
+        collectionDefinitions: [
+          { ...twoCollections.collectionDefinitions[0], collectionName: 'Renamed' },
+          { ...twoCollections.collectionDefinitions[1], gender: 'FEMALE' },
+        ],
+      },
+      drawId,
+    });
+    expect(result.error).toEqual(INVALID_GENDER);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('refuses an added collection with a gender the event does not admit', () => {
+    const drawId = setup();
+    const before = recordsState();
+    const result: any = tournamentEngine.modifyTieFormat({
+      modifiedTieFormat: {
+        winCriteria: { valueGoal: 3 },
+        collectionDefinitions: [
+          { ...twoCollections.collectionDefinitions[0], collectionName: 'Renamed' },
+          twoCollections.collectionDefinitions[1],
+          {
+            collectionId: 'c3',
+            collectionName: 'X',
+            matchUpType: 'SINGLES',
+            matchUpCount: 1,
+            matchUpValue: 1,
+            gender: 'FEMALE',
+          },
+        ],
+      },
+      drawId,
+    });
+    expect(result.error).toEqual(INVALID_GENDER);
     expect(recordsState()).toEqual(before);
   });
 });

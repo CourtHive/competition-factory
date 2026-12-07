@@ -828,6 +828,62 @@ const followUpCases: AuditCase[] = [
       }),
   },
   {
+    method: 'modifyTieFormat',
+    late: "a collection renamed, then one given a gender the event's gender does not admit",
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat, gender: 'MALE' }],
+        setState: true,
+      });
+      return { drawId };
+    },
+    call: ({ drawId }) =>
+      tournamentEngine.modifyTieFormat({
+        modifiedTieFormat: {
+          ...tieFormat,
+          collectionDefinitions: [
+            { ...tieFormat.collectionDefinitions[0], collectionName: 'Renamed' },
+            { ...tieFormat.collectionDefinitions[1], gender: 'FEMALE' },
+          ],
+        } as any,
+        drawId,
+      }),
+  },
+  {
+    method: 'modifyTieFormat',
+    late: "a collection renamed, then a collection added with a gender the event's gender does not admit",
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 2, eventType: TEAM_EVENT, tieFormat, gender: 'MALE' }],
+        setState: true,
+      });
+      return { drawId };
+    },
+    call: ({ drawId }) =>
+      tournamentEngine.modifyTieFormat({
+        modifiedTieFormat: {
+          winCriteria: { valueGoal: 3 },
+          collectionDefinitions: [
+            { ...tieFormat.collectionDefinitions[0], collectionName: 'Renamed' },
+            tieFormat.collectionDefinitions[1],
+            {
+              collectionId: 'c3',
+              collectionName: 'X',
+              matchUpType: 'SINGLES',
+              matchUpCount: 1,
+              matchUpValue: 1,
+              gender: 'FEMALE',
+            },
+          ],
+        } as any,
+        drawId,
+      }),
+  },
+  {
     method: 'updateTieMatchUpScore',
     late: 'a round robin dual whose stored group holds no positionAssignments, so its tally refuses',
     setup: () => {
