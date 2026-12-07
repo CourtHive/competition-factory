@@ -10,7 +10,6 @@
   "src/assemblies/generators/mocks": 160,
   "src/assemblies/generators/simulation": 32,
   "src/assemblies/generators/tournamentRecords": 37,
-  "src/assemblies/tools": 1,
   "src/functions/global": 1,
   "src/functions/sorters": 10,
   "src/global/state": 10,
