@@ -75,7 +75,14 @@ export function bulkScheduleMatchUps(params: BulkScheduleMatchUpsArgs) {
   // one graph for the whole call, read from the stored draws (no hydration): both passes over every tournament reuse it
   const { matchUpDependencies, matchUps: inContextMatchUps } = getLeanMatchUpDependencies({ tournamentRecords });
 
-  // TODO(B10): A context ID naming an unknown tournament is dropped without being reported missing.
+  // a context ID naming a tournament not among tournamentRecords is reported in notFoundMatchUpIds
+  const knownTournamentIds = new Set(Object.values(tournamentRecords).map(({ tournamentId }) => tournamentId));
+  matchUpContextIds?.forEach((contextIds) => {
+    if (contextIds?.matchUpId && !knownTournamentIds.has(contextIds.tournamentId)) {
+      notFoundMatchUpIds.push(contextIds.matchUpId);
+    }
+  });
+
   const tournamentBatches = Object.values(tournamentRecords)
     .map((tournamentRecord: Tournament) => {
       const { tournamentId } = tournamentRecord;

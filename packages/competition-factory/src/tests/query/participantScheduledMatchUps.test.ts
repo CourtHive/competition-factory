@@ -189,8 +189,9 @@ test('filters out matchUps without required schedule attributes', () => {
   });
 
   expect(result.success).toEqual(true);
-  // matchUps without both scheduledDate and scheduledTime should be filtered out
-  expect(Object.keys(result.scheduledMatchUps).length).toEqual(0);
+  // a matchUp with no schedule attribute is filtered out; a date-only matchUp is returned under its date
+  expect(Object.keys(result.scheduledMatchUps)).toEqual(['2024-01-15']);
+  expect(result.scheduledMatchUps['2024-01-15'].map(({ matchUpId }) => matchUpId)).toEqual(['test-1']);
 });
 
 test('works with custom scheduleAttributes', () => {
