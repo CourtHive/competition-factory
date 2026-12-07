@@ -5,10 +5,10 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
-import { DOUBLES_EVENT } from '@Constants/eventConstants';
+import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
+import { DOUBLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
-import {} from '@Constants/errorConditionConstants';
+import { PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
 
 function individualsTournament(participantsCount = 6) {
   const result: any = mocksEngine.generateTournamentRecord({
@@ -141,5 +141,32 @@ describe('a pair is the same pair whichever order its individuals are given in',
     expect(entryResult.success).toEqual(true);
     expect(pairsOf(c, d).length).toEqual(1);
     expect(entryResult.newParticipantIds).toEqual([pairsOf(c, d)[0].participantId]);
+  });
+});
+
+describe('an unknown participant in a lookup is PARTICIPANT_NOT_FOUND', () => {
+  it('assignTieMatchUpParticipantId refuses a teamParticipantId that is not in the record', () => {
+    const result: any = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT }],
+      setState: true,
+    });
+    const drawId = result.drawIds[0];
+    const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+    const tieMatchUp = matchUps.find(
+      (matchUp: any) => matchUp.matchUpType !== 'TEAM' && matchUp.collectionId && matchUp.roundNumber === 1,
+    );
+    const dualMatchUp = matchUps.find((matchUp: any) => matchUp.matchUpId === tieMatchUp.matchUpTieId);
+    const teamId = dualMatchUp.sides[0].participantId;
+    const team = allParticipants().find((participant: any) => participant.participantId === teamId);
+    const individualId = team.individualParticipantIds[0];
+
+    const assignResult: any = tournamentEngine.assignTieMatchUpParticipantId({
+      tieMatchUpId: tieMatchUp.matchUpId,
+      teamParticipantId: 'no-such-team',
+      participantId: individualId,
+      drawId,
+    });
+    expect(assignResult.error).toEqual(PARTICIPANT_NOT_FOUND);
+    expect(TEAM_PARTICIPANT).toEqual(team.participantType);
   });
 });
