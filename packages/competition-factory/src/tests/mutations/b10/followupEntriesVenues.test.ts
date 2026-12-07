@@ -9,6 +9,7 @@ import {
   COURT_NOT_FOUND,
   DRAW_DEFINITION_NOT_FOUND,
   EVENT_NOT_FOUND,
+  INVALID_DATE,
   INVALID_ENTRY_STATUS,
   INVALID_STAGE,
   PARTICIPANT_NOT_FOUND,
@@ -214,5 +215,13 @@ describe('unknown ids are refused, not skipped', () => {
     });
     expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
     expect(recordsState()).toEqual(before);
+  });
+});
+
+describe('clearScheduledMatchUps', () => {
+  it('refuses a scheduledDate that is not a date', () => {
+    mocksEngine.generateTournamentRecord({ setState: true });
+    const result: any = tournamentEngine.clearScheduledMatchUps({ scheduledDates: ['bad'] });
+    expect(result.error).toEqual(INVALID_DATE);
   });
 });

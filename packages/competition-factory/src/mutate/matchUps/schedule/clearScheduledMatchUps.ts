@@ -4,7 +4,9 @@ import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpScheduleLocked } from '@Query/matchUp/isScheduleLocked';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { hasSchedule } from '@Query/matchUp/hasSchedule';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { findEvent } from '@Acquire/findEvent';
+import { isValidDateString } from '@Tools/dateTime';
 import { isObject } from '@Tools/objects';
 
 // constants and types
@@ -14,6 +16,7 @@ import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
+  INVALID_DATE,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
@@ -74,6 +77,13 @@ export function clearScheduledMatchUps(params: ClearScheduledMatchUpsArgs): Resu
     scheduledDates,
     venueIds,
   } = params;
+
+  // a date filter that is not a list of dates would match nothing and report success; refused instead
+  if (scheduledDates != null) {
+    if (!Array.isArray(scheduledDates)) return { error: INVALID_VALUES, info: 'scheduledDates must be an array' };
+    const invalidDates = scheduledDates.filter((date) => !isValidDateString(date));
+    if (invalidDates.length) return decorateResult({ result: { error: INVALID_DATE }, context: { invalidDates } });
+  }
 
   const tournamentRecords = resolveTournamentRecords(params);
 
