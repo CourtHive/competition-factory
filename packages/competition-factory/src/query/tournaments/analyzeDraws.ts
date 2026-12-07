@@ -1,9 +1,11 @@
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getStructureGroups } from '@Query/structure/getStructureGroups';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getStructureLinks } from '@Query/drawDefinition/linkGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
+import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { stageOrder } from '@Constants/drawDefinitionConstants';
 import { ensureInt } from '@Tools/ensureInt';
 
@@ -103,18 +105,16 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     const structuresData = structures.map((structure) => {
       const { stage, stageSequence, structureId } = structure;
       const orderNumber = stageOrder[stage];
-      const { inContextStructureMatchUps } = getStructureDrawPositionProfiles({
-        drawDefinition,
-        structureId,
-        structure,
-        event,
-      });
-      const matchUpsWithWinningSide = inContextStructureMatchUps?.filter(
+      // an AD_HOC structure has no draw positions, so the position profile refuses it: its matchUps are read directly
+      const inContextStructureMatchUps: HydratedMatchUp[] = isAdHoc({ structure })
+        ? getAllStructureMatchUps({ drawDefinition, structure, event, inContext: true }).matchUps
+        : getStructureDrawPositionProfiles({ drawDefinition, structureId, structure, event })
+            .inContextStructureMatchUps;
+      const matchUpsWithWinningSide = inContextStructureMatchUps.filter(
         ({ winningSide }: HydratedMatchUp) => winningSide,
       );
 
-      // TODO(B10): An AD_HOC draw has no matches in this profile and throws here during analysis.
-      const winningSideCount = matchUpsWithWinningSide.filter(Boolean).length || 0;
+      const winningSideCount = matchUpsWithWinningSide.length;
 
       // this structure's own count: the draw's running total, subtracted here, under-counted every structure after
       // the first (a FIRST_MATCH_LOSER_CONSOLATION 8 with three round 1 results reported 6 matchUps without an
@@ -197,14 +197,17 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     const mainIsRoundRobin = !!structuresOf(
       structures.find((structure: Structure) => structure.structureId === mainStructure?.structureId),
     );
+    // a MAIN that feeds another structure (a consolation, a playoff) is never prunable: its links are `{ source, target }`,
+    // and only the outgoing ones carry participants out of it. Inactive matchUps are read from the first round the
+    // structure records, which is not round 1 in a stored bracket that starts later.
+    const firstRoundNumber = mainStructure?.roundNumbers?.[0];
     const canBePruned =
       mainStructure &&
       !mainIsRoundRobin &&
-      // TODO(B10): A MAIN with two outgoing links is marked prunable because the links object has no length.
-      !links?.length &&
-      mainStructure.activeRounds.length &&
-      // TODO(B10): A stored bracket starting in round two throws when analysis reads the absent round one.
-      (mainStructure.roundProfile[1].inactiveCount || mainStructure.inactiveRounds.length);
+      !links?.source?.length &&
+      mainStructure.activeRounds?.length &&
+      ((firstRoundNumber !== undefined && mainStructure.roundProfile?.[firstRoundNumber]?.inactiveCount) ||
+        mainStructure.inactiveRounds?.length);
 
     const drawId = drawDefinition.drawId;
 

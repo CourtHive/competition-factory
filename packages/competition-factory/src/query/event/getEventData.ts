@@ -172,7 +172,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
       drawType,
       drawId,
       display: findExtension({ element: drawDefinition, name: DISPLAY }).extension?.value,
-      // TODO(B10): With an empty structure, FULL reports a generated and completed draw while STUBS reports neither.
+      // as getDrawData reads them: generated when a structure holds matchUps, completed when every one is completed
       drawGenerated: leafMatchUps.length > 0,
       drawCompleted:
         leafMatchUps.length > 0 && leafMatchUps.every((matchUp) => completedStatuses.includes(matchUp?.matchUpStatus)),
