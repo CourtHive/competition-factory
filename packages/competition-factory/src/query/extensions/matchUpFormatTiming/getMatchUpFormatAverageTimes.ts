@@ -25,13 +25,15 @@ export function getMatchUpFormatAverageTimes({
   eventScheduling,
   policy,
 }: FormatTimingArgs) {
-  // TODO(B10): A flat minutes block returned by lookup throws here when treated as a list.
-  const eventAverageTimes =
+  // a stored block that is not a list of category times (a bare `{ minutes }`) is read as no event timing, as
+  // `findCategoryTiming` reads every other non-list block
+  const eventBlock =
     eventScheduling?.matchUpAverageTimes &&
     findMatchupFormatAverageTimes({
       ...eventScheduling,
       matchUpFormat,
-    })?.map(eventOverrideMinutes);
+    });
+  const eventAverageTimes = Array.isArray(eventBlock) ? eventBlock.map(eventOverrideMinutes) : undefined;
 
   const tournamentAverageTimes =
     tournamentScheduling?.matchUpAverageTimes &&

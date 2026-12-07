@@ -7,25 +7,11 @@ export function findMatchupFormatAverageTimes<T extends SchedulingCategoryTimes[
   matchUpFormat?: string;
 }): T | undefined {
   const { matchUpAverageTimes, matchUpFormat } = params ?? {};
-  // first find all matchUpAverageTime definitions which include matchUpFormats...
-  // ... that either exactly match or start with the target matchUpFormat.
-  // TODO(B10): Only an exact code matches. A table keyed by a format prefix is skipped.
-  const codeMatches =
-    matchUpAverageTimes
-      ?.map(({ matchUpFormatCodes }) => {
-        return matchUpFormatCodes?.filter((code) => code === matchUpFormat);
-      })
-      .flat()
-      .filter(Boolean)
-      // sort by length; shortest first; prioritize first match
-      .sort((a, b) => (a?.length || 0) - (b?.length || 0)) ?? [];
-
-  // determine if there is an exact match
-  const exactCodeMatch = codeMatches.includes(matchUpFormat);
-  // select the exact match or the shortest code which matches
-  const targetCode = exactCodeMatch ? matchUpFormat : codeMatches[0];
-  const targetDefinition = matchUpAverageTimes?.find(
-    ({ matchUpFormatCodes, averageTimes }) => matchUpFormatCodes?.find((code) => targetCode === code) && averageTimes,
+  // A definition applies to the exact code it lists, never to a code it is a prefix of: `SET3-S:6/TB7` and
+  // `SET3-S:6/TB7-F:TB10` are different formats with different times. The first definition listing the code wins.
+  if (matchUpFormat === undefined || !Array.isArray(matchUpAverageTimes)) return undefined;
+  const targetDefinition = matchUpAverageTimes.find(
+    (definition) => definition?.matchUpFormatCodes?.includes(matchUpFormat) && definition.averageTimes,
   );
   return targetDefinition?.averageTimes;
 }
