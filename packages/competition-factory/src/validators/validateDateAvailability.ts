@@ -85,7 +85,10 @@ function canonicalAvailability(availability: Availability): Availability {
     startTime: canonicalTime(availability.startTime),
     endTime: canonicalTime(availability.endTime),
   };
-  if (availability.date) canonical.date = canonicalDate(availability.date);
+  // an undated window has one form, with no date key, so a null or '' date is the same undated window as a missing one
+  // and a second undated window is refused however it is written
+  if (isClearingValue(availability.date)) delete canonical.date;
+  else canonical.date = canonicalDate(availability.date);
   if (Array.isArray(availability.bookings)) {
     canonical.bookings = availability.bookings.map((booking: Booking) => ({
       ...booking,

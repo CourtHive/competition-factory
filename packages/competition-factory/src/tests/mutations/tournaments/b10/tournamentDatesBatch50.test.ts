@@ -145,3 +145,94 @@ describe('court availability refuses what is not a date or a window', () => {
     expect(result.error).toBeDefined();
   });
 });
+
+describe('every tournament date bound is a calendar day', () => {
+  function tournament() {
+    mocksEngine.generateTournamentRecord({ setState: true, startDate, endDate });
+  }
+  const info = () => tournamentEngine.getTournamentInfo().tournamentInfo;
+
+  it('an active date on the day of a start carrying a time is in range', () => {
+    tournament();
+    const result: any = tournamentEngine.setTournamentDates({
+      startDate: `${matchDay}T12:00`,
+      activeDates: [matchDay],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.success).toEqual(true);
+  });
+
+  it('a start and end on the same day are in order whatever their times', () => {
+    tournament();
+    const result: any = tournamentEngine.setTournamentDates({ startDate: `${matchDay}T12:00`, endDate: matchDay });
+    expect(result.error).toBeUndefined();
+    expect([info().startDate, info().endDate]).toEqual([matchDay, matchDay]);
+  });
+
+  it('a start carrying a time on the last day leaves the end date as it was', () => {
+    tournament();
+    const result: any = tournamentEngine.setTournamentStartDate({ startDate: `${endDate}T12:00` });
+    expect(result.success).toEqual(true);
+    expect(info().endDate).toEqual(endDate);
+  });
+
+  it('a start or end given with a time is stored as its calendar day', () => {
+    tournament();
+    const result: any = tournamentEngine.setTournamentDates({
+      startDate: '2026-12-03T12:00',
+      endDate: '2026-12-08T18:30',
+    });
+    expect(result.success).toEqual(true);
+    expect([info().startDate, info().endDate]).toEqual(['2026-12-03', '2026-12-08']);
+  });
+});
+
+describe('an undated availability window has one form', () => {
+  function courtAndVenue() {
+    mocksEngine.generateTournamentRecord({
+      venueProfiles: [{ venueId: 'v', courtsCount: 1, startTime: '08:00', endTime: '20:00' }],
+      setState: true,
+      startDate,
+      endDate,
+    });
+    return tournamentEngine.getVenuesAndCourts().courts[0];
+  }
+
+  it.each([null, ''])('a court refuses a second undated window written as %j', (date) => {
+    const { courtId, dateAvailability } = courtAndVenue();
+    const result: any = tournamentEngine.modifyCourtAvailability({
+      dateAvailability: [
+        { startTime: '08:00', endTime: '12:00' },
+        { date, startTime: '14:00', endTime: '20:00' },
+      ],
+      courtId,
+    });
+    expect(result.error).toBeDefined();
+    expect(tournamentEngine.getVenuesAndCourts().courts[0].dateAvailability).toEqual(dateAvailability);
+  });
+
+  it.each([null, ''])('a venue refuses a second undated window written as %j', (date) => {
+    courtAndVenue();
+    const result: any = tournamentEngine.modifyVenue({
+      venueId: 'v',
+      modifications: {
+        dateAvailability: [
+          { startTime: '08:00', endTime: '12:00' },
+          { date, startTime: '14:00', endTime: '20:00' },
+        ],
+      },
+    });
+    expect(result.error).toBeDefined();
+  });
+
+  it.each([null, ''])('a single undated window written as %j is stored without a date', (date) => {
+    const { courtId } = courtAndVenue();
+    const result: any = tournamentEngine.modifyCourtAvailability({
+      dateAvailability: [{ date, startTime: '08:00', endTime: '20:00' }],
+      courtId,
+    });
+    expect(result.success).toEqual(true);
+    const [stored] = tournamentEngine.getVenuesAndCourts().courts[0].dateAvailability;
+    expect('date' in stored).toEqual(false);
+  });
+});
