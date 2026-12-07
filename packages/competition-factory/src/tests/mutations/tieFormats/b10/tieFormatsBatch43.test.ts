@@ -2,12 +2,14 @@ import { generateCollectionMatchUps } from '@Helpers/drawTopology/templates/tieM
 import { getTargetTeamMatchUps } from '@Query/hierarchical/tieFormats/getTargetTeamMatchUps';
 import { getItemTieFormat } from '@Query/hierarchical/tieFormats/getItemTieFormat';
 import { updateTieFormat } from '@Mutate/tieFormat/updateTieFormat';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import * as tools from '@Assemblies/tools';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { INVALID_MATCHUP, INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 
@@ -242,5 +244,57 @@ describe('internal tie format updater', () => {
     const newLines = matchUp.tieMatchUps.filter(({ collectionId }) => collectionId === 'new');
     expect(newLines.length).toEqual(1);
     expect(matchUp.tieMatchUps.length).toEqual(linesBefore + 1);
+  });
+});
+
+describe('collection group edits that are refused', () => {
+  function scoredTeamTournament() {
+    const {
+      tournamentRecord,
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 8, tieFormat: resolveTieFormat(tieFormatConstants.USTA_BREWER_CUP), eventType: TEAM }],
+      policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
+    });
+    tournamentEngine.setState(tournamentRecord);
+
+    const teamMatchUp = tournamentEngine.allTournamentMatchUps({
+      matchUpFilters: { matchUpTypes: [TEAM], roundNumbers: [1] },
+    }).matchUps[0];
+    const line = teamMatchUp.tieMatchUps.find(({ matchUpType }) => matchUpType === DOUBLES);
+    const outcome = {
+      winningSide: 1,
+      score: {
+        scoreStringSide1: '8-1',
+        scoreStringSide2: '1-8',
+        sets: [{ setNumber: 1, side1Score: 8, side2Score: 1, winningSide: 1 }],
+      },
+    };
+    const result: any = tournamentEngine.setMatchUpStatus({ matchUpId: line.matchUpId, outcome, drawId });
+    expect(result.success).toEqual(true);
+    return { drawId, teamMatchUpId: teamMatchUp.matchUpId };
+  }
+
+  function storedDraw(drawId: string) {
+    return JSON.stringify(tournamentEngine.getEvent({ drawId }).drawDefinition);
+  }
+
+  it('leaves the stored draw unchanged when the new group fails validation', () => {
+    const { drawId, teamMatchUpId } = scoredTeamTournament();
+    const pinned = tournamentEngine.findMatchUp({ matchUpId: teamMatchUpId, drawId }).matchUp;
+    expect(pinned.tieFormat).toBeDefined();
+    const before = storedDraw(drawId);
+
+    const { event } = tournamentEngine.getEvent({ drawId });
+    const collectionIds = event.tieFormat.collectionDefinitions
+      .filter(({ collectionGroupNumber }) => !collectionGroupNumber)
+      .map(({ collectionId }) => collectionId);
+    const result: any = tournamentEngine.addCollectionGroup({
+      groupDefinition: { groupName: 'Invalid', groupValue: 'a' },
+      collectionIds,
+      drawId,
+    });
+    expect(result.error).toEqual(INVALID_TIE_FORMAT);
+    expect(storedDraw(drawId)).toEqual(before);
   });
 });
