@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // constants
 import { END_DATE, END_TIME, RESUME_TIME, SCHEDULED_DATE, START_TIME, STOP_TIME } from '@Constants/timeItemConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
+import { DOUBLES_SINGLES, SINGLES_DOUBLES } from '@Constants/scheduleConstants';
 import { SCHEDULE_TIMING } from '@Constants/extensionConstants';
+import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 
 const ORIGINAL_TZ = process.env.TZ;
 const MATCHUP_FORMAT = 'SET3-S:6/TB7';
@@ -296,5 +298,40 @@ describe('findMatchUpFormatTiming keeps an explicit 0', () => {
       defaultAverageMinutes: 80,
     });
     expect(result.averageMinutes).toEqual(0);
+  });
+});
+
+describe('format timing keeps an explicit 0 for an event type', () => {
+  const recoveryPolicy = (minutes: Record<string, number>) => ({
+    [POLICY_TYPE_SCHEDULING]: {
+      matchUpRecoveryTimes: [{ matchUpFormatCodes: [MATCHUP_FORMAT], recoveryTimes: [{ minutes }] }],
+    },
+  });
+
+  it('reads an event type stated as 0 minutes rather than the default minutes', () => {
+    const policyDefinitions: any = recoveryPolicy({ [SINGLES]: 0, default: 60 });
+    policyDefinitions[POLICY_TYPE_SCHEDULING].matchUpAverageTimes = [
+      { matchUpFormatCodes: [MATCHUP_FORMAT], averageTimes: [{ minutes: { [SINGLES]: 0, default: 75 } }] },
+    ];
+    mocksEngine.generateTournamentRecord({ policyDefinitions, setState: true });
+    let result: any = tournamentEngine.findMatchUpFormatTiming({ matchUpFormat: MATCHUP_FORMAT, eventType: SINGLES });
+    expect(result.recoveryMinutes).toEqual(0);
+    expect(result.averageMinutes).toEqual(0);
+    result = tournamentEngine.findMatchUpFormatTiming({ matchUpFormat: MATCHUP_FORMAT, eventType: DOUBLES });
+    expect(result.recoveryMinutes).toEqual(60);
+    expect(result.averageMinutes).toEqual(75);
+  });
+
+  it.each([
+    [SINGLES, SINGLES_DOUBLES],
+    [DOUBLES, DOUBLES_SINGLES],
+  ])('keeps a %s type-change recovery stated as 0 (%s)', (eventType, key) => {
+    mocksEngine.generateTournamentRecord({
+      policyDefinitions: recoveryPolicy({ default: 30, [key]: 0 }),
+      setState: true,
+    });
+    let result: any = tournamentEngine.findMatchUpFormatTiming({ matchUpFormat: MATCHUP_FORMAT, eventType });
+    expect(result.recoveryMinutes).toEqual(30);
+    expect(result.typeChangeRecoveryMinutes).toEqual(0);
   });
 });

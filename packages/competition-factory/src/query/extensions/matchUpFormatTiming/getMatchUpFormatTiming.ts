@@ -248,7 +248,8 @@ type MatchUpFormatTimesArgs = {
 /** the minutes for the matchUp's own type, else the default; a line never reads a TEAM figure */
 function minutesFor(minutes: Record<string, any> | undefined, eventType: string) {
   if (!minutes) return minutes;
-  return minutes[eventType] || minutes.default;
+  // an event type stated as 0 minutes is a value: only an absent one reads the default
+  return minutes[eventType] ?? minutes.default;
 }
 
 export function matchUpFormatTimes({ timingDetails, playedMinutes, eventType }: MatchUpFormatTimesArgs): ResultType & {
@@ -281,9 +282,10 @@ export function matchUpFormatTimes({ timingDetails, playedMinutes, eventType }: 
 
   const formatChangeKey = isMatchUpEventType(SINGLES_EVENT)(eventType) ? SINGLES_DOUBLES : DOUBLES_SINGLES;
 
+  // a stated type-change figure is used whatever it is, 0 included; absent, the ordinary recovery applies
   const typeChangeRecoveryMinutes =
     recoveryTimes?.minutes &&
-    ((recoveryKeys?.includes(formatChangeKey) && recoveryTimes.minutes[formatChangeKey]) || recoveryMinutes);
+    (recoveryKeys.includes(formatChangeKey) ? recoveryTimes.minutes[formatChangeKey] : recoveryMinutes);
 
   // Overnight is a property of the day boundary rather than of the format, so it
   // is resolved independently of averageMinutes. Stays undefined when no policy
