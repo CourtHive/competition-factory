@@ -17,8 +17,8 @@ import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
 export function matchUpScore(params) {
   const { matchUpFormat, matchUpStatus, winningSide, score, setTBlast } = params;
-  // TODO(B10): An absent score returns its sets outside the score property read by callers.
-  if (!score) return { sets: [] };
+  // callers read `score`, so an absent score is returned there too
+  if (!score) return { score: { sets: [] } };
 
   // The write path canonicalises a tiebreak-only set: its points live in the tiebreak fields. A set that
   // arrived with them in the game fields was stored that way, printed `[10-8]` here, and then hydrated to
@@ -65,7 +65,6 @@ export function matchUpScore(params) {
   // returned object look like a complete score while silently dropping anything else the caller had
   // set — e.g. score.side1PointScore on an in-progress matchUp — so a caller assigning the result
   // over its own score lost data. Spreading keeps `score` in, `score` out. See competition-factory#4564.
-  // TODO(B10): Valid sets without set numbers lose the overtime phase and result string.
   const stamped = overtimeStamped({ parsedFormat, sets, matchUpStatus, incoming: score.overtime });
   if (!stamped.overtime && score.overtime?.decidedIn === 'EXTERNAL' && matchUpStatus === COMPLETED) {
     // a result decided outside its score in a format without overtime (standings phase 2 § 1.1)
@@ -101,9 +100,11 @@ function overtimeStamped({
   const layout = parsedFormat && overtimeLayout(parsedFormat as FormatStructure);
   if (!layout) return { sets };
 
-  const phased = sets.map((set) => {
-    const period = set?.setNumber ? scoringPeriod(layout, set.setNumber) : undefined;
-    return period ? { ...set, ...period } : set;
+  // setNumber is optional: an unnumbered set is the period its position names
+  const phased = sets.map((set, index) => {
+    const setNumber = set?.setNumber ?? index + 1;
+    const period = scoringPeriod(layout, setNumber);
+    return period ? { ...set, setNumber, ...period } : set;
   });
   const context = overtimeScoreContext(parsedFormat as FormatStructure, phased, matchUpStatus ?? '');
   if (!context) return { sets: phased };
