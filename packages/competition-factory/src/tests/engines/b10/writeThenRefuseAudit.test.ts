@@ -195,6 +195,20 @@ const doublesInTeamLineUp = (sideIds: string[]) =>
     participantId,
   }));
 
+function doublesEvent() {
+  const {
+    eventIds: [eventId],
+  } = mocksEngine.generateTournamentRecord({
+    eventProfiles: [{ eventType: DOUBLES_EVENT, category: { ageCategoryCode: 'U10' } }],
+    participantsProfile: { participantsCount: 8, participantType: INDIVIDUAL },
+    setState: true,
+  });
+  const ids = tournamentEngine
+    .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+    .participants.map(({ participantId }) => participantId);
+  return { eventId, ids };
+}
+
 // methods that once wrote part of a change and then refused
 const knownCases: AuditCase[] = [
   {
@@ -762,8 +776,27 @@ const venueCases: AuditCase[] = [
   },
 ];
 
+// the pair's entry is refused only once the new pair exists
+const entryPairCases: AuditCase[] = [
+  {
+    method: 'addEventEntryPairs',
+    late: 'a new pair whose entry the event category refuses',
+    setup: () => doublesEvent(),
+    call: ({ eventId, ids }) =>
+      tournamentEngine.addEventEntryPairs({ participantIdPairs: [[ids[0], ids[1]]], enforceCategory: true, eventId }),
+  },
+];
+
 describe('a public mutation that refuses leaves the stored state as it was', () => {
-  const cases = [...knownCases, ...examinedCases, ...tieFormatCases, ...pairCases, ...signInCases, ...venueCases];
+  const cases = [
+    ...knownCases,
+    ...examinedCases,
+    ...tieFormatCases,
+    ...pairCases,
+    ...signInCases,
+    ...venueCases,
+    ...entryPairCases,
+  ];
   for (const { method, late, setup, call, state = recordsState } of cases) {
     it(`${method}: ${late}`, () => {
       const context = setup();
