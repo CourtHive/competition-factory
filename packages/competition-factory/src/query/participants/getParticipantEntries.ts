@@ -13,7 +13,7 @@ import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
 import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
-import { timeSort, timeStringMinutes } from '@Tools/dateTime';
+import { timeStringMinutes } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
@@ -1108,6 +1108,20 @@ function computeRRFinishingPositions({
 const isUnplayedExit = (scheduleItem: { matchUpStatus?: MatchUpStatusUnion; checkScoreHasValue?: boolean }) =>
   isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
 
+/**
+ * Orders schedule items by scheduled date, then by the minutes of their scheduled time. The items are objects, so they
+ * are compared on their fields: a comparator for time strings would read every item as midnight and leave them unsorted.
+ */
+export function scheduleItemSort(
+  a: { scheduledDate?: string; scheduledTime?: string },
+  b: { scheduledDate?: string; scheduledTime?: string },
+): number {
+  const dateA = a.scheduledDate ?? '';
+  const dateB = b.scheduledDate ?? '';
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+  return timeStringMinutes(a.scheduledTime) - timeStringMinutes(b.scheduledTime);
+}
+
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
   const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
   const scheduleConflicts: { [key: string]: ScheduleConflict } = {};
@@ -1120,7 +1134,7 @@ function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAna
     return dateItems;
   }, idRecord());
 
-  Object.values(dateItems).forEach((items: any) => items.sort(timeSort));
+  Object.values(dateItems).forEach((items: any) => items.sort(scheduleItemSort));
 
   for (const scheduleItem of scheduleItems) {
     const { typeChangeTimeAfterRecovery, timeAfterRecovery, scheduledDate, scheduledTime } = scheduleItem;
