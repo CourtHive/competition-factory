@@ -6,10 +6,14 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import {
+  COURT_NOT_FOUND,
   DRAW_DEFINITION_NOT_FOUND,
+  EVENT_NOT_FOUND,
   INVALID_ENTRY_STATUS,
   INVALID_STAGE,
   PARTICIPANT_NOT_FOUND,
+  STRUCTURE_NOT_FOUND,
+  VENUE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 // a copy that later in-place edits cannot reach
@@ -132,6 +136,81 @@ describe('assignSeedPositions', () => {
       ],
       structureId,
       drawId,
+    });
+    expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
+    expect(recordsState()).toEqual(before);
+  });
+});
+
+describe('unknown ids are refused, not skipped', () => {
+  const venueSetup = () => {
+    const {
+      venueIds: [venueId],
+    } = mocksEngine.generateTournamentRecord({
+      venueProfiles: [{ courtsCount: 2 }],
+      setState: true,
+    });
+    const { venue } = tournamentEngine.findVenue({ venueId });
+    return { venueId, courtIds: venue.courts.map(({ courtId }) => courtId) };
+  };
+
+  it('disableCourts refuses an unknown courtId before disabling any court', () => {
+    const { courtIds } = venueSetup();
+    const before = recordsState();
+    const result: any = tournamentEngine.disableCourts({ courtIds: [courtIds[0], 'no-such-court'] });
+    expect(result.error).toEqual(COURT_NOT_FOUND);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('disableVenues refuses an unknown venueId before disabling any venue', () => {
+    const { venueId } = venueSetup();
+    const before = recordsState();
+    const result: any = tournamentEngine.disableVenues({ venueIds: [venueId, 'no-such-venue'] });
+    expect(result.error).toEqual(VENUE_NOT_FOUND);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('renameStructures refuses an unknown structureId before renaming any structure', () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const structureId = drawDefinition.structures[0].structureId;
+    const before = recordsState();
+    const result: any = tournamentEngine.renameStructures({
+      structureDetails: [
+        { structureId, structureName: 'Renamed' },
+        { structureId: 'no-such-structure', structureName: 'Other' },
+      ],
+      drawId,
+    });
+    expect(result.error).toEqual(STRUCTURE_NOT_FOUND);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('deleteEvents refuses an unknown eventId before deleting any event', () => {
+    const {
+      eventIds: [eventId],
+    } = mocksEngine.generateTournamentRecord({ eventProfiles: [{}], setState: true });
+    const before = recordsState();
+    const result: any = tournamentEngine.deleteEvents({ eventIds: [eventId, 'no-such-event'] });
+    expect(result.error).toEqual(EVENT_NOT_FOUND);
+    expect(recordsState()).toEqual(before);
+  });
+
+  it('modifyEntriesStatus at event scope refuses an unknown participantId before writing', () => {
+    const {
+      eventIds: [eventId],
+    } = mocksEngine.generateTournamentRecord({
+      eventProfiles: [{ participantsProfile: { participantsCount: 8 } }],
+      setState: true,
+    });
+    const { event } = tournamentEngine.getEvent({ eventId });
+    const before = recordsState();
+    const result: any = tournamentEngine.modifyEntriesStatus({
+      participantIds: [event.entries[0].participantId, 'no-such-participant'],
+      entryStatus: 'ALTERNATE',
+      eventId,
     });
     expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
     expect(recordsState()).toEqual(before);

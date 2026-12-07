@@ -5,7 +5,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { expect, test } from 'vitest';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { EVENT_NOT_FOUND, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 
@@ -77,9 +77,9 @@ test.each([tournamentEngineSync])('can create flightProfile on addDrawDefinition
   result = await tournamentEngine.deleteEvents({ eventIds: [] });
   expect(result.success).toEqual(true);
 
-  // successful because not found
+  // an unknown eventId is refused, not skipped
   result = await tournamentEngine.deleteEvents({ eventIds: ['bogus'] });
-  expect(result.success).toEqual(true);
+  expect(result.error).toEqual(EVENT_NOT_FOUND);
 
   result = await tournamentEngine.deleteEvents({ eventIds: [eventId] });
   expect(result.success).toEqual(true);

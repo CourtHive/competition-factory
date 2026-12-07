@@ -26,6 +26,7 @@ import {
   MISSING_EVENT,
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
   PARTICIPANT_ENTRY_NOT_FOUND,
+  PARTICIPANT_NOT_FOUND,
   MISSING_VALUE,
   INVALID_VALUES,
   INVALID_STAGE,
@@ -158,15 +159,18 @@ export function modifyEntriesStatus({
 
   const updateEventEntries = !!((!flight && !drawDefinition) || entryStatus === WITHDRAWN || (eventSync && singleDraw));
 
-  // Refuse before writing: with a draw scope, each participant must have an entry this call will change.
-  const notInScope = participantsNotInScope({ participantIds, updateEventEntries, drawDefinition, flight, event });
-  if (notInScope.length)
-    return decorateResult({
-      result: { error: PARTICIPANT_ENTRY_NOT_FOUND },
-      info: 'Participants not entered in the draw or flight',
-      context: { participantIds: notInScope, drawId },
-      stack,
-    });
+  // Refuse before writing: each participant must have an entry this call will change, in the draw or flight when the
+  // call has one, else in the event. One the tournament does not know at event scope is not found.
+  const scopeRefusal = entriesScopeRefusal({
+    tournamentParticipants,
+    updateEventEntries,
+    participantIds,
+    drawDefinition,
+    flight,
+    drawId,
+    event,
+  });
+  if (scopeRefusal) return scopeRefusal;
 
   // Refuse before writing: every entries list this call will touch is checked before any is modified.
   const targetEntryLists = getTargetEntryLists({
@@ -520,4 +524,41 @@ function withdrawFromAllFlightsAndDraws({
   }
 
   return undefined;
+}
+
+function entriesScopeRefusal(
+  params: ParticipantsNotInScopeArgs & { tournamentParticipants: Participant[]; drawId: string },
+) {
+  const notInScope = participantsNotInScope(params);
+  if (notInScope.length)
+    return decorateResult({
+      result: { error: PARTICIPANT_ENTRY_NOT_FOUND },
+      info: 'Participants not entered in the draw or flight',
+      context: { participantIds: notInScope, drawId: params.drawId },
+      stack: 'modifyEntriesStatus',
+    });
+  return eventScopeRefusal(params);
+}
+
+// Without a draw scope, a participantId with no entry in the event's entries is refused; with one, see above.
+function eventScopeRefusal({
+  tournamentParticipants,
+  participantIds,
+  drawDefinition,
+  flight,
+  event,
+}: Pick<ParticipantsNotInScopeArgs, 'participantIds' | 'drawDefinition' | 'flight' | 'event'> & {
+  tournamentParticipants: Participant[];
+}) {
+  if (flight || drawDefinition || !event) return undefined;
+  const entered = new Set((event.entries ?? []).map((entry) => entry?.participantId));
+  const notEntered = participantIds.filter((participantId) => !entered.has(participantId));
+  if (!notEntered.length) return undefined;
+  const knownParticipantIds = new Set(tournamentParticipants.map((participant) => participant?.participantId));
+  const unknown = notEntered.filter((participantId) => !knownParticipantIds.has(participantId));
+  return decorateResult({
+    result: { error: unknown.length ? PARTICIPANT_NOT_FOUND : PARTICIPANT_ENTRY_NOT_FOUND },
+    context: { participantIds: unknown.length ? unknown : notEntered, eventId: event.eventId },
+    stack: 'modifyEntriesStatus',
+  });
 }
