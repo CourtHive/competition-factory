@@ -1,3 +1,4 @@
+import { findStructure } from '@Acquire/findStructure';
 import { getStructureLinks } from './linkGetter';
 import { intersection } from '@Tools/arrays';
 import { isString } from '@Tools/objects';
@@ -17,13 +18,16 @@ export function isValidForQualifying({ structureId, drawDefinition }: IsValidFor
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!isString(structureId)) return { error: INVALID_VALUES };
 
+  // an unknown structure has no links, which would otherwise read as valid
+  const structureResult = findStructure({ drawDefinition, structureId });
+  if (structureResult.error) return structureResult;
+
   const result = getStructureLinks({
     drawDefinition,
     structureId,
   });
   if (result.error) return result;
 
-  // TODO(B10): An unknown structure ID in a populated draw returns valid for qualifying.
   const targetFeedProfiles = result.links.target.flatMap((t: DrawLink) => t.target.feedProfile).filter(Boolean);
 
   const valid = !intersection([BOTTOM_UP, TOP_DOWN, RANDOM, WATERFALL], targetFeedProfiles).length;
