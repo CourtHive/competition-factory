@@ -2,6 +2,7 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { addEventEntries } from '@Mutate/entries/addEventEntries';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { coercedGender } from '@Helpers/coercedGender';
+import { isCollectionGender } from '@Validators/isCollectionGender';
 import { isGendered } from '@Validators/isGendered';
 import { cloneData } from '@Tools/cloneState';
 import { isMixed } from '@Validators/isMixed';
@@ -41,6 +42,9 @@ export function generateEventsFromTieFormat(
   if (paramsCheck.error) return paramsCheck;
 
   const tieFormat = params.tieFormat;
+  // an unrecognised collection gender is refused, never copied onto the generated event
+  const unrecognised = tieFormat.collectionDefinitions?.find(({ gender }) => !isCollectionGender(gender));
+  if (unrecognised) return { error: INVALID_GENDER, context: { gender: unrecognised.gender } };
   const uuids = params.uuids?.slice();
 
   const genderedParticipants = params.addEntriesFromTeams
@@ -117,16 +121,14 @@ function addTeamEntriesToEvent({
   const eventGender = collectionDefinition.gender;
   const resolvedEntryStatus = eventType === DOUBLES_EVENT ? UNGROUPED : entryStatus || DIRECT_ACCEPTANCE;
   // a gendered event takes the members of that sex, a mixed event both, and an open event (ANY, or no gender)
-  // every member; a gender outside that vocabulary is refused rather than left without entries
-  let participantIds: string[];
+  // every member; an OTHER event is given no members (genders were checked before any event was built)
+  let participantIds: string[] = [];
   if (isMixed(eventGender)) {
     participantIds = [...genderedParticipants[MALE], ...genderedParticipants[FEMALE]];
   } else if (eventGender == null || isAny(eventGender)) {
     participantIds = genderedParticipants[ANY];
   } else if (isGendered(eventGender)) {
     participantIds = genderedParticipants[coercedGender(eventGender) as typeof MALE | typeof FEMALE];
-  } else {
-    return { error: INVALID_GENDER, context: { gender: eventGender } };
   }
 
   if (participantIds.length) {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { INVALID_GENDER } from '@Constants/errorConditionConstants';
 import { DOUBLES_MATCHUP, SINGLES_MATCHUP, TEAM_MATCHUP } from '@Constants/matchUpTypes';
-import { ANY, FEMALE, MALE } from '@Constants/genderConstants';
+import { ANY, FEMALE, MALE, MIXED, OTHER } from '@Constants/genderConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 
@@ -86,6 +86,49 @@ describe('generateLineUps', () => {
     expect(result.success).toEqual(true);
     for (const lineUp of Object.values(result.lineUps) as any[]) expect(lineUp).toEqual([]);
   });
+
+  const setCollectionGender = (gender: string) =>
+    rewriteRecord((tournamentRecord) => {
+      const event = tournamentRecord.events[0];
+      for (const tieFormat of [event.tieFormat, event.drawDefinitions[0].tieFormat]) {
+        for (const definition of tieFormat?.collectionDefinitions ?? []) definition.gender = gender;
+      }
+    });
+
+  it('refuses a collection gender outside the gender vocabulary rather than reading it as open', () => {
+    const { drawId } = teamTournament({
+      collectionDefinitions: [collection('ms', SINGLES_MATCHUP, 1, MALE)],
+    });
+    setCollectionGender('NOT_A_GENDER');
+
+    const result: any = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true });
+    expect(result.error).toEqual(INVALID_GENDER);
+    expect(result.lineUps).toBeUndefined();
+  });
+
+  it('still fills collections of every recognised gender, short codes included', () => {
+    for (const gender of [MALE, 'M', ANY, 'A', OTHER, 'O']) {
+      const { drawId } = teamTournament({
+        collectionDefinitions: [collection('s', SINGLES_MATCHUP, 1, MALE)],
+      });
+      rewriteRecord((tournamentRecord) => {
+        for (const participant of tournamentRecord.participants) {
+          if (participant.participantType === INDIVIDUAL) participant.person.sex = MALE;
+        }
+      });
+      setCollectionGender(gender);
+      const result: any = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true });
+      expect(result.success, gender).toEqual(true);
+      for (const lineUp of Object.values(result.lineUps) as any[]) expect(lineUp.length, gender).toEqual(1);
+    }
+    for (const gender of [MIXED, 'X']) {
+      const { drawId } = teamTournament({ collectionDefinitions: [collection('x', DOUBLES_MATCHUP, 1, MIXED)] });
+      setCollectionGender(gender);
+      const result: any = tournamentEngine.generateLineUps({ drawId, useDefaultEventRanking: true });
+      expect(result.success, gender).toEqual(true);
+      for (const lineUp of Object.values(result.lineUps) as any[]) expect(lineUp.length, gender).toEqual(2);
+    }
+  });
 });
 
 describe('generateEventsFromTieFormat', () => {
@@ -133,6 +176,35 @@ describe('generateEventsFromTieFormat', () => {
     };
     const result: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat, addEntriesFromTeams: true });
     expect(result.error).toEqual(INVALID_GENDER);
+  });
+
+  it('refuses a collection gender outside the gender vocabulary without addEntriesFromTeams', () => {
+    teamTournament({ collectionDefinitions: [collection('ms', SINGLES_MATCHUP, 2, MALE)] });
+    const tieFormat = {
+      tieFormatName: 'B44',
+      winCriteria: { aggregateValue: true },
+      collectionDefinitions: [collection('odd', SINGLES_MATCHUP, 1, 'NOT_A_GENDER')],
+    };
+    const result: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat });
+    expect(result.error).toEqual(INVALID_GENDER);
+    expect(result.events).toBeUndefined();
+  });
+
+  it('accepts every recognised collection gender, short codes included, with and without entries', () => {
+    teamTournament({ collectionDefinitions: [collection('ms', SINGLES_MATCHUP, 2, MALE)] });
+    const genders = [MALE, FEMALE, MIXED, ANY, OTHER, 'M', 'F', 'X', 'A', 'O', undefined];
+    const collectionDefinitions = genders.map((gender, i) =>
+      collection(`c${i}`, gender === MIXED || gender === 'X' ? DOUBLES_MATCHUP : SINGLES_MATCHUP, 1, gender),
+    );
+    const tieFormat = { tieFormatName: 'B44', winCriteria: { aggregateValue: true }, collectionDefinitions };
+    for (const addEntriesFromTeams of [false, true]) {
+      const result: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat, addEntriesFromTeams });
+      expect(
+        result.success,
+        JSON.stringify({ addEntriesFromTeams, error: result.error, context: result.context }),
+      ).toEqual(true);
+      expect(result.events.map((event: any) => event.gender)).toEqual(genders);
+    }
   });
 });
 

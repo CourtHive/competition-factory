@@ -6,6 +6,7 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { pairKey } from '@Mutate/participants/participantsIndex';
+import { isCollectionGender } from '@Validators/isCollectionGender';
 import { getParticipantId } from '@Functions/global/extractors';
 import type { HydratedParticipant } from '@Types/hydrated';
 import type { GeneratedPair } from '@Types/factoryTypes';
@@ -31,6 +32,7 @@ import { isMixed } from '@Validators/isMixed';
 import {
   DRAW_DEFINITION_NOT_FOUND,
   INVALID_EVENT_TYPE,
+  INVALID_GENDER,
   INVALID_TIE_FORMAT,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
@@ -75,6 +77,9 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
   tieFormat = tieFormat ?? resolveTieFormat({ drawDefinition, event })?.tieFormat;
 
   if (validateTieFormat({ tieFormat }).error) return { error: INVALID_TIE_FORMAT };
+  // an unrecognised collection gender is refused rather than read as unrestricted
+  const unrecognised = tieFormat?.collectionDefinitions?.find(({ gender }) => !isCollectionGender(gender));
+  if (unrecognised) return { error: INVALID_GENDER, context: { gender: unrecognised.gender } };
 
   if (typeof scaleAccessor !== 'object' && !useDefaultEventRanking)
     return { error: INVALID_VALUES, context: { scaleAccessor } };
